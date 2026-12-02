@@ -763,7 +763,11 @@
     "capacity": "Kapacitet",
     "location": "Placering",
     "stock": "Lagerbeholdning",
-    "size": "Størrelse"
+    "size": "Størrelse",
+    "name": "Navn",
+    "isSleepingRoom": "Til overnatning",
+    "canBook": "Kan bookes",
+    "description": "Beskrivelse"
   },
   "boardgames": {
     "title": "Brætspiludlån (Brætspiludlån)",

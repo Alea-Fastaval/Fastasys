@@ -28,6 +28,7 @@ import { RunsComponent } from './features/runs/runs';
 import { RolesComponent } from './features/user-management/roles/roles';
 import { UsersComponent } from './features/user-management/users/users';
 import { AccommodationComponent } from '@features/resources/accommodation/accommodation';
+import { RoomUsageComponent } from '@features/resources/room-usage/room-usage';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'participants', pathMatch: 'full' },
@@ -56,6 +57,7 @@ export const routes: Routes = [
   { path: 'resources/food', component: FoodComponent, canActivate: [authGuard] },
   { path: 'resources/wear', component: WearComponent, canActivate: [authGuard] },
   { path: 'resources/accommodation', component: AccommodationComponent, canActivate: [authGuard] },
+  { path: 'resources/room-usage', component: RoomUsageComponent, canActivate: [authGuard] },
   { path: 'resources/rooms', component: RoomsComponent, canActivate: [authGuard] },
   { path: 'resources', redirectTo: 'resources/food', pathMatch: 'full' },
   { path: 'boardgames', component: BoardgamesComponent, canActivate: [authGuard] },

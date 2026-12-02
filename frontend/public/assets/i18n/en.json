@@ -763,7 +763,11 @@
     "capacity": "Capacity",
     "location": "Location",
     "stock": "Stock Level",
-    "size": "Size"
+    "size": "Size",
+    "name": "Name",
+    "isSleepingRoom": "Sleeping possible",
+    "canBook": "Can book",
+    "description": "Description"
   },
   "boardgames": {
     "title": "Boardgame Lending Library",

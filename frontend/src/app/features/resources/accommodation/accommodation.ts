@@ -1,6 +1,3 @@
-// todo: we need to look into how we store overnight stays, and how to model C#-ScheduleSignup to something in TS.
-// todo: Upgrade table to show how many are in each room on each night
-
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
