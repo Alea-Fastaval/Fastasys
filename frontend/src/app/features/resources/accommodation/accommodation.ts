@@ -27,7 +27,20 @@ export class AccommodationComponent implements OnInit {
     this.http.get<Date[]>('/api/ConventionOptions/allDates').subscribe(data => this.dates.set(data));
   }
 
-  private occupants(room: Room, time: Date) {
-    return 44;
+  private timeStringToStruct(time: string): Date {
+    const parts: string[] = Date.parse(time).toLocaleString('da-DK').split('/');
+    const day = parseInt(parts[0]);
+    const month = parseInt(parts[1]);
+    const year = parseInt(parts[2].split(', ')[0]);
+    return new Date(year, month, day);
+  }
+
+  private occupants(room: Room, time: Date): number {
+    return (
+      room.schedules.at(0)?.runs.find(run => {
+        const runTime = this.timeStringToStruct(run.startTime);
+        return runTime.getMonth() == time.getMonth() && runTime.getDate() == time.getDate();
+      })?.seats.length ?? -1
+    );
   }
 }
