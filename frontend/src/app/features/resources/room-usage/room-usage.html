@@ -1,0 +1,31 @@
+<p>Dates</p>
+@for (date of dates(); track $index) {
+<a>{{date | date: 'EEEE, d MMMM '}}</a>
+}
+<p>Schedules</p>
+@for (date of dates(); track $index) {
+<table>
+  <thead>
+    <tr>
+      <th>{{date | date: 'EEEE, d MMMM'}}</th>
+    </tr>
+    <tr>
+      <th>{{'resources.roomName' | translate }}</th>
+      @for(hour of displayHours(); track $index) {
+      <th>{{hour}}</th>
+      }
+    </tr>
+  </thead>
+  <tbody>
+    @for (room of rooms(); track $index) {
+    <tr>
+      <th>{{room.name}}</th>
+      @for(hour of displayHours(); track $index) {
+      <th>{{activityInRoomAtTime(room, date.getMonth(), date.getDate(), hour) === undefined}}</th>
+      }
+    </tr>
+    }
+  </tbody>
+</table>
+
+}
