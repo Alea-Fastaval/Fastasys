@@ -11,8 +11,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { TranslatePipe } from '@shared/pipes';
-import { Activity, ActivitySchedule, Room, Run } from '@shared/types';
-import { CdkAriaLive } from '../../../../../node_modules/@angular/cdk/types/_a11y-module-chunk';
+import { ActivitySchedule, Room, Run } from '@shared/types';
 
 // *** one gui ***
 

@@ -1,14 +1,16 @@
 <p>Dates</p>
 @for (date of dates(); track $index) {
 <a>{{date | date: 'EEEE, d MMMM '}}</a>
-} @for (date of dates(); track $index) {
+}
+<p>Schedules</p>
+@for (date of dates(); track $index) {
 <table>
   <thead>
     <tr>
-      <th>{{date | date: 'EEEE, d MMMM '}}</th>
+      <th>{{date | date: 'EEEE, d MMMM'}}</th>
     </tr>
     <tr>
-      <th>Room name</th>
+      <th>{{'resources.roomName' | translate }}</th>
       @for(hour of displayHours(); track $index) {
       <th>{{hour}}</th>
       }
