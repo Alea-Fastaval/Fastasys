@@ -24,6 +24,16 @@ describe('AuthService', () => {
     expect(service).toBeTruthy();
   });
 
+  it('clears the session when the token expires', () => {
+    localStorage.setItem('fastasys_auth_token', `header.${btoa(JSON.stringify({ exp: Date.now() / 1000 }))}.signature`);
+    localStorage.setItem('fastasys_auth_user', '{}');
+
+    expect(service.hasUnexpiredToken()).toBe(false);
+    expect(service.getToken()).toBeNull();
+    expect(localStorage.getItem('fastasys_auth_user')).toBeNull();
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
   it.each([
     { roles: [], privileges: [], expected: false },
     { roles: [], privileges: ['participant_edit'], expected: false },
