@@ -33,6 +33,10 @@ h6 {
   color: #78350f;
 }
 
+.infosys-navigation-panel {
+  max-height: min(70dvh, 32rem);
+}
+
 // Printing (the ID cards): only the page itself, on white A4
 @page {
   size: A4;

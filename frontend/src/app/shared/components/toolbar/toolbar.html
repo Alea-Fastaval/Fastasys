@@ -3,35 +3,42 @@
   <span class="spacer"></span>
 
   @if (authService.isAuthenticated()) {
-  <nav #desktopItem class="nav-links desktop-only" [attr.inert]="compact() ? '' : null">
+  <nav
+    #desktopItem
+    class="nav-links desktop-only"
+    [attr.inert]="compact() ? '' : null"
+    [attr.aria-label]="'nav.menu' | translate"
+  >
     @for (item of navigation; track item.label) { @if ('links' in item) {
     <div class="menu-hover-wrapper" (mouseenter)="openMenu(groupTrigger)" (mouseleave)="closeMenu(groupTrigger)">
       <button
         mat-button
         [matMenuTriggerFor]="desktopGroup"
         [class.active-link]="isGroupActive(item.activePaths)"
+        (menuOpened)="closeOtherDesktopMenus(groupTrigger)"
+        (menuClosed)="cancelClose(groupTrigger)"
         #groupTrigger="matMenuTrigger"
         #desktopTrigger
       >
-        <mat-icon>{{ item.icon }}</mat-icon> {{ item.label | translate }}
-        <mat-icon>arrow_drop_down</mat-icon>
+        {{ item.label | translate }}
+        <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
       </button>
-      <mat-menu #desktopGroup="matMenu" [hasBackdrop]="false">
-        <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(groupTrigger)">
-          @for (link of item.links; track link.path) { @if (!link.privilege || authService.hasPrivilege(link.privilege))
-          {
-          <a mat-menu-item [routerLink]="link.path">
-            <mat-icon>{{ link.icon }}</mat-icon>
-            <span>{{ link.label | translate }}</span>
-          </a>
+      <mat-menu #desktopGroup="matMenu" class="infosys-navigation-panel" [hasBackdrop]="false">
+        <div (mouseenter)="cancelClose(groupTrigger)" (mouseleave)="closeMenu(groupTrigger)">
+          @for (link of item.links; track link.label) { @if (availablePath(link); as path) {
+          <a mat-menu-item [routerLink]="path" [queryParams]="link.queryParams">{{ link.label | translate }}</a>
+          } @else {
+          <button type="button" mat-menu-item class="unavailable-nav-item" disabled>
+            {{ link.label | translate }}
+          </button>
           } }
         </div>
       </mat-menu>
     </div>
+    } @else if (availablePath(item); as path) {
+    <a mat-button [routerLink]="path" routerLinkActive="active-link"> {{ item.label | translate }} </a>
     } @else {
-    <a mat-button [routerLink]="item.path" routerLinkActive="active-link">
-      <mat-icon>{{ item.icon }}</mat-icon> {{ item.label | translate }}
-    </a>
+    <button type="button" mat-button class="unavailable-nav-item" disabled>{{ item.label | translate }}</button>
     } }
   </nav>
 
@@ -104,25 +111,29 @@
   >
     <mat-icon>menu</mat-icon>
   </button>
-  <mat-menu #mobileMenu="matMenu" xPosition="before">
+  <mat-menu #mobileMenu="matMenu" class="infosys-navigation-panel" xPosition="before">
     @for (item of navigation; track item.label) { @if ('links' in item) {
     <button mat-menu-item [matMenuTriggerFor]="mobileGroup" [class.active-link]="isGroupActive(item.activePaths)">
       <mat-icon>{{ item.icon }}</mat-icon>
       <span>{{ item.label | translate }}</span>
     </button>
-    <mat-menu #mobileGroup="matMenu">
-      @for (link of item.links; track link.path) { @if (!link.privilege || authService.hasPrivilege(link.privilege)) {
-      <a mat-menu-item [routerLink]="link.path">
-        <mat-icon>{{ link.icon }}</mat-icon>
-        <span>{{ link.label | translate }}</span>
-      </a>
+    <mat-menu #mobileGroup="matMenu" class="infosys-navigation-panel">
+      @for (link of item.links; track link.label) { @if (availablePath(link); as path) {
+      <a mat-menu-item [routerLink]="path" [queryParams]="link.queryParams">{{ link.label | translate }}</a>
+      } @else {
+      <button type="button" mat-menu-item class="unavailable-nav-item" disabled>{{ link.label | translate }}</button>
       } }
     </mat-menu>
-    } @else {
-    <a mat-menu-item [routerLink]="item.path" routerLinkActive="active-link">
+    } @else if (availablePath(item); as path) {
+    <a mat-menu-item [routerLink]="path" routerLinkActive="active-link">
       <mat-icon>{{ item.icon }}</mat-icon>
       <span>{{ item.label | translate }}</span>
     </a>
+    } @else {
+    <button type="button" mat-menu-item class="unavailable-nav-item" disabled>
+      <mat-icon>{{ item.icon }}</mat-icon>
+      <span>{{ item.label | translate }}</span>
+    </button>
     } }
   </mat-menu>
   } } @else {
@@ -132,6 +143,7 @@
       [matMenuTriggerFor]="langMenu"
       class="lang-switcher-btn"
       [attr.aria-label]="'nav.language' | translate"
+      (menuClosed)="cancelClose(langTrigger)"
       #langTrigger="matMenuTrigger"
     >
       <span class="flag-icon">
@@ -144,7 +156,7 @@
       <mat-icon>arrow_drop_down</mat-icon>
     </button>
     <mat-menu #langMenu="matMenu" [hasBackdrop]="false">
-      <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(langTrigger)">
+      <div (mouseenter)="cancelClose(langTrigger)" (mouseleave)="closeMenu(langTrigger)">
         @for (language of languages; track language.code) {
         <button mat-menu-item (click)="setLang(language.code)">
           <img [src]="language.flag" alt="" class="flag-img flag-option" />

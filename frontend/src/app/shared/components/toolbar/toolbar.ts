@@ -24,20 +24,7 @@ import { AuthService, TranslationService, SupportedLang } from '@shared/services
 import { TranslatePipe } from '@shared/pipes';
 import { ParticipantSearchResult, ParticipantSearchStep } from '@shared/types';
 import { serializeSearch, toApiSteps } from '@features/participants/participant-list';
-
-interface NavigationLink {
-  path: string;
-  label: string;
-  icon: string;
-  privilege?: string;
-}
-
-interface NavigationGroup {
-  label: string;
-  icon: string;
-  activePaths: string[];
-  links: NavigationLink[];
-}
+import { NavigationLink, toolbarNavigation } from './toolbar-navigation';
 
 @Component({
   selector: 'app-toolbar',
@@ -69,39 +56,7 @@ export class Toolbar implements AfterViewInit {
     { code: 'en', label: 'nav.english', flag: '/assets/img/flag_en.svg' },
     { code: 'da', label: 'nav.danish', flag: '/assets/img/flag_dk.svg' },
   ];
-  readonly navigation: (NavigationLink | NavigationGroup)[] = [
-    { path: '/participants', label: 'nav.participants', icon: 'people' },
-    { path: '/activities', label: 'nav.activities', icon: 'casino' },
-    { path: '/hero-force', label: 'nav.heroForce', icon: 'calendar_today' },
-    { path: '/shop', label: 'nav.shop', icon: 'shopping_cart' },
-    {
-      label: 'nav.resources',
-      icon: 'inventory_2',
-      activePaths: ['/resources'],
-      links: [
-        { path: '/resources/food', label: 'nav.food', icon: 'restaurant' },
-        { path: '/resources/wear', label: 'nav.wear', icon: 'checkroom' },
-        { path: '/resources/rooms', label: 'nav.rooms', icon: 'meeting_room' },
-      ],
-    },
-    { path: '/boardgames', label: 'nav.boardgames', icon: 'sports_esports' },
-    { path: '/communications', label: 'nav.communications', icon: 'chat' },
-    {
-      label: 'nav.management',
-      icon: 'manage_accounts',
-      activePaths: ['/management', '/user-management'],
-      links: [
-        { path: '/user-management/users', label: 'nav.users', icon: 'people' },
-        {
-          path: '/management/activity-settings',
-          label: 'activitySettings.title',
-          icon: 'tune',
-          privilege: 'activity_edit',
-        },
-        { path: '/user-management/roles', label: 'nav.roles', icon: 'security' },
-      ],
-    },
-  ];
+  readonly navigation = toolbarNavigation;
   readonly account = computed(() => {
     const user = this.authService.currentUser();
     if (!user) return null;
@@ -120,7 +75,7 @@ export class Toolbar implements AfterViewInit {
   @ViewChildren('desktopTrigger', { read: MatMenuTrigger })
   private readonly desktopMenuTriggers?: QueryList<MatMenuTrigger>;
 
-  private closeTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingClose: { trigger: MatMenuTrigger; timer: ReturnType<typeof setTimeout> } | null = null;
 
   constructor() {
     effect(() => {
@@ -151,8 +106,14 @@ export class Toolbar implements AfterViewInit {
     });
   }
 
-  public isGroupActive(paths: string[]): boolean {
+  public isGroupActive(paths: readonly string[] = []): boolean {
     return paths.some(path => this.router.url.startsWith(path));
+  }
+
+  public availablePath(link: NavigationLink): string | undefined {
+    if (link.adminOnly && !this.authService.currentUser()?.roles.includes('Admin')) return undefined;
+    if (link.privileges && !this.authService.hasPrivilege(...link.privileges)) return undefined;
+    return link.path;
   }
 
   private updateLayout(toolbar: HTMLElement, items: HTMLElement[]): void {
@@ -170,25 +131,38 @@ export class Toolbar implements AfterViewInit {
   }
 
   public openMenu(trigger: MatMenuTrigger): void {
-    this.cancelClose();
-    if (!trigger.menuOpen) {
-      trigger.openMenu();
-    }
+    this.cancelClose(trigger);
+    trigger.openMenu();
+  }
+
+  public closeOtherDesktopMenus(opened: MatMenuTrigger): void {
+    this.desktopMenuTriggers?.forEach(trigger => {
+      if (trigger === opened || !trigger.menuOpen) return;
+
+      // Focus belongs to the new menu when switching between desktop sections.
+      const restoreFocus = trigger.restoreFocus;
+      trigger.restoreFocus = false;
+      trigger.closeMenu();
+      trigger.restoreFocus = restoreFocus;
+    });
   }
 
   public closeMenu(trigger: MatMenuTrigger): void {
-    this.closeTimer = setTimeout(() => {
-      if (trigger.menuOpen) {
-        trigger.closeMenu();
-      }
+    if (!trigger.menuOpen) return;
+
+    this.cancelClose();
+    const timer = setTimeout(() => {
+      this.pendingClose = null;
+      trigger.closeMenu();
     }, 150);
+    this.pendingClose = { trigger, timer };
   }
 
-  public cancelClose(): void {
-    if (this.closeTimer) {
-      clearTimeout(this.closeTimer);
-      this.closeTimer = null;
-    }
+  public cancelClose(trigger?: MatMenuTrigger): void {
+    if (!this.pendingClose || (trigger && this.pendingClose.trigger !== trigger)) return;
+
+    clearTimeout(this.pendingClose.timer);
+    this.pendingClose = null;
   }
 
   public setLang(lang: SupportedLang): void {

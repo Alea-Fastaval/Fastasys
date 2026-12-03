@@ -89,6 +89,18 @@ describe('ParticipantsComponent (Infosys deltager/visalle and search_result)', (
     expect(element.querySelector('tbody tr')?.textContent).toContain('Aarhus');
   });
 
+  it('opens the search form from the navigation link', async () => {
+    const { harness, element, component } = await open('/participants?showSearch=true');
+    httpMock.expectOne('/api/participants/options').flush({ categories: [], organizerAreas: [] });
+    await answer(harness, search());
+
+    expect(element.querySelector('app-participant-search-form')).not.toBeNull();
+    component.toggleSearch();
+    await settle(harness);
+    expect(TestBed.inject(Router).url).toBe('/participants');
+    expect(element.querySelector('app-participant-search-form')).toBeNull();
+  });
+
   it('filters the rows on the full name (fixed)', async () => {
     const { harness, element } = await open('/participants?filter=anna%20hansen');
     await answer(harness, search());
