@@ -1,195 +1,159 @@
-<mat-toolbar color="primary" class="main-toolbar">
-  <span class="brand">{{ 'nav.brand' | translate }}</span>
+<mat-toolbar #toolbar color="primary" class="main-toolbar" [class.compact]="compact()">
+  <a #desktopItem class="brand" routerLink="/">{{ 'nav.brand' | translate }}</a>
   <span class="spacer"></span>
 
   @if (authService.isAuthenticated()) {
-  <nav class="nav-links">
-    <a mat-button routerLink="/participants" routerLinkActive="active-link">
-      <mat-icon>people</mat-icon> {{ 'nav.participants' | translate }}
-    </a>
-    <a mat-button routerLink="/activities" routerLinkActive="active-link">
-      <mat-icon>casino</mat-icon> {{ 'nav.activities' | translate }}
-    </a>
-    <a mat-button routerLink="/hero-force" routerLinkActive="active-link">
-      <mat-icon>calendar_today</mat-icon> {{ 'nav.heroForce' | translate }}
-    </a>
-    <a mat-button routerLink="/shop" routerLinkActive="active-link">
-      <mat-icon>shopping_cart</mat-icon> {{ 'nav.shop' | translate }}
-    </a>
-
-    <!-- Resources Dropdown Submenu -->
-    <div
-      class="menu-hover-wrapper"
-      (mouseenter)="openMenu(resourcesTrigger)"
-      (mouseleave)="closeMenu(resourcesTrigger)"
-    >
+  <nav #desktopItem class="nav-links desktop-only" [attr.inert]="compact() ? '' : null">
+    @for (item of navigation; track item.label) { @if ('links' in item) {
+    <div class="menu-hover-wrapper" (mouseenter)="openMenu(groupTrigger)" (mouseleave)="closeMenu(groupTrigger)">
       <button
         mat-button
-        [matMenuTriggerFor]="resourcesMenu"
-        [class.active-link]="isResourcesActive()"
-        #resourcesTrigger="matMenuTrigger"
+        [matMenuTriggerFor]="desktopGroup"
+        [class.active-link]="isGroupActive(item.activePaths)"
+        #groupTrigger="matMenuTrigger"
+        #desktopTrigger
       >
-        <mat-icon>inventory_2</mat-icon> {{ 'nav.resources' | translate }}
+        <mat-icon>{{ item.icon }}</mat-icon> {{ item.label | translate }}
         <mat-icon>arrow_drop_down</mat-icon>
       </button>
-      <mat-menu #resourcesMenu="matMenu" [hasBackdrop]="false">
-        <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(resourcesTrigger)">
-          <a mat-menu-item routerLink="/resources/food">
-            <mat-icon>restaurant</mat-icon>
-            <span>{{ 'nav.food' | translate }}</span>
+      <mat-menu #desktopGroup="matMenu" [hasBackdrop]="false">
+        <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(groupTrigger)">
+          @for (link of item.links; track link.path) { @if (!link.privilege || authService.hasPrivilege(link.privilege))
+          {
+          <a mat-menu-item [routerLink]="link.path">
+            <mat-icon>{{ link.icon }}</mat-icon>
+            <span>{{ link.label | translate }}</span>
           </a>
-          <a mat-menu-item routerLink="/resources/wear">
-            <mat-icon>checkroom</mat-icon>
-            <span>{{ 'nav.wear' | translate }}</span>
-          </a>
-          <a mat-menu-item routerLink="/resources/rooms">
-            <mat-icon>meeting_room</mat-icon>
-            <span>{{ 'nav.rooms' | translate }}</span>
-          </a>
+          } }
         </div>
       </mat-menu>
     </div>
-
-    <a mat-button routerLink="/boardgames" routerLinkActive="active-link">
-      <mat-icon>sports_esports</mat-icon> {{ 'nav.boardgames' | translate }}
+    } @else {
+    <a mat-button [routerLink]="item.path" routerLinkActive="active-link">
+      <mat-icon>{{ item.icon }}</mat-icon> {{ item.label | translate }}
     </a>
-    <a mat-button routerLink="/communications" routerLinkActive="active-link">
-      <mat-icon>chat</mat-icon> {{ 'nav.communications' | translate }}
-    </a>
-
-    <!-- Management Dropdown Submenu -->
-    <div
-      class="menu-hover-wrapper"
-      (mouseenter)="openMenu(managementTrigger)"
-      (mouseleave)="closeMenu(managementTrigger)"
-    >
-      <button
-        mat-button
-        [matMenuTriggerFor]="managementMenu"
-        [class.active-link]="isManagementActive()"
-        #managementTrigger="matMenuTrigger"
-      >
-        <mat-icon>manage_accounts</mat-icon> {{ 'nav.management' | translate }}
-        <mat-icon>arrow_drop_down</mat-icon>
-      </button>
-      <mat-menu #managementMenu="matMenu" [hasBackdrop]="false">
-        <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(managementTrigger)">
-          <a mat-menu-item routerLink="/user-management/users">
-            <mat-icon>people</mat-icon>
-            <span>{{ 'nav.users' | translate }}</span>
-          </a>
-          @if (authService.hasPrivilege('activity_edit')) {
-          <a mat-menu-item routerLink="/management/activity-settings">
-            <mat-icon>tune</mat-icon>
-            <span>{{ 'activitySettings.title' | translate }}</span>
-          </a>
-          }
-          <a mat-menu-item routerLink="/user-management/roles">
-            <mat-icon>security</mat-icon>
-            <span>{{ 'nav.roles' | translate }}</span>
-          </a>
-        </div>
-      </mat-menu>
-    </div>
+    } }
   </nav>
+
   <span class="spacer"></span>
+  @if (canSearchParticipants()) {
+  <form #desktopItem class="toolbar-search" (ngSubmit)="searchParticipants()">
+    <input
+      type="text"
+      inputmode="search"
+      name="term"
+      [attr.aria-label]="'participants.quickSearch.label' | translate"
+      [ngModel]="searchTerm()"
+      (ngModelChange)="searchTerm.set($event)"
+    />
+    <button type="submit" [attr.aria-label]="'participants.quickSearch.button' | translate">
+      <mat-icon>search</mat-icon>
+    </button>
+  </form>
+  } @let user = account();
+  <button
+    #desktopItem
+    type="button"
+    mat-icon-button
+    class="account-trigger"
+    [matMenuTriggerFor]="accountMenu"
+    [attr.aria-label]="('profile.accountMenu' | translate) + (user ? ' – ' + user.name : '')"
+  >
+    @if (user?.initials; as initials) {
+    <span aria-hidden="true">{{ initials }}</span>
+    } @else {
+    <mat-icon>person</mat-icon>
+    }
+  </button>
+  <mat-menu #accountMenu="matMenu" xPosition="before">
+    @if (user) {
+    <div class="account-details">
+      <strong>{{ user.name }}</strong>
+      @if (user.email) {
+      <span>{{ user.email }}</span>
+      }
+    </div>
+    }
+    <a mat-menu-item routerLink="/profile">{{ 'profile.edit' | translate }}</a>
+    <mat-divider />
+    <button mat-menu-item [matMenuTriggerFor]="accountLanguages">
+      <mat-icon>language</mat-icon>
+      <span>{{ 'nav.language' | translate }}</span>
+    </button>
+    <mat-menu #accountLanguages="matMenu">
+      @for (language of languages; track language.code) {
+      <button mat-menu-item (click)="setLang(language.code)">
+        <img [src]="language.flag" alt="" class="flag-img flag-option" />
+        <span>{{ language.label | translate }}</span>
+      </button>
+      }
+    </mat-menu>
+    <button mat-menu-item (click)="logout()">
+      <mat-icon>logout</mat-icon>
+      <span>{{ 'nav.logout' | translate }}</span>
+    </button>
+  </mat-menu>
 
-  @if (authService.hasPrivilege('participant_view', 'participant_edit')) {
-  <app-participant-quick-search />
-  }
-
-  <!-- Language Switcher Dropdown -->
+  @if (compact()) {
+  <button
+    type="button"
+    mat-icon-button
+    class="mobile-menu-trigger"
+    [matMenuTriggerFor]="mobileMenu"
+    [attr.aria-label]="'nav.menu' | translate"
+  >
+    <mat-icon>menu</mat-icon>
+  </button>
+  <mat-menu #mobileMenu="matMenu" xPosition="before">
+    @for (item of navigation; track item.label) { @if ('links' in item) {
+    <button mat-menu-item [matMenuTriggerFor]="mobileGroup" [class.active-link]="isGroupActive(item.activePaths)">
+      <mat-icon>{{ item.icon }}</mat-icon>
+      <span>{{ item.label | translate }}</span>
+    </button>
+    <mat-menu #mobileGroup="matMenu">
+      @for (link of item.links; track link.path) { @if (!link.privilege || authService.hasPrivilege(link.privilege)) {
+      <a mat-menu-item [routerLink]="link.path">
+        <mat-icon>{{ link.icon }}</mat-icon>
+        <span>{{ link.label | translate }}</span>
+      </a>
+      } }
+    </mat-menu>
+    } @else {
+    <a mat-menu-item [routerLink]="item.path" routerLinkActive="active-link">
+      <mat-icon>{{ item.icon }}</mat-icon>
+      <span>{{ item.label | translate }}</span>
+    </a>
+    } }
+  </mat-menu>
+  } } @else {
   <div class="menu-hover-wrapper" (mouseenter)="openMenu(langTrigger)" (mouseleave)="closeMenu(langTrigger)">
     <button
       mat-button
       [matMenuTriggerFor]="langMenu"
       class="lang-switcher-btn"
-      title="Change Language"
+      [attr.aria-label]="'nav.language' | translate"
       #langTrigger="matMenuTrigger"
     >
       <span class="flag-icon">
         @if (translationService.currentLang() === 'da') {
-        <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img" />
+        <img src="/assets/img/flag_dk.svg" alt="" class="flag-img" />
         } @else {
-        <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img" />
+        <img src="/assets/img/flag_en.svg" alt="" class="flag-img" />
         }
       </span>
       <mat-icon>arrow_drop_down</mat-icon>
     </button>
-    <mat-menu #langMenu="matMenu" class="lang-dropdown-menu" [hasBackdrop]="false">
+    <mat-menu #langMenu="matMenu" [hasBackdrop]="false">
       <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(langTrigger)">
-        <button mat-menu-item (click)="setLang('en')">
-          <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img flag-option" />
-          <span>{{ 'nav.english' | translate }}</span>
+        @for (language of languages; track language.code) {
+        <button mat-menu-item (click)="setLang(language.code)">
+          <img [src]="language.flag" alt="" class="flag-img flag-option" />
+          <span>{{ language.label | translate }}</span>
         </button>
-        <button mat-menu-item (click)="setLang('da')">
-          <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img flag-option" />
-          <span>{{ 'nav.danish' | translate }}</span>
-        </button>
-      </div>
-    </mat-menu>
-  </div>
-
-  @if (account(); as account) {
-  <button
-    type="button"
-    mat-icon-button
-    class="account-trigger"
-    [matMenuTriggerFor]="accountMenu"
-    [attr.aria-label]="('profile.accountMenu' | translate) + ' – ' + account.name"
-  >
-    <span aria-hidden="true">{{ account.initials }}</span>
-  </button>
-  <mat-menu #accountMenu="matMenu" xPosition="before">
-    <div class="account-details">
-      <strong>{{ account.name }}</strong>
-      @if (account.email) {
-      <span>{{ account.email }}</span>
-      }
-    </div>
-    <a mat-menu-item routerLink="/profile">{{ 'profile.edit' | translate }}</a>
-  </mat-menu>
-  }
-  <button mat-icon-button (click)="logout()" [title]="'nav.logout' | translate">
-    <mat-icon>logout</mat-icon>
-  </button>
-  } @else {
-  <!-- Language Switcher for Unauthenticated Users -->
-  <div
-    class="menu-hover-wrapper"
-    (mouseenter)="openMenu(langUnauthTrigger)"
-    (mouseleave)="closeMenu(langUnauthTrigger)"
-  >
-    <button
-      mat-button
-      [matMenuTriggerFor]="langUnauthMenu"
-      class="lang-switcher-btn"
-      title="Change Language"
-      #langUnauthTrigger="matMenuTrigger"
-    >
-      <span class="flag-icon">
-        @if (translationService.currentLang() === 'da') {
-        <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img" />
-        } @else {
-        <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img" />
         }
-      </span>
-      <mat-icon>arrow_drop_down</mat-icon>
-    </button>
-    <mat-menu #langUnauthMenu="matMenu" class="lang-dropdown-menu" [hasBackdrop]="false">
-      <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(langUnauthTrigger)">
-        <button mat-menu-item (click)="setLang('en')">
-          <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img flag-option" />
-          <span>{{ 'nav.english' | translate }}</span>
-        </button>
-        <button mat-menu-item (click)="setLang('da')">
-          <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img flag-option" />
-          <span>{{ 'nav.danish' | translate }}</span>
-        </button>
       </div>
     </mat-menu>
   </div>
-
   <a mat-button routerLink="/signup">{{ 'nav.signup' | translate }}</a>
   <a mat-button routerLink="/login">{{ 'nav.login' | translate }}</a>
   }
