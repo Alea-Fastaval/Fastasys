@@ -1,7 +1,7 @@
 import { Injectable, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
-import { AuthUser as UserInfo, AuthResponse } from '@shared/types';
+import { AuthUser as UserInfo, AuthResponse, UserProfile } from '@shared/types';
 
 @Injectable({
   providedIn: 'root',
@@ -12,8 +12,15 @@ export class AuthService {
 
   private readonly http = inject(HttpClient);
 
-  public currentUser = signal<UserInfo | null>(this.getStoredUser());
-  public isAuthenticated = signal<boolean>(!!this.getToken());
+  public currentUser = signal<UserInfo | null>(null);
+  public isAuthenticated = signal(false);
+
+  constructor() {
+    if (this.hasUnexpiredToken()) {
+      this.currentUser.set(this.getStoredUser());
+      this.isAuthenticated.set(true);
+    }
+  }
 
   public login(credentials: { username: string; password: string }): Observable<AuthResponse> {
     return this.http.post<AuthResponse>('/api/auth/login', credentials).pipe(
@@ -24,6 +31,22 @@ export class AuthService {
         }
         this.currentUser.set(res.user);
         this.isAuthenticated.set(true);
+      }),
+    );
+  }
+
+  public updateProfile(profile: UserProfile): Observable<UserProfile> {
+    const token = this.getToken();
+    return this.http.put<UserProfile>('/api/profile', profile).pipe(
+      tap(updated => {
+        const user = this.currentUser();
+        if (!user || this.getToken() !== token) return;
+
+        const updatedUser = { ...user, ...updated };
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(this.USER_KEY, JSON.stringify(updatedUser));
+        }
+        this.currentUser.set(updatedUser);
       }),
     );
   }
@@ -48,6 +71,26 @@ export class AuthService {
   public getToken(): string | null {
     if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') return null;
     return localStorage.getItem(this.TOKEN_KEY);
+  }
+
+  public hasUnexpiredToken(): boolean {
+    const token = this.getToken();
+    if (token && this.isUnexpiredJwt(token)) return true;
+
+    this.logout();
+    return false;
+  }
+
+  private isUnexpiredJwt(token: string): boolean {
+    const parts = token.split('.');
+    if (parts.length !== 3 || parts.some(part => !part)) return false;
+
+    try {
+      const { exp } = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return typeof exp === 'number' && Number.isFinite(exp) && exp > Date.now() / 1000;
+    } catch {
+      return false;
+    }
   }
 
   private getStoredUser(): UserInfo | null {

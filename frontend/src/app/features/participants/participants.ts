@@ -75,6 +75,7 @@ export class ParticipantsComponent {
   public readonly sortKey = this.query.oneOf('sort', SORT_KEYS);
   public readonly sortDirection = this.query.oneOf('dir', SORT_DIRECTIONS);
   public readonly filter = this.query.text('filter');
+  private readonly showSearchParam = this.query.oneOf('showSearch', ['true']);
 
   public readonly flash = inject(ParticipantFlashService).take();
   public readonly pageSizes = PAGE_SIZES;
@@ -83,7 +84,7 @@ export class ParticipantsComponent {
   public readonly pageSize = signal<number>(25);
   public readonly page = signal(0);
   public readonly showColumns = signal(false);
-  public readonly showSearch = signal(false);
+  public readonly showSearch = computed(() => this.showSearchParam() === 'true');
   public readonly categories = signal<ParticipantCategory[]>([]);
   public readonly organizerAreas = signal<OrganizerArea[]>([]);
 
@@ -150,6 +151,10 @@ export class ParticipantsComponent {
   );
 
   constructor() {
+    effect(() => {
+      if (this.showSearch()) untracked(() => this.loadSearchOptions());
+    });
+
     toObservable(this.request)
       .pipe(
         switchMap(request => {
@@ -211,7 +216,10 @@ export class ParticipantsComponent {
   }
 
   public toggleSearch(): void {
-    this.showSearch.update(open => !open);
+    this.query.update({ showSearch: this.showSearch() ? null : 'true' });
+  }
+
+  private loadSearchOptions(): void {
     if (this.categories().length > 0) return;
     this.http.get<ParticipantOptions>('/api/participants/options').subscribe({
       next: options => {
@@ -228,8 +236,11 @@ export class ParticipantsComponent {
     const current = this.steps() ?? [];
     const steps = step.combination === 'New' || current.length === 0 ? [step] : [...current, step];
     const columns = [...new Set([...this.columns(), ...columnsUsedBy(step.criteria)])];
-    this.showSearch.set(false);
-    this.query.update({ search: serializeSearch(steps), columns: columns.length ? columns.join(',') : null });
+    this.query.update({
+      search: serializeSearch(steps),
+      columns: columns.length ? columns.join(',') : null,
+      showSearch: null,
+    });
   }
 
   public setFilter(filter: string): void {
