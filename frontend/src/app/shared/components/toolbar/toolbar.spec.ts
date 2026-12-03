@@ -48,6 +48,7 @@ describe('Toolbar Component', () => {
     const toolbar: HTMLElement = fixture.nativeElement;
     expect(toolbar.querySelector('.lang-switcher-btn')).not.toBeNull();
     expect(toolbar.querySelector('.account-trigger')).toBeNull();
+    expect(toolbar.querySelector('.toolbar-search')).toBeNull();
   });
 
   it('should check active route states', () => {
@@ -89,7 +90,7 @@ describe('Toolbar Component', () => {
 
     const toolbar: HTMLElement = fixture.nativeElement.querySelector('.main-toolbar');
     const nav = toolbar.querySelector('.nav-links');
-    const search = toolbar.querySelector('app-participant-quick-search');
+    const search = toolbar.querySelector('.toolbar-search');
     expect(search).toBeTruthy();
     let width = 1400;
     let navWidth = 850;
@@ -110,7 +111,7 @@ describe('Toolbar Component', () => {
     resize();
     fixture.detectChanges();
     expect(nav?.hasAttribute('inert')).toBe(true);
-    expect(toolbar.querySelector('app-participant-quick-search')).toBe(search);
+    expect(toolbar.querySelector('.toolbar-search')).toBe(search);
     expect(toolbar.querySelector('.account-trigger')?.textContent?.trim()).toBe('AU');
     expect(toolbar.querySelector('.brand')?.getAttribute('href')).toBe('/');
 
@@ -130,7 +131,63 @@ describe('Toolbar Component', () => {
     fixture.detectChanges();
     expect(toolbar.querySelector('.mobile-menu-trigger')).toBeNull();
     expect(nav?.hasAttribute('inert')).toBe(false);
-    expect(toolbar.querySelector('app-participant-quick-search')).toBe(search);
+    expect(toolbar.querySelector('.toolbar-search')).toBe(search);
+  });
+
+  describe('participant quick search', () => {
+    let form: HTMLFormElement;
+
+    beforeEach(() => {
+      component.authService.currentUser.set({
+        id: 1,
+        username: 'infonaut',
+        firstName: '',
+        lastName: '',
+        email: '',
+        roles: [],
+        privileges: ['participant_view'],
+      });
+      component.authService.isAuthenticated.set(true);
+      handleInit();
+      const toolbar: HTMLElement = fixture.nativeElement;
+      const search = toolbar.querySelector<HTMLFormElement>('.toolbar-search');
+      if (!search) throw new Error('Expected the participant search form');
+      form = search;
+    });
+
+    it('does nothing for an empty field or "0"', () => {
+      component.searchTerm.set('');
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
+      component.searchTerm.set('0');
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
+
+      httpMock.expectNone('/api/participants/search');
+    });
+
+    it('opens the participant found by an exact search', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      component.searchTerm.set('27000425');
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
+
+      const request = httpMock.expectOne('/api/participants/search');
+      expect(request.request.body).toEqual({
+        steps: [{ quick: '27000425', criteria: null, logic: 'And', combination: 'New' }],
+        columns: [],
+      });
+      request.flush({ directId: 42, rows: [] });
+
+      expect(navigate).toHaveBeenCalledWith(['/participants', 42]);
+      expect(component.searchTerm()).toBe('');
+    });
+
+    it('lists the participants found otherwise', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      component.searchTerm.set('anna');
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
+      httpMock.expectOne('/api/participants/search').flush({ directId: null, rows: [] });
+
+      expect(navigate).toHaveBeenCalledWith(['/participants'], { queryParams: { search: '[{"quick":"anna"}]' } });
+    });
   });
 
   it.each([
@@ -159,6 +216,7 @@ describe('Toolbar Component', () => {
       const trigger = toolbar.querySelector<HTMLButtonElement>('.account-trigger');
       if (!trigger) throw new Error('Expected the account menu trigger');
       expect(trigger.textContent?.trim()).toBe(initials);
+      expect(toolbar.querySelector('.toolbar-search')).toBeNull();
       expect(toolbar.querySelector('.lang-switcher-btn')).toBeNull();
       expect(toolbar.querySelector('button[title="nav.logout"]')).toBeNull();
 

@@ -36,8 +36,20 @@
   </nav>
 
   <span class="spacer"></span>
-  @if (authService.hasPrivilege('participant_view', 'participant_edit')) {
-  <app-participant-quick-search #desktopItem class="toolbar-search" />
+  @if (canSearchParticipants()) {
+  <form #desktopItem class="toolbar-search" (ngSubmit)="searchParticipants()">
+    <input
+      type="text"
+      inputmode="search"
+      name="term"
+      [attr.aria-label]="'participants.quickSearch.label' | translate"
+      [ngModel]="searchTerm()"
+      (ngModelChange)="searchTerm.set($event)"
+    />
+    <button type="submit" [attr.aria-label]="'participants.quickSearch.button' | translate">
+      <mat-icon>search</mat-icon>
+    </button>
+  </form>
   } @let user = account();
   <button
     #desktopItem

@@ -7,10 +7,13 @@ import {
   ViewChild,
   ViewChildren,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
@@ -19,8 +22,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { AuthService, TranslationService, SupportedLang } from '@shared/services';
 import { TranslatePipe } from '@shared/pipes';
-// Infosys has the participant search field in its page header
-import { ParticipantQuickSearchComponent } from '../../../features/participants/participant-quick-search/participant-quick-search';
+import { ParticipantSearchResult, ParticipantSearchStep } from '@shared/types';
+import { serializeSearch, toApiSteps } from '@features/participants/participant-list';
 
 interface NavigationLink {
   path: string;
@@ -41,6 +44,7 @@ interface NavigationGroup {
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     RouterLink,
     RouterLinkActive,
     MatToolbarModule,
@@ -49,7 +53,6 @@ interface NavigationGroup {
     MatIconModule,
     MatMenuModule,
     TranslatePipe,
-    ParticipantQuickSearchComponent,
   ],
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.scss',
@@ -58,6 +61,10 @@ export class Toolbar implements AfterViewInit {
   readonly authService = inject(AuthService);
   readonly translationService = inject(TranslationService);
   readonly compact = signal(false);
+  readonly searchTerm = signal('');
+  readonly canSearchParticipants = computed(
+    () => this.authService.isAuthenticated() && this.authService.hasPrivilege('participant_view', 'participant_edit'),
+  );
   readonly languages: { code: SupportedLang; label: string; flag: string }[] = [
     { code: 'en', label: 'nav.english', flag: '/assets/img/flag_en.svg' },
     { code: 'da', label: 'nav.danish', flag: '/assets/img/flag_dk.svg' },
@@ -106,6 +113,7 @@ export class Toolbar implements AfterViewInit {
     return { name: names.join(' ') || user.username, initials: initials.toUpperCase(), email: user.email };
   });
   private readonly router = inject(Router);
+  private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   @ViewChild('toolbar', { read: ElementRef }) private readonly toolbar?: ElementRef<HTMLElement>;
   @ViewChildren('desktopItem', { read: ElementRef }) private readonly desktopItems?: QueryList<ElementRef<HTMLElement>>;
@@ -113,6 +121,12 @@ export class Toolbar implements AfterViewInit {
   private readonly desktopMenuTriggers?: QueryList<MatMenuTrigger>;
 
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    effect(() => {
+      if (!this.canSearchParticipants()) this.searchTerm.set('');
+    });
+  }
 
   ngAfterViewInit(): void {
     this.destroyRef.onDestroy(() => this.cancelClose());
@@ -179,6 +193,35 @@ export class Toolbar implements AfterViewInit {
 
   public setLang(lang: SupportedLang): void {
     void this.translationService.setLanguage(lang);
+  }
+
+  public searchParticipants(): void {
+    const term = this.searchTerm();
+    // Infosys ignores an empty query and the string "0".
+    if (!this.canSearchParticipants() || term === '' || term === '0') return;
+
+    const token = this.authService.getToken();
+    const canUseResult = () => this.canSearchParticipants() && this.authService.getToken() === token;
+    const steps: ParticipantSearchStep[] = [{ quick: term }];
+    const showList = (): void => {
+      void this.router.navigate(['/participants'], { queryParams: { search: serializeSearch(steps) } });
+    };
+    this.http
+      .post<ParticipantSearchResult>('/api/participants/search', { steps: toApiSteps(steps), columns: [] })
+      .subscribe({
+        next: result => {
+          if (!canUseResult()) return;
+          this.searchTerm.set('');
+          if (result.directId !== null) {
+            void this.router.navigate(['/participants', result.directId]);
+          } else {
+            showList();
+          }
+        },
+        error: () => {
+          if (canUseResult()) showList();
+        },
+      });
   }
 
   public logout(): void {
