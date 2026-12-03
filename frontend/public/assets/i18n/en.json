@@ -64,7 +64,14 @@
     "loading": "Loading profile…",
     "loadFailed": "The profile could not be loaded.",
     "saveFailed": "The profile could not be saved.",
-    "saved": "Your profile has been saved."
+    "saved": "Your profile has been saved.",
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "wrongCurrentPassword": "The current password is incorrect.",
+    "newPasswordTooLong": "The new password is too long. Choose a shorter password.",
+    "passwordChangeFailed": "The password could not be changed.",
+    "passwordChanged": "Your password has been changed."
   },
   "users": {
     "title": "User Accounts",

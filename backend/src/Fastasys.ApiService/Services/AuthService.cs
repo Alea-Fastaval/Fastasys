@@ -129,7 +129,7 @@ public class AuthService(InfosysDbContext db, IConfiguration configuration) : IA
         return new AuthResponseDto(tokenString, refreshToken, expiresAt, userInfo);
     }
 
-    private static (bool IsValid, bool NeedsUpgrade) VerifyPassword(string inputPassword, string passwordHash)
+    internal static (bool IsValid, bool NeedsUpgrade) VerifyPassword(string inputPassword, string passwordHash)
     {
         if (string.IsNullOrEmpty(passwordHash))
             return (false, false);
@@ -149,14 +149,11 @@ public class AuthService(InfosysDbContext db, IConfiguration configuration) : IA
         }
 
         // 2. Check legacy MD5 hash (32 hex characters) from Infosys PHP
-        using var md5 = System.Security.Cryptography.MD5.Create();
-        var bytes = System.Text.Encoding.UTF8.GetBytes(inputPassword);
-        var hashBytes = md5.ComputeHash(bytes);
-        var md5String = Convert.ToHexString(hashBytes).ToLowerInvariant();
-
-        if (passwordHash.Equals(md5String, StringComparison.OrdinalIgnoreCase))
+        if (passwordHash.Length == 32 && passwordHash.All(Uri.IsHexDigit))
         {
-            return (true, true); // Match! Signal to upgrade to BCrypt.
+            var hashBytes = System.Security.Cryptography.MD5.HashData(Encoding.UTF8.GetBytes(inputPassword));
+            var matches = passwordHash.Equals(Convert.ToHexString(hashBytes), StringComparison.OrdinalIgnoreCase);
+            return (matches, matches);
         }
 
         // 3. Dev plaintext fallback (e.g., initial seed "admin123")

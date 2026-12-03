@@ -50,6 +50,14 @@
       <p role="status">{{ 'profile.saved' | translate }}</p>
       }
     </form>
+    <div class="password-actions">
+      <button mat-stroked-button type="button" (click)="openPasswordDialog()">
+        {{ 'profile.changePassword' | translate }}
+      </button>
+      @if (passwordChanged()) {
+      <p role="status">{{ 'profile.passwordChanged' | translate }}</p>
+      }
+    </div>
   </app-card>
   } @else if (!error()) {
   <p role="status">{{ 'profile.loading' | translate }}</p>
