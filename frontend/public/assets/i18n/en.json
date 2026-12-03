@@ -58,6 +58,14 @@
       "Sunday": "Sun"
     }
   },
+  "profile": {
+    "accountMenu": "Account menu",
+    "edit": "Edit profile",
+    "loading": "Loading profile…",
+    "loadFailed": "The profile could not be loaded.",
+    "saveFailed": "The profile could not be saved.",
+    "saved": "Your profile has been saved."
+  },
   "users": {
     "title": "User Accounts",
     "subtitle": "Manage user accounts, assigned roles, and access status for FastaSys.",

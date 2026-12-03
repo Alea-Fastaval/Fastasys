@@ -98,7 +98,7 @@
   <app-participant-quick-search />
   }
 
-  <!-- Language Switcher Dropdown next to Logout -->
+  <!-- Language Switcher Dropdown -->
   <div class="menu-hover-wrapper" (mouseenter)="openMenu(langTrigger)" (mouseleave)="closeMenu(langTrigger)">
     <button
       mat-button
@@ -130,6 +130,26 @@
     </mat-menu>
   </div>
 
+  @if (account(); as account) {
+  <button
+    type="button"
+    mat-icon-button
+    class="account-trigger"
+    [matMenuTriggerFor]="accountMenu"
+    [attr.aria-label]="('profile.accountMenu' | translate) + ' – ' + account.name"
+  >
+    <span aria-hidden="true">{{ account.initials }}</span>
+  </button>
+  <mat-menu #accountMenu="matMenu" xPosition="before">
+    <div class="account-details">
+      <strong>{{ account.name }}</strong>
+      @if (account.email) {
+      <span>{{ account.email }}</span>
+      }
+    </div>
+    <a mat-menu-item routerLink="/profile">{{ 'profile.edit' | translate }}</a>
+  </mat-menu>
+  }
   <button mat-icon-button (click)="logout()" [title]="'nav.logout' | translate">
     <mat-icon>logout</mat-icon>
   </button>

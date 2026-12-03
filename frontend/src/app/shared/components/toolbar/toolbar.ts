@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -30,6 +30,16 @@ import { ParticipantQuickSearchComponent } from '../../../features/participants/
 export class Toolbar {
   readonly authService = inject(AuthService);
   readonly translationService = inject(TranslationService);
+  readonly account = computed(() => {
+    const user = this.authService.currentUser();
+    if (!user) return null;
+
+    const names = [user.firstName?.trim(), user.lastName?.trim()].filter((name): name is string => !!name);
+    const initials = names.length
+      ? names.map(name => Array.from(name)[0]).join('')
+      : Array.from(user.username).slice(0, 2).join('');
+    return { name: names.join(' ') || user.username, initials: initials.toUpperCase(), email: user.email };
+  });
   private readonly router = inject(Router);
 
   private closeTimer: ReturnType<typeof setTimeout> | null = null;

@@ -1,7 +1,7 @@
 import { Injectable, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
-import { AuthUser as UserInfo, AuthResponse } from '@shared/types';
+import { AuthUser as UserInfo, AuthResponse, UserProfile } from '@shared/types';
 
 @Injectable({
   providedIn: 'root',
@@ -31,6 +31,22 @@ export class AuthService {
         }
         this.currentUser.set(res.user);
         this.isAuthenticated.set(true);
+      }),
+    );
+  }
+
+  public updateProfile(profile: UserProfile): Observable<UserProfile> {
+    const token = this.getToken();
+    return this.http.put<UserProfile>('/api/profile', profile).pipe(
+      tap(updated => {
+        const user = this.currentUser();
+        if (!user || this.getToken() !== token) return;
+
+        const updatedUser = { ...user, ...updated };
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(this.USER_KEY, JSON.stringify(updatedUser));
+        }
+        this.currentUser.set(updatedUser);
       }),
     );
   }
