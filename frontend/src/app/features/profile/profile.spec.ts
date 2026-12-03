@@ -52,7 +52,10 @@ it('changes the password only through the dialog and keeps it open on an incorre
   const loader = TestbedHarnessEnvironment.loader(fixture);
   const documentLoader = TestbedHarnessEnvironment.documentRootLoader(fixture);
   expect(await loader.hasHarness(MatInputHarness.with({ selector: '[type="password"]' }))).toBe(false);
-  await (await loader.getHarness(MatButtonHarness.with({ text: 'profile.changePassword' }))).click();
+  const changePassword = await loader.getHarness(
+    MatButtonHarness.with({ text: 'profile.changePassword', selector: '.page-header button' }),
+  );
+  await changePassword.click();
   const dialog = await documentLoader.getHarness(MatDialogHarness);
   const submit = await documentLoader.getHarness(
     MatButtonHarness.with({ text: 'profile.changePassword', selector: '[type="submit"]' }),

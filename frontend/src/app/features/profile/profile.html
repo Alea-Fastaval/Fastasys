@@ -1,7 +1,16 @@
 <div class="page-container">
-  <h1>{{ 'profile.edit' | translate }}</h1>
+  <header class="page-header">
+    <h1>{{ 'profile.edit' | translate }}</h1>
+    @if (profile()) {
+    <button mat-stroked-button type="button" (click)="openPasswordDialog()">
+      {{ 'profile.changePassword' | translate }}
+    </button>
+    }
+  </header>
 
-  @if (error(); as error) {
+  @if (passwordChanged()) {
+  <p role="status">{{ 'profile.passwordChanged' | translate }}</p>
+  } @if (error(); as error) {
   <p role="alert">{{ 'profile.' + error | translate }}</p>
   } @if (profile(); as fields) {
   <app-card>
@@ -50,14 +59,6 @@
       <p role="status">{{ 'profile.saved' | translate }}</p>
       }
     </form>
-    <div class="password-actions">
-      <button mat-stroked-button type="button" (click)="openPasswordDialog()">
-        {{ 'profile.changePassword' | translate }}
-      </button>
-      @if (passwordChanged()) {
-      <p role="status">{{ 'profile.passwordChanged' | translate }}</p>
-      }
-    </div>
   </app-card>
   } @else if (!error()) {
   <p role="status">{{ 'profile.loading' | translate }}</p>

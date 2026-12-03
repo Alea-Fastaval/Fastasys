@@ -15,20 +15,7 @@ import { ChangePasswordDialog } from './change-password-dialog';
   selector: 'app-profile',
   imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, Card, TranslatePipe],
   templateUrl: './profile.html',
-  styles: `
-    form {
-      display: grid;
-      max-width: 28rem;
-      gap: 0.5rem;
-      justify-items: start;
-    }
-    mat-form-field {
-      width: 100%;
-    }
-    .password-actions {
-      margin-top: 1rem;
-    }
-  `,
+  styleUrl: './profile.scss',
 })
 export class ProfileComponent implements OnInit {
   private readonly http = inject(HttpClient);
