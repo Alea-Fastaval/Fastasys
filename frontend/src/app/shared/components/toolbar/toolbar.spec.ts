@@ -53,8 +53,8 @@ describe('Toolbar Component', () => {
 
   it('should check active route states', () => {
     handleInit();
-    expect(component.isGroupActive(['/resources'])).toBe(false);
-    expect(component.isGroupActive(['/management', '/user-management'])).toBe(false);
+    expect(component.isGroupActive(['/resources/rooms'])).toBe(false);
+    expect(component.isGroupActive(['/user-management'])).toBe(false);
   });
 
   it('switches to a compact menu when the full toolbar no longer fits', async () => {
@@ -122,7 +122,7 @@ describe('Toolbar Component', () => {
     const itemText = await Promise.all(items.map(item => item.getText()));
     expect(itemText.join(' ')).not.toMatch(/nav\.(language|logout)/);
 
-    await menu.clickItem({ text: /nav\.resources/ }, { text: /nav\.rooms/ });
+    await menu.clickItem({ text: /infosysNav\.rooms$/ }, { text: 'infosysNav.allRooms' });
     expect(TestBed.inject(Router).url).toBe('/resources/rooms');
     expect(await menu.isOpen()).toBe(false);
 
@@ -132,6 +132,44 @@ describe('Toolbar Component', () => {
     expect(toolbar.querySelector('.mobile-menu-trigger')).toBeNull();
     expect(nav?.hasAttribute('inert')).toBe(false);
     expect(toolbar.querySelector('.toolbar-search')).toBe(search);
+  });
+
+  it.each([false, true])('keeps unavailable pages disabled in the menu (compact=%s)', async compact => {
+    component.authService.currentUser.set({
+      id: 1,
+      username: 'admin',
+      firstName: 'Admin',
+      lastName: 'User',
+      email: '',
+      roles: ['Admin'],
+      privileges: [],
+    });
+    component.authService.isAuthenticated.set(true);
+    component.compact.set(compact);
+    handleInit();
+
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const desktop = await loader.getAllHarnesses(MatMenuHarness.with({ selector: 'nav button' }));
+    const mobile = await loader.getHarnessOrNull(MatMenuHarness.with({ selector: '.mobile-menu-trigger' }));
+    let activities: MatMenuHarness | undefined;
+    if (mobile) {
+      await mobile.open();
+      const [group] = await mobile.getItems({ text: /nav\.activities/ });
+      activities = (await group.getSubmenu()) ?? undefined;
+    } else {
+      const labels = await Promise.all(desktop.map(menu => menu.getTriggerText()));
+      activities = desktop[labels.findIndex(label => label.includes('nav.activities'))];
+    }
+    if (!activities) throw new Error('Expected the activity menu');
+    await activities.open();
+
+    for (const label of ['importExportActivities', 'roleplayingVoting', 'boardgameVoting', 'downloadBallots']) {
+      const [item] = await activities.getItems({ text: `infosysNav.${label}` });
+      expect(await item.isDisabled()).toBe(true);
+      expect(await (await item.host()).getAttribute('href')).toBeNull();
+    }
+    const [create] = await activities.getItems({ text: 'activities.create' });
+    expect(await (await create.host()).getAttribute('href')).toBe('/activities/new');
   });
 
   describe('participant quick search', () => {
