@@ -38,76 +38,49 @@
   <span class="spacer"></span>
   @if (authService.hasPrivilege('participant_view', 'participant_edit')) {
   <app-participant-quick-search #desktopItem class="toolbar-search" />
-  } }
-
-  <div
-    #desktopItem
-    class="menu-hover-wrapper desktop-only"
-    [attr.inert]="compact() ? '' : null"
-    (mouseenter)="openMenu(langTrigger)"
-    (mouseleave)="closeMenu(langTrigger)"
-  >
-    <button
-      mat-button
-      [matMenuTriggerFor]="langMenu"
-      class="lang-switcher-btn"
-      [attr.aria-label]="'nav.language' | translate"
-      #langTrigger="matMenuTrigger"
-      #desktopTrigger
-    >
-      <span class="flag-icon">
-        @if (translationService.currentLang() === 'da') {
-        <img src="/assets/img/flag_dk.svg" alt="" class="flag-img" />
-        } @else {
-        <img src="/assets/img/flag_en.svg" alt="" class="flag-img" />
-        }
-      </span>
-      <mat-icon>arrow_drop_down</mat-icon>
-    </button>
-    <mat-menu #langMenu="matMenu" [hasBackdrop]="false">
-      <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(langTrigger)">
-        @for (language of languages; track language.code) {
-        <button mat-menu-item (click)="setLang(language.code)">
-          <img [src]="language.flag" alt="" class="flag-img flag-option" />
-          <span>{{ language.label | translate }}</span>
-        </button>
-        }
-      </div>
-    </mat-menu>
-  </div>
-
-  @if (authService.isAuthenticated()) { @if (account(); as account) {
+  } @let user = account();
   <button
     #desktopItem
     type="button"
     mat-icon-button
     class="account-trigger"
     [matMenuTriggerFor]="accountMenu"
-    [attr.aria-label]="('profile.accountMenu' | translate) + ' – ' + account.name"
+    [attr.aria-label]="('profile.accountMenu' | translate) + (user ? ' – ' + user.name : '')"
   >
-    <span aria-hidden="true">{{ account.initials }}</span>
+    @if (user?.initials; as initials) {
+    <span aria-hidden="true">{{ initials }}</span>
+    } @else {
+    <mat-icon>person</mat-icon>
+    }
   </button>
   <mat-menu #accountMenu="matMenu" xPosition="before">
+    @if (user) {
     <div class="account-details">
-      <strong>{{ account.name }}</strong>
-      @if (account.email) {
-      <span>{{ account.email }}</span>
+      <strong>{{ user.name }}</strong>
+      @if (user.email) {
+      <span>{{ user.email }}</span>
       }
     </div>
+    }
     <a mat-menu-item routerLink="/profile">{{ 'profile.edit' | translate }}</a>
+    <mat-divider />
+    <button mat-menu-item [matMenuTriggerFor]="accountLanguages">
+      <mat-icon>language</mat-icon>
+      <span>{{ 'nav.language' | translate }}</span>
+    </button>
+    <mat-menu #accountLanguages="matMenu">
+      @for (language of languages; track language.code) {
+      <button mat-menu-item (click)="setLang(language.code)">
+        <img [src]="language.flag" alt="" class="flag-img flag-option" />
+        <span>{{ language.label | translate }}</span>
+      </button>
+      }
+    </mat-menu>
+    <button mat-menu-item (click)="logout()">
+      <mat-icon>logout</mat-icon>
+      <span>{{ 'nav.logout' | translate }}</span>
+    </button>
   </mat-menu>
-  }
-  <button
-    #desktopItem
-    type="button"
-    mat-icon-button
-    class="desktop-only"
-    [attr.inert]="compact() ? '' : null"
-    (click)="logout()"
-    [title]="'nav.logout' | translate"
-  >
-    <mat-icon>logout</mat-icon>
-  </button>
 
   @if (compact()) {
   <button
@@ -139,25 +112,36 @@
       <span>{{ item.label | translate }}</span>
     </a>
     } }
-    <mat-divider />
-    <button mat-menu-item [matMenuTriggerFor]="mobileLanguages">
-      <mat-icon>language</mat-icon>
-      <span>{{ 'nav.language' | translate }}</span>
-    </button>
-    <mat-menu #mobileLanguages="matMenu">
-      @for (language of languages; track language.code) {
-      <button mat-menu-item (click)="setLang(language.code)">
-        <img [src]="language.flag" alt="" class="flag-img flag-option" />
-        <span>{{ language.label | translate }}</span>
-      </button>
-      }
-    </mat-menu>
-    <button mat-menu-item (click)="logout()">
-      <mat-icon>logout</mat-icon>
-      <span>{{ 'nav.logout' | translate }}</span>
-    </button>
   </mat-menu>
   } } @else {
+  <div class="menu-hover-wrapper" (mouseenter)="openMenu(langTrigger)" (mouseleave)="closeMenu(langTrigger)">
+    <button
+      mat-button
+      [matMenuTriggerFor]="langMenu"
+      class="lang-switcher-btn"
+      [attr.aria-label]="'nav.language' | translate"
+      #langTrigger="matMenuTrigger"
+    >
+      <span class="flag-icon">
+        @if (translationService.currentLang() === 'da') {
+        <img src="/assets/img/flag_dk.svg" alt="" class="flag-img" />
+        } @else {
+        <img src="/assets/img/flag_en.svg" alt="" class="flag-img" />
+        }
+      </span>
+      <mat-icon>arrow_drop_down</mat-icon>
+    </button>
+    <mat-menu #langMenu="matMenu" [hasBackdrop]="false">
+      <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(langTrigger)">
+        @for (language of languages; track language.code) {
+        <button mat-menu-item (click)="setLang(language.code)">
+          <img [src]="language.flag" alt="" class="flag-img flag-option" />
+          <span>{{ language.label | translate }}</span>
+        </button>
+        }
+      </div>
+    </mat-menu>
+  </div>
   <a mat-button routerLink="/signup">{{ 'nav.signup' | translate }}</a>
   <a mat-button routerLink="/login">{{ 'nav.login' | translate }}</a>
   }

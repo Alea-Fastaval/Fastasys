@@ -23,6 +23,7 @@ describe('Toolbar Component', () => {
         provideRouter([
           { path: 'participants', children: [] },
           { path: 'resources/rooms', children: [] },
+          { path: 'login', children: [] },
         ]),
       ],
     }).compileComponents();
@@ -44,7 +45,9 @@ describe('Toolbar Component', () => {
 
   it('should create toolbar component', () => {
     handleInit();
-    expect(component).toBeTruthy();
+    const toolbar: HTMLElement = fixture.nativeElement;
+    expect(toolbar.querySelector('.lang-switcher-btn')).not.toBeNull();
+    expect(toolbar.querySelector('.account-trigger')).toBeNull();
   });
 
   it('should check active route states', () => {
@@ -103,7 +106,7 @@ describe('Toolbar Component', () => {
     expect(toolbar.querySelector('.mobile-menu-trigger')).toBeNull();
 
     // Translated labels can make the desktop navigation wider without a viewport resize.
-    navWidth = 1150;
+    navWidth = 1300;
     resize();
     fixture.detectChanges();
     expect(nav?.hasAttribute('inert')).toBe(true);
@@ -116,10 +119,7 @@ describe('Toolbar Component', () => {
     await menu.open();
     const items = await menu.getItems();
     const itemText = await Promise.all(items.map(item => item.getText()));
-    expect(itemText.slice(-2)).toEqual([
-      expect.stringContaining('nav.language'),
-      expect.stringContaining('nav.logout'),
-    ]);
+    expect(itemText.join(' ')).not.toMatch(/nav\.(language|logout)/);
 
     await menu.clickItem({ text: /nav\.resources/ }, { text: /nav\.rooms/ });
     expect(TestBed.inject(Router).url).toBe('/resources/rooms');
@@ -134,11 +134,11 @@ describe('Toolbar Component', () => {
   });
 
   it.each([
-    { firstName: 'Admin', lastName: 'User', expected: 'Admin User', initials: 'AU' },
-    { firstName: '', lastName: '', expected: 'ada', initials: 'AD' },
+    { firstName: 'Admin', lastName: 'User', expected: 'Admin User', initials: 'AU', compact: false },
+    { firstName: '', lastName: '', expected: 'ada', initials: 'AD', compact: true },
   ])(
-    'shows the account menu for $expected between the language selector and logout',
-    async ({ firstName, lastName, expected, initials }) => {
+    'lets $expected change language and log out from the account menu (compact=$compact)',
+    async ({ firstName, lastName, expected, initials, compact }) => {
       handleInit();
       const toolbar: HTMLElement = fixture.nativeElement;
       expect(toolbar.querySelector('.account-trigger')).toBeNull();
@@ -153,28 +153,31 @@ describe('Toolbar Component', () => {
         privileges: [],
       });
       component.authService.isAuthenticated.set(true);
+      component.compact.set(compact);
       fixture.detectChanges();
 
       const trigger = toolbar.querySelector<HTMLButtonElement>('.account-trigger');
       if (!trigger) throw new Error('Expected the account menu trigger');
       expect(trigger.textContent?.trim()).toBe(initials);
-      expect(trigger.previousElementSibling?.querySelector('.lang-switcher-btn')).not.toBeNull();
-      const logout = Array.from(toolbar.querySelectorAll('button')).find(
-        button => button.querySelector('mat-icon')?.textContent?.trim() === 'logout',
-      );
-      expect(logout && trigger.compareDocumentPosition(logout)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(toolbar.querySelector('.lang-switcher-btn')).toBeNull();
+      expect(toolbar.querySelector('button[title="nav.logout"]')).toBeNull();
 
-      trigger.click();
-      fixture.detectChanges();
-      await fixture.whenStable();
+      const loader = TestbedHarnessEnvironment.loader(fixture);
+      const menu = await loader.getHarness(MatMenuHarness.with({ selector: '.account-trigger' }));
+      await menu.open();
       const panel = TestBed.inject(OverlayContainer).getContainerElement();
       expect(panel.querySelector('.account-details strong')?.textContent?.trim()).toBe(expected);
       expect(panel.querySelector('.account-details span')?.textContent?.trim()).toBe('ada@example.com');
       expect(panel.querySelector('a')?.getAttribute('href')).toBe('/profile');
 
-      component.authService.logout();
-      fixture.detectChanges();
+      await menu.clickItem({ text: /nav\.language/ }, { text: /nav\.danish/ });
+      httpMock.expectOne('/assets/i18n/da.json').flush({});
+      expect(component.translationService.currentLang()).toBe('da');
+
+      await menu.clickItem({ text: /nav\.logout/ });
+      expect(TestBed.inject(Router).url).toBe('/login');
       expect(toolbar.querySelector('.account-trigger')).toBeNull();
+      expect(toolbar.querySelector('.lang-switcher-btn')).not.toBeNull();
     },
   );
 });
