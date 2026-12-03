@@ -58,6 +58,21 @@
       "Sunday": "Søn"
     }
   },
+  "profile": {
+    "accountMenu": "Kontomenu",
+    "edit": "Redigér profil",
+    "loading": "Henter profil …",
+    "loadFailed": "Profilen kunne ikke hentes.",
+    "saveFailed": "Profilen kunne ikke gemmes.",
+    "saved": "Profilen er gemt.",
+    "changePassword": "Skift adgangskode",
+    "currentPassword": "Nuværende adgangskode",
+    "newPassword": "Ny adgangskode",
+    "wrongCurrentPassword": "Den nuværende adgangskode er forkert.",
+    "newPasswordTooLong": "Den nye adgangskode er for lang. Vælg en kortere adgangskode.",
+    "passwordChangeFailed": "Adgangskoden kunne ikke ændres.",
+    "passwordChanged": "Adgangskoden er ændret."
+  },
   "users": {
     "title": "Brugerkonti",
     "subtitle": "Administrer brugerkonti, tildelte roller og status i FastaSys.",

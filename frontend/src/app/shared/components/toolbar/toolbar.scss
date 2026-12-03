@@ -38,6 +38,22 @@
   font-weight: 600;
 }
 
+.account-trigger {
+  flex: 0 0 auto;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.account-details {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 1rem;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
 .flag-icon {
   display: inline-flex;
   align-items: center;
