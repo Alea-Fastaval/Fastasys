@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { ParticipantSearchResult, ParticipantSearchStep } from '@shared/types';
 import { TranslatePipe } from '@shared/pipes';
@@ -10,7 +11,7 @@ import { serializeSearch, toApiSteps } from '../participant-list';
 // participant; so does a search that finds only one. Otherwise the participants found are listed.
 @Component({
   selector: 'app-participant-quick-search',
-  imports: [FormsModule, TranslatePipe],
+  imports: [FormsModule, MatIconModule, TranslatePipe],
   templateUrl: './participant-quick-search.html',
   styleUrl: './participant-quick-search.scss',
 })

@@ -2,13 +2,17 @@
   position: sticky;
   top: 0;
   z-index: 1000;
+  overflow: clip;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .brand {
+  flex: 0 0 auto;
+  color: inherit;
   font-weight: bold;
   font-size: 1.25rem;
   letter-spacing: 0.5px;
+  text-decoration: none;
 }
 
 .spacer {
@@ -17,8 +21,37 @@
 
 .nav-links {
   display: flex;
+  width: max-content;
   gap: 0.5rem;
   align-items: center;
+}
+
+.desktop-only,
+.toolbar-search,
+.mobile-menu-trigger {
+  flex: 0 0 auto;
+}
+
+.compact .desktop-only {
+  // Keep the full layout measurable when it is hidden so it can return as soon as it fits.
+  position: absolute;
+  inset-inline-start: 0;
+  visibility: hidden;
+}
+
+.compact .toolbar-search {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .main-toolbar.compact {
+    padding-inline: 0.5rem;
+  }
+
+  .compact .brand {
+    font-size: 1rem;
+  }
 }
 
 .menu-hover-wrapper {

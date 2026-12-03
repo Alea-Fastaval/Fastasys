@@ -1,11 +1,15 @@
 <form class="quick-search" (ngSubmit)="submit()">
   <input
     type="text"
+    inputmode="search"
     name="term"
     class="wildcardsearch"
     [attr.aria-label]="'participants.quickSearch.label' | translate"
     [ngModel]="term()"
     (ngModelChange)="term.set($event)"
   />
-  <button type="submit">{{ 'participants.quickSearch.button' | translate }}</button>
+  <button type="submit" [attr.aria-label]="'participants.quickSearch.button' | translate">
+    <span>{{ 'participants.quickSearch.button' | translate }}</span>
+    <mat-icon class="search-icon">search</mat-icon>
+  </button>
 </form>
