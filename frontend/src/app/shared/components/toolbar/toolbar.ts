@@ -75,7 +75,7 @@ export class Toolbar implements AfterViewInit {
   @ViewChildren('desktopTrigger', { read: MatMenuTrigger })
   private readonly desktopMenuTriggers?: QueryList<MatMenuTrigger>;
 
-  private closeTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingClose: { trigger: MatMenuTrigger; timer: ReturnType<typeof setTimeout> } | null = null;
 
   constructor() {
     effect(() => {
@@ -131,25 +131,38 @@ export class Toolbar implements AfterViewInit {
   }
 
   public openMenu(trigger: MatMenuTrigger): void {
-    this.cancelClose();
-    if (!trigger.menuOpen) {
-      trigger.openMenu();
-    }
+    this.cancelClose(trigger);
+    trigger.openMenu();
+  }
+
+  public closeOtherDesktopMenus(opened: MatMenuTrigger): void {
+    this.desktopMenuTriggers?.forEach(trigger => {
+      if (trigger === opened || !trigger.menuOpen) return;
+
+      // Focus belongs to the new menu when switching between desktop sections.
+      const restoreFocus = trigger.restoreFocus;
+      trigger.restoreFocus = false;
+      trigger.closeMenu();
+      trigger.restoreFocus = restoreFocus;
+    });
   }
 
   public closeMenu(trigger: MatMenuTrigger): void {
-    this.closeTimer = setTimeout(() => {
-      if (trigger.menuOpen) {
-        trigger.closeMenu();
-      }
+    if (!trigger.menuOpen) return;
+
+    this.cancelClose();
+    const timer = setTimeout(() => {
+      this.pendingClose = null;
+      trigger.closeMenu();
     }, 150);
+    this.pendingClose = { trigger, timer };
   }
 
-  public cancelClose(): void {
-    if (this.closeTimer) {
-      clearTimeout(this.closeTimer);
-      this.closeTimer = null;
-    }
+  public cancelClose(trigger?: MatMenuTrigger): void {
+    if (!this.pendingClose || (trigger && this.pendingClose.trigger !== trigger)) return;
+
+    clearTimeout(this.pendingClose.timer);
+    this.pendingClose = null;
   }
 
   public setLang(lang: SupportedLang): void {

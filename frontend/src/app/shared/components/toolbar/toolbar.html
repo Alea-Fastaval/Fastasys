@@ -15,6 +15,8 @@
         mat-button
         [matMenuTriggerFor]="desktopGroup"
         [class.active-link]="isGroupActive(item.activePaths)"
+        (menuOpened)="closeOtherDesktopMenus(groupTrigger)"
+        (menuClosed)="cancelClose(groupTrigger)"
         #groupTrigger="matMenuTrigger"
         #desktopTrigger
       >
@@ -22,7 +24,7 @@
         <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
       </button>
       <mat-menu #desktopGroup="matMenu" class="infosys-navigation-panel" [hasBackdrop]="false">
-        <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(groupTrigger)">
+        <div (mouseenter)="cancelClose(groupTrigger)" (mouseleave)="closeMenu(groupTrigger)">
           @for (link of item.links; track link.label) { @if (availablePath(link); as path) {
           <a mat-menu-item [routerLink]="path" [queryParams]="link.queryParams">{{ link.label | translate }}</a>
           } @else {
@@ -141,6 +143,7 @@
       [matMenuTriggerFor]="langMenu"
       class="lang-switcher-btn"
       [attr.aria-label]="'nav.language' | translate"
+      (menuClosed)="cancelClose(langTrigger)"
       #langTrigger="matMenuTrigger"
     >
       <span class="flag-icon">
@@ -153,7 +156,7 @@
       <mat-icon>arrow_drop_down</mat-icon>
     </button>
     <mat-menu #langMenu="matMenu" [hasBackdrop]="false">
-      <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(langTrigger)">
+      <div (mouseenter)="cancelClose(langTrigger)" (mouseleave)="closeMenu(langTrigger)">
         @for (language of languages; track language.code) {
         <button mat-menu-item (click)="setLang(language.code)">
           <img [src]="language.flag" alt="" class="flag-img flag-option" />

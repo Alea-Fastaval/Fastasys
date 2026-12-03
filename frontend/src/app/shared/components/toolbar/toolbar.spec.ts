@@ -57,6 +57,48 @@ describe('Toolbar Component', () => {
     expect(component.isGroupActive(['/user-management'])).toBe(false);
   });
 
+  it('keeps only the current desktop submenu open when moving across the toolbar', () => {
+    component.authService.isAuthenticated.set(true);
+    handleInit();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      const toolbar: HTMLElement = fixture.nativeElement;
+      const groups = Array.from(toolbar.querySelectorAll<HTMLElement>('.nav-links .menu-hover-wrapper'));
+      const expandedGroups = () => groups.filter(group => group.querySelector('button[aria-expanded="true"]'));
+      const [participants] = groups;
+      participants.dispatchEvent(new MouseEvent('mouseenter'));
+      fixture.detectChanges();
+      expect(expandedGroups()).toEqual([participants]);
+
+      const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+      const panelContent = overlay.querySelector('[role="menu"] .mat-mdc-menu-content > div');
+      if (!panelContent) throw new Error('Expected the participant submenu');
+      participants.dispatchEvent(new MouseEvent('mouseleave'));
+      panelContent.dispatchEvent(new MouseEvent('mouseenter'));
+      vi.advanceTimersByTime(150);
+      fixture.detectChanges();
+      expect(expandedGroups()).toEqual([participants]);
+
+      panelContent.dispatchEvent(new MouseEvent('mouseleave'));
+      let previous = participants;
+      for (const group of [...groups].reverse()) {
+        previous.dispatchEvent(new MouseEvent('mouseleave'));
+        group.dispatchEvent(new MouseEvent('mouseenter'));
+        fixture.detectChanges();
+        expect(expandedGroups()).toEqual([group]);
+        previous = group;
+      }
+
+      previous.dispatchEvent(new MouseEvent('mouseleave'));
+      vi.advanceTimersByTime(150);
+      fixture.detectChanges();
+      expect(expandedGroups()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('switches to a compact menu when the full toolbar no longer fits', async () => {
     let resize: (() => void) | undefined;
     const observed = new Set<HTMLElement>();
