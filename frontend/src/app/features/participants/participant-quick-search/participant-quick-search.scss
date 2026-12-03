@@ -14,8 +14,11 @@
   }
 
   button {
+    display: grid;
+    place-items: center;
     flex-shrink: 0;
-    padding: 0.3rem 0.6rem;
+    min-height: 2rem;
+    padding: 0.3rem 0.4rem;
     border: none;
     border-radius: 4px;
     cursor: pointer;
@@ -23,27 +26,8 @@
   }
 }
 
-.search-icon {
-  display: none;
-}
-
 @media (max-width: 600px) {
   .quick-search {
     margin-inline: 0.25rem;
-  }
-
-  .quick-search button {
-    display: grid;
-    place-items: center;
-    min-height: 2rem;
-    padding-inline: 0.4rem;
-  }
-
-  .quick-search button span {
-    display: none;
-  }
-
-  .search-icon {
-    display: block;
   }
 }
