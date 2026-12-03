@@ -12,8 +12,15 @@ export class AuthService {
 
   private readonly http = inject(HttpClient);
 
-  public currentUser = signal<UserInfo | null>(this.getStoredUser());
-  public isAuthenticated = signal<boolean>(!!this.getToken());
+  public currentUser = signal<UserInfo | null>(null);
+  public isAuthenticated = signal(false);
+
+  constructor() {
+    if (this.hasUnexpiredToken()) {
+      this.currentUser.set(this.getStoredUser());
+      this.isAuthenticated.set(true);
+    }
+  }
 
   public login(credentials: { username: string; password: string }): Observable<AuthResponse> {
     return this.http.post<AuthResponse>('/api/auth/login', credentials).pipe(
@@ -48,6 +55,26 @@ export class AuthService {
   public getToken(): string | null {
     if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') return null;
     return localStorage.getItem(this.TOKEN_KEY);
+  }
+
+  public hasUnexpiredToken(): boolean {
+    const token = this.getToken();
+    if (token && this.isUnexpiredJwt(token)) return true;
+
+    this.logout();
+    return false;
+  }
+
+  private isUnexpiredJwt(token: string): boolean {
+    const parts = token.split('.');
+    if (parts.length !== 3 || parts.some(part => !part)) return false;
+
+    try {
+      const { exp } = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return typeof exp === 'number' && Number.isFinite(exp) && exp > Date.now() / 1000;
+    } catch {
+      return false;
+    }
   }
 
   private getStoredUser(): UserInfo | null {
