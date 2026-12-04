@@ -12,6 +12,7 @@ export interface FoodTypeFields {
   price: number | null;
   mealPeriod: MealPeriod | null;
   diet: FoodDiet | null;
+  servingIds: number[];
 }
 
 export interface ServingFields {
@@ -19,12 +20,12 @@ export interface ServingFields {
   mealPeriod: MealPeriod;
   startsAt: string;
   endsAt: string;
-  foodTypeIds: number[];
 }
 
 export interface FoodServing extends ServingFields {
   id: number;
   isCurrent: boolean;
+  foodTypeIds: number[];
 }
 
 export interface FoodCount {

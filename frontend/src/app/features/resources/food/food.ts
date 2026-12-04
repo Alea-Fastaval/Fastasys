@@ -28,6 +28,7 @@ const blankType = (): FoodTypeFields => ({
   price: null,
   mealPeriod: null,
   diet: 'Standard',
+  servingIds: [],
 });
 
 @Component({
@@ -48,7 +49,7 @@ export class FoodComponent implements OnInit {
   readonly canTrade = this.auth.hasPrivilege('food_marketplace_edit');
   readonly canViewMarket = this.canTrade || this.auth.hasPrivilege('food_marketplace_view');
   readonly sections: Section[] = [
-    ...(this.canView ? (['types', 'servings'] as const) : []),
+    ...(this.canView ? (['servings', 'types'] as const) : []),
     ...(this.canViewMarket ? (['market'] as const) : []),
   ];
   readonly section = signal<Section>(this.sections[0] ?? 'types');
@@ -67,7 +68,7 @@ export class FoodComponent implements OnInit {
 
   typeFields = blankType();
   editingType: number | null = null;
-  servingFields: ServingFields = { date: '', mealPeriod: 'Breakfast', startsAt: '', endsAt: '', foodTypeIds: [] };
+  servingFields: ServingFields = { date: '', mealPeriod: 'Breakfast', startsAt: '', endsAt: '' };
   orderParticipant: number | null = null;
   orderDish: number | null = null;
   quantity: number | null = 1;
@@ -116,6 +117,7 @@ export class FoodComponent implements OnInit {
       mealPeriod: type.mealPeriod,
       diet: type.diet,
       price: type.price,
+      servingIds: this.servingsForType(type.id).map(serving => serving.id),
     };
     this.saved.set(null);
     this.actionError.set(null);
@@ -134,21 +136,30 @@ export class FoodComponent implements OnInit {
       );
       this.resetType();
       this.saved.set('typeSaved');
+      this.setServings(await this.api.servings());
     });
   }
 
-  public changeServingPeriod(period: MealPeriod): void {
-    this.servingFields.mealPeriod = period;
-    this.servingFields.foodTypeIds = [];
+  public changeTypePeriod(period: MealPeriod | null): void {
+    this.typeFields.mealPeriod = period;
+    this.typeFields.servingIds = [];
   }
 
-  public get servingDishes(): FoodType[] {
-    return this.types().filter(type => type.mealPeriod === this.servingFields.mealPeriod);
+  public get matchingServings(): FoodServing[] {
+    return this.servings().filter(serving => serving.mealPeriod === this.typeFields.mealPeriod);
   }
 
-  public toggleServingDish(id: number, checked: boolean): void {
-    const ids = this.servingFields.foodTypeIds;
-    this.servingFields.foodTypeIds = checked ? [...ids, id] : ids.filter(value => value !== id);
+  public toggleTypeServing(id: number, checked: boolean): void {
+    const ids = this.typeFields.servingIds;
+    this.typeFields.servingIds = checked ? [...ids, id] : ids.filter(value => value !== id);
+  }
+
+  public servingsForType(id: number): FoodServing[] {
+    return this.servings().filter(serving => serving.foodTypeIds.includes(id));
+  }
+
+  public servingDate(date: string): string {
+    return new Intl.DateTimeFormat(this.lang(), { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(date));
   }
 
   public createServing(): void {

@@ -10,10 +10,10 @@ using Npgsql;
 namespace Fastasys.ApiService.Controllers;
 
 public record FoodTypeRequest([Required, MaxLength(256)] string Name, [Required, MaxLength(256)] string NameEnglish,
-    [Required] decimal? Price, [Required] MealPeriod? MealPeriod, [Required] FoodDiet? Diet);
+    [Required] decimal? Price, [Required] MealPeriod? MealPeriod, [Required] FoodDiet? Diet, [Required] int[] ServingIds);
 
 public record FoodServingRequest([Required] DateOnly? Date, [Required] MealPeriod? MealPeriod,
-    [Required] TimeOnly? StartsAt, [Required] TimeOnly? EndsAt, [Required] int[] FoodTypeIds);
+    [Required] TimeOnly? StartsAt, [Required] TimeOnly? EndsAt);
 
 public record FoodServingDto(int Id, DateOnly Date, MealPeriod MealPeriod, TimeOnly StartsAt, TimeOnly EndsAt, int[] FoodTypeIds, bool IsCurrent);
 
@@ -39,7 +39,10 @@ public class FoodController(InfosysDbContext db) : ControllerBase
     {
         var food = new FoodType();
         if (!ApplyType(food, request)) return BadRequest(new { code = "invalidType" });
+        var servings = await LoadTypeServings(null, request.ServingIds, ct);
+        if (!ValidTypeServings(servings, request)) return BadRequest(new { code = "invalidTypeServings" });
         db.FoodTypes.Add(food);
+        foreach (var serving in servings) serving.FoodTypes.Add(food);
         await db.SaveChangesAsync(ct);
         return StatusCode(StatusCodes.Status201Created, food);
     }
@@ -51,9 +54,22 @@ public class FoodController(InfosysDbContext db) : ControllerBase
         await using var transaction = await FoodOrders.LockTypes(db, [id], ct);
         var food = await db.FoodTypes.FindAsync([id], ct);
         if (food is null) return NotFound(new { code = "typeNotFound" });
-        if (food.MealPeriod != request.MealPeriod && await db.FoodServings.AnyAsync(serving => serving.FoodTypes.Any(type => type.Id == id), ct))
-            return Conflict(new { code = "typeAssigned" });
         if (!ApplyType(food, request)) return BadRequest(new { code = "invalidType" });
+        var servings = await LoadTypeServings(id, request.ServingIds, ct);
+        if (!ValidTypeServings(servings, request)) return BadRequest(new { code = "invalidTypeServings" });
+        var removed = servings.Where(s => !request.ServingIds.Contains(s.Id)).ToArray();
+        if (removed.Length > 0)
+        {
+            if (transaction is not null) await FoodOrders.LockServingRows(db, removed.Select(s => s.Id).ToArray(), ct);
+            var dates = removed.Select(s => FoodOrders.OrderDate(s.Date)).ToArray();
+            if (await db.ParticipantFoods.AnyAsync(o => o.FoodTypeId == id && dates.Contains(o.Date) &&
+                (o.Quantity > 0 || o.Handouts.Any() || o.Offers.Any()), ct))
+                return Conflict(new { code = "servingHasOrders" });
+        }
+
+        foreach (var serving in removed) serving.FoodTypes.Remove(food);
+        foreach (var serving in servings.Where(s => request.ServingIds.Contains(s.Id) && !s.FoodTypes.Contains(food)))
+            serving.FoodTypes.Add(food);
 
         await db.SaveChangesAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
@@ -78,20 +94,14 @@ public class FoodController(InfosysDbContext db) : ControllerBase
             request.StartsAt is not TimeOnly starts || request.EndsAt is not TimeOnly ends || ends <= starts)
             return BadRequest(new { code = "invalidServing" });
 
-        var ids = request.FoodTypeIds.Distinct().ToArray();
-        if (ids.Length == 0) return BadRequest(new { code = "invalidServingTypes" });
-        await using var transaction = await FoodOrders.LockTypes(db, ids, ct);
-        var types = await db.FoodTypes.Where(food => ids.Contains(food.Id) && food.IsActive && food.MealPeriod == period).ToListAsync(ct);
-        if (ids.Length != types.Count) return BadRequest(new { code = "invalidServingTypes" });
         if (await db.FoodServings.AnyAsync(s => s.Date == date && s.MealPeriod == period, ct))
             return Conflict(new { code = "servingExists" });
 
-        var serving = new FoodServing { Date = date, MealPeriod = period, StartsAt = starts, EndsAt = ends, FoodTypes = types };
+        var serving = new FoodServing { Date = date, MealPeriod = period, StartsAt = starts, EndsAt = ends };
         db.FoodServings.Add(serving);
         try
         {
             await db.SaveChangesAsync(ct);
-            if (transaction is not null) await transaction.CommitAsync(ct);
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
@@ -148,6 +158,7 @@ public class FoodController(InfosysDbContext db) : ControllerBase
     public async Task<IActionResult> OrderFood(OrderFoodDto request, CancellationToken ct)
     {
         if (request.Quantity <= 0) return BadRequest(new { code = "invalidOrder" });
+        await using var transaction = await FoodOrders.LockTypes(db, [request.FoodTypeId], ct);
         if (!await db.FoodTypes.AnyAsync(food => food.Id == request.FoodTypeId && food.IsActive, ct))
             return NotFound(new { code = "typeNotFound" });
         if (!await db.Participants.AnyAsync(p => p.Id == request.ParticipantId && !p.IsAnnulled, ct))
@@ -160,12 +171,24 @@ public class FoodController(InfosysDbContext db) : ControllerBase
         try
         {
             await db.SaveChangesAsync(ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             return Conflict(new { code = "orderExists" });
         }
         return Ok(new { message = "Food ordered successfully" });
+    }
+
+    private Task<List<FoodServing>> LoadTypeServings(int? typeId, int[] servingIds, CancellationToken ct) =>
+        db.FoodServings.Include(s => s.FoodTypes)
+            .Where(s => servingIds.Contains(s.Id) || s.FoodTypes.Any(type => type.Id == typeId)).ToListAsync(ct);
+
+    private static bool ValidTypeServings(List<FoodServing> servings, FoodTypeRequest request)
+    {
+        var selected = servings.Where(s => request.ServingIds.Contains(s.Id)).ToArray();
+        return selected.Length > 0 && selected.Length == request.ServingIds.Distinct().Count() &&
+            selected.All(s => s.MealPeriod == request.MealPeriod);
     }
 
     private static bool ApplyType(FoodType food, FoodTypeRequest request)

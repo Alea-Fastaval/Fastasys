@@ -48,7 +48,12 @@
             <th scope="row">{{ dishName(type.id) }}</th>
             <td>
               {{ (type.mealPeriod ? 'foodManagement.periods.' + type.mealPeriod : 'foodManagement.unclassified') |
-              translate }}
+              translate }} @for (serving of servingsForType(type.id); track serving.id) {
+              <div>
+                {{ serving.date | date: 'dd/MM/yyyy' }} · {{ serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0,
+                5) }}
+              </div>
+              }
             </td>
             <td>{{ (type.diet ? 'foodManagement.diets.' + type.diet : 'foodManagement.unclassified') | translate }}</td>
             <td>{{ type.price | currency: 'DKK' }}</td>
@@ -92,13 +97,30 @@
           </label>
           <label
             >{{ 'foodManagement.period' | translate }}
-            <select name="period" [(ngModel)]="typeFields.mealPeriod" required>
+            <select name="period" [ngModel]="typeFields.mealPeriod" (ngModelChange)="changeTypePeriod($event)" required>
               <option [ngValue]="null">{{ 'foodManagement.choosePeriod' | translate }}</option>
               @for (period of periods; track period) {
               <option [ngValue]="period">{{ 'foodManagement.periods.' + period | translate }}</option>
               }
             </select>
           </label>
+          @if (typeFields.mealPeriod) {
+          <fieldset class="choices">
+            <legend>{{ 'foodManagement.servings' | translate }}</legend>
+            @for (serving of matchingServings; track serving.id) {
+            <label class="inline">
+              <input
+                type="checkbox"
+                [checked]="typeFields.servingIds.includes(serving.id)"
+                (change)="toggleTypeServing(serving.id, $event.target.checked)"
+              />
+              {{ servingDate(serving.date) }} · {{ serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0, 5) }}
+            </label>
+            } @empty {
+            <p>{{ 'foodManagement.noTypeServings' | translate }}</p>
+            }
+          </fieldset>
+          }
           <label
             >{{ 'foodManagement.diet' | translate }}
             <select name="diet" [(ngModel)]="typeFields.diet" required>
@@ -108,7 +130,11 @@
             </select>
           </label>
           <div class="actions">
-            <button mat-flat-button type="submit" [disabled]="busy() || typeForm.invalid">
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="busy() || typeForm.invalid || typeFields.servingIds.length === 0"
+            >
               {{ 'common.save' | translate }}
             </button>
             @if (editingType !== null) {
@@ -146,6 +172,9 @@
     <div class="stack">
       <app-card>
         <h2>{{ 'foodManagement.servingCounts' | translate }}</h2>
+        @if (serving.foodTypeIds.length === 0) {
+        <p>{{ 'foodManagement.emptyServing' | translate }}</p>
+        } @else {
         <table>
           <thead>
             <tr>
@@ -164,8 +193,9 @@
             }
           </tbody>
         </table>
+        }
       </app-card>
-      @if (canOrder) {
+      @if (canOrder && serving.foodTypeIds.length > 0) {
       <app-card>
         <h2>{{ 'foodManagement.setOrder' | translate }}</h2>
         <form #orderForm="ngForm" (ngSubmit)="orderForm.valid && setOrder()">
@@ -206,11 +236,7 @@
           </label>
           <label
             >{{ 'foodManagement.period' | translate }}
-            <select
-              name="servingPeriod"
-              [ngModel]="servingFields.mealPeriod"
-              (ngModelChange)="changeServingPeriod($event)"
-            >
+            <select name="servingPeriod" [(ngModel)]="servingFields.mealPeriod">
               @for (period of periods; track period) {
               <option [ngValue]="period">{{ 'foodManagement.periods.' + period | translate }}</option>
               }
@@ -224,25 +250,7 @@
             >{{ 'foodManagement.endsAt' | translate }}
             <input name="endsAt" type="time" [(ngModel)]="servingFields.endsAt" required />
           </label>
-          <fieldset class="choices">
-            <legend>{{ 'foodManagement.servingDishes' | translate }}</legend>
-            @for (type of servingDishes; track type.id) {
-            <label class="inline"
-              ><input
-                type="checkbox"
-                [checked]="servingFields.foodTypeIds.includes(type.id)"
-                (change)="toggleServingDish(type.id, $event.target.checked)"
-              />{{ dishName(type.id) }}</label
-            >
-            } @empty {
-            <p>{{ 'foodManagement.noServingDishes' | translate }}</p>
-            }
-          </fieldset>
-          <button
-            mat-flat-button
-            type="submit"
-            [disabled]="busy() || servingForm.invalid || servingFields.foodTypeIds.length === 0"
-          >
+          <button mat-flat-button type="submit" [disabled]="busy() || servingForm.invalid">
             {{ 'common.save' | translate }}
           </button>
         </fieldset>

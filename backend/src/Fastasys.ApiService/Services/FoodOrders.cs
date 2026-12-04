@@ -34,9 +34,12 @@ internal static class FoodOrders
     public static Task<IDbContextTransaction?> LockServing(InfosysDbContext db, int id, CancellationToken ct) =>
         Lock(db, $"SELECT 1 FROM \"FoodServings\" WHERE \"Id\" = {id} FOR UPDATE", ct);
 
-    // Rescheduling a dish's meal period must not race with assigning it to a serving.
+    // Serialize edits to a dish and legacy orders for that dish.
     public static Task<IDbContextTransaction?> LockTypes(InfosysDbContext db, int[] ids, CancellationToken ct) =>
-        Lock(db, $"SELECT 1 FROM \"FoodTypes\" WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR UPDATE", ct);
+        Lock(db, $"SELECT 1 FROM \"FoodTypes\" WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR NO KEY UPDATE", ct);
+
+    public static Task<int> LockServingRows(InfosysDbContext db, int[] ids, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"FoodServings\" WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR UPDATE", ct);
 
     private static async Task<IDbContextTransaction?> Lock(InfosysDbContext db, FormattableString query, CancellationToken ct)
     {

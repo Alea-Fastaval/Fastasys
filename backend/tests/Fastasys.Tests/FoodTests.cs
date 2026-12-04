@@ -29,20 +29,30 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         using var unprivileged = await helper.CreateClientWithPrivilegeAsync([]);
         using var staff = await helper.CreateClientWithPrivilegeAsync(
             ["food_edit", "food_participant_edit", "food_distribute_edit", "food_marketplace_edit"]);
-        var fields = new FoodTypeRequest("Kyllingesandwich", "Chicken sandwich", 49.50m, MealPeriod.Lunch, FoodDiet.Standard);
+        var date = new DateOnly(2037, 3, 26);
+        var servingFields = new FoodServingRequest(date, MealPeriod.Lunch, new(12, 0), new(14, 0));
+        var lunch = await CreateServing(staff, servingFields);
+        Assert.Empty(lunch.FoodTypeIds);
+        var nextDay = await CreateServing(staff, servingFields with { Date = date.AddDays(1) });
+        var dinner = await CreateServing(staff, servingFields with { MealPeriod = MealPeriod.Dinner, StartsAt = new(17, 0), EndsAt = new(19, 0) });
+        var fields = new FoodTypeRequest("Kyllingesandwich", "Chicken sandwich", 49.50m, MealPeriod.Dinner, FoodDiet.Standard, [dinner.Id]);
         using var rejected = await unprivileged.PostAsJsonAsync("/api/food/types", fields, Ct);
         Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
 
         using var dishResponse = await staff.PostAsJsonAsync("/api/food/types", fields, Ct);
         Assert.Equal(HttpStatusCode.Created, dishResponse.StatusCode);
         var dish = (await dishResponse.Content.ReadFromJsonAsync<FoodType>(Ct))!;
-        var date = new DateOnly(2037, 3, 26);
-        var servingFields = new FoodServingRequest(date, MealPeriod.Lunch, new(12, 0), new(14, 0), [dish.Id]);
-        var lunch = await CreateServing(staff, servingFields);
-        var nextDay = await CreateServing(staff, servingFields with { Date = date.AddDays(1) });
+        var lunchDish = fields with { MealPeriod = MealPeriod.Lunch, ServingIds = [lunch.Id] };
+        using var updated = await staff.PutAsJsonAsync($"/api/food/types/{dish.Id}", lunchDish, Ct);
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        var servings = await staff.GetFromJsonAsync<FoodServingDto[]>("/api/food/servings", Ct);
+        Assert.Equal(dish.Id, Assert.Single(servings!.Single(s => s.Id == lunch.Id).FoodTypeIds));
+        Assert.Empty(servings!.Single(s => s.Id == dinner.Id).FoodTypeIds);
         var root = $"/api/food/servings/{lunch.Id}";
         using var order = await staff.PutAsJsonAsync(root + "/order", new SetFoodOrderDto(seller.Id, dish.Id, 2), Ct);
         Assert.Equal(HttpStatusCode.NoContent, order.StatusCode);
+        using var dateChange = await staff.PutAsJsonAsync($"/api/food/types/{dish.Id}", lunchDish with { ServingIds = [nextDay.Id] }, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, dateChange.StatusCode);
         var lookup = root + $"/participants/{ParticipantRules.Ean8ForParticipant(seller.Id, date.Year)}";
         var sellerOrders = await staff.GetFromJsonAsync<FoodParticipantDto>(lookup, Ct);
         Assert.Equal(2, Assert.Single(sellerOrders!.Orders).Remaining);
@@ -87,9 +97,11 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         db.AddRange(person, dish);
         await db.SaveChangesAsync(Ct);
         var catalog = new FoodController(db);
-        var fields = new FoodServingRequest(new DateOnly(2037, 3, 26), MealPeriod.Breakfast, new(8, 0), new(10, 0), [dish.Id]);
+        var fields = new FoodServingRequest(new DateOnly(2037, 3, 26), MealPeriod.Breakfast, new(8, 0), new(10, 0));
         var created = Assert.IsType<ObjectResult>((await catalog.CreateServing(fields, Ct)).Result);
         var serving = Assert.IsType<FoodServingDto>(created.Value);
+        var assigned = await catalog.UpdateType(dish.Id, new(dish.Name, dish.NameEnglish, 45, MealPeriod.Breakfast, FoodDiet.Standard, [serving.Id]), Ct);
+        Assert.NotNull(assigned.Value);
         Assert.IsType<NoContentResult>(await catalog.SetOrder(serving.Id, new(person.Id, dish.Id, 1), Ct));
 
         async Task<IActionResult> HandOut()
