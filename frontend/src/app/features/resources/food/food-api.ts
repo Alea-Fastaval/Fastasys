@@ -12,7 +12,7 @@ export interface FoodTypeFields {
   price: number | null;
   mealPeriod: MealPeriod | null;
   diet: FoodDiet | null;
-  servingIds: number[];
+  servingId: number | null;
 }
 
 export interface ServingFields {
@@ -73,10 +73,12 @@ export class FoodApi {
   }
 
   public saveType(fields: FoodTypeFields, id: number | null) {
+    const { servingId, ...details } = fields;
+    const request = { ...details, servingIds: servingId === null ? [] : [servingId] };
     return firstValueFrom(
       id === null
-        ? this.http.post<FoodType>(this.root + '/types', fields)
-        : this.http.put<FoodType>(this.root + '/types/' + id, fields),
+        ? this.http.post<FoodType>(this.root + '/types', request)
+        : this.http.put<FoodType>(this.root + '/types/' + id, request),
     );
   }
 

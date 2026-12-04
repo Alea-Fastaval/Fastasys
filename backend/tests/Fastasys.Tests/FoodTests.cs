@@ -43,6 +43,11 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Equal(HttpStatusCode.Created, dishResponse.StatusCode);
         var dish = (await dishResponse.Content.ReadFromJsonAsync<FoodType>(Ct))!;
         var lunchDish = fields with { MealPeriod = MealPeriod.Lunch, ServingIds = [lunch.Id] };
+        var multiDayDish = lunchDish with { ServingIds = [lunch.Id, nextDay.Id] };
+        using var rejectedCreate = await staff.PostAsJsonAsync("/api/food/types", multiDayDish, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, rejectedCreate.StatusCode);
+        using var rejectedEdit = await staff.PutAsJsonAsync($"/api/food/types/{dish.Id}", multiDayDish, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, rejectedEdit.StatusCode);
         using var updated = await staff.PutAsJsonAsync($"/api/food/types/{dish.Id}", lunchDish, Ct);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var servings = await staff.GetFromJsonAsync<FoodServingDto[]>("/api/food/servings", Ct);

@@ -1,36 +1,15 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import {
-  Component,
-  ElementRef,
-  Injector,
-  OnInit,
-  afterNextRender,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
 import { Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FoodType } from '@shared/types';
-import {
-  FoodApi,
-  FoodCount,
-  FoodOffer,
-  FoodParticipant,
-  FoodPortion,
-  FoodServing,
-  FoodTypeFields,
-  foodDiets,
-  foodError,
-} from './food-api';
+import { FoodApi, FoodCount, FoodOffer, FoodParticipant, FoodPortion, FoodServing, foodError } from './food-api';
 import { CreateServingDialog } from './create-serving-dialog';
+import { FoodTypeDialog, FoodTypeDialogData } from './food-type-dialog';
 import { dishLabel, formatServingDate, groupServingsByDay } from './food-labels';
 
 type Section = 'types' | 'servings' | 'orders' | 'market';
@@ -40,27 +19,9 @@ interface OrderChoice {
   foodTypeId: number;
 }
 
-const blankType = (): FoodTypeFields => ({
-  name: '',
-  nameEnglish: '',
-  price: null,
-  mealPeriod: null,
-  diet: 'Standard',
-  servingIds: [],
-});
-
 @Component({
   selector: 'app-food',
-  imports: [
-    Card,
-    CurrencyPipe,
-    DatePipe,
-    FormsModule,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatSelectModule,
-    TranslatePipe,
-  ],
+  imports: [Card, CurrencyPipe, DatePipe, FormsModule, MatButtonModule, TranslatePipe],
   templateUrl: './food.html',
   styleUrl: './food.scss',
 })
@@ -69,8 +30,6 @@ export class FoodComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly translation = inject(TranslationService);
   private readonly dialog = inject(MatDialog);
-  private readonly injector = inject(Injector);
-  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
   private pendingOffer: FoodPortion | null = null;
 
   readonly canEdit = this.auth.hasPrivilege('food_edit');
@@ -85,7 +44,6 @@ export class FoodComponent implements OnInit {
   ];
   readonly section = signal<Section>(this.sections[0] ?? 'types');
 
-  readonly diets = foodDiets;
   readonly types = signal<FoodType[]>([]);
   readonly servings = signal<FoodServing[]>([]);
   readonly servingsByDay = computed(() => groupServingsByDay(this.servings()));
@@ -110,7 +68,6 @@ export class FoodComponent implements OnInit {
         return this.dishName(a.type.id).localeCompare(this.dishName(b.type.id), this.translation.currentLang());
       }),
   );
-  readonly typeFormOpen = signal(false);
   readonly orderChoices = computed(() =>
     this.servings().flatMap(serving =>
       [...serving.foodTypeIds]
@@ -126,8 +83,6 @@ export class FoodComponent implements OnInit {
   readonly actionError = signal<string | null>(null);
   readonly saved = signal<string | null>(null);
 
-  typeFields = blankType();
-  editingType: number | null = null;
   orderParticipant: number | null = null;
   orderDish: OrderChoice | null = null;
   quantity: number | null = 1;
@@ -168,39 +123,6 @@ export class FoodComponent implements OnInit {
     void this.run(() => this.loadServing());
   }
 
-  public editType(type: FoodType): void {
-    this.openTypeForm();
-    this.editingType = type.id;
-    this.typeFields = {
-      name: type.name,
-      nameEnglish: type.nameEnglish,
-      mealPeriod: type.mealPeriod,
-      diet: type.diet,
-      price: type.price,
-      servingIds: this.servingsForType(type.id).map(serving => serving.id),
-    };
-    this.saved.set(null);
-    this.actionError.set(null);
-  }
-
-  public resetType(): void {
-    this.typeFormOpen.set(false);
-    this.editingType = null;
-    this.typeFields = blankType();
-  }
-
-  public newType(): void {
-    this.resetType();
-    this.saved.set(null);
-    this.actionError.set(null);
-    this.openTypeForm();
-  }
-
-  private openTypeForm(): void {
-    this.typeFormOpen.set(true);
-    afterNextRender(() => this.nameInput()?.nativeElement.focus(), { injector: this.injector });
-  }
-
   public weekdayName(date: string): string {
     return this.weekday().format(new Date(date));
   }
@@ -210,25 +132,20 @@ export class FoodComponent implements OnInit {
     return diet ? 'foodManagement.diets.' + diet : 'foodManagement.unclassified';
   }
 
-  public saveType(): void {
-    void this.run(async () => {
-      const type = await this.api.saveType(this.typeFields, this.editingType);
-      this.types.update(types =>
-        [...types.filter(item => item.id !== type.id), type].sort((a, b) => a.name.localeCompare(b.name)),
-      );
-      this.resetType();
-      this.saved.set('typeSaved');
-      this.setServings(await this.api.servings());
-    });
-  }
-
-  public changeTypeServings(ids: number[]): void {
-    this.typeFields.servingIds = ids;
-    this.typeFields.mealPeriod = this.selectedTypeServings[0]?.mealPeriod ?? null;
-  }
-
-  public get selectedTypeServings(): FoodServing[] {
-    return this.servings().filter(serving => this.typeFields.servingIds.includes(serving.id));
+  public openTypeDialog(type: FoodType | null = null): void {
+    this.dialog
+      .open<FoodTypeDialog, FoodTypeDialogData, FoodType>(FoodTypeDialog, {
+        data: { type, servings: this.servings() },
+      })
+      .afterClosed()
+      .subscribe(savedType => {
+        if (!savedType) return;
+        void this.run(async () => {
+          this.types.update(types => [...types.filter(item => item.id !== savedType.id), savedType]);
+          this.setServings(await this.api.servings());
+          this.saved.set('typeSaved');
+        });
+      });
   }
 
   public servingsForType(id: number): FoodServing[] {

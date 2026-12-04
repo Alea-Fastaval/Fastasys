@@ -65,7 +65,7 @@ describe('Participant food orders', () => {
 
     const menu = root.querySelector<HTMLSelectElement>('select[name="orderDish"]');
     assert(menu);
-    expect(menu.options[2].textContent).toMatch(/Friday.*Lunch.*Falafel \(Vegan\)/);
+    expect(menu.options[2].textContent?.trim()).toBe('Friday · Lunch · Falafel (Vegan)');
     menu.selectedIndex = 2;
     menu.dispatchEvent(new Event('change'));
     page.setOrder();

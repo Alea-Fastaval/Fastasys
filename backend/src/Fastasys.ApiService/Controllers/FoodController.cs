@@ -41,6 +41,7 @@ public class FoodController(InfosysDbContext db) : ControllerBase
     {
         var food = new FoodType();
         if (!ApplyType(food, request)) return BadRequest(new { code = "invalidType" });
+        if (request.ServingIds.Length != 1) return BadRequest(new { code = "invalidTypeServings" });
         await using var transaction = await FoodOrders.LockServings(db, request.ServingIds, ct);
         var servings = await LoadTypeServings(null, request.ServingIds, ct);
         if (!ValidTypeServings(servings, request)) return BadRequest(new { code = "invalidTypeServings" });
@@ -55,6 +56,7 @@ public class FoodController(InfosysDbContext db) : ControllerBase
     [Authorize(Policy = "FoodManagement")]
     public async Task<ActionResult<FoodType>> UpdateType(int id, FoodTypeRequest request, CancellationToken ct)
     {
+        if (request.ServingIds.Length != 1) return BadRequest(new { code = "invalidTypeServings" });
         await using var transaction = await FoodOrders.LockTypes(db, [id], ct);
         var food = await db.FoodTypes.FindAsync([id], ct);
         if (food is null) return NotFound(new { code = "typeNotFound" });
@@ -235,9 +237,7 @@ public class FoodController(InfosysDbContext db) : ControllerBase
 
     private static bool ValidTypeServings(List<FoodServing> servings, FoodTypeRequest request)
     {
-        var selected = servings.Where(s => request.ServingIds.Contains(s.Id)).ToArray();
-        return selected.Length > 0 && selected.Length == request.ServingIds.Distinct().Count() &&
-            selected.All(s => s.MealPeriod == request.MealPeriod);
+        return servings.Any(s => s.Id == request.ServingIds[0] && s.MealPeriod == request.MealPeriod);
     }
 
     private static bool ApplyType(FoodType food, FoodTypeRequest request)

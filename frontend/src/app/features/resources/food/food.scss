@@ -34,12 +34,6 @@ h2 {
   margin: 0;
 }
 
-.card-heading + form,
-.card-heading + table,
-.card-heading + h2 {
-  margin-top: 1rem;
-}
-
 .selected,
 .receipt {
   background: var(--mat-sys-secondary-container);
@@ -97,13 +91,14 @@ fieldset.field-form {
   font: inherit;
 }
 
-.serving-select {
-  width: 100%;
-}
-
-.serving-table {
+.table-scroll {
   margin-top: 1rem;
   overflow-x: auto;
+}
+
+.serving-date,
+.serving-hours {
+  white-space: nowrap;
 }
 
 .day-cell {
