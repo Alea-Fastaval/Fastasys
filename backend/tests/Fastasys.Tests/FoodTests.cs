@@ -49,6 +49,24 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Equal(dish.Id, Assert.Single(servings!.Single(s => s.Id == lunch.Id).FoodTypeIds));
         Assert.Empty(servings!.Single(s => s.Id == dinner.Id).FoodTypeIds);
         var root = $"/api/food/servings/{lunch.Id}";
+        var newTimes = new ServingTimesRequest(new(12, 30), new(14, 30));
+        using var deniedEdit = await unprivileged.PutAsJsonAsync(root, newTimes, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedEdit.StatusCode);
+        using var deniedDelete = await unprivileged.DeleteAsync(root, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedDelete.StatusCode);
+        using var invalidEdit = await staff.PutAsJsonAsync(root, newTimes with { EndsAt = newTimes.StartsAt }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidEdit.StatusCode);
+        using var edit = await staff.PutAsJsonAsync(root, newTimes, Ct);
+        edit.EnsureSuccessStatusCode();
+        var edited = (await edit.Content.ReadFromJsonAsync<FoodServingDto>(Ct))!;
+        Assert.Equal(newTimes.StartsAt, edited.StartsAt);
+        Assert.Equal(newTimes.EndsAt, edited.EndsAt);
+        Assert.Equal(dish.Id, Assert.Single(edited.FoodTypeIds));
+        using var assignedDelete = await staff.DeleteAsync(root, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, assignedDelete.StatusCode);
+        using var emptyDelete = await staff.DeleteAsync($"/api/food/servings/{dinner.Id}", Ct);
+        Assert.Equal(HttpStatusCode.NoContent, emptyDelete.StatusCode);
+        Assert.DoesNotContain((await staff.GetFromJsonAsync<FoodServingDto[]>("/api/food/servings", Ct))!, s => s.Id == dinner.Id);
         using var order = await staff.PutAsJsonAsync(root + "/order", new SetFoodOrderDto(seller.Id, dish.Id, 2), Ct);
         Assert.Equal(HttpStatusCode.NoContent, order.StatusCode);
         using var dateChange = await staff.PutAsJsonAsync($"/api/food/types/{dish.Id}", lunchDish with { ServingIds = [nextDay.Id] }, Ct);
@@ -79,9 +97,15 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Equal(1, Assert.Single(buyerOrders!.Orders).Remaining);
         var counts = await staff.GetFromJsonAsync<FoodServingCount[]>(root + "/counts", Ct);
         Assert.Equal(new FoodServingCount(dish.Id, Ordered: 2, HandedOut: 1), Assert.Single(counts!));
+        var overview = await staff.GetFromJsonAsync<DatedFoodCount[]>("/api/food/servings/counts", Ct);
+        Assert.Equal(1, Assert.Single(overview!, c => c.FoodTypeId == dish.Id).HandedOut);
 
         using var undone = await staff.PutAsync(root + $"/handouts/{handout.RequestId}/undo", null, Ct);
         Assert.Equal(HttpStatusCode.NoContent, undone.StatusCode);
+        overview = await staff.GetFromJsonAsync<DatedFoodCount[]>("/api/food/servings/counts", Ct);
+        var afterUndo = Assert.Single(overview!, c => c.FoodTypeId == dish.Id);
+        Assert.Equal(2, afterUndo.Ordered);
+        Assert.Equal(0, afterUndo.HandedOut);
         sellerOrders = await staff.GetFromJsonAsync<FoodParticipantDto>(lookup, Ct);
         Assert.Equal(1, Assert.Single(sellerOrders!.Orders).Remaining);
     }
@@ -114,6 +138,9 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Single(results.OfType<OkObjectResult>());
         Assert.Single(results.OfType<ConflictObjectResult>());
         Assert.Equal(1, await db.FoodHandouts.CountAsync(Ct));
+        var count = Assert.Single(await catalog.GetAllCounts(Ct), c => c.FoodTypeId == dish.Id);
+        Assert.Equal(1, count.Ordered);
+        Assert.Equal(1, count.HandedOut);
     }
 
     private static async Task<FoodServingDto> CreateServing(HttpClient staff, FoodServingRequest request)

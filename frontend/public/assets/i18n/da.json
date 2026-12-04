@@ -30,7 +30,11 @@
     "editType": "Rediger madtype",
     "nameDanish": "Dansk navn",
     "nameEnglish": "Engelsk navn",
-    "servingCounts": "Bestilt og udleveret",
+    "day": "Dag",
+    "editServing": "Rediger udleveringstid",
+    "confirmDeleteServing": "Slet denne udleveringstid?",
+    "servingUpdated": "Udleveringstiden er opdateret.",
+    "servingDeleted": "Udleveringstiden er slettet.",
     "setOrder": "Registrer deltagerbestilling",
     "noOrderChoices": "Knyt en ret til en udlevering for at registrere deltagerbestillinger.",
     "totalPortions": "Samlet antal bestilte portioner",
@@ -67,6 +71,7 @@
       "Vegan": "Vegansk"
     },
     "errors": {
+      "servingHasDishes": "Fjern de tilknyttede madtyper, før du sletter udleveringstiden.",
       "requestFailed": "Der opstod en fejl. Prøv igen.",
       "forbidden": "Du har ikke adgang til siden.",
       "invalidType": "Indtast begge navne, måltid, kosttype og en gyldig pris.",

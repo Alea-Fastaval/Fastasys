@@ -18,6 +18,8 @@ public record FoodServingRequest([Required] DateOnly? Date, [Required] MealPerio
 public record FoodServingDto(int Id, DateOnly Date, MealPeriod MealPeriod, TimeOnly StartsAt, TimeOnly EndsAt, int[] FoodTypeIds, bool IsCurrent);
 
 public record FoodServingCount(int FoodTypeId, int Ordered, int HandedOut);
+public record DatedFoodCount(DateTime Date, int FoodTypeId, int Ordered, int HandedOut);
+public record ServingTimesRequest([Required] TimeOnly? StartsAt, [Required] TimeOnly? EndsAt);
 
 public record OrderFoodDto(int ParticipantId, int FoodTypeId, DateTime Date, int Quantity = 1);
 
@@ -39,11 +41,13 @@ public class FoodController(InfosysDbContext db) : ControllerBase
     {
         var food = new FoodType();
         if (!ApplyType(food, request)) return BadRequest(new { code = "invalidType" });
+        await using var transaction = await FoodOrders.LockServings(db, request.ServingIds, ct);
         var servings = await LoadTypeServings(null, request.ServingIds, ct);
         if (!ValidTypeServings(servings, request)) return BadRequest(new { code = "invalidTypeServings" });
         db.FoodTypes.Add(food);
         foreach (var serving in servings) serving.FoodTypes.Add(food);
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return StatusCode(StatusCodes.Status201Created, food);
     }
 
@@ -55,12 +59,16 @@ public class FoodController(InfosysDbContext db) : ControllerBase
         var food = await db.FoodTypes.FindAsync([id], ct);
         if (food is null) return NotFound(new { code = "typeNotFound" });
         if (!ApplyType(food, request)) return BadRequest(new { code = "invalidType" });
+        if (transaction is not null)
+        {
+            var previousIds = await db.FoodServings.Where(s => s.FoodTypes.Any(t => t.Id == id)).Select(s => s.Id).ToArrayAsync(ct);
+            await FoodOrders.LockServingRows(db, previousIds.Union(request.ServingIds).ToArray(), ct);
+        }
         var servings = await LoadTypeServings(id, request.ServingIds, ct);
         if (!ValidTypeServings(servings, request)) return BadRequest(new { code = "invalidTypeServings" });
         var removed = servings.Where(s => !request.ServingIds.Contains(s.Id)).ToArray();
         if (removed.Length > 0)
         {
-            if (transaction is not null) await FoodOrders.LockServingRows(db, removed.Select(s => s.Id).ToArray(), ct);
             var dates = removed.Select(s => FoodOrders.OrderDate(s.Date)).ToArray();
             if (await db.ParticipantFoods.AnyAsync(o => o.FoodTypeId == id && dates.Contains(o.Date) &&
                 (o.Quantity > 0 || o.Handouts.Any() || o.Offers.Any()), ct))
@@ -109,6 +117,47 @@ public class FoodController(InfosysDbContext db) : ControllerBase
         }
         return StatusCode(StatusCodes.Status201Created, MapServing(serving, FoodOrders.LocalNow()));
     }
+
+    [HttpPut("servings/{id:int}")]
+    [Authorize(Policy = "FoodManagement")]
+    public async Task<ActionResult<FoodServingDto>> UpdateServing(int id, ServingTimesRequest request, CancellationToken ct)
+    {
+        if (request.StartsAt is not TimeOnly starts || request.EndsAt is not TimeOnly ends || ends <= starts)
+            return BadRequest(new { code = "invalidServing" });
+
+        await using var transaction = await FoodOrders.LockServing(db, id, ct);
+        var serving = await db.FoodServings.Include(s => s.FoodTypes).SingleOrDefaultAsync(s => s.Id == id, ct);
+        if (serving is null) return NotFound(new { code = "servingNotFound" });
+        serving.StartsAt = starts;
+        serving.EndsAt = ends;
+        await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return MapServing(serving, FoodOrders.LocalNow());
+    }
+
+    [HttpDelete("servings/{id:int}")]
+    [Authorize(Policy = "FoodManagement")]
+    public async Task<IActionResult> DeleteServing(int id, CancellationToken ct)
+    {
+        await using var transaction = await FoodOrders.LockServing(db, id, ct);
+        var serving = await db.FoodServings.Include(s => s.FoodTypes).SingleOrDefaultAsync(s => s.Id == id, ct);
+        if (serving is null) return NotFound(new { code = "servingNotFound" });
+        if (serving.FoodTypes.Count > 0) return Conflict(new { code = "servingHasDishes" });
+        db.FoodServings.Remove(serving);
+        await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return NoContent();
+    }
+
+    [HttpGet("servings/counts")]
+    [Authorize(Policy = "FoodServingView")]
+    public Task<List<DatedFoodCount>> GetAllCounts(CancellationToken ct) =>
+        db.ParticipantFoods.Where(o => !o.Participant.IsAnnulled && o.Quantity > 0 &&
+                db.FoodServings.Any(s => s.Date == DateOnly.FromDateTime(o.Date) && s.FoodTypes.Any(t => t.Id == o.FoodTypeId)))
+            .GroupBy(o => new { o.Date, o.FoodTypeId })
+            .Select(g => new DatedFoodCount(g.Key.Date, g.Key.FoodTypeId, g.Sum(o => o.Quantity),
+                g.Sum(o => o.Handouts.Count(h => h.UndoneAt == null))))
+            .ToListAsync(ct);
 
     [HttpGet("servings/{id:int}/counts")]
     [Authorize(Policy = "FoodServingView")]

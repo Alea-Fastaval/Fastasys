@@ -1,25 +1,51 @@
-<h2 mat-dialog-title>{{ 'foodManagement.addServing' | translate }}</h2>
+<h2 mat-dialog-title>{{ (serving ? 'foodManagement.editServing' : 'foodManagement.addServing') | translate }}</h2>
 <form #servingForm="ngForm" (ngSubmit)="servingForm.valid && save()">
   <mat-dialog-content>
+    @if (serving) {
+    <p>{{ servingDay }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }}</p>
+    } @else {
     <mat-form-field appearance="outline">
       <mat-label>{{ 'foodManagement.date' | translate }}</mat-label>
-      <input matInput name="date" type="date" [(ngModel)]="fields.date" [readonly]="saving()" required />
+      <input
+        matInput
+        name="date"
+        [matDatepicker]="calendar"
+        [(ngModel)]="date"
+        (click)="calendar.open()"
+        [disabled]="saving()"
+        readonly
+        required
+      />
+      <mat-datepicker-toggle matIconSuffix [for]="calendar" />
+      <mat-datepicker #calendar />
     </mat-form-field>
     <mat-form-field appearance="outline">
       <mat-label>{{ 'foodManagement.period' | translate }}</mat-label>
-      <mat-select name="mealPeriod" [(ngModel)]="fields.mealPeriod" [disabled]="saving()">
+      <mat-select name="mealPeriod" [(ngModel)]="mealPeriod" [disabled]="saving()">
         @for (period of periods; track period) {
         <mat-option [value]="period">{{ 'foodManagement.periods.' + period | translate }}</mat-option>
         }
       </mat-select>
     </mat-form-field>
+    }
     <mat-form-field appearance="outline">
       <mat-label>{{ 'foodManagement.startsAt' | translate }}</mat-label>
-      <input matInput name="startsAt" type="time" [(ngModel)]="fields.startsAt" [readonly]="saving()" required />
+      <input
+        matInput
+        name="startsAt"
+        [matTimepicker]="startPicker"
+        [(ngModel)]="startsAt"
+        [disabled]="saving()"
+        required
+      />
+      <mat-timepicker-toggle matIconSuffix [for]="startPicker" />
+      <mat-timepicker #startPicker interval="15m" />
     </mat-form-field>
     <mat-form-field appearance="outline">
       <mat-label>{{ 'foodManagement.endsAt' | translate }}</mat-label>
-      <input matInput name="endsAt" type="time" [(ngModel)]="fields.endsAt" [readonly]="saving()" required />
+      <input matInput name="endsAt" [matTimepicker]="endPicker" [(ngModel)]="endsAt" [disabled]="saving()" required />
+      <mat-timepicker-toggle matIconSuffix [for]="endPicker" />
+      <mat-timepicker #endPicker interval="15m" />
     </mat-form-field>
     @if (error(); as error) {
     <p role="alert">{{ error | translate }}</p>

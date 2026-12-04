@@ -30,7 +30,11 @@
     "editType": "Edit food type",
     "nameDanish": "Danish name",
     "nameEnglish": "English name",
-    "servingCounts": "Ordered and handed out",
+    "day": "Day",
+    "editServing": "Edit serving",
+    "confirmDeleteServing": "Delete this serving?",
+    "servingUpdated": "Serving times updated.",
+    "servingDeleted": "Serving deleted.",
     "setOrder": "Set participant order",
     "noOrderChoices": "Assign a dish to a serving to take participant orders.",
     "totalPortions": "Total portions ordered",
@@ -67,6 +71,7 @@
       "Vegan": "Vegan"
     },
     "errors": {
+      "servingHasDishes": "Remove the assigned food types before deleting this serving.",
       "requestFailed": "Something went wrong. Please try again.",
       "forbidden": "You do not have access to this page.",
       "invalidType": "Enter both names, a meal period, a diet and a valid price.",

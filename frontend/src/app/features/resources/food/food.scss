@@ -17,7 +17,7 @@ h2 {
 }
 
 .sections,
-.section-bar,
+.card-heading,
 .actions,
 .receipt {
   display: flex;
@@ -26,12 +26,18 @@ h2 {
   gap: 0.75rem;
 }
 
-.section-bar {
+.card-heading {
   justify-content: space-between;
 }
 
-.new-serving {
-  margin-inline-start: auto;
+.card-heading h2 {
+  margin: 0;
+}
+
+.card-heading + form,
+.card-heading + table,
+.card-heading + h2 {
+  margin-top: 1rem;
 }
 
 .selected,
@@ -93,6 +99,27 @@ fieldset.field-form {
 
 .serving-select {
   width: 100%;
+}
+
+.serving-table {
+  margin-top: 1rem;
+  overflow-x: auto;
+}
+
+.day-cell {
+  vertical-align: top;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.serving-row {
+  background: var(--mat-sys-surface-container);
+}
+
+.serving-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
 }
 
 table {

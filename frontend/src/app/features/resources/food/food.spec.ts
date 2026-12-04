@@ -38,7 +38,9 @@ describe('Participant food orders', () => {
           useValue: {
             types: vi.fn().mockResolvedValue([{ id: 9, nameEnglish: 'Falafel', diet: 'Vegan' }]),
             servings: vi.fn().mockResolvedValue([lunch, { ...lunch, id: 2, date: '2027-03-26' }]),
-            counts: vi.fn().mockResolvedValue([]),
+            counts: vi
+              .fn()
+              .mockResolvedValue([{ date: '2027-03-26T00:00:00Z', foodTypeId: 9, ordered: 7, handedOut: 2 }]),
             setOrder,
           },
         },
@@ -48,12 +50,19 @@ describe('Participant food orders', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const page = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => expect(page.busy()).toBe(false));
+    fixture.detectChanges();
+    expect(root.querySelector('select')).toBeNull();
+    const days = root.querySelectorAll('tbody');
+    expect(days, root.textContent ?? '').toHaveLength(2);
+    expect(days[0].textContent).toMatch(/Thursday.*Lunch.*Falafel.*Vegan.*0.*0/s);
+    expect(days[1].textContent).toMatch(/Friday.*Lunch.*Falafel.*Vegan.*7.*2/s);
     page.selectSection('orders');
     page.orderParticipant = 42;
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const root = fixture.nativeElement as HTMLElement;
     const menu = root.querySelector<HTMLSelectElement>('select[name="orderDish"]');
     assert(menu);
     expect(menu.options[2].textContent).toMatch(/Friday.*Lunch.*Falafel \(Vegan\)/);

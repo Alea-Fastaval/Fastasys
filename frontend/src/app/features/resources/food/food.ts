@@ -1,5 +1,15 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  OnInit,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -19,7 +29,6 @@ import {
   FoodTypeFields,
   foodDiets,
   foodError,
-  mealPeriods,
 } from './food-api';
 import { CreateServingDialog } from './create-serving-dialog';
 import { dishLabel, formatServingDate, groupServingsByDay } from './food-labels';
@@ -60,6 +69,8 @@ export class FoodComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly translation = inject(TranslationService);
   private readonly dialog = inject(MatDialog);
+  private readonly injector = inject(Injector);
+  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
   private pendingOffer: FoodPortion | null = null;
 
   readonly canEdit = this.auth.hasPrivilege('food_edit');
@@ -74,11 +85,32 @@ export class FoodComponent implements OnInit {
   ];
   readonly section = signal<Section>(this.sections[0] ?? 'types');
 
-  readonly periods = mealPeriods;
   readonly diets = foodDiets;
   readonly types = signal<FoodType[]>([]);
   readonly servings = signal<FoodServing[]>([]);
   readonly servingsByDay = computed(() => groupServingsByDay(this.servings()));
+  readonly weekday = computed(
+    () => new Intl.DateTimeFormat(this.translation.currentLang(), { weekday: 'long', timeZone: 'UTC' }),
+  );
+  readonly foodTypeRows = computed(() =>
+    this.types()
+      .map(type => ({
+        type,
+        servings: this.servingsForType(type.id),
+      }))
+      .sort((a, b) => {
+        const first = a.servings[0];
+        const second = b.servings[0];
+        if (first && second) {
+          const byTime = first.date.localeCompare(second.date) || first.startsAt.localeCompare(second.startsAt);
+          if (byTime) return byTime;
+        } else if (first || second) {
+          return first ? -1 : 1;
+        }
+        return this.dishName(a.type.id).localeCompare(this.dishName(b.type.id), this.translation.currentLang());
+      }),
+  );
+  readonly typeFormOpen = signal(false);
   readonly orderChoices = computed(() =>
     this.servings().flatMap(serving =>
       [...serving.foodTypeIds]
@@ -86,7 +118,7 @@ export class FoodComponent implements OnInit {
         .map(foodTypeId => ({ serving, foodTypeId })),
     ),
   );
-  readonly counts = signal<FoodCount[]>([]);
+  readonly counts = signal<Map<string, FoodCount> | null>(null);
   readonly offers = signal<FoodOffer[]>([]);
   readonly servingId = signal<number | null>(null);
   readonly selectedServing = computed(() => this.servings().find(serving => serving.id === this.servingId()));
@@ -137,6 +169,7 @@ export class FoodComponent implements OnInit {
   }
 
   public editType(type: FoodType): void {
+    this.openTypeForm();
     this.editingType = type.id;
     this.typeFields = {
       name: type.name,
@@ -151,8 +184,30 @@ export class FoodComponent implements OnInit {
   }
 
   public resetType(): void {
+    this.typeFormOpen.set(false);
     this.editingType = null;
     this.typeFields = blankType();
+  }
+
+  public newType(): void {
+    this.resetType();
+    this.saved.set(null);
+    this.actionError.set(null);
+    this.openTypeForm();
+  }
+
+  private openTypeForm(): void {
+    this.typeFormOpen.set(true);
+    afterNextRender(() => this.nameInput()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  public weekdayName(date: string): string {
+    return this.weekday().format(new Date(date));
+  }
+
+  public dietKey(id: number): string {
+    const diet = this.types().find(type => type.id === id)?.diet;
+    return diet ? 'foodManagement.diets.' + diet : 'foodManagement.unclassified';
   }
 
   public saveType(): void {
@@ -184,21 +239,35 @@ export class FoodComponent implements OnInit {
     return formatServingDate(date, this.translation.currentLang());
   }
 
-  public openServingDialog(): void {
+  public openServingDialog(existing: FoodServing | null = null): void {
     this.dialog
-      .open<CreateServingDialog, undefined, FoodServing>(CreateServingDialog)
+      .open<CreateServingDialog, FoodServing | null, FoodServing>(CreateServingDialog, { data: existing })
       .afterClosed()
       .subscribe(serving => {
         if (!serving) return;
         void this.run(async () => {
-          this.setServings([...this.servings(), serving]);
-          this.servingId.set(serving.id);
-          this.section.set('servings');
-          this.resetInputs();
-          this.saved.set('servingSaved');
+          this.setServings([...this.servings().filter(s => s.id !== serving.id), serving]);
+          this.saved.set(existing ? 'servingUpdated' : 'servingSaved');
           await this.loadServing();
         });
       });
+  }
+
+  public deleteServing(serving: FoodServing): void {
+    const label =
+      this.servingDate(serving.date) +
+      ' · ' +
+      this.translation.translate('foodManagement.periods.' + serving.mealPeriod);
+    if (serving.foodTypeIds.length) {
+      window.alert(label + '\n' + this.translation.translate('foodManagement.errors.servingHasDishes'));
+      return;
+    }
+    if (!confirm(this.translation.translate('foodManagement.confirmDeleteServing') + ' ' + label)) return;
+    void this.run(async () => {
+      await this.api.deleteServing(serving.id);
+      this.setServings(this.servings().filter(item => item.id !== serving.id));
+      this.saved.set('servingDeleted');
+    });
   }
 
   public setOrder(): void {
@@ -297,12 +366,14 @@ export class FoodComponent implements OnInit {
   }
 
   private async loadServing(): Promise<void> {
-    this.counts.set([]);
     this.offers.set([]);
     const serving = this.servingId();
-    if (!serving) return;
-    if (this.section() === 'servings') this.counts.set(await this.api.counts(serving));
-    if (this.section() === 'market') this.offers.set(await this.api.offers(serving));
+    if (this.section() === 'servings') {
+      this.counts.set(null);
+      const counts = await this.api.counts();
+      this.counts.set(new Map(counts.map(row => [row.date.slice(0, 10) + ':' + row.foodTypeId, row])));
+    }
+    if (this.section() === 'market' && serving) this.offers.set(await this.api.offers(serving));
   }
 
   private async run(action: () => Promise<void>): Promise<void> {

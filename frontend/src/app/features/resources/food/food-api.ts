@@ -94,8 +94,18 @@ export class FoodApi {
     );
   }
 
-  public counts(serving: number) {
-    return firstValueFrom(this.http.get<FoodCount[]>(this.servingUrl(serving) + '/counts'));
+  public updateServing(id: number, startsAt: string, endsAt: string) {
+    return firstValueFrom(
+      this.http.put<FoodServing>(this.servingUrl(id), { startsAt: startsAt + ':00', endsAt: endsAt + ':00' }),
+    );
+  }
+
+  public deleteServing(id: number) {
+    return firstValueFrom(this.http.delete<null>(this.servingUrl(id)));
+  }
+
+  public counts() {
+    return firstValueFrom(this.http.get<(FoodCount & { date: string })[]>(this.root + '/servings/counts'));
   }
 
   public setOrder(serving: number, participantId: number, foodTypeId: number, quantity: number) {
