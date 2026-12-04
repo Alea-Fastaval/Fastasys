@@ -11,7 +11,7 @@ public record DashboardCategoryCount(int Id, string Name, int Count);
 
 public record DashboardDailyCount(DateOnly Date, int Count);
 
-public record DashboardOrderCount(int Id, string Name, string? NameEnglish, string? Size, int Ordered);
+public record DashboardOrderCount(int Id, string Name, string? NameEnglish, string? Size, int Ordered, int? HandedOut = null);
 
 public record DashboardRegistrations(
     int Total,
@@ -91,7 +91,9 @@ public class DashboardController(InfosysDbContext db, IOptions<ConventionOptions
             .ToListAsync(cancellationToken);
         var food = await db.FoodTypes.AsNoTracking().OrderBy(type => type.Name)
             .Select(type => new DashboardOrderCount(type.Id, type.Name, type.NameEnglish, null,
-                type.ParticipantFoodOrders.Where(order => !order.Participant.IsAnnulled).Sum(order => order.Quantity)))
+                type.ParticipantFoodOrders.Where(order => !order.Participant.IsAnnulled).Sum(order => order.Quantity),
+                type.ParticipantFoodOrders.Where(order => !order.Participant.IsAnnulled)
+                    .SelectMany(order => order.Handouts).Count(handout => handout.UndoneAt == null)))
             .ToListAsync(cancellationToken);
 
         return new DashboardDto(registrations, arrivals, wear, food);

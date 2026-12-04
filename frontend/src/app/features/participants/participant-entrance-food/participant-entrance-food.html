@@ -22,7 +22,11 @@
     <!-- Infosys shows no list for a participant without meals -->
     <ul class="meal-list">
       @for (meal of meals; track $index) {
-      <li>{{ mealText(meal) }} — (<em>{{ receivedKey(meal) | translate }}</em>)</li>
+      <li>
+        {{ mealText(meal) }} — @if (meal.quantity && meal.quantity > 1) {
+        <em>{{ meal.handedOut ?? 0 }}/{{ meal.quantity }} {{ 'participants.entranceFood.received' | translate }}</em>
+        } @else { (<em>{{ receivedKey(meal) | translate }}</em>) }
+      </li>
       }
     </ul>
     }

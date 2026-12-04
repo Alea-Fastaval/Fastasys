@@ -1,21 +1,349 @@
 <div class="page-container">
   <header class="page-header">
-    <div>
-      <h1>{{ 'resources.foodTitle' | translate }}</h1>
-      <p>{{ 'resources.foodSubtitle' | translate }}</p>
-    </div>
+    <h1>{{ 'foodManagement.admin' | translate }}</h1>
   </header>
 
-  <div class="cards-grid">
-    @for (food of foodTypes(); track food.id) {
-    <app-card [title]="food.name" [subtitle]="food.nameEnglish" [hoverable]="true">
-      <div class="card-footer">
-        <span class="price">{{ food.price | currency: 'DKK ' }}</span>
-        <button mat-raised-button color="primary" (click)="orderFood(food)">
-          <mat-icon>shopping_bag</mat-icon> {{ 'resources.orderFood' | translate }}
-        </button>
-      </div>
+  @if (sections.length === 0) {
+  <p role="alert">{{ 'foodManagement.errors.forbidden' | translate }}</p>
+  } @else {
+  <nav class="sections" [attr.aria-label]="'foodManagement.admin' | translate">
+    @for (item of sections; track item) {
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="busy()"
+      [class.selected]="section() === item"
+      [attr.aria-pressed]="section() === item"
+      (click)="selectSection(item)"
+    >
+      {{ 'foodManagement.' + item | translate }}
+    </button>
+    }
+  </nav>
+
+  @if (actionError(); as error) {
+  <p class="error" role="alert">{{ error | translate }}</p>
+  } @if (saved(); as status) {
+  <p role="status">{{ 'foodManagement.' + status | translate }}</p>
+  } @if (section() === 'types') {
+  <div class="columns">
+    <app-card>
+      <h2>{{ 'foodManagement.types' | translate }}</h2>
+      @if (types().length > 0) {
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{{ 'foodManagement.dish' | translate }}</th>
+            <th scope="col">{{ 'foodManagement.period' | translate }}</th>
+            <th scope="col">{{ 'foodManagement.diet' | translate }}</th>
+            <th scope="col">{{ 'foodManagement.price' | translate }}</th>
+            @if (canEdit) {
+            <th scope="col">{{ 'common.edit' | translate }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (type of types(); track type.id) {
+          <tr>
+            <th scope="row">{{ dishName(type.id) }}</th>
+            <td>
+              {{ (type.mealPeriod ? 'foodManagement.periods.' + type.mealPeriod : 'foodManagement.unclassified') |
+              translate }} @for (serving of servingsForType(type.id); track serving.id) {
+              <div>
+                {{ serving.date | date: 'dd/MM/yyyy' }} · {{ serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0,
+                5) }}
+              </div>
+              }
+            </td>
+            <td>{{ (type.diet ? 'foodManagement.diets.' + type.diet : 'foodManagement.unclassified') | translate }}</td>
+            <td>{{ type.price | currency: 'DKK' }}</td>
+            @if (canEdit) {
+            <td>
+              <button
+                mat-button
+                type="button"
+                [disabled]="busy()"
+                (click)="editType(type)"
+                [attr.aria-label]="('common.edit' | translate) + ' ' + dishName(type.id)"
+              >
+                {{ 'common.edit' | translate }}
+              </button>
+            </td>
+            }
+          </tr>
+          }
+        </tbody>
+      </table>
+      } @else if (!busy()) {
+      <p>{{ 'foodManagement.noTypes' | translate }}</p>
+      }
+    </app-card>
+    @if (canEdit) {
+    <app-card>
+      <h2>{{ (editingType === null ? 'foodManagement.addType' : 'foodManagement.editType') | translate }}</h2>
+      <form #typeForm="ngForm" (ngSubmit)="typeForm.valid && saveType()">
+        <fieldset class="field-form" [disabled]="busy()">
+          <label
+            >{{ 'foodManagement.nameDanish' | translate }}
+            <input name="name" [(ngModel)]="typeFields.name" required maxlength="256" />
+          </label>
+          <label
+            >{{ 'foodManagement.nameEnglish' | translate }}
+            <input name="nameEnglish" [(ngModel)]="typeFields.nameEnglish" required maxlength="256" />
+          </label>
+          <label
+            >{{ 'foodManagement.priceDkk' | translate }}
+            <input name="price" type="number" min="0" step="0.01" [(ngModel)]="typeFields.price" required />
+          </label>
+          @if (servings().length > 0) {
+          <mat-form-field class="serving-select" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'foodManagement.servings' | translate }}</mat-label>
+            <mat-select
+              name="typeServings"
+              multiple
+              required
+              [ngModel]="typeFields.servingIds"
+              (ngModelChange)="changeTypeServings($event)"
+              [disabled]="busy()"
+            >
+              <mat-select-trigger>
+                @for (serving of selectedTypeServings; track serving.id) { {{ serving.date | date: 'dd/MM' }} {{
+                'foodManagement.periods.' + serving.mealPeriod | translate }}{{ $last ? '' : ', ' }} }
+              </mat-select-trigger>
+              @for (group of servingsByDay(); track group[0]) {
+              <mat-optgroup [label]="servingDate(group[0])">
+                @for (serving of group[1]; track serving.id) {
+                <mat-option
+                  [value]="serving.id"
+                  [disabled]="typeFields.servingIds.length > 0 && serving.mealPeriod !== typeFields.mealPeriod"
+                >
+                  {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{ serving.startsAt.slice(0, 5)
+                  }}–{{ serving.endsAt.slice(0, 5) }}
+                </mat-option>
+                }
+              </mat-optgroup>
+              }
+            </mat-select>
+            <mat-hint>{{ 'foodManagement.servingSelectionHint' | translate }}</mat-hint>
+          </mat-form-field>
+          } @else if (!busy()) {
+          <p>{{ 'foodManagement.noTypeServings' | translate }}</p>
+          }
+          <label
+            >{{ 'foodManagement.diet' | translate }}
+            <select name="diet" [(ngModel)]="typeFields.diet" required>
+              @for (diet of diets; track diet) {
+              <option [ngValue]="diet">{{ 'foodManagement.diets.' + diet | translate }}</option>
+              }
+            </select>
+          </label>
+          <div class="actions">
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="busy() || typeForm.invalid || typeFields.servingIds.length === 0"
+            >
+              {{ 'common.save' | translate }}
+            </button>
+            @if (editingType !== null) {
+            <button mat-button type="button" (click)="resetType()">{{ 'common.cancel' | translate }}</button>
+            }
+          </div>
+        </fieldset>
+      </form>
     </app-card>
     }
   </div>
+  } @else {
+  <app-card>
+    <div class="field-form">
+      <label
+        >{{ 'foodManagement.serving' | translate }}
+        <select [ngModel]="servingId()" (ngModelChange)="selectServing($event)" [disabled]="busy()">
+          <option [ngValue]="null">{{ 'foodManagement.chooseServing' | translate }}</option>
+          @for (serving of servings(); track serving.id) {
+          <option [ngValue]="serving.id">
+            {{ serving.date | date: 'dd/MM/yyyy' }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} ·
+            {{ serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0, 5) }}
+          </option>
+          }
+        </select>
+      </label>
+    </div>
+    @if (servings().length === 0 && !busy()) {
+    <p>{{ 'foodManagement.noServings' | translate }}</p>
+    }
+  </app-card>
+  } @if (section() === 'servings') {
+  <div class="columns">
+    @if (selectedServing(); as serving) {
+    <div class="stack">
+      <app-card>
+        <h2>{{ 'foodManagement.servingCounts' | translate }}</h2>
+        @if (serving.foodTypeIds.length === 0) {
+        <p>{{ 'foodManagement.emptyServing' | translate }}</p>
+        } @else {
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'foodManagement.dish' | translate }}</th>
+              <th scope="col">{{ 'foodManagement.ordered' | translate }}</th>
+              <th scope="col">{{ 'foodManagement.handedOut' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (count of counts(); track count.foodTypeId) {
+            <tr>
+              <th scope="row">{{ dishName(count.foodTypeId) }}</th>
+              <td>{{ count.ordered }}</td>
+              <td>{{ count.handedOut }}</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+        }
+      </app-card>
+      @if (canOrder && serving.foodTypeIds.length > 0) {
+      <app-card>
+        <h2>{{ 'foodManagement.setOrder' | translate }}</h2>
+        <form #orderForm="ngForm" (ngSubmit)="orderForm.valid && setOrder()">
+          <fieldset class="field-form" [disabled]="busy()">
+            <label
+              >{{ 'foodManagement.participantNumber' | translate }}
+              <input name="participant" type="number" min="1" step="1" [(ngModel)]="orderParticipant" required />
+            </label>
+            <label
+              >{{ 'foodManagement.dish' | translate }}
+              <select name="orderDish" [(ngModel)]="orderDish" required>
+                <option [ngValue]="null">{{ 'foodManagement.chooseDish' | translate }}</option>
+                @for (id of serving.foodTypeIds; track id) {
+                <option [ngValue]="id">{{ dishName(id) }}</option>
+                }
+              </select>
+            </label>
+            <label
+              >{{ 'foodManagement.totalPortions' | translate }}
+              <input name="quantity" type="number" min="0" step="1" [(ngModel)]="quantity" required />
+            </label>
+            <button mat-flat-button type="submit" [disabled]="busy() || orderForm.invalid">
+              {{ 'common.save' | translate }}
+            </button>
+          </fieldset>
+        </form>
+      </app-card>
+      }
+    </div>
+    } @if (canEdit) {
+    <app-card>
+      <h2>{{ 'foodManagement.addServing' | translate }}</h2>
+      <form #servingForm="ngForm" (ngSubmit)="servingForm.valid && createServing()">
+        <fieldset class="field-form" [disabled]="busy()">
+          <label
+            >{{ 'foodManagement.date' | translate }}
+            <input name="date" type="date" [(ngModel)]="servingFields.date" required />
+          </label>
+          <label
+            >{{ 'foodManagement.period' | translate }}
+            <select name="servingPeriod" [(ngModel)]="servingFields.mealPeriod">
+              @for (period of periods; track period) {
+              <option [ngValue]="period">{{ 'foodManagement.periods.' + period | translate }}</option>
+              }
+            </select>
+          </label>
+          <label
+            >{{ 'foodManagement.startsAt' | translate }}
+            <input name="startsAt" type="time" [(ngModel)]="servingFields.startsAt" required />
+          </label>
+          <label
+            >{{ 'foodManagement.endsAt' | translate }}
+            <input name="endsAt" type="time" [(ngModel)]="servingFields.endsAt" required />
+          </label>
+          <button mat-flat-button type="submit" [disabled]="busy() || servingForm.invalid">
+            {{ 'common.save' | translate }}
+          </button>
+        </fieldset>
+      </form>
+    </app-card>
+    }
+  </div>
+  } @if (section() === 'market' && selectedServing()) {
+  <div class="columns">
+    <app-card>
+      <h2>{{ 'foodManagement.listedPortions' | translate }}</h2>
+      @for (group of groups(); track group[0]) {
+      <h3>{{ dishName(group[0]) }}</h3>
+      <ul class="offers">
+        @for (offer of group[1]; track offer.id) {
+        <li>
+          <div class="actions">
+            <span>#{{ offer.participantId }} {{ offer.participantName }}</span>
+            @if (canTrade) {
+            <button mat-button type="button" (click)="chooseOffer(offer.id)" [disabled]="busy()">
+              {{ 'foodManagement.transfer' | translate }}
+            </button>
+            <button mat-button type="button" (click)="cancel(offer.id)" [disabled]="busy()">
+              {{ 'foodManagement.withdraw' | translate }}
+            </button>
+            }
+          </div>
+          @if (selectedOffer === offer.id) {
+          <form #buyerForm="ngForm" (ngSubmit)="buyerForm.valid && transfer()">
+            <fieldset class="field-form" [disabled]="busy()">
+              <label
+                >{{ 'foodManagement.buyerNumber' | translate }}
+                <input name="buyer" type="number" min="1" step="1" [(ngModel)]="buyerNumber" required />
+              </label>
+              <button mat-flat-button type="submit" [disabled]="busy() || buyerForm.invalid">
+                {{ 'foodManagement.confirmTransfer' | translate }}
+              </button>
+            </fieldset>
+          </form>
+          }
+        </li>
+        }
+      </ul>
+      } @empty { @if (!busy()) {
+      <p>{{ 'foodManagement.noOffers' | translate }}</p>
+      } }
+    </app-card>
+
+    @if (canTrade) {
+    <app-card>
+      <h2>{{ 'foodManagement.addOffer' | translate }}</h2>
+      <form class="field-form" (ngSubmit)="searchSeller()">
+        <label
+          >{{ 'foodManagement.sellerNumber' | translate }}
+          <input
+            name="seller"
+            inputmode="numeric"
+            [ngModel]="sellerNumber"
+            (ngModelChange)="sellerNumber = $event; seller.set(null)"
+            [readonly]="busy()"
+          />
+        </label>
+        <button mat-stroked-button type="submit" [disabled]="busy() || !sellerNumber.trim()">
+          {{ 'foodManagement.lookUp' | translate }}
+        </button>
+      </form>
+      @if (seller(); as person) {
+      <h3>#{{ person.id }} {{ person.name }}</h3>
+      <form class="field-form" (ngSubmit)="createOffer()">
+        <label
+          >{{ 'foodManagement.dish' | translate }}
+          <select name="offerDish" [(ngModel)]="offerDish" [disabled]="busy()">
+            <option [ngValue]="null">{{ 'foodManagement.chooseDish' | translate }}</option>
+            @for (order of person.orders; track order.foodTypeId) { @if (order.remaining > 0) {
+            <option [ngValue]="order.foodTypeId">{{ dishName(order.foodTypeId) }} ({{ order.remaining }})</option>
+            } }
+          </select>
+        </label>
+        <button mat-flat-button type="submit" [disabled]="busy() || !offerDish">
+          {{ 'foodManagement.offerOne' | translate }}
+        </button>
+      </form>
+      }
+    </app-card>
+    }
+  </div>
+  } }
 </div>

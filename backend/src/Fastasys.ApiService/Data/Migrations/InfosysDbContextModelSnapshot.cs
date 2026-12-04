@@ -1756,6 +1756,104 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("EntranceTypes");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodHandout", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("FoodTypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("HandedOutAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("OrderDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ServingId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServingId");
+
+                    b.HasIndex("ParticipantId", "FoodTypeId", "OrderDate");
+
+                    b.ToTable("FoodHandouts");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodOffer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("BuyerId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FoodTypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("OfferedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("OrderDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ServingId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServingId");
+
+                    b.HasIndex("ParticipantId", "FoodTypeId", "OrderDate");
+
+                    b.ToTable("FoodOffers");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodServing", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly>("EndsAt")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("MealPeriod")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<TimeOnly>("StartsAt")
+                        .HasColumnType("time without time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date", "MealPeriod")
+                        .IsUnique();
+
+                    b.ToTable("FoodServings");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodType", b =>
                 {
                     b.Property<int>("Id")
@@ -1764,8 +1862,14 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Diet")
+                        .HasColumnType("text");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("MealPeriod")
+                        .HasColumnType("text");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -3240,6 +3344,21 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("WearItems");
                 });
 
+            modelBuilder.Entity("FoodServingTypes", b =>
+                {
+                    b.Property<int>("FoodServingId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FoodTypesId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("FoodServingId", "FoodTypesId");
+
+                    b.HasIndex("FoodTypesId");
+
+                    b.ToTable("FoodServingTypes");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.BoardgameLoan", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.Boardgame", "Boardgame")
@@ -3257,6 +3376,44 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Boardgame");
 
                     b.Navigation("Participant");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodHandout", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.FoodServing", "Serving")
+                        .WithMany()
+                        .HasForeignKey("ServingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.ParticipantFood", "Order")
+                        .WithMany("Handouts")
+                        .HasForeignKey("ParticipantId", "FoodTypeId", "OrderDate")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Serving");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodOffer", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.FoodServing", "Serving")
+                        .WithMany()
+                        .HasForeignKey("ServingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.ParticipantFood", "Order")
+                        .WithMany("Offers")
+                        .HasForeignKey("ParticipantId", "FoodTypeId", "OrderDate")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Serving");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroForceShift", b =>
@@ -3581,6 +3738,21 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("FoodServingTypes", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.FoodServing", null)
+                        .WithMany()
+                        .HasForeignKey("FoodServingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.FoodType", null)
+                        .WithMany()
+                        .HasForeignKey("FoodTypesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Activity", b =>
                 {
                     b.Navigation("Schedules");
@@ -3620,6 +3792,13 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Signups");
 
                     b.Navigation("Wears");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantFood", b =>
+                {
+                    b.Navigation("Handouts");
+
+                    b.Navigation("Offers");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Privilege", b =>

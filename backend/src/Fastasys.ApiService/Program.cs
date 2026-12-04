@@ -83,7 +83,14 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("ActivityView", "activity_view", "activity_edit")
     .AddPolicy("ActivityManagement", "activity_edit")
     .AddPolicy("HeroForceManagement", "hero_force_management")
-    .AddPolicy("ShopManagement", "shop_management");
+    .AddPolicy("ShopManagement", "shop_management")
+    .AddPolicy("FoodManagement", "food_edit")
+    .AddPolicy("FoodOrdering", "food_participant_edit")
+    .AddPolicy("FoodDistribution", "food_distribute_edit")
+    .AddPolicy("FoodMarketplace", "food_marketplace_edit")
+    .AddPolicy("FoodMarketplaceView", "food_marketplace_view", "food_marketplace_edit")
+    .AddPolicy("FoodServingView", "food_view", "food_edit", "food_participant_edit", "food_distribute_edit", "food_marketplace_view", "food_marketplace_edit")
+    .AddPolicy("FoodParticipantLookup", "food_participant_edit", "food_distribute_edit", "food_marketplace_edit");
 
 // Add Controllers, EndpointsApiExplorer & SwaggerGen documentation metadata
 builder.Services.AddControllers()

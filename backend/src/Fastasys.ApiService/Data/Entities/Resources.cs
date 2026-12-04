@@ -18,6 +18,8 @@ public class FoodType
     public string NameEnglish { get; set; } = string.Empty;
     public decimal Price { get; set; }
     public bool IsActive { get; set; } = true;
+    public MealPeriod? MealPeriod { get; set; }
+    public FoodDiet? Diet { get; set; }
 
     public virtual ICollection<ParticipantFood> ParticipantFoodOrders { get; set; } = new List<ParticipantFood>();
 }
@@ -30,6 +32,9 @@ public class ParticipantFood
     public virtual FoodType FoodType { get; set; } = null!;
     public DateTime Date { get; set; }
     public int Quantity { get; set; } = 1;
+
+    public ICollection<FoodHandout> Handouts { get; set; } = new List<FoodHandout>();
+    public ICollection<FoodOffer> Offers { get; set; } = new List<FoodOffer>();
 }
 
 public class WearItem

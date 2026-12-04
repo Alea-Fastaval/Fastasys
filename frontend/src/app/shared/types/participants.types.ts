@@ -293,6 +293,9 @@ export interface ParticipantMeal {
   // The food's name, e.g. "Aftensmad"
   category: string;
   isReceived: boolean;
+  quantity?: number;
+  handedOut?: number;
+  categoryEnglish?: string;
 }
 
 // One row of the Soveplads box

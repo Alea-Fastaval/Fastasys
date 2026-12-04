@@ -38,9 +38,7 @@ export function mealText(meal: ParticipantMeal, shortDay: (weekday: Weekday) => 
 // tickets on the lines Indgang, Overnatning and Andet, and a list of their meals with whether each has been handed
 // out. Each line is shown even when it is empty, like Infosys does.
 //
-// Entrance and food are not ported yet, so the page passes null and the box says so. They may be ported one at a
-// time, so each half has its own message. When they are ported, the API fills details.tickets and details.meals
-// (see ParticipantTicketDto and ParticipantMealDto in ParticipantsController) and this box shows them as is.
+// The API supplies food orders with their current handout counts. Tickets can be absent while entrance is being ported.
 // Infosys's "Ret/slet" link goes to its Indgang/Mad/Wear edit page (deltager/updatemadwear); add it when that page
 // is ported.
 @Component({
@@ -65,7 +63,9 @@ export class ParticipantEntranceFoodComponent {
   }
 
   public mealText(meal: ParticipantMeal): string {
-    return mealText(meal, weekday => this.shortDay(weekday));
+    const category =
+      this.translationService.currentLang() === 'en' ? meal.categoryEnglish || meal.category : meal.category;
+    return mealText({ ...meal, category }, weekday => this.shortDay(weekday));
   }
 
   public receivedKey(meal: ParticipantMeal): string {

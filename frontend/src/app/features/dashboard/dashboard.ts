@@ -13,6 +13,7 @@ interface OrderCount {
   nameEnglish: string | null;
   size: string | null;
   ordered: number;
+  handedOut?: number | null;
 }
 
 export interface DashboardData {

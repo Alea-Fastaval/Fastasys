@@ -105,7 +105,7 @@
 
       <app-card>
         <h2>{{ 'dashboard.food' | translate }}</h2>
-        <ng-container *ngTemplateOutlet="orderTable; context: { $implicit: stats.food }" />
+        <ng-container *ngTemplateOutlet="orderTable; context: { $implicit: stats.food, hasHandouts: true }" />
         @if (stats.food.length) {
         <details>
           <summary>{{ 'dashboard.foodChart' | translate }}</summary>
@@ -121,7 +121,7 @@
   }
 </div>
 
-<ng-template #orderTable let-rows>
+<ng-template #orderTable let-rows let-hasHandouts="hasHandouts">
   @if (rows.length) {
   <table class="orders">
     <thead>
@@ -136,15 +136,20 @@
       <tr>
         <th scope="row">{{ orderName(row) }}</th>
         <td>{{ row.ordered }}</td>
-        <td><span [attr.aria-label]="'dashboard.unavailable' | translate">—</span></td>
+        <td>
+          @if (hasHandouts) { {{ row.handedOut ?? 0 }} } @else {
+          <span [attr.aria-label]="'dashboard.unavailable' | translate">—</span>
+          }
+        </td>
       </tr>
       }
     </tbody>
   </table>
   } @else {
   <p>{{ 'dashboard.noItems' | translate }}</p>
-  }
+  } @if (!hasHandouts) {
   <p class="muted">{{ 'dashboard.handoutsUnavailable' | translate }}</p>
+  }
 </ng-template>
 
 <ng-template #chart let-bars>
