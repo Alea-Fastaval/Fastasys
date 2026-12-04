@@ -17,12 +17,21 @@ h2 {
 }
 
 .sections,
+.section-bar,
 .actions,
 .receipt {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.section-bar {
+  justify-content: space-between;
+}
+
+.new-serving {
+  margin-inline-start: auto;
 }
 
 .selected,
@@ -37,14 +46,10 @@ h2 {
   border-radius: 0.5rem;
 }
 
-.columns,
-.stack {
+.columns {
   display: grid;
   gap: 1rem;
   align-items: start;
-}
-
-.columns {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
 }
 
@@ -67,6 +72,10 @@ fieldset.field-form {
   gap: 0.3rem;
   width: 100%;
   font-weight: 500;
+}
+
+.field-form.order-fields {
+  max-width: 42rem;
 }
 
 .field-form input,

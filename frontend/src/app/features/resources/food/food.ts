@@ -2,6 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { Card } from '@shared/components';
@@ -16,13 +17,19 @@ import {
   FoodPortion,
   FoodServing,
   FoodTypeFields,
-  ServingFields,
   foodDiets,
   foodError,
   mealPeriods,
 } from './food-api';
+import { CreateServingDialog } from './create-serving-dialog';
+import { dishLabel, formatServingDate, groupServingsByDay } from './food-labels';
 
-type Section = 'types' | 'servings' | 'market';
+type Section = 'types' | 'servings' | 'orders' | 'market';
+
+interface OrderChoice {
+  serving: FoodServing;
+  foodTypeId: number;
+}
 
 const blankType = (): FoodTypeFields => ({
   name: '',
@@ -51,7 +58,8 @@ const blankType = (): FoodTypeFields => ({
 export class FoodComponent implements OnInit {
   private readonly api = inject(FoodApi);
   private readonly auth = inject(AuthService);
-  private readonly lang = inject(TranslationService).currentLang;
+  private readonly translation = inject(TranslationService);
+  private readonly dialog = inject(MatDialog);
   private pendingOffer: FoodPortion | null = null;
 
   readonly canEdit = this.auth.hasPrivilege('food_edit');
@@ -61,6 +69,7 @@ export class FoodComponent implements OnInit {
   readonly canViewMarket = this.canTrade || this.auth.hasPrivilege('food_marketplace_view');
   readonly sections: Section[] = [
     ...(this.canView ? (['servings', 'types'] as const) : []),
+    ...(this.canOrder ? (['orders'] as const) : []),
     ...(this.canViewMarket ? (['market'] as const) : []),
   ];
   readonly section = signal<Section>(this.sections[0] ?? 'types');
@@ -69,15 +78,14 @@ export class FoodComponent implements OnInit {
   readonly diets = foodDiets;
   readonly types = signal<FoodType[]>([]);
   readonly servings = signal<FoodServing[]>([]);
-  readonly servingsByDay = computed(() => {
-    const groups = new Map<string, FoodServing[]>();
-    for (const serving of this.servings()) {
-      const group = groups.get(serving.date) ?? [];
-      group.push(serving);
-      groups.set(serving.date, group);
-    }
-    return [...groups];
-  });
+  readonly servingsByDay = computed(() => groupServingsByDay(this.servings()));
+  readonly orderChoices = computed(() =>
+    this.servings().flatMap(serving =>
+      [...serving.foodTypeIds]
+        .sort((a, b) => this.dishName(a).localeCompare(this.dishName(b)))
+        .map(foodTypeId => ({ serving, foodTypeId })),
+    ),
+  );
   readonly counts = signal<FoodCount[]>([]);
   readonly offers = signal<FoodOffer[]>([]);
   readonly servingId = signal<number | null>(null);
@@ -88,9 +96,8 @@ export class FoodComponent implements OnInit {
 
   typeFields = blankType();
   editingType: number | null = null;
-  servingFields: ServingFields = { date: '', mealPeriod: 'Breakfast', startsAt: '', endsAt: '' };
   orderParticipant: number | null = null;
-  orderDish: number | null = null;
+  orderDish: OrderChoice | null = null;
   quantity: number | null = 1;
   sellerNumber = '';
   readonly seller = signal<FoodParticipant | null>(null);
@@ -174,29 +181,37 @@ export class FoodComponent implements OnInit {
   }
 
   public servingDate(date: string): string {
-    return new Intl.DateTimeFormat(this.lang(), { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(date));
+    return formatServingDate(date, this.translation.currentLang());
   }
 
-  public createServing(): void {
-    void this.run(async () => {
-      const serving = await this.api.createServing(this.servingFields);
-      this.setServings([...this.servings(), serving]);
-      this.servingId.set(serving.id);
-      this.resetInputs();
-      this.saved.set('servingSaved');
-      await this.loadServing();
-    });
+  public openServingDialog(): void {
+    this.dialog
+      .open<CreateServingDialog, undefined, FoodServing>(CreateServingDialog)
+      .afterClosed()
+      .subscribe(serving => {
+        if (!serving) return;
+        void this.run(async () => {
+          this.setServings([...this.servings(), serving]);
+          this.servingId.set(serving.id);
+          this.section.set('servings');
+          this.resetInputs();
+          this.saved.set('servingSaved');
+          await this.loadServing();
+        });
+      });
   }
 
   public setOrder(): void {
-    const serving = this.servingId();
     const { orderParticipant, orderDish, quantity } = this;
-    if (!serving || !orderParticipant || !orderDish || quantity === null) return;
+    if (!orderParticipant || !orderDish || quantity === null) return;
     void this.run(async () => {
-      await this.api.setOrder(serving, orderParticipant, orderDish, quantity);
+      await this.api.setOrder(orderDish.serving.id, orderParticipant, orderDish.foodTypeId, quantity);
       this.saved.set('orderSaved');
-      await this.loadServing();
     });
+  }
+
+  public sameOrderChoice(a: OrderChoice | null, b: OrderChoice | null): boolean {
+    return a === b || (!!a && !!b && a.serving.id === b.serving.id && a.foodTypeId === b.foodTypeId);
   }
 
   public searchSeller(): void {
@@ -253,10 +268,9 @@ export class FoodComponent implements OnInit {
     });
   }
 
-  public dishName(id: number): string {
+  public dishName(id: number, includeDiet = false): string {
     const type = this.types().find(type => type.id === id);
-    if (!type) return String(id);
-    return this.lang() === 'en' ? type.nameEnglish || type.name : type.name;
+    return type ? dishLabel(type, this.translation, includeDiet) : String(id);
   }
 
   private setServings(servings: FoodServing[]): void {
