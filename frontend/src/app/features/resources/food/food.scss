@@ -17,12 +17,21 @@ h2 {
 }
 
 .sections,
+.card-heading,
 .actions,
 .receipt {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.card-heading {
+  justify-content: space-between;
+}
+
+.card-heading h2 {
+  margin: 0;
 }
 
 .selected,
@@ -37,14 +46,10 @@ h2 {
   border-radius: 0.5rem;
 }
 
-.columns,
-.stack {
+.columns {
   display: grid;
   gap: 1rem;
   align-items: start;
-}
-
-.columns {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
 }
 
@@ -69,6 +74,10 @@ fieldset.field-form {
   font-weight: 500;
 }
 
+.field-form.order-fields {
+  max-width: 42rem;
+}
+
 .field-form input,
 .field-form select {
   box-sizing: border-box;
@@ -82,8 +91,30 @@ fieldset.field-form {
   font: inherit;
 }
 
-.serving-select {
-  width: 100%;
+.table-scroll {
+  margin-top: 1rem;
+  overflow-x: auto;
+}
+
+.serving-date,
+.serving-hours {
+  white-space: nowrap;
+}
+
+.day-cell {
+  vertical-align: top;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.serving-row {
+  background: var(--mat-sys-surface-container);
+}
+
+.serving-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
 }
 
 table {

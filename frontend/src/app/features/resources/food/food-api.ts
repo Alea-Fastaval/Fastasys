@@ -12,7 +12,7 @@ export interface FoodTypeFields {
   price: number | null;
   mealPeriod: MealPeriod | null;
   diet: FoodDiet | null;
-  servingIds: number[];
+  servingId: number | null;
 }
 
 export interface ServingFields {
@@ -73,10 +73,12 @@ export class FoodApi {
   }
 
   public saveType(fields: FoodTypeFields, id: number | null) {
+    const { servingId, ...details } = fields;
+    const request = { ...details, servingIds: servingId === null ? [] : [servingId] };
     return firstValueFrom(
       id === null
-        ? this.http.post<FoodType>(this.root + '/types', fields)
-        : this.http.put<FoodType>(this.root + '/types/' + id, fields),
+        ? this.http.post<FoodType>(this.root + '/types', request)
+        : this.http.put<FoodType>(this.root + '/types/' + id, request),
     );
   }
 
@@ -94,8 +96,18 @@ export class FoodApi {
     );
   }
 
-  public counts(serving: number) {
-    return firstValueFrom(this.http.get<FoodCount[]>(this.servingUrl(serving) + '/counts'));
+  public updateServing(id: number, startsAt: string, endsAt: string) {
+    return firstValueFrom(
+      this.http.put<FoodServing>(this.servingUrl(id), { startsAt: startsAt + ':00', endsAt: endsAt + ':00' }),
+    );
+  }
+
+  public deleteServing(id: number) {
+    return firstValueFrom(this.http.delete<null>(this.servingUrl(id)));
+  }
+
+  public counts() {
+    return firstValueFrom(this.http.get<(FoodCount & { date: string })[]>(this.root + '/servings/counts'));
   }
 
   public setOrder(serving: number, participantId: number, foodTypeId: number, quantity: number) {

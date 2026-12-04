@@ -1,0 +1,82 @@
+<h2 mat-dialog-title>{{ (data.type ? 'foodManagement.editType' : 'foodManagement.addType') | translate }}</h2>
+<form #typeForm="ngForm" (ngSubmit)="typeForm.valid && save()">
+  <mat-dialog-content>
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'foodManagement.nameDanish' | translate }}</mat-label>
+      <input matInput name="name" [(ngModel)]="fields.name" [readonly]="saving()" required maxlength="256" />
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'foodManagement.nameEnglish' | translate }}</mat-label>
+      <input
+        matInput
+        name="nameEnglish"
+        [(ngModel)]="fields.nameEnglish"
+        [readonly]="saving()"
+        required
+        maxlength="256"
+      />
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'foodManagement.priceDkk' | translate }}</mat-label>
+      <input
+        matInput
+        name="price"
+        type="number"
+        min="0"
+        step="0.01"
+        [(ngModel)]="fields.price"
+        [readonly]="saving()"
+        required
+      />
+    </mat-form-field>
+    @if (servingsByDay.length) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'foodManagement.serving' | translate }}</mat-label>
+      <mat-select
+        name="typeServing"
+        required
+        [ngModel]="fields.servingId"
+        (ngModelChange)="changeServing($event)"
+        [disabled]="saving()"
+      >
+        <mat-select-trigger>
+          @if (selectedServing; as serving) { {{ serving.date | date: 'dd/MM' }} {{ 'foodManagement.periods.' +
+          serving.mealPeriod | translate }} · {{ serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0, 5) }} }
+        </mat-select-trigger>
+        @for (group of servingsByDay; track group[0]) {
+        <mat-optgroup [label]="servingDate(group[0])">
+          @for (serving of group[1]; track serving.id) {
+          <mat-option [value]="serving.id">
+            {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{ serving.startsAt.slice(0, 5) }}–{{
+            serving.endsAt.slice(0, 5) }}
+          </mat-option>
+          }
+        </mat-optgroup>
+        }
+      </mat-select>
+      @if (assignedServings.length > 1) {
+      <mat-hint>{{ 'foodManagement.chooseServingToKeep' | translate }}</mat-hint>
+      }
+    </mat-form-field>
+    } @else {
+    <p>{{ 'foodManagement.noTypeServings' | translate }}</p>
+    }
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'foodManagement.diet' | translate }}</mat-label>
+      <mat-select name="diet" [(ngModel)]="fields.diet" [disabled]="saving()" required>
+        @for (diet of diets; track diet) {
+        <mat-option [value]="diet">{{ 'foodManagement.diets.' + diet | translate }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    @if (error(); as error) {
+    <p role="alert">{{ error | translate }}</p>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button mat-dialog-close type="button" [disabled]="saving()">{{ 'common.cancel' | translate }}</button>
+    <button mat-flat-button type="submit" [disabled]="saving() || typeForm.invalid || fields.servingId === null">
+      {{ 'common.save' | translate }}
+    </button>
+  </mat-dialog-actions>
+</form>

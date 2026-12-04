@@ -8,6 +8,7 @@ import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FoodType } from '@shared/types';
 import { FoodApi, FoodParticipant, FoodPortion, FoodServing, foodError } from './food-api';
+import { dishLabel, formatServingDate, groupServingsByDay } from './food-labels';
 
 interface Receipt {
   id: string;
@@ -24,13 +25,14 @@ interface Receipt {
 })
 export class FoodPickupComponent implements OnInit {
   private readonly api = inject(FoodApi);
-  private readonly lang = inject(TranslationService).currentLang;
+  private readonly translation = inject(TranslationService);
   private readonly lookupInput = viewChild<ElementRef<HTMLInputElement>>('lookupInput');
   private pendingPortion: FoodPortion | null = null;
 
   readonly allowed = inject(AuthService).hasPrivilege('food_distribute_edit');
   readonly types = signal<FoodType[]>([]);
   readonly servings = signal<FoodServing[]>([]);
+  readonly servingsByDay = computed(() => groupServingsByDay(this.servings()));
   readonly servingId = signal<number | null>(null);
   readonly lookup = signal('');
   readonly participant = signal<FoodParticipant | null>(null);
@@ -124,10 +126,13 @@ export class FoodPickupComponent implements OnInit {
     });
   }
 
-  public dishName(id: number): string {
+  public dishName(id: number, includeDiet = false): string {
     const food = this.types().find(type => type.id === id);
-    if (!food) return String(id);
-    return this.lang() === 'en' ? food.nameEnglish || food.name : food.name;
+    return food ? dishLabel(food, this.translation, includeDiet) : String(id);
+  }
+
+  public servingDate(date: string): string {
+    return formatServingDate(date, this.translation.currentLang());
   }
 
   private async refreshParticipant(servingId: number, participantId: number): Promise<void> {

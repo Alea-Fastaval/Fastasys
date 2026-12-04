@@ -14,11 +14,15 @@
         {{ 'foodManagement.serving' | translate }}
         <select name="serving" [ngModel]="servingId()" (ngModelChange)="changeServing($event)" [disabled]="busy()">
           <option [ngValue]="null">{{ 'foodManagement.chooseServing' | translate }}</option>
-          @for (serving of servings(); track serving.id) {
-          <option [ngValue]="serving.id">
-            {{ serving.date | date: 'dd/MM/yyyy' }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} ·
-            {{ serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0, 5) }}
-          </option>
+          @for (group of servingsByDay(); track group[0]) {
+          <optgroup [label]="servingDate(group[0])">
+            @for (serving of group[1]; track serving.id) {
+            <option [ngValue]="serving.id">
+              {{ serving.date | date: 'dd/MM' }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{
+              serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0, 5) }}
+            </option>
+            }
+          </optgroup>
           }
         </select>
       </label>
@@ -88,7 +92,7 @@
         <select name="dish" [ngModel]="selectedDish()" (ngModelChange)="chooseDish($event)" [disabled]="busy()">
           <option [ngValue]="null">{{ 'foodManagement.chooseDish' | translate }}</option>
           @for (order of available(); track order.foodTypeId) {
-          <option [ngValue]="order.foodTypeId">{{ dishName(order.foodTypeId) }} ({{ order.remaining }})</option>
+          <option [ngValue]="order.foodTypeId">{{ dishName(order.foodTypeId, true) }} · {{ order.remaining }}</option>
           }
         </select>
       </label>
