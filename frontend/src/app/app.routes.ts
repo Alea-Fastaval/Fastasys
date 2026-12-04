@@ -20,6 +20,7 @@ import { ParticipantPhotoComponent } from './features/participants/participant-p
 import { IdCardTemplatesComponent } from './features/id-cards/id-card-templates/id-card-templates';
 import { IdCardsPrintComponent } from './features/id-cards/id-cards-print/id-cards-print';
 import { FoodComponent } from './features/resources/food/food';
+import { FoodPickupComponent } from './features/resources/food/food-pickup';
 import { RoomsComponent } from './features/resources/rooms/rooms';
 import { WearComponent } from './features/resources/wear/wear';
 import { ShopComponent } from './features/shop/shop';
@@ -55,7 +56,9 @@ export const routes: Routes = [
   { path: 'runs/:id/edit', component: RunFormComponent, canActivate: [authGuard] },
   { path: 'hero-force', component: HeroForceComponent, canActivate: [authGuard] },
   { path: 'shop', component: ShopComponent, canActivate: [authGuard] },
-  { path: 'resources/food', component: FoodComponent, canActivate: [authGuard] },
+  { path: 'resources/food', redirectTo: 'resources/food/admin', pathMatch: 'full' },
+  { path: 'resources/food/admin', component: FoodComponent, canActivate: [authGuard] },
+  { path: 'resources/food/pickup', component: FoodPickupComponent, canActivate: [authGuard] },
   { path: 'resources/wear', component: WearComponent, canActivate: [authGuard] },
   { path: 'resources/rooms', component: RoomsComponent, canActivate: [authGuard] },
   { path: 'resources', redirectTo: 'resources/food', pathMatch: 'full' },

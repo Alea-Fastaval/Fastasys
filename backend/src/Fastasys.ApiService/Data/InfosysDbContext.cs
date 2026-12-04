@@ -36,6 +36,9 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<FoodType> FoodTypes => Set<FoodType>();
     public DbSet<ParticipantFood> ParticipantFoods => Set<ParticipantFood>();
+    public DbSet<FoodServing> FoodServings => Set<FoodServing>();
+    public DbSet<FoodHandout> FoodHandouts => Set<FoodHandout>();
+    public DbSet<FoodOffer> FoodOffers => Set<FoodOffer>();
     public DbSet<WearItem> WearItems => Set<WearItem>();
     public DbSet<ParticipantWear> ParticipantWears => Set<ParticipantWear>();
     public DbSet<EntranceType> EntranceTypes => Set<EntranceType>();
@@ -202,6 +205,16 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 pf.FoodTypeId,
                 pf.Date,
             });
+
+        modelBuilder.Entity<FoodType>().Property(food => food.MealPeriod).HasConversion<string>();
+        modelBuilder.Entity<FoodType>().Property(food => food.Diet).HasConversion<string>();
+        modelBuilder.Entity<FoodServing>().Property(serving => serving.MealPeriod).HasConversion<string>();
+        modelBuilder.Entity<FoodServing>().HasIndex(serving => new { serving.Date, serving.MealPeriod }).IsUnique();
+        modelBuilder.Entity<FoodServing>().HasMany(serving => serving.FoodTypes).WithMany().UsingEntity("FoodServingTypes");
+        modelBuilder.Entity<FoodHandout>().HasOne(handout => handout.Order).WithMany(order => order.Handouts)
+            .HasForeignKey(handout => new { handout.ParticipantId, handout.FoodTypeId, handout.OrderDate });
+        modelBuilder.Entity<FoodOffer>().HasOne(offer => offer.Order).WithMany(order => order.Offers)
+            .HasForeignKey(offer => new { offer.ParticipantId, offer.FoodTypeId, offer.OrderDate });
 
         modelBuilder.Entity<ParticipantWear>().HasKey(pw => new { pw.ParticipantId, pw.WearItemId });
     }

@@ -107,13 +107,18 @@ export const toolbarNavigation: readonly NavigationItem[] = [
     icon: 'restaurant',
     activePaths: ['/resources/food'],
     links: [
-      { label: 'infosysNav.overview', path: '/resources/food' },
-      { label: 'infosysNav.foodTypes', path: '/resources/food' },
-      { label: 'infosysNav.createFoodType' },
-      { label: 'infosysNav.statistics' },
-      { label: 'infosysNav.foodPickup' },
-      { label: 'infosysNav.foodExchange' },
-      { label: 'infosysNav.resetMealTimes' },
+      {
+        label: 'foodManagement.admin',
+        path: '/resources/food/admin',
+        privileges: [
+          'food_view',
+          'food_edit',
+          'food_participant_edit',
+          'food_marketplace_view',
+          'food_marketplace_edit',
+        ],
+      },
+      { label: 'foodManagement.pickup', path: '/resources/food/pickup', privileges: ['food_distribute_edit'] },
     ],
   },
   {
