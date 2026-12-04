@@ -4,11 +4,11 @@ import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '@shared/services';
 import { catchError, map, of } from 'rxjs';
 
-export const authGuard: CanActivateFn = () => {
+export const authGuard: CanActivateFn = (_route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
   const http = inject(HttpClient);
-  const login = router.parseUrl('/login');
+  const login = router.createUrlTree(['/login'], { queryParams: state.url === '/' ? {} : { returnUrl: state.url } });
 
   if (!authService.hasUnexpiredToken()) return login;
 
