@@ -180,8 +180,7 @@ public record ParticipantDetailsDto(
     string? SleepingNote,
     // The Wear box. null until wear is ported (see ParticipantWearOrderDto); then the participant's orders.
     IReadOnlyList<ParticipantWearOrderDto>? WearOrders,
-    // The Indgang/Mad box: the tickets (null until entrance is ported, see ParticipantTicketDto) and the meals
-    // (null until food is ported, see ParticipantMealDto)
+    // The Indgang/Mad box: tickets and ordered portions for each meal.
     IReadOnlyList<ParticipantTicketDto>? Tickets,
     IReadOnlyList<ParticipantMealDto>? Meals,
     // The Soveplads box. null until sleeping places are ported (see ParticipantSleepingPlaceDto).
@@ -280,7 +279,7 @@ public record ParticipantTicketDto(TicketLine Line, bool IsAllConvention, DateTi
 // - Time is madtider.dato (a UTC instant; the box shows its Copenhagen day). Category is mad.kategori of the meal's
 //   mad_id.
 // - IsReceived is deltagere_madtider.received = 1.
-public record ParticipantMealDto(DateTime Time, string Category, bool IsReceived);
+public record ParticipantMealDto(DateTime Time, string Category, bool IsReceived, int Quantity, int HandedOut, string CategoryEnglish);
 
 // One row of the Soveplads box (visdeltager.phtml, #sleeping): Tidsrum "{Starts} -> {Ends}" and Sted (Room).
 // Infosys writes each day with PHP date('l, j/n'), e.g. "Wednesday, 24/3", with English day names on a Danish page.
@@ -981,8 +980,7 @@ public class ParticipantsController : ControllerBase
                 WearOrders: null,
                 // TODO when entrance is ported: load the participant's tickets here (see ParticipantTicketDto)
                 Tickets: null,
-                // TODO when food is ported: load the participant's meals here (see ParticipantMealDto)
-                Meals: null,
+                Meals: await LoadMealsAsync(p.Id),
                 // TODO when sleeping places are ported: load them here (see ParticipantSleepingPlaceDto)
                 SleepingPlaces: null,
                 IdCard: await LoadIdCardAsync(p))
@@ -1034,6 +1032,24 @@ public class ParticipantsController : ControllerBase
 
     // The IDkort box (Infosys ParticipantController::visDeltager: fetchCroppedPhoto, getParticipantIdTemplate and
     // getCategoryIdTemplate). The photo's address carries its upload time, so the page shows a new photo at once.
+    private async Task<IReadOnlyList<ParticipantMealDto>> LoadMealsAsync(int participantId)
+    {
+        var orders = await _db.ParticipantFoods.AsNoTracking()
+            .Where(order => order.ParticipantId == participantId && order.Quantity > 0)
+            .OrderBy(order => order.Date).ThenBy(order => order.FoodType.Name)
+            .Select(order => new
+            {
+                order.Date,
+                order.FoodType.Name,
+                order.FoodType.NameEnglish,
+                order.Quantity,
+                HandedOut = order.Handouts.Count(handout => handout.UndoneAt == null)
+            })
+            .ToListAsync();
+        return orders.Select(order => new ParticipantMealDto(order.Date, order.Name, order.Quantity == order.HandedOut,
+            order.Quantity, order.HandedOut, order.NameEnglish)).ToArray();
+    }
+
     private async Task<ParticipantIdCardDto> LoadIdCardAsync(Participant p)
     {
         var photoUpdatedAt = await _db.ParticipantPhotos

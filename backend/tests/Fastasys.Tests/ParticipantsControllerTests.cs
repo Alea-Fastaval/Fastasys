@@ -351,7 +351,7 @@ public class ParticipantsControllerTests
         // these are null
         Assert.Null(participant.Details.WearOrders);
         Assert.Null(participant.Details.Tickets);
-        Assert.Null(participant.Details.Meals);
+        Assert.Empty(participant.Details.Meals!);
         Assert.Null(participant.Details.SleepingPlaces);
         Assert.Null(participant.Price);
         // No photo and no template yet
