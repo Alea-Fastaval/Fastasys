@@ -6,6 +6,7 @@ import { ActivityFormComponent } from './features/activities/activity-form/activ
 import { ScheduleFormComponent } from './features/activities/schedule-form/schedule-form';
 import { BoardgamesComponent } from './features/boardgames/boardgames';
 import { CommunicationsComponent } from './features/communications/communications';
+import { DashboardComponent } from './features/dashboard/dashboard';
 import { HeroForceComponent } from './features/hero-force/hero-force';
 import { LoginComponent } from './features/login/login';
 import { ProfileComponent } from './features/profile/profile';
@@ -30,7 +31,7 @@ import { RolesComponent } from './features/user-management/roles/roles';
 import { UsersComponent } from './features/user-management/users/users';
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'participants', pathMatch: 'full' },
+  { path: '', component: DashboardComponent, pathMatch: 'full', canActivate: [authGuard] },
   { path: 'login', component: LoginComponent },
   { path: 'signup', component: SignupComponent },
   { path: 'profile', component: ProfileComponent, canActivate: [authGuard] },

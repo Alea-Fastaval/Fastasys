@@ -1,0 +1,132 @@
+.page-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.muted {
+  color: #475569;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.dashboard-secondary {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  margin-top: 1.25rem;
+  font-size: 1rem;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  gap: 0.5rem;
+}
+
+.totals div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0.2rem;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  background: #f1f5f9;
+}
+
+.totals dt {
+  font-size: 0.875rem;
+}
+
+.totals dd {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.totals dd {
+  text-align: start;
+}
+
+.breakdown div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.4rem 0;
+}
+
+.orders {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.75rem;
+}
+
+.orders th,
+.orders td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.45rem 0.25rem;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.orders th:first-child {
+  text-align: start;
+}
+
+.orders tbody th {
+  font-weight: 400;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.chart {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 18rem;
+  overflow: auto;
+  padding: 0;
+  list-style: none;
+}
+
+.chart li {
+  display: grid;
+  grid-template-columns: minmax(0, 7rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.bar-track {
+  overflow: hidden;
+  border-radius: 0.25rem;
+  background: #e2e8f0;
+}
+
+.bar {
+  display: block;
+  min-height: 0.65rem;
+  background: #345995;
+}

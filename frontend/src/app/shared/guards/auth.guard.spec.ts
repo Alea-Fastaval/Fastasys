@@ -82,7 +82,7 @@ describe('authGuard', () => {
     request.flush(null, { status: 401, statusText: 'Unauthorized' });
 
     await navigation;
-    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fresources%2Frooms');
     expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
     expect(localStorage.getItem('fastasys_auth_token')).toBeNull();
     expect(localStorage.getItem('fastasys_auth_user')).toBeNull();
