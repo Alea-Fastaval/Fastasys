@@ -69,7 +69,7 @@ fieldset.field-form {
   font-weight: 500;
 }
 
-.field-form input:not([type='checkbox']),
+.field-form input,
 .field-form select {
   box-sizing: border-box;
   width: 100%;
@@ -82,17 +82,8 @@ fieldset.field-form {
   font: inherit;
 }
 
-label.inline {
-  display: flex;
-  align-items: center;
-}
-
-.choices {
+.serving-select {
   width: 100%;
-  padding: 0.5rem;
-  margin: 0;
-  box-sizing: border-box;
-  border: 1px solid var(--mat-sys-outline-variant, #ccc);
 }
 
 table {

@@ -95,31 +95,39 @@
             >{{ 'foodManagement.priceDkk' | translate }}
             <input name="price" type="number" min="0" step="0.01" [(ngModel)]="typeFields.price" required />
           </label>
-          <label
-            >{{ 'foodManagement.period' | translate }}
-            <select name="period" [ngModel]="typeFields.mealPeriod" (ngModelChange)="changeTypePeriod($event)" required>
-              <option [ngValue]="null">{{ 'foodManagement.choosePeriod' | translate }}</option>
-              @for (period of periods; track period) {
-              <option [ngValue]="period">{{ 'foodManagement.periods.' + period | translate }}</option>
+          @if (servings().length > 0) {
+          <mat-form-field class="serving-select" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'foodManagement.servings' | translate }}</mat-label>
+            <mat-select
+              name="typeServings"
+              multiple
+              required
+              [ngModel]="typeFields.servingIds"
+              (ngModelChange)="changeTypeServings($event)"
+              [disabled]="busy()"
+            >
+              <mat-select-trigger>
+                @for (serving of selectedTypeServings; track serving.id) { {{ serving.date | date: 'dd/MM' }} {{
+                'foodManagement.periods.' + serving.mealPeriod | translate }}{{ $last ? '' : ', ' }} }
+              </mat-select-trigger>
+              @for (group of servingsByDay(); track group[0]) {
+              <mat-optgroup [label]="servingDate(group[0])">
+                @for (serving of group[1]; track serving.id) {
+                <mat-option
+                  [value]="serving.id"
+                  [disabled]="typeFields.servingIds.length > 0 && serving.mealPeriod !== typeFields.mealPeriod"
+                >
+                  {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{ serving.startsAt.slice(0, 5)
+                  }}–{{ serving.endsAt.slice(0, 5) }}
+                </mat-option>
+                }
+              </mat-optgroup>
               }
-            </select>
-          </label>
-          @if (typeFields.mealPeriod) {
-          <fieldset class="choices">
-            <legend>{{ 'foodManagement.servings' | translate }}</legend>
-            @for (serving of matchingServings; track serving.id) {
-            <label class="inline">
-              <input
-                type="checkbox"
-                [checked]="typeFields.servingIds.includes(serving.id)"
-                (change)="toggleTypeServing(serving.id, $event.target.checked)"
-              />
-              {{ servingDate(serving.date) }} · {{ serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0, 5) }}
-            </label>
-            } @empty {
-            <p>{{ 'foodManagement.noTypeServings' | translate }}</p>
-            }
-          </fieldset>
+            </mat-select>
+            <mat-hint>{{ 'foodManagement.servingSelectionHint' | translate }}</mat-hint>
+          </mat-form-field>
+          } @else if (!busy()) {
+          <p>{{ 'foodManagement.noTypeServings' | translate }}</p>
           }
           <label
             >{{ 'foodManagement.diet' | translate }}

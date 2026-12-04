@@ -2,10 +2,12 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-import { FoodType, MealPeriod } from '@shared/types';
+import { FoodType } from '@shared/types';
 import {
   FoodApi,
   FoodCount,
@@ -33,7 +35,16 @@ const blankType = (): FoodTypeFields => ({
 
 @Component({
   selector: 'app-food',
-  imports: [Card, CurrencyPipe, DatePipe, FormsModule, MatButtonModule, TranslatePipe],
+  imports: [
+    Card,
+    CurrencyPipe,
+    DatePipe,
+    FormsModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    TranslatePipe,
+  ],
   templateUrl: './food.html',
   styleUrl: './food.scss',
 })
@@ -58,6 +69,15 @@ export class FoodComponent implements OnInit {
   readonly diets = foodDiets;
   readonly types = signal<FoodType[]>([]);
   readonly servings = signal<FoodServing[]>([]);
+  readonly servingsByDay = computed(() => {
+    const groups = new Map<string, FoodServing[]>();
+    for (const serving of this.servings()) {
+      const group = groups.get(serving.date) ?? [];
+      group.push(serving);
+      groups.set(serving.date, group);
+    }
+    return [...groups];
+  });
   readonly counts = signal<FoodCount[]>([]);
   readonly offers = signal<FoodOffer[]>([]);
   readonly servingId = signal<number | null>(null);
@@ -140,18 +160,13 @@ export class FoodComponent implements OnInit {
     });
   }
 
-  public changeTypePeriod(period: MealPeriod | null): void {
-    this.typeFields.mealPeriod = period;
-    this.typeFields.servingIds = [];
+  public changeTypeServings(ids: number[]): void {
+    this.typeFields.servingIds = ids;
+    this.typeFields.mealPeriod = this.selectedTypeServings[0]?.mealPeriod ?? null;
   }
 
-  public get matchingServings(): FoodServing[] {
-    return this.servings().filter(serving => serving.mealPeriod === this.typeFields.mealPeriod);
-  }
-
-  public toggleTypeServing(id: number, checked: boolean): void {
-    const ids = this.typeFields.servingIds;
-    this.typeFields.servingIds = checked ? [...ids, id] : ids.filter(value => value !== id);
+  public get selectedTypeServings(): FoodServing[] {
+    return this.servings().filter(serving => this.typeFields.servingIds.includes(serving.id));
   }
 
   public servingsForType(id: number): FoodServing[] {
