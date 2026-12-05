@@ -87,7 +87,7 @@ export function newWearRow(
 // in Infosys), an attribute of each kind and Antal, and "Tilføj" it; the same wear, price and attributes add to the row
 // already listed. "Slet" removes a row, and "Opdater" saves the lists. Each part is shown to the users who may change it
 // (entrance_participant_edit, wear_participant_edit). Infosys's Mad part is left out: the meals are main's food orders,
-// which are changed on the food pages.
+// which are changed on the food pages. So the title is "Rediger indgang og wear" (agreed 2026-12-05).
 @Component({
   selector: 'app-participant-entrance-food-wear',
   imports: [Button, Input, NzSelectModule, FormsModule, Card, TranslatePipe],

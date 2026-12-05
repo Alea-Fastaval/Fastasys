@@ -103,7 +103,7 @@ describe('ParticipantEntranceFoodComponent', () => {
     expect(text(element, '.line.other')).toBe('participants.entranceFood.other: Fest');
   });
 
-  it('links "Ret/slet" to the entrance, food and wear editor for users who may change tickets or meals', async () => {
+  it('links "Ret/slet" to the entrance and wear editor for users who may change tickets', async () => {
     const element = await render([], [], true);
 
     expect(element.querySelector('app-button.edit-entrance-food a')?.getAttribute('href')).toBe(
