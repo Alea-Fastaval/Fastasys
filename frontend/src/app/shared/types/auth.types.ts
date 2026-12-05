@@ -13,6 +13,8 @@ export interface LoginDto {
   password?: string;
 }
 
+export type UserProfile = Pick<User, 'firstName' | 'lastName' | 'email'>;
+
 export interface AuthResponse {
   token: string;
   refreshToken?: string;

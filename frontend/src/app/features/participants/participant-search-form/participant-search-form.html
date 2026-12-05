@@ -1,70 +1,90 @@
 <app-card [title]="'participants.search.title' | translate">
   <form class="search-form" (ngSubmit)="submit()">
     <div class="form-grid">
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'participants.search.id' | translate }}</mat-label>
-        <input matInput name="id" [(ngModel)]="form().id" />
-      </mat-form-field>
-
-      <div class="birth-date">
-        <mat-form-field appearance="outline" class="range">
-          <mat-label>{{ 'participants.search.birthDate' | translate }}</mat-label>
-          <mat-select name="birthDateRange" [(ngModel)]="form().birthDateRange">
-            @for (range of birthDateRanges; track range) {
-            <mat-option [value]="range">{{ 'participants.search.birthDateRanges.' + range | translate }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.search.birthDatePlaceholder' | translate }}</mat-label>
-          <input matInput name="birthDate" [(ngModel)]="form().birthDate" />
-        </mat-form-field>
+      <div class="form-field">
+        <label for="participant-search-form-id">{{ 'participants.search.id' | translate }}</label>
+        <input id="participant-search-form-id" appInput name="id" [(ngModel)]="form().id" />
       </div>
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'participants.search.category' | translate }}</mat-label>
-        <mat-select name="categoryId" [(ngModel)]="form().categoryId">
-          <mat-option [value]="null" />
+      <div class="birth-date">
+        <div class="form-field range">
+          <label for="participant-search-form-birthDateRange">{{ 'participants.search.birthDate' | translate }}</label>
+          <nz-select
+            nzId="participant-search-form-birthDateRange"
+            name="birthDateRange"
+            [(ngModel)]="form().birthDateRange"
+          >
+            @for (range of birthDateRanges; track range) {
+            <nz-option [nzValue]="range" [nzLabel]="('participants.search.birthDateRanges.' + range | translate)" />
+            }
+          </nz-select>
+        </div>
+        <div class="form-field">
+          <label for="participant-search-form-birthDate"
+            >{{ 'participants.search.birthDatePlaceholder' | translate }}</label
+          >
+          <input id="participant-search-form-birthDate" appInput name="birthDate" [(ngModel)]="form().birthDate" />
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="participant-search-form-categoryId">{{ 'participants.search.category' | translate }}</label>
+        <nz-select nzId="participant-search-form-categoryId" name="categoryId" [(ngModel)]="form().categoryId">
+          <nz-option [nzValue]="null" [nzLabel]="''" />
           @for (category of categories; track category.id) {
-          <mat-option [value]="category.id">{{ category.name }}</mat-option>
+          <nz-option [nzValue]="category.id" [nzLabel]="(category.name)" />
           }
-        </mat-select>
-      </mat-form-field>
+        </nz-select>
+      </div>
 
       @for (field of personalTextFields; track field) {
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'participants.search.' + field | translate }}</mat-label>
-        <input matInput [name]="field" [(ngModel)]="form()[field]" />
-      </mat-form-field>
+      <div class="form-field">
+        <label [attr.for]="'participant-search-form-flag-' + field"
+          >{{ 'participants.search.' + field | translate }}</label
+        >
+        <input
+          [attr.id]="'participant-search-form-flag-' + field"
+          appInput
+          [name]="field"
+          [(ngModel)]="form()[field]"
+        />
+      </div>
       }
 
       <fieldset class="languages wide">
         <legend>{{ 'participants.search.activityLanguages' | translate }}</legend>
         @for (language of languages; track language) {
-        <mat-checkbox
+        <app-checkbox
           [name]="'language' + language"
           [checked]="hasLanguage(language)"
-          (change)="toggleLanguage(language, $event.checked)"
-          >{{ 'participants.search.languages.' + language | translate }}</mat-checkbox
+          (checkedChange)="toggleLanguage(language, $event)"
+          >{{ 'participants.search.languages.' + language | translate }}</app-checkbox
         >
         }
       </fieldset>
 
       @for (field of yesNoFields; track field.name) {
-      <mat-form-field appearance="outline">
-        <mat-label>{{ field.label | translate }}</mat-label>
-        <mat-select [name]="field.name" [(ngModel)]="form()[field.name]">
-          <mat-option value="" />
-          <mat-option value="nej">{{ 'participants.no' | translate }}</mat-option>
-          <mat-option value="ja">{{ 'participants.yes' | translate }}</mat-option>
-        </mat-select>
-      </mat-form-field>
+      <div class="form-field">
+        <label [attr.for]="'participant-search-form-flag-' + field.name">{{ field.label | translate }}</label>
+        <nz-select
+          [nzId]="'participant-search-form-flag-' + field.name"
+          [name]="field.name"
+          [(ngModel)]="form()[field.name]"
+        >
+          <nz-option nzValue="" [nzLabel]="''" />
+          <nz-option nzValue="nej" [nzLabel]="('participants.no' | translate)" />
+          <nz-option nzValue="ja" [nzLabel]="('participants.yes' | translate)" />
+        </nz-select>
+      </div>
       }
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'participants.search.desiredHeroTasks' | translate }}</mat-label>
+      <div class="form-field">
+        <label for="participant-search-form-desiredHeroTasks"
+          >{{ 'participants.search.desiredHeroTasks' | translate }}</label
+        >
         <input
-          matInput
+          id="participant-search-form-desiredHeroTasks"
+          appInput
           type="number"
           min="0"
           max="10"
@@ -72,12 +92,15 @@
           name="desiredHeroTasks"
           [(ngModel)]="form().desiredHeroTasks"
         />
-      </mat-form-field>
+      </div>
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'participants.search.desiredActivities' | translate }}</mat-label>
+      <div class="form-field">
+        <label for="participant-search-form-desiredActivities"
+          >{{ 'participants.search.desiredActivities' | translate }}</label
+        >
         <input
-          matInput
+          id="participant-search-form-desiredActivities"
+          appInput
           type="number"
           min="0"
           max="10"
@@ -85,52 +108,71 @@
           name="desiredActivities"
           [(ngModel)]="form().desiredActivities"
         />
-      </mat-form-field>
+      </div>
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'participants.search.youthClub' | translate }}</mat-label>
-        <input matInput name="youthClub" [(ngModel)]="form().youthClub" />
-      </mat-form-field>
+      <div class="form-field">
+        <label for="participant-search-form-youthClub">{{ 'participants.search.youthClub' | translate }}</label>
+        <input id="participant-search-form-youthClub" appInput name="youthClub" [(ngModel)]="form().youthClub" />
+      </div>
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'participants.search.organizerArea' | translate }}</mat-label>
-        <mat-select name="organizerAreaId" [(ngModel)]="form().organizerAreaId">
-          <mat-option [value]="null" />
+      <div class="form-field">
+        <label for="participant-search-form-organizerAreaId"
+          >{{ 'participants.search.organizerArea' | translate }}</label
+        >
+        <nz-select
+          nzId="participant-search-form-organizerAreaId"
+          name="organizerAreaId"
+          [(ngModel)]="form().organizerAreaId"
+        >
+          <nz-option [nzValue]="null" [nzLabel]="''" />
           @for (area of organizerAreas; track area.id) {
-          <mat-option [value]="area.id">{{ area.nameDanish }}</mat-option>
+          <nz-option [nzValue]="area.id" [nzLabel]="(area.nameDanish)" />
           }
-        </mat-select>
-      </mat-form-field>
+        </nz-select>
+      </div>
 
       @for (field of otherTextFields; track field) {
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'participants.search.' + field | translate }}</mat-label>
-        <input matInput [name]="field" [(ngModel)]="form()[field]" />
-      </mat-form-field>
+      <div class="form-field">
+        <label [attr.for]="'participant-search-form-flag-' + field"
+          >{{ 'participants.search.' + field | translate }}</label
+        >
+        <input
+          [attr.id]="'participant-search-form-flag-' + field"
+          appInput
+          [name]="field"
+          [(ngModel)]="form()[field]"
+        />
+      </div>
       }
     </div>
 
     <hr />
     <div class="logic">
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'participants.search.logic' | translate }}</mat-label>
-        <mat-select name="logic" [(ngModel)]="form().logic">
+      <div class="form-field">
+        <label for="participant-search-form-logic">{{ 'participants.search.logic' | translate }}</label>
+        <nz-select nzId="participant-search-form-logic" name="logic" [(ngModel)]="form().logic">
           @for (logic of logics; track logic) {
-          <mat-option [value]="logic">{{ 'participants.search.logics.' + logic | translate }}</mat-option>
+          <nz-option [nzValue]="logic" [nzLabel]="('participants.search.logics.' + logic | translate)" />
           }
-        </mat-select>
-      </mat-form-field>
-      <mat-radio-group name="combination" [(ngModel)]="form().combination" class="combinations">
+        </nz-select>
+      </div>
+      <nz-radio-group
+        role="radiogroup"
+        name="combination"
+        nzName="combination"
+        [(ngModel)]="form().combination"
+        class="combinations"
+      >
         @for (combination of combinations; track combination) {
-        <mat-radio-button [value]="combination">
+        <label nz-radio [nzValue]="combination">
           {{ 'participants.search.combinations.' + combination | translate }}
-        </mat-radio-button>
+        </label>
         }
-      </mat-radio-group>
+      </nz-radio-group>
     </div>
 
     <div class="form-actions">
-      <button mat-raised-button color="primary" type="submit">{{ 'participants.search.submit' | translate }}</button>
+      <app-button appearance="primary" type="submit">{{ 'participants.search.submit' | translate }}</app-button>
     </div>
   </form>
 </app-card>

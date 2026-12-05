@@ -1,0 +1,167 @@
+<div class="page-container">
+  @if (loading()) {
+  <p role="status">{{ 'dashboard.loading' | translate }}</p>
+  } @else if (data(); as stats) {
+  <div class="dashboard-grid">
+    <app-card>
+      <h2>{{ 'dashboard.registrations' | translate }}</h2>
+      <dl class="totals">
+        <div>
+          <dt>{{ 'dashboard.last24Hours' | translate }}</dt>
+          <dd>{{ stats.registrations.last24Hours }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'dashboard.last7Days' | translate }}</dt>
+          <dd>{{ stats.registrations.last7Days }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'dashboard.wholePeriod' | translate }}</dt>
+          <dd>{{ stats.registrations.total }}</dd>
+        </div>
+      </dl>
+      <details>
+        <summary>{{ 'dashboard.dailyChart' | translate }}</summary>
+        <ng-container *ngTemplateOutlet="chart; context: { $implicit: dailyChart() }" />
+      </details>
+
+      <h3>{{ 'dashboard.participantTypes' | translate }}</h3>
+      @if (stats.registrations.byCategory.length) {
+      <dl class="breakdown">
+        @for (category of stats.registrations.byCategory; track category.id) {
+        <div>
+          <dt>{{ category.name }}</dt>
+          <dd>{{ category.count }}</dd>
+        </div>
+        }
+      </dl>
+      } @else {
+      <p>{{ 'dashboard.noCategories' | translate }}</p>
+      }
+      <details>
+        <summary>{{ 'dashboard.categoryChart' | translate }}</summary>
+        <ng-container *ngTemplateOutlet="chart; context: { $implicit: categoryChart() }" />
+      </details>
+
+      <h3>{{ 'dashboard.ageGroups' | translate }}</h3>
+      <p class="muted">
+        {{ 'dashboard.ageOn' | translate: { date: formatDate(stats.registrations.ageReferenceDate) } }}
+      </p>
+      <dl class="breakdown">
+        @for (count of stats.registrations.ageBands; track $index) {
+        <div>
+          <dt>{{ ageBandLabels[$index] }}</dt>
+          <dd>{{ count }}</dd>
+        </div>
+        }
+        <div>
+          <dt>{{ 'dashboard.unknownAge' | translate }}</dt>
+          <dd>{{ stats.registrations.unknownAge }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'dashboard.averageAge' | translate }}</dt>
+          <dd>
+            {{ stats.registrations.averageAge !== null ? formatAge(stats.registrations.averageAge) :
+            ('dashboard.unavailable' | translate) }}
+          </dd>
+        </div>
+      </dl>
+
+      <h3>{{ 'dashboard.referrals' | translate }}</h3>
+      <p class="muted">{{ 'dashboard.referralsUnavailable' | translate }}</p>
+    </app-card>
+
+    <div class="dashboard-secondary">
+      <app-card>
+        <h2>{{ 'dashboard.ticketsAndCheckIns' | translate }}</h2>
+        <h3>{{ 'dashboard.checkIns' | translate }}</h3>
+        <dl class="totals">
+          <div>
+            <dt>{{ 'dashboard.last24Hours' | translate }}</dt>
+            <dd>{{ stats.checkIns.last24Hours }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'dashboard.last72Hours' | translate }}</dt>
+            <dd>{{ stats.checkIns.last72Hours }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'dashboard.wholePeriod' | translate }}</dt>
+            <dd>{{ stats.checkIns.total }}</dd>
+          </div>
+        </dl>
+        <dl class="breakdown">
+          <div>
+            <dt>{{ 'dashboard.noShows' | translate }}</dt>
+            <dd>{{ stats.checkIns.noShows }}</dd>
+          </div>
+        </dl>
+        <h3>{{ 'dashboard.ticketCategories' | translate }}</h3>
+        <p class="muted">{{ 'dashboard.ticketsUnavailable' | translate }}</p>
+      </app-card>
+
+      <app-card>
+        <h2>{{ 'dashboard.wear' | translate }}</h2>
+        <ng-container *ngTemplateOutlet="orderTable; context: { $implicit: stats.wear }" />
+      </app-card>
+
+      <app-card>
+        <h2>{{ 'dashboard.food' | translate }}</h2>
+        <ng-container *ngTemplateOutlet="orderTable; context: { $implicit: stats.food, hasHandouts: true }" />
+        @if (stats.food.length) {
+        <details>
+          <summary>{{ 'dashboard.foodChart' | translate }}</summary>
+          <ng-container *ngTemplateOutlet="chart; context: { $implicit: foodChart() }" />
+        </details>
+        }
+      </app-card>
+    </div>
+  </div>
+  } @else {
+  <p role="alert">{{ 'dashboard.loadFailed' | translate }}</p>
+  <app-button (click)="load()">{{ 'dashboard.retry' | translate }}</app-button>
+  }
+</div>
+
+<ng-template #orderTable let-rows let-hasHandouts="hasHandouts">
+  @if (rows.length) {
+  <table class="orders">
+    <thead>
+      <tr>
+        <th scope="col">{{ 'dashboard.item' | translate }}</th>
+        <th scope="col">{{ 'dashboard.ordered' | translate }}</th>
+        <th scope="col">{{ 'dashboard.handedOut' | translate }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows; track row.id) {
+      <tr>
+        <th scope="row">{{ orderName(row) }}</th>
+        <td>{{ row.ordered }}</td>
+        <td>
+          @if (hasHandouts) { {{ row.handedOut ?? 0 }} } @else {
+          <span [attr.aria-label]="'dashboard.unavailable' | translate">—</span>
+          }
+        </td>
+      </tr>
+      }
+    </tbody>
+  </table>
+  } @else {
+  <p>{{ 'dashboard.noItems' | translate }}</p>
+  } @if (!hasHandouts) {
+  <p class="muted">{{ 'dashboard.handoutsUnavailable' | translate }}</p>
+  }
+</ng-template>
+
+<ng-template #chart let-bars>
+  <ul class="chart">
+    @for (bar of bars; track $index) {
+    <li>
+      <span>{{ bar.label }}</span>
+      <span class="bar-track" aria-hidden="true"><span class="bar" [style.width.%]="bar.width"></span></span>
+      <strong>{{ bar.count }}</strong>
+    </li>
+    } @empty {
+    <li>{{ 'dashboard.noChartData' | translate }}</li>
+    }
+  </ul>
+</ng-template>

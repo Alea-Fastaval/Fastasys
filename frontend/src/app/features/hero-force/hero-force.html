@@ -1,7 +1,7 @@
 <div class="page-container">
   <div class="page-header">
     <h1>Hero Force Shift Roster (Heltestyrken)</h1>
-    <button mat-raised-button color="primary"><mat-icon>add</mat-icon> Create Shift</button>
+    <app-button appearance="primary" icon="plus"> Create Shift</app-button>
   </div>
 
   <div class="shifts-grid">
@@ -17,14 +17,12 @@
       <p class="shift-desc">{{ shift.description }}</p>
 
       <div class="shift-time">
-        <mat-icon inline>schedule</mat-icon>
+        <span nz-icon nzType="clock-circle" aria-hidden="true"></span>
         <span>{{ shift.startTime | date: 'short' }} - {{ shift.endTime | date: 'shortTime' }}</span>
       </div>
 
       <div class="shift-action">
-        <button mat-stroked-button color="primary" [disabled]="shift.currentParticipants >= shift.maxParticipants">
-          Sign Up
-        </button>
+        <app-button [disabled]="shift.currentParticipants >= shift.maxParticipants">Sign Up</app-button>
       </div>
     </app-card>
     }

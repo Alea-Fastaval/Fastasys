@@ -1,40 +1,40 @@
 <div class="login-container">
-  <mat-card class="login-card">
-    <mat-card-header>
-      <mat-card-title>{{ 'auth.loginTitle' | translate }}</mat-card-title>
-      <mat-card-subtitle>{{ 'auth.loginSubtitle' | translate }}</mat-card-subtitle>
-    </mat-card-header>
-    <mat-card-content>
-      <form (ngSubmit)="onSubmit()" class="login-form">
-        <mat-form-field appearance="outline" class="full-width">
-          <mat-label>{{ 'auth.username' | translate }}</mat-label>
-          <input matInput [(ngModel)]="username" name="username" required />
-          <mat-icon matPrefix>person</mat-icon>
-        </mat-form-field>
+  <app-card class="login-card" [title]="'auth.loginTitle' | translate" [subtitle]="'auth.loginSubtitle' | translate">
+    <form (ngSubmit)="onSubmit()" class="login-form">
+      <div class="form-field full-width">
+        <label for="login-username">{{ 'auth.username' | translate }}</label>
+        <input id="login-username" appInput [(ngModel)]="username" name="username" autocomplete="username" required />
+      </div>
 
-        <mat-form-field appearance="outline" class="full-width">
-          <mat-label>{{ 'auth.password' | translate }}</mat-label>
+      <div class="form-field full-width">
+        <label for="login-password">{{ 'auth.password' | translate }}</label>
+        <div class="password-control">
           <input
-            matInput
+            id="login-password"
+            appInput
             [type]="hidePassword() ? 'password' : 'text'"
             [(ngModel)]="password"
             name="password"
+            autocomplete="current-password"
             required
           />
-          <mat-icon matPrefix>lock</mat-icon>
-          <button mat-icon-button matSuffix (click)="hidePassword.set(!hidePassword())" type="button">
-            <mat-icon>{{ hidePassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
-          </button>
-        </mat-form-field>
+          <app-button
+            iconOnly
+            appearance="quiet"
+            [ariaLabel]="(hidePassword() ? 'auth.showPassword' : 'auth.hidePassword') | translate"
+            (click)="hidePassword.set(!hidePassword())"
+            [icon]="hidePassword() ? 'eye-invisible' : 'eye'"
+          />
+        </div>
+      </div>
 
-        @if (errorMessage()) {
-        <div class="error-banner">{{ errorMessage() }}</div>
-        }
+      @if (errorMessage()) {
+      <div class="error-banner">{{ errorMessage() }}</div>
+      }
 
-        <button mat-raised-button color="primary" type="submit" class="full-width submit-btn" [disabled]="loading()">
-          {{ 'auth.loginButton' | translate }}
-        </button>
-      </form>
-    </mat-card-content>
-  </mat-card>
+      <app-button appearance="primary" size="large" type="submit" class="full-width submit-btn" [disabled]="loading()">
+        {{ 'auth.loginButton' | translate }}
+      </app-button>
+    </form>
+  </app-card>
 </div>

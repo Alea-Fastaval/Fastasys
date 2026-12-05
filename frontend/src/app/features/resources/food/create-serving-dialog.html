@@ -1,0 +1,74 @@
+<form #servingForm="ngForm" (ngSubmit)="servingForm.valid && save()">
+  <div class="dialog-fields">
+    @if (serving) {
+    <p>{{ servingDay }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }}</p>
+    } @else {
+    <div class="form-field">
+      <label for="serving-date">{{ 'foodManagement.date' | translate }}</label>
+      <nz-date-picker
+        nzId="serving-date"
+        name="date"
+        nzFormat="dd/MM/yyyy"
+        nzInputReadOnly
+        [nzAllowClear]="false"
+        [nzPlaceHolder]="'foodManagement.date' | translate"
+        [(ngModel)]="date"
+        [nzDisabled]="saving()"
+        required
+      />
+    </div>
+    <div class="form-field">
+      <label for="create-serving-dialog-mealPeriod">{{ 'foodManagement.period' | translate }}</label>
+      <nz-select
+        nzId="create-serving-dialog-mealPeriod"
+        name="mealPeriod"
+        [(ngModel)]="mealPeriod"
+        [nzDisabled]="saving()"
+      >
+        @for (period of periods; track period) {
+        <nz-option [nzValue]="period" [nzLabel]="('foodManagement.periods.' + period | translate)" />
+        }
+      </nz-select>
+    </div>
+    }
+    <div class="form-field">
+      <label for="serving-startsAt">{{ 'foodManagement.startsAt' | translate }}</label>
+      <nz-time-picker
+        nzId="serving-startsAt"
+        name="startsAt"
+        nzFormat="HH:mm"
+        nzPopupClassName="fs-time-panel"
+        [nzMinuteStep]="15"
+        [nzAllowEmpty]="false"
+        [(ngModel)]="startsAt"
+        [nzDisabled]="saving()"
+        required
+      />
+    </div>
+    <div class="form-field">
+      <label for="serving-endsAt">{{ 'foodManagement.endsAt' | translate }}</label>
+      <nz-time-picker
+        nzId="serving-endsAt"
+        name="endsAt"
+        nzFormat="HH:mm"
+        nzPopupClassName="fs-time-panel"
+        [nzMinuteStep]="15"
+        [nzAllowEmpty]="false"
+        [(ngModel)]="endsAt"
+        [nzDisabled]="saving()"
+        required
+      />
+    </div>
+    @if (error(); as error) {
+    <p role="alert">{{ error | translate }}</p>
+    }
+  </div>
+  <div class="dialog-actions">
+    <app-button appearance="quiet" (click)="cancel()" [disabled]="saving()">
+      {{ 'common.cancel' | translate }}
+    </app-button>
+    <app-button appearance="primary" type="submit" [disabled]="saving() || servingForm.invalid">
+      {{ 'common.save' | translate }}
+    </app-button>
+  </div>
+</form>

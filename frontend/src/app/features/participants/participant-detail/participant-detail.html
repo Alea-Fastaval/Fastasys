@@ -1,14 +1,14 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/participants"><mat-icon>arrow_back</mat-icon> {{ 'nav.participants' | translate }}</a>
+    <app-button appearance="quiet" route="/participants" icon="arrow-left">
+      {{ 'nav.participants' | translate }}</app-button
+    >
     @if (participant(); as p) {
     <span class="spacer"></span>
     @if (p.previousId) {
-    <a mat-stroked-button [routerLink]="['/participants', p.previousId]"
-      >{{ 'participants.showPrevious' | translate }}</a
-    >
+    <app-button [route]="['/participants', p.previousId]">{{ 'participants.showPrevious' | translate }}</app-button>
     } @if (p.nextId) {
-    <a mat-stroked-button [routerLink]="['/participants', p.nextId]">{{ 'participants.showNext' | translate }}</a>
+    <app-button [route]="['/participants', p.nextId]">{{ 'participants.showNext' | translate }}</app-button>
     } }
   </header>
 
@@ -70,10 +70,8 @@
           } } @default {
           <input type="text" name="value" [(ngModel)]="e.value" />
           } }
-          <button mat-stroked-button type="submit" [disabled]="!canSubmit(def, e)">
-            {{ 'participants.ok' | translate }}
-          </button>
-          <button mat-button type="button" (click)="cancelEdit()">{{ 'participants.cancel' | translate }}</button>
+          <app-button type="submit" [disabled]="!canSubmit(def, e)">{{ 'participants.ok' | translate }}</app-button>
+          <app-button appearance="quiet" (click)="cancelEdit()"> {{ 'participants.cancel' | translate }} </app-button>
         </form>
       </dd>
       } @else {
@@ -105,17 +103,16 @@
   <app-card [title]="'participants.personalInfo' | translate">
     <div class="card-actions">
       @if (p.canEdit) {
-      <a mat-stroked-button [routerLink]="['/participants', p.id, 'edit']">
-        <mat-icon>edit</mat-icon> {{ (p.details?.isAnnulled ? 'participants.editDelete' : 'participants.edit') |
-        translate }}
-      </a>
+      <app-button [route]="['/participants', p.id, 'edit']" icon="edit">
+        {{ (p.details?.isAnnulled ? 'participants.editDelete' : 'participants.edit') | translate }}
+      </app-button>
       }
       <!-- Infosys's "Spillerseddel" link opens the same printable sheet as "Print spillerseddel" (see
            ParticipantActionsComponent). Not ported yet. -->
       <span class="not-ported-action" [title]="'participants.notPortedTitle' | translate">
-        <button mat-stroked-button type="button" class="character-sheet" disabled>
-          <mat-icon>print</mat-icon> {{ 'participants.actions.characterSheet' | translate }}
-        </button>
+        <app-button class="character-sheet" disabled icon="printer">
+          {{ 'participants.actions.characterSheet' | translate }}
+        </app-button>
       </span>
     </div>
 
@@ -231,10 +228,10 @@
             [(ngModel)]="e.value"
           ></textarea>
           <div class="note-actions">
-            <button mat-flat-button color="primary" type="submit" [disabled]="busy()">
-              {{ 'participants.ok' | translate }}
-            </button>
-            <button mat-button type="button" (click)="cancelEdit()">{{ 'participants.cancel' | translate }}</button>
+            <app-button appearance="primary" type="submit" [disabled]="busy()"
+              >{{ 'participants.ok' | translate }}</app-button
+            >
+            <app-button appearance="quiet" (click)="cancelEdit()"> {{ 'participants.cancel' | translate }} </app-button>
           </div>
         </form>
         } @else {
@@ -281,11 +278,9 @@
   <!-- Infosys repeats "Vis forrige" and "Vis næste" at the bottom of the page -->
   <footer class="page-footer">
     @if (p.previousId) {
-    <a mat-stroked-button [routerLink]="['/participants', p.previousId]"
-      >{{ 'participants.showPrevious' | translate }}</a
-    >
+    <app-button [route]="['/participants', p.previousId]">{{ 'participants.showPrevious' | translate }}</app-button>
     } @if (p.nextId) {
-    <a mat-stroked-button [routerLink]="['/participants', p.nextId]">{{ 'participants.showNext' | translate }}</a>
+    <app-button [route]="['/participants', p.nextId]">{{ 'participants.showNext' | translate }}</app-button>
     }
   </footer>
   }

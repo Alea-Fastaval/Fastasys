@@ -7,33 +7,36 @@
   <p class="flash error">{{ 'runs.messages.notFound' | translate }}</p>
   } @else {
   <h1>{{ 'runs.listTitle' | translate: { count: visibleRuns().length.toString() } }}</h1>
-  <mat-button-toggle-group
+  <nz-radio-group
+    nzName="runType"
+    role="radiogroup"
     class="type-filter"
     [attr.aria-label]="'activities.fields.type' | translate"
-    [value]="typeFilter()"
-    (change)="filterBy($event.value)"
+    [ngModel]="typeFilter()"
+    (ngModelChange)="filterBy($event)"
   >
-    <mat-button-toggle [value]="allTypes">{{ 'runs.allTypes' | translate }}</mat-button-toggle>
+    <label nz-radio-button [nzValue]="allTypes">{{ 'runs.allTypes' | translate }}</label>
     @for (type of activityTypes; track type) {
-    <mat-button-toggle [value]="type">{{ 'activities.types.' + type | translate }}</mat-button-toggle>
+    <label nz-radio-button [nzValue]="type">{{ 'activities.types.' + type | translate }}</label>
     }
-  </mat-button-toggle-group>
+  </nz-radio-group>
   @if (visibleRuns().length === 0) {
   <p class="flash error">{{ 'runs.messages.notFound' | translate }}</p>
   } @else {
-  <table
-    class="runs-table"
-    matSort
-    matSortDisableClear
-    [matSortActive]="sort()?.column ?? ''"
-    [matSortDirection]="sort()?.direction ?? ''"
-    (matSortChange)="sortBy($event)"
-  >
+  <table class="runs-table">
     <thead>
       <tr>
         @for (c of columns; track c.column) {
-        <th [mat-sort-header]="c.column" [sortActionDescription]="'runs.sortAction' | translate">
-          {{ c.label | translate }}
+        <th [attr.aria-sort]="sortState(c.column)">
+          <app-button
+            appearance="quiet"
+            class="column-sort"
+            (click)="sortBy(c.column)"
+            [ariaDescription]="'runs.sortAction' | translate"
+          >
+            {{ c.label | translate }}
+            <span nz-icon [nzType]="sortIcon(c.column)" aria-hidden="true"></span>
+          </app-button>
         </th>
         }
       </tr>

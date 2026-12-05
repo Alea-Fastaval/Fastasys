@@ -7,12 +7,12 @@
 .flash {
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #ecfdf5;
-  color: #065f46;
+  background: var(--fs-success-bg);
+  color: var(--fs-success);
 
   &.error {
-    background: #fef2f2;
-    color: #991b1b;
+    background: var(--fs-danger-bg);
+    color: var(--fs-danger);
   }
 }
 
@@ -27,7 +27,7 @@
 }
 
 .languages {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--fs-divider);
   border-radius: 4px;
   margin: 0 0 1.25rem;
   display: flex;

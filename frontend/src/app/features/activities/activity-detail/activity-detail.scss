@@ -11,12 +11,12 @@
 .flash {
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #ecfdf5;
-  color: #065f46;
+  background: var(--fs-success-bg);
+  color: var(--fs-success);
 
   &.error {
-    background: #fef2f2;
-    color: #991b1b;
+    background: var(--fs-danger-bg);
+    color: var(--fs-danger);
   }
 }
 
@@ -68,15 +68,15 @@ app-card {
 }
 
 .run {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--fs-divider);
   border-radius: 8px;
   padding: 0.75rem;
 }
 
 // Infosys: the run under the dragged participant turns green, and the other schedules grey
 .run.hovered {
-  background: #dcfce7;
-  border-color: #22c55e;
+  background: var(--fs-success-bg);
+  border-color: var(--fs-success);
 }
 
 .schedule.inactive {
@@ -89,13 +89,13 @@ tr.draggable {
 
 // Infosys flashes a refused drop red
 tr.failed {
-  background: #fecaca;
+  background: var(--fs-danger-bg);
 }
 
 .signups {
   margin: 1rem 0 0;
   padding: 0.5rem 0.75rem 0.75rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--fs-divider);
   border-radius: 8px;
 
   legend {
@@ -117,17 +117,17 @@ tr.failed {
 
   th {
     font-weight: 600;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--fs-divider);
   }
 
   td {
-    border-top: 1px solid #f3f4f6;
+    border-top: 1px solid var(--fs-canvas);
   }
 
   .icon {
     width: 1.75rem;
 
-    mat-icon {
+    [nz-icon] {
       font-size: 18px;
       width: 18px;
       height: 18px;
@@ -147,14 +147,14 @@ tr.failed {
     font-size: 0.7rem;
     font-weight: 700;
     padding: 0 0.25rem;
-    border: 1px solid #9ca3af;
+    border: 1px solid var(--fs-control-border);
     border-radius: 3px;
   }
 
   // Infosys: busy participants in grey italics, activity-locked ones dark, double-booked game masters dashed
   tr.busy,
   tr.busy a {
-    color: #888;
+    color: var(--fs-muted);
     font-style: italic;
   }
 
@@ -184,7 +184,7 @@ tr.failed {
 
 // Infosys marks what a team is missing with a red background
 .missing {
-  background: #fecaca;
+  background: var(--fs-danger-bg);
   padding: 0 0.3rem;
 }
 
@@ -196,7 +196,7 @@ tr.failed {
   th,
   td {
     padding: 0.2rem 0.4rem;
-    border-top: 1px solid #f3f4f6;
+    border-top: 1px solid var(--fs-canvas);
     text-align: left;
   }
 
@@ -205,7 +205,7 @@ tr.failed {
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
-  mat-icon {
+  [nz-icon] {
     width: 18px;
     height: 18px;
     font-size: 18px;

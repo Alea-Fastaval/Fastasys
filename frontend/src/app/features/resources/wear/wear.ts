@@ -1,14 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal, OnInit } from '@angular/core';
-import { MatIcon } from '@angular/material/icon';
-import { Card } from '@shared/components';
+import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { WearItem } from '@shared/types';
 
 @Component({
   selector: 'app-wear',
-  imports: [CommonModule, Card, MatIcon, TranslatePipe],
+  imports: [Button, CommonModule, Card, TranslatePipe],
   templateUrl: './wear.html',
   styleUrl: './wear.scss',
 })

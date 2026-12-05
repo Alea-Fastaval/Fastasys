@@ -15,13 +15,13 @@
   }
   p {
     margin: 0.25rem 0 0 0;
-    color: #64748b;
+    color: var(--fs-muted);
   }
 }
 .sub-nav-tabs {
   display: flex;
   gap: 0.5rem;
-  border-bottom: 2px solid #e2e8f0;
+  border-bottom: 2px solid var(--fs-divider);
   margin-bottom: 1.5rem;
 }
 .tab-btn {
@@ -33,14 +33,14 @@
   background: transparent;
   font-size: 0.95rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--fs-muted);
   cursor: pointer;
   border-bottom: 3px solid transparent;
   text-decoration: none;
   transition: all 0.2s ease;
 
   &:hover {
-    color: #1e293b;
+    color: var(--fs-text);
   }
   &.active {
     color: #3b82f6;
@@ -60,7 +60,7 @@
   overflow: hidden;
 }
 .text-muted {
-  color: #94a3b8;
+  color: var(--fs-muted);
   font-size: 0.85rem;
 }
 .modal-backdrop {
@@ -78,7 +78,7 @@
 .modal-card {
   width: 100%;
   max-width: 550px;
-  background: white;
+  background: var(--fs-surface);
   border-radius: 12px;
 }
 .full-width {
@@ -88,7 +88,7 @@
   display: flex;
   gap: 1rem;
 
-  mat-form-field {
+  .form-field {
     flex: 1;
   }
 }
@@ -106,7 +106,7 @@
   gap: 0.5rem;
 }
 .role-desc {
-  color: #64748b;
+  color: var(--fs-muted);
   font-size: 0.85rem;
 }
 .modal-actions {
@@ -114,4 +114,10 @@
   justify-content: flex-end;
   gap: 0.75rem;
   margin-top: 1.5rem;
+}
+
+.user-search-control {
+  display: flex;
+  gap: var(--fs-space-1);
+  align-items: center;
 }

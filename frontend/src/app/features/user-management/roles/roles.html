@@ -5,9 +5,9 @@
       <p>{{ 'roles.subtitle' | translate }}</p>
     </div>
     <div class="header-actions">
-      <button mat-raised-button color="primary" (click)="openCreateRoleModal()">
-        <mat-icon>add_moderator</mat-icon> {{ 'roles.addRole' | translate }}
-      </button>
+      <app-button appearance="primary" (click)="openCreateRoleModal()" icon="safety-certificate">
+        {{ 'roles.addRole' | translate }}
+      </app-button>
     </div>
   </header>
 
@@ -39,9 +39,9 @@
         <div class="matrix-actions">
           <p class="matrix-intro">{{ 'roles.matrixIntro' | translate }}</p>
           @if (role.name !== 'Admin') {
-          <button mat-stroked-button color="warn" (click)="deleteRole(role)">
-            <mat-icon>delete</mat-icon> {{ 'roles.deleteRole' | translate }}
-          </button>
+          <app-button appearance="danger" (click)="deleteRole(role)" icon="delete">
+            {{ 'roles.deleteRole' | translate }}
+          </app-button>
           }
         </div>
 
@@ -58,7 +58,7 @@
             <tr>
               <td>
                 <div class="domain-info">
-                  <mat-icon class="domain-icon">{{ getDomainIcon(domain.key) }}</mat-icon>
+                  <span nz-icon [nzType]="getDomainIcon(domain.key)" aria-hidden="true" class="domain-icon"></span>
                   <div>
                     <strong class="domain-name">{{ domain.name }}</strong>
                     <span class="domain-key">({{ domain.key }})</span>
@@ -67,25 +67,25 @@
               </td>
               @if(existsPrivilege(domain.key + '_view')){
               <td class="text-center">
-                <mat-checkbox
+                <app-checkbox
                   [checked]="hasPrivilege(role, domain.key + '_view')"
                   [disabled]="role.name === 'Admin'"
-                  (change)="togglePrivilege(role, domain.key + '_view', $event.checked)"
+                  (checkedChange)="togglePrivilege(role, domain.key + '_view', $event)"
                 >
                   View {{ domain.name }}
-                </mat-checkbox>
+                </app-checkbox>
               </td>
               }@else{
               <td class="text-center">N/A</td>
               } @if (existsPrivilege(domain.key + '_edit')) {
               <td class="text-center">
-                <mat-checkbox
+                <app-checkbox
                   [checked]="hasPrivilege(role, domain.key + '_edit')"
                   [disabled]="role.name === 'Admin'"
-                  (change)="togglePrivilege(role, domain.key + '_edit', $event.checked)"
+                  (checkedChange)="togglePrivilege(role, domain.key + '_edit', $event)"
                 >
                   Edit/Create {{ domain.name }}
-                </mat-checkbox>
+                </app-checkbox>
               </td>
               }@else {
               <td class="text-center">N/A</td>
@@ -96,9 +96,9 @@
         </table>
         @if (role.name !== 'Admin') {
         <div class="matrix-footer">
-          <button mat-raised-button color="primary" (click)="saveRolePermissions(role)">
-            <mat-icon>save</mat-icon> {{ 'roles.savePermissions' | translate }}
-          </button>
+          <app-button appearance="primary" (click)="saveRolePermissions(role)" icon="save">
+            {{ 'roles.savePermissions' | translate }}
+          </app-button>
         </div>
         }
       </app-card>
@@ -116,27 +116,35 @@
     <div class="modal-card" (click)="$event.stopPropagation()">
       <app-card [title]="'roles.addRole' | translate">
         <form (ngSubmit)="saveNewRole()" #roleForm="ngForm">
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>{{ 'roles.roleName' | translate }}</mat-label>
-            <input matInput [(ngModel)]="formRole.name" name="roleName" required placeholder="e.g. GM Coordinator" />
-          </mat-form-field>
-
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>{{ 'common.description' | translate }}</mat-label>
+          <div class="form-field full-width">
+            <label for="roles-roleName">{{ 'roles.roleName' | translate }}</label>
             <input
-              matInput
+              id="roles-roleName"
+              appInput
+              [(ngModel)]="formRole.name"
+              name="roleName"
+              required
+              placeholder="e.g. GM Coordinator"
+            />
+          </div>
+
+          <div class="form-field full-width">
+            <label for="roles-roleDesc">{{ 'common.description' | translate }}</label>
+            <input
+              id="roles-roleDesc"
+              appInput
               [(ngModel)]="formRole.description"
               name="roleDesc"
               required
               placeholder="e.g. Manages game activities and GMs"
             />
-          </mat-form-field>
+          </div>
 
           <div class="modal-actions">
-            <button mat-button type="button" (click)="closeRoleModal()">{{ 'common.cancel' | translate }}</button>
-            <button mat-raised-button color="primary" type="submit" [disabled]="!roleForm.form.valid">
+            <app-button appearance="quiet" (click)="closeRoleModal()"> {{ 'common.cancel' | translate }} </app-button>
+            <app-button appearance="primary" type="submit" [disabled]="!roleForm.form.valid">
               {{ 'common.create' | translate }}
-            </button>
+            </app-button>
           </div>
         </form>
       </app-card>

@@ -1,0 +1,67 @@
+<div class="page-container">
+  <header class="page-header">
+    <h1>{{ 'profile.edit' | translate }}</h1>
+    @if (profile()) {
+    <app-button (click)="openPasswordDialog()">{{ 'profile.changePassword' | translate }}</app-button>
+    }
+  </header>
+
+  @if (passwordChanged()) {
+  <p role="status">{{ 'profile.passwordChanged' | translate }}</p>
+  } @if (error(); as error) {
+  <p role="alert">{{ 'profile.' + error | translate }}</p>
+  } @if (profile(); as fields) {
+  <app-card>
+    <form #profileForm="ngForm" (ngSubmit)="profileForm.valid && save(fields)">
+      <div class="form-field">
+        <label for="profile-firstName">{{ 'users.firstName' | translate }}</label>
+        <input
+          id="profile-firstName"
+          appInput
+          name="firstName"
+          autocomplete="given-name"
+          [(ngModel)]="fields.firstName"
+          [readonly]="saving()"
+          (ngModelChange)="saved.set(false)"
+        />
+      </div>
+      <div class="form-field">
+        <label for="profile-lastName">{{ 'users.lastName' | translate }}</label>
+        <input
+          id="profile-lastName"
+          appInput
+          name="lastName"
+          autocomplete="family-name"
+          [(ngModel)]="fields.lastName"
+          [readonly]="saving()"
+          (ngModelChange)="saved.set(false)"
+        />
+      </div>
+      <div class="form-field">
+        <label for="profile-email">{{ 'users.email' | translate }}</label>
+        <input
+          id="profile-email"
+          appInput
+          name="email"
+          type="email"
+          autocomplete="email"
+          required
+          email
+          [(ngModel)]="fields.email"
+          [readonly]="saving()"
+          (ngModelChange)="saved.set(false)"
+        />
+      </div>
+
+      <app-button appearance="primary" type="submit" [disabled]="profileForm.invalid || saving()">
+        {{ 'common.save' | translate }}
+      </app-button>
+      @if (saved()) {
+      <p role="status">{{ 'profile.saved' | translate }}</p>
+      }
+    </form>
+  </app-card>
+  } @else if (!error()) {
+  <p role="status">{{ 'profile.loading' | translate }}</p>
+  }
+</div>

@@ -1,176 +1,148 @@
-<mat-toolbar color="primary" class="main-toolbar">
-  <span class="brand">{{ 'nav.brand' | translate }}</span>
-  <span class="spacer"></span>
-
-  @if (authService.isAuthenticated()) {
-  <nav class="nav-links">
-    <a mat-button routerLink="/participants" routerLinkActive="active-link">
-      <mat-icon>people</mat-icon> {{ 'nav.participants' | translate }}
+<header class="main-toolbar">
+  <div class="brand-group">
+    <a class="brand" routerLink="/">
+      <span class="brand-logo" aria-hidden="true"></span>
+      {{ 'nav.brand' | translate }}
     </a>
-    <a mat-button routerLink="/activities" routerLinkActive="active-link">
-      <mat-icon>casino</mat-icon> {{ 'nav.activities' | translate }}
-    </a>
-    <a mat-button routerLink="/hero-force" routerLinkActive="active-link">
-      <mat-icon>calendar_today</mat-icon> {{ 'nav.heroForce' | translate }}
-    </a>
-    <a mat-button routerLink="/shop" routerLinkActive="active-link">
-      <mat-icon>shopping_cart</mat-icon> {{ 'nav.shop' | translate }}
-    </a>
-
-    <!-- Resources Dropdown Submenu -->
-    <div
-      class="menu-hover-wrapper"
-      (mouseenter)="openMenu(resourcesTrigger)"
-      (mouseleave)="closeMenu(resourcesTrigger)"
-    >
-      <button
-        mat-button
-        [matMenuTriggerFor]="resourcesMenu"
-        [class.active-link]="isResourcesActive()"
-        #resourcesTrigger="matMenuTrigger"
-      >
-        <mat-icon>inventory_2</mat-icon> {{ 'nav.resources' | translate }}
-        <mat-icon>arrow_drop_down</mat-icon>
-      </button>
-      <mat-menu #resourcesMenu="matMenu" [hasBackdrop]="false">
-        <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(resourcesTrigger)">
-          <a mat-menu-item routerLink="/resources/food">
-            <mat-icon>restaurant</mat-icon>
-            <span>{{ 'nav.food' | translate }}</span>
-          </a>
-          <a mat-menu-item routerLink="/resources/wear">
-            <mat-icon>checkroom</mat-icon>
-            <span>{{ 'nav.wear' | translate }}</span>
-          </a>
-          <a mat-menu-item routerLink="/resources/rooms">
-            <mat-icon>meeting_room</mat-icon>
-            <span>{{ 'nav.rooms' | translate }}</span>
-          </a>
-        </div>
-      </mat-menu>
-    </div>
-
-    <a mat-button routerLink="/boardgames" routerLinkActive="active-link">
-      <mat-icon>sports_esports</mat-icon> {{ 'nav.boardgames' | translate }}
-    </a>
-    <a mat-button routerLink="/communications" routerLinkActive="active-link">
-      <mat-icon>chat</mat-icon> {{ 'nav.communications' | translate }}
-    </a>
-
-    <!-- Management Dropdown Submenu -->
-    <div
-      class="menu-hover-wrapper"
-      (mouseenter)="openMenu(managementTrigger)"
-      (mouseleave)="closeMenu(managementTrigger)"
-    >
-      <button
-        mat-button
-        [matMenuTriggerFor]="managementMenu"
-        [class.active-link]="isManagementActive()"
-        #managementTrigger="matMenuTrigger"
-      >
-        <mat-icon>manage_accounts</mat-icon> {{ 'nav.management' | translate }}
-        <mat-icon>arrow_drop_down</mat-icon>
-      </button>
-      <mat-menu #managementMenu="matMenu" [hasBackdrop]="false">
-        <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(managementTrigger)">
-          <a mat-menu-item routerLink="/user-management/users">
-            <mat-icon>people</mat-icon>
-            <span>{{ 'nav.users' | translate }}</span>
-          </a>
-          @if (authService.hasPrivilege('activity_edit')) {
-          <a mat-menu-item routerLink="/management/activity-settings">
-            <mat-icon>tune</mat-icon>
-            <span>{{ 'activitySettings.title' | translate }}</span>
-          </a>
-          }
-          <a mat-menu-item routerLink="/user-management/roles">
-            <mat-icon>security</mat-icon>
-            <span>{{ 'nav.roles' | translate }}</span>
-          </a>
-        </div>
-      </mat-menu>
-    </div>
-  </nav>
-  <span class="spacer"></span>
-
-  @if (authService.hasPrivilege('participant_view', 'participant_edit')) {
-  <app-participant-quick-search />
-  }
-
-  <!-- Language Switcher Dropdown next to Logout -->
-  <div class="menu-hover-wrapper" (mouseenter)="openMenu(langTrigger)" (mouseleave)="closeMenu(langTrigger)">
-    <button
-      mat-button
-      [matMenuTriggerFor]="langMenu"
-      class="lang-switcher-btn"
-      title="Change Language"
-      #langTrigger="matMenuTrigger"
-    >
-      <span class="flag-icon">
-        @if (translationService.currentLang() === 'da') {
-        <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img" />
-        } @else {
-        <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img" />
-        }
-      </span>
-      <mat-icon>arrow_drop_down</mat-icon>
-    </button>
-    <mat-menu #langMenu="matMenu" class="lang-dropdown-menu" [hasBackdrop]="false">
-      <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(langTrigger)">
-        <button mat-menu-item (click)="setLang('en')">
-          <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img flag-option" />
-          <span>{{ 'nav.english' | translate }}</span>
-        </button>
-        <button mat-menu-item (click)="setLang('da')">
-          <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img flag-option" />
-          <span>{{ 'nav.danish' | translate }}</span>
-        </button>
-      </div>
-    </mat-menu>
+    <span class="fastival-badge">{{ 'nav.fastival2026' | translate }}</span>
   </div>
 
-  <button mat-icon-button (click)="logout()" [title]="'nav.logout' | translate">
-    <mat-icon>logout</mat-icon>
-  </button>
-  } @else {
-  <!-- Language Switcher for Unauthenticated Users -->
-  <div
-    class="menu-hover-wrapper"
-    (mouseenter)="openMenu(langUnauthTrigger)"
-    (mouseleave)="closeMenu(langUnauthTrigger)"
-  >
-    <button
-      mat-button
-      [matMenuTriggerFor]="langUnauthMenu"
-      class="lang-switcher-btn"
-      title="Change Language"
-      #langUnauthTrigger="matMenuTrigger"
-    >
-      <span class="flag-icon">
-        @if (translationService.currentLang() === 'da') {
-        <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img" />
-        } @else {
-        <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img" />
-        }
-      </span>
-      <mat-icon>arrow_drop_down</mat-icon>
-    </button>
-    <mat-menu #langUnauthMenu="matMenu" class="lang-dropdown-menu" [hasBackdrop]="false">
-      <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(langUnauthTrigger)">
-        <button mat-menu-item (click)="setLang('en')">
-          <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img flag-option" />
-          <span>{{ 'nav.english' | translate }}</span>
-        </button>
-        <button mat-menu-item (click)="setLang('da')">
-          <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img flag-option" />
-          <span>{{ 'nav.danish' | translate }}</span>
-        </button>
-      </div>
-    </mat-menu>
+  <div class="page-context">
+    @if (authService.isAuthenticated()) {
+    <app-button
+      class="sidebar-toggle"
+      appearance="quiet"
+      iconOnly
+      [icon]="mobileNavigation ? 'menu' : navigationExpanded ? 'menu-fold' : 'menu-unfold'"
+      [expanded]="navigationExpanded"
+      [ariaLabel]="(navigationExpanded ? 'nav.collapseMenu' : 'nav.expandMenu') | translate"
+      [tooltip]="(navigationExpanded ? 'nav.collapseMenu' : 'nav.expandMenu') | translate"
+      (click)="navigationToggled.emit()"
+    />
+    } @if (page[0]; as title) {
+    <div class="page-heading">
+      @if (page[1]; as subpage) {
+      <p class="page-breadcrumb">{{ title | translate }} / {{ subpage | translate }}</p>
+      }
+      <p class="page-title">{{ title | translate }}</p>
+    </div>
+    }
   </div>
 
-  <a mat-button routerLink="/signup">{{ 'nav.signup' | translate }}</a>
-  <a mat-button routerLink="/login">{{ 'nav.login' | translate }}</a>
+  @if (canSearchParticipants()) {
+  <form class="toolbar-search" role="search" (ngSubmit)="searchParticipants()">
+    <span nz-icon nzType="search" aria-hidden="true"></span>
+    <input
+      appInput
+      type="search"
+      enterkeyhint="search"
+      name="term"
+      autocomplete="off"
+      [attr.aria-label]="'participants.quickSearch.label' | translate"
+      [placeholder]="'participants.quickSearch.placeholder' | translate"
+      [ngModel]="searchTerm()"
+      (ngModelChange)="searchTerm.set($event)"
+    />
+  </form>
+  } @else if (!authService.isAuthenticated()) {
+  <div class="public-links">
+    <app-button appearance="quiet" route="/signup">{{ 'nav.signup' | translate }}</app-button>
+    <app-button appearance="quiet" route="/login">{{ 'nav.login' | translate }}</app-button>
+  </div>
   }
-</mat-toolbar>
+
+  <div class="toolbar-actions">
+    <app-button
+      appearance="quiet"
+      class="lang-switcher-btn"
+      icon="global"
+      [menu]="langMenu"
+      [menuPositions]="trailingMenuPositions"
+      [ariaLabel]="'nav.language' | translate"
+      [tooltip]="'nav.language' | translate"
+    >
+      {{ translationService.currentLang().toUpperCase() }}
+    </app-button>
+
+    <app-button
+      appearance="quiet"
+      class="appearance-trigger"
+      iconOnly
+      [menu]="appearanceMenu"
+      [menuPositions]="trailingMenuPositions"
+      [ariaLabel]="'appearance.title' | translate"
+      [tooltip]="'appearance.title' | translate"
+      [icon]="appearanceIcon()"
+    />
+
+    @if (authService.isAuthenticated()) { @let user = account();
+    <app-button
+      appearance="quiet"
+      class="account-trigger"
+      iconOnly
+      [menu]="accountMenu"
+      [menuPositions]="trailingMenuPositions"
+      [ariaLabel]="('profile.accountMenu' | translate) + (user ? ' – ' + user.name : '')"
+    >
+      @if (user?.initials; as initials) {
+      <span aria-hidden="true">{{ initials }}</span>
+      } @else {
+      <span nz-icon aria-hidden="true" nzType="user"></span>
+      }
+    </app-button>
+    }
+  </div>
+</header>
+
+<ng-template #langMenu>
+  <div cdkMenu class="toolbar-menu" [attr.aria-label]="'nav.language' | translate">
+    @for (language of languages; track language.code) {
+    <button
+      type="button"
+      cdkMenuItemRadio
+      [cdkMenuItemChecked]="translationService.currentLang() === language.code"
+      (cdkMenuItemTriggered)="setLang(language.code)"
+    >
+      <img [src]="language.flag" alt="" class="flag-img" />
+      {{ language.label | translate }}
+    </button>
+    }
+  </div>
+</ng-template>
+
+<ng-template #appearanceMenu>
+  <div cdkMenu class="toolbar-menu appearance-menu" [attr.aria-label]="'appearance.title' | translate">
+    @for (option of appearances; track option.value) {
+    <button
+      type="button"
+      cdkMenuItemRadio
+      [cdkMenuItemChecked]="appearance.appearance() === option.value"
+      (cdkMenuItemTriggered)="appearance.setAppearance(option.value)"
+    >
+      <span nz-icon [nzType]="option.icon" aria-hidden="true"></span>
+      {{ 'appearance.' + option.value | translate }} @if (appearance.appearance() === option.value) {
+      <span nz-icon nzType="check" class="selected-icon" aria-hidden="true"></span>
+      }
+    </button>
+    }
+  </div>
+</ng-template>
+
+<ng-template #accountMenu>
+  <div cdkMenu class="toolbar-menu">
+    @if (account(); as user) {
+    <div class="account-details">
+      <strong>{{ user.name }}</strong>
+      @if (user.email) {
+      <span>{{ user.email }}</span>
+      }
+    </div>
+    }
+    <a cdkMenuItem routerLink="/profile">{{ 'profile.edit' | translate }}</a>
+    <app-divider [compact]="true" />
+    <button type="button" cdkMenuItem (cdkMenuItemTriggered)="logout()">
+      <span nz-icon aria-hidden="true" nzType="logout"></span>
+      <span>{{ 'nav.logout' | translate }}</span>
+    </button>
+  </div>
+</ng-template>

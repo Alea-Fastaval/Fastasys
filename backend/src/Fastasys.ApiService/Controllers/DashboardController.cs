@@ -1,0 +1,104 @@
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace Fastasys.ApiService.Controllers;
+
+public record DashboardCategoryCount(int Id, string Name, int Count);
+
+public record DashboardDailyCount(DateOnly Date, int Count);
+
+public record DashboardOrderCount(int Id, string Name, string? NameEnglish, string? Size, int Ordered, int? HandedOut = null);
+
+public record DashboardRegistrations(
+    int Total,
+    int Last24Hours,
+    int Last7Days,
+    IReadOnlyList<DashboardDailyCount> ByDay,
+    IReadOnlyList<DashboardCategoryCount> ByCategory,
+    DateOnly AgeReferenceDate,
+    IReadOnlyList<int> AgeBands,
+    int UnknownAge,
+    double? AverageAge
+);
+
+public record DashboardCheckIns(int Total, int Last24Hours, int Last72Hours, int NoShows);
+
+public record DashboardDto(
+    DashboardRegistrations Registrations,
+    DashboardCheckIns CheckIns,
+    IReadOnlyList<DashboardOrderCount> Wear,
+    IReadOnlyList<DashboardOrderCount> Food
+);
+
+[ApiController]
+[Authorize]
+[Route("api/dashboard")]
+public class DashboardController(InfosysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
+{
+    private static readonly TimeZoneInfo Copenhagen = TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
+
+    [HttpGet]
+    public async Task<DashboardDto> Get(CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var start = convention.Value.Start;
+        // The current deployment stores a single convention's records. Ordinary signup closing dates do not exclude late or door signups.
+        var participants = await db.Participants
+            .AsNoTracking()
+            .Where(p => !p.IsAnnulled)
+            .Select(p => new { p.SignedUpAt, p.CategoryId, p.BirthDate, p.CheckedInAt, p.IsNoShow })
+            .ToListAsync(cancellationToken);
+
+        var signups = participants.Where(p => p.SignedUpAt > DateTime.MinValue && p.SignedUpAt <= now).ToArray();
+        var countsByCategory = signups.GroupBy(p => p.CategoryId).ToDictionary(group => group.Key, group => group.Count());
+        var categories = await db.ParticipantCategories.AsNoTracking().OrderBy(c => c.Id).ToListAsync(cancellationToken);
+        var ageReferenceDate = start ?? DanishDate(now);
+        var ages = signups.Select(p => ParticipantRules.AgeOn(p.BirthDate, ageReferenceDate)).OfType<int>().Where(age => age >= 0).ToArray();
+        var ageBands = new int[6];
+        foreach (var age in ages)
+            ageBands[Math.Min(age / 10, ageBands.Length - 1)]++;
+
+        var registrations = new DashboardRegistrations(
+            signups.Length,
+            signups.Count(p => p.SignedUpAt >= now.AddHours(-24)),
+            signups.Count(p => p.SignedUpAt >= now.AddDays(-7)),
+            signups.GroupBy(p => DanishDate(p.SignedUpAt))
+                .OrderBy(group => group.Key)
+                .Select(group => new DashboardDailyCount(group.Key, group.Count())).ToArray(),
+            categories.Select(c => new DashboardCategoryCount(c.Id, c.Name, countsByCategory.GetValueOrDefault(c.Id))).ToArray(),
+            ageReferenceDate,
+            ageBands,
+            signups.Length - ages.Length,
+            ages.Length > 0 ? Math.Round(ages.Average(), 1) : null
+        );
+
+        var checkIns = participants.Select(p => p.CheckedInAt).OfType<DateTime>()
+            .Where(time => time > DateTime.MinValue && time <= now).ToArray();
+        var arrivals = new DashboardCheckIns(
+            checkIns.Length,
+            checkIns.Count(time => time >= now.AddHours(-24)),
+            checkIns.Count(time => time >= now.AddHours(-72)),
+            participants.Count(p => p.IsNoShow)
+        );
+
+        var wear = await db.WearItems.AsNoTracking().OrderBy(item => item.Name).ThenBy(item => item.Size)
+            .Select(item => new DashboardOrderCount(item.Id, item.Name, null, item.Size,
+                item.ParticipantWearItems.Where(order => !order.Participant.IsAnnulled).Sum(order => order.Quantity)))
+            .ToListAsync(cancellationToken);
+        var food = await db.FoodTypes.AsNoTracking().OrderBy(type => type.Name)
+            .Select(type => new DashboardOrderCount(type.Id, type.Name, type.NameEnglish, null,
+                type.ParticipantFoodOrders.Where(order => !order.Participant.IsAnnulled).Sum(order => order.Quantity),
+                type.ParticipantFoodOrders.Where(order => !order.Participant.IsAnnulled)
+                    .SelectMany(order => order.Handouts).Count(handout => handout.UndoneAt == null)))
+            .ToListAsync(cancellationToken);
+
+        return new DashboardDto(registrations, arrivals, wear, food);
+    }
+
+    private static DateOnly DanishDate(DateTime utc) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, Copenhagen));
+}

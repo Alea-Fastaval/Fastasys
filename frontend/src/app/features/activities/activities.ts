@@ -1,10 +1,8 @@
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { ACTIVITY_TYPES, ActivitySummary, ActivityType } from '@shared/types';
-import { Card } from '@shared/components';
+import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { ActivityFlashService } from './activity-flash.service';
 
@@ -22,7 +20,7 @@ export function groupByType(activities: ActivitySummary[]): ActivityGroup[] {
 
 @Component({
   selector: 'app-activities',
-  imports: [RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, RouterLink, Card, TranslatePipe],
   templateUrl: './activities.html',
   styleUrl: './activities.scss',
 })

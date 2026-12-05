@@ -1,7 +1,81 @@
-<button mat-flat-button [disabled]="disabled()" [color]="color()">
-  @if (icon()) {
-  <mat-icon>{{ icon() }}</mat-icon>
-  } @if (label()) {
-  <span>{{ label() }}</span>
-  }
+@if (route !== null) {
+<a
+  nz-button
+  [nzType]="nzType"
+  [nzDanger]="appearance === 'danger'"
+  [nzSize]="size"
+  [class.icon-only]="iconOnly"
+  [disabled]="disabled"
+  [routerLink]="disabled ? null : route"
+  [target]="target"
+  [attr.rel]="target === '_blank' ? 'noopener' : null"
+  [attr.aria-disabled]="disabled || null"
+  [attr.aria-label]="accessibleLabel"
+  [attr.aria-description]="ariaDescription"
+  [attr.title]="tooltip"
+>
+  <ng-container *ngTemplateOutlet="content" />
+</a>
+} @else if (href !== null) {
+<a
+  nz-button
+  [nzType]="nzType"
+  [nzDanger]="appearance === 'danger'"
+  [nzSize]="size"
+  [class.icon-only]="iconOnly"
+  [disabled]="disabled"
+  [attr.href]="disabled ? null : href"
+  [attr.target]="target"
+  [attr.rel]="target === '_blank' ? 'noopener' : null"
+  [attr.aria-disabled]="disabled || null"
+  [attr.aria-label]="accessibleLabel"
+  [attr.aria-description]="ariaDescription"
+  [attr.title]="tooltip"
+>
+  <ng-container *ngTemplateOutlet="content" />
+</a>
+} @else if (menu; as template) {
+<button
+  nz-button
+  type="button"
+  [nzType]="nzType"
+  [nzDanger]="appearance === 'danger'"
+  [nzSize]="size"
+  [class.icon-only]="iconOnly"
+  [disabled]="disabled"
+  [cdkMenuTriggerFor]="template"
+  [cdkMenuPosition]="menuPositions"
+  [attr.aria-label]="accessibleLabel"
+  [attr.aria-description]="ariaDescription"
+  [attr.title]="tooltip"
+>
+  <ng-container *ngTemplateOutlet="content" />
 </button>
+} @else {
+<button
+  nz-button
+  [type]="type"
+  [nzType]="nzType"
+  [nzDanger]="appearance === 'danger'"
+  [nzSize]="size"
+  [class.icon-only]="iconOnly"
+  [class.is-active]="pressed"
+  [disabled]="disabled"
+  [attr.aria-label]="accessibleLabel"
+  [attr.aria-description]="ariaDescription"
+  [attr.aria-expanded]="expanded"
+  [attr.aria-pressed]="pressed"
+  [attr.title]="tooltip"
+>
+  <ng-container *ngTemplateOutlet="content" />
+</button>
+}
+
+<ng-template #content>
+  @if (icon; as name) {
+  <span nz-icon [nzType]="name" aria-hidden="true"></span>
+  } @if (label; as text) {
+  <span>{{ text }}</span>
+  }
+  <ng-content />
+</ng-template>

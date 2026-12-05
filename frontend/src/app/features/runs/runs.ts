@@ -1,8 +1,10 @@
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatSortModule, Sort } from '@angular/material/sort';
+import { FormsModule } from '@angular/forms';
+import { NzRadioModule } from 'ng-zorro-antd/radio';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { Button } from '@shared/components';
 import { ACTIVITY_TYPES, ActivityType, RunSummary } from '@shared/types';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { QueryParamsService } from '@shared/services';
@@ -67,7 +69,7 @@ export function sortRuns(runs: RunSummary[], sort: RunSort | null): RunSummary[]
 // The type filter and the sortable columns are new; Infosys has neither on this list.
 @Component({
   selector: 'app-runs',
-  imports: [RouterLink, MatButtonToggleModule, MatSortModule, TimeSpanPipe, TranslatePipe],
+  imports: [RouterLink, FormsModule, NzRadioModule, NzIconModule, Button, TimeSpanPipe, TranslatePipe],
   providers: [QueryParamsService],
   templateUrl: './runs.html',
   styleUrl: './runs.scss',
@@ -117,8 +119,18 @@ export class RunsComponent implements OnInit {
     this.query.update({ type: filter === ALL_TYPES ? null : filter });
   }
 
-  // Clicking a column sorts it A-Z, clicking it again Z-A (matSortDisableClear: never back to unsorted)
-  public sortBy(sort: Sort): void {
-    this.query.update({ sort: sort.active, dir: sort.direction || null });
+  public sortBy(column: string): void {
+    this.query.update({ sort: column, dir: this.sortState(column) === 'ascending' ? 'desc' : 'asc' });
+  }
+
+  public sortState(column: string): 'ascending' | 'descending' | null {
+    const direction = this.sort()?.direction;
+    if (this.sort()?.column !== column || !direction) return null;
+    return direction === 'asc' ? 'ascending' : 'descending';
+  }
+
+  public sortIcon(column: string): string {
+    const state = this.sortState(column);
+    return state === 'ascending' ? 'arrow-up' : state === 'descending' ? 'arrow-down' : 'swap';
   }
 }

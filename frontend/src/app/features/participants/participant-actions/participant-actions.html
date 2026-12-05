@@ -2,7 +2,7 @@
 <div class="participant-actions">
   @for (action of actions(); track action) {
   <span class="action" [attr.data-action]="action" [title]="'participants.notPortedTitle' | translate">
-    <button mat-stroked-button type="button" disabled>{{ 'participants.actions.' + action | translate }}</button>
+    <app-button disabled>{{ 'participants.actions.' + action | translate }}</app-button>
   </span>
   }
 </div>

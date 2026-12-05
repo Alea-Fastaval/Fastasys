@@ -116,11 +116,11 @@ describe('ParticipantActivitySignupsComponent (Infosys Aktivitetstilmeldinger)',
 
   it('links "Ret/slet" to the edit page, unless the participant is activity-locked', async () => {
     const { element } = await render([player]);
-    expect(element.querySelector('a.edit-signups')?.getAttribute('href')).toBe('/participants/7/signups');
+    expect(element.querySelector('app-button.edit-signups a')?.getAttribute('href')).toBe('/participants/7/signups');
 
     TestBed.resetTestingModule();
     const locked = await render([player], false);
-    expect(locked.element.querySelector('a.edit-signups')).toBeNull();
+    expect(locked.element.querySelector('app-button.edit-signups a')).toBeNull();
     // Fixed: Infosys's dialog opened even for a locked participant
     locked.element.querySelector<HTMLElement>('tbody tr.signup')?.click();
     httpMock.expectNone('/api/participants/7/signups');
