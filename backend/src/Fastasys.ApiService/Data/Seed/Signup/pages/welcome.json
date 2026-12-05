@@ -1,0 +1,189 @@
+{
+    "order": 1,
+    "slug": {
+        "en": "Welcome",
+        "da": "Velkommen"
+    },
+    "title": {
+        "en": "Welcome to the Fastaval sign-up",
+        "da": "Velkommen til Fastavals tilmelding"
+    },
+    "sections": [
+        {
+            "headline": null,
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "The sign-up is open until [b]February 21st.[\/b] Until this date, you can add activities, food, and order wear in your sign-up.",
+                        "da": "Tilmeldingen er \u00e5ben til og med [b]den 21. februar.[\/b] Frem til den dato kan du tilf\u00f8je aktiviteter, mad og wear til din tilmelding."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "After February 21th, it will no longer be possible to sign up for activities, food, or order wear, but you can still sign up for entrance and sleeping.",
+                        "da": "Efter den 21. februar vil det ikke l\u00e6ngere v\u00e6re muligt at tilmelde sig aktiviteter, mad og wear, men du kan stadig tilmelde dig indgang og overnatning."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "You can go back and forth in your sign-up, by clicking the tabs. Red tabs indicate that you need to fill out required information on that tab. You can also change your sign-up later, by using the login in your sign-up mail.",
+                        "da": "Du kan g\u00e5 frem og tilbage i din tilmelding undervejs ved at trykke p\u00e5 fanerne. R\u00f8de faner betyder, at du mangler at udfylde noget p\u00e5 den fane. Du kan ogs\u00e5 \u00e6ndre din tilmelding efterf\u00f8lgende ved at logge ind med den info, du modtager i din tilmeldingsmail."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "All changes to activities, food, and wear must be made before February 21th",
+                        "da": "Alle rettelser af aktiviteter, mad og wear skal v\u00e6re foretaget inden den 21. februar."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Last day of payment is February 24th,[\/b] but we urge you to pay immediately after you sign-up. In the unfortunate case that Fastaval is canceled or postponed, your payment will be refunded.",
+                        "da": "[b]Betalingen skal ske senest den 24. februar,[\/b] men vi opfordrer dig til at betale straks efter tilmelding. Hvis Fastaval skulle blive aflyst eller flyttet, vil du f\u00e5 din betaling retur."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "If you have trouble with your sign-up, you can always contact us at [email]fvinformationen@gmail.com[\/email]",
+                        "da": "Oplever du problemer i l\u00f8bet af din tilmelding, kan du altid skrive til [email]fvinformationen@gmail.com[\/email]"
+                    }
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "Important!",
+                "da": "Vigtigt!"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "You are not registered as a participant of Fastaval 2026, until you [b]\u00a0receive your confirmation email. If you do NOT receive the confirmation email, please contact us at [email]fvinformationen@gmail.com[\/email], [\/b] so that we can resend it to you or figure out where the error might be.",
+                        "da": "Du er f\u00f8rst registreret som deltager p\u00e5 Fastaval 2026, n\u00e5r du [b]modtager din registreringsmail. Hvis du IKKE modtager en registreringsmail, s\u00e5 skriv til os p\u00e5 [email]fvinformationen@gmail.com[\/email],[\/b] s\u00e5 kan vi eftersende den, eller finde ud af hvad fejlen kan v\u00e6re."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Keep an eye on your email! Before Fastaval, you will receive a participant email with your program.",
+                        "da": "Hold \u00f8je med din mail! Inden Fastaval f\u00e5r du tilsendt en deltagermail med dit program."
+                    }
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "Cashless Fastaval",
+                "da": "Kontantl\u00f8s Fastaval"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Please note that Fastaval 2026 is cashless. It is only possible to pay by credit card or the Danish MobilePay app at the service and sales vendors at Fastaval.",
+                        "da": "Bem\u00e6rk at Fastaval 2026 er kontantl\u00f8s. Du kan kun betale med betalingskort eller Mobilepay ved service- og salgssteder under Fastaval."
+                    }
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "GDPR (General Data Protection Regulation)",
+                "da": "GDPR (General Data Protection Regulation)"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "When you sign up for Fastaval, or sign up for your child, you agree to our samtykkerekl\u00e6ring (declaration of consent) about storage and management of personal data. Read our samtykkeerkl\u00e6ring here:",
+                        "da": "N\u00e5r du tilmelder dig eller dit barn Fastaval, tilkendegiver du at v\u00e6re indforst\u00e5et med vores samtykkeerkl\u00e6ring om opbevaring og h\u00e5ndtering af personf\u00f8lsomme oplysninger. L\u00e6s samtykkeerkl\u00e6ringen her:"
+                    }
+                }
+            ]
+        },
+        {
+            "headline": null,
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "All information provided in the following sign-up can be accessed by the following persons: The chairman and treasurer of Alea, the main organizers of Fastaval 2026, and the Infonauts on Fastaval 2026. Furthermore, necessary information can be passed on to other relevant Fastaval-organizers (e.g. group-planners and scenario managers). Only information relevant to the particular organizer's work regarding Fastaval will be passed on to them.",
+                        "da": "Samtlige af de informationer, du giver os i tilmeldingen, vil kunne tilg\u00e5s af f\u00f8lgende: Aleas formand og kasserer, Fastavals hovedarrang\u00f8rer 2026 og Infonauterne p\u00e5 Fastaval 2026. Derudover kan n\u00f8dvendige informationer videregives til \u00f8vrige relevante Fastaval-arrang\u00f8rer (eks. holdl\u00e6ggerne og spillederansvarlige). Kun information, der er n\u00f8dvendig for arrang\u00f8rernes arbejde i forbindelse med Fastaval, videregives til disse."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Your private information will be stored by Alea in a secured online database. Name, address, and contact information will be stored, even after Fastaval, because Alea\u2019s membership of Bifrost requires that these things can be provided for each member, regarding Bifrost\u2019s collection of membership funds and insurance.",
+                        "da": "Dine private oplysninger opbevares af Alea i en sikret online database. Navn, adresse og kontaktoplysninger opbevares ogs\u00e5 efter Fastaval, fordi Aleas medlemskab af Bifrost kr\u00e6ver, at dette kan oplyses for hvert medlem i forbindelse med Bifrosts indhentning af medlemsst\u00f8tte samt i forsikrings\u00f8jemed."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Any comments will be deleted immediately after Fastaval 2026. We ask you to please only provide essential information about yourself, especially about your health.",
+                        "da": "Eventuelle bem\u00e6rkninger slettes umiddelbart efter afvikling af Fastaval 2026. Du bedes om kun at oplyse absolut n\u00f8dvendige oplysninger omkring dig selv, is\u00e6r hvad ang\u00e5r helbredsoplysninger."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "To comply with regulations, Alea will store your information for up to five years (except information about health). After this, all information will be anonymized and hereafter only data for statistics will be stored; as a minimum, names, addresses and contact information will be deleted. Alea is responsible for managing your information correctly.",
+                        "da": "Af regnskabsm\u00e6ssige \u00e5rsager opbevarer Alea dine informationer i op til fem \u00e5r. Herefter anonymiseres samtlige informationer, og der gemmes derefter kun data, som kan bruges til statistik. Som minimum slettes navne, adresser og kontaktoplysninger. Alea er ansvarlig for, at dine oplysninger behandles korrekt."
+                    }
+                }
+            ],
+            "folding": {
+                "show": {
+                    "en": "Read more...",
+                    "da": "L\u00e6s mere..."
+                },
+                "hide": {
+                    "en": "Show less",
+                    "da": "Vis mindre"
+                }
+            }
+        },
+        {
+            "headline": null,
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "If you sign up your child, you also declare yourself as being responsible for the preservation and handling of your child\u2019s information. If you are below the age of 18, your parent has to authorize your sign-up.",
+                        "da": "Tilmelder du dit barn tilkendegiver du, at v\u00e6re ansvarlig for korrekt opbevaring og h\u00e5ndtering af informationerne givet i tilmeldingen. Er du under 18 skal din for\u00e6ldremyndighedshaver eller v\u00e6rge godkende din tilmelding."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "If you wish to have your data deleted, you can contact Alea at [email]alea@fastaval.dk[\/email]",
+                        "da": "\u00d8nsker du data slettet, kan du rette henvendelse til Alea p\u00e5 [email]alea@fastaval.dk[\/email]"
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "I accept that Fastaval will use, handle and store my information.",
+                        "da": "Jeg accepterer Fastavals brug, adgang til og opbevaring af mine oplysninger"
+                    },
+                    "infosys_id": "gdpr_accept",
+                    "required": "true",
+                    "errors": {
+                        "required": {
+                            "en": "We cannot process your registration if we're not allowed to store your information",
+                            "da": "Vi kan ikke behandle din tilmelding, hvis vi ikke m\u00e5 opbevare dine oplysninger"
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}

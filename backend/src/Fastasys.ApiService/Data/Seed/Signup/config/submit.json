@@ -1,0 +1,138 @@
+{
+    "confirmation": {
+        "en": "<h2>Registration received<\/h2>\n<h3>You have been registered with the following participant ID: <b>[ID]<\/b><\/h3>\n<p>This ID is needed whenever you communicate with Fastaval regarding your registration and especially when submitting payments<\/p>\n<p>You will also receive a confirmation email with your details, including this ID and a password to later retrieve or edit your registration.<\/p>",
+        "da": "<h2>Tilmelding modtaget<\/h2>\n<h3>Du er blevet tilmeldt med deltagernummer: <b>[ID]<\/b><\/h3>\n<p>Dette deltagernummer er vigtigt n\u00e5r du kommunikerer med Fastaval ang\u00e5ende din tilmelding og is\u00e6r n\u00e5r du foretager betaling<\/p>\n<p>Du vil ogs\u00e5 modtage en bekr\u00e6ftelsesemail med dine detaljer samt dette nummer og en kode du skal bruge hvis du senere vil se eller rette din tilmelding<\/p>"
+    },
+    "extra_payment": {
+        "en": "<h2>You still need to pay [DUETOTAL] DKK<\/h2>\n<p>Even though you have already paid [PAIDTOTAL] DKK, you still need to pay <b>[DUETOTAL] DKK<\/b><\/p>\n<p>This is probably either due to changes in your registration or because you didn't pay the full amount at first<\/p>",
+        "da": "<h2>Du mangler at betale [DUETOTAL] kr.<\/h2>\n<p>Selvom du allerede har betalt [PAIDTOTAL] kr., mangler du stadig at betale <b>[DUETOTAL] kr.<\/b><\/p>\n<p>Dette skyldes formodentlig enten \u00e6ndringer i din tilmelding eller at du ikke har betalt det fulde bel\u00f8b fra starten<p>"
+    },
+    "payment_info": {
+        "en": "<h2>Payment Information<\/h2>\n<p>Total cost of your registration: [DUETOTAL] kr.<\/p>\n<h3>You only have to note your participantnumber, when paying via bank transfer!:\n  <ul>\n    <li>Your participant ID which is :<b>[ID]<\/b><\/li>\n    <li>Your name, as it apears in the registration<\/li>\n  <\/ul>\n<\/h3>\n<p>Otherwise you risk that we're not able to connect your payment with your registration<\/p>\n\n<h3>Pay right away<\/h3>\n<p>We have a new online payment system provided by our parent organization, therefore the payment will be made via Bifrost<p>\n<p>Pay using our online payment system by clicking the button below, it should open a new tab with the payment window. Du do not have to write your participant number, if you pay through the online payment system.<p>\n<p><em>(Payments are registered immediately with our provider, but it may take a few days before the payment is registered in our own system, as this is done manually right now)<\/em><\/p>\n[PAYBUTTON]\n\n<h3>Pay by bank transfer<\/h3>\n<p>You can also pay by bank transfer, however there is an extra fee of <strong>[BANKFEE] DKK<\/strong> for added manual registration. Thus your total when paying with bank transfer is <strong>[BANKTOTAL] DKK<\/strong><\/p>\n<p>Our bank information is <strong>IBAN DK1090701638710893 and BIC VRSPDK22<\/strong>.<\/p>\n<p><strong>Note that any extra fees for international bank transfers are your responsibility<\/strong><\/p>\n<p>If the bank fees are ridiculously high (as they most likely are), contact us at <a href='mailto:fastaval@fastaval.dk'>fastaval@fastaval.dk<\/a><\/p>\n<p>If you can not pay your ticket right away, you can do it later. In your confirmation email you will find the same payment information as on this page.<\/p>\n<p><strong>Last day of payment is [PAYDAY]<\/strong><\/p>",
+        "da": "<h2>Information om betaling<\/h2>\n<p>Total pris for din tilmelding: <b>[DUETOTAL]<\/b> kr.<\/p>\n<h3>Du skal kun anf\u00f8re deltagernummer ved bankoverf\u00f8rsel!:\n  <ul>\n    <li>Dit deltagernummer som er: <b>[ID]<\/b><\/li>\n    <li>Dit NAVN, som det fremg\u00e5r af tilmeldingen<\/li>\n  <\/ul>\n<\/h3>\n<p>Ellers risikerer du at vi ikke kan henf\u00f8re betalingen til lige pr\u00e6cis din tilmelding\n<br>(og s\u00e5 er det ikke s\u00e5 meget en betaling men bare en donation til Fastaval).<\/p>\n\n<h3>Betal med det samme<\/h3>\n<p>Vi har f\u00e5et nyt online betalingssystem igennem vorse paraplyorganization, derfor vil betalingen g\u00e5 igennem Bifrost<p>\n<p>Betal med vores online betalingssystem system ved at trykke p\u00e5 knappen nedenfor, den burde \u00e5bne en ny fane med et betalingsvindue. Du beh\u00f8ves ikke anf\u00f8re deltagernummer eller andet, hvis du betaler via betalingslink.<p>\n<p><em>(Betalingen bliver gemt med det samme hos vores leverand\u00f8r, men der kan g\u00e5 et par dage f\u00f8r betalingen registreres i vores eget system, da det foreg\u00e5r manuelt lige nu)<\/em><\/p>\n[PAYBUTTON]\n\n<h3>Betal med bankoverf\u00f8rsel<\/h3>\n<p>Hvis du ikke \u00f8nsker\/har mulighed for at betale med vores on-line system, s\u00e5 er det ogs\u00e5 muligt at betale via bankoverf\u00f8rsel.<\/p>\n<p>Der er et extra gebyr p\u00e5 <strong>[BANKFEE] kr.<\/strong> p\u00e5 bankoverf\u00f8rsel, da det kr\u00e6ver lidt mere manuelt arbejde. Totalprisen ved bankoverf\u00f8rsel bliver s\u00e5ledes <strong>[BANKTOTAL] kr.<\/strong><\/p>\n<p>Bank overf\u00f8rsel foreg\u00e5r p\u00e5 f\u00f8lgende vis<\/p>\n<p><ul>\n  <li>Ved bankoverf\u00f8rsel til vores bankkonto: <strong>Reg.: 9070 \/ kontonummer: 1638710893<\/strong><\/li>\n  <li>Ved indbetaling fra en bank UDENFOR Danmark kontakt venligst <a href='mailto:fastaval@fastaval.dk'>fastaval@fastaval.dk<\/a><\/li>\n<\/ul><\/p>\n<p>Hvis du ikke kan betale med det samme er der ogs\u00e5 mulighed for at betale senere. I den bekr\u00e6ftelsesmail du f\u00e5r tilsendt, finder du de samme betalingsoplysninger som der st\u00e5r her.<\/p>\n<p><strong>Sidste frist for betaling er [PAYDAY]<\/strong><\/p>"
+    },
+    "greetings": {
+        "en": "<h3>See you at Fastaval<\/h3>",
+        "da": "<h3>Vi ses p\u00e5 Fastaval!<\/h3>"
+    },
+    "create_new": {
+        "en": "You can keep editing your registration and submit again.<br>If you want to start a new registration click the button below.",
+        "da": "Du kan stadig tilpasse din tilmelding og sende ind igen.<br>Hvis du \u00f8nsker at starte en ny tilmelding, s\u00e5 klik p\u00e5 knappen nedenfor."
+    },
+    "existing": {
+        "en": "You are editing an exiting registration with ID:",
+        "da": "Du retter en eksisterende tilmelding med ID:"
+    },
+    "reset": {
+        "en": "New registration",
+        "da": "Ny tilmelding"
+    },
+    "pay_now": {
+        "en": "You can pay right away by pressing this button",
+        "da": "Du kan betale med det samme ved at klikke p\u00e5 knappen her"
+    },
+    "pay_button": {
+        "en": "Pay Now",
+        "da": "Betal Nu"
+    },
+    "submit_text": {
+        "en": "Your registration has been sent. Please wait a moment while we process it.",
+        "da": "Din tilmelding er blevet sendt. Vent venligst et \u00f8jeblik mens vi behandler den."
+    },
+    "button_text": {
+        "en": "Confirm",
+        "da": "Bekr\u00e6ft"
+    },
+    "error_text": {
+        "en": "There are the following issues with your submission",
+        "da": "Der er f\u00f8lgende problemer med din indtastning"
+    },
+    "processing_text": {
+        "en": "Processing your submission",
+        "da": "Behandler din tilmelding"
+    },
+    "waiting_for_pages": {
+        "en": "Waiting for all pages to load",
+        "da": "Venter p\u00e5 at alle sider er hentet"
+    },
+    "unknown": {
+        "en": "Unknown error, if this persists, please contact The Info at info@fastaval.dk for help.",
+        "da": "Ukendt fejl, hvis dette forts\u00e6tter, kontakt venligst Infoen p\u00e5 info@fastaval.dk for hj\u00e6lp"
+    },
+    "short_text": {
+        "gdpr_accept": {
+            "en": "I accept the GDPR terms",
+            "da": "Jeg accepterer GDPR betingelserne"
+        },
+        "medbringer_mobil": {
+            "en": "I'm bringing my cell phone",
+            "da": "Jeg medbringer mobil"
+        },
+        "tlf": {
+            "en": "Emergency phone number",
+            "da": "N\u00f8dkontakt telefonnummer"
+        },
+        "main_lang": {
+            "en": "Preferred language",
+            "da": "Foretrukket sprog"
+        },
+        "participant": {
+            "en": "You've selected your role as organizer, author or designer",
+            "da": "Du har valgt at du er arrang\u00f8r, forfatter eller designer"
+        },
+        "knows_fastaval_from": {
+            "en": "Where have you heard about Fastaval?",
+            "da": "Hvor har du h\u00f8rt om Fastaval?"
+        },
+        "scenarie": {
+            "en": "The title of your scenario\/game",
+            "da": "Titlen p\u00e5 dit scenarie\/spil"
+        },
+        "entry:partout": {
+            "en": "5-day pass for all of Fastaval",
+            "da": "Partout - Alle dage"
+        },
+        "sleeping:partout": {
+            "en": "I will be sleeping at Fastaval all days",
+            "da": "Jeg overnatter alle dage p\u00e5 Fastaval"
+        },
+        "misc:alea": {
+            "en": "I would like to join Alea",
+            "da": "Jeg vil gerne melde mig ind i Alea"
+        },
+        "note:sleeping": {
+            "en": "Comments for sleeping arrangements",
+            "da": "Bem\u00e6rkninger til soveplads"
+        },
+        "supergm": {
+            "en": "Super Scenario facilitator",
+            "da": "Super Spilleder"
+        },
+        "super_rules_guide": {
+            "en": "Super Rules Guide",
+            "da": "Super Regelformidler"
+        },
+        "misc:extra_support": {
+            "en": "Extra support",
+            "da": "Ekstra st\u00f8tte"
+        },
+        "misc:secret_support": {
+            "en": "Secret support",
+            "da": "Hemmelig st\u00f8tte"
+        },
+        "parent": {
+            "en": "Parent entrance ticket",
+            "da": "For\u00e6ldrebillet"
+        }
+    },
+    "warnings": {
+        "page_disabled": {
+            "en": "This page has been disabled and all information entered on this page will be ignored",
+            "da": "Denne side er blevet sl\u00e5et fra og alt information der er indtastet p\u00e5 siden vil blive ignoreret"
+        },
+        "input_disabled": {
+            "en": "This item has been disabled and any changes will be ignored",
+            "da": "Dette element er blevet sl\u00e5et fra og enhver \u00e6ndring vil blive ignoreret"
+        }
+    }
+}

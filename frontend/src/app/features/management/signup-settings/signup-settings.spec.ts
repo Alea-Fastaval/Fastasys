@@ -53,6 +53,8 @@ describe('SignupSettingsComponent', () => {
     const fixture = TestBed.createComponent(SignupSettingsComponent);
     fixture.detectChanges();
     http.match('/assets/i18n/en.json').forEach(request => request.flush({}));
+    // The config editor below the switch (SignupConfigComponent, tested on its own)
+    http.expectOne('/api/management/signup-form/config').flush([]);
     if (loaded) {
       http.expectOne(url).flush(loaded);
       fixture.detectChanges();

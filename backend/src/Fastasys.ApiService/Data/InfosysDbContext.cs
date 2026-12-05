@@ -65,9 +65,8 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
     public DbSet<SmsLog> SmsLogs => Set<SmsLog>();
 
-    public DbSet<SignupPage> SignupPages => Set<SignupPage>();
-    public DbSet<SignupPageElement> SignupPageElements => Set<SignupPageElement>();
-    public DbSet<SignupConfig> SignupConfigs => Set<SignupConfig>();
+    public DbSet<SignupFormPage> SignupFormPages => Set<SignupFormPage>();
+    public DbSet<SignupConfigModule> SignupConfigModules => Set<SignupConfigModule>();
     public DbSet<SignupSubmission> SignupSubmissions => Set<SignupSubmission>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

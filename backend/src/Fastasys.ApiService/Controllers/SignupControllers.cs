@@ -2,7 +2,6 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
 
@@ -13,17 +12,8 @@ public record SignupSubmissionDto(string Email, string FormDataJson);
 [AllowAnonymous]
 public class SignupController(InfosysDbContext db) : ControllerBase
 {
-    [HttpGet("pages")]
-    public async Task<IActionResult> GetPages()
-    {
-        var pages = await db
-            .SignupPages.Include(p => p.Elements.OrderBy(e => e.OrderIndex))
-            .Where(p => p.IsActive)
-            .OrderBy(p => p.OrderIndex)
-            .AsNoTracking()
-            .ToListAsync();
-        return Ok(pages);
-    }
+    // The scaffold's GET pages (the old signup_pages table) was removed with that table on 2026-12-05. The signup's
+    // public page and config endpoints come with the signup engine.
 
     [HttpPost("submit")]
     public async Task<IActionResult> Submit([FromBody] SignupSubmissionDto dto)

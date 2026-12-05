@@ -1267,5 +1267,86 @@
     "updateFailed": "Could not save the signup settings. Please try again.",
     "updated": "Signup settings saved.",
     "forbidden": "You do not have permission to manage signup settings."
+  },
+  "signupPages": {
+    "title": "Signup page administration",
+    "loading": "Loading the signup pages…",
+    "loadFailed": "Something went wrong communicating with Infosys\nThis may be a temporary error, and you are welcome to try again.\nIf the error persists, please contact admin@fastaval.dk",
+    "forbidden": "You don't have access to edit the signup pages.",
+    "unknownPage": "There is no signup page at that address.",
+    "retry": "Try again",
+    "choosePage": "Choose a page.",
+    "pages": "Signup pages",
+    "toolbar": "Editing",
+    "language": "Language",
+    "showBoth": "Show both",
+    "showDanish": "Show Danish",
+    "showEnglish": "Show English",
+    "languageNames": {
+      "en": "English",
+      "da": "Danish"
+    },
+    "bold": "Bold the selected text (Ctrl+B)",
+    "add": "Add",
+    "addSection": "Add section",
+    "addItem": {
+      "paragraph": "Add text element",
+      "text_input": "Add text input",
+      "text_area": "Add large text field",
+      "checkbox": "Add checkbox",
+      "date": "Add date",
+      "telephone": "Add phone number",
+      "email": "Add email",
+      "radio": "Add radio buttons",
+      "list": "Add list"
+    },
+    "addOption": "Add option",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "delete": "Delete",
+    "confirmDelete": "Delete the selected element and everything in it?",
+    "selectHint": "Click a section, an element or an option to select it. Add inserts after the selection; Move and Delete work on the selection.",
+    "required": "Required",
+    "mayBeRequired": "May be required",
+    "disabled": "Disabled",
+    "save": "Save",
+    "busy": "Saving…",
+    "fields": {
+      "slug": "Address",
+      "title": "Title",
+      "headline": "Headline",
+      "module": "Module",
+      "text": "Text",
+      "infosysId": "infosys_id",
+      "value": "Value",
+      "advanced": "Advanced"
+    },
+    "advancedHint": "The element's other keys as JSON, e.g. display_logic, required_if and excludes. The server checks them when you save.",
+    "advancedErrors": {
+      "invalidJson": "This isn't valid JSON.",
+      "notAnObject": "This must be a JSON object: { … }.",
+      "reserved": "\"{{key}}\" is edited in the fields above and can't be here."
+    },
+    "communicationError": "Something went wrong communicating with Infosys",
+    "refused": "The change wasn't saved:\n{{message}}",
+    "conflict": "Someone else saved the page after you loaded it, so your change wasn't saved. Reload the page and make the change again. Unsaved texts on the page will be lost.",
+    "reload": "Reload the page"
+  },
+  "signupConfig": {
+    "title": "Signup page settings",
+    "module": "Module",
+    "chooseModule": "Choose module",
+    "loading": "Loading the settings…",
+    "loadFailed": "Something went wrong communicating with Infosys\nThis may be a temporary error, and you are welcome to try again.\nIf the error persists, please contact admin@fastaval.dk",
+    "forbidden": "You don't have access to edit the signup page settings.",
+    "retry": "Try again",
+    "save": "Save",
+    "notANumber": "Must be a number.",
+    "refused": "The change wasn't saved: {{message}}",
+    "empty": "(empty)",
+    "languageNames": {
+      "en": "English",
+      "da": "Danish"
+    }
   }
 }

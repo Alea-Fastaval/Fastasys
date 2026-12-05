@@ -3154,94 +3154,42 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("schedule_signups");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupConfig", b =>
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupConfigModule", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<string>("Key")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.HasKey("Key");
 
-                    b.Property<string>("ConfigKey")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("ConfigValue")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Module")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("SignupConfigs");
+                    b.ToTable("signup_config_modules");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupPage", b =>
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupFormPage", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
+                    b.Property<string>("Key")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
+                    b.Property<string>("Definition")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasColumnType("json");
 
-                    b.Property<int>("OrderIndex")
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                    b.HasKey("Key");
 
-                    b.ToTable("SignupPages");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupPageElement", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ElementType")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<bool>("IsRequired")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Label")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("OptionsJson")
-                        .HasColumnType("text");
-
-                    b.Property<int>("OrderIndex")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("PageId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("ValidationRules")
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PageId");
-
-                    b.ToTable("SignupPageElements");
+                    b.ToTable("signup_form_pages");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupSettings", b =>
@@ -4195,17 +4143,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Schedule");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupPageElement", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.SignupPage", "Page")
-                        .WithMany("Elements")
-                        .HasForeignKey("PageId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Page");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupSubmission", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
@@ -4432,11 +4369,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Runs");
 
                     b.Navigation("Signups");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupPage", b =>
-                {
-                    b.Navigation("Elements");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Ticket", b =>

@@ -162,9 +162,9 @@ export const navigation: readonly NavigationItem[] = [
   {
     label: 'nav.signup',
     icon: 'user-switch',
-    activePaths: ['/management/signup-settings'],
+    activePaths: ['/management/signup-settings', '/management/signup-pages'],
     links: [
-      { label: 'infosysNav.customizeSignupPages' },
+      { label: 'infosysNav.customizeSignupPages', path: '/management/signup-pages', privileges: ['signup_form_edit'] },
       { label: 'infosysNav.signupSettings', path: '/management/signup-settings', privileges: ['signup_form_edit'] },
     ],
   },

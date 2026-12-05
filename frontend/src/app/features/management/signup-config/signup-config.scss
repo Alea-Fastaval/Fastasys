@@ -1,0 +1,68 @@
+.module-select {
+  max-width: 20rem;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0 0 var(--fs-space-2);
+  padding: var(--fs-space-1) var(--fs-space-3) var(--fs-space-1);
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+}
+
+legend {
+  width: auto;
+  margin: 0;
+  padding: 0 var(--fs-space-1);
+  border: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.setting {
+  display: grid;
+  grid-template-columns: 10rem 1fr auto;
+  align-items: start;
+  gap: var(--fs-space-2);
+  margin-bottom: var(--fs-space-2);
+}
+
+.setting > label {
+  padding-top: 0.3rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.setting.number input {
+  max-width: 8rem;
+}
+
+.setting.changed input,
+.setting.changed textarea {
+  border-color: var(--fs-focus);
+}
+
+.setting .error {
+  grid-column: 1 / -1;
+}
+
+.flag {
+  width: 1.1em;
+  height: auto;
+  vertical-align: middle;
+}
+
+.hint {
+  color: var(--fs-muted);
+}
+
+.error {
+  color: var(--fs-danger);
+  white-space: pre-line;
+}
+
+@media (max-width: 600px) {
+  .setting {
+    grid-template-columns: 1fr;
+  }
+}

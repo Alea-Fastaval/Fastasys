@@ -23,4 +23,10 @@
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The signup form's seed (SignupFormSeed), built into the assembly instead of published as files -->
+    <Content Remove="Data\Seed\Signup\**\*.json" />
+    <EmbeddedResource Include="Data\Seed\Signup\**\*.json" />
+  </ItemGroup>
+
 </Project>

@@ -1267,5 +1267,86 @@
     "updateFailed": "Kunne ikke gemme tilmeldingsindstillingerne. Prøv igen.",
     "updated": "Tilmeldingsindstillingerne er gemt.",
     "forbidden": "Du har ikke adgang til at ændre tilmeldingsindstillinger."
+  },
+  "signupPages": {
+    "title": "Administration af tilmeldingssider",
+    "loading": "Henter tilmeldingssider…",
+    "loadFailed": "Der skete en fejl i kommunikationen med Infosys\nDette kan være en midlertidig fejl og du er velkommen til at prøve igen.\nHvis fejlen fortsættter må du meget gerne kontakte admin@fastaval.dk",
+    "forbidden": "Du har ikke adgang til at redigere tilmeldingssiderne.",
+    "unknownPage": "Der er ingen tilmeldingsside med den adresse.",
+    "retry": "Prøv igen",
+    "choosePage": "Vælg en side.",
+    "pages": "Tilmeldingssider",
+    "toolbar": "Redigering",
+    "language": "Sprog",
+    "showBoth": "Vis Begge",
+    "showDanish": "Vis Dansk",
+    "showEnglish": "Vis Engelsk",
+    "languageNames": {
+      "en": "Engelsk",
+      "da": "Dansk"
+    },
+    "bold": "Fed skrift om det markerede (Ctrl+B)",
+    "add": "Tilføj",
+    "addSection": "Tilføj Sektion",
+    "addItem": {
+      "paragraph": "Tilføj Tekstelement",
+      "text_input": "Tilføj Tekst input",
+      "text_area": "Tilføj Stort Tekstfelt",
+      "checkbox": "Tilføj Checkboks",
+      "date": "Tilføj Dato",
+      "telephone": "Tilføj Telefonnummer",
+      "email": "Tilføj Email",
+      "radio": "Tilføj Radioknapper",
+      "list": "Tilføj liste"
+    },
+    "addOption": "Tilføj Valgmulighed",
+    "moveUp": "Flyt op",
+    "moveDown": "Flyt ned",
+    "delete": "Slet",
+    "confirmDelete": "Vil du slette det valgte element med alt indhold?",
+    "selectHint": "Klik på en sektion, et element eller en valgmulighed for at vælge den. Tilføj sætter ind efter det valgte; Flyt og Slet virker på det valgte.",
+    "required": "Påkrævet",
+    "mayBeRequired": "Kan være påkrævet",
+    "disabled": "Deaktiveret",
+    "save": "Gem",
+    "busy": "Gemmer…",
+    "fields": {
+      "slug": "Adresse",
+      "title": "Titel",
+      "headline": "Overskrift",
+      "module": "Modul",
+      "text": "Tekst",
+      "infosysId": "infosys_id",
+      "value": "Værdi",
+      "advanced": "Avanceret"
+    },
+    "advancedHint": "Elementets øvrige nøgler som JSON, f.eks. display_logic, required_if og excludes. Serveren tjekker dem, når du gemmer.",
+    "advancedErrors": {
+      "invalidJson": "Det er ikke gyldig JSON.",
+      "notAnObject": "Det skal være et JSON-objekt: { … }.",
+      "reserved": "\"{{key}}\" redigeres i felterne ovenfor og kan ikke stå her."
+    },
+    "communicationError": "Der skete en fejl i kommunikationen med infosys",
+    "refused": "Ændringen blev ikke gemt:\n{{message}}",
+    "conflict": "Siden er blevet gemt af en anden, siden du hentede den, så din ændring blev ikke gemt. Hent siden igen og lav ændringen igen. Ugemte tekster på siden går tabt.",
+    "reload": "Hent siden igen"
+  },
+  "signupConfig": {
+    "title": "Indstillinger for tilmeldingssider",
+    "module": "Modul",
+    "chooseModule": "Vælg modul",
+    "loading": "Henter indstillinger…",
+    "loadFailed": "Der skete en fejl i kommunikationen med Infosys\nDette kan være en midlertidig fejl og du er velkommen til at prøve igen.\nHvis fejlen fortsættter må du meget gerne kontakte admin@fastaval.dk",
+    "forbidden": "Du har ikke adgang til at redigere indstillingerne for tilmeldingssiderne.",
+    "retry": "Prøv igen",
+    "save": "Gem",
+    "notANumber": "Skal være et tal.",
+    "refused": "Ændringen blev ikke gemt: {{message}}",
+    "empty": "(tom)",
+    "languageNames": {
+      "en": "Engelsk",
+      "da": "Dansk"
+    }
   }
 }

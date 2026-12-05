@@ -6,6 +6,7 @@ import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { SignupSettings, UpdateSignupSettings } from '@shared/types';
 import { formatConventionDateTime } from '../../participants/participant-format';
+import { SignupConfigComponent } from '../signup-config/signup-config';
 
 export type SignupStatusKey = 'open' | 'openLate' | 'closedSwitchedOff' | 'closedNoStart' | 'closedBeforeStart';
 
@@ -19,7 +20,7 @@ export function signupStatusKey(settings: SignupSettings): SignupStatusKey {
 
 @Component({
   selector: 'app-signup-settings',
-  imports: [Button, FormsModule, NzCheckboxModule, Card, TranslatePipe],
+  imports: [Button, FormsModule, NzCheckboxModule, Card, SignupConfigComponent, TranslatePipe],
   templateUrl: './signup-settings.html',
   styleUrl: './signup-settings.scss',
 })
