@@ -572,13 +572,12 @@
       "activities": "Activities",
       "other": "Other (party, fees, etc)",
       "alea": "Alea",
-      "signupTotal": "Price for signup (including changes from infosys)",
+      "signupTotal": "Price for signup (including changes from Fastasys)",
       "amountPaid": "Prepaid",
       "signupDifference": "Difference for signup",
       "unassignedActivities": "Price for activities not assigned",
       "checkInTotal": "Total price at check-in",
-      "checkInDifference": "Difference at check-in ({{total}} - {{paid}}):",
-      "notPorted": "Prices have not been moved to Fastasys yet."
+      "checkInDifference": "Difference at check-in ({{total}} - {{paid}}):"
     },
     "idCard": {
       "title": "ID card",

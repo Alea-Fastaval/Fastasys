@@ -114,7 +114,19 @@ const participant: Participant = {
   previousId: 3,
   nextId: 9,
   canEdit: true,
-  price: null,
+  // The participant has nothing that costs anything; the signup's original price is not ported yet
+  price: {
+    originalPrice: null,
+    entry: 0,
+    food: 0,
+    wear: 0,
+    signedUpActivities: 0,
+    assignedActivities: 0,
+    other: 0,
+    alea: 0,
+    signupTotal: 0,
+    checkInTotal: 0,
+  },
   programme,
   details,
 };
@@ -259,7 +271,8 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
       element.querySelector('.info-boxes app-participant-id-card app-button.photo-upload a')?.getAttribute('href'),
     ).toBe('/participants/7/photo');
     expect(element.querySelector('.info-boxes app-participant-sleeping .not-ported')).not.toBeNull();
-    expect(element.querySelector('.info-boxes app-participant-price .not-ported')).not.toBeNull();
+    // The Pris breakdown is ported too
+    expect(element.querySelector('.info-boxes app-participant-price .price-breakdown')).not.toBeNull();
     // Aktiviteter comes after the notes, as in Infosys
     expect(element.querySelector('.notes + .activity-boxes app-participant-activities')).not.toBeNull();
     expect(element.querySelector('app-participant-activities .activity-table tbody')?.textContent).toContain(
@@ -362,7 +375,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
 
   it('passes the price and the amount paid to the Pris breakdown box', async () => {
     const price: ParticipantPrice = {
-      originalPrice: 900,
+      originalPrice: null,
       entry: 400,
       food: 150,
       wear: 200,

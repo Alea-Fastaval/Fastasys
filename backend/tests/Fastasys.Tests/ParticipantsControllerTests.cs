@@ -347,13 +347,14 @@ public class ParticipantsControllerTests
         Assert.Equal("Fra tilmeldingen", participant.Details.CommentNote);
         Assert.Null(participant.Details.SleepingNote);
         Assert.Equal("Brætspilsdesigner", participant.Details.OrganizerAreaName);
-        // Sleeping places and prices are not ported yet; the participant page shows that while these are null.
-        // The participant has no wear, tickets or meals.
+        // Sleeping places are not ported yet; the participant page shows that while they are null.
+        // The participant has no wear, tickets or meals, so nothing costs anything. The signup's original price comes
+        // with the signup.
         Assert.Empty(participant.Details.WearOrders);
         Assert.Empty(participant.Details.Tickets);
         Assert.Empty(participant.Details.Meals);
         Assert.Null(participant.Details.SleepingPlaces);
-        Assert.Null(participant.Price);
+        Assert.Equal(new ParticipantPriceDto(null, 0, 0, 0, 0, 0, 0, 0), participant.Price);
         // No photo and no template yet
         Assert.Equal(new ParticipantIdCardDto(null, null, null, null), participant.Details.IdCard);
         // The hero force tasks are not ported yet either; the participant hasn't said when they can help
@@ -558,7 +559,7 @@ public class ParticipantsControllerTests
     public async Task Get_HidesEverythingBelowThePersonalInfoFromViewers()
     {
         // Infosys visdeltager hides the rest of the page, notes included, from the Read-only roles. Only the Pris
-        // breakdown box (Price, null until prices are ported) is left for them.
+        // breakdown box (Price) is left for them.
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => { p.AdminNote = "Intern note"; p.Email = "x@example.invalid"; });
 
@@ -567,7 +568,7 @@ public class ParticipantsControllerTests
         Assert.False(participant.CanEdit);
         Assert.Null(participant.Details);
         Assert.Null(participant.Programme);
-        Assert.Null(participant.Price);
+        Assert.NotNull(participant.Price);
         Assert.Equal("x@example.invalid", participant.Email);
     }
 
@@ -898,8 +899,112 @@ public class ParticipantsControllerTests
         Assert.Equal(["B", "A"], options.IdCardTemplates.Select(t => t.Name));
     }
 
-    private static TicketType Ticket(int id, string name, TicketKind kind, int day = 24, bool partout = false) =>
-        new() { Id = id, Name = name, Price = 100, Day = new DateOnly(2027, 3, day), Kind = kind, IsAllConvention = partout };
+    private static TicketType Ticket(int id, string name, TicketKind kind, int day = 24, bool partout = false, int price = 100) =>
+        new() { Id = id, Name = name, Price = price, Day = new DateOnly(2027, 3, day), Kind = kind, IsAllConvention = partout };
+
+    [Fact]
+    public async Task Get_PricesWhatTheParticipantHas()
+    {
+        // Infosys visdeltager's Pris breakdown box (Deltagere::calc*, see PriceRulesTests for the rules). The
+        // participant is a Brætspilsdesigner with Økonomisk støtte.
+        using var db = CreateDbContext();
+        await AddAsync(db, 1, p => { p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId; p.FinancialSupport = true; });
+        await AddAsync(db, 2);
+
+        db.TicketTypes.AddRange(
+            Ticket(1, "Indgang - Partout", TicketKind.Entrance, partout: true, price: 400),
+            Ticket(3, "Overnatning - Enkelt", TicketKind.Sleeping, price: 150),
+            Ticket(5, "Alea medlemskab", TicketKind.AleaMembership, price: 50),
+            Ticket(7, "Ottofest", TicketKind.Other, price: 75));
+        db.ParticipantTickets.AddRange(
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 1 },
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 3 },
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 5 },
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 7 },
+            new ParticipantTicket { ParticipantId = 2, TicketTypeId = 1 });
+
+        db.FoodTypes.AddRange(
+            new FoodType { Id = 1, Name = "Morgenmad", MealPeriod = MealPeriod.Breakfast, Price = 45.50m },
+            new FoodType { Id = 2, Name = "Aftensmad", MealPeriod = MealPeriod.Dinner, Price = 60m },
+            new FoodType { Id = 3, Name = "Frokost", MealPeriod = MealPeriod.Lunch, Price = 30m });
+        db.ParticipantFoods.AddRange(
+            // 3 breakfasts, of which 2 are free; the free dinner; a lunch, which is never free
+            new ParticipantFood { ParticipantId = 1, FoodTypeId = 1, Date = Wednesday(0), Quantity = 1 },
+            new ParticipantFood { ParticipantId = 1, FoodTypeId = 1, Date = Wednesday(0).AddDays(1), Quantity = 2 },
+            new ParticipantFood { ParticipantId = 1, FoodTypeId = 2, Date = Wednesday(0), Quantity = 1 },
+            new ParticipantFood { ParticipantId = 1, FoodTypeId = 3, Date = Wednesday(0), Quantity = 1 },
+            // Sold on the Madbørs: no portions left
+            new ParticipantFood { ParticipantId = 1, FoodTypeId = 3, Date = Wednesday(0).AddDays(1), Quantity = 0 },
+            new ParticipantFood { ParticipantId = 2, FoodTypeId = 2, Date = Wednesday(0), Quantity = 1 });
+
+        var shirt = new WearType { Id = 1, NameDanish = "T-shirt" };
+        shirt.Prices.Add(new WearPrice { Id = 1, ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 100 });
+        db.WearTypes.Add(shirt);
+        db.ParticipantWearOrders.AddRange(
+            new ParticipantWearOrder { ParticipantId = 1, WearPriceId = 1, Amount = 2 },
+            new ParticipantWearOrder { ParticipantId = 2, WearPriceId = 1, Amount = 5 });
+
+        var room = new Room { Id = 1, Name = "Lokale A1", Location = "Skolen" };
+        var paid = Game(1, "Betalt spil");
+        paid.Price = 30;
+        var free = Game(2, "Gratis spil");
+        var designerMeeting = Game(3, "Designermøde", AutoSignupCategory.Designer);
+        designerMeeting.Price = 20;
+        db.AddRange(room, paid, free, designerMeeting);
+        db.AddRange(
+            ScheduleOf(10, paid, Wednesday(9)),
+            ScheduleOf(11, paid, Wednesday(14)),
+            ScheduleOf(20, free, Wednesday(9)),
+            ScheduleOf(30, designerMeeting, Wednesday(18), room));
+        // Wishes: to play both runs of the paid game, to run it, and to play the free one
+        db.ScheduleSignups.AddRange(
+            new ScheduleSignup { ParticipantId = 1, ScheduleId = 10, Role = RunSeatRole.Player, Priority = 1 },
+            new ScheduleSignup { ParticipantId = 1, ScheduleId = 11, Role = RunSeatRole.Player, Priority = 2 },
+            new ScheduleSignup { ParticipantId = 1, ScheduleId = 11, Role = RunSeatRole.GameMaster, Priority = 1 },
+            new ScheduleSignup { ParticipantId = 1, ScheduleId = 20, Role = RunSeatRole.Player, Priority = 1 },
+            new ScheduleSignup { ParticipantId = 2, ScheduleId = 10, Role = RunSeatRole.Player, Priority = 1 });
+        // Seats: playing the paid game once and running it once; the designer meeting is an automatic spot
+        db.Runs.AddRange(
+            new Run { Id = 100, ScheduleId = 10, Number = 1, RoomId = 1 },
+            new Run { Id = 110, ScheduleId = 11, Number = 1, RoomId = 1 });
+        db.RunSeats.AddRange(
+            new RunSeat { RunId = 100, SeatNumber = 1, ParticipantId = 1, Role = RunSeatRole.Player },
+            new RunSeat { RunId = 110, SeatNumber = 1, ParticipantId = 1, Role = RunSeatRole.GameMaster },
+            new RunSeat { RunId = 100, SeatNumber = 2, ParticipantId = 2, Role = RunSeatRole.Player });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        var price = Ok(await CreateController(db).Get(1)).Price;
+
+        Assert.Equal(
+            new ParticipantPriceDto(
+                OriginalPrice: null,
+                Entry: 400 + 150,
+                Food: 45.50m + 30m,
+                Wear: 2 * 100,
+                SignedUpActivities: 30 + 30,
+                AssignedActivities: 30 + 20,
+                Other: 75,
+                Alea: 50),
+            price);
+        Assert.Equal(1010.50m, price.SignupTotal);
+        Assert.Equal(1000.50m, price.CheckInTotal);
+    }
+
+    [Fact]
+    public async Task Get_ShowsThePriceToEveryoneWhoCanOpenThePage()
+    {
+        // Infosys shows the Pris box to its Read-only roles too
+        using var db = CreateDbContext();
+        db.TicketTypes.Add(Ticket(1, "Indgang - Partout", TicketKind.Entrance, partout: true, price: 400));
+        db.ParticipantTickets.Add(new ParticipantTicket { ParticipantId = 1, TicketTypeId = 1 });
+        await AddAsync(db, 1);
+
+        var participant = Ok(await CreateController(db, canEdit: false).Get(1));
+
+        Assert.Null(participant.Details);
+        Assert.Equal(400m, participant.Price.Entry);
+    }
 
     [Fact]
     public async Task Get_FillsTheIndgangLinesFromTheTicketKinds_InTicketTypeIdOrder()

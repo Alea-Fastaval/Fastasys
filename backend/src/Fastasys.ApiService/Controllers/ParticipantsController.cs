@@ -46,8 +46,8 @@ public record ParticipantDto(
     int? PreviousId,
     int? NextId,
     bool CanEdit,
-    // The Pris breakdown box. null until the ticket and payment system is ported (see ParticipantPriceDto).
-    ParticipantPriceDto? Price,
+    // The Pris breakdown box (see ParticipantPriceDto)
+    ParticipantPriceDto Price,
     // The boxes below the notes. null for users who may neither edit participants nor view activities.
     ParticipantProgrammeDto? Programme,
     ParticipantDetailsDto? Details
@@ -90,54 +90,50 @@ public record ParticipantHeroTaskDto(string Name, int ParticipantCount, int Capa
 // The box's "Ret/slet" link (deltager/updategdstilmeldinger) goes to the edit page, for hero_force_participant_edit.
 public record ParticipantHeroSignupDto(string? Category, DateOnly Date, string Hours);
 
-// The Pris breakdown box of the Infosys participant page (visdeltager.phtml, #prisbreakdown), in whole DKK like
-// Infosys. Infosys shows it to its Read-only roles and in "Betalings mode" too, unlike the other boxes.
+// The Pris breakdown box of the Infosys participant page (visdeltager.phtml, #prisbreakdown), in DKK. Infosys
+// counted whole kroner; Fastasys food prices may have øre, so the amounts do too (agreed 2026-12-05). Infosys shows
+// the box to its Read-only roles and in "Betalings mode" too, unlike the other boxes.
 // The box shows each field below on its own line, then:
-// - "Pris for tilmelding (inklusiv ændringer fra infosys)" = SignupTotal
+// - "Pris for tilmelding (inklusiv ændringer fra Fastasys)" = SignupTotal (Infosys: "fra infosys")
 // - "Forudbetalt" = AmountPaid
 // - "Difference for tilmelding" = SignupTotal - AmountPaid
 // - "Pris for ikke tildelte aktiviteter" = SignedUpActivities - AssignedActivities
-// - "Total pris ved chek-ind" = CheckInTotal
+// - "Total pris ved check-ind" = CheckInTotal (Infosys: "chek-ind")
 // - "Difference ved check-ind (CheckInTotal - AmountPaid):" = CheckInTotal - AmountPaid
 //
-// To fill it when tickets, food, wear, activity signups and the signup's price are ported (Deltagere::calc*):
+// The fields are Deltagere::calc*, ported in PriceRules and loaded by ParticipantPrices:
 // - OriginalPrice, "Oprindelig pris fra tilmelding": deltagere.original_price, the total the signup calculated and
-//   stored. It is not part of the totals. Fastasys has no column for it yet; it comes with the signup.
-// - Entry, "Indgang + overnatning" (calcEntry): the sum of indgang.pris over the participant's entrance tickets plus
-//   the sum over their sleep tickets (see ParticipantTicketDto.Line). Infosys counts a ticket type that is both twice.
-// - Food, "Mad" (calcFood): the sum of mad.pris over the participant's meals in madtider.dato order, skipping meals
-//   with a price of 0 or less. With Økonomisk støtte (FinancialSupport) the first 2 breakfasts (Copenhagen hour
-//   before 10) and the first 2 dinners (hour 16 or later) that have a price are free (Madtider::isBreakfast/isDinner).
-// - Wear, "Wear" (calcWear): the sum of UnitPrice × Amount over the wear orders (see ParticipantWearOrderDto).
-// - SignedUpActivities, "Aktiviteter" (calcActivities(true)): the sum of aktiviteter.pris over the participant's
-//   signup wishes (deltagere_tilmeldinger) with tilmeldingstype 'spiller'. Every wish counts, so wishing two runs
-//   of a paid activity counts its price twice.
-// - AssignedActivities (calcActivities(false)): the sum of Activity.Price over the participant's seats with Role
-//   Player. For participants with work_area 2 (Brætspilsdesigner), Infosys also counts the runs of activities with
-//   auto_signup_category 'designer' (Deltagere::getPladser and getAutoSpots). Seats and activity prices are ported
-//   already; the auto spots are not.
-// - Other, "Andet (fest, gebyrer, etc)" (calcOtherStuff): the sum of indgang.pris over the tickets that are neither
-//   entrance, sleep nor Alea membership: party, fees, "Rig onkel", mattress and the like.
-// - Alea, "Alea" (calcAlea): the sum of indgang.pris over the tickets whose type contains "medlemskab".
+//   stored. It is not part of the totals. It is null until the signup is ported (step 9), which brings its column;
+//   the box leaves the line out until then.
+// - Entry, "Indgang + overnatning" (calcEntry): the entrance and sleeping tickets.
+// - Food, "Mad" (calcFood): the food orders' portions, with free meals for Økonomisk støtte (PriceRules.Food).
+// - Wear, "Wear" (calcWear): UnitPrice × Amount over the wear orders (see ParticipantWearOrderDto).
+// - SignedUpActivities, "Aktiviteter" (calcActivities(true)): Activity.Price over the participant's signup wishes
+//   to play. Every wish counts, so wishing two runs of a paid activity counts its price twice.
+// - AssignedActivities (calcActivities(false)): Activity.Price over the spots of the Aktiviteter box with Role
+//   Player, a Brætspilsdesigner's automatic spots included (Deltagere::getPladser, see ParticipantSpots).
+// - Other, "Andet (fest, gebyrer, etc)" (calcOtherStuff): the tickets of kind Other: party, fees, "Rig onkel",
+//   mattress and the like.
+// - Alea, "Alea" (calcAlea): the Alea membership tickets.
 // Infosys's totals also add 300 for each of rig_onkel and hemmelig_onkel (calcRichBastard), with no line in the box.
 // Those admin-only columns are not ported; new signups buy "Rig onkel" tickets instead, which are in Other.
 public record ParticipantPriceDto(
-    int OriginalPrice,
-    int Entry,
-    int Food,
-    int Wear,
-    int SignedUpActivities,
-    int AssignedActivities,
-    int Other,
-    int Alea)
+    decimal? OriginalPrice,
+    decimal Entry,
+    decimal Food,
+    decimal Wear,
+    decimal SignedUpActivities,
+    decimal AssignedActivities,
+    decimal Other,
+    decimal Alea)
 {
     // Deltagere::calcSignupTotal: the price of what the participant signed up for, with activities from their signup
     // wishes. Infosys's online payment and debtor list use it.
-    public int SignupTotal => Entry + Food + SignedUpActivities + Wear + Alea + Other;
+    public decimal SignupTotal => Entry + Food + SignedUpActivities + Wear + Alea + Other;
 
     // Deltagere::calcRealTotal: the same with activities from the seats they were given. Infosys's check-in settles
     // the participant's balance against it.
-    public int CheckInTotal => Entry + Food + AssignedActivities + Wear + Alea + Other;
+    public decimal CheckInTotal => Entry + Food + AssignedActivities + Wear + Alea + Other;
 }
 
 public record ParticipantDetailsDto(
@@ -1057,15 +1053,11 @@ public class ParticipantsController : ControllerBase
             previousId,
             nextId,
             canEdit,
-            // TODO when tickets, food, wear, activity signups and the signup's price are ported: calculate it here
-            // (see ParticipantPriceDto)
-            Price: null,
+            Price: await ParticipantPrices.LoadAsync(_db, p),
             programme,
             details);
     }
 
-    // The IDkort box (Infosys ParticipantController::visDeltager: fetchCroppedPhoto, getParticipantIdTemplate and
-    // getCategoryIdTemplate). The photo's address carries its upload time, so the page shows a new photo at once.
     private async Task<IReadOnlyList<ParticipantMealDto>> LoadMealsAsync(int participantId)
     {
         var orders = await _db.ParticipantFoods.AsNoTracking()
@@ -1084,6 +1076,8 @@ public class ParticipantsController : ControllerBase
             order.Quantity, order.HandedOut, order.NameEnglish)).ToArray();
     }
 
+    // The IDkort box (Infosys ParticipantController::visDeltager: fetchCroppedPhoto, getParticipantIdTemplate and
+    // getCategoryIdTemplate). The photo's address carries its upload time, so the page shows a new photo at once.
     private async Task<ParticipantIdCardDto> LoadIdCardAsync(Participant p)
     {
         var photoUpdatedAt = await _db.ParticipantPhotos

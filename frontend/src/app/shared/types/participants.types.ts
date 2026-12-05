@@ -118,17 +118,19 @@ export interface Participant {
   previousId: number | null;
   nextId: number | null;
   canEdit: boolean;
-  // The Pris breakdown box, shown to everyone who can open the page: null until prices are ported
-  price: ParticipantPrice | null;
+  // The Pris breakdown box, shown to everyone who can open the page
+  price: ParticipantPrice;
   // The activity and hero force boxes below the notes; also shown, read-only, to viewers who may view activities
   programme: ParticipantProgramme | null;
   details: ParticipantDetails | null;
 }
 
-// The amounts of the Pris breakdown box in whole DKK (see ParticipantPriceDto in the API)
+// The amounts of the Pris breakdown box in DKK, with øre when food prices have them (see ParticipantPriceDto in the
+// API)
 export interface ParticipantPrice {
-  // "Oprindelig pris fra tilmelding": the price the signup calculated; not part of the totals
-  originalPrice: number;
+  // "Oprindelig pris fra tilmelding": the price the signup calculated; not part of the totals. null until the signup
+  // is ported.
+  originalPrice: number | null;
   // "Indgang + overnatning"
   entry: number;
   food: number;
@@ -142,7 +144,7 @@ export interface ParticipantPrice {
   alea: number;
   // "Pris for tilmelding": calculated by the API from the lines above with signedUpActivities
   signupTotal: number;
-  // "Total pris ved chek-ind": the same with assignedActivities
+  // "Total pris ved check-ind": the same with assignedActivities
   checkInTotal: number;
 }
 
