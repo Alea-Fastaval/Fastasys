@@ -112,6 +112,7 @@ public record ParticipantHeroSignupDto(string? Category, DateOnly Date, string H
 //   to play. Every wish counts, so wishing two runs of a paid activity counts its price twice.
 // - AssignedActivities (calcActivities(false)): Activity.Price over the spots of the Aktiviteter box with Role
 //   Player, a Brætspilsdesigner's automatic spots included (Deltagere::getPladser, see ParticipantSpots).
+// - Neither counts wishes or spots on a cancelled schedule (the user, 2026-12-05; Infosys has no cancellation).
 // - Other, "Andet (fest, gebyrer, etc)" (calcOtherStuff): the tickets of kind Other: party, fees, "Rig onkel",
 //   mattress and the like.
 // - Alea, "Alea" (calcAlea): the Alea membership tickets.

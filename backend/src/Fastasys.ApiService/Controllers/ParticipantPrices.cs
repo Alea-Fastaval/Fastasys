@@ -29,16 +29,19 @@ internal static class ParticipantPrices
             .Select(o => new PriceRules.WearOrder(o.WearPrice.Price, o.Amount))
             .ToListAsync();
 
+        // Infosys has no cancelled schedules. Wishes and spots on a cancelled schedule cost nothing (the user,
+        // 2026-12-05).
+
         // calcActivities(true): the signup wishes (deltagere_tilmeldinger)
         var signups = await db.ScheduleSignups
             .AsNoTracking()
-            .Where(s => s.ParticipantId == p.Id)
+            .Where(s => s.ParticipantId == p.Id && s.Schedule.CancelledAt == null)
             .Select(s => new PriceRules.ActivityRow(s.Role == RunSeatRole.Player, s.Schedule.Activity.Price))
             .ToListAsync();
 
         // calcActivities(false): the spots of the Aktiviteter box (Deltagere::getPladser), with a designer's automatic
         // spots
-        var spots = await ParticipantSpots.LoadAsync(db, p);
+        var spots = (await ParticipantSpots.LoadAsync(db, p)).Where(s => !s.IsCancelled).ToList();
         var activityIds = spots.Select(s => s.ActivityId).Distinct().ToList();
         var activityPrices = await db.Activities
             .AsNoTracking()

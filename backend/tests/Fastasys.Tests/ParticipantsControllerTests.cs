@@ -992,6 +992,45 @@ public class ParticipantsControllerTests
     }
 
     [Fact]
+    public async Task Get_LeavesCancelledSchedulesOutOfThePrice()
+    {
+        // Infosys has no cancellation. The user decided (2026-12-05) that wishes and spots on a cancelled schedule
+        // cost nothing; the automatic spots of a Brætspilsdesigner included.
+        using var db = CreateDbContext();
+        await AddAsync(db, 1, p => p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId);
+        var room = new Room { Id = 1, Name = "Lokale A1", Location = "Skolen" };
+        var paid = Game(1, "Betalt spil");
+        paid.Price = 30;
+        var designerMeeting = Game(3, "Designermøde", AutoSignupCategory.Designer);
+        designerMeeting.Price = 20;
+        db.AddRange(room, paid, designerMeeting);
+        var cancelled = ScheduleOf(11, paid, Wednesday(14));
+        cancelled.CancelledAt = new DateTimeOffset(2027, 3, 1, 12, 0, 0, TimeSpan.Zero);
+        var cancelledMeeting = ScheduleOf(30, designerMeeting, Wednesday(18), room);
+        cancelledMeeting.CancelledAt = cancelled.CancelledAt;
+        db.AddRange(ScheduleOf(10, paid, Wednesday(9)), cancelled, ScheduleOf(31, designerMeeting, Wednesday(8), room), cancelledMeeting);
+        db.ScheduleSignups.AddRange(
+            new ScheduleSignup { ParticipantId = 1, ScheduleId = 10, Role = RunSeatRole.Player, Priority = 1 },
+            new ScheduleSignup { ParticipantId = 1, ScheduleId = 11, Role = RunSeatRole.Player, Priority = 2 });
+        db.Runs.AddRange(
+            new Run { Id = 100, ScheduleId = 10, Number = 1, RoomId = 1 },
+            new Run { Id = 110, ScheduleId = 11, Number = 1, RoomId = 1 });
+        db.RunSeats.AddRange(
+            new RunSeat { RunId = 100, SeatNumber = 1, ParticipantId = 1, Role = RunSeatRole.Player },
+            new RunSeat { RunId = 110, SeatNumber = 1, ParticipantId = 1, Role = RunSeatRole.Player });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        var participant = Ok(await CreateController(db).Get(1));
+
+        Assert.Equal(30m, participant.Price.SignedUpActivities);
+        // The seat on schedule 10 and the automatic spot on the meeting that is not cancelled
+        Assert.Equal(30m + 20m, participant.Price.AssignedActivities);
+        // The Aktiviteter box still lists every spot
+        Assert.Equal(4, participant.Programme!.Activities.Count);
+    }
+
+    [Fact]
     public async Task Get_ShowsThePriceToEveryoneWhoCanOpenThePage()
     {
         // Infosys shows the Pris box to its Read-only roles too
