@@ -2,13 +2,13 @@
   <header class="page-header">
     <h1>{{ 'tickets.allTitle' | translate }}</h1>
     <div class="header-actions">
-      <a mat-stroked-button routerLink="/resources/tickets/stats">
-        <mat-icon>bar_chart</mat-icon> {{ 'tickets.stats.title' | translate }}
-      </a>
+      <app-button route="/resources/tickets/stats" icon="bar-chart">
+        {{ 'tickets.stats.title' | translate }}
+      </app-button>
       @if (mayEdit) {
-      <a mat-raised-button color="primary" routerLink="/resources/tickets/new">
-        <mat-icon>add</mat-icon> {{ 'tickets.create' | translate }}
-      </a>
+      <app-button appearance="primary" route="/resources/tickets/new" icon="plus">
+        {{ 'tickets.create' | translate }}
+      </app-button>
       }
     </div>
   </header>

@@ -1,19 +1,11 @@
-@use '@angular/material' as mat;
-@import 'https://fonts.googleapis.com/icon?family=Material+Icons';
-
-@include mat.core();
-
-$theme: mat.define-theme();
-
-:root {
-  @include mat.all-component-themes($theme);
-}
-
 html,
 body {
   height: 100%;
   margin: 0;
-  font-family: Roboto, 'Helvetica Neue', sans-serif;
+  font-family: var(--fs-font);
+  font-size: 14px;
+  color: var(--fs-text);
+  background: var(--fs-canvas);
 }
 
 h1,
@@ -23,14 +15,131 @@ h4,
 h5,
 h6 {
   margin: 0;
+  font-weight: 700;
+}
+
+a {
+  color: var(--fs-link);
+  text-underline-offset: 0.15em;
+}
+
+:is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--fs-focus);
+  outline-offset: 2px;
 }
 .cancelled-label {
   display: inline-block;
   margin: 0.3rem;
   padding: 0.25rem 0.5rem;
-  border-radius: 4px;
-  background: #fef3c7;
-  color: #78350f;
+  border-radius: var(--fs-radius);
+  background: var(--fs-warning-bg);
+  color: var(--fs-warning);
+}
+
+.form-field {
+  display: grid;
+  align-content: start;
+  gap: var(--fs-space-1);
+  min-width: 0;
+  margin-bottom: var(--fs-space-2);
+}
+
+.form-field > label {
+  font-weight: 600;
+}
+
+.form-hint {
+  color: var(--fs-muted);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--fs-space-2);
+  margin-top: var(--fs-space-4);
+}
+
+app-button.column-sort .ant-btn {
+  height: auto;
+  padding: 2px var(--fs-space-1);
+  white-space: normal;
+  text-align: start;
+}
+
+app-toolbar .account-trigger > .ant-btn {
+  border: 1px solid var(--fs-control-border);
+  border-radius: 50%;
+  font-size: 0.875rem;
+  background: var(--fs-selected);
+}
+
+app-toolbar .lang-switcher-btn > .ant-btn {
+  gap: var(--fs-space-1);
+  padding-inline: var(--fs-space-2);
+}
+
+@media (max-width: 370px) {
+  app-toolbar .lang-switcher-btn > .ant-btn .anticon {
+    display: none;
+  }
+
+  app-toolbar .public-links .ant-btn {
+    padding-inline: var(--fs-space-1);
+  }
+}
+
+.toolbar-menu {
+  display: grid;
+  width: max-content;
+  min-width: 10rem;
+  max-width: min(24rem, 90vw);
+  max-height: min(70dvh, 32rem);
+  overflow: auto;
+  padding: var(--fs-space-1);
+  color: var(--fs-text);
+  background: var(--fs-surface);
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+  box-shadow: var(--fs-shadow);
+}
+
+.toolbar-menu [role^='menuitem'] {
+  display: flex;
+  align-items: center;
+  gap: var(--fs-space-2);
+  padding: var(--fs-space-2) var(--fs-space-3);
+  border: 0;
+  border-radius: var(--fs-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.toolbar-menu [role^='menuitem']:hover {
+  background: var(--fs-canvas);
+}
+
+.toolbar-menu [role^='menuitem'][aria-checked='true'] {
+  background: var(--fs-selected);
+  color: var(--fs-link);
+}
+
+.toolbar-menu [role^='menuitem']:focus-visible {
+  outline: 2px solid var(--fs-focus);
+  outline-offset: -2px;
+}
+
+.toolbar-menu [role^='menuitem']:disabled {
+  color: var(--fs-muted);
+  cursor: not-allowed;
+}
+
+.toolbar-menu .selected-icon {
+  margin-inline-start: auto;
 }
 
 // Printing (the ID cards): only the page itself, on white A4

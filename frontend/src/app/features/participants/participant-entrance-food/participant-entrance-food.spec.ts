@@ -106,7 +106,7 @@ describe('ParticipantEntranceFoodComponent', () => {
   it('links "Ret/slet" to the entrance, food and wear editor for users who may change tickets or meals', async () => {
     const element = await render([], [], true);
 
-    expect(element.querySelector('a.edit-entrance-food')?.getAttribute('href')).toBe(
+    expect(element.querySelector('app-button.edit-entrance-food a')?.getAttribute('href')).toBe(
       '/participants/7/entrance-food-wear',
     );
   });
@@ -114,7 +114,7 @@ describe('ParticipantEntranceFoodComponent', () => {
   it('has no "Ret/slet" link for other users', async () => {
     const element = await render([], []);
 
-    expect(element.querySelector('a.edit-entrance-food')).toBeNull();
+    expect(element.querySelector('app-button.edit-entrance-food a')).toBeNull();
   });
 
   it('shows every line, also the empty ones, like Infosys', async () => {

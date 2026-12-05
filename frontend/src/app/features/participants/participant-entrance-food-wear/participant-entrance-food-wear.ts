@@ -1,35 +1,25 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NzSelectModule } from 'ng-zorro-antd/select';
 import { Observable, forkJoin } from 'rxjs';
 import {
-  FoodTypeOption,
-  MealTimeOption,
-  ParticipantMealRow,
-  ParticipantMeals,
   ParticipantTickets,
   ParticipantWear,
   ParticipantWearOrderFieldsDto,
   TicketTypeOption,
-  UpdateParticipantMealsDto,
   UpdateParticipantTicketsDto,
   UpdateParticipantWearDto,
   WearAttribute,
   WearPriceOption,
   WearTypeOption,
 } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { ParticipantFlashService } from '../participant-flash.service';
 import { ticketOptionText, translatedShortDay } from '../../tickets/ticket-texts';
-import { mealDayText } from '../../food/food-texts';
 import {
   AttributeChoice,
   WearOrderRow,
@@ -48,16 +38,6 @@ import {
 export function addTicket(tickets: TicketTypeOption[], chosen: TicketTypeOption | undefined): TicketTypeOption[] {
   if (!chosen || tickets.some(t => t.id === chosen.id)) return tickets;
   return [...tickets, chosen];
-}
-
-// imwedit.js setupMad: "Tilføj" adds the chosen meal time unless it is already listed
-export function addMeal(
-  meals: ParticipantMealRow[],
-  food: FoodTypeOption | undefined,
-  mealTime: MealTimeOption | undefined,
-): ParticipantMealRow[] {
-  if (!food || !mealTime || meals.some(m => m.mealTimeId === mealTime.id)) return meals;
-  return [...meals, { mealTimeId: mealTime.id, foodName: food.nameDanish, time: mealTime.time, isReceived: false }];
 }
 
 // The participant's wear order as an editable row
@@ -103,24 +83,14 @@ export function newWearRow(
 }
 
 // Infosys's "Rediger indgang, mad og wear" (deltager/updatemadwear/:id:, the "Ret/slet" link of the Indgang/Mad and
-// Wear boxes). Indgang: pick a ticket type and "Tilføj" it. Mad: pick a food type, then the day of one of its meal
-// times, and "Tilføj" it. Wear: pick a wear type, one of its prices (any category, as in Infosys), an attribute of each
-// kind and Antal, and "Tilføj" it; the same wear, price and attributes add to the row already listed. "Slet" removes a
-// row, and "Opdater" saves the lists. Each part is shown to the users who may change it (entrance_participant_edit,
-// food_participant_edit, wear_participant_edit).
+// Wear boxes). Indgang: pick a ticket type and "Tilføj" it. Wear: pick a wear type, one of its prices (any category, as
+// in Infosys), an attribute of each kind and Antal, and "Tilføj" it; the same wear, price and attributes add to the row
+// already listed. "Slet" removes a row, and "Opdater" saves the lists. Each part is shown to the users who may change it
+// (entrance_participant_edit, wear_participant_edit). Infosys's Mad part is left out: the meals are main's food orders,
+// which are changed on the food pages.
 @Component({
   selector: 'app-participant-entrance-food-wear',
-  imports: [
-    FormsModule,
-    RouterLink,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-    MatSelectModule,
-    Card,
-    TranslatePipe,
-  ],
+  imports: [Button, Input, NzSelectModule, FormsModule, Card, TranslatePipe],
   templateUrl: './participant-entrance-food-wear.html',
   styleUrl: './participant-entrance-food-wear.scss',
 })
@@ -135,12 +105,9 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
 
   public readonly participantId = Number(this.route.snapshot.paramMap.get('id'));
   public readonly mayEditTickets = this.auth.hasPrivilege('entrance_participant_edit');
-  public readonly mayEditMeals = this.auth.hasPrivilege('food_participant_edit');
   public readonly mayEditWear = this.auth.hasPrivilege('wear_participant_edit');
   public readonly ticketsPage = signal<ParticipantTickets | null>(null);
   public readonly tickets = signal<TicketTypeOption[]>([]);
-  public readonly mealsPage = signal<ParticipantMeals | null>(null);
-  public readonly meals = signal<ParticipantMealRow[]>([]);
   public readonly wearPage = signal<ParticipantWear | null>(null);
   public readonly wearRows = signal<WearOrderRow[]>([]);
   public readonly notFound = signal(false);
@@ -148,10 +115,8 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
   public readonly kindKey = kindKey;
   public readonly priceOptionText = priceOptionText;
 
-  // The ticket select starts on the first type, like Infosys's; the food and wear selects start on "Vælg"
+  // The ticket select starts on the first type, like Infosys's; the wear select starts on "Vælg"
   public chosenTicketId: number | null = null;
-  public chosenFoodId: number | null = null;
-  public chosenMealTimeId: number | null = null;
   public chosenWearTypeId: number | null = null;
   public chosenPriceId: number | null = null;
   // The choice of each attribute select (see wearChoices)
@@ -170,15 +135,6 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
         error: () => this.notFound.set(true),
       });
     }
-    if (this.mayEditMeals) {
-      this.http.get<ParticipantMeals>(`/api/participants/${this.participantId}/meals`).subscribe({
-        next: page => {
-          this.mealsPage.set(page);
-          this.meals.set(page.meals);
-        },
-        error: () => this.notFound.set(true),
-      });
-    }
     if (this.mayEditWear) {
       this.http.get<ParticipantWear>(`/api/participants/${this.participantId}/wear`).subscribe({
         next: page => {
@@ -193,9 +149,8 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
   // The page is shown when every part the user may change has loaded
   public isLoaded(): boolean {
     return (
-      (this.mayEditTickets || this.mayEditMeals || this.mayEditWear) &&
+      (this.mayEditTickets || this.mayEditWear) &&
       (!this.mayEditTickets || this.ticketsPage() !== null) &&
-      (!this.mayEditMeals || this.mealsPage() !== null) &&
       (!this.mayEditWear || this.wearPage() !== null)
     );
   }
@@ -211,30 +166,6 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
 
   public removeTicket(ticket: TicketTypeOption): void {
     this.tickets.update(tickets => tickets.filter(t => t !== ticket));
-  }
-
-  public chosenFood(): FoodTypeOption | undefined {
-    return this.mealsPage()?.foodTypes.find(f => f.id === this.chosenFoodId);
-  }
-
-  // Choosing another food type empties the day select, like Infosys's
-  public foodChanged(): void {
-    this.chosenMealTimeId = null;
-  }
-
-  // "Ons" (Infosys mad/ajaxgetmadtider)
-  public dayText(time: string): string {
-    return mealDayText(time, this.shortDay);
-  }
-
-  public addMeal(): void {
-    const food = this.chosenFood();
-    const mealTime = food?.mealTimes.find(m => m.id === this.chosenMealTimeId);
-    this.meals.update(meals => addMeal(meals, food, mealTime));
-  }
-
-  public removeMeal(meal: ParticipantMealRow): void {
-    this.meals.update(meals => meals.filter(m => m !== meal));
   }
 
   public chosenWearType(): WearTypeOption | undefined {
@@ -293,10 +224,6 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
     if (this.ticketsPage()) {
       const dto: UpdateParticipantTicketsDto = { ticketTypeIds: this.tickets().map(t => t.id) };
       requests.push(this.http.put(`/api/participants/${this.participantId}/tickets`, dto));
-    }
-    if (this.mealsPage()) {
-      const dto: UpdateParticipantMealsDto = { mealTimeIds: this.meals().map(m => m.mealTimeId) };
-      requests.push(this.http.put(`/api/participants/${this.participantId}/meals`, dto));
     }
     if (this.wearPage()) {
       const dto: UpdateParticipantWearDto = { orders: this.wearRows().map(toWearDto) };

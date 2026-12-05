@@ -1,9 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { UpdateWearOrderReceivedDto, WearOrderLine, WearOrderListParticipant } from '@shared/types';
+import { Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
 
@@ -16,7 +15,7 @@ import { AuthService } from '@shared/services';
 // 2026-11-26).
 @Component({
   selector: 'app-wear-orders',
-  imports: [RouterLink, MatButtonModule, MatIconModule, TranslatePipe],
+  imports: [Button, RouterLink, TranslatePipe],
   templateUrl: './wear-orders.html',
   styleUrl: './wear-orders.scss',
 })

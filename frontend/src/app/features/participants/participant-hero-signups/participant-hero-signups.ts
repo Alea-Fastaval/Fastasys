@@ -1,9 +1,6 @@
 import { Component, Input, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { ParticipantHeroSignup } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { Weekday, toConventionTime } from '@shared/utils';
@@ -29,7 +26,7 @@ export function heroSignupPeriodText(
 // who may change a participant's hero force (Infosys hides it from its Read-only roles).
 @Component({
   selector: 'app-participant-hero-signups',
-  imports: [RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, Card, TranslatePipe],
   templateUrl: './participant-hero-signups.html',
   styleUrl: './participant-hero-signups.scss',
 })

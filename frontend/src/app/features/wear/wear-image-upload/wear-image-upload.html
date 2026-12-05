@@ -1,6 +1,6 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/wear"><mat-icon>arrow_back</mat-icon> {{ 'wear.title' | translate }}</a>
+    <app-button appearance="quiet" route="/wear" icon="arrow-left"> {{ 'wear.title' | translate }} </app-button>
   </header>
 
   @if (uploaded(); as image) {
@@ -15,9 +15,9 @@
     <label class="choose" for="wear-image-file">{{ 'wear.fields.chooseImage' | translate }}</label>
     <input id="wear-image-file" type="file" accept="image/*" (change)="choose($event)" />
     <div class="form-actions">
-      <button mat-raised-button color="primary" type="button" [disabled]="!file() || busy()" (click)="upload()">
+      <app-button appearance="primary" [disabled]="!file() || busy()" (click)="upload()">
         {{ 'wear.buttons.upload' | translate }}
-      </button>
+      </app-button>
     </div>
   </app-card>
 </div>

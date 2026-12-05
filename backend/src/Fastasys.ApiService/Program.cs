@@ -92,12 +92,6 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("TicketTypeView", "entrance_view", "entrance_edit")
     .AddPolicy("TicketTypeManagement", "entrance_edit")
     .AddPolicy("ParticipantTicketManagement", "entrance_participant_edit")
-    // Infosys: the Mad pages (FoodController) are for roles with FoodController/*, and only Infonaut and admin may
-    // create, change and delete food types or change a participant's meals. Fastasys uses its food privileges.
-    .AddPolicy("FoodView", "food_view", "food_edit")
-    .AddPolicy("FoodManagement", "food_edit")
-    .AddPolicy("FoodStatsView", "food_stats_view", "food_view", "food_edit")
-    .AddPolicy("ParticipantFoodManagement", "food_participant_edit")
     // Infosys: the Read-only role may see the wear types, Bestillings-oversigt and the order lists; the roles with
     // WearController/* do the rest, and only admin may create, change and delete wear types. Only Infonaut and admin
     // may change a participant's wear. Fastasys uses its wear privileges; the order lists show participants, so they
@@ -111,7 +105,14 @@ builder.Services.AddAuthorizationBuilder()
     // Read-only roles don't see the link). Fastasys uses its privilege for a participant's hero force.
     .AddPolicy("ParticipantHeroForceManagement", "hero_force_participant_edit")
     .AddPolicy("HeroForceManagement", "hero_force_management")
-    .AddPolicy("ShopManagement", "shop_management");
+    .AddPolicy("ShopManagement", "shop_management")
+    .AddPolicy("FoodManagement", "food_edit")
+    .AddPolicy("FoodOrdering", "food_participant_edit")
+    .AddPolicy("FoodDistribution", "food_distribute_edit")
+    .AddPolicy("FoodMarketplace", "food_marketplace_edit")
+    .AddPolicy("FoodMarketplaceView", "food_marketplace_view", "food_marketplace_edit")
+    .AddPolicy("FoodServingView", "food_view", "food_edit", "food_participant_edit", "food_distribute_edit", "food_marketplace_view", "food_marketplace_edit")
+    .AddPolicy("FoodParticipantLookup", "food_participant_edit", "food_distribute_edit", "food_marketplace_edit");
 
 // Add Controllers, EndpointsApiExplorer & SwaggerGen documentation metadata
 builder.Services.AddControllers()

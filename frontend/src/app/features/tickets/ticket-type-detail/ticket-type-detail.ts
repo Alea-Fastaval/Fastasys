@@ -1,10 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { ActivatedRoute } from '@angular/router';
 import { TicketType } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { priceText } from '../../participants/participant-price/participant-price';
@@ -16,7 +14,7 @@ import { dayWithDate, hasOwnDay, translatedLongDay } from '../ticket-texts';
 // that now say what the type is (agreed 2026-11-24) are listed too.
 @Component({
   selector: 'app-ticket-type-detail',
-  imports: [RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, Card, TranslatePipe],
   templateUrl: './ticket-type-detail.html',
   styleUrl: './ticket-type-detail.scss',
 })

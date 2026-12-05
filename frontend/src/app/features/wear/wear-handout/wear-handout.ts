@@ -1,11 +1,8 @@
 import { AfterViewInit, Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { WearHandoutInputDto, WearHandoutResult } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { handoutItemText } from '../wear-texts';
@@ -35,7 +32,7 @@ const ERROR_KEYS: Record<string, string> = {
 // sounds aren't ported).
 @Component({
   selector: 'app-wear-handout',
-  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, FormsModule, Card, TranslatePipe],
   templateUrl: './wear-handout.html',
   styleUrl: './wear-handout.scss',
 })

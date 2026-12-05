@@ -1,7 +1,7 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button [routerLink]="['/participants', participantId]"
-      ><mat-icon>arrow_back</mat-icon> {{ 'participants.seats.backToParticipant' | translate }}</a
+    <app-button appearance="quiet" [route]="['/participants', participantId]" icon="arrow-left">
+      {{ 'participants.seats.backToParticipant' | translate }}</app-button
     >
   </header>
 
@@ -11,56 +11,72 @@
   <app-card [title]="'participants.seats.title' | translate">
     <form (ngSubmit)="submit()">
       <div class="choose">
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.activities.activity' | translate }}</mat-label>
-          <mat-select name="activityId" [(ngModel)]="activityId" (ngModelChange)="activityChanged()">
+        <div class="form-field">
+          <label for="participant-seats-activityId">{{ 'participants.activities.activity' | translate }}</label>
+          <nz-select
+            nzId="participant-seats-activityId"
+            name="activityId"
+            [(ngModel)]="activityId"
+            (ngModelChange)="activityChanged()"
+          >
             @for (activity of p.activities; track activity.id) {
-            <mat-option [value]="activity.id">{{ activity.title }} / {{ activity.titleEnglish }}</mat-option>
+            <nz-option [nzValue]="activity.id" [nzLabel]="(activity.title) + ' / ' + (activity.titleEnglish)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
 
         @if (activity(); as a) {
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.activities.time' | translate }}</mat-label>
-          <mat-select name="scheduleId" [(ngModel)]="scheduleId" (ngModelChange)="scheduleChanged()">
+        <div class="form-field">
+          <label for="participant-seats-scheduleId">{{ 'participants.activities.time' | translate }}</label>
+          <nz-select
+            nzId="participant-seats-scheduleId"
+            name="scheduleId"
+            [(ngModel)]="scheduleId"
+            (ngModelChange)="scheduleChanged()"
+          >
             @for (schedule of a.schedules; track schedule.id) {
-            <mat-option [value]="schedule.id" [disabled]="schedule.isBusy"
-              >{{ schedule.start | timeSpan: schedule.end }}</mat-option
-            >
+            <nz-option
+              [nzValue]="schedule.id"
+              [nzDisabled]="schedule.isBusy"
+              [nzLabel]="(schedule.start | timeSpan: schedule.end)"
+            />
             } @empty {
-            <mat-option [value]="null" disabled>{{ 'participants.seats.noSchedules' | translate }}</mat-option>
+            <nz-option [nzValue]="null" nzDisabled [nzLabel]="('participants.seats.noSchedules' | translate)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
         } @if (schedule(); as s) {
-        <mat-form-field appearance="outline" class="narrow">
-          <mat-label>{{ 'participants.activities.run' | translate }}</mat-label>
-          <mat-select name="runId" [(ngModel)]="runId" (ngModelChange)="runChanged()">
+        <div class="form-field narrow">
+          <label for="participant-seats-runId">{{ 'participants.activities.run' | translate }}</label>
+          <nz-select nzId="participant-seats-runId" name="runId" [(ngModel)]="runId" (ngModelChange)="runChanged()">
             @for (run of s.runs; track run.id) {
-            <mat-option [value]="run.id" [disabled]="runOptionDisabled(run)">{{ run.number }}</mat-option>
+            <nz-option [nzValue]="run.id" [nzDisabled]="runOptionDisabled(run)" [nzLabel]="(run.number)" />
             } @empty {
-            <mat-option [value]="null" disabled>{{ 'participants.seats.noRuns' | translate }}</mat-option>
+            <nz-option [nzValue]="null" nzDisabled [nzLabel]="('participants.seats.noRuns' | translate)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
         } @if (run(); as r) {
-        <mat-form-field appearance="outline" class="narrow">
-          <mat-label>{{ 'participants.activities.role' | translate }}</mat-label>
-          <mat-select name="role" [(ngModel)]="role">
-            <mat-option value="Player" [disabled]="roleOptionDisabled(r, 'Player')"
-              >{{ 'runs.roleOptions.Player' | translate }}</mat-option
-            >
-            <mat-option value="GameMaster" [disabled]="roleOptionDisabled(r, 'GameMaster')"
-              >{{ 'runs.roleOptions.GameMaster' | translate }}</mat-option
-            >
-          </mat-select>
-        </mat-form-field>
+        <div class="form-field narrow">
+          <label for="participant-seats-role">{{ 'participants.activities.role' | translate }}</label>
+          <nz-select nzId="participant-seats-role" name="role" [(ngModel)]="role">
+            <nz-option
+              nzValue="Player"
+              [nzDisabled]="roleOptionDisabled(r, 'Player')"
+              [nzLabel]="('runs.roleOptions.Player' | translate)"
+            />
+            <nz-option
+              nzValue="GameMaster"
+              [nzDisabled]="roleOptionDisabled(r, 'GameMaster')"
+              [nzLabel]="('runs.roleOptions.GameMaster' | translate)"
+            />
+          </nz-select>
+        </div>
         }
 
-        <button mat-stroked-button type="button" class="add" [disabled]="!canAdd()" (click)="add()">
-          <mat-icon>add</mat-icon> {{ 'participants.seats.add' | translate }}
-        </button>
+        <app-button class="add" [disabled]="!canAdd()" (click)="add()" icon="plus">
+          {{ 'participants.seats.add' | translate }}
+        </app-button>
       </div>
 
       <table class="seat-list">
@@ -72,9 +88,9 @@
               }}, {{ 'participants.seats.run' | translate }} {{ seat.runNumber }}, {{ seat.start | timeSpan: seat.end }}
             </td>
             <td class="actions">
-              <button mat-button type="button" color="warn" (click)="remove(seat)">
+              <app-button appearance="danger" (click)="remove(seat)">
                 {{ 'participants.seats.delete' | translate }}
-              </button>
+              </app-button>
             </td>
           </tr>
           }
@@ -82,9 +98,9 @@
       </table>
 
       <div class="form-actions">
-        <button mat-raised-button color="primary" type="submit" [disabled]="busy()">
+        <app-button appearance="primary" type="submit" [disabled]="busy()">
           {{ 'participants.seats.update' | translate }}
-        </button>
+        </app-button>
       </div>
     </form>
 
@@ -105,9 +121,9 @@
           </td>
           <td class="actions">
             @if (wish.runId !== null) {
-            <button mat-stroked-button type="button" [disabled]="!canAddWish(wish)" (click)="addWish(wish)">
+            <app-button [disabled]="!canAddWish(wish)" (click)="addWish(wish)">
               {{ 'participants.seats.addWish' | translate }}
-            </button>
+            </app-button>
             }
           </td>
         </tr>

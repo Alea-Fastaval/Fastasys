@@ -1,10 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { WearBreakdown, WearBreakdownRow } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
 import { breakdownRowText, miniListQuery } from '../wear-texts';
@@ -32,7 +30,7 @@ export function breakdownCells(row: WearBreakdownRow, breakdown: WearBreakdown):
 // 2026-11-26).
 @Component({
   selector: 'app-wear-breakdown',
-  imports: [RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, RouterLink, Card, TranslatePipe],
   templateUrl: './wear-breakdown.html',
   styleUrl: './wear-breakdown.scss',
 })

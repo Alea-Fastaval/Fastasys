@@ -53,7 +53,7 @@ describe('WearHandoutComponent (Infosys wear/handout)', () => {
       'Kasket: 1 wear.handout.pieces (Deltager)',
     ]);
 
-    element.querySelector<HTMLButtonElement>('.undo')?.click();
+    element.querySelector<HTMLButtonElement>('app-button.undo button')?.click();
     const undo = http.expectOne('/api/wear-handout/undo');
     expect(undo.request.body).toEqual({ input: '4' });
     undo.flush(result);
@@ -64,7 +64,7 @@ describe('WearHandoutComponent (Infosys wear/handout)', () => {
     expect(element.querySelector('.registration-result li')?.textContent?.trim()).toBe(
       'T-shirt-Sort: 2 wear.handout.pieces wear.handout.inSize M',
     );
-    expect(element.querySelector('.undo')).toBeNull();
+    expect(element.querySelector('app-button.undo button')).toBeNull();
   });
 
   it('says "Intet id indtastet" without asking the API', async () => {
@@ -89,7 +89,7 @@ describe('WearHandoutComponent (Infosys wear/handout)', () => {
     fixture.detectChanges();
 
     expect(component.result()?.text).toBe('wear.handout.error wear.handout.errors.notCheckedIn');
-    expect(element.querySelector('.undo')).toBeNull();
+    expect(element.querySelector('app-button.undo button')).toBeNull();
   });
 
   it('refuses an annulled participant', async () => {

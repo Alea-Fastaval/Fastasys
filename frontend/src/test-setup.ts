@@ -1,5 +1,8 @@
 /// <reference types="vitest/jsdom" />
 
+import '@angular/compiler';
+import { fastasysIcons } from './app/shared/components/icons';
+import { NgModule } from '@angular/core';
 import { getTestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { beforeEach } from 'vitest';
@@ -12,4 +15,8 @@ Object.defineProperty(globalThis, 'localStorage', {
 });
 beforeEach(() => localStorage.clear());
 
-getTestBed().initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+@NgModule({ providers: [fastasysIcons] })
+// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- keep the providers across TestBed resets
+class FastasysIconTestingModule {}
+
+getTestBed().initTestEnvironment([BrowserTestingModule, FastasysIconTestingModule], platformBrowserTesting());

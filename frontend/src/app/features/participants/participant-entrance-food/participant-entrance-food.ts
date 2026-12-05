@@ -1,9 +1,6 @@
 import { Component, Input, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { ParticipantMeal, ParticipantTicket, TicketLine } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { Weekday, toConventionTime, weekdayOfDate } from '@shared/utils';
@@ -39,11 +36,13 @@ export function mealText(meal: ParticipantMeal, shortDay: (weekday: Weekday) => 
 // tickets on the lines Indgang, Overnatning and Andet, and a list of their meals with whether each has been handed
 // out. Each line is shown even when it is empty, like Infosys does.
 //
+// The meals are the participant's food orders with their current handout counts.
 // Infosys's "Ret/slet" link goes to its Indgang/Mad/Wear edit page (deltager/updatemadwear), here
-// /participants/:id/entrance-food-wear, shown to users who may change a participant's tickets or meals.
+// /participants/:id/entrance-food-wear, shown to users who may change a participant's tickets. The meals are changed
+// on the food pages.
 @Component({
   selector: 'app-participant-entrance-food',
-  imports: [RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, Card, TranslatePipe],
   templateUrl: './participant-entrance-food.html',
   styleUrl: './participant-entrance-food.scss',
 })
@@ -64,7 +63,9 @@ export class ParticipantEntranceFoodComponent {
   }
 
   public mealText(meal: ParticipantMeal): string {
-    return mealText(meal, weekday => this.shortDay(weekday));
+    const category =
+      this.translationService.currentLang() === 'en' ? meal.categoryEnglish || meal.category : meal.category;
+    return mealText({ ...meal, category }, weekday => this.shortDay(weekday));
   }
 
   public receivedKey(meal: ParticipantMeal): string {

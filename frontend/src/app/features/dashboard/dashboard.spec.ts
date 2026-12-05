@@ -1,0 +1,93 @@
+import '@angular/compiler';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { routes } from '../../app.routes';
+import { LoginComponent } from '../login/login';
+import { DashboardComponent, DashboardData } from './dashboard';
+
+const emptyStats: DashboardData = {
+  registrations: {
+    total: 0,
+    last24Hours: 0,
+    last7Days: 0,
+    byDay: [],
+    byCategory: [],
+    ageReferenceDate: '2027-03-24',
+    ageBands: [0, 0, 0, 0, 0, 0],
+    unknownAge: 0,
+    averageAge: null,
+  },
+  checkIns: { total: 0, last24Hours: 0, last72Hours: 0, noShows: 0 },
+  wear: [{ id: 1, name: 'Hoodie', nameEnglish: null, size: 'L', ordered: 0 }],
+  food: [],
+};
+
+describe('Dashboard', () => {
+  let http: HttpTestingController;
+  const token = () => `header.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))}.signature`;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it.each([
+    { destination: '/', dataUrl: '/api/dashboard', data: emptyStats, loginUrl: '/login' },
+    {
+      destination: '/resources/rooms?view=list',
+      dataUrl: '/api/rooms',
+      data: [],
+      loginUrl: '/login?returnUrl=%2Fresources%2Frooms%3Fview%3Dlist',
+    },
+  ])('lands on $destination after signing in', async ({ destination, dataUrl, data, loginUrl }) => {
+    const harness = await RouterTestingHarness.create();
+    const login = await harness.navigateByUrl(destination, LoginComponent);
+    http.expectOne('/assets/i18n/en.json').flush({});
+    const router = TestBed.inject(Router);
+    expect(router.url).toBe(loginUrl);
+
+    login.username = 'staff';
+    login.password = 'test-password';
+    login.onSubmit();
+    http.expectOne('/api/auth/login').flush({ token: token(), user: { username: 'staff' } });
+    (await vi.waitFor(() => http.expectOne('/api/auth/me'))).flush({});
+
+    await vi.waitFor(() => expect(router.url).toBe(destination));
+    harness.detectChanges();
+    http.expectOne(dataUrl).flush(data);
+  });
+
+  it('distinguishes loading, failure, zero and unavailable figures', async () => {
+    localStorage.setItem('fastasys_auth_token', token());
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/', DashboardComponent);
+    (await vi.waitFor(() => http.expectOne('/api/auth/me'))).flush({});
+    const dashboard = await navigation;
+    http.expectOne('/assets/i18n/en.json').flush({});
+    harness.detectChanges();
+    const page = harness.routeNativeElement;
+    expect(page?.querySelector('[role="status"]')?.textContent).toContain('dashboard.loading');
+
+    http.expectOne('/api/dashboard').flush(null, { status: 500, statusText: 'Server error' });
+    harness.detectChanges();
+    expect(page?.querySelector('[role="alert"]')?.textContent).toContain('dashboard.loadFailed');
+
+    dashboard.load();
+    http.expectOne('/api/dashboard').flush(emptyStats);
+    harness.detectChanges();
+    expect(page?.querySelectorAll('h2')).toHaveLength(4);
+    expect(page?.querySelector('.totals dd')?.textContent?.trim()).toBe('0');
+    expect(page?.querySelector('.orders td')?.textContent?.trim()).toBe('0');
+    expect(page?.querySelector('.orders [aria-label="dashboard.unavailable"]')?.textContent?.trim()).toBe('—');
+    expect(page?.textContent).toContain('dashboard.ticketsUnavailable');
+    expect(page?.textContent).toContain('dashboard.referralsUnavailable');
+  });
+});

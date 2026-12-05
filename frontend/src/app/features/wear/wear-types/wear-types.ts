@@ -1,10 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MoveWearTypeDto, WearTypeSummary } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
 import { WearFlashService } from '../wear-flash.service';
@@ -13,7 +11,7 @@ import { WearFlashService } from '../wear-flash.service';
 // its up and down arrows (or by clicking a row and using the arrow keys), and the change was saved at once.
 @Component({
   selector: 'app-wear-types',
-  imports: [RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, RouterLink, Card, TranslatePipe],
   templateUrl: './wear-types.html',
   styleUrl: './wear-types.scss',
 })

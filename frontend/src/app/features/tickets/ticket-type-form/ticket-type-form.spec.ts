@@ -104,7 +104,7 @@ describe('TicketTypeFormComponent', () => {
     // Without translations the key is shown for the day name
     expect(component.dayText('2027-03-24')).toBe('common.weekdays.Wednesday 24/03');
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('mat-select[name="day"]')).not.toBeNull();
+    expect(element.querySelector('nz-select[name="day"]')).not.toBeNull();
     expect(element.querySelector('input[name="day"]')).toBeNull();
     expect(element.querySelector('.no-days')).toBeNull();
     // Digital was dropped (2026-11-25)
@@ -117,11 +117,11 @@ describe('TicketTypeFormComponent', () => {
 
     component.form.update(form => form && { ...form, isAllConvention: true });
     fixture.detectChanges();
-    expect(element.querySelector('mat-select[name="day"]')).toBeNull();
+    expect(element.querySelector('nz-select[name="day"]')).toBeNull();
 
     component.form.update(form => form && { ...form, isAllConvention: false });
     fixture.detectChanges();
-    expect(element.querySelector('mat-select[name="day"]')).not.toBeNull();
+    expect(element.querySelector('nz-select[name="day"]')).not.toBeNull();
   });
 
   it('hides Dag for an Alea membership, and sends no day for it (2026-11-25)', async () => {
@@ -130,7 +130,7 @@ describe('TicketTypeFormComponent', () => {
     component.form.set({ ...complete, kind: 'AleaMembership' });
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('mat-select[name="day"]')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('nz-select[name="day"]')).toBeNull();
     expect(canSubmitTicketType({ ...complete, kind: 'AleaMembership', day: '' })).toBe(true);
     expect(toDto({ ...complete, kind: 'AleaMembership' }).day).toBeNull();
   });

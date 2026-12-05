@@ -11,12 +11,12 @@
 .flash {
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #ecfdf5;
-  color: #065f46;
+  background: var(--fs-success-bg);
+  color: var(--fs-success);
 
   &.error {
-    background: #fef2f2;
-    color: #991b1b;
+    background: var(--fs-danger-bg);
+    color: var(--fs-danger);
   }
 }
 
@@ -33,7 +33,7 @@
     display: flex;
     gap: 0.5rem;
     padding: 0.3rem 0;
-    border-bottom: 1px solid #f3f4f6;
+    border-bottom: 1px solid var(--fs-canvas);
   }
 
   dt {
@@ -48,7 +48,7 @@
 
 hr {
   border: none;
-  border-top: 1px solid #d1d5db;
+  border-top: 1px solid var(--fs-divider);
   margin: 1rem 0;
 }
 
@@ -60,7 +60,7 @@ hr {
   padding: 0.5rem 0;
 
   & + .variant {
-    border-top: 1px dashed #e5e7eb;
+    border-top: 1px dashed var(--fs-divider);
   }
 
   h3 {
@@ -80,6 +80,6 @@ hr {
   td {
     padding: 0.3rem 0.75rem 0.3rem 0;
     text-align: left;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--fs-divider);
   }
 }

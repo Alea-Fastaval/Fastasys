@@ -1,10 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { TicketStatsGroup, TicketStatsType } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { statsKindKey, statsTypeText, translatedShortDay } from '../ticket-texts';
@@ -15,7 +12,7 @@ import { statsKindKey, statsTypeText, translatedShortDay } from '../ticket-texts
 // the name with the kind under it (agreed 2026-11-25; Infosys showed only the kind), and every type is listed.
 @Component({
   selector: 'app-ticket-stats',
-  imports: [RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, Card, TranslatePipe],
   templateUrl: './ticket-stats.html',
   styleUrl: './ticket-stats.scss',
 })

@@ -1,29 +1,24 @@
+import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 
-import { MatTableModule } from '@angular/material/table';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatCheckboxModule } from '@angular/material/checkbox';
+import { NzTableModule } from 'ng-zorro-antd/table';
 import { User, Role, CreateUserDto, UpdateUserDto } from '@shared/types';
-import { Badge, Card } from '@shared/components';
+import { Badge, Card, Button, Input, Checkbox } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 
 @Component({
   selector: 'app-users',
   imports: [
+    Button,
+    Input,
+    Checkbox,
+    NzCheckboxModule,
     CommonModule,
     FormsModule,
-    MatTableModule,
-    MatButtonModule,
-    MatIconModule,
-    MatInputModule,
-    MatFormFieldModule,
-    MatCheckboxModule,
+    NzTableModule,
     Badge,
     Card,
     TranslatePipe,
@@ -40,7 +35,6 @@ export class UsersComponent implements OnInit {
   public readonly editingUserId = signal<number | null>(null);
 
   public searchQuery = '';
-  public userColumns = ['id', 'username', 'fullName', 'email', 'roles', 'status', 'actions'];
 
   public formUser: CreateUserDto = {
     username: '',

@@ -1,61 +1,58 @@
 <div class="page-container">
-  <mat-card class="signup-card">
-    <mat-card-header>
-      <mat-card-title>Fastaval Convention Signup</mat-card-title>
-      <mat-card-subtitle>Complete your registration for Fastaval</mat-card-subtitle>
-    </mat-card-header>
-    <mat-card-content>
-      @if (submitted()) {
-      <div class="success-box">
-        <mat-icon color="primary" class="big-icon">check_circle</mat-icon>
-        <h2>Signup Request Received!</h2>
-        <p>Please check your email <strong>{{ formData.email }}</strong> to confirm your registration.</p>
+  <header class="signup-welcome">
+    <h1>Fastaval Convention Signup</h1>
+    <p>Complete your registration for Fastaval</p>
+  </header>
+  <app-card>
+    @if (submitted()) {
+    <div class="success-box">
+      <span nz-icon nzType="check-circle" aria-hidden="true" class="big-icon"></span>
+      <h2>Signup Request Received!</h2>
+      <p>Please check your email <strong>{{ formData.email }}</strong> to confirm your registration.</p>
+    </div>
+    } @else {
+    <nz-steps [nzCurrent]="step()" nzSize="small">
+      <nz-step nzTitle="Personal Information" />
+      <nz-step nzTitle="Contact &amp; Preferences" />
+    </nz-steps>
+    @if (step() === 0) {
+    <form class="step-form" (ngSubmit)="step.set(1)">
+      <div class="form-field">
+        <label for="signup-firstName">First Name</label>
+        <input id="signup-firstName" appInput [(ngModel)]="formData.firstName" name="firstName" required />
       </div>
-      } @else {
-      <mat-stepper #stepper linear>
-        <mat-step label="Personal Information">
-          <form class="step-form">
-            <mat-form-field appearance="outline">
-              <mat-label>First Name</mat-label>
-              <input matInput [(ngModel)]="formData.firstName" name="firstName" required />
-            </mat-form-field>
 
-            <mat-form-field appearance="outline">
-              <mat-label>Last Name</mat-label>
-              <input matInput [(ngModel)]="formData.lastName" name="lastName" required />
-            </mat-form-field>
+      <div class="form-field">
+        <label for="signup-lastName">Last Name</label>
+        <input id="signup-lastName" appInput [(ngModel)]="formData.lastName" name="lastName" required />
+      </div>
 
-            <mat-form-field appearance="outline">
-              <mat-label>Email Address</mat-label>
-              <input matInput type="email" [(ngModel)]="formData.email" name="email" required />
-            </mat-form-field>
+      <div class="form-field">
+        <label for="signup-email">Email Address</label>
+        <input id="signup-email" appInput type="email" [(ngModel)]="formData.email" name="email" required />
+      </div>
 
-            <div>
-              <button mat-raised-button color="primary" matStepperNext type="button">Next</button>
-            </div>
-          </form>
-        </mat-step>
+      <div>
+        <app-button size="large" appearance="primary" type="submit">Next</app-button>
+      </div>
+    </form>
+    } @else {
+    <form class="step-form" (ngSubmit)="submitSignup()">
+      <div class="form-field">
+        <label for="signup-phone">Phone Number</label>
+        <input id="signup-phone" appInput [(ngModel)]="formData.phone" name="phone" />
+      </div>
 
-        <mat-step label="Contact & Preferences">
-          <form class="step-form">
-            <mat-form-field appearance="outline">
-              <mat-label>Phone Number</mat-label>
-              <input matInput [(ngModel)]="formData.phone" name="phone" />
-            </mat-form-field>
+      <div class="form-field">
+        <label for="signup-city">City / Country</label>
+        <input id="signup-city" appInput [(ngModel)]="formData.city" name="city" />
+      </div>
 
-            <mat-form-field appearance="outline">
-              <mat-label>City / Country</mat-label>
-              <input matInput [(ngModel)]="formData.city" name="city" />
-            </mat-form-field>
-
-            <div class="stepper-actions">
-              <button mat-button matStepperPrevious type="button">Back</button>
-              <button mat-raised-button color="primary" (click)="submitSignup()" type="button">Submit Signup</button>
-            </div>
-          </form>
-        </mat-step>
-      </mat-stepper>
-      }
-    </mat-card-content>
-  </mat-card>
+      <div class="stepper-actions">
+        <app-button size="large" (click)="step.set(0)">Back</app-button>
+        <app-button size="large" appearance="primary" type="submit">Submit Signup</app-button>
+      </div>
+    </form>
+    } }
+  </app-card>
 </div>

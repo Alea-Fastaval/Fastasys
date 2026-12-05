@@ -150,7 +150,7 @@ public class Participant
     public virtual ICollection<ScheduleSignup> Signups { get; set; } = new List<ScheduleSignup>();
     public virtual ICollection<ParticipantTicket> Tickets { get; set; } = new List<ParticipantTicket>();
     public virtual ICollection<Payment> Payments { get; set; } = new List<Payment>();
-    public virtual ICollection<ParticipantMeal> Meals { get; set; } = new List<ParticipantMeal>();
+    public virtual ICollection<ParticipantFood> Foods { get; set; } = new List<ParticipantFood>();
     public virtual ICollection<ParticipantWearOrder> WearOrders { get; set; } = new List<ParticipantWearOrder>();
     public virtual ICollection<ParticipantHeroAvailability> HeroAvailability { get; set; } =
         new List<ParticipantHeroAvailability>();

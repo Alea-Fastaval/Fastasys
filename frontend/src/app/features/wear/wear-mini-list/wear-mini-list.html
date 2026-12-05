@@ -1,8 +1,8 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/wear/breakdown"
-      ><mat-icon>arrow_back</mat-icon> {{ 'wear.breakdown.title' | translate }}</a
-    >
+    <app-button appearance="quiet" route="/wear/breakdown" icon="arrow-left">
+      {{ 'wear.breakdown.title' | translate }}
+    </app-button>
   </header>
 
   @if (unknownQueryValues(); as values) {

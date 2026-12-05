@@ -1,15 +1,13 @@
+import { NzIconModule } from 'ng-zorro-antd/icon';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatSortModule, Sort } from '@angular/material/sort';
 import { catchError, of, switchMap } from 'rxjs';
+import { Card, Input, Button, Select } from '@shared/components';
 import {
   CriteriaSearchStep,
-  FoodTypeOption,
   OrganizerArea,
   ParticipantCategory,
   ParticipantOptions,
@@ -52,11 +50,14 @@ interface SearchRequest {
 @Component({
   selector: 'app-participants',
   imports: [
+    NzIconModule,
     FormsModule,
     RouterLink,
-    MatButtonModule,
-    MatIconModule,
-    MatSortModule,
+    Button,
+    Select,
+    Card,
+    Input,
+
     TranslatePipe,
     ParticipantSearchFormComponent,
   ],
@@ -77,19 +78,24 @@ export class ParticipantsComponent {
   public readonly sortKey = this.query.oneOf('sort', SORT_KEYS);
   public readonly sortDirection = this.query.oneOf('dir', SORT_DIRECTIONS);
   public readonly filter = this.query.text('filter');
+  private readonly showSearchParam = this.query.oneOf('showSearch', ['true']);
 
   public readonly flash = inject(ParticipantFlashService).take();
-  public readonly pageSizes = PAGE_SIZES;
+  public readonly pageSizeOptions = computed(() =>
+    PAGE_SIZES.map(size => ({
+      value: size,
+      label: size === 0 ? this.translation.translate('participants.list.all') : String(size),
+    })),
+  );
   public readonly rows = signal<ParticipantRow[] | null>(null);
   public readonly failed = signal(false);
   public readonly pageSize = signal<number>(25);
   public readonly page = signal(0);
   public readonly showColumns = signal(false);
-  public readonly showSearch = signal(false);
+  public readonly showSearch = computed(() => this.showSearchParam() === 'true');
   public readonly categories = signal<ParticipantCategory[]>([]);
   public readonly organizerAreas = signal<OrganizerArea[]>([]);
   public readonly ticketTypes = signal<TicketTypeOption[]>([]);
-  public readonly foodTypes = signal<FoodTypeOption[]>([]);
 
   // The columns the user may add, by their name as Infosys lists them (asort)
   public readonly availableColumns = computed(() => {
@@ -154,6 +160,10 @@ export class ParticipantsComponent {
   );
 
   constructor() {
+    effect(() => {
+      if (this.showSearch()) untracked(() => this.loadSearchOptions());
+    });
+
     toObservable(this.request)
       .pipe(
         switchMap(request => {
@@ -215,14 +225,16 @@ export class ParticipantsComponent {
   }
 
   public toggleSearch(): void {
-    this.showSearch.update(open => !open);
+    this.query.update({ showSearch: this.showSearch() ? null : 'true' });
+  }
+
+  private loadSearchOptions(): void {
     if (this.categories().length > 0) return;
     this.http.get<ParticipantOptions>('/api/participants/options').subscribe({
       next: options => {
         this.categories.set(options.categories);
         this.organizerAreas.set(sortByDanish(options.organizerAreas, a => a.nameDanish));
         this.ticketTypes.set(options.ticketTypes);
-        this.foodTypes.set(options.foodTypes);
       },
       error: err => console.error('Failed to load participant options:', err),
     });
@@ -234,16 +246,30 @@ export class ParticipantsComponent {
     const current = this.steps() ?? [];
     const steps = step.combination === 'New' || current.length === 0 ? [step] : [...current, step];
     const columns = [...new Set([...this.columns(), ...columnsUsedBy(step.criteria)])];
-    this.showSearch.set(false);
-    this.query.update({ search: serializeSearch(steps), columns: columns.length ? columns.join(',') : null });
+    this.query.update({
+      search: serializeSearch(steps),
+      columns: columns.length ? columns.join(',') : null,
+      showSearch: null,
+    });
   }
 
   public setFilter(filter: string): void {
     this.query.update({ filter: filter || null });
   }
 
-  public sortBy(sort: Sort): void {
-    this.query.update({ sort: sort.active, dir: sort.direction || null });
+  public sortBy(column: string): void {
+    this.query.update({ sort: column, dir: this.sortState(column) === 'ascending' ? 'desc' : 'asc' });
+  }
+
+  public sortState(column: string): 'ascending' | 'descending' | null {
+    const direction = this.sortDirection();
+    if (this.sortKey() !== column || !direction) return null;
+    return direction === 'asc' ? 'ascending' : 'descending';
+  }
+
+  public sortIcon(column: string): string {
+    const state = this.sortState(column);
+    return state === 'ascending' ? 'arrow-up' : state === 'descending' ? 'arrow-down' : 'swap';
   }
 
   public setPageSize(size: number): void {

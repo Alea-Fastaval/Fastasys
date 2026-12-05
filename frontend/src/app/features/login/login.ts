@@ -1,33 +1,21 @@
+import { Button, Input, Card } from '@shared/components';
 import { Component, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '@shared/services';
 import { TranslatePipe } from '@shared/pipes';
 
 @Component({
   selector: 'app-login',
-  imports: [
-    CommonModule,
-    FormsModule,
-    MatCardModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    TranslatePipe,
-  ],
+  imports: [Button, Input, Card, CommonModule, FormsModule, TranslatePipe],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
 export class LoginComponent {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   public username = '';
   public password = '';
@@ -41,12 +29,12 @@ export class LoginComponent {
     this.loading.set(true);
     this.errorMessage.set('');
 
-    console.warn(this.username);
-
     this.authService.login({ username: this.username, password: this.password }).subscribe({
       next: () => {
         this.loading.set(false);
-        this.router.navigate(['/participants']);
+        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/';
+        const localPath = returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.includes('\\');
+        void this.router.navigateByUrl(localPath ? returnUrl : '/');
       },
       error: () => {
         this.loading.set(false);

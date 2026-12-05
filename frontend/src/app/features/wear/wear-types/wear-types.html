@@ -2,9 +2,7 @@
   <header class="page-header">
     <h1>{{ 'wear.typesTitle' | translate }}</h1>
     @if (mayEdit) {
-    <a mat-raised-button color="primary" routerLink="/wear/types/new">
-      <mat-icon>add</mat-icon> {{ 'wear.create' | translate }}
-    </a>
+    <app-button appearance="primary" route="/wear/types/new" icon="plus"> {{ 'wear.create' | translate }} </app-button>
     }
   </header>
 
@@ -42,26 +40,24 @@
           <td class="description">{{ type.descriptionDanish }}</td>
           @if (mayEdit) {
           <td class="buttons">
-            <button
-              mat-icon-button
-              type="button"
+            <app-button
+              appearance="quiet"
+              iconOnly
               class="move-up"
               [disabled]="first || busy()"
-              [title]="'wear.moveUp' | translate"
+              [tooltip]="'wear.moveUp' | translate"
               (click)="move(type, 'Up')"
-            >
-              <mat-icon>arrow_upward</mat-icon>
-            </button>
-            <button
-              mat-icon-button
-              type="button"
+              icon="arrow-up"
+            />
+            <app-button
+              appearance="quiet"
+              iconOnly
               class="move-down"
               [disabled]="last || busy()"
-              [title]="'wear.moveDown' | translate"
+              [tooltip]="'wear.moveDown' | translate"
               (click)="move(type, 'Down')"
-            >
-              <mat-icon>arrow_downward</mat-icon>
-            </button>
+              icon="arrow-down"
+            />
           </td>
           }
         </tr>

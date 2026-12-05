@@ -1,10 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { TicketType } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { priceText } from '../../participants/participant-price/participant-price';
@@ -16,7 +14,7 @@ import { ticketTypeListText, translatedShortDay } from '../ticket-texts';
 // has both links, and "Statistik".
 @Component({
   selector: 'app-ticket-types',
-  imports: [RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, RouterLink, Card, TranslatePipe],
   templateUrl: './ticket-types.html',
   styleUrl: './ticket-types.scss',
 })

@@ -1,8 +1,8 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button [routerLink]="['/participants', participantId]"
-      ><mat-icon>arrow_back</mat-icon> {{ 'participants.seats.backToParticipant' | translate }}</a
-    >
+    <app-button appearance="quiet" [route]="['/participants', participantId]" icon="arrow-left">
+      {{ 'participants.seats.backToParticipant' | translate }}
+    </app-button>
   </header>
 
   @if (notFound()) {
@@ -10,37 +10,37 @@
   } @else if (page(); as p) {
   <app-card [title]="'participants.heroAvailability.title' | translate">
     <div class="choose">
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'participants.heroAvailability.category' | translate }}</mat-label>
-        <mat-select name="chosenCategory" [(ngModel)]="chosenCategory">
-          <mat-option [value]="null">{{ 'participants.entranceFoodWear.choose' | translate }}</mat-option>
-          <mat-option [value]="anyCategory">{{ 'participants.heroSignups.anyCategory' | translate }}</mat-option>
+      <div class="form-field">
+        <label for="hero-availability-category">{{ 'participants.heroAvailability.category' | translate }}</label>
+        <nz-select nzId="hero-availability-category" name="chosenCategory" [(ngModel)]="chosenCategory">
+          <nz-option [nzValue]="null" [nzLabel]="('participants.entranceFoodWear.choose' | translate)" />
+          <nz-option [nzValue]="anyCategory" [nzLabel]="('participants.heroSignups.anyCategory' | translate)" />
           @for (category of p.categories; track category.id) {
-          <mat-option [value]="category.id">{{ category.nameDanish }}</mat-option>
+          <nz-option [nzValue]="category.id" [nzLabel]="category.nameDanish" />
           }
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'participants.heroAvailability.day' | translate }}</mat-label>
-        <mat-select name="chosenDay" [(ngModel)]="chosenDay">
-          <mat-option [value]="null">{{ 'participants.entranceFoodWear.choose' | translate }}</mat-option>
+        </nz-select>
+      </div>
+      <div class="form-field">
+        <label for="hero-availability-day">{{ 'participants.heroAvailability.day' | translate }}</label>
+        <nz-select nzId="hero-availability-day" name="chosenDay" [(ngModel)]="chosenDay">
+          <nz-option [nzValue]="null" [nzLabel]="('participants.entranceFoodWear.choose' | translate)" />
           @for (day of days(); track day) {
-          <mat-option [value]="day">{{ dayText(day) }}</mat-option>
+          <nz-option [nzValue]="day" [nzLabel]="dayText(day)" />
           }
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline" class="narrow">
-        <mat-label>{{ 'participants.heroAvailability.period' | translate }}</mat-label>
-        <mat-select name="chosenPeriod" [(ngModel)]="chosenPeriod">
-          <mat-option [value]="null">{{ 'participants.entranceFoodWear.choose' | translate }}</mat-option>
+        </nz-select>
+      </div>
+      <div class="form-field narrow">
+        <label for="hero-availability-period">{{ 'participants.heroAvailability.period' | translate }}</label>
+        <nz-select nzId="hero-availability-period" name="chosenPeriod" [(ngModel)]="chosenPeriod">
+          <nz-option [nzValue]="null" [nzLabel]="('participants.entranceFoodWear.choose' | translate)" />
           @for (period of periods; track period) {
-          <mat-option [value]="period">{{ hours[period] }}</mat-option>
+          <nz-option [nzValue]="period" [nzLabel]="hours[period]" />
           }
-        </mat-select>
-      </mat-form-field>
-      <button mat-stroked-button type="button" class="add-period" [disabled]="!canAdd()" (click)="add()">
-        <mat-icon>add</mat-icon> {{ 'participants.heroAvailability.add' | translate }}
-      </button>
+        </nz-select>
+      </div>
+      <app-button class="add-period" [disabled]="!canAdd()" (click)="add()" icon="plus">
+        {{ 'participants.heroAvailability.add' | translate }}
+      </app-button>
     </div>
 
     <table class="row-list period-list">
@@ -49,9 +49,9 @@
         <tr>
           <td class="period">{{ rowText(row) }}</td>
           <td class="actions">
-            <button mat-button type="button" color="warn" (click)="remove(row)">
+            <app-button appearance="danger" (click)="remove(row)">
               {{ 'participants.seats.delete' | translate }}
-            </button>
+            </app-button>
           </td>
         </tr>
         }
@@ -59,12 +59,12 @@
     </table>
 
     <div class="form-actions">
-      <button mat-raised-button color="primary" type="button" class="update" [disabled]="busy()" (click)="submit()">
+      <app-button appearance="primary" class="update" [disabled]="busy()" (click)="submit()">
         {{ 'participants.seats.update' | translate }}
-      </button>
-      <button mat-button type="button" class="cancel" (click)="cancel()">
+      </app-button>
+      <app-button appearance="quiet" class="cancel" (click)="cancel()">
         {{ 'participants.heroAvailability.cancel' | translate }}
-      </button>
+      </app-button>
     </div>
   </app-card>
   }

@@ -1,9 +1,9 @@
 <app-card [title]="'participants.wear.title' | translate">
   @if (canEdit) {
   <div class="card-actions">
-    <a mat-stroked-button class="edit-wear" [routerLink]="['/participants', participantId, 'entrance-food-wear']">
-      <mat-icon>edit</mat-icon> {{ 'participants.activities.editDelete' | translate }}
-    </a>
+    <app-button class="edit-wear" [route]="['/participants', participantId, 'entrance-food-wear']" icon="edit">
+      {{ 'participants.activities.editDelete' | translate }}
+    </app-button>
   </div>
   }
   <ul class="wear-orders">

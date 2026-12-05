@@ -1,6 +1,8 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/wear/types"><mat-icon>arrow_back</mat-icon> {{ 'wear.typesTitle' | translate }}</a>
+    <app-button appearance="quiet" route="/wear/types" icon="arrow-left">
+      {{ 'wear.typesTitle' | translate }}
+    </app-button>
   </header>
 
   @if (notFound()) {
@@ -8,10 +10,10 @@
   } @if (confirmingDelete()) {
   <app-card [title]="'wear.deleteConfirmTitle' | translate: { name: form()?.nameDanish ?? '' }">
     <div class="form-actions">
-      <button mat-raised-button color="warn" type="button" [disabled]="busy()" (click)="confirmDelete()">
+      <app-button appearance="danger" [disabled]="busy()" (click)="confirmDelete()">
         {{ 'wear.buttons.delete' | translate }}
-      </button>
-      <button mat-button type="button" (click)="cancelDelete()">{{ 'wear.buttons.cancel' | translate }}</button>
+      </app-button>
+      <app-button appearance="quiet" (click)="cancelDelete()"> {{ 'wear.buttons.cancel' | translate }} </app-button>
     </div>
   </app-card>
   } @else if (form(); as f) {
@@ -22,30 +24,63 @@
 
     <form (ngSubmit)="submit()">
       <div class="form-grid">
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'wear.fields.nameDanish' | translate }}</mat-label>
-          <input matInput name="nameDanish" required [maxlength]="maxNameLength" [(ngModel)]="f.nameDanish" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'wear.fields.descriptionDanish' | translate }}</mat-label>
-          <textarea matInput rows="3" name="descriptionDanish" [(ngModel)]="f.descriptionDanish"></textarea>
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'wear.fields.nameEnglish' | translate }}</mat-label>
-          <input matInput name="nameEnglish" [maxlength]="maxNameLength" [(ngModel)]="f.nameEnglish" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'wear.fields.descriptionEnglish' | translate }}</mat-label>
-          <textarea matInput rows="3" name="descriptionEnglish" [(ngModel)]="f.descriptionEnglish"></textarea>
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'wear.fields.maxOrder' | translate }}</mat-label>
-          <input matInput type="number" name="maxOrder" min="0" step="1" [(ngModel)]="f.maxOrder" />
-        </mat-form-field>
+        <div class="form-field wide">
+          <label for="wear-type-form-name-danish">{{ 'wear.fields.nameDanish' | translate }}</label>
+          <input
+            id="wear-type-form-name-danish"
+            appInput
+            name="nameDanish"
+            required
+            [maxlength]="maxNameLength"
+            [(ngModel)]="f.nameDanish"
+          />
+        </div>
+        <div class="form-field wide">
+          <label for="wear-type-form-description-danish">{{ 'wear.fields.descriptionDanish' | translate }}</label>
+          <textarea
+            id="wear-type-form-description-danish"
+            appInput
+            rows="3"
+            name="descriptionDanish"
+            [(ngModel)]="f.descriptionDanish"
+          ></textarea>
+        </div>
+        <div class="form-field wide">
+          <label for="wear-type-form-name-english">{{ 'wear.fields.nameEnglish' | translate }}</label>
+          <input
+            id="wear-type-form-name-english"
+            appInput
+            name="nameEnglish"
+            [maxlength]="maxNameLength"
+            [(ngModel)]="f.nameEnglish"
+          />
+        </div>
+        <div class="form-field wide">
+          <label for="wear-type-form-description-english">{{ 'wear.fields.descriptionEnglish' | translate }}</label>
+          <textarea
+            id="wear-type-form-description-english"
+            appInput
+            rows="3"
+            name="descriptionEnglish"
+            [(ngModel)]="f.descriptionEnglish"
+          ></textarea>
+        </div>
+        <div class="form-field">
+          <label for="wear-type-form-max-order">{{ 'wear.fields.maxOrder' | translate }}</label>
+          <input
+            id="wear-type-form-max-order"
+            appInput
+            type="number"
+            name="maxOrder"
+            min="0"
+            step="1"
+            [(ngModel)]="f.maxOrder"
+          />
+        </div>
         <div class="checkboxes">
-          <mat-checkbox name="isRequired" [(ngModel)]="f.isRequired"
-            >{{ 'wear.fields.isRequired' | translate }}</mat-checkbox
-          >
+          <label nz-checkbox name="isRequired" [(ngModel)]="f.isRequired">
+            {{ 'wear.fields.isRequired' | translate }}
+          </label>
         </div>
       </div>
 
@@ -57,26 +92,26 @@
         <div class="kind">
           <h4>{{ kindKey(group.kind) | translate }}</h4>
           @for (attribute of group.attributes; track attribute.id) {
-          <mat-checkbox
+          <app-checkbox
             class="attribute"
             [checked]="isTicked(variant, attribute)"
-            (change)="toggleAttribute(f, variantIndex, attribute, $event.checked)"
-            >{{ attribute.nameDanish }}</mat-checkbox
+            (checkedChange)="toggleAttribute(f, variantIndex, attribute, $event)"
+            >{{ attribute.nameDanish }}</app-checkbox
           >
           }
         </div>
         }
       </div>
       }
-      <button mat-stroked-button type="button" class="add-variant" (click)="addVariant(f)">
-        <mat-icon>add</mat-icon> {{ 'wear.buttons.addVariant' | translate }}
-      </button>
+      <app-button class="add-variant" (click)="addVariant(f)" icon="plus">
+        {{ 'wear.buttons.addVariant' | translate }}
+      </app-button>
 
       <hr />
       <h3>{{ 'wear.fields.images' | translate }}</h3>
-      <button mat-stroked-button type="button" class="add-image" (click)="openImageDialog()">
-        <mat-icon>add_photo_alternate</mat-icon> {{ 'wear.buttons.addImage' | translate }}
-      </button>
+      <app-button class="add-image" (click)="openImageDialog()" icon="picture">
+        {{ 'wear.buttons.addImage' | translate }}
+      </app-button>
       @if (dialogOpen()) {
       <div class="image-dialog">
         <ul class="image-list">
@@ -91,18 +126,12 @@
           <img [src]="url" [alt]="imageName(id)" />
           } }
           <div class="image-dialog-buttons">
-            <button mat-button type="button" class="cancel-image" (click)="closeImageDialog(false)">
+            <app-button appearance="quiet" class="cancel-image" (click)="closeImageDialog(false)">
               {{ 'wear.buttons.cancelImage' | translate }}
-            </button>
-            <button
-              mat-stroked-button
-              type="button"
-              class="confirm-image"
-              [disabled]="dialogImageId() === null"
-              (click)="closeImageDialog(true)"
-            >
+            </app-button>
+            <app-button class="confirm-image" [disabled]="dialogImageId() === null" (click)="closeImageDialog(true)">
               {{ 'wear.buttons.confirmImage' | translate }}
-            </button>
+            </app-button>
           </div>
         </div>
       </div>
@@ -123,21 +152,21 @@
           }
         </div>
         <div class="image-attributes">
-          <mat-checkbox
+          <app-checkbox
             class="link-all"
             [checked]="isLinked(f, imageId, null)"
-            (change)="toggleLink(f, imageId, null, $event.checked)"
-            >{{ 'wear.fields.all' | translate }}</mat-checkbox
+            (checkedChange)="toggleLink(f, imageId, null, $event)"
+            >{{ 'wear.fields.all' | translate }}</app-checkbox
           >
           @for (group of imageAttributeGroups(f, imageId); track group.kind) {
           <div class="kind">
             <h4>{{ kindKey(group.kind) | translate }}</h4>
             @for (attribute of group.attributes; track attribute.id) {
-            <mat-checkbox
+            <app-checkbox
               class="link-attribute"
               [checked]="isLinked(f, imageId, attribute.id)"
-              (change)="toggleLink(f, imageId, attribute.id, $event.checked)"
-              >{{ attribute.nameDanish }}</mat-checkbox
+              (checkedChange)="toggleLink(f, imageId, attribute.id, $event)"
+              >{{ attribute.nameDanish }}</app-checkbox
             >
             }
           </div>
@@ -162,31 +191,30 @@
           <tr class="price-row">
             <td>{{ row.categoryName }}</td>
             <td>
-              <mat-form-field appearance="outline" class="price">
+              <div class="price">
                 <input
-                  matInput
+                  appInput
                   type="number"
                   min="0"
                   step="1"
                   required
                   [name]="'price' + row.participantCategoryId"
+                  [attr.aria-label]="('wear.fields.price' | translate) + ' ' + row.categoryName"
                   [(ngModel)]="row.price"
                 />
-                <span matTextSuffix>DKK</span>
-              </mat-form-field>
+                <small class="form-hint">DKK</small>
+              </div>
             </td>
             <td>
-              <button
-                mat-button
-                color="warn"
-                type="button"
+              <app-button
+                appearance="danger"
                 class="remove-price"
                 [disabled]="row.orderCount > 0"
-                [title]="row.orderCount > 0 ? ('wear.orderedHint' | translate: { count: row.orderCount.toString() }) : ''"
+                [tooltip]="row.orderCount > 0 ? ('wear.orderedHint' | translate: { count: row.orderCount.toString() }) : ''"
                 (click)="removePrice(f, row)"
               >
                 {{ 'wear.buttons.removePrice' | translate }}
-              </button>
+              </app-button>
             </td>
           </tr>
           }
@@ -194,31 +222,37 @@
         <tfoot>
           <tr>
             <td>
-              <mat-form-field appearance="outline">
-                <mat-label>{{ 'wear.fields.category' | translate }}</mat-label>
-                <mat-select name="newCategoryId" [(ngModel)]="newCategoryId">
-                  @for (category of freeCategories(f); track category.id) {
-                  <mat-option [value]="category.id">{{ category.name }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            </td>
-            <td>
-              <mat-form-field appearance="outline" class="price">
-                <input matInput type="number" min="0" step="1" name="newPrice" [(ngModel)]="newPrice" />
-                <span matTextSuffix>DKK</span>
-              </mat-form-field>
-            </td>
-            <td>
-              <button
-                mat-stroked-button
-                type="button"
-                class="add-price"
-                [disabled]="newCategoryId === null"
-                (click)="addPrice(f)"
+              <nz-select
+                class="new-category"
+                nzId="wear-type-form-new-category"
+                name="newCategoryId"
+                [nzPlaceHolder]="'wear.fields.category' | translate"
+                [attr.aria-label]="'wear.fields.category' | translate"
+                [(ngModel)]="newCategoryId"
               >
+                @for (category of freeCategories(f); track category.id) {
+                <nz-option [nzValue]="category.id" [nzLabel]="category.name" />
+                }
+              </nz-select>
+            </td>
+            <td>
+              <div class="price">
+                <input
+                  appInput
+                  type="number"
+                  min="0"
+                  step="1"
+                  name="newPrice"
+                  [attr.aria-label]="'wear.fields.price' | translate"
+                  [(ngModel)]="newPrice"
+                />
+                <small class="form-hint">DKK</small>
+              </div>
+            </td>
+            <td>
+              <app-button class="add-price" [disabled]="newCategoryId === null" (click)="addPrice(f)">
                 {{ 'wear.buttons.addPrice' | translate }}
-              </button>
+              </app-button>
             </td>
           </tr>
         </tfoot>
@@ -226,14 +260,12 @@
 
       <hr />
       <div class="form-actions">
-        <button mat-raised-button color="primary" type="submit" [disabled]="!canSubmit(f)">
+        <app-button appearance="primary" type="submit" [disabled]="!canSubmit(f)">
           {{ (wearId() === null ? 'wear.buttons.create' : 'wear.buttons.update') | translate }}
-        </button>
-        <button mat-button type="button" (click)="cancel()">{{ 'wear.buttons.cancel' | translate }}</button>
+        </app-button>
+        <app-button appearance="quiet" (click)="cancel()"> {{ 'wear.buttons.cancel' | translate }} </app-button>
         @if (wearId() !== null) {
-        <button mat-button color="warn" type="button" (click)="askDelete()">
-          {{ 'wear.buttons.delete' | translate }}
-        </button>
+        <app-button appearance="danger" (click)="askDelete()"> {{ 'wear.buttons.delete' | translate }} </app-button>
         }
       </div>
     </form>

@@ -1,13 +1,9 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
+import { NzSelectModule } from 'ng-zorro-antd/select';
 import {
   CreateTicketTypeDto,
   SignupStatus,
@@ -17,7 +13,7 @@ import {
   TicketTypeFieldsDto,
   UpdateTicketTypeDto,
 } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { TicketFlashService } from '../ticket-flash.service';
@@ -85,18 +81,7 @@ export function canSubmitTicketType(form: TicketTypeForm): boolean {
 // 2026-11-25), read from the signup status.
 @Component({
   selector: 'app-ticket-type-form',
-  imports: [
-    FormsModule,
-    RouterLink,
-    MatButtonModule,
-    MatCheckboxModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-    MatSelectModule,
-    Card,
-    TranslatePipe,
-  ],
+  imports: [Button, Input, NzCheckboxModule, NzSelectModule, FormsModule, Card, TranslatePipe],
   templateUrl: './ticket-type-form.html',
   styleUrl: './ticket-type-form.scss',
 })

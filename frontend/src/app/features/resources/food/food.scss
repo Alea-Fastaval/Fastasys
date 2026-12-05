@@ -1,0 +1,161 @@
+.page-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  display: grid;
+  gap: 1rem;
+}
+
+.page-header h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.125rem;
+}
+
+.sections,
+.card-heading,
+.actions,
+.receipt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.card-heading {
+  justify-content: space-between;
+}
+
+.card-heading h2 {
+  margin: 0;
+}
+
+.receipt {
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-radius: var(--fs-radius);
+  background: var(--fs-text);
+  color: var(--fs-surface);
+}
+
+.columns {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+}
+
+.field-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 30rem;
+  justify-items: start;
+}
+
+fieldset.field-form {
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.field-form label {
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+  font-weight: 500;
+}
+
+.field-form.pickup-lookup {
+  max-width: none;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+}
+
+@media (min-width: 760px) {
+  .field-form.pickup-lookup {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  }
+
+  .pickup-lookup > p {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.field-form.order-fields {
+  max-width: 42rem;
+}
+
+.field-form input,
+.field-form select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--fs-control-height);
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--fs-radius);
+  border: 1px solid var(--fs-control-border);
+  color: var(--fs-text);
+  background: var(--fs-surface);
+  font: inherit;
+}
+
+.table-scroll {
+  margin-top: 1rem;
+  overflow-x: auto;
+}
+
+.serving-times-table {
+  display: block;
+}
+
+.price-cell {
+  white-space: nowrap;
+}
+
+.day-cell {
+  vertical-align: top;
+  background: var(--fs-selected);
+  color: var(--fs-text);
+}
+
+.serving-row {
+  background: var(--fs-canvas);
+}
+
+.action-column {
+  width: 1%;
+}
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--fs-space-1);
+}
+
+.portion-field {
+  margin-bottom: 0;
+  width: 100%;
+}
+
+.portion-field nz-input-number {
+  width: 100%;
+}
+
+th[scope='row'] {
+  font-weight: 500;
+}
+
+.offers {
+  padding: 0;
+  list-style: none;
+}
+
+.offers li {
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--fs-divider);
+}

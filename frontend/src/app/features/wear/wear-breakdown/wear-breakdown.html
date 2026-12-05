@@ -1,6 +1,6 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/wear"><mat-icon>arrow_back</mat-icon> {{ 'wear.title' | translate }}</a>
+    <app-button appearance="quiet" route="/wear" icon="arrow-left"> {{ 'wear.title' | translate }} </app-button>
   </header>
 
   @if (failed()) {

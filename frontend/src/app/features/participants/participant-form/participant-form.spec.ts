@@ -17,7 +17,6 @@ const options: ParticipantOptions = {
   games: [],
   idCardTemplates: [],
   ticketTypes: [],
-  foodTypes: [],
 };
 
 const existing: Participant = {
@@ -212,9 +211,9 @@ describe('ParticipantFormComponent', () => {
   it('shows the activity languages, Land, Arrangørområde and Scenarie on the create form', async () => {
     const { element } = await setup(null);
     expect(element.querySelector('.languages')).not.toBeNull();
-    expect(element.querySelector('mat-select[name=countryCode]')).not.toBeNull();
-    expect(element.querySelector('mat-select[name=organizerAreaId]')).not.toBeNull();
-    expect(element.querySelector('mat-select[name=gameActivityId]')).not.toBeNull();
+    expect(element.querySelector('nz-select[name=countryCode]')).not.toBeNull();
+    expect(element.querySelector('nz-select[name=organizerAreaId]')).not.toBeNull();
+    expect(element.querySelector('nz-select[name=gameActivityId]')).not.toBeNull();
   });
 
   it('sorts the countries, areas and games in Danish order', async () => {

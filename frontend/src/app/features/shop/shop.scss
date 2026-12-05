@@ -37,14 +37,14 @@
 .price {
   font-size: 1.25rem;
   font-weight: bold;
-  color: #1e293b;
+  color: var(--fs-text);
 }
 .stock {
   font-size: 0.85rem;
-  color: #64748b;
+  color: var(--fs-muted);
 
   &.low {
-    color: #dc2626;
+    color: var(--fs-danger);
     font-weight: bold;
   }
 }
@@ -65,7 +65,7 @@
   }
 }
 .btn:disabled {
-  background: #cbd5e1;
+  background: var(--fs-divider);
   cursor: not-allowed;
 }
 .sales-table {
@@ -78,6 +78,6 @@
   td {
     padding: 0.75rem 0.5rem;
     text-align: left;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--fs-divider);
   }
 }

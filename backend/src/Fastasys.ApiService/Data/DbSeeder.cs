@@ -252,9 +252,9 @@ public static class DbSeeder
 
             // Demo Food Types
             db.FoodTypes.AddRange(
-                new FoodType { NameDanish = "Morgenmad", NameEnglish = "Breakfast", Price = 45 },
-                new FoodType { NameDanish = "Aftensmad (Kød)", NameEnglish = "Dinner (Meat)", Price = 85 },
-                new FoodType { NameDanish = "Aftensmad (Vegansk)", NameEnglish = "Dinner (Vegan)", Price = 85 }
+                new FoodType { Name = "Morgenmad", NameEnglish = "Breakfast", Price = 45.00m, IsActive = true, MealPeriod = MealPeriod.Breakfast, Diet = FoodDiet.Standard },
+                new FoodType { Name = "Aftensmad (Kød)", NameEnglish = "Dinner (Meat)", Price = 85.00m, IsActive = true, MealPeriod = MealPeriod.Dinner, Diet = FoodDiet.Standard },
+                new FoodType { Name = "Aftensmad (Vegansk)", NameEnglish = "Dinner (Vegan)", Price = 85.00m, IsActive = true, MealPeriod = MealPeriod.Dinner, Diet = FoodDiet.Vegan }
             );
 
             // Demo Wear Types: a hoodie in the seeded sizes S-XL (attributes 12-15) and a cap without variants

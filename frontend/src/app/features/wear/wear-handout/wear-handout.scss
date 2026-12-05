@@ -21,14 +21,14 @@ label {
   input {
     font-size: 1.25rem;
     padding: 0.4rem 0.6rem;
-    border: 1px solid #9ca3af;
+    border: 1px solid var(--fs-control-border);
     border-radius: 4px;
   }
 }
 
 .registration {
   margin-top: 1.5rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--fs-divider);
   border-radius: 8px;
   padding: 0.75rem 1rem;
 }
@@ -36,13 +36,13 @@ label {
 .registration-result {
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
-  background: #ecfdf5;
-  color: #065f46;
+  background: var(--fs-success-bg);
+  color: var(--fs-success);
   margin-bottom: 0.5rem;
 
   &.error {
-    background: #fef2f2;
-    color: #991b1b;
+    background: var(--fs-danger-bg);
+    color: var(--fs-danger);
   }
 
   p {

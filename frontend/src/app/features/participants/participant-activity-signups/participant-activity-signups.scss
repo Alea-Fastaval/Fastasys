@@ -9,8 +9,8 @@
 .error {
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
-  background: #fef2f2;
-  color: #991b1b;
+  background: var(--fs-danger-bg);
+  color: var(--fs-danger);
 }
 
 // The table can be wider than the card on a phone; it scrolls instead of the page
@@ -25,7 +25,7 @@ app-card {
   th {
     text-align: left;
     font-weight: 600;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--fs-divider);
   }
 
   th,
@@ -65,14 +65,14 @@ app-card {
 
   &:hover,
   &:focus-visible {
-    background: #f9fafb;
+    background: var(--fs-canvas);
   }
 }
 
 .conflict-sort {
   margin-top: 1rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--fs-divider);
   border-radius: 8px;
 
   h4 {
@@ -90,13 +90,13 @@ app-card {
     gap: 0.5rem;
     padding: 0.35rem 0.5rem;
     margin-bottom: 0.25rem;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--fs-divider);
     border-radius: 6px;
-    background: #fff;
+    background: var(--fs-surface);
   }
 
   .handle {
     cursor: move;
-    color: #6b7280;
+    color: var(--fs-muted);
   }
 }

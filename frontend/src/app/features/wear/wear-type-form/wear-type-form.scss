@@ -11,8 +11,8 @@
 .flash {
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #fef2f2;
-  color: #991b1b;
+  background: var(--fs-danger-bg);
+  color: var(--fs-danger);
 }
 
 .form-grid {
@@ -31,9 +31,13 @@
   margin-bottom: 1rem;
 }
 
+.form-grid .form-field {
+  margin-bottom: var(--fs-space-3);
+}
+
 hr {
   border: none;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--fs-divider);
   margin: 0.5rem 0 1rem;
 }
 
@@ -54,7 +58,7 @@ h4 {
   gap: 1rem 2rem;
   padding: 0.75rem;
   margin-bottom: 0.75rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--fs-divider);
   border-radius: 8px;
 
   .kind {
@@ -75,7 +79,7 @@ h4 {
   gap: 1rem 2rem;
   padding: 0.75rem;
   margin-bottom: 1rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--fs-divider);
   border-radius: 8px;
 }
 
@@ -90,7 +94,7 @@ h4 {
     cursor: pointer;
 
     &.selected {
-      background: #e0e7ff;
+      background: var(--fs-selected);
     }
   }
 }
@@ -119,13 +123,20 @@ h4 {
 
   th,
   td {
-    padding: 0 0.75rem 0 0;
+    padding: 0 0.75rem var(--fs-space-2) 0;
     text-align: left;
-    vertical-align: baseline;
+    vertical-align: middle;
   }
 
   .price {
+    display: flex;
+    align-items: center;
+    gap: var(--fs-space-2);
     width: 10rem;
+  }
+
+  .new-category {
+    min-width: 12rem;
   }
 }
 

@@ -180,7 +180,7 @@ public record ParticipantDetailsDto(
     string? SleepingNote,
     // The Wear box: the participant's orders (see ParticipantWearOrderDto)
     IReadOnlyList<ParticipantWearOrderDto> WearOrders,
-    // The Indgang/Mad box: the tickets (see ParticipantTicketDto) and the meals (see ParticipantMealDto)
+    // The Indgang/Mad box: the tickets (see ParticipantTicketDto) and ordered portions for each meal
     IReadOnlyList<ParticipantTicketDto> Tickets,
     IReadOnlyList<ParticipantMealDto> Meals,
     // The Soveplads box. null until sleeping places are ported (see ParticipantSleepingPlaceDto).
@@ -268,11 +268,13 @@ public record ParticipantTicketDto(TicketLine Line, bool IsAllConvention, DateOn
 
 // One meal on the Mad list of the Indgang/Mad box:
 // "{short Danish name of Time's day} {Category} — (Udleveret|Ikke udleveret)".
-// - The meals are the participant's meals, ordered by the meal time (DeltagereMadtider::getDeltagerMadtider).
-// - Time is the meal time (a UTC instant; the box shows its Copenhagen day). Category is the food type's Danish name
-//   (mad.kategori).
-// - IsReceived: the meal has been handed out.
-public record ParticipantMealDto(DateTime Time, string Category, bool IsReceived);
+// To fill it when food is ported:
+// - The meals are the participant's deltagere_madtider rows, ordered by madtider.dato
+//   (DeltagereMadtider::getDeltagerMadtider).
+// - Time is madtider.dato (a UTC instant; the box shows its Copenhagen day). Category is mad.kategori of the meal's
+//   mad_id.
+// - IsReceived is deltagere_madtider.received = 1.
+public record ParticipantMealDto(DateTime Time, string Category, bool IsReceived, int Quantity, int HandedOut, string CategoryEnglish);
 
 // One row of the Soveplads box (visdeltager.phtml, #sleeping): Tidsrum "{Starts} -> {Ends}" and Sted (Room).
 // Infosys writes each day with PHP date('l, j/n'), e.g. "Wednesday, 24/3", with English day names on a Danish page.
@@ -313,9 +315,7 @@ public record ParticipantOptionsDto(
     // The ID card templates, in id order (Infosys ParticipantModel::fetchTemplateSelectData)
     IReadOnlyList<IdCardTemplateOptionDto> IdCardTemplates,
     // The ticket types for the search box's Indgang section, in id order (Infosys ParticipantModel::getAllIndgang)
-    IReadOnlyList<TicketTypeOptionDto> TicketTypes,
-    // The food types with their meal times for the search box's Mad section (Infosys ParticipantModel::getAllMad)
-    IReadOnlyList<FoodTypeOptionDto> FoodTypes
+    IReadOnlyList<TicketTypeOptionDto> TicketTypes
 );
 
 // The fields of the Infosys create form (deltager/opret)
@@ -471,7 +471,6 @@ public class ParticipantsController : ControllerBase
             .Include(p => p.OrganizerArea)
             .Include(p => p.GameActivity)
             .Include(p => p.Tickets)
-            .Include(p => p.Meals)
             .Include(p => p.HeroAvailability)
             .OrderBy(p => p.Id)
             .ToListAsync();
@@ -525,9 +524,7 @@ public class ParticipantsController : ControllerBase
         var ticketTypes = await _db.TicketTypes.AsNoTracking().OrderBy(t => t.Id)
             .Select(t => new TicketTypeOptionDto(t.Id, t.Name, t.Day, t.Kind, t.IsAllConvention)).ToListAsync();
 
-        var foodTypes = await ParticipantMealsController.LoadFoodTypeOptionsAsync(_db);
-
-        return Ok(new ParticipantOptionsDto(categories, areas, countries, games, idCardTemplates, ticketTypes, foodTypes));
+        return Ok(new ParticipantOptionsDto(categories, areas, countries, games, idCardTemplates, ticketTypes));
     }
 
     // Infosys deltager/opret ("Opret deltager")
@@ -629,7 +626,7 @@ public class ParticipantsController : ControllerBase
         _db.ScheduleSignups.RemoveRange(_db.ScheduleSignups.Where(s => s.ParticipantId == id));
         _db.ParticipantPhotos.RemoveRange(_db.ParticipantPhotos.Where(s => s.ParticipantId == id));
         _db.ParticipantTickets.RemoveRange(_db.ParticipantTickets.Where(t => t.ParticipantId == id));
-        _db.ParticipantMeals.RemoveRange(_db.ParticipantMeals.Where(m => m.ParticipantId == id));
+        // The meals (ParticipantFoods) go with the participant through the database's cascade delete
         // Deltagere::removeAllWear and removeDiySignup
         _db.ParticipantWearOrders.RemoveRange(_db.ParticipantWearOrders.Where(o => o.ParticipantId == id));
         _db.ParticipantHeroAvailability.RemoveRange(_db.ParticipantHeroAvailability.Where(a => a.ParticipantId == id));
@@ -964,16 +961,6 @@ public class ParticipantsController : ControllerBase
             .Select(o => new ParticipantWearOrderDto(o.Amount, o.Name, o.Size, o.UnitPrice, o.IsReceived))
             .ToList();
 
-    // The Indgang/Mad box's meals, by meal time (DeltagereMadtider::getDeltagerMadtider)
-    private async Task<IReadOnlyList<ParticipantMealDto>> LoadMealsAsync(int participantId) =>
-        await _db.ParticipantMeals
-            .AsNoTracking()
-            .Where(m => m.ParticipantId == participantId)
-            .OrderBy(m => m.MealTime.Time)
-            .ThenBy(m => m.MealTimeId)
-            .Select(m => new ParticipantMealDto(m.MealTime.Time, m.MealTime.FoodType.NameDanish, m.IsReceived))
-            .ToListAsync();
-
     public static TicketLine TicketLineOf(TicketKind kind) => kind switch
     {
         TicketKind.Entrance => TicketLine.Entrance,
@@ -1079,6 +1066,24 @@ public class ParticipantsController : ControllerBase
 
     // The IDkort box (Infosys ParticipantController::visDeltager: fetchCroppedPhoto, getParticipantIdTemplate and
     // getCategoryIdTemplate). The photo's address carries its upload time, so the page shows a new photo at once.
+    private async Task<IReadOnlyList<ParticipantMealDto>> LoadMealsAsync(int participantId)
+    {
+        var orders = await _db.ParticipantFoods.AsNoTracking()
+            .Where(order => order.ParticipantId == participantId && order.Quantity > 0)
+            .OrderBy(order => order.Date).ThenBy(order => order.FoodType.Name)
+            .Select(order => new
+            {
+                order.Date,
+                order.FoodType.Name,
+                order.FoodType.NameEnglish,
+                order.Quantity,
+                HandedOut = order.Handouts.Count(handout => handout.UndoneAt == null)
+            })
+            .ToListAsync();
+        return orders.Select(order => new ParticipantMealDto(order.Date, order.Name, order.Quantity == order.HandedOut,
+            order.Quantity, order.HandedOut, order.NameEnglish)).ToArray();
+    }
+
     private async Task<ParticipantIdCardDto> LoadIdCardAsync(Participant p)
     {
         var photoUpdatedAt = await _db.ParticipantPhotos

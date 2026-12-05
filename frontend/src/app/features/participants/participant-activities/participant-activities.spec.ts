@@ -117,7 +117,7 @@ describe('ParticipantActivitiesComponent', () => {
   it('links "Ret/slet" to the seat editor when the page allows it', async () => {
     const element = await render([seat], true);
 
-    const link = element.querySelector('a.edit-seats');
+    const link = element.querySelector('app-button.edit-seats a');
     expect(link?.getAttribute('href')).toBe('/participants/7/activities');
     expect(link?.textContent).toContain('participants.activities.editDelete');
   });
@@ -125,7 +125,7 @@ describe('ParticipantActivitiesComponent', () => {
   it('has no "Ret/slet" link when the page does not allow it', async () => {
     const element = await render([seat]);
 
-    expect(element.querySelector('a.edit-seats')).toBeNull();
+    expect(element.querySelector('app-button.edit-seats a')).toBeNull();
   });
 
   it('shows no table when the participant has no activities, like Infosys', async () => {

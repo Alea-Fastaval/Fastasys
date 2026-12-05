@@ -64,11 +64,11 @@ describe('ParticipantHeroSignupsComponent', () => {
 
   it('links "Ret/slet" to the edit page for users who may change it', async () => {
     // Infosys deltager/updategdstilmeldinger/:id:, hidden from its Read-only roles
-    expect((await render([kitchen], true)).querySelector('a.edit-hero-signups')?.getAttribute('href')).toBe(
+    expect((await render([kitchen], true)).querySelector('app-button.edit-hero-signups a')?.getAttribute('href')).toBe(
       '/participants/7/hero-availability',
     );
     TestBed.resetTestingModule();
-    expect((await render([kitchen])).querySelector('a.edit-hero-signups')).toBeNull();
+    expect((await render([kitchen])).querySelector('app-button.edit-hero-signups a')).toBeNull();
   });
 
   it('shows one row per signup with the category in bold and the period', async () => {

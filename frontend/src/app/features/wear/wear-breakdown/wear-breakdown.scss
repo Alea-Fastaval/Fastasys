@@ -11,8 +11,8 @@
 .flash {
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #fef2f2;
-  color: #991b1b;
+  background: var(--fs-danger-bg);
+  color: var(--fs-danger);
 }
 
 .table-scroll {
@@ -25,7 +25,7 @@
   th,
   td {
     padding: 0.25rem 0.4rem;
-    border-bottom: 1px solid #f3f4f6;
+    border-bottom: 1px solid var(--fs-canvas);
   }
 
   .wear-header {
@@ -45,7 +45,7 @@
 
   // The first row of each variant gets a line above it
   tr.first td {
-    border-top: 1px solid #9ca3af;
+    border-top: 1px solid var(--fs-control-border);
   }
 
   .wear-type {

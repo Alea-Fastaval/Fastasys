@@ -11,24 +11,28 @@
 .flash {
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #fef2f2;
-  color: #991b1b;
+  background: var(--fs-danger-bg);
+  color: var(--fs-danger);
 }
 
 // The selects with "Tilføj vagt" after them
 .choose {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: flex-end;
   gap: 0 1rem;
 
-  mat-form-field {
+  .form-field {
     min-width: 240px;
   }
 
   .narrow {
     min-width: 140px;
     width: 140px;
+  }
+
+  app-button {
+    margin-bottom: var(--fs-space-2);
   }
 }
 
@@ -39,7 +43,7 @@
 
   td {
     padding: 0.25rem 0;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--fs-divider);
     vertical-align: middle;
   }
 

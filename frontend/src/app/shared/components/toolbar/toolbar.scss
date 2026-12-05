@@ -1,58 +1,170 @@
-.main-toolbar {
+:host {
+  display: block;
   position: sticky;
   top: 0;
-  z-index: 1000;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 100;
+}
+
+.main-toolbar {
+  box-sizing: border-box;
+  display: grid;
+  grid-template: 'brand page search actions' / auto minmax(0, 1fr) minmax(0, 17rem) auto;
+  align-items: center;
+  gap: var(--fs-space-3);
+  min-height: var(--fs-header-height, 64px);
+  padding: var(--fs-space-1) var(--fs-space-4);
+  background: var(--fs-surface);
+  color: var(--fs-text);
+  border-bottom: 1px solid var(--fs-divider);
+}
+
+.brand-group,
+.page-context,
+.toolbar-actions,
+.public-links {
+  display: flex;
+  align-items: center;
+  gap: var(--fs-space-2);
+}
+
+.brand-group {
+  grid-area: brand;
 }
 
 .brand {
-  font-weight: bold;
-  font-size: 1.25rem;
-  letter-spacing: 0.5px;
-}
-
-.spacer {
-  flex: 1 1 auto;
-}
-
-.nav-links {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.menu-hover-wrapper {
   display: inline-flex;
   align-items: center;
+  gap: var(--fs-space-2);
+  color: var(--fs-text);
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-decoration: none;
 }
 
-.active-link {
-  background-color: rgba(255, 255, 255, 0.15);
+.brand-logo {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: currentColor;
+  mask: url('/assets/img/fastaval-logo.png') center / contain no-repeat;
 }
 
-.lang-switcher-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-right: 0.5rem;
+.fastival-badge {
+  padding: var(--fs-space-1) var(--fs-space-2);
+  border: 1px solid var(--fs-divider);
+  border-radius: 999px;
+  background: var(--fs-selected);
+  color: var(--fs-text);
+  font-size: 0.75rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.flag-icon {
-  display: inline-flex;
-  align-items: center;
+.page-context {
+  grid-area: page;
+  min-width: 0;
 }
 
-.flag-img,
-.flag-svg {
+.page-heading {
+  min-width: 0;
+}
+
+.page-breadcrumb,
+.page-title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-breadcrumb {
+  color: var(--fs-muted);
+  font-size: 0.75rem;
+}
+
+.page-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.toolbar-search,
+.public-links {
+  grid-area: search;
+}
+
+.toolbar-search {
+  position: relative;
+
+  > [nz-icon] {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    inset-inline-start: var(--fs-space-3);
+    transform: translateY(-50%);
+    color: var(--fs-muted);
+    pointer-events: none;
+  }
+
+  input {
+    width: 100%;
+    padding-inline-start: 2rem;
+  }
+}
+
+.public-links {
+  justify-content: flex-end;
+}
+
+.toolbar-actions {
+  grid-area: actions;
+  justify-content: flex-end;
+  gap: var(--fs-space-1);
+}
+
+.account-details {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 1rem;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--fs-divider);
+}
+
+.flag-img {
   width: 22px;
   height: 15px;
   border-radius: 2px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  vertical-align: middle;
   object-fit: cover;
+}
 
-  &.flag-option {
-    margin-right: 0.6rem;
+@media (max-width: 900px) {
+  .main-toolbar {
+    grid-template:
+      'brand actions'
+      'page search' / minmax(0, 1fr) auto;
+    gap: var(--fs-space-1) var(--fs-space-2);
+    padding-inline: var(--fs-space-2);
+  }
+
+  .brand {
+    gap: var(--fs-space-1);
+    font-size: 1rem;
+  }
+
+  .brand-logo {
+    width: 22px;
+    height: 22px;
+  }
+
+  .fastival-badge {
+    padding-inline: var(--fs-space-1);
+  }
+
+  .page-title {
+    font-size: 1rem;
+  }
+
+  .toolbar-search {
+    width: clamp(8rem, 42vw, 16rem);
   }
 }

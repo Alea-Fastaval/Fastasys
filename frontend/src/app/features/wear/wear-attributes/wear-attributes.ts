@@ -1,9 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import {
   CreateWearAttributeDto,
   UpdateWearAttributeDto,
@@ -11,7 +8,7 @@ import {
   WearAttribute,
   WearAttributeKind,
 } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { kindKey, sortAttributes } from '../wear-texts';
@@ -48,7 +45,7 @@ export function isChanged(row: AttributeRow): boolean {
 // keeps its id here. Its "Tilføj Kategori" (a new kind) isn't ported: the kinds are fixed (agreed 2026-11-26).
 @Component({
   selector: 'app-wear-attributes',
-  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, FormsModule, Card, TranslatePipe],
   templateUrl: './wear-attributes.html',
   styleUrl: './wear-attributes.scss',
 })

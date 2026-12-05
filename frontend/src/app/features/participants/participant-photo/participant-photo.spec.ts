@@ -60,7 +60,7 @@ describe('ParticipantPhotoComponent (Infosys photo/form, "Foto upload")', () => 
     fixture.detectChanges();
   };
 
-  const uploadButton = () => element.querySelector<HTMLButtonElement>('button.upload');
+  const uploadButton = () => element.querySelector<HTMLButtonElement>('app-button.upload button');
 
   it('loads the earlier photo, and uploads the cut-out with the original', async () => {
     const request = original();

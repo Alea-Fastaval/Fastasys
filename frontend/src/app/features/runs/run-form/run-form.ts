@@ -1,12 +1,10 @@
+import { NzSelectModule } from 'ng-zorro-antd/select';
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
 import { Run, RunRoom, UpdateRunDto } from '@shared/types';
-import { Card } from '@shared/components';
+import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { RunFlashService } from '../run-flash.service';
 
@@ -18,7 +16,7 @@ export function roomLabel(room: Pick<RunRoom, 'name' | 'location'>): string {
 // Infosys hold/edit/:id: (only the room can be changed) and its delete confirmation
 @Component({
   selector: 'app-run-form',
-  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatSelectModule, Card, TranslatePipe],
+  imports: [Button, NzSelectModule, FormsModule, Card, TranslatePipe],
   templateUrl: './run-form.html',
   styleUrl: './run-form.scss',
 })

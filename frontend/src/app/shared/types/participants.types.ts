@@ -1,5 +1,4 @@
 import { RunSeatRole } from './runs.types';
-import { FoodTypeOption, MealChoice } from './food.types';
 import { TicketChoice, TicketTypeOption } from './tickets.types';
 
 // Infosys deltagere.main_lang (da, en)
@@ -63,8 +62,6 @@ export interface ParticipantCriteria {
   notes?: string;
   // The Indgang section: only the rows set to "ja" or "nej"
   tickets?: TicketChoice[];
-  // The Mad section: only the meal times set to "ja" or "nej"
-  meals?: MealChoice[];
 }
 
 export interface QuickSearchStep {
@@ -298,6 +295,9 @@ export interface ParticipantMeal {
   // The food's name, e.g. "Aftensmad"
   category: string;
   isReceived: boolean;
+  quantity?: number;
+  handedOut?: number;
+  categoryEnglish?: string;
 }
 
 // One row of the Soveplads box
@@ -353,8 +353,6 @@ export interface ParticipantOptions {
   idCardTemplates: IdCardTemplateOption[];
   // The ticket types for the search box's Indgang section, in id order
   ticketTypes: TicketTypeOption[];
-  // The food types with their meal times for the search box's Mad section, in id order
-  foodTypes: FoodTypeOption[];
 }
 
 export interface IdCardTemplateOption {

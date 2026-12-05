@@ -1,10 +1,8 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { WearMiniList } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { QueryParamsService, UnknownQueryParamError } from '@shared/services';
 import { miniListName } from '../wear-texts';
@@ -38,7 +36,7 @@ export function miniListParams(attributes: number[] | null, size: number | 'none
 // størrelse", which Infosys showed as every order of the type; fixed 2026-11-26). Annulled participants are left out.
 @Component({
   selector: 'app-wear-mini-list',
-  imports: [RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, RouterLink, Card, TranslatePipe],
   providers: [QueryParamsService],
   templateUrl: './wear-mini-list.html',
   styleUrl: './wear-mini-list.scss',

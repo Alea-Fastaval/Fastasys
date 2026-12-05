@@ -1,8 +1,8 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/resources/tickets"
-      ><mat-icon>arrow_back</mat-icon> {{ 'tickets.allTitle' | translate }}</a
-    >
+    <app-button appearance="quiet" route="/resources/tickets" icon="arrow-left">
+      {{ 'tickets.allTitle' | translate }}
+    </app-button>
     <h1>{{ 'tickets.stats.heading' | translate }}</h1>
   </header>
 

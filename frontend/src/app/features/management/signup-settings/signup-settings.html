@@ -5,7 +5,9 @@
   } @if (error(); as error) {
   <p class="error" role="alert">{{ 'signupSettings.' + error | translate }}</p>
   @if (!loaded() && error !== 'forbidden') {
-  <button mat-button (click)="load()" [disabled]="loading()">{{ 'signupSettings.retry' | translate }}</button>
+  <app-button appearance="quiet" (click)="load()" [disabled]="loading()">
+    {{ 'signupSettings.retry' | translate }}
+  </app-button>
   } } @if (settings(); as s) {
   <app-card [title]="'signupSettings.opening' | translate">
     <p class="signup-status" [class.open]="s.status.isSignupOpen">
@@ -16,11 +18,13 @@
     </p>
     <p>{{ 'signupSettings.description' | translate }}</p>
     <form (ngSubmit)="submit()">
-      <mat-slide-toggle name="isOpen" [(ngModel)]="isOpen" [disabled]="busy()" (ngModelChange)="updated.set(false)">
+      <label nz-checkbox name="isOpen" [(ngModel)]="isOpen" [nzDisabled]="busy()" (ngModelChange)="updated.set(false)">
         {{ 'signupSettings.switch' | translate }}
-      </mat-slide-toggle>
+      </label>
       <div class="form-actions">
-        <button mat-raised-button type="submit" [disabled]="!canSubmit()">{{ 'common.save' | translate }}</button>
+        <app-button appearance="primary" type="submit" [disabled]="!canSubmit()">
+          {{ 'common.save' | translate }}
+        </app-button>
       </div>
       @if (updated()) {
       <p role="status">{{ 'signupSettings.updated' | translate }}</p>

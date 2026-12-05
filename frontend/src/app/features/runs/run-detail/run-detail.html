@@ -1,6 +1,6 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/runs"><mat-icon>arrow_back</mat-icon> {{ 'runs.allRuns' | translate }}</a>
+    <app-button appearance="quiet" route="/runs" icon="arrow-left"> {{ 'runs.allRuns' | translate }}</app-button>
   </header>
 
   @if (flash(); as f) {
@@ -11,9 +11,9 @@
   <p class="flash">{{ 'activities.messages.cancelledHelp' | translate }}</p>
   }
   <app-card [title]="'runs.detailTitle' | translate">
-    <a mat-stroked-button class="edit-link" [routerLink]="['/runs', r.id, 'edit']">
-      <mat-icon>edit</mat-icon> {{ 'runs.editDelete' | translate }}
-    </a>
+    <app-button class="edit-link" [route]="['/runs', r.id, 'edit']" icon="edit">
+      {{ 'runs.editDelete' | translate }}
+    </app-button>
 
     <dl class="field-list">
       <div>
@@ -65,7 +65,7 @@
             [attr.aria-label]="'runs.fields.karma' | translate"
             [title]="'runs.fields.karma' | translate"
           >
-            <mat-icon aria-hidden="true">balance</mat-icon>
+            <span nz-icon nzType="dashboard" aria-hidden="true"></span>
           </th>
           <th>{{ 'runs.fields.role' | translate }}</th>
           <th><span class="visually-hidden">{{ 'runs.buttons.remove' | translate }}</span></th>
@@ -79,9 +79,9 @@
           <td class="karma">{{ seat.karma }}</td>
           <td>{{ 'runs.roles.' + seat.role | translate }}</td>
           <td>
-            <button mat-button color="warn" type="button" [disabled]="busy()" (click)="delete(seat.participantId)">
+            <app-button appearance="danger" [disabled]="busy()" (click)="delete(seat.participantId)">
               {{ 'runs.buttons.remove' | translate }}
-            </button>
+            </app-button>
           </td>
         </tr>
         }
@@ -91,23 +91,33 @@
     @if (!r.isCancelled) {
     <form class="add-participant" #seatForm="ngForm" (ngSubmit)="create()">
       <h4>{{ 'runs.addParticipant' | translate }}</h4>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'runs.fields.participantId' | translate }}</mat-label>
-        <input matInput type="number" name="participantId" min="1" required [(ngModel)]="participantId" />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'runs.chooseRole' | translate }}</mat-label>
-        <mat-select name="role" required [(ngModel)]="role">
+      <div class="form-field">
+        <label for="run-detail-participantId">{{ 'runs.fields.participantId' | translate }}</label>
+        <input
+          id="run-detail-participantId"
+          appInput
+          type="number"
+          name="participantId"
+          min="1"
+          required
+          [(ngModel)]="participantId"
+        />
+      </div>
+      <div class="form-field">
+        <label for="run-detail-role">{{ 'runs.chooseRole' | translate }}</label>
+        <nz-select nzId="run-detail-role" name="role" required [(ngModel)]="role">
           @for (option of roles; track option) {
-          <mat-option [value]="option" [disabled]="!canAdd(r, option)">
-            {{ 'runs.roleOptions.' + option | translate }}
-          </mat-option>
+          <nz-option
+            [nzValue]="option"
+            [nzDisabled]="!canAdd(r, option)"
+            [nzLabel]="('runs.roleOptions.' + option | translate)"
+          />
           }
-        </mat-select>
-      </mat-form-field>
-      <button mat-raised-button color="primary" type="submit" [disabled]="busy() || seatForm.invalid">
+        </nz-select>
+      </div>
+      <app-button appearance="primary" type="submit" [disabled]="busy() || seatForm.invalid">
         {{ 'runs.buttons.add' | translate }}
-      </button>
+      </app-button>
     </form>
     }
   </app-card>

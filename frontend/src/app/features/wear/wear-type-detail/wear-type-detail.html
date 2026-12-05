@@ -1,6 +1,8 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/wear/types"><mat-icon>arrow_back</mat-icon> {{ 'wear.typesTitle' | translate }}</a>
+    <app-button appearance="quiet" route="/wear/types" icon="arrow-left">
+      {{ 'wear.typesTitle' | translate }}
+    </app-button>
   </header>
 
   @if (flash) {
@@ -13,9 +15,7 @@
   <app-card [title]="('wear.detailTitle' | translate) + ': ' + w.nameDanish">
     @if (mayEdit) {
     <div class="card-actions">
-      <a mat-stroked-button [routerLink]="['/wear/types', w.id, 'edit']">
-        <mat-icon>edit</mat-icon> {{ 'wear.editDelete' | translate }}
-      </a>
+      <app-button [route]="['/wear/types', w.id, 'edit']" icon="edit"> {{ 'wear.editDelete' | translate }} </app-button>
     </div>
     }
 

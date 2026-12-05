@@ -1,8 +1,8 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/resources/tickets"
-      ><mat-icon>arrow_back</mat-icon> {{ 'tickets.allTitle' | translate }}</a
-    >
+    <app-button appearance="quiet" route="/resources/tickets" icon="arrow-left">
+      {{ 'tickets.allTitle' | translate }}
+    </app-button>
   </header>
 
   @if (notFound()) {
@@ -10,10 +10,10 @@
   } @if (confirmingDelete()) {
   <app-card [title]="'tickets.deleteConfirmTitle' | translate">
     <div class="form-actions">
-      <button mat-raised-button color="warn" type="button" [disabled]="busy()" (click)="confirmDelete()">
+      <app-button appearance="danger" [disabled]="busy()" (click)="confirmDelete()">
         {{ 'tickets.buttons.delete' | translate }}
-      </button>
-      <button mat-button type="button" (click)="cancelDelete()">{{ 'tickets.buttons.cancel' | translate }}</button>
+      </app-button>
+      <app-button appearance="quiet" (click)="cancelDelete()"> {{ 'tickets.buttons.cancel' | translate }} </app-button>
     </div>
   </app-card>
   } @else if (form(); as f) {
@@ -26,55 +26,69 @@
 
     <form (ngSubmit)="submit()">
       <div class="form-grid">
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'tickets.fields.name' | translate }}</mat-label>
-          <input matInput name="name" required [maxlength]="maxNameLength" [(ngModel)]="f.name" />
-        </mat-form-field>
+        <div class="form-field wide">
+          <label for="ticket-type-form-name">{{ 'tickets.fields.name' | translate }}</label>
+          <input
+            id="ticket-type-form-name"
+            appInput
+            name="name"
+            required
+            [maxlength]="maxNameLength"
+            [(ngModel)]="f.name"
+          />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'tickets.fields.price' | translate }}</mat-label>
-          <input matInput type="number" name="price" required min="0" step="1" [(ngModel)]="f.price" />
-          <span matTextSuffix>DKK</span>
-        </mat-form-field>
+        <div class="form-field">
+          <label for="ticket-type-form-price">{{ 'tickets.fields.price' | translate }}</label>
+          <input
+            id="ticket-type-form-price"
+            appInput
+            type="number"
+            name="price"
+            required
+            min="0"
+            step="1"
+            [(ngModel)]="f.price"
+          />
+          <small class="form-hint">DKK</small>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'tickets.fields.kind' | translate }}</mat-label>
-          <mat-select name="kind" required [(ngModel)]="f.kind">
+        <div class="form-field">
+          <label for="ticket-type-form-kind">{{ 'tickets.fields.kind' | translate }}</label>
+          <nz-select nzId="ticket-type-form-kind" name="kind" required [(ngModel)]="f.kind">
             @for (kind of kinds; track kind) {
-            <mat-option [value]="kind">{{ 'tickets.kinds.' + kind | translate }}</mat-option>
+            <nz-option [nzValue]="kind" [nzLabel]="('tickets.kinds.' + kind | translate)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
 
         <div class="checkboxes wide">
-          <mat-checkbox name="isAllConvention" [(ngModel)]="f.isAllConvention">
+          <label nz-checkbox name="isAllConvention" [(ngModel)]="f.isAllConvention">
             {{ 'tickets.fields.isAllConvention' | translate }}
-          </mat-checkbox>
+          </label>
         </div>
 
         <!-- A partout type and an Alea membership have no day of their own; the API gives them the convention's first
              day (agreed 2026-11-25) -->
         @if (hasOwnDay(f)) {
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'tickets.fields.day' | translate }}</mat-label>
-          <mat-select name="day" required [(ngModel)]="f.day">
+        <div class="form-field">
+          <label for="ticket-type-form-day">{{ 'tickets.fields.day' | translate }}</label>
+          <nz-select nzId="ticket-type-form-day" name="day" required [(ngModel)]="f.day">
             @for (day of days(); track day) {
-            <mat-option [value]="day">{{ dayText(day) }}</mat-option>
+            <nz-option [nzValue]="day" [nzLabel]="dayText(day)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
         }
       </div>
 
       <div class="form-actions">
-        <button mat-raised-button color="primary" type="submit" [disabled]="!canSubmit(f)">
+        <app-button appearance="primary" type="submit" [disabled]="!canSubmit(f)">
           {{ (typeId() === null ? 'tickets.buttons.create' : 'tickets.buttons.update') | translate }}
-        </button>
+        </app-button>
         @if (typeId() !== null) {
-        <button mat-button type="button" (click)="cancel()">{{ 'tickets.buttons.cancel' | translate }}</button>
-        <button mat-button color="warn" type="button" (click)="askDelete()">
-          {{ 'tickets.buttons.delete' | translate }}
-        </button>
+        <app-button appearance="quiet" (click)="cancel()"> {{ 'tickets.buttons.cancel' | translate }} </app-button>
+        <app-button appearance="danger" (click)="askDelete()"> {{ 'tickets.buttons.delete' | translate }} </app-button>
         }
       </div>
     </form>

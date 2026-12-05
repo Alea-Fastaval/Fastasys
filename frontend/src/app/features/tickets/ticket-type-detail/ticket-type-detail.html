@@ -1,8 +1,8 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/resources/tickets"
-      ><mat-icon>arrow_back</mat-icon> {{ 'tickets.allTitle' | translate }}</a
-    >
+    <app-button appearance="quiet" route="/resources/tickets" icon="arrow-left">
+      {{ 'tickets.allTitle' | translate }}
+    </app-button>
   </header>
 
   @if (flash) {
@@ -13,9 +13,9 @@
   <app-card [title]="('tickets.fields.name' | translate) + ': ' + t.name">
     @if (mayEdit) {
     <div class="card-actions">
-      <a mat-stroked-button [routerLink]="['/resources/tickets', t.id, 'edit']">
-        <mat-icon>edit</mat-icon> {{ 'tickets.editDelete' | translate }}
-      </a>
+      <app-button [route]="['/resources/tickets', t.id, 'edit']" icon="edit">
+        {{ 'tickets.editDelete' | translate }}
+      </app-button>
     </div>
     }
 

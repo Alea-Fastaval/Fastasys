@@ -135,7 +135,6 @@ const options: ParticipantOptions = {
   games: [],
   idCardTemplates: [],
   ticketTypes: [],
-  foodTypes: [],
 };
 
 describe('editorValue', () => {
@@ -256,9 +255,9 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(element.querySelector('.info-boxes app-participant-entrance-food .line.meals')).not.toBeNull();
     expect(element.querySelector('.info-boxes app-participant-wear .wear-orders')).not.toBeNull();
     // The IDkort box works: photo upload, the card, and the template
-    expect(element.querySelector('.info-boxes app-participant-id-card a.photo-upload')?.getAttribute('href')).toBe(
-      '/participants/7/photo',
-    );
+    expect(
+      element.querySelector('.info-boxes app-participant-id-card app-button.photo-upload a')?.getAttribute('href'),
+    ).toBe('/participants/7/photo');
     expect(element.querySelector('.info-boxes app-participant-sleeping .not-ported')).not.toBeNull();
     expect(element.querySelector('.info-boxes app-participant-price .not-ported')).not.toBeNull();
     // Aktiviteter comes after the notes, as in Infosys
@@ -284,7 +283,9 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     ]);
     expect(actions.every(a => a.querySelector('button')?.disabled)).toBe(true);
     // The Spillerseddel link of Personlig info too
-    expect(element.querySelector<HTMLButtonElement>('.card-actions button.character-sheet')?.disabled).toBe(true);
+    expect(element.querySelector<HTMLButtonElement>('.card-actions app-button.character-sheet button')?.disabled).toBe(
+      true,
+    );
   });
 
   it('shows the check-in buttons for a participant who is neither checked in nor annulled', async () => {
@@ -426,7 +427,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(element.querySelector('app-participant-activity-signups tbody')?.textContent).toContain(
       'Andet spil / Other game',
     );
-    expect(element.querySelector('app-participant-activity-signups a.edit-signups')).not.toBeNull();
+    expect(element.querySelector('app-participant-activity-signups app-button.edit-signups a')).not.toBeNull();
 
     const box = fixture.debugElement.query(By.directive(ParticipantActivitySignupsComponent))
       .componentInstance as ParticipantActivitySignupsComponent;
@@ -442,13 +443,13 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
   it("doesn't let the wishes of an activity-locked participant be changed", async () => {
     const { element } = await setup({ ...participant, details: { ...details, isActivityLocked: true } });
 
-    expect(element.querySelector('app-participant-activity-signups a.edit-signups')).toBeNull();
+    expect(element.querySelector('app-participant-activity-signups app-button.edit-signups a')).toBeNull();
   });
 
   it('links the Aktiviteter box to the seat editor for users who may edit activities', async () => {
     const { element } = await setup(participant, true);
 
-    expect(element.querySelector('app-participant-activities a.edit-seats')?.getAttribute('href')).toBe(
+    expect(element.querySelector('app-participant-activities app-button.edit-seats a')?.getAttribute('href')).toBe(
       '/participants/7/activities',
     );
   });
@@ -456,11 +457,11 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
   it('has no seat editor link for users who may not edit activities, or when the participant is activity-locked', async () => {
     // Infosys hides "Ret/slet" when Aktivitets-låst is ja; without Activity-admin, Infonaut or admin it shows "no access"
     const withoutRight = await setup(participant, false);
-    expect(withoutRight.element.querySelector('a.edit-seats')).toBeNull();
+    expect(withoutRight.element.querySelector('app-button.edit-seats a')).toBeNull();
 
     TestBed.resetTestingModule();
     const locked = await setup({ ...participant, details: { ...details, isActivityLocked: true } }, true);
-    expect(locked.element.querySelector('a.edit-seats')).toBeNull();
+    expect(locked.element.querySelector('app-button.edit-seats a')).toBeNull();
   });
 
   it('shows only the personal info to users who may only view participants', async () => {
@@ -484,7 +485,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
       a => a.dataset['action'],
     );
     expect(actions).toEqual(['printCharacterSheet', 'paymentMode']);
-    expect(element.querySelector('.card-actions button.character-sheet')).not.toBeNull();
+    expect(element.querySelector('.card-actions app-button.character-sheet button')).not.toBeNull();
     expect(element.querySelector('.card-actions a')).toBeNull();
   });
 
@@ -504,8 +505,8 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
       'Andet spil',
     );
     // Without the details nothing can be changed, even with the right to edit activities
-    expect(element.querySelector('a.edit-seats')).toBeNull();
-    expect(element.querySelector('a.edit-signups')).toBeNull();
+    expect(element.querySelector('app-button.edit-seats a')).toBeNull();
+    expect(element.querySelector('app-button.edit-signups a')).toBeNull();
   });
 
   it('saves a clicked field and shows the result', async () => {

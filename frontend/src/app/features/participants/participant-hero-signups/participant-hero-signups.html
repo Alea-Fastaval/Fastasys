@@ -1,13 +1,9 @@
 <app-card [title]="'participants.heroSignups.title' | translate">
   @if (canEdit) {
   <div class="card-actions">
-    <a
-      mat-stroked-button
-      class="edit-hero-signups"
-      [routerLink]="['/participants', participantId, 'hero-availability']"
-    >
-      <mat-icon>edit</mat-icon> {{ 'participants.activities.editDelete' | translate }}
-    </a>
+    <app-button class="edit-hero-signups" [route]="['/participants', participantId, 'hero-availability']" icon="edit">
+      {{ 'participants.activities.editDelete' | translate }}
+    </app-button>
   </div>
   }
   <!-- Infosys shows no rows when the participant has no signups -->

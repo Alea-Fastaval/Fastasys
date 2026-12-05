@@ -1,8 +1,8 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button [routerLink]="['/participants', participantId]"
-      ><mat-icon>arrow_back</mat-icon> {{ 'participants.seats.backToParticipant' | translate }}</a
-    >
+    <app-button appearance="quiet" [route]="['/participants', participantId]" icon="arrow-left">
+      {{ 'participants.seats.backToParticipant' | translate }}
+    </app-button>
   </header>
 
   @if (notFound()) {
@@ -14,23 +14,17 @@
       <section class="entrance">
         <h4>{{ 'participants.entranceFood.entrance' | translate }}</h4>
         <div class="choose">
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'participants.entranceFoodWear.ticketType' | translate }}</mat-label>
-            <mat-select name="chosenTicketId" [(ngModel)]="chosenTicketId">
+          <div class="form-field">
+            <label for="entrance-food-wear-ticket">{{ 'participants.entranceFoodWear.ticketType' | translate }}</label>
+            <nz-select nzId="entrance-food-wear-ticket" name="chosenTicketId" [(ngModel)]="chosenTicketId">
               @for (type of p.ticketTypes; track type.id) {
-              <mat-option [value]="type.id">{{ ticketText(type) }}</mat-option>
+              <nz-option [nzValue]="type.id" [nzLabel]="ticketText(type)" />
               }
-            </mat-select>
-          </mat-form-field>
-          <button
-            mat-stroked-button
-            type="button"
-            class="add-ticket"
-            [disabled]="chosenTicketId === null"
-            (click)="addTicket()"
-          >
-            <mat-icon>add</mat-icon> {{ 'participants.entranceFoodWear.add' | translate }}
-          </button>
+            </nz-select>
+          </div>
+          <app-button class="add-ticket" [disabled]="chosenTicketId === null" (click)="addTicket()" icon="plus">
+            {{ 'participants.entranceFoodWear.add' | translate }}
+          </app-button>
         </div>
 
         <table class="row-list ticket-list">
@@ -39,59 +33,9 @@
             <tr>
               <td class="ticket">{{ ticketText(ticket) }}</td>
               <td class="actions">
-                <button mat-button type="button" color="warn" (click)="removeTicket(ticket)">
+                <app-button appearance="danger" (click)="removeTicket(ticket)">
                   {{ 'participants.seats.delete' | translate }}
-                </button>
-              </td>
-            </tr>
-            }
-          </tbody>
-        </table>
-      </section>
-      } @if (mealsPage(); as p) {
-      <section class="food">
-        <h4>{{ 'participants.entranceFood.meals' | translate }}</h4>
-        <div class="choose">
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'participants.entranceFoodWear.foodType' | translate }}</mat-label>
-            <mat-select name="chosenFoodId" [(ngModel)]="chosenFoodId" (ngModelChange)="foodChanged()">
-              <mat-option [value]="null">{{ 'participants.entranceFoodWear.choose' | translate }}</mat-option>
-              @for (food of p.foodTypes; track food.id) {
-              <mat-option [value]="food.id">{{ food.nameDanish }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          @if (chosenFood(); as food) {
-          <mat-form-field appearance="outline" class="narrow">
-            <mat-label>{{ 'participants.entranceFoodWear.day' | translate }}</mat-label>
-            <mat-select name="chosenMealTimeId" [(ngModel)]="chosenMealTimeId">
-              <mat-option [value]="null">{{ 'participants.entranceFoodWear.choose' | translate }}</mat-option>
-              @for (mealTime of food.mealTimes; track mealTime.id) {
-              <mat-option [value]="mealTime.id">{{ dayText(mealTime.time) }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          }
-          <button
-            mat-stroked-button
-            type="button"
-            class="add-meal"
-            [disabled]="chosenMealTimeId === null"
-            (click)="addMeal()"
-          >
-            <mat-icon>add</mat-icon> {{ 'participants.entranceFoodWear.add' | translate }}
-          </button>
-        </div>
-
-        <table class="row-list meal-list">
-          <tbody>
-            @for (meal of meals(); track meal.mealTimeId) {
-            <tr>
-              <td class="meal">{{ meal.foodName }} {{ dayText(meal.time) }}</td>
-              <td class="actions">
-                <button mat-button type="button" color="warn" (click)="removeMeal(meal)">
-                  {{ 'participants.seats.delete' | translate }}
-                </button>
+                </app-button>
               </td>
             </tr>
             }
@@ -102,51 +46,59 @@
       <section class="wear">
         <h4>{{ 'participants.entranceFoodWear.wear' | translate }}</h4>
         <div class="choose">
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'participants.entranceFoodWear.wearType' | translate }}</mat-label>
-            <mat-select name="chosenWearTypeId" [(ngModel)]="chosenWearTypeId" (ngModelChange)="wearTypeChanged()">
-              <mat-option [value]="null">{{ 'participants.entranceFoodWear.choose' | translate }}</mat-option>
+          <div class="form-field">
+            <label for="entrance-food-wear-wear-type">{{ 'participants.entranceFoodWear.wearType' | translate }}</label>
+            <nz-select
+              nzId="entrance-food-wear-wear-type"
+              name="chosenWearTypeId"
+              [(ngModel)]="chosenWearTypeId"
+              (ngModelChange)="wearTypeChanged()"
+            >
+              <nz-option [nzValue]="null" [nzLabel]="('participants.entranceFoodWear.choose' | translate)" />
               @for (type of p.wearTypes; track type.id) {
-              <mat-option [value]="type.id">{{ type.nameDanish }}</mat-option>
+              <nz-option [nzValue]="type.id" [nzLabel]="type.nameDanish" />
               }
-            </mat-select>
-          </mat-form-field>
+            </nz-select>
+          </div>
           @if (chosenWearType(); as type) {
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'participants.entranceFoodWear.price' | translate }}</mat-label>
-            <mat-select name="chosenPriceId" [(ngModel)]="chosenPriceId">
+          <div class="form-field">
+            <label for="entrance-food-wear-price">{{ 'participants.entranceFoodWear.price' | translate }}</label>
+            <nz-select nzId="entrance-food-wear-price" name="chosenPriceId" [(ngModel)]="chosenPriceId">
               @for (price of type.prices; track price.id) {
-              <mat-option [value]="price.id">{{ priceOptionText(price) }}</mat-option>
+              <nz-option [nzValue]="price.id" [nzLabel]="priceOptionText(price)" />
               }
-            </mat-select>
-          </mat-form-field>
+            </nz-select>
+          </div>
           @for (choice of wearChoices(); track choice.kind; let i = $index) {
-          <mat-form-field appearance="outline" class="narrow attribute-select">
-            <mat-label>{{ kindKey(choice.kind) | translate }}</mat-label>
-            <mat-select
+          <div class="form-field narrow attribute-select">
+            <label [attr.for]="'entrance-food-wear-attribute-' + i">{{ kindKey(choice.kind) | translate }}</label>
+            <nz-select
+              [nzId]="'entrance-food-wear-attribute-' + i"
               [name]="'attribute' + i"
               [(ngModel)]="chosenAttributeIds[i]"
               (ngModelChange)="attributeChanged()"
             >
               @for (option of attributeOptions(i); track option.attribute.id) {
-              <mat-option [value]="option.attribute.id">{{ option.attribute.nameDanish }}</mat-option>
+              <nz-option [nzValue]="option.attribute.id" [nzLabel]="option.attribute.nameDanish" />
               }
-            </mat-select>
-          </mat-form-field>
+            </nz-select>
+          </div>
           } }
-          <mat-form-field appearance="outline" class="narrow">
-            <mat-label>{{ 'participants.entranceFoodWear.amount' | translate }}</mat-label>
-            <input matInput type="number" min="1" step="1" name="wearAmount" [(ngModel)]="wearAmount" />
-          </mat-form-field>
-          <button
-            mat-stroked-button
-            type="button"
-            class="add-wear"
-            [disabled]="chosenPriceId === null"
-            (click)="addWear()"
-          >
-            <mat-icon>add</mat-icon> {{ 'participants.entranceFoodWear.add' | translate }}
-          </button>
+          <div class="form-field narrow">
+            <label for="entrance-food-wear-amount">{{ 'participants.entranceFoodWear.amount' | translate }}</label>
+            <input
+              id="entrance-food-wear-amount"
+              appInput
+              type="number"
+              min="1"
+              step="1"
+              name="wearAmount"
+              [(ngModel)]="wearAmount"
+            />
+          </div>
+          <app-button class="add-wear" [disabled]="chosenPriceId === null" (click)="addWear()" icon="plus">
+            {{ 'participants.entranceFoodWear.add' | translate }}
+          </app-button>
         </div>
 
         <table class="row-list wear-list">
@@ -155,9 +107,9 @@
             <tr>
               <td class="wear-order">{{ wearRowText(row) }}</td>
               <td class="actions">
-                <button mat-button type="button" color="warn" (click)="removeWear(row)">
+                <app-button appearance="danger" (click)="removeWear(row)">
                   {{ 'participants.seats.delete' | translate }}
-                </button>
+                </app-button>
               </td>
             </tr>
             }
@@ -167,9 +119,9 @@
       }
 
       <div class="form-actions">
-        <button mat-raised-button color="primary" type="submit" [disabled]="busy()">
+        <app-button appearance="primary" type="submit" [disabled]="busy()">
           {{ 'participants.seats.update' | translate }}
-        </button>
+        </app-button>
       </div>
     </form>
   </app-card>

@@ -1,13 +1,9 @@
 <app-card [title]="'participants.entranceFood.title' | translate">
   @if (canEdit) {
   <div class="card-actions">
-    <a
-      mat-stroked-button
-      class="edit-entrance-food"
-      [routerLink]="['/participants', participantId, 'entrance-food-wear']"
-    >
-      <mat-icon>edit</mat-icon> {{ 'participants.activities.editDelete' | translate }}
-    </a>
+    <app-button class="edit-entrance-food" [route]="['/participants', participantId, 'entrance-food-wear']" icon="edit">
+      {{ 'participants.activities.editDelete' | translate }}
+    </app-button>
   </div>
   }
   <!-- The space after the colon is inside <strong>: Angular drops whitespace-only text between elements -->
@@ -29,7 +25,11 @@
     <!-- Infosys shows no list for a participant without meals -->
     <ul class="meal-list">
       @for (meal of meals; track $index) {
-      <li>{{ mealText(meal) }} — (<em>{{ receivedKey(meal) | translate }}</em>)</li>
+      <li>
+        {{ mealText(meal) }} — @if (meal.quantity && meal.quantity > 1) {
+        <em>{{ meal.handedOut ?? 0 }}/{{ meal.quantity }} {{ 'participants.entranceFood.received' | translate }}</em>
+        } @else { (<em>{{ receivedKey(meal) | translate }}</em>) }
+      </li>
       }
     </ul>
     }

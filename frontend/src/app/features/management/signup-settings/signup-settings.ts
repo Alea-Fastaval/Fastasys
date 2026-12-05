@@ -1,9 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { Card } from '@shared/components';
+import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { SignupSettings, UpdateSignupSettings } from '@shared/types';
 import { formatConventionDateTime } from '../../participants/participant-format';
@@ -20,7 +19,7 @@ export function signupStatusKey(settings: SignupSettings): SignupStatusKey {
 
 @Component({
   selector: 'app-signup-settings',
-  imports: [FormsModule, MatButtonModule, MatSlideToggleModule, Card, TranslatePipe],
+  imports: [Button, FormsModule, NzCheckboxModule, Card, TranslatePipe],
   templateUrl: './signup-settings.html',
   styleUrl: './signup-settings.scss',
 })

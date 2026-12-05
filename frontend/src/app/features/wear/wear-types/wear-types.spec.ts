@@ -57,15 +57,15 @@ describe('WearTypesComponent (Infosys wear/showwear)', () => {
       ['1', 'T-shirt', ''],
     ]);
     expect(element.querySelector('tbody a')?.getAttribute('href')).toBe('/wear/types/2');
-    expect(element.querySelector('.move-up')).toBeNull();
+    expect(element.querySelector('app-button.move-up button')).toBeNull();
     expect(element.querySelector('a[href="/wear/types/new"]')).toBeNull();
   });
 
   it('moves a type with the arrows and reloads the list (wearlist.js switch_row)', () => {
     const { fixture, element } = render(['wear_edit'], types);
 
-    const up = element.querySelectorAll<HTMLButtonElement>('.move-up');
-    const down = element.querySelectorAll<HTMLButtonElement>('.move-down');
+    const up = element.querySelectorAll<HTMLButtonElement>('app-button.move-up button');
+    const down = element.querySelectorAll<HTMLButtonElement>('app-button.move-down button');
     // The first type can't go up and the last can't go down
     expect(up[0].disabled).toBe(true);
     expect(down[1].disabled).toBe(true);

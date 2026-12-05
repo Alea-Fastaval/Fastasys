@@ -89,6 +89,18 @@ describe('ParticipantsComponent (Infosys deltager/visalle and search_result)', (
     expect(element.querySelector('tbody tr')?.textContent).toContain('Aarhus');
   });
 
+  it('opens the search form from the navigation link', async () => {
+    const { harness, element, component } = await open('/participants?showSearch=true');
+    httpMock.expectOne('/api/participants/options').flush({ categories: [], organizerAreas: [], ticketTypes: [] });
+    await answer(harness, search());
+
+    expect(element.querySelector('app-participant-search-form')).not.toBeNull();
+    component.toggleSearch();
+    await settle(harness);
+    expect(TestBed.inject(Router).url).toBe('/participants');
+    expect(element.querySelector('app-participant-search-form')).toBeNull();
+  });
+
   it('filters the rows on the full name (fixed)', async () => {
     const { harness, element } = await open('/participants?filter=anna%20hansen');
     await answer(harness, search());
@@ -153,7 +165,7 @@ describe('ParticipantsComponent (Infosys deltager/visalle and search_result)', (
     const { harness, element } = await open('/participants');
     await answer(harness, search());
 
-    expect(element.querySelector('a.id-card-templates')?.getAttribute('href')).toBe('/id-card-templates');
+    expect(element.querySelector('app-button.id-card-templates a')?.getAttribute('href')).toBe('/id-card-templates');
   });
 
   it('does not link users who may only view participants to the ID card templates', async () => {
@@ -161,7 +173,7 @@ describe('ParticipantsComponent (Infosys deltager/visalle and search_result)', (
     const { harness, element } = await open('/participants');
     await answer(harness, search());
 
-    expect(element.querySelector('a.id-card-templates')).toBeNull();
+    expect(element.querySelector('app-button.id-card-templates a')).toBeNull();
   });
 
   it('removes a search it does not understand from the URL and says so', async () => {

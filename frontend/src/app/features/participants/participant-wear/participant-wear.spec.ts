@@ -60,12 +60,14 @@ describe('ParticipantWearComponent', () => {
     // Infosys deltager/updatemadwear/:id:
     const element = await render([shirt], true);
 
-    expect(element.querySelector('a.edit-wear')?.getAttribute('href')).toBe('/participants/7/entrance-food-wear');
+    expect(element.querySelector('app-button.edit-wear a')?.getAttribute('href')).toBe(
+      '/participants/7/entrance-food-wear',
+    );
   });
 
   it('has no "Ret/slet" link for other users', async () => {
     const element = await render([shirt]);
 
-    expect(element.querySelector('a.edit-wear')).toBeNull();
+    expect(element.querySelector('app-button.edit-wear a')).toBeNull();
   });
 });

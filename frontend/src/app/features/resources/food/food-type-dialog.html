@@ -1,0 +1,94 @@
+<form #typeForm="ngForm" (ngSubmit)="typeForm.valid && save()">
+  <div class="dialog-fields">
+    <div class="form-field">
+      <label for="food-type-dialog-name">{{ 'foodManagement.nameDanish' | translate }}</label>
+      <input
+        id="food-type-dialog-name"
+        appInput
+        name="name"
+        [(ngModel)]="fields.name"
+        [readonly]="saving()"
+        required
+        maxlength="256"
+      />
+    </div>
+    <div class="form-field">
+      <label for="food-type-dialog-nameEnglish">{{ 'foodManagement.nameEnglish' | translate }}</label>
+      <input
+        id="food-type-dialog-nameEnglish"
+        appInput
+        name="nameEnglish"
+        [(ngModel)]="fields.nameEnglish"
+        [readonly]="saving()"
+        required
+        maxlength="256"
+      />
+    </div>
+    <div class="form-field">
+      <label for="food-type-dialog-price">{{ 'foodManagement.priceDkk' | translate }}</label>
+      <input
+        id="food-type-dialog-price"
+        appInput
+        name="price"
+        type="number"
+        min="0"
+        step="0.01"
+        [(ngModel)]="fields.price"
+        [readonly]="saving()"
+        required
+      />
+    </div>
+    @if (servingsByDay.length) {
+    <div class="form-field">
+      <label for="food-type-dialog-typeServing">{{ 'foodManagement.serving' | translate }}</label>
+      <nz-select
+        nzId="food-type-dialog-typeServing"
+        name="typeServing"
+        required
+        [ngModel]="fields.servingId"
+        (ngModelChange)="changeServing($event)"
+        [nzDisabled]="saving()"
+      >
+        @for (group of servingsByDay; track group[0]) {
+        <nz-option-group [nzLabel]="servingDate(group[0])">
+          @for (serving of group[1]; track serving.id) {
+          <nz-option
+            [nzValue]="serving.id"
+            [nzLabel]="(serving.date | date: 'dd/MM') + ' ' + ('foodManagement.periods.' + serving.mealPeriod | translate) + ' · ' + (serving.startsAt.slice(0, 5)) + '–' + (serving.endsAt.slice(0, 5))"
+          />
+          }
+        </nz-option-group>
+        }
+      </nz-select>
+      @if (assignedServings.length > 1) {
+      <small class="form-hint">{{ 'foodManagement.chooseServingToKeep' | translate }}</small>
+      }
+    </div>
+    } @else {
+    <p>{{ 'foodManagement.noTypeServings' | translate }}</p>
+    }
+    <div class="form-field">
+      <label for="food-type-dialog-diet">{{ 'foodManagement.diet' | translate }}</label>
+      <nz-select nzId="food-type-dialog-diet" name="diet" [(ngModel)]="fields.diet" [nzDisabled]="saving()" required>
+        @for (diet of diets; track diet) {
+        <nz-option [nzValue]="diet" [nzLabel]="('foodManagement.diets.' + diet | translate)" />
+        }
+      </nz-select>
+    </div>
+    @if (error(); as error) {
+    <p role="alert">{{ error | translate }}</p>
+    }
+  </div>
+  <div class="dialog-actions">
+    <app-button appearance="quiet" (click)="cancel()" [disabled]="saving()">
+      {{ 'common.cancel' | translate }}
+    </app-button>
+    <app-button
+      appearance="primary"
+      type="submit"
+      [disabled]="saving() || typeForm.invalid || fields.servingId === null"
+    >
+      {{ 'common.save' | translate }}
+    </app-button>
+  </div>
+</form>

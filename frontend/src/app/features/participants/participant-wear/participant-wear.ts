@@ -1,9 +1,6 @@
 import { Component, Input } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { ParticipantWearOrder } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { priceText } from '../participant-price/participant-price';
 
@@ -21,7 +18,7 @@ export function wearOrderText(order: ParticipantWearOrder, pieces: string, size:
 // participant's wear.
 @Component({
   selector: 'app-participant-wear',
-  imports: [RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, Card, TranslatePipe],
   templateUrl: './participant-wear.html',
   styleUrl: './participant-wear.scss',
 })

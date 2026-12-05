@@ -1,14 +1,10 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
+import { NzSelectModule } from 'ng-zorro-antd/select';
 import {
   ParticipantCategory,
   WearAttribute,
@@ -17,7 +13,7 @@ import {
   WearTypeDetail,
   WearTypeFieldsDto,
 } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card, Checkbox, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { WearFlashService } from '../wear-flash.service';
 import { KindGroup, byKind, kindKey } from '../wear-texts';
@@ -132,18 +128,7 @@ export function linkedImageIds(links: WearImageLink[]): number[] {
 // until "Fold ud" was clicked; here they are always shown.
 @Component({
   selector: 'app-wear-type-form',
-  imports: [
-    FormsModule,
-    RouterLink,
-    MatButtonModule,
-    MatCheckboxModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-    MatSelectModule,
-    Card,
-    TranslatePipe,
-  ],
+  imports: [Button, Checkbox, Input, NzCheckboxModule, NzSelectModule, FormsModule, Card, TranslatePipe],
   templateUrl: './wear-type-form.html',
   styleUrl: './wear-type-form.scss',
 })

@@ -1,5 +1,5 @@
+import { Button } from '@shared/components';
 import { Component, Input } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { Participant } from '@shared/types';
 import { TranslatePipe } from '@shared/pipes';
 
@@ -70,7 +70,7 @@ export function participantActions(p: Participant): ParticipantAction[] {
 // shows Registrer bankoverførsel. The quick search keeps the mode.
 @Component({
   selector: 'app-participant-actions',
-  imports: [MatButtonModule, TranslatePipe],
+  imports: [Button, TranslatePipe],
   templateUrl: './participant-actions.html',
   styleUrl: './participant-actions.scss',
 })

@@ -5,84 +5,88 @@
       <p>{{ 'users.subtitle' | translate }}</p>
     </div>
     <div class="header-actions">
-      <button mat-raised-button color="primary" (click)="openCreateUserModal()">
-        <mat-icon>person_add</mat-icon> {{ 'users.addUser' | translate }}
-      </button>
+      <app-button appearance="primary" (click)="openCreateUserModal()" icon="user-add">
+        {{ 'users.addUser' | translate }}
+      </app-button>
     </div>
   </header>
 
   <!-- USERS MANAGEMENT TABLE -->
   <div class="toolbar">
-    <mat-form-field appearance="outline" class="search-field">
-      <mat-label>{{ 'users.searchPlaceholder' | translate }}</mat-label>
-      <input matInput [(ngModel)]="searchQuery" (keyup.enter)="loadUsers()" placeholder="e.g. admin" />
-      <mat-icon matSuffix (click)="loadUsers()">search</mat-icon>
-    </mat-form-field>
+    <div class="form-field search-field">
+      <label for="users-searchQuery">{{ 'users.searchPlaceholder' | translate }}</label>
+      <div class="user-search-control">
+        <input
+          id="users-searchQuery"
+          appInput
+          [(ngModel)]="searchQuery"
+          (keyup.enter)="loadUsers()"
+          placeholder="e.g. admin"
+        />
+        <app-button
+          appearance="quiet"
+          iconOnly
+          (click)="loadUsers()"
+          [ariaLabel]="'users.searchPlaceholder' | translate"
+          icon="search"
+        />
+      </div>
+    </div>
   </div>
 
-  <table mat-table [dataSource]="users()" class="mat-elevation-z2 full-table">
-    <ng-container matColumnDef="id">
-      <th mat-header-cell *matHeaderCellDef>{{ 'common.id' | translate }}</th>
-      <td mat-cell *matCellDef="let u">{{ u.id }}</td>
-    </ng-container>
-
-    <ng-container matColumnDef="username">
-      <th mat-header-cell *matHeaderCellDef>{{ 'users.username' | translate }}</th>
-      <td mat-cell *matCellDef="let u">
-        <strong>{{ u.username }}</strong>
-      </td>
-    </ng-container>
-
-    <ng-container matColumnDef="fullName">
-      <th mat-header-cell *matHeaderCellDef>{{ 'users.fullName' | translate }}</th>
-      <td mat-cell *matCellDef="let u">{{ u.firstName }} {{ u.lastName }}</td>
-    </ng-container>
-
-    <ng-container matColumnDef="email">
-      <th mat-header-cell *matHeaderCellDef>{{ 'common.email' | translate }}</th>
-      <td mat-cell *matCellDef="let u">{{ u.email }}</td>
-    </ng-container>
-
-    <ng-container matColumnDef="roles">
-      <th mat-header-cell *matHeaderCellDef>{{ 'users.roles' | translate }}</th>
-      <td mat-cell *matCellDef="let u">
-        @for (role of u.roles; track role.id) {
-        <app-badge variant="neutral">{{ role.name }}</app-badge>
-        } @empty {
-        <span class="text-muted">{{ 'users.noRoles' | translate }}</span>
-        }
-      </td>
-    </ng-container>
-
-    <ng-container matColumnDef="status">
-      <th mat-header-cell *matHeaderCellDef>{{ 'common.status' | translate }}</th>
-      <td mat-cell *matCellDef="let u">
-        <app-badge [variant]="u.isActive ? 'success' : 'danger'">
-          {{ (u.isActive ? 'common.active' : 'common.inactive') | translate }}
-        </app-badge>
-      </td>
-    </ng-container>
-
-    <ng-container matColumnDef="actions">
-      <th mat-header-cell *matHeaderCellDef>{{ 'common.actions' | translate }}</th>
-      <td mat-cell *matCellDef="let u">
-        <button mat-icon-button color="primary" (click)="openEditUserModal(u)" [title]="'users.editUser' | translate">
-          <mat-icon>edit</mat-icon>
-        </button>
-        <button
-          mat-icon-button
-          [color]="u.isActive ? 'warn' : 'accent'"
-          (click)="toggleActive(u)"
-          [title]="(u.isActive ? 'users.deactivateUser' : 'users.activateUser') | translate"
-        >
-          <mat-icon>{{ u.isActive ? 'block' : 'check_circle' }}</mat-icon>
-        </button>
-      </td>
-    </ng-container>
-
-    <tr mat-header-row *matHeaderRowDef="userColumns"></tr>
-    <tr mat-row *matRowDef="let row; columns: userColumns"></tr>
-  </table>
+  <nz-table #userTable [nzData]="users()" [nzFrontPagination]="false" [nzShowPagination]="false" class="full-table">
+    <thead>
+      <tr>
+        <th>{{ 'common.id' | translate }}</th>
+        <th>{{ 'users.username' | translate }}</th>
+        <th>{{ 'users.fullName' | translate }}</th>
+        <th>{{ 'common.email' | translate }}</th>
+        <th>{{ 'users.roles' | translate }}</th>
+        <th>{{ 'common.status' | translate }}</th>
+        <th>{{ 'common.actions' | translate }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (u of userTable.data; track u.id) {
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>
+          <strong>{{ u.username }}</strong>
+        </td>
+        <td>{{ u.firstName }} {{ u.lastName }}</td>
+        <td>{{ u.email }}</td>
+        <td>
+          @for (role of u.roles; track role.id) {
+          <app-badge variant="neutral">{{ role.name }}</app-badge>
+          } @empty {
+          <span class="text-muted">{{ 'users.noRoles' | translate }}</span>
+          }
+        </td>
+        <td>
+          <app-badge [variant]="u.isActive ? 'success' : 'danger'">
+            {{ (u.isActive ? 'common.active' : 'common.inactive') | translate }}
+          </app-badge>
+        </td>
+        <td>
+          <app-button
+            iconOnly
+            appearance="quiet"
+            (click)="openEditUserModal(u)"
+            [tooltip]="'users.editUser' | translate"
+            icon="edit"
+          />
+          <app-button
+            iconOnly
+            [appearance]="u.isActive ? 'danger' : 'quiet'"
+            (click)="toggleActive(u)"
+            [tooltip]="(u.isActive ? 'users.deactivateUser' : 'users.activateUser') | translate"
+            [icon]="u.isActive ? 'stop' : 'check-circle'"
+          />
+        </td>
+      </tr>
+      }
+    </tbody>
+  </nz-table>
 
   <!-- Modal Form (User Create/Edit) -->
   @if (showUserModal()) {
@@ -91,65 +95,68 @@
       <app-card [title]="(editingUserId() ? 'users.editUser' : 'users.createUser') | translate">
         <form (ngSubmit)="saveUser()" #userForm="ngForm">
           @if (!editingUserId()) {
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>{{ 'users.username' | translate }}</mat-label>
-            <input matInput [(ngModel)]="formUser.username" name="username" required />
-          </mat-form-field>
+          <div class="form-field full-width">
+            <label for="users-username">{{ 'users.username' | translate }}</label>
+            <input id="users-username" appInput [(ngModel)]="formUser.username" name="username" required />
+          </div>
           }
 
           <div class="form-row">
-            <mat-form-field appearance="outline">
-              <mat-label>{{ 'users.firstName' | translate }}</mat-label>
-              <input matInput [(ngModel)]="formUser.firstName" name="firstName" required />
-            </mat-form-field>
+            <div class="form-field">
+              <label for="users-firstName">{{ 'users.firstName' | translate }}</label>
+              <input id="users-firstName" appInput [(ngModel)]="formUser.firstName" name="firstName" required />
+            </div>
 
-            <mat-form-field appearance="outline">
-              <mat-label>{{ 'users.lastName' | translate }}</mat-label>
-              <input matInput [(ngModel)]="formUser.lastName" name="lastName" required />
-            </mat-form-field>
+            <div class="form-field">
+              <label for="users-lastName">{{ 'users.lastName' | translate }}</label>
+              <input id="users-lastName" appInput [(ngModel)]="formUser.lastName" name="lastName" required />
+            </div>
           </div>
 
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>{{ 'users.email' | translate }}</mat-label>
-            <input matInput type="email" [(ngModel)]="formUser.email" name="email" required />
-          </mat-form-field>
+          <div class="form-field full-width">
+            <label for="users-email">{{ 'users.email' | translate }}</label>
+            <input id="users-email" appInput type="email" [(ngModel)]="formUser.email" name="email" required />
+          </div>
 
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>{{ (editingUserId() ? 'users.passwordPlaceholder' : 'users.password') | translate }}</mat-label>
+          <div class="form-field full-width">
+            <label for="users-password"
+              >{{ (editingUserId() ? 'users.passwordPlaceholder' : 'users.password') | translate }}</label
+            >
             <input
-              matInput
+              id="users-password"
+              appInput
               type="password"
               [(ngModel)]="formUser.password"
               name="password"
               [required]="!editingUserId()"
             />
-          </mat-form-field>
+          </div>
 
           <div class="form-section">
             <span class="section-label">{{ 'users.assignedRoles' | translate }}</span>
             <div class="roles-grid">
               @for (role of availableRoles(); track role.id) {
-              <mat-checkbox
+              <app-checkbox
                 [checked]="isRoleSelectedForUser(role.id)"
-                (change)="toggleUserRoleSelection(role.id, $event.checked)"
+                (checkedChange)="toggleUserRoleSelection(role.id, $event)"
               >
                 {{ role.name }} <span class="role-desc">({{ role.description }})</span>
-              </mat-checkbox>
+              </app-checkbox>
               }
             </div>
           </div>
 
           <div class="form-section">
-            <mat-checkbox [(ngModel)]="formUser.isActive" name="isActive"
-              >{{ 'users.activeAccount' | translate }}</mat-checkbox
+            <label nz-checkbox [(ngModel)]="formUser.isActive" name="isActive"
+              >{{ 'users.activeAccount' | translate }}</label
             >
           </div>
 
           <div class="modal-actions">
-            <button mat-button type="button" (click)="closeUserModal()">{{ 'common.cancel' | translate }}</button>
-            <button mat-raised-button color="primary" type="submit" [disabled]="!userForm.form.valid">
+            <app-button appearance="quiet" (click)="closeUserModal()"> {{ 'common.cancel' | translate }} </app-button>
+            <app-button appearance="primary" type="submit" [disabled]="!userForm.form.valid">
               {{ (editingUserId() ? 'common.save' : 'common.create') | translate }}
-            </button>
+            </app-button>
           </div>
         </form>
       </app-card>

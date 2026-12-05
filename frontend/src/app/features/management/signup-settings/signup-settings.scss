@@ -7,10 +7,10 @@
 }
 .signup-status {
   font-weight: 600;
-  color: #b91c1c;
+  color: var(--fs-danger);
 }
 .signup-status.open {
-  color: #15803d;
+  color: var(--fs-success);
 }
 .form-actions {
   margin-top: 1rem;
@@ -28,11 +28,11 @@
   margin: 0;
 }
 .hint {
-  color: #555;
+  color: var(--fs-muted);
   font-size: 0.875rem;
 }
 .error {
-  color: #b91c1c;
+  color: var(--fs-danger);
 }
 @media (max-width: 600px) {
   .dates {

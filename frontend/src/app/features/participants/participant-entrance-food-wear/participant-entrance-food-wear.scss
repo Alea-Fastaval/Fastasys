@@ -11,29 +11,29 @@
 .flash {
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #fef2f2;
-  color: #991b1b;
+  background: var(--fs-danger-bg);
+  color: var(--fs-danger);
 }
 
 h4 {
   margin: 0 0 0.75rem;
 }
 
-// Infosys separates Indgang, Mad and Wear with a line
+// Infosys separates Indgang and Wear with a line
 section + section {
   margin-top: 1.5rem;
   padding-top: 1rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--fs-divider);
 }
 
 // The selects with "Tilføj" after them
 .choose {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: flex-end;
   gap: 0 1rem;
 
-  mat-form-field {
+  .form-field {
     min-width: 320px;
   }
 
@@ -41,10 +41,14 @@ section + section {
     min-width: 140px;
     width: 140px;
   }
+
+  app-button {
+    margin-bottom: var(--fs-space-2);
+  }
 }
 
 // The wear section has more selects; they wrap onto more lines
-.wear .choose mat-form-field:not(.narrow) {
+.wear .choose .form-field:not(.narrow) {
   min-width: 240px;
 }
 
@@ -55,7 +59,7 @@ section + section {
 
   td {
     padding: 0.25rem 0;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--fs-divider);
     vertical-align: middle;
   }
 

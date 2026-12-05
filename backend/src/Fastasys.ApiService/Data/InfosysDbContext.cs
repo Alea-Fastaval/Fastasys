@@ -38,8 +38,10 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
 
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<FoodType> FoodTypes => Set<FoodType>();
-    public DbSet<MealTime> MealTimes => Set<MealTime>();
-    public DbSet<ParticipantMeal> ParticipantMeals => Set<ParticipantMeal>();
+    public DbSet<ParticipantFood> ParticipantFoods => Set<ParticipantFood>();
+    public DbSet<FoodServing> FoodServings => Set<FoodServing>();
+    public DbSet<FoodHandout> FoodHandouts => Set<FoodHandout>();
+    public DbSet<FoodOffer> FoodOffers => Set<FoodOffer>();
     public DbSet<WearType> WearTypes => Set<WearType>();
     public DbSet<WearPrice> WearPrices => Set<WearPrice>();
     public DbSet<WearAttribute> WearAttributes => Set<WearAttribute>();
@@ -237,6 +239,25 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             category.HasData(HeroSeed.Categories);
         });
 
+        modelBuilder
+            .Entity<ParticipantFood>()
+            .HasKey(pf => new
+            {
+                pf.ParticipantId,
+                pf.FoodTypeId,
+                pf.Date,
+            });
+
+        modelBuilder.Entity<FoodType>().Property(food => food.MealPeriod).HasConversion<string>();
+        modelBuilder.Entity<FoodType>().Property(food => food.Diet).HasConversion<string>();
+        modelBuilder.Entity<FoodServing>().Property(serving => serving.MealPeriod).HasConversion<string>();
+        modelBuilder.Entity<FoodServing>().HasIndex(serving => new { serving.Date, serving.MealPeriod }).IsUnique();
+        modelBuilder.Entity<FoodServing>().HasMany(serving => serving.FoodTypes).WithMany().UsingEntity("FoodServingTypes");
+        modelBuilder.Entity<FoodHandout>().HasOne(handout => handout.Order).WithMany(order => order.Handouts)
+            .HasForeignKey(handout => new { handout.ParticipantId, handout.FoodTypeId, handout.OrderDate });
+        modelBuilder.Entity<FoodOffer>().HasOne(offer => offer.Order).WithMany(order => order.Offers)
+            .HasForeignKey(offer => new { offer.ParticipantId, offer.FoodTypeId, offer.OrderDate });
+
         // Infosys deltagere_gdstilmeldinger: primary key (deltager_id, period, category_id), foreign keys without ON
         // DELETE CASCADE. Deleting a participant removes their availability (Infosys's code does that,
         // Deltagere::removeDiySignup); a category that is used can't be deleted. "Any category" (Infosys 0) is a missing
@@ -264,37 +285,6 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 })
                 .IsUnique()
                 .AreNullsDistinct(false);
-        });
-
-        // Infosys mad: kategori is unique
-        modelBuilder.Entity<FoodType>().HasIndex(f => f.NameDanish).IsUnique();
-
-        // Infosys madtider: unique (mad_id, dato). Its foreign key has no ON DELETE CASCADE, so Infosys couldn't delete a
-        // food type with meal times; agreed 2026-11-25: deleting a food type deletes its meal times, which is refused while
-        // participants have ordered one of them (participant_meals is RESTRICT).
-        modelBuilder.Entity<MealTime>(mealTime =>
-        {
-            mealTime.HasOne(m => m.FoodType)
-                .WithMany(f => f.MealTimes)
-                .HasForeignKey(m => m.FoodTypeId)
-                .OnDelete(DeleteBehavior.Cascade);
-            mealTime.HasIndex(m => new { m.FoodTypeId, m.Time }).IsUnique();
-        });
-
-        // Infosys deltagere_madtider has the primary key (deltager_id, madtid_id) and foreign keys without ON DELETE
-        // CASCADE. Deleting a participant removes their meals (Infosys's code does that); an ordered meal time can't be
-        // deleted.
-        modelBuilder.Entity<ParticipantMeal>(meal =>
-        {
-            meal.HasKey(m => new { m.ParticipantId, m.MealTimeId });
-            meal.HasOne(m => m.Participant)
-                .WithMany(p => p.Meals)
-                .HasForeignKey(m => m.ParticipantId)
-                .OnDelete(DeleteBehavior.Cascade);
-            meal.HasOne(m => m.MealTime)
-                .WithMany()
-                .HasForeignKey(m => m.MealTimeId)
-                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // Infosys wearpriser: unique (wear_id, brugerkategori_id), foreign keys without ON DELETE CASCADE; Infosys deleted

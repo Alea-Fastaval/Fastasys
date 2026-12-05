@@ -1,5 +1,5 @@
 .page-container {
-  padding: 2rem;
+  padding: clamp(var(--fs-space-4), 3vw, 2rem);
   max-width: 1400px;
   margin: 0 auto;
 }
@@ -25,12 +25,12 @@ h1 {
 .flash {
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #ecfdf5;
-  color: #065f46;
+  background: var(--fs-success-bg);
+  color: var(--fs-success);
 
   &.error {
-    background: #fef2f2;
-    color: #991b1b;
+    background: var(--fs-danger-bg);
+    color: var(--fs-danger);
   }
 }
 
@@ -39,6 +39,15 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1.5rem;
+  margin-top: 0;
+}
+
+.participant-results {
+  margin-top: var(--fs-space-4);
+}
+
+.table-scroll {
+  overflow: auto;
 }
 
 .link {
@@ -49,10 +58,10 @@ h1 {
   background: none;
   padding: 0;
   cursor: pointer;
-  color: inherit;
+  color: var(--fs-link);
   font: inherit;
 
-  mat-icon {
+  [nz-icon] {
     font-size: 1.1rem;
     width: 1.1rem;
     height: 1.1rem;
@@ -73,16 +82,16 @@ h1 {
 }
 
 .addable-column {
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
-  background: #fff;
+  border: 1px solid var(--fs-control-border);
+  border-radius: var(--fs-radius);
+  background: var(--fs-surface);
   padding: 0.2rem 0.5rem;
   cursor: pointer;
   font: inherit;
 
   &.active {
-    background: #dbeafe;
-    border-color: #3b82f6;
+    background: var(--fs-selected);
+    border-color: var(--fs-link);
   }
 }
 
@@ -93,21 +102,31 @@ h1 {
   gap: 0.5rem;
   margin-bottom: 0.5rem;
 
-  select,
   input {
     margin: 0 0.3rem;
+    width: min(100%, 14rem);
+  }
+
+  app-select {
+    min-width: 5rem;
+    margin-inline: var(--fs-space-1);
   }
 }
 
 .participants-table {
   width: 100%;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  th {
+    background: var(--fs-canvas);
+  }
 
   th,
   td {
     text-align: left;
     padding: 0.4rem 0.6rem;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--fs-divider);
     vertical-align: top;
   }
 
@@ -115,8 +134,9 @@ h1 {
     white-space: pre-line;
   }
 
-  tbody tr:nth-child(even) {
-    background: #f9fafb;
+  tbody tr:focus-within,
+  tbody tr:hover {
+    background: var(--fs-selected);
   }
 
   .empty {
@@ -125,7 +145,7 @@ h1 {
   }
 
   a {
-    color: inherit;
+    color: var(--fs-link);
   }
 }
 

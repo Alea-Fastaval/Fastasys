@@ -1,11 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatSelectModule } from '@angular/material/select';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NzSelectModule } from 'ng-zorro-antd/select';
 import {
   HERO_PERIOD_HOURS,
   HERO_PERIODS,
@@ -16,7 +13,7 @@ import {
   SignupStatus,
   UpdateParticipantHeroAvailabilityDto,
 } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { ParticipantFlashService } from '../participant-flash.service';
@@ -52,16 +49,7 @@ export function addHeroPeriod(rows: HeroAvailability[], row: HeroAvailability): 
 // be chosen, like in the signup, and "Alle" is the signup's any category (agreed 2026-11-26).
 @Component({
   selector: 'app-participant-hero-availability',
-  imports: [
-    FormsModule,
-    RouterLink,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatSelectModule,
-    Card,
-    TranslatePipe,
-  ],
+  imports: [Button, NzSelectModule, FormsModule, Card, TranslatePipe],
   templateUrl: './participant-hero-availability.html',
   styleUrl: './participant-hero-availability.scss',
 })

@@ -1,6 +1,6 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/wear"><mat-icon>arrow_back</mat-icon> {{ 'wear.title' | translate }}</a>
+    <app-button appearance="quiet" route="/wear" icon="arrow-left"> {{ 'wear.title' | translate }} </app-button>
   </header>
 
   @if (failed()) {
@@ -37,18 +37,18 @@
               </td>
               <td class="button-cell">
                 @if (isChanged(row)) {
-                <button mat-stroked-button type="button" class="save" [disabled]="busy()" (click)="save(row)">
+                <app-button class="save" [disabled]="busy()" (click)="save(row)">
                   {{ 'wear.buttons.saveAttribute' | translate }}
-                </button>
+                </app-button>
                 }
               </td>
             </tr>
             }
           </tbody>
         </table>
-        <button mat-button type="button" class="add-item" (click)="addRow(kind)">
-          <mat-icon>add</mat-icon> {{ 'wear.buttons.addAttribute' | translate }}
-        </button>
+        <app-button appearance="quiet" class="add-item" (click)="addRow(kind)" icon="plus">
+          {{ 'wear.buttons.addAttribute' | translate }}
+        </app-button>
       </div>
       }
     </div>

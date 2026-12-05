@@ -1,34 +1,27 @@
-.atom-card {
-  background: var(--surface-color, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 12px;
-  padding: 1.5rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
-  position: relative;
+:host {
+  display: block;
+  min-width: 0;
+}
 
-  &.hoverable:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
-  }
+.atom-card {
+  display: block;
+  border-color: var(--fs-divider);
 }
 .atom-card-header {
-  margin-bottom: 1rem;
+  margin-bottom: var(--fs-space-4);
 }
 .atom-card-title {
   font-size: 1.2rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--fs-text);
   margin: 0;
 }
 .atom-card-subtitle {
   font-size: 0.85rem;
-  color: #64748b;
+  color: var(--fs-muted);
   margin-top: 0.25rem;
   display: block;
 }
 .atom-card-content {
-  color: #334155;
+  color: var(--fs-text);
 }

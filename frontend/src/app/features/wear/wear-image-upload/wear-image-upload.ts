@@ -1,10 +1,7 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { CreateWearImageDto, WearImage } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 
 // The largest image the API takes (ImageFiles.MaxBytes)
@@ -33,7 +30,7 @@ export function readAsDataUrl(file: Blob): Promise<string> {
 // 10 MB is refused before it is sent (Infosys had no limit of its own).
 @Component({
   selector: 'app-wear-image-upload',
-  imports: [RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, Card, TranslatePipe],
   templateUrl: './wear-image-upload.html',
   styleUrl: './wear-image-upload.scss',
 })

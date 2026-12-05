@@ -1,10 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { ActivatedRoute } from '@angular/router';
 import { WearAttribute, WearTypeDetail } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
 import { priceText } from '../../participants/participant-price/participant-price';
@@ -16,7 +14,7 @@ import { KindGroup, byKind, kindKey } from '../wear-texts';
 // Brugerkategori, Pris)
 @Component({
   selector: 'app-wear-type-detail',
-  imports: [RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, Card, TranslatePipe],
   templateUrl: './wear-type-detail.html',
   styleUrl: './wear-type-detail.scss',
 })

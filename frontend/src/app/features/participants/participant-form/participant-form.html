@@ -9,12 +9,12 @@
     <p>{{ 'participants.deleteConfirm.warning' | translate }}</p>
     <p>{{ 'participants.deleteConfirm.annulInstead' | translate }}</p>
     <div class="form-actions">
-      <button mat-raised-button color="warn" type="button" [disabled]="busy()" (click)="confirmDelete()">
+      <app-button appearance="danger" [disabled]="busy()" (click)="confirmDelete()">
         {{ 'participants.deleteConfirm.confirm' | translate }}
-      </button>
-      <button mat-button type="button" (click)="cancelDelete()">
+      </app-button>
+      <app-button appearance="quiet" (click)="cancelDelete()">
         {{ 'participants.deleteConfirm.cancel' | translate }}
-      </button>
+      </app-button>
     </div>
   </app-card>
   } @else if (form(); as f) {
@@ -34,97 +34,122 @@
       }
 
       <div class="form-grid">
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.birthDate' | translate }}</mat-label>
-          <input matInput type="date" name="birthDate" [(ngModel)]="f.birthDate" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="participant-form-birthDate">{{ 'participants.fields.birthDate' | translate }}</label>
+          <input id="participant-form-birthDate" appInput type="date" name="birthDate" [(ngModel)]="f.birthDate" />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.category' | translate }}</mat-label>
-          <mat-select name="categoryId" [(ngModel)]="f.categoryId">
+        <div class="form-field">
+          <label for="participant-form-categoryId">{{ 'participants.fields.category' | translate }}</label>
+          <nz-select nzId="participant-form-categoryId" name="categoryId" [(ngModel)]="f.categoryId">
             @for (category of categories(); track category.id) {
-            <mat-option [value]="category.id">{{ category.name }}</mat-option>
+            <nz-option [nzValue]="category.id" [nzLabel]="(category.name)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.amountPaid' | translate }}</mat-label>
-          <input matInput type="number" name="amountPaid" [(ngModel)]="f.amountPaid" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="participant-form-amountPaid">{{ 'participants.fields.amountPaid' | translate }}</label>
+          <input id="participant-form-amountPaid" appInput type="number" name="amountPaid" [(ngModel)]="f.amountPaid" />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.firstName' | translate }}</mat-label>
-          <input matInput name="firstName" [(ngModel)]="f.firstName" maxlength="128" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="participant-form-firstName">{{ 'participants.fields.firstName' | translate }}</label>
+          <input id="participant-form-firstName" appInput name="firstName" [(ngModel)]="f.firstName" maxlength="128" />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.lastName' | translate }}</mat-label>
-          <input matInput name="lastName" [(ngModel)]="f.lastName" maxlength="256" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="participant-form-lastName">{{ 'participants.fields.lastName' | translate }}</label>
+          <input id="participant-form-lastName" appInput name="lastName" [(ngModel)]="f.lastName" maxlength="256" />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.email' | translate }}</mat-label>
-          <input matInput name="email" [(ngModel)]="f.email" maxlength="512" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="participant-form-email">{{ 'participants.fields.email' | translate }}</label>
+          <input id="participant-form-email" appInput name="email" [(ngModel)]="f.email" maxlength="512" />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.addressLine1' | translate }}</mat-label>
-          <input matInput name="addressLine1" [(ngModel)]="f.addressLine1" maxlength="128" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="participant-form-addressLine1">{{ 'participants.fields.addressLine1' | translate }}</label>
+          <input
+            id="participant-form-addressLine1"
+            appInput
+            name="addressLine1"
+            [(ngModel)]="f.addressLine1"
+            maxlength="128"
+          />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.addressLine2' | translate }}</mat-label>
-          <input matInput name="addressLine2" [(ngModel)]="f.addressLine2" maxlength="128" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="participant-form-addressLine2">{{ 'participants.fields.addressLine2' | translate }}</label>
+          <input
+            id="participant-form-addressLine2"
+            appInput
+            name="addressLine2"
+            [(ngModel)]="f.addressLine2"
+            maxlength="128"
+          />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.zipCode' | translate }}</mat-label>
-          <input matInput name="zipCode" [(ngModel)]="f.zipCode" maxlength="32" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="participant-form-zipCode">{{ 'participants.fields.zipCode' | translate }}</label>
+          <input id="participant-form-zipCode" appInput name="zipCode" [(ngModel)]="f.zipCode" maxlength="32" />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.city' | translate }}</mat-label>
-          <input matInput name="city" [(ngModel)]="f.city" maxlength="128" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="participant-form-city">{{ 'participants.fields.city' | translate }}</label>
+          <input id="participant-form-city" appInput name="city" [(ngModel)]="f.city" maxlength="128" />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.country' | translate }}</mat-label>
-          <mat-select name="countryCode" [(ngModel)]="f.countryCode">
+        <div class="form-field">
+          <label for="participant-form-countryCode">{{ 'participants.fields.country' | translate }}</label>
+          <nz-select nzId="participant-form-countryCode" name="countryCode" [(ngModel)]="f.countryCode">
             @for (country of countries(); track country.code) {
-            <mat-option [value]="country.code">{{ country.nameDanish }}</mat-option>
+            <nz-option [nzValue]="country.code" [nzLabel]="(country.nameDanish)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.phoneNumber' | translate }}</mat-label>
-          <input matInput name="phoneNumber" [(ngModel)]="f.phoneNumber" maxlength="32" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="participant-form-phoneNumber">{{ 'participants.fields.phoneNumber' | translate }}</label>
+          <input
+            id="participant-form-phoneNumber"
+            appInput
+            name="phoneNumber"
+            [(ngModel)]="f.phoneNumber"
+            maxlength="32"
+          />
+        </div>
 
         <ng-container
           *ngTemplateOutlet="yesNo; context: { name: 'smsSignup', label: 'participants.fields.smsSignup' }"
         />
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.preferredLanguage' | translate }}</mat-label>
-          <mat-select name="preferredLanguage" [(ngModel)]="f.preferredLanguage">
+        <div class="form-field">
+          <label for="participant-form-preferredLanguage"
+            >{{ 'participants.fields.preferredLanguage' | translate }}</label
+          >
+          <nz-select
+            nzId="participant-form-preferredLanguage"
+            name="preferredLanguage"
+            [(ngModel)]="f.preferredLanguage"
+          >
             @for (language of preferredLanguages; track language) {
-            <mat-option [value]="language"
-              >{{ 'participants.preferredLanguageCodes.' + language | translate }}</mat-option
-            >
+            <nz-option
+              [nzValue]="language"
+              [nzLabel]="('participants.preferredLanguageCodes.' + language | translate)"
+            />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
 
         <fieldset class="languages wide">
           <legend>{{ 'participants.fields.activityLanguages' | translate }}</legend>
           @for (language of participantLanguages; track language) {
-          <mat-checkbox
+          <app-checkbox
             [name]="'language' + language"
             [checked]="hasLanguage(f, language)"
-            (change)="toggleLanguage(f, language, $event.checked)"
-            >{{ 'participants.languageShort.' + language | translate }}</mat-checkbox
+            (checkedChange)="toggleLanguage(f, language, $event)"
+            >{{ 'participants.languageShort.' + language | translate }}</app-checkbox
           >
           }
         </fieldset>
@@ -154,10 +179,13 @@
           "
         />
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.desiredActivities' | translate }}</mat-label>
+        <div class="form-field">
+          <label for="participant-form-desiredActivities"
+            >{{ 'participants.fields.desiredActivities' | translate }}</label
+          >
           <input
-            matInput
+            id="participant-form-desiredActivities"
+            appInput
             type="number"
             name="desiredActivities"
             [min]="desiredMin"
@@ -165,12 +193,15 @@
             step="1"
             [(ngModel)]="f.desiredActivities"
           />
-        </mat-form-field>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.fields.desiredHeroTasks' | translate }}</mat-label>
+        <div class="form-field">
+          <label for="participant-form-desiredHeroTasks"
+            >{{ 'participants.fields.desiredHeroTasks' | translate }}</label
+          >
           <input
-            matInput
+            id="participant-form-desiredHeroTasks"
+            appInput
             type="number"
             name="desiredHeroTasks"
             [min]="desiredMin"
@@ -178,7 +209,7 @@
             step="1"
             [(ngModel)]="f.desiredHeroTasks"
           />
-        </mat-form-field>
+        </div>
 
         <ng-container *ngTemplateOutlet="yesNo; context: { name: 'isNoShow', label: 'participants.fields.isNoShow' }" />
         @if (participantId() !== null) {
@@ -190,60 +221,68 @@
           *ngTemplateOutlet="yesNo; context: { name: 'superGameMaster', label: 'participants.fields.superGm' }"
         />
 
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'participants.fields.youthClub' | translate }}</mat-label>
-          <input matInput name="youthClub" [(ngModel)]="f.youthClub" maxlength="128" />
-        </mat-form-field>
+        <div class="form-field wide">
+          <label for="participant-form-youthClub">{{ 'participants.fields.youthClub' | translate }}</label>
+          <input id="participant-form-youthClub" appInput name="youthClub" [(ngModel)]="f.youthClub" maxlength="128" />
+        </div>
 
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'participants.fields.organizerArea' | translate }}</mat-label>
-          <mat-select name="organizerAreaId" [(ngModel)]="f.organizerAreaId">
-            <mat-option [value]="null">{{ 'participants.noOrganizerArea' | translate }}</mat-option>
+        <div class="form-field wide">
+          <label for="participant-form-organizerAreaId">{{ 'participants.fields.organizerArea' | translate }}</label>
+          <nz-select
+            nzId="participant-form-organizerAreaId"
+            name="organizerAreaId"
+            [(ngModel)]="f.organizerAreaId"
+            [nzPlaceHolder]="('participants.noOrganizerArea' | translate)"
+          >
+            <nz-option [nzValue]="null" [nzLabel]="('participants.noOrganizerArea' | translate)" />
             @for (area of organizerAreas(); track area.id) {
-            <mat-option [value]="area.id">{{ area.nameDanish }}</mat-option>
+            <nz-option [nzValue]="area.id" [nzLabel]="(area.nameDanish)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
 
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'participants.fields.game' | translate }}</mat-label>
-          <mat-select name="gameActivityId" [(ngModel)]="f.gameActivityId">
-            <mat-option [value]="null">{{ 'participants.noGame' | translate }}</mat-option>
+        <div class="form-field wide">
+          <label for="participant-form-gameActivityId">{{ 'participants.fields.game' | translate }}</label>
+          <nz-select
+            nzId="participant-form-gameActivityId"
+            name="gameActivityId"
+            [(ngModel)]="f.gameActivityId"
+            [nzPlaceHolder]="('participants.noGame' | translate)"
+          >
+            <nz-option [nzValue]="null" [nzLabel]="('participants.noGame' | translate)" />
             @for (game of games(); track game.id) {
-            <mat-option [value]="game.id">{{ game.title }}</mat-option>
+            <nz-option [nzValue]="game.id" [nzLabel]="(game.title)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
       </div>
 
       <ng-template #yesNo let-name="name" let-label="label">
-        <mat-form-field appearance="outline">
-          <mat-label>{{ label | translate }}</mat-label>
-          <mat-select [name]="name" [(ngModel)]="$any(f)[name]">
-            <mat-option [value]="false">{{ 'participants.no' | translate }}</mat-option>
-            <mat-option [value]="true">{{ 'participants.yes' | translate }}</mat-option>
-          </mat-select>
-        </mat-form-field>
+        <div class="form-field">
+          <label [attr.for]="'participant-form-flag-' + name">{{ label | translate }}</label>
+          <nz-select [nzId]="'participant-form-flag-' + name" [name]="name" [(ngModel)]="$any(f)[name]">
+            <nz-option [nzValue]="false" [nzLabel]="('participants.no' | translate)" />
+            <nz-option [nzValue]="true" [nzLabel]="('participants.yes' | translate)" />
+          </nz-select>
+        </div>
       </ng-template>
 
       <div class="form-actions">
         @if (participantId() === null) {
-        <button mat-raised-button color="primary" type="submit" [disabled]="busy()">
+        <app-button appearance="primary" type="submit" [disabled]="busy()">
           {{ 'participants.buttons.create' | translate }}
-        </button>
-        <button mat-button type="button" (click)="cancel()">{{ 'participants.buttons.cancel' | translate }}</button>
+        </app-button>
+        <app-button appearance="quiet" (click)="cancel()"> {{ 'participants.buttons.cancel' | translate }} </app-button>
         } @else {
-        <button mat-raised-button color="primary" type="submit" [disabled]="busy()">
+        <app-button appearance="primary" type="submit" [disabled]="busy()">
           {{ 'participants.buttons.update' | translate }}
-        </button>
+        </app-button>
         @if (storedAnnulled()) {
-        <button mat-raised-button color="warn" type="button" [disabled]="busy()" (click)="askDelete()">
+        <app-button appearance="danger" [disabled]="busy()" (click)="askDelete()">
           {{ 'participants.buttons.delete' | translate }}
-        </button>
+        </app-button>
         } @else {
-        <button mat-stroked-button type="button" [disabled]="busy()" (click)="annul()">
-          {{ 'participants.buttons.annul' | translate }}
-        </button>
+        <app-button [disabled]="busy()" (click)="annul()"> {{ 'participants.buttons.annul' | translate }} </app-button>
         } }
       </div>
     </form>

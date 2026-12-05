@@ -74,30 +74,30 @@ describe('WearOrdersComponent (Infosys wear/detailed and wear/unfilled)', () => 
       ['wear.orders.kind: Kasket', 'Deltager', 'wear.orders.amount: 1', '', 'wear.orders.status: wear.orders.received'],
     ]);
     // Marking takes wear_distribute_edit
-    expect(element.querySelector('.hand-out')).toBeNull();
+    expect(element.querySelector('app-button.hand-out button')).toBeNull();
   });
 
   it('marks an order handed out by its id (Infosys flipped by participant and price)', async () => {
     const { fixture, element } = await render(['wear_distribute_edit'], true);
 
     expect(element.querySelector('h1')?.textContent).toBe('wear.orders.unfilledTitle');
-    element.querySelector<HTMLButtonElement>('.hand-out')?.click();
+    element.querySelector<HTMLButtonElement>('app-button.hand-out button')?.click();
     const request = http.expectOne('/api/wear-orders/5/received');
     expect(request.request.body).toEqual({ isReceived: true });
     request.flush(null);
     fixture.detectChanges();
 
-    expect(element.querySelector('.hand-out')?.textContent?.trim()).toBe('wear.orders.undoReceived');
+    expect(element.querySelector('app-button.hand-out button')?.textContent?.trim()).toBe('wear.orders.undoReceived');
   });
 
   it('says "Kunne ikke ændre markeringen" when marking fails', async () => {
     const { fixture, element } = await render(['wear_distribute_edit'], false);
 
-    element.querySelector<HTMLButtonElement>('.hand-out')?.click();
+    element.querySelector<HTMLButtonElement>('app-button.hand-out button')?.click();
     http.expectOne('/api/wear-orders/5/received').flush({}, { status: 500, statusText: 'Server error' });
     fixture.detectChanges();
 
     expect(element.querySelector('.mark-failed')).not.toBeNull();
-    expect(element.querySelector('.hand-out')?.textContent?.trim()).toBe('wear.orders.markReceived');
+    expect(element.querySelector('app-button.hand-out button')?.textContent?.trim()).toBe('wear.orders.markReceived');
   });
 });
