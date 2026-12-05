@@ -86,6 +86,10 @@ export class FoodApi {
     return firstValueFrom(this.http.get<FoodServing[]>(this.root + '/servings'));
   }
 
+  public deleteType(id: number) {
+    return firstValueFrom(this.http.delete<null>(this.root + '/types/' + id));
+  }
+
   public createServing(fields: ServingFields) {
     return firstValueFrom(
       this.http.post<FoodServing>(this.root + '/servings', {

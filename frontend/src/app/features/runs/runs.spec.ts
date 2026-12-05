@@ -168,7 +168,7 @@ describe('RunsComponent', () => {
     Array.from(element.querySelectorAll('tbody tr')).map(tr => tr.querySelector('td')?.textContent?.trim());
 
   const toggle = (element: HTMLElement, label: string) =>
-    Array.from(element.querySelectorAll<HTMLButtonElement>('mat-button-toggle button')).find(
+    Array.from(element.querySelectorAll<HTMLLabelElement>('label[nz-radio-button]')).find(
       button => button.textContent?.trim() === label,
     );
 
@@ -199,7 +199,7 @@ describe('RunsComponent', () => {
 
     expect(element.textContent).toContain('runs.messages.notFound');
     expect(element.querySelector('table')).toBeNull();
-    expect(element.querySelector('mat-button-toggle-group')).toBeNull();
+    expect(element.querySelector('nz-radio-group')).toBeNull();
   });
 
   it('shows the message left by the previous page', async () => {
@@ -212,7 +212,7 @@ describe('RunsComponent', () => {
   it('offers "Alle" and every activity type, with "Alle" chosen when the URL has no type', async () => {
     const { component, element } = await open('/runs', runs);
 
-    const labels = Array.from(element.querySelectorAll('mat-button-toggle')).map(t => t.textContent?.trim());
+    const labels = Array.from(element.querySelectorAll('label[nz-radio-button]')).map(t => t.textContent?.trim());
     expect(labels).toEqual([
       'runs.allTypes',
       'activities.types.Scenario',
@@ -221,7 +221,7 @@ describe('RunsComponent', () => {
       'activities.types.Junior',
       'activities.types.System',
     ]);
-    expect(toggle(element, 'runs.allTypes')?.getAttribute('aria-checked')).toBe('true');
+    expect(toggle(element, 'runs.allTypes')?.querySelector('input')?.checked).toBe(true);
     expect(rowIds(element)).toEqual(['3', '4', '6']);
     expect(component.visibleRuns().length).toBe(3);
   });
@@ -231,7 +231,7 @@ describe('RunsComponent', () => {
 
     expect(rowIds(element)).toEqual(['4', '6']);
     expect(component.visibleRuns().length).toBe(2);
-    expect(toggle(element, 'activities.types.BoardGame')?.getAttribute('aria-checked')).toBe('true');
+    expect(toggle(element, 'activities.types.BoardGame')?.querySelector('input')?.checked).toBe(true);
   });
 
   it('puts the chosen type in the URL and filters the list', async () => {
@@ -257,7 +257,7 @@ describe('RunsComponent', () => {
 
     expect(element.querySelector('table')).toBeNull();
     expect(element.textContent).toContain('runs.messages.notFound');
-    expect(element.querySelector('mat-button-toggle-group')).not.toBeNull();
+    expect(element.querySelector('nz-radio-group')).not.toBeNull();
     expect(component.visibleRuns().length).toBe(0);
   });
 
@@ -273,7 +273,7 @@ describe('RunsComponent', () => {
     expect(component.unknownQueryValues()).toBe('type=rolle');
     expect(element.querySelector('.unknown-query')?.textContent).toContain('common.unknownQueryValues');
     expect(rowIds(element)).toEqual(['3', '4', '6']);
-    expect(toggle(element, 'runs.allTypes')?.getAttribute('aria-checked')).toBe('true');
+    expect(toggle(element, 'runs.allTypes')?.querySelector('input')?.checked).toBe(true);
     consoleError.mockRestore();
   });
 
@@ -307,10 +307,10 @@ describe('RunsComponent', () => {
   const sortedBy = (element: HTMLElement) =>
     Array.from(element.querySelectorAll('thead th'))
       .map(th => [th.textContent?.trim(), th.getAttribute('aria-sort')])
-      .filter(([, sort]) => sort !== 'none');
+      .filter(([, sort]) => sort !== null);
 
   const clickHeader = async (harness: RouterTestingHarness, element: HTMLElement, label: string) => {
-    header(element, label)?.click();
+    header(element, label)?.querySelector('button')?.click();
     await harness.fixture.whenStable();
     harness.detectChanges();
   };
@@ -328,7 +328,7 @@ describe('RunsComponent', () => {
       'runs.fields.needsPlayers',
       'runs.fields.needsGameMasters',
     ]);
-    expect(headers.every(th => th.classList.contains('mat-sort-header'))).toBe(true);
+    expect(headers.every(th => th.querySelector('app-button.column-sort button'))).toBe(true);
     expect(sortedBy(element)).toEqual([]);
     expect(rowIds(element)).toEqual(['1', '2', '3', '4']);
   });

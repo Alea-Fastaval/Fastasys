@@ -1,31 +1,16 @@
+import { NzIconModule } from 'ng-zorro-antd/icon';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { Badge, Card } from '@shared/components';
+import { Badge, Card, Button, Input, Checkbox } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { CreateRoleDto, Privilege, Role, SystemDomain } from '@shared/types';
 
 @Component({
   selector: 'app-roles',
-  imports: [
-    CommonModule,
-    FormsModule,
-    MatButtonModule,
-    MatIconModule,
-    MatInputModule,
-    MatFormFieldModule,
-    MatCheckboxModule,
-    Badge,
-    Card,
-    TranslatePipe,
-  ],
+  imports: [Button, Input, Checkbox, NzIconModule, CommonModule, FormsModule, Badge, Card, TranslatePipe],
   templateUrl: './roles.html',
   styleUrl: './roles.scss',
 })
@@ -123,33 +108,33 @@ export class RolesComponent implements OnInit {
   public getDomainIcon(domainKey: string): string {
     switch (domainKey) {
       case 'users':
-        return 'manage_accounts';
+        return 'setting';
       case 'boardgames':
       case 'boardgame_distribute':
       case 'boardgame':
-        return 'sports_esports';
+        return 'code';
       case 'participants':
-        return 'people';
+        return 'team';
       case 'activities':
-        return 'casino';
+        return 'appstore';
       case 'hero_force':
-        return 'calendar_today';
+        return 'calendar';
       case 'food':
       case 'food_distribute':
       case 'food_distribute_reset':
       case 'food_participant':
       case 'food_stats':
-        return 'restaurant';
+        return 'coffee';
       case 'wear':
       case 'wear_distribute':
       case 'wear_list':
       case 'wear_participant':
-        return 'checkroom';
+        return 'skin';
       case 'room':
       case 'room_assignment':
-        return 'meeting_room';
+        return 'home';
       default:
-        return 'security';
+        return 'safety';
     }
   }
 

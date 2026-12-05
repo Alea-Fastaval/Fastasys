@@ -34,16 +34,12 @@ h2 {
   margin: 0;
 }
 
-.selected,
-.receipt {
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-}
-
 .receipt {
   justify-content: space-between;
   padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
+  border-radius: var(--fs-radius);
+  background: var(--fs-text);
+  color: var(--fs-surface);
 }
 
 .columns {
@@ -74,6 +70,23 @@ fieldset.field-form {
   font-weight: 500;
 }
 
+.field-form.pickup-lookup {
+  max-width: none;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+}
+
+@media (min-width: 760px) {
+  .field-form.pickup-lookup {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  }
+
+  .pickup-lookup > p {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
 .field-form.order-fields {
   max-width: 42rem;
 }
@@ -82,12 +95,12 @@ fieldset.field-form {
 .field-form select {
   box-sizing: border-box;
   width: 100%;
-  min-height: 2.5rem;
+  min-height: var(--fs-control-height);
   padding: 0.45rem 0.65rem;
-  border-radius: 0.35rem;
-  border: 1px solid var(--mat-sys-outline, #767676);
-  color: var(--mat-sys-on-surface);
-  background: var(--mat-sys-surface);
+  border-radius: var(--fs-radius);
+  border: 1px solid var(--fs-control-border);
+  color: var(--fs-text);
+  background: var(--fs-surface);
   font: inherit;
 }
 
@@ -96,38 +109,41 @@ fieldset.field-form {
   overflow-x: auto;
 }
 
-.serving-date,
-.serving-hours {
+.serving-times-table {
+  display: block;
+}
+
+.price-cell {
   white-space: nowrap;
 }
 
 .day-cell {
   vertical-align: top;
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
+  background: var(--fs-selected);
+  color: var(--fs-text);
 }
 
 .serving-row {
-  background: var(--mat-sys-surface-container);
+  background: var(--fs-canvas);
 }
 
-.serving-actions {
+.action-column {
+  width: 1%;
+}
+
+.row-actions {
   display: flex;
   justify-content: flex-end;
-  flex-wrap: wrap;
+  gap: var(--fs-space-1);
 }
 
-table {
-  border-collapse: collapse;
+.portion-field {
+  margin-bottom: 0;
   width: 100%;
 }
 
-td,
-th {
-  padding: 0.5rem 0.35rem;
-  border-bottom: 1px solid var(--mat-sys-outline-variant, #ccc);
-  text-align: left;
-  overflow-wrap: anywhere;
+.portion-field nz-input-number {
+  width: 100%;
 }
 
 th[scope='row'] {
@@ -141,9 +157,5 @@ th[scope='row'] {
 
 .offers li {
   padding-block: 0.5rem;
-  border-bottom: 1px solid var(--mat-sys-outline-variant, #ccc);
-}
-
-.error {
-  color: var(--mat-sys-error, #a41f16);
+  border-bottom: 1px solid var(--fs-divider);
 }

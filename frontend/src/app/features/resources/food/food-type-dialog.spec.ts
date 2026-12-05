@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { NZ_MODAL_DATA, NzModalRef } from 'ng-zorro-antd/modal';
 import { TranslationService } from '@shared/services';
 import { expect, it, vi } from 'vitest';
 import { FoodApi, FoodServing } from './food-api';
@@ -16,21 +16,23 @@ const lunch: FoodServing = {
   foodTypeIds: [9],
 };
 const dish = { id: 9, name: 'Falafel', nameEnglish: 'Falafel', diet: 'Vegan', price: 45, mealPeriod: 'Lunch' };
+const nextLunch = { ...lunch, id: 6, date: '2027-03-26' };
 
 it.each([
   { type: null, servings: [lunch], initialServing: null },
   { type: dish, servings: [lunch], initialServing: lunch.id },
-  { type: dish, servings: [lunch, { ...lunch, id: 6, date: '2027-03-26' }], initialServing: null },
+  { type: dish, servings: [lunch, nextLunch], initialServing: null },
+  { type: null, servings: [lunch, nextLunch], initialServing: nextLunch.id, initialServingId: nextLunch.id },
 ])(
-  'saves one serving and only preselects a single existing assignment ($initialServing)',
-  async ({ type, servings, initialServing }) => {
+  'saves one serving and preselects the requested or single assigned serving ($initialServing)',
+  async ({ type, servings, initialServing, initialServingId }) => {
     const saveType = vi.fn().mockResolvedValue(dish);
     const close = vi.fn();
     await TestBed.configureTestingModule({
       imports: [FoodTypeDialog],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: { type, servings } },
-        { provide: MatDialogRef, useValue: { close } },
+        { provide: NZ_MODAL_DATA, useValue: { type, servings, initialServingId } },
+        { provide: NzModalRef, useValue: { close } },
         { provide: FoodApi, useValue: { saveType } },
         {
           provide: TranslationService,
@@ -43,10 +45,14 @@ it.each([
     expect(dialog.fields.servingId).toBe(initialServing);
     expect(dialog.fields.name).toBe(type?.name ?? '');
     dialog.fields.nameEnglish = 'Falafel wrap';
-    dialog.changeServing(lunch.id);
+    if (initialServing === null) dialog.changeServing(lunch.id);
     await dialog.save();
     expect(saveType).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ nameEnglish: 'Falafel wrap', mealPeriod: 'Lunch', servingId: lunch.id }),
+      expect.objectContaining({
+        nameEnglish: 'Falafel wrap',
+        mealPeriod: 'Lunch',
+        servingId: initialServing ?? lunch.id,
+      }),
       type?.id ?? null,
     );
     expect(close).toHaveBeenCalledWith(dish);

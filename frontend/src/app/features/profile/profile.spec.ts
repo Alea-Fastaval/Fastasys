@@ -1,13 +1,10 @@
 import '@angular/compiler';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { TestBed } from '@angular/core/testing';
-import { MatButtonHarness } from '@angular/material/button/testing';
-import { MatDialogHarness } from '@angular/material/dialog/testing';
-import { MatInputHarness } from '@angular/material/input/testing';
 import { AuthService } from '@shared/services';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { assert, beforeEach, expect, it, vi } from 'vitest';
 import { ProfileComponent } from './profile';
 
 beforeEach(async () => {
@@ -49,36 +46,54 @@ it('changes the password only through the dialog and keeps it open on an incorre
   http.expectOne('/assets/i18n/en.json').flush({});
   http.expectOne('/api/profile').flush({ firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' });
 
-  const loader = TestbedHarnessEnvironment.loader(fixture);
-  const documentLoader = TestbedHarnessEnvironment.documentRootLoader(fixture);
-  expect(await loader.hasHarness(MatInputHarness.with({ selector: '[type="password"]' }))).toBe(false);
-  const changePassword = await loader.getHarness(
-    MatButtonHarness.with({ text: 'profile.changePassword', selector: '.page-header button' }),
-  );
-  await changePassword.click();
-  const dialog = await documentLoader.getHarness(MatDialogHarness);
-  const submit = await documentLoader.getHarness(
-    MatButtonHarness.with({ text: 'profile.changePassword', selector: '[type="submit"]' }),
-  );
-  expect(await submit.isDisabled()).toBe(true);
+  await fixture.whenStable();
+  const page: HTMLElement = fixture.nativeElement;
+  expect(page.querySelector('[type="password"]')).toBeNull();
+  const changePassword = page.querySelector<HTMLButtonElement>('.page-header button');
+  assert(changePassword);
+  changePassword.click();
+  await fixture.whenStable();
 
-  const current = await documentLoader.getHarness(MatInputHarness.with({ selector: '[name="currentPassword"]' }));
-  const replacement = await documentLoader.getHarness(MatInputHarness.with({ selector: '[name="newPassword"]' }));
-  await current.setValue('incorrect');
-  await replacement.setValue('new-password');
-  await submit.click();
+  const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+  const close = overlay.querySelector<HTMLButtonElement>('.ant-modal-close');
+  assert(close);
+  close.click();
+  await vi.waitFor(() => expect(overlay.querySelector('[role="dialog"]')).toBeNull());
+  expect(fixture.componentInstance.passwordChanged()).toBe(false);
+  http.expectNone({ method: 'PUT', url: '/api/profile/password' });
+
+  changePassword.click();
+  await fixture.whenStable();
+  const dialog = overlay.querySelector('[role="dialog"]');
+  assert(dialog);
+  const submit = dialog.querySelector<HTMLButtonElement>('button[type="submit"]');
+  assert(submit);
+  expect(submit.disabled).toBe(true);
+
+  async function setPassword(name: string, value: string): Promise<void> {
+    const input = dialog?.querySelector<HTMLInputElement>(`[name="${name}"]`);
+    assert(input);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  await setPassword('currentPassword', 'incorrect');
+  await setPassword('newPassword', 'new-password');
+  submit.click();
 
   const failed = http.expectOne({ method: 'PUT', url: '/api/profile/password' });
   expect(failed.request.body).toEqual({ currentPassword: 'incorrect', newPassword: 'new-password' });
   failed.flush({ code: 'wrongCurrentPassword' }, { status: 400, statusText: 'Bad Request' });
-  expect(await dialog.getContentText()).toContain('profile.wrongCurrentPassword');
+  await fixture.whenStable();
+  expect(dialog.textContent).toContain('profile.wrongCurrentPassword');
 
-  await current.setValue('current-password');
-  await submit.click();
+  await setPassword('currentPassword', 'current-password');
+  submit.click();
   http
     .expectOne({ method: 'PUT', url: '/api/profile/password' })
     .flush(null, { status: 204, statusText: 'No Content' });
   await vi.waitFor(() => expect(fixture.componentInstance.passwordChanged()).toBe(true));
-  expect(await documentLoader.hasHarness(MatDialogHarness)).toBe(false);
+  expect(overlay.querySelector('[role="dialog"]')).toBeNull();
   http.verify();
 });

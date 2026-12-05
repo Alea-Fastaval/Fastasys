@@ -6,10 +6,10 @@
   @if (!allowed) {
   <p role="alert">{{ 'foodManagement.errors.forbidden' | translate }}</p>
   } @else { @if (actionError(); as error) {
-  <p class="error" role="alert">{{ error | translate }}</p>
+  <app-alert variant="error" role="alert" [message]="error | translate" />
   }
   <app-card>
-    <form class="field-form" (ngSubmit)="search()">
+    <form class="field-form pickup-lookup" (ngSubmit)="search()">
       <label>
         {{ 'foodManagement.serving' | translate }}
         <select name="serving" [ngModel]="servingId()" (ngModelChange)="changeServing($event)" [disabled]="busy()">
@@ -32,6 +32,7 @@
       <label>
         {{ 'foodManagement.participantNumber' | translate }}
         <input
+          appInput
           #lookupInput
           name="lookup"
           inputmode="numeric"
@@ -42,9 +43,9 @@
           [disabled]="!servingId()"
         />
       </label>
-      <button mat-flat-button type="submit" [disabled]="busy() || !servingId() || !lookup().trim()">
+      <app-button type="submit" [disabled]="busy() || !servingId() || !lookup().trim()">
         {{ 'foodManagement.lookUp' | translate }}
-      </button>
+      </app-button>
     </form>
   </app-card>
 
@@ -54,9 +55,9 @@
       >{{ 'foodManagement.handedOut' | translate }} <strong>{{ dishName(last.foodTypeId) }}</strong> · #{{
       last.participant.id }} {{ last.participant.name }}</span
     >
-    <button mat-stroked-button type="button" (click)="undo()" [disabled]="busy()">
+    <app-button appearance="primary" (click)="undo()" [disabled]="busy()">
       {{ 'foodManagement.undoHandout' | translate }}
-    </button>
+    </app-button>
   </div>
   } @else if (undone()) {
   <p role="status">{{ 'foodManagement.handoutUndone' | translate }}</p>
@@ -99,9 +100,9 @@
       } @else {
       <p><strong>{{ dishName(available()[0].foodTypeId) }}</strong></p>
       }
-      <button mat-flat-button type="submit" [disabled]="busy() || !dish()">
+      <app-button appearance="primary" type="submit" [disabled]="busy() || !dish()">
         {{ 'foodManagement.handOutOne' | translate }}
-      </button>
+      </app-button>
     </form>
     } @else {
     <p role="status">{{ 'foodManagement.noRemaining' | translate }}</p>

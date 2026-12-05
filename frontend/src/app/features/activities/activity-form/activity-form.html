@@ -5,10 +5,12 @@
   <app-card [title]="'activities.deleteConfirmTitle' | translate">
     <p>{{ 'activities.deleteConfirm' | translate }} <i>{{ activityTitle() }}</i>?</p>
     <div class="form-actions">
-      <button mat-raised-button color="warn" type="button" [disabled]="busy()" (click)="confirmDelete()">
+      <app-button appearance="danger" [disabled]="busy()" (click)="confirmDelete()">
         {{ 'activities.buttons.delete' | translate }}
-      </button>
-      <button mat-button type="button" (click)="cancelDelete()">{{ 'activities.buttons.cancel' | translate }}</button>
+      </app-button>
+      <app-button appearance="quiet" (click)="cancelDelete()">
+        {{ 'activities.buttons.cancel' | translate }}
+      </app-button>
     </div>
   </app-card>
   } @else if (form(); as f) {
@@ -23,143 +25,183 @@
       }
 
       <div class="form-grid">
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'activities.fields.title' | translate }}</mat-label>
-          <input matInput name="title" [(ngModel)]="f.title" maxlength="256" />
-        </mat-form-field>
+        <div class="form-field wide">
+          <label for="activity-form-title">{{ 'activities.fields.title' | translate }}</label>
+          <input id="activity-form-title" appInput name="title" [(ngModel)]="f.title" maxlength="256" />
+        </div>
 
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'activities.fields.titleEnglish' | translate }}</mat-label>
-          <input matInput name="titleEnglish" [(ngModel)]="f.titleEnglish" maxlength="256" />
-        </mat-form-field>
+        <div class="form-field wide">
+          <label for="activity-form-titleEnglish">{{ 'activities.fields.titleEnglish' | translate }}</label>
+          <input
+            id="activity-form-titleEnglish"
+            appInput
+            name="titleEnglish"
+            [(ngModel)]="f.titleEnglish"
+            maxlength="256"
+          />
+        </div>
 
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'activities.fields.author' | translate }}</mat-label>
-          <input matInput name="author" [(ngModel)]="f.author" maxlength="256" />
-        </mat-form-field>
+        <div class="form-field wide">
+          <label for="activity-form-author">{{ 'activities.fields.author' | translate }}</label>
+          <input id="activity-form-author" appInput name="author" [(ngModel)]="f.author" maxlength="256" />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.wordPressId' | translate }}</mat-label>
-          <input matInput type="number" name="wordPressId" [(ngModel)]="f.wordPressId" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="activity-form-wordPressId">{{ 'activities.fields.wordPressId' | translate }}</label>
+          <input id="activity-form-wordPressId" appInput type="number" name="wordPressId" [(ngModel)]="f.wordPressId" />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.type' | translate }}</mat-label>
-          <mat-select name="type" [(ngModel)]="f.type">
+        <div class="form-field">
+          <label for="activity-form-type">{{ 'activities.fields.type' | translate }}</label>
+          <nz-select nzId="activity-form-type" name="type" [(ngModel)]="f.type">
             @for (type of types; track type) {
-            <mat-option [value]="type">{{ 'activities.types.' + type | translate }}</mat-option>
+            <nz-option [nzValue]="type" [nzLabel]="('activities.types.' + type | translate)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.duration' | translate }}</mat-label>
-          <input matInput type="number" name="durationHours" [(ngModel)]="f.durationHours" />
-          <span matTextSuffix>{{ 'activities.hours' | translate }}</span>
-        </mat-form-field>
+        <div class="form-field">
+          <label for="activity-form-durationHours">{{ 'activities.fields.duration' | translate }}</label>
+          <input
+            id="activity-form-durationHours"
+            appInput
+            type="number"
+            name="durationHours"
+            [(ngModel)]="f.durationHours"
+          />
+          <small class="form-hint">{{ 'activities.hours' | translate }}</small>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.minPlayers' | translate }}</mat-label>
-          <input matInput type="number" name="minPlayersPerTeam" [(ngModel)]="f.minPlayersPerTeam" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="activity-form-minPlayersPerTeam">{{ 'activities.fields.minPlayers' | translate }}</label>
+          <input
+            id="activity-form-minPlayersPerTeam"
+            appInput
+            type="number"
+            name="minPlayersPerTeam"
+            [(ngModel)]="f.minPlayersPerTeam"
+          />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.maxPlayers' | translate }}</mat-label>
-          <input matInput type="number" name="maxPlayersPerTeam" [(ngModel)]="f.maxPlayersPerTeam" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="activity-form-maxPlayersPerTeam">{{ 'activities.fields.maxPlayers' | translate }}</label>
+          <input
+            id="activity-form-maxPlayersPerTeam"
+            appInput
+            type="number"
+            name="maxPlayersPerTeam"
+            [(ngModel)]="f.maxPlayersPerTeam"
+          />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.gameMasters' | translate }}</mat-label>
-          <input matInput type="number" name="gameMastersPerTeam" [(ngModel)]="f.gameMastersPerTeam" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="activity-form-gameMastersPerTeam">{{ 'activities.fields.gameMasters' | translate }}</label>
+          <input
+            id="activity-form-gameMastersPerTeam"
+            appInput
+            type="number"
+            name="gameMastersPerTeam"
+            [(ngModel)]="f.gameMastersPerTeam"
+          />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.price' | translate }}</mat-label>
-          <input matInput type="number" name="price" [(ngModel)]="f.price" />
-        </mat-form-field>
+        <div class="form-field">
+          <label for="activity-form-price">{{ 'activities.fields.price' | translate }}</label>
+          <input id="activity-form-price" appInput type="number" name="price" [(ngModel)]="f.price" />
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.canSignUp' | translate }}</mat-label>
-          <mat-select name="canSignUp" [(ngModel)]="f.canSignUp">
-            <mat-option [value]="true">{{ 'activities.yes' | translate }}</mat-option>
-            <mat-option [value]="false">{{ 'activities.no' | translate }}</mat-option>
-          </mat-select>
-        </mat-form-field>
+        <div class="form-field">
+          <label for="activity-form-canSignUp">{{ 'activities.fields.canSignUp' | translate }}</label>
+          <nz-select nzId="activity-form-canSignUp" name="canSignUp" [(ngModel)]="f.canSignUp">
+            <nz-option [nzValue]="true" [nzLabel]="('activities.yes' | translate)" />
+            <nz-option [nzValue]="false" [nzLabel]="('activities.no' | translate)" />
+          </nz-select>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.roomExclusive' | translate }}</mat-label>
-          <mat-select name="isRoomExclusive" [(ngModel)]="f.isRoomExclusive">
-            <mat-option [value]="true">{{ 'activities.yes' | translate }}</mat-option>
-            <mat-option [value]="false">{{ 'activities.no' | translate }}</mat-option>
-          </mat-select>
-        </mat-form-field>
+        <div class="form-field">
+          <label for="activity-form-isRoomExclusive">{{ 'activities.fields.roomExclusive' | translate }}</label>
+          <nz-select nzId="activity-form-isRoomExclusive" name="isRoomExclusive" [(ngModel)]="f.isRoomExclusive">
+            <nz-option [nzValue]="true" [nzLabel]="('activities.yes' | translate)" />
+            <nz-option [nzValue]="false" [nzLabel]="('activities.no' | translate)" />
+          </nz-select>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.timeExclusive' | translate }}</mat-label>
-          <mat-select name="isTimeExclusive" [(ngModel)]="f.isTimeExclusive">
-            <mat-option [value]="true">{{ 'activities.yes' | translate }}</mat-option>
-            <mat-option [value]="false">{{ 'activities.no' | translate }}</mat-option>
-          </mat-select>
-        </mat-form-field>
+        <div class="form-field">
+          <label for="activity-form-isTimeExclusive">{{ 'activities.fields.timeExclusive' | translate }}</label>
+          <nz-select nzId="activity-form-isTimeExclusive" name="isTimeExclusive" [(ngModel)]="f.isTimeExclusive">
+            <nz-option [nzValue]="true" [nzLabel]="('activities.yes' | translate)" />
+            <nz-option [nzValue]="false" [nzLabel]="('activities.no' | translate)" />
+          </nz-select>
+        </div>
 
         <div class="radio-field wide">
           <span class="field-label" id="player-language-label"
             >{{ 'activities.fields.playerLanguage' | translate }}</span
           >
-          <mat-radio-group aria-labelledby="player-language-label" name="playerLanguage" [(ngModel)]="f.playerLanguage">
+          <nz-radio-group
+            role="radiogroup"
+            aria-labelledby="player-language-label"
+            name="playerLanguage"
+            nzName="playerLanguage"
+            [(ngModel)]="f.playerLanguage"
+          >
             @for (language of languages; track language) {
-            <mat-radio-button [value]="language">{{ 'activities.languages.' + language | translate }}</mat-radio-button>
+            <label nz-radio [nzValue]="language">{{ 'activities.languages.' + language | translate }}</label>
             }
-          </mat-radio-group>
+          </nz-radio-group>
         </div>
 
         <div class="radio-field wide">
           <span class="field-label" id="gm-language-label"
             >{{ 'activities.fields.gameMasterLanguage' | translate }}</span
           >
-          <mat-radio-group
+          <nz-radio-group
+            role="radiogroup"
             aria-labelledby="gm-language-label"
             name="gameMasterLanguage"
+            nzName="gameMasterLanguage"
             [(ngModel)]="f.gameMasterLanguage"
           >
             @for (language of languages; track language) {
-            <mat-radio-button [value]="language">{{ 'activities.languages.' + language | translate }}</mat-radio-button>
+            <label nz-radio [nzValue]="language">{{ 'activities.languages.' + language | translate }}</label>
             }
-          </mat-radio-group>
+          </nz-radio-group>
         </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.replayable' | translate }}</mat-label>
-          <mat-select name="isReplayable" [(ngModel)]="f.isReplayable">
-            <mat-option [value]="true">{{ 'activities.yes' | translate }}</mat-option>
-            <mat-option [value]="false">{{ 'activities.no' | translate }}</mat-option>
-          </mat-select>
-        </mat-form-field>
+        <div class="form-field">
+          <label for="activity-form-isReplayable">{{ 'activities.fields.replayable' | translate }}</label>
+          <nz-select nzId="activity-form-isReplayable" name="isReplayable" [(ngModel)]="f.isReplayable">
+            <nz-option [nzValue]="true" [nzLabel]="('activities.yes' | translate)" />
+            <nz-option [nzValue]="false" [nzLabel]="('activities.no' | translate)" />
+          </nz-select>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.hidden' | translate }}</mat-label>
-          <mat-select name="isHidden" [(ngModel)]="f.isHidden">
-            <mat-option [value]="true">{{ 'activities.yes' | translate }}</mat-option>
-            <mat-option [value]="false">{{ 'activities.no' | translate }}</mat-option>
-          </mat-select>
-        </mat-form-field>
+        <div class="form-field">
+          <label for="activity-form-isHidden">{{ 'activities.fields.hidden' | translate }}</label>
+          <nz-select nzId="activity-form-isHidden" name="isHidden" [(ngModel)]="f.isHidden">
+            <nz-option [nzValue]="true" [nzLabel]="('activities.yes' | translate)" />
+            <nz-option [nzValue]="false" [nzLabel]="('activities.no' | translate)" />
+          </nz-select>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.karmaType' | translate }}</mat-label>
-          <mat-select name="karmaType" [(ngModel)]="f.karmaType">
+        <div class="form-field">
+          <label for="activity-form-karmaType">{{ 'activities.fields.karmaType' | translate }}</label>
+          @let points = karmaPoints();
+          <nz-select nzId="activity-form-karmaType" name="karmaType" [(ngModel)]="f.karmaType">
             @for (karmaType of karmaTypes; track karmaType) {
-            <mat-option [value]="karmaType">
-              {{ 'activities.karmaTypes.' + karmaType | translate }} @if (karmaPoints(); as points) { ({{
-              points[karmaType] }}) }
-            </mat-option>
+            <nz-option
+              [nzValue]="karmaType"
+              [nzLabel]="('activities.karmaTypes.' + karmaType | translate) + (points ? ' (' + points[karmaType] + ')' : '')"
+            />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.minAge' | translate }}</mat-label>
+        <div class="form-field">
+          <label for="activity-form-minAge">{{ 'activities.fields.minAge' | translate }}</label>
           <input
-            matInput
+            id="activity-form-minAge"
+            appInput
             type="number"
             name="minAge"
             [(ngModel)]="f.minAge"
@@ -167,12 +209,13 @@
             [max]="highestAllowedAge"
             step="1"
           />
-        </mat-form-field>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.maxSignups' | translate }}</mat-label>
+        <div class="form-field">
+          <label for="activity-form-maxSignups">{{ 'activities.fields.maxSignups' | translate }}</label>
           <input
-            matInput
+            id="activity-form-maxSignups"
+            appInput
             type="number"
             name="maxSignups"
             [(ngModel)]="f.maxSignups"
@@ -180,42 +223,58 @@
             [max]="maxSignupsLimit"
             step="1"
           />
-        </mat-form-field>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.fields.autoSignup' | translate }}</mat-label>
-          <mat-select name="autoSignupCategory" [(ngModel)]="f.autoSignupCategory">
+        <div class="form-field">
+          <label for="activity-form-autoSignupCategory">{{ 'activities.fields.autoSignup' | translate }}</label>
+          <nz-select
+            nzId="activity-form-autoSignupCategory"
+            name="autoSignupCategory"
+            [(ngModel)]="f.autoSignupCategory"
+          >
             @for (category of autoSignupCategories; track category) {
-            <mat-option [value]="category">{{ 'activities.autoSignupCategories.' + category | translate }}</mat-option>
+            <nz-option [nzValue]="category" [nzLabel]="('activities.autoSignupCategories.' + category | translate)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
 
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'activities.fields.note' | translate }}</mat-label>
-          <textarea matInput name="note" rows="3" [(ngModel)]="f.note"></textarea>
-        </mat-form-field>
+        <div class="form-field wide">
+          <label for="activity-form-note">{{ 'activities.fields.note' | translate }}</label>
+          <textarea id="activity-form-note" appInput name="note" rows="3" [(ngModel)]="f.note"></textarea>
+        </div>
 
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'activities.fields.descriptionDanish' | translate }}</mat-label>
-          <textarea matInput name="descriptionDanish" rows="5" [(ngModel)]="f.descriptionDanish"></textarea>
-        </mat-form-field>
+        <div class="form-field wide">
+          <label for="activity-form-descriptionDanish">{{ 'activities.fields.descriptionDanish' | translate }}</label>
+          <textarea
+            id="activity-form-descriptionDanish"
+            appInput
+            name="descriptionDanish"
+            rows="5"
+            [(ngModel)]="f.descriptionDanish"
+          ></textarea>
+        </div>
 
-        <mat-form-field appearance="outline" class="wide">
-          <mat-label>{{ 'activities.fields.descriptionEnglish' | translate }}</mat-label>
-          <textarea matInput name="descriptionEnglish" rows="5" [(ngModel)]="f.descriptionEnglish"></textarea>
-        </mat-form-field>
+        <div class="form-field wide">
+          <label for="activity-form-descriptionEnglish">{{ 'activities.fields.descriptionEnglish' | translate }}</label>
+          <textarea
+            id="activity-form-descriptionEnglish"
+            appInput
+            name="descriptionEnglish"
+            rows="5"
+            [(ngModel)]="f.descriptionEnglish"
+          ></textarea>
+        </div>
       </div>
 
       <div class="form-actions">
-        <button mat-raised-button color="primary" type="submit" [disabled]="busy() || activityForm.invalid">
+        <app-button appearance="primary" type="submit" [disabled]="busy() || activityForm.invalid">
           {{ (activityId() === null ? 'activities.buttons.create' : 'activities.buttons.update') | translate }}
-        </button>
-        <button mat-button type="button" (click)="cancel()">{{ 'activities.buttons.cancel' | translate }}</button>
+        </app-button>
+        <app-button appearance="quiet" (click)="cancel()"> {{ 'activities.buttons.cancel' | translate }} </app-button>
         @if (activityId() !== null) {
-        <button mat-button color="warn" type="button" (click)="askDelete()">
+        <app-button appearance="danger" (click)="askDelete()">
           {{ 'activities.buttons.delete' | translate }}
-        </button>
+        </app-button>
         }
       </div>
     </form>

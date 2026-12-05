@@ -1,7 +1,7 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button [routerLink]="['/participants', participantId]"
-      ><mat-icon>arrow_back</mat-icon> {{ 'participants.seats.backToParticipant' | translate }}</a
+    <app-button appearance="quiet" [route]="['/participants', participantId]" icon="arrow-left">
+      {{ 'participants.seats.backToParticipant' | translate }}</app-button
     >
   </header>
 
@@ -11,52 +11,60 @@
   <app-card [title]="'participants.signups.editTitle' | translate">
     <form (ngSubmit)="submit()">
       <div class="choose">
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.activities.activity' | translate }}</mat-label>
-          <mat-select name="activityId" [(ngModel)]="activityId" (ngModelChange)="activityChanged()">
+        <div class="form-field">
+          <label for="participant-signups-activityId">{{ 'participants.activities.activity' | translate }}</label>
+          <nz-select
+            nzId="participant-signups-activityId"
+            name="activityId"
+            [(ngModel)]="activityId"
+            (ngModelChange)="activityChanged()"
+          >
             @for (activity of activities(p); track activity.id) {
-            <mat-option [value]="activity.id">{{ activity.title }} / {{ activity.titleEnglish }}</mat-option>
+            <nz-option [nzValue]="activity.id" [nzLabel]="(activity.title) + ' / ' + (activity.titleEnglish)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
 
         @if (activity(); as a) {
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'participants.activities.time' | translate }}</mat-label>
-          <mat-select name="scheduleId" [(ngModel)]="scheduleId">
+        <div class="form-field">
+          <label for="participant-signups-scheduleId">{{ 'participants.activities.time' | translate }}</label>
+          <nz-select nzId="participant-signups-scheduleId" name="scheduleId" [(ngModel)]="scheduleId">
             @for (schedule of a.schedules; track schedule.id) {
-            <mat-option [value]="schedule.id">{{ schedule.start | timeSpan: schedule.end }}</mat-option>
+            <nz-option [nzValue]="schedule.id" [nzLabel]="(schedule.start | timeSpan: schedule.end)" />
             } @empty {
-            <mat-option [value]="null" disabled>{{ 'participants.seats.noSchedules' | translate }}</mat-option>
+            <nz-option [nzValue]="null" nzDisabled [nzLabel]="('participants.seats.noSchedules' | translate)" />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
         } @if (schedule() && activity(); as a) {
-        <mat-form-field appearance="outline" class="narrow">
-          <mat-label>{{ 'participants.activities.role' | translate }}</mat-label>
-          <mat-select name="role" [(ngModel)]="role">
-            <mat-option value="Player">{{ 'runs.roleOptions.Player' | translate }}</mat-option>
-            <mat-option value="GameMaster" [disabled]="!a.hasGameMasters"
-              >{{ 'runs.roleOptions.GameMaster' | translate }}</mat-option
-            >
-          </mat-select>
-        </mat-form-field>
+        <div class="form-field narrow">
+          <label for="participant-signups-role">{{ 'participants.activities.role' | translate }}</label>
+          <nz-select nzId="participant-signups-role" name="role" [(ngModel)]="role">
+            <nz-option nzValue="Player" [nzLabel]="('runs.roleOptions.Player' | translate)" />
+            <nz-option
+              nzValue="GameMaster"
+              [nzDisabled]="!a.hasGameMasters"
+              [nzLabel]="('runs.roleOptions.GameMaster' | translate)"
+            />
+          </nz-select>
+        </div>
         } @if (role === 'Player') {
-        <mat-form-field appearance="outline" class="narrow">
-          <mat-label>{{ 'participants.signups.priority' | translate }}</mat-label>
-          <mat-select name="priority" [(ngModel)]="priority">
+        <div class="form-field narrow">
+          <label for="participant-signups-priority">{{ 'participants.signups.priority' | translate }}</label>
+          <nz-select nzId="participant-signups-priority" name="priority" [(ngModel)]="priority">
             @for (value of priorities; track value) {
-            <mat-option [value]="value"
-              >{{ 'participants.signups.priorityText' | translate: { priority: value.toString() } }}</mat-option
-            >
+            <nz-option
+              [nzValue]="value"
+              [nzLabel]="('participants.signups.priorityText' | translate: { priority: value.toString() })"
+            />
             }
-          </mat-select>
-        </mat-form-field>
+          </nz-select>
+        </div>
         }
 
-        <button mat-stroked-button type="button" class="add" [disabled]="!canAdd()" (click)="add()">
-          <mat-icon>add</mat-icon> {{ 'participants.signups.add' | translate }}
-        </button>
+        <app-button class="add" [disabled]="!canAdd()" (click)="add()" icon="plus">
+          {{ 'participants.signups.add' | translate }}
+        </app-button>
       </div>
 
       <table class="signup-list">
@@ -69,9 +77,9 @@
               translate: { priority: signup.priority.toString() } }}
             </td>
             <td class="actions">
-              <button mat-button type="button" color="warn" (click)="remove(signup)">
+              <app-button appearance="danger" (click)="remove(signup)">
                 {{ 'participants.seats.delete' | translate }}
-              </button>
+              </app-button>
             </td>
           </tr>
           }
@@ -79,9 +87,9 @@
       </table>
 
       <div class="form-actions">
-        <button mat-raised-button color="primary" type="submit" [disabled]="busy()">
+        <app-button appearance="primary" type="submit" [disabled]="busy()">
           {{ 'participants.signups.update' | translate }}
-        </button>
+        </app-button>
       </div>
     </form>
   </app-card>

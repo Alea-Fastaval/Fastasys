@@ -1,26 +1,13 @@
+import { NzIconModule } from 'ng-zorro-antd/icon';
 import { Component, signal, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { MatCardModule } from '@angular/material/card';
-import { MatStepperModule } from '@angular/material/stepper';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { NzStepsModule } from 'ng-zorro-antd/steps';
+import { Card, Button, Input } from '@shared/components';
 
 @Component({
   selector: 'app-signup',
-  imports: [
-    CommonModule,
-    FormsModule,
-    MatCardModule,
-    MatStepperModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-  ],
+  imports: [Input, NzIconModule, FormsModule, Card, NzStepsModule, Button],
   templateUrl: './signup.html',
   styleUrl: './signup.scss',
 })
@@ -35,6 +22,7 @@ export class SignupComponent {
     city: '',
   };
 
+  readonly step = signal(0);
   submitted = signal(false);
 
   public submitSignup(): void {

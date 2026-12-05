@@ -2,8 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { Card } from '@shared/components';
+import { Alert, Card, Input, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FoodType } from '@shared/types';
@@ -19,7 +18,7 @@ interface Receipt {
 
 @Component({
   selector: 'app-food-pickup',
-  imports: [Card, DatePipe, FormsModule, MatButtonModule, TranslatePipe],
+  imports: [Alert, Card, DatePipe, FormsModule, Input, Button, TranslatePipe],
   templateUrl: './food-pickup.html',
   styleUrl: './food.scss',
 })

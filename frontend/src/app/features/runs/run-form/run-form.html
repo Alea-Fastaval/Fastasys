@@ -5,32 +5,30 @@
   <app-card [title]="'runs.deleteConfirmTitle' | translate">
     <p>{{ 'runs.deleteConfirm' | translate: { number: r.number.toString() } }} <i>{{ r.activityTitle }}</i>?</p>
     <div class="form-actions">
-      <button mat-raised-button color="warn" type="button" [disabled]="busy()" (click)="confirmDelete()">
+      <app-button appearance="danger" [disabled]="busy()" (click)="confirmDelete()">
         {{ 'runs.buttons.delete' | translate }}
-      </button>
-      <button mat-button type="button" (click)="cancelDelete()">{{ 'runs.buttons.cancel' | translate }}</button>
+      </app-button>
+      <app-button appearance="quiet" (click)="cancelDelete()">{{ 'runs.buttons.cancel' | translate }}</app-button>
     </div>
   </app-card>
   } @else {
   <app-card [title]="'runs.editTitle' | translate">
     <form (ngSubmit)="submit()">
-      <mat-form-field appearance="outline" class="room-field">
-        <mat-label>{{ 'runs.chooseRoom' | translate }}</mat-label>
-        <mat-select name="roomId" [(ngModel)]="roomId">
+      <div class="form-field room-field">
+        <label for="run-form-roomId">{{ 'runs.chooseRoom' | translate }}</label>
+        <nz-select nzId="run-form-roomId" name="roomId" [(ngModel)]="roomId">
           @for (room of rooms(); track room.id) {
-          <mat-option [value]="room.id">{{ roomLabel(room) }}</mat-option>
+          <nz-option [nzValue]="room.id" [nzLabel]="(roomLabel(room))" />
           }
-        </mat-select>
-      </mat-form-field>
+        </nz-select>
+      </div>
 
       <div class="form-actions">
-        <button mat-raised-button color="primary" type="submit" [disabled]="busy()">
-          {{ 'runs.buttons.update' | translate }}
-        </button>
-        <button mat-button type="button" (click)="cancel()">{{ 'runs.buttons.cancel' | translate }}</button>
-        <button mat-button color="warn" type="button" (click)="askDelete()">
-          {{ 'runs.buttons.delete' | translate }}
-        </button>
+        <app-button appearance="primary" type="submit" [disabled]="busy()"
+          >{{ 'runs.buttons.update' | translate }}</app-button
+        >
+        <app-button appearance="quiet" (click)="cancel()">{{ 'runs.buttons.cancel' | translate }}</app-button>
+        <app-button appearance="danger" (click)="askDelete()">{{ 'runs.buttons.delete' | translate }}</app-button>
       </div>
     </form>
   </app-card>

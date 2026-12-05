@@ -165,7 +165,7 @@ describe('ParticipantsComponent (Infosys deltager/visalle and search_result)', (
     const { harness, element } = await open('/participants');
     await answer(harness, search());
 
-    expect(element.querySelector('a.id-card-templates')?.getAttribute('href')).toBe('/id-card-templates');
+    expect(element.querySelector('app-button.id-card-templates a')?.getAttribute('href')).toBe('/id-card-templates');
   });
 
   it('does not link users who may only view participants to the ID card templates', async () => {
@@ -173,7 +173,7 @@ describe('ParticipantsComponent (Infosys deltager/visalle and search_result)', (
     const { harness, element } = await open('/participants');
     await answer(harness, search());
 
-    expect(element.querySelector('a.id-card-templates')).toBeNull();
+    expect(element.querySelector('app-button.id-card-templates a')).toBeNull();
   });
 
   it('removes a search it does not understand from the URL and says so', async () => {

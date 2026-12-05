@@ -1,13 +1,12 @@
+import { NzSelectModule } from 'ng-zorro-antd/select';
+import { Button } from '@shared/components';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatTimepickerModule } from '@angular/material/timepicker';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { NativeDateAdapter, NzDateAdapter } from 'ng-zorro-antd/core/time';
+import { da_DK, en_GB, NZ_DATE_CONFIG, NZ_DATE_LOCALE, NZ_I18N, NzI18nService } from 'ng-zorro-antd/i18n';
+import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
+import { NzTimePickerModule } from 'ng-zorro-antd/time-picker';
+import { NZ_MODAL_DATA, NzModalRef } from 'ng-zorro-antd/modal';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { MealPeriod } from '@shared/types';
@@ -24,37 +23,37 @@ function clockTime(value: Date): string {
 
 @Component({
   selector: 'app-create-serving-dialog',
-  imports: [
-    FormsModule,
-    MatButtonModule,
-    MatDatepickerModule,
-    MatTimepickerModule,
-    MatDialogModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    TranslatePipe,
-  ],
+  imports: [Button, NzSelectModule, FormsModule, NzDatePickerModule, NzTimePickerModule, TranslatePipe],
   providers: [
-    provideNativeDateAdapter(),
+    NzI18nService,
+    { provide: NzDateAdapter, useClass: NativeDateAdapter },
+    { provide: NZ_DATE_CONFIG, useValue: { firstDayOfWeek: 1 } },
     {
-      provide: MAT_DATE_LOCALE,
+      provide: NZ_DATE_LOCALE,
       useFactory: () => (inject(TranslationService).currentLang() === 'da' ? 'da-DK' : 'en-GB'),
+    },
+    {
+      provide: NZ_I18N,
+      useFactory: () => (inject(TranslationService).currentLang() === 'da' ? da_DK : en_GB),
     },
   ],
   templateUrl: './create-serving-dialog.html',
   styles: `
-    mat-dialog-content {
+    .dialog-fields {
       display: grid;
       gap: 0.5rem;
+    }
+
+    .form-field > label {
+      justify-self: start;
     }
   `,
 })
 export class CreateServingDialog {
   private readonly api = inject(FoodApi);
-  private readonly dialog = inject(MatDialogRef<CreateServingDialog, FoodServing>);
+  private readonly dialog = inject(NzModalRef<CreateServingDialog, FoodServing>);
   readonly periods = mealPeriods;
-  readonly serving = inject<FoodServing | null>(MAT_DIALOG_DATA, { optional: true });
+  readonly serving = inject<FoodServing | null>(NZ_MODAL_DATA);
   readonly servingDay = this.serving
     ? formatServingDate(this.serving.date, inject(TranslationService).currentLang())
     : '';
@@ -65,11 +64,15 @@ export class CreateServingDialog {
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
 
+  public cancel(): void {
+    if (!this.saving()) this.dialog.close();
+  }
+
   public async save(): Promise<void> {
     if (this.saving() || !this.date || !this.startsAt || !this.endsAt) return;
     this.error.set(null);
     this.saving.set(true);
-    this.dialog.disableClose = true;
+
     try {
       const date = [this.date.getFullYear(), twoDigits(this.date.getMonth() + 1), twoDigits(this.date.getDate())].join(
         '-',
@@ -83,7 +86,7 @@ export class CreateServingDialog {
       );
     } catch (error) {
       this.saving.set(false);
-      this.dialog.disableClose = false;
+
       this.error.set(foodError(error));
     }
   }

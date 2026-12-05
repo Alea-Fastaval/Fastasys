@@ -88,8 +88,8 @@ describe('ParticipantIdCardComponent', () => {
   it('links to the photo upload page and opens the ID card in a new tab, like Infosys', async () => {
     const { element } = await render(noTemplate);
 
-    expect(element.querySelector('a.photo-upload')?.getAttribute('href')).toBe('/participants/7/photo');
-    const card = element.querySelector('a.show-id-card');
+    expect(element.querySelector('app-button.photo-upload a')?.getAttribute('href')).toBe('/participants/7/photo');
+    const card = element.querySelector('app-button.show-id-card a');
     expect(card?.getAttribute('href')).toBe('/id-cards?ids=7');
     expect(card?.getAttribute('target')).toBe('_blank');
   });

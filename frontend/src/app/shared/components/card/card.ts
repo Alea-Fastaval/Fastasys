@@ -1,9 +1,9 @@
-import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
+import { NzCardModule } from 'ng-zorro-antd/card';
 
 @Component({
   selector: 'app-card',
-  imports: [CommonModule],
+  imports: [NzCardModule],
   templateUrl: './card.html',
   styleUrl: './card.scss',
 })

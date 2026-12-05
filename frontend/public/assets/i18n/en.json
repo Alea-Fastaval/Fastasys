@@ -2,9 +2,7 @@
   "foodManagement": {
     "admin": "Food administration",
     "pickup": "Food pickup",
-    "types": "Food types",
     "servings": "Serving times",
-    "servingHours": "Serving hours",
     "orders": "Participant orders",
     "market": "Meal exchange",
     "serving": "Serving",
@@ -26,7 +24,6 @@
     "price": "Price",
     "priceDkk": "Price (DKK)",
     "unclassified": "Unclassified",
-    "noTypes": "No food types yet.",
     "addType": "Create food type",
     "editType": "Edit food type",
     "nameDanish": "Danish name",
@@ -56,6 +53,9 @@
     "sellerNumber": "Seller’s participant number",
     "offerOne": "List one portion",
     "typeSaved": "Food type saved.",
+    "typeDeleted": "Food type deleted.",
+    "confirmDeleteType": "Delete this food type?",
+    "unassignedTypes": "Unassigned food types",
     "servingSaved": "Serving created.",
     "orderSaved": "Participant order saved.",
     "offerSaved": "Portion listed.",
@@ -77,6 +77,7 @@
       "forbidden": "You do not have access to this page.",
       "invalidType": "Enter both names, a meal period, a diet and a valid price.",
       "typeNotFound": "Food type could not be found.",
+      "typeHasOrders": "This food type has orders, offers, or handout history and cannot be deleted.",
       "servingHasOrders": "This dish has orders or handout history for a serving you are trying to remove.",
       "invalidServing": "Select a date and enter an end time after the start time.",
       "invalidTypeServings": "Choose exactly one dated serving for this meal period.",
@@ -94,7 +95,14 @@
     }
   },
   "nav": {
-    "brand": "Fastasys",
+    "brand": "FastaSys",
+    "fastival2026": "Fastival 2026",
+    "collapseMenu": "Collapse navigation",
+    "expandMenu": "Expand navigation",
+    "participantRecord": "Participant record",
+    "activityDetails": "Activity details",
+    "scheduleDetails": "Edit schedule",
+    "runDetails": "Run details",
     "participants": "Participants",
     "activities": "Activities",
     "heroForce": "Hero Force",
@@ -373,7 +381,7 @@
     },
     "quickSearch": {
       "label": "Search for a participant",
-      "button": "Search"
+      "placeholder": "Quick search"
     },
     "listColumns": {
       "firstName": "First name",
@@ -999,7 +1007,15 @@
     "createTicket": "Create Support Ticket",
     "publishNewsletter": "Publish Broadcast Newsletter"
   },
+  "appearance": {
+    "title": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
   "auth": {
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "loginTitle": "Log in to FastaSys",
     "loginSubtitle": "Enter your convention management credentials",
     "username": "Username",

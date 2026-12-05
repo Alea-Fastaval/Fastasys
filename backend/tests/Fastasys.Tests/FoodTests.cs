@@ -69,11 +69,27 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Equal(dish.Id, Assert.Single(edited.FoodTypeIds));
         using var assignedDelete = await staff.DeleteAsync(root, Ct);
         Assert.Equal(HttpStatusCode.Conflict, assignedDelete.StatusCode);
+
+        using var removableResponse = await staff.PostAsJsonAsync("/api/food/types", fields, Ct);
+        Assert.Equal(HttpStatusCode.Created, removableResponse.StatusCode);
+        var removable = (await removableResponse.Content.ReadFromJsonAsync<FoodType>(Ct))!;
+        var removableUrl = $"/api/food/types/{removable.Id}";
+        using var deniedTypeDelete = await unprivileged.DeleteAsync(removableUrl, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedTypeDelete.StatusCode);
+        using var typeDelete = await staff.DeleteAsync(removableUrl, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, typeDelete.StatusCode);
+        using var retriedTypeDelete = await staff.DeleteAsync(removableUrl, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, retriedTypeDelete.StatusCode);
+        var types = await staff.GetFromJsonAsync<FoodType[]>("/api/food/types", Ct);
+        Assert.DoesNotContain(types!, type => type.Id == removable.Id);
+
         using var emptyDelete = await staff.DeleteAsync($"/api/food/servings/{dinner.Id}", Ct);
         Assert.Equal(HttpStatusCode.NoContent, emptyDelete.StatusCode);
         Assert.DoesNotContain((await staff.GetFromJsonAsync<FoodServingDto[]>("/api/food/servings", Ct))!, s => s.Id == dinner.Id);
         using var order = await staff.PutAsJsonAsync(root + "/order", new SetFoodOrderDto(seller.Id, dish.Id, 2), Ct);
         Assert.Equal(HttpStatusCode.NoContent, order.StatusCode);
+        using var orderedTypeDelete = await staff.DeleteAsync($"/api/food/types/{dish.Id}", Ct);
+        Assert.Equal(HttpStatusCode.Conflict, orderedTypeDelete.StatusCode);
         using var dateChange = await staff.PutAsJsonAsync($"/api/food/types/{dish.Id}", lunchDish with { ServingIds = [nextDay.Id] }, Ct);
         Assert.Equal(HttpStatusCode.Conflict, dateChange.StatusCode);
         var lookup = root + $"/participants/{ParticipantRules.Ean8ForParticipant(seller.Id, date.Year)}";

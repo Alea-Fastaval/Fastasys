@@ -72,7 +72,7 @@ describe('IdCardsPrintComponent (Infosys id-card/render)', () => {
     httpMock.expectOne(r => r.url === '/api/id-cards').flush(data);
     await settle(harness);
 
-    element.querySelector<HTMLButtonElement>('button.print')?.click();
+    element.querySelector<HTMLButtonElement>('app-button.print button')?.click();
 
     expect(print).toHaveBeenCalled();
   });
@@ -82,7 +82,7 @@ describe('IdCardsPrintComponent (Infosys id-card/render)', () => {
     await settle(harness);
 
     expect(element.querySelector('.none')).not.toBeNull();
-    expect(element.querySelector('button.print')).toBeNull();
+    expect(element.querySelector('app-button.print button')).toBeNull();
   });
 
   it('says there are no cards when nobody asked for has one', async () => {

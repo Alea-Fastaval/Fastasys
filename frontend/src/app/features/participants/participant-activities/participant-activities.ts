@@ -1,9 +1,7 @@
 import { Component, Input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { ParticipantActivity } from '@shared/types';
-import { Card } from '@shared/components';
+import { Card, Button } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { roomLabel } from '../../runs/run-form/run-form';
 
@@ -27,7 +25,7 @@ export function activityRoomText(activity: ParticipantActivity): string {
 // isn't ported.
 @Component({
   selector: 'app-participant-activities',
-  imports: [Card, RouterLink, MatButtonModule, MatIconModule, TimeSpanPipe, TranslatePipe],
+  imports: [Button, Card, RouterLink, TimeSpanPipe, TranslatePipe],
   templateUrl: './participant-activities.html',
   styleUrl: './participant-activities.scss',
 })

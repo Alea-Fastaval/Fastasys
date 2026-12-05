@@ -2,9 +2,7 @@
   <header class="page-header">
     <h1>{{ 'profile.edit' | translate }}</h1>
     @if (profile()) {
-    <button mat-stroked-button type="button" (click)="openPasswordDialog()">
-      {{ 'profile.changePassword' | translate }}
-    </button>
+    <app-button (click)="openPasswordDialog()">{{ 'profile.changePassword' | translate }}</app-button>
     }
   </header>
 
@@ -15,32 +13,35 @@
   } @if (profile(); as fields) {
   <app-card>
     <form #profileForm="ngForm" (ngSubmit)="profileForm.valid && save(fields)">
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'users.firstName' | translate }}</mat-label>
+      <div class="form-field">
+        <label for="profile-firstName">{{ 'users.firstName' | translate }}</label>
         <input
-          matInput
+          id="profile-firstName"
+          appInput
           name="firstName"
           autocomplete="given-name"
           [(ngModel)]="fields.firstName"
           [readonly]="saving()"
           (ngModelChange)="saved.set(false)"
         />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'users.lastName' | translate }}</mat-label>
+      </div>
+      <div class="form-field">
+        <label for="profile-lastName">{{ 'users.lastName' | translate }}</label>
         <input
-          matInput
+          id="profile-lastName"
+          appInput
           name="lastName"
           autocomplete="family-name"
           [(ngModel)]="fields.lastName"
           [readonly]="saving()"
           (ngModelChange)="saved.set(false)"
         />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'users.email' | translate }}</mat-label>
+      </div>
+      <div class="form-field">
+        <label for="profile-email">{{ 'users.email' | translate }}</label>
         <input
-          matInput
+          id="profile-email"
+          appInput
           name="email"
           type="email"
           autocomplete="email"
@@ -50,11 +51,11 @@
           [readonly]="saving()"
           (ngModelChange)="saved.set(false)"
         />
-      </mat-form-field>
+      </div>
 
-      <button mat-flat-button type="submit" [disabled]="profileForm.invalid || saving()">
+      <app-button appearance="primary" type="submit" [disabled]="profileForm.invalid || saving()">
         {{ 'common.save' | translate }}
-      </button>
+      </app-button>
       @if (saved()) {
       <p role="status">{{ 'profile.saved' | translate }}</p>
       }

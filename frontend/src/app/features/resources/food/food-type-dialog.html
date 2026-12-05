@@ -1,25 +1,34 @@
-<h2 mat-dialog-title>{{ (data.type ? 'foodManagement.editType' : 'foodManagement.addType') | translate }}</h2>
 <form #typeForm="ngForm" (ngSubmit)="typeForm.valid && save()">
-  <mat-dialog-content>
-    <mat-form-field appearance="outline">
-      <mat-label>{{ 'foodManagement.nameDanish' | translate }}</mat-label>
-      <input matInput name="name" [(ngModel)]="fields.name" [readonly]="saving()" required maxlength="256" />
-    </mat-form-field>
-    <mat-form-field appearance="outline">
-      <mat-label>{{ 'foodManagement.nameEnglish' | translate }}</mat-label>
+  <div class="dialog-fields">
+    <div class="form-field">
+      <label for="food-type-dialog-name">{{ 'foodManagement.nameDanish' | translate }}</label>
       <input
-        matInput
+        id="food-type-dialog-name"
+        appInput
+        name="name"
+        [(ngModel)]="fields.name"
+        [readonly]="saving()"
+        required
+        maxlength="256"
+      />
+    </div>
+    <div class="form-field">
+      <label for="food-type-dialog-nameEnglish">{{ 'foodManagement.nameEnglish' | translate }}</label>
+      <input
+        id="food-type-dialog-nameEnglish"
+        appInput
         name="nameEnglish"
         [(ngModel)]="fields.nameEnglish"
         [readonly]="saving()"
         required
         maxlength="256"
       />
-    </mat-form-field>
-    <mat-form-field appearance="outline">
-      <mat-label>{{ 'foodManagement.priceDkk' | translate }}</mat-label>
+    </div>
+    <div class="form-field">
+      <label for="food-type-dialog-price">{{ 'foodManagement.priceDkk' | translate }}</label>
       <input
-        matInput
+        id="food-type-dialog-price"
+        appInput
         name="price"
         type="number"
         min="0"
@@ -28,55 +37,58 @@
         [readonly]="saving()"
         required
       />
-    </mat-form-field>
+    </div>
     @if (servingsByDay.length) {
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ 'foodManagement.serving' | translate }}</mat-label>
-      <mat-select
+    <div class="form-field">
+      <label for="food-type-dialog-typeServing">{{ 'foodManagement.serving' | translate }}</label>
+      <nz-select
+        nzId="food-type-dialog-typeServing"
         name="typeServing"
         required
         [ngModel]="fields.servingId"
         (ngModelChange)="changeServing($event)"
-        [disabled]="saving()"
+        [nzDisabled]="saving()"
       >
-        <mat-select-trigger>
-          @if (selectedServing; as serving) { {{ serving.date | date: 'dd/MM' }} {{ 'foodManagement.periods.' +
-          serving.mealPeriod | translate }} · {{ serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0, 5) }} }
-        </mat-select-trigger>
         @for (group of servingsByDay; track group[0]) {
-        <mat-optgroup [label]="servingDate(group[0])">
+        <nz-option-group [nzLabel]="servingDate(group[0])">
           @for (serving of group[1]; track serving.id) {
-          <mat-option [value]="serving.id">
-            {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{ serving.startsAt.slice(0, 5) }}–{{
-            serving.endsAt.slice(0, 5) }}
-          </mat-option>
+          <nz-option
+            [nzValue]="serving.id"
+            [nzLabel]="(serving.date | date: 'dd/MM') + ' ' + ('foodManagement.periods.' + serving.mealPeriod | translate) + ' · ' + (serving.startsAt.slice(0, 5)) + '–' + (serving.endsAt.slice(0, 5))"
+          />
           }
-        </mat-optgroup>
+        </nz-option-group>
         }
-      </mat-select>
+      </nz-select>
       @if (assignedServings.length > 1) {
-      <mat-hint>{{ 'foodManagement.chooseServingToKeep' | translate }}</mat-hint>
+      <small class="form-hint">{{ 'foodManagement.chooseServingToKeep' | translate }}</small>
       }
-    </mat-form-field>
+    </div>
     } @else {
     <p>{{ 'foodManagement.noTypeServings' | translate }}</p>
     }
-    <mat-form-field appearance="outline">
-      <mat-label>{{ 'foodManagement.diet' | translate }}</mat-label>
-      <mat-select name="diet" [(ngModel)]="fields.diet" [disabled]="saving()" required>
+    <div class="form-field">
+      <label for="food-type-dialog-diet">{{ 'foodManagement.diet' | translate }}</label>
+      <nz-select nzId="food-type-dialog-diet" name="diet" [(ngModel)]="fields.diet" [nzDisabled]="saving()" required>
         @for (diet of diets; track diet) {
-        <mat-option [value]="diet">{{ 'foodManagement.diets.' + diet | translate }}</mat-option>
+        <nz-option [nzValue]="diet" [nzLabel]="('foodManagement.diets.' + diet | translate)" />
         }
-      </mat-select>
-    </mat-form-field>
+      </nz-select>
+    </div>
     @if (error(); as error) {
     <p role="alert">{{ error | translate }}</p>
     }
-  </mat-dialog-content>
-  <mat-dialog-actions align="end">
-    <button mat-button mat-dialog-close type="button" [disabled]="saving()">{{ 'common.cancel' | translate }}</button>
-    <button mat-flat-button type="submit" [disabled]="saving() || typeForm.invalid || fields.servingId === null">
+  </div>
+  <div class="dialog-actions">
+    <app-button appearance="quiet" (click)="cancel()" [disabled]="saving()">
+      {{ 'common.cancel' | translate }}
+    </app-button>
+    <app-button
+      appearance="primary"
+      type="submit"
+      [disabled]="saving() || typeForm.invalid || fields.servingId === null"
+    >
       {{ 'common.save' | translate }}
-    </button>
-  </mat-dialog-actions>
+    </app-button>
+  </div>
 </form>

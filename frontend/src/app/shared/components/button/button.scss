@@ -1,3 +1,19 @@
 :host {
-  display: block;
+  display: inline-flex;
+  min-inline-size: 0;
+}
+
+.ant-btn {
+  inline-size: 100%;
+}
+
+.ant-btn.icon-only {
+  inline-size: var(--fs-control-height);
+  min-inline-size: var(--fs-control-height);
+  padding-inline: 0;
+}
+
+.ant-btn.is-active:not([disabled]) {
+  background: var(--fs-selected);
+  color: var(--fs-link);
 }

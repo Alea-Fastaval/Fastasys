@@ -5,7 +5,7 @@
 }
 
 .muted {
-  color: #475569;
+  color: var(--fs-muted);
 }
 
 .dashboard-grid {
@@ -43,7 +43,7 @@ h3 {
   gap: 0.2rem;
   border-radius: 0.5rem;
   padding: 0.75rem;
-  background: #f1f5f9;
+  background: var(--fs-canvas);
 }
 
 .totals dt {
@@ -53,7 +53,7 @@ h3 {
 .totals dd {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--fs-text);
 }
 
 dd {
@@ -70,7 +70,7 @@ dd {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--fs-divider);
   padding: 0.4rem 0;
 }
 
@@ -82,7 +82,7 @@ dd {
 
 .orders th,
 .orders td {
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--fs-divider);
   padding: 0.45rem 0.25rem;
   text-align: end;
   overflow-wrap: anywhere;
@@ -122,7 +122,7 @@ summary {
 .bar-track {
   overflow: hidden;
   border-radius: 0.25rem;
-  background: #e2e8f0;
+  background: var(--fs-divider);
 }
 
 .bar {
