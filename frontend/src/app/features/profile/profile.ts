@@ -1,26 +1,25 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { Card } from '@shared/components';
+import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
+import { Card, Button, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { AuthService } from '@shared/services';
+import { AuthService, TranslationService } from '@shared/services';
 import { UserProfile } from '@shared/types';
 import { ChangePasswordDialog } from './change-password-dialog';
 
 @Component({
   selector: 'app-profile',
-  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, Card, TranslatePipe],
+  imports: [NzModalModule, Button, Input, FormsModule, Card, TranslatePipe],
   templateUrl: './profile.html',
   styleUrl: './profile.scss',
 })
 export class ProfileComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(NzModalService);
+
+  private readonly translation = inject(TranslationService);
 
   readonly profile = signal<UserProfile | null>(null);
   readonly saving = signal(false);
@@ -57,10 +56,14 @@ export class ProfileComponent implements OnInit {
   public openPasswordDialog(): void {
     this.passwordChanged.set(false);
     this.dialog
-      .open<ChangePasswordDialog, undefined, boolean>(ChangePasswordDialog)
-      .afterClosed()
-      .subscribe(changed => {
-        if (changed) this.passwordChanged.set(true);
+      .create<ChangePasswordDialog, undefined, boolean>({
+        nzContent: ChangePasswordDialog,
+        nzTitle: this.translation.translate('profile.changePassword'),
+        nzFooter: null,
+        nzOnCancel: dialog => (dialog.saving() ? false : undefined),
+      })
+      .afterClose.subscribe(changed => {
+        if (changed === true) this.passwordChanged.set(true);
       });
   }
 }

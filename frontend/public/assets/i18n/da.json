@@ -2,9 +2,7 @@
   "foodManagement": {
     "admin": "Madadministration",
     "pickup": "Madudlevering",
-    "types": "Madtyper",
     "servings": "Udleveringstider",
-    "servingHours": "Klokkeslæt",
     "orders": "Deltagerbestillinger",
     "market": "Madbørs",
     "serving": "Udlevering",
@@ -26,7 +24,6 @@
     "price": "Pris",
     "priceDkk": "Pris (DKK)",
     "unclassified": "Ikke angivet",
-    "noTypes": "Der er endnu ingen madtyper.",
     "addType": "Opret madtype",
     "editType": "Rediger madtype",
     "nameDanish": "Dansk navn",
@@ -56,6 +53,9 @@
     "sellerNumber": "Sælgerens deltagernummer",
     "offerOne": "Sæt én portion på madbørsen",
     "typeSaved": "Madtypen er gemt.",
+    "typeDeleted": "Madtypen er slettet.",
+    "confirmDeleteType": "Vil du slette denne madtype?",
+    "unassignedTypes": "Madtyper uden udlevering",
     "servingSaved": "Udleveringstiden er oprettet.",
     "orderSaved": "Deltagerens bestilling er gemt.",
     "offerSaved": "Portionen er sat på madbørsen.",
@@ -77,6 +77,7 @@
       "forbidden": "Du har ikke adgang til siden.",
       "invalidType": "Indtast begge navne, måltid, kosttype og en gyldig pris.",
       "typeNotFound": "Madtypen blev ikke fundet.",
+      "typeHasOrders": "Madtypen har bestillinger, tilbud eller udleveringshistorik og kan ikke slettes.",
       "servingHasOrders": "Retten har bestillinger eller udleveringshistorik til en udlevering, du prøver at fjerne.",
       "invalidServing": "Vælg en dato og angiv en sluttid efter starttiden.",
       "invalidTypeServings": "Vælg præcis én dateret udlevering til dette måltid.",
@@ -94,7 +95,14 @@
     }
   },
   "nav": {
-    "brand": "Fastasys",
+    "brand": "FastaSys",
+    "fastival2026": "Fastival 2026",
+    "collapseMenu": "Skjul navigation",
+    "expandMenu": "Vis navigation",
+    "participantRecord": "Stamkort",
+    "activityDetails": "Aktivitetsdetaljer",
+    "scheduleDetails": "Ret afvikling",
+    "runDetails": "Holddetaljer",
     "participants": "Deltagere",
     "activities": "Aktiviteter",
     "heroForce": "Hero Force",
@@ -373,7 +381,7 @@
     },
     "quickSearch": {
       "label": "Søg efter deltager",
-      "button": "Søg"
+      "placeholder": "Hurtigsøgning"
     },
     "listColumns": {
       "firstName": "Fornavn",
@@ -999,7 +1007,15 @@
     "createTicket": "Opret supportbillet",
     "publishNewsletter": "Udsend nyhedsbrev"
   },
+  "appearance": {
+    "title": "Udseende",
+    "light": "Lys",
+    "dark": "Mørk",
+    "system": "System"
+  },
   "auth": {
+    "showPassword": "Vis adgangskode",
+    "hidePassword": "Skjul adgangskode",
     "loginTitle": "Log ind på FastaSys",
     "loginSubtitle": "Indtast dine konventsoplysninger for at fortsætte",
     "username": "Brugernavn",

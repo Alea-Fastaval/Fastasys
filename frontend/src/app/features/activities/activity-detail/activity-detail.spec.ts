@@ -243,7 +243,7 @@ describe('ActivityDetailComponent', () => {
   it('each schedule links to its "Ret/slet" page', () => {
     const fixture = renderLoaded();
 
-    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('app-card.schedule a.edit-schedule');
+    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('app-card.schedule app-button.edit-schedule a');
     expect(link.getAttribute('href')).toBe('/activities/5/schedules/9/edit');
     expect(link.textContent).toContain('activities.editDelete');
   });
@@ -437,7 +437,7 @@ describe('ActivityDetailComponent', () => {
     ]);
     const anna = shown[0];
     expect(anna.querySelector('a')?.getAttribute('href')).toBe('/participants/30');
-    expect(anna.querySelector('.heart')?.textContent).toBe('favorite_border');
+    expect(anna.querySelector('.heart')?.classList.contains('anticon-minus-circle')).toBe(true);
     expect(anna.querySelector('.flag')?.textContent).toBe('DK');
     expect(anna.getAttribute('title')).toContain('participants.notes.commentNote: Glæder mig');
     expect(anna.getAttribute('draggable')).toBe('true');

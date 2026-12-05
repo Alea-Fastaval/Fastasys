@@ -1,9 +1,12 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
-import { Card } from '@shared/components';
+import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
+import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
+import { NzNotificationService } from 'ng-zorro-antd/notification';
+import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
+import { NzTableModule } from 'ng-zorro-antd/table';
+import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FoodType } from '@shared/types';
@@ -12,7 +15,7 @@ import { CreateServingDialog } from './create-serving-dialog';
 import { FoodTypeDialog, FoodTypeDialogData } from './food-type-dialog';
 import { dishLabel, formatServingDate, groupServingsByDay } from './food-labels';
 
-type Section = 'types' | 'servings' | 'orders' | 'market';
+type Section = 'servings' | 'orders' | 'market';
 
 interface OrderChoice {
   serving: FoodServing;
@@ -21,7 +24,19 @@ interface OrderChoice {
 
 @Component({
   selector: 'app-food',
-  imports: [Card, CurrencyPipe, DatePipe, FormsModule, MatButtonModule, TranslatePipe],
+  imports: [
+    NzModalModule,
+    NzInputNumberModule,
+    NzPopconfirmModule,
+    NzTableModule,
+    Button,
+    Card,
+    CurrencyPipe,
+    DatePipe,
+    FormsModule,
+    NgTemplateOutlet,
+    TranslatePipe,
+  ],
   templateUrl: './food.html',
   styleUrl: './food.scss',
 })
@@ -29,7 +44,8 @@ export class FoodComponent implements OnInit {
   private readonly api = inject(FoodApi);
   private readonly auth = inject(AuthService);
   private readonly translation = inject(TranslationService);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(NzModalService);
+  private readonly notification = inject(NzNotificationService);
   private pendingOffer: FoodPortion | null = null;
 
   readonly canEdit = this.auth.hasPrivilege('food_edit');
@@ -38,11 +54,11 @@ export class FoodComponent implements OnInit {
   readonly canTrade = this.auth.hasPrivilege('food_marketplace_edit');
   readonly canViewMarket = this.canTrade || this.auth.hasPrivilege('food_marketplace_view');
   readonly sections: Section[] = [
-    ...(this.canView ? (['servings', 'types'] as const) : []),
+    ...(this.canView ? (['servings'] as const) : []),
     ...(this.canOrder ? (['orders'] as const) : []),
     ...(this.canViewMarket ? (['market'] as const) : []),
   ];
-  readonly section = signal<Section>(this.sections[0] ?? 'types');
+  readonly section = signal<Section>(this.sections[0] ?? 'servings');
 
   readonly types = signal<FoodType[]>([]);
   readonly servings = signal<FoodServing[]>([]);
@@ -50,24 +66,11 @@ export class FoodComponent implements OnInit {
   readonly weekday = computed(
     () => new Intl.DateTimeFormat(this.translation.currentLang(), { weekday: 'long', timeZone: 'UTC' }),
   );
-  readonly foodTypeRows = computed(() =>
-    this.types()
-      .map(type => ({
-        type,
-        servings: this.servingsForType(type.id),
-      }))
-      .sort((a, b) => {
-        const first = a.servings[0];
-        const second = b.servings[0];
-        if (first && second) {
-          const byTime = first.date.localeCompare(second.date) || first.startsAt.localeCompare(second.startsAt);
-          if (byTime) return byTime;
-        } else if (first || second) {
-          return first ? -1 : 1;
-        }
-        return this.dishName(a.type.id).localeCompare(this.dishName(b.type.id), this.translation.currentLang());
-      }),
-  );
+  readonly typesById = computed(() => new Map(this.types().map(type => [type.id, type])));
+  readonly unassignedTypes = computed(() => {
+    const assigned = new Set(this.servings().flatMap(serving => serving.foodTypeIds));
+    return this.types().filter(type => !assigned.has(type.id));
+  });
   readonly orderChoices = computed(() =>
     this.servings().flatMap(serving =>
       [...serving.foodTypeIds]
@@ -80,8 +83,7 @@ export class FoodComponent implements OnInit {
   readonly servingId = signal<number | null>(null);
   readonly selectedServing = computed(() => this.servings().find(serving => serving.id === this.servingId()));
   readonly busy = signal(false);
-  readonly actionError = signal<string | null>(null);
-  readonly saved = signal<string | null>(null);
+  readonly servingsLoaded = signal(false);
 
   orderParticipant: number | null = null;
   orderDish: OrderChoice | null = null;
@@ -107,6 +109,7 @@ export class FoodComponent implements OnInit {
       const [types, servings] = await Promise.all([this.api.types(), this.api.servings()]);
       this.types.set(types);
       this.setServings(servings);
+      this.servingsLoaded.set(true);
       await this.loadServing();
     });
   }
@@ -132,24 +135,37 @@ export class FoodComponent implements OnInit {
     return diet ? 'foodManagement.diets.' + diet : 'foodManagement.unclassified';
   }
 
-  public openTypeDialog(type: FoodType | null = null): void {
+  public openTypeDialog(type: FoodType | null = null, initialServingId?: number): void {
     this.dialog
-      .open<FoodTypeDialog, FoodTypeDialogData, FoodType>(FoodTypeDialog, {
-        data: { type, servings: this.servings() },
+      .create<FoodTypeDialog, FoodTypeDialogData, FoodType>({
+        nzContent: FoodTypeDialog,
+        nzData: { type, servings: this.servings(), initialServingId },
+        nzTitle: this.translation.translate(type ? 'foodManagement.editType' : 'foodManagement.addType'),
+        nzFooter: null,
+        nzOnCancel: dialog => (dialog.saving() ? false : undefined),
       })
-      .afterClosed()
-      .subscribe(savedType => {
+      .afterClose.subscribe(savedType => {
         if (!savedType) return;
         void this.run(async () => {
           this.types.update(types => [...types.filter(item => item.id !== savedType.id), savedType]);
           this.setServings(await this.api.servings());
-          this.saved.set('typeSaved');
+          this.notifySuccess('typeSaved');
         });
       });
   }
 
-  public servingsForType(id: number): FoodServing[] {
-    return this.servings().filter(serving => serving.foodTypeIds.includes(id));
+  public deleteType(type: FoodType): void {
+    void this.run(async () => {
+      await this.api.deleteType(type.id);
+      this.types.update(types => types.filter(item => item.id !== type.id));
+      this.setServings(
+        this.servings().map(serving => ({
+          ...serving,
+          foodTypeIds: serving.foodTypeIds.filter(id => id !== type.id),
+        })),
+      );
+      this.notifySuccess('typeDeleted');
+    });
   }
 
   public servingDate(date: string): string {
@@ -158,32 +174,25 @@ export class FoodComponent implements OnInit {
 
   public openServingDialog(existing: FoodServing | null = null): void {
     this.dialog
-      .open<CreateServingDialog, FoodServing | null, FoodServing>(CreateServingDialog, { data: existing })
-      .afterClosed()
-      .subscribe(serving => {
+      .create<CreateServingDialog, FoodServing | null, FoodServing>({
+        nzContent: CreateServingDialog,
+        nzData: existing,
+        nzTitle: this.translation.translate(existing ? 'foodManagement.editServing' : 'foodManagement.addServing'),
+        nzFooter: null,
+        nzOnCancel: dialog => (dialog.saving() ? false : undefined),
+      })
+      .afterClose.subscribe(serving => {
         if (!serving) return;
-        void this.run(async () => {
-          this.setServings([...this.servings().filter(s => s.id !== serving.id), serving]);
-          this.saved.set(existing ? 'servingUpdated' : 'servingSaved');
-          await this.loadServing();
-        });
+        this.setServings([...this.servings().filter(s => s.id !== serving.id), serving]);
+        this.notifySuccess(existing ? 'servingUpdated' : 'servingSaved');
       });
   }
 
   public deleteServing(serving: FoodServing): void {
-    const label =
-      this.servingDate(serving.date) +
-      ' · ' +
-      this.translation.translate('foodManagement.periods.' + serving.mealPeriod);
-    if (serving.foodTypeIds.length) {
-      window.alert(label + '\n' + this.translation.translate('foodManagement.errors.servingHasDishes'));
-      return;
-    }
-    if (!confirm(this.translation.translate('foodManagement.confirmDeleteServing') + ' ' + label)) return;
     void this.run(async () => {
       await this.api.deleteServing(serving.id);
       this.setServings(this.servings().filter(item => item.id !== serving.id));
-      this.saved.set('servingDeleted');
+      this.notifySuccess('servingDeleted');
     });
   }
 
@@ -192,7 +201,7 @@ export class FoodComponent implements OnInit {
     if (!orderParticipant || !orderDish || quantity === null) return;
     void this.run(async () => {
       await this.api.setOrder(orderDish.serving.id, orderParticipant, orderDish.foodTypeId, quantity);
-      this.saved.set('orderSaved');
+      this.notifySuccess('orderSaved');
     });
   }
 
@@ -220,7 +229,7 @@ export class FoodComponent implements OnInit {
       await this.api.offer(serving, this.pendingOffer);
       this.pendingOffer = null;
       this.seller.set(null);
-      this.saved.set('offerSaved');
+      this.notifySuccess('offerSaved');
       await this.loadServing();
       this.setSeller(await this.api.participant(serving, String(seller.id)));
     });
@@ -237,7 +246,7 @@ export class FoodComponent implements OnInit {
     if (!serving || !selectedOffer || !buyerNumber) return;
     void this.run(async () => {
       await this.api.transfer(serving, selectedOffer, buyerNumber);
-      this.saved.set('transferred');
+      this.notifySuccess('transferred');
       this.resetInputs();
       await this.loadServing();
     });
@@ -248,14 +257,14 @@ export class FoodComponent implements OnInit {
     if (!serving) return;
     void this.run(async () => {
       await this.api.cancelOffer(serving, offerId);
-      this.saved.set('offerCancelled');
+      this.notifySuccess('offerCancelled');
       this.resetInputs();
       await this.loadServing();
     });
   }
 
   public dishName(id: number, includeDiet = false): string {
-    const type = this.types().find(type => type.id === id);
+    const type = this.typesById().get(id);
     return type ? dishLabel(type, this.translation, includeDiet) : String(id);
   }
 
@@ -295,15 +304,17 @@ export class FoodComponent implements OnInit {
 
   private async run(action: () => Promise<void>): Promise<void> {
     if (this.busy()) return;
-    this.saved.set(null);
-    this.actionError.set(null);
     this.busy.set(true);
     try {
       await action();
     } catch (error) {
-      this.actionError.set(foodError(error));
+      this.notification.error(this.translation.translate(foodError(error)), '');
     } finally {
       this.busy.set(false);
     }
+  }
+
+  private notifySuccess(message: string): void {
+    this.notification.success(this.translation.translate('foodManagement.' + message), '');
   }
 }

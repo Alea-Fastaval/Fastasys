@@ -117,7 +117,7 @@
   </div>
   } @else {
   <p role="alert">{{ 'dashboard.loadFailed' | translate }}</p>
-  <button mat-stroked-button type="button" (click)="load()">{{ 'dashboard.retry' | translate }}</button>
+  <app-button (click)="load()">{{ 'dashboard.retry' | translate }}</app-button>
   }
 </div>
 

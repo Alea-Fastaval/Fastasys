@@ -1,5 +1,5 @@
 .page-container {
-  padding: 2rem;
+  padding: clamp(var(--fs-space-4), 3vw, 2rem);
   max-width: 1000px;
   margin: 0 auto;
   display: flex;
@@ -9,14 +9,14 @@
 
 .flash {
   padding: 0.75rem 1rem;
-  border-radius: 8px;
-  background: #ecfdf5;
-  color: #065f46;
+  border-radius: var(--fs-radius);
+  background: var(--fs-success-bg);
+  color: var(--fs-success);
   margin: 0;
 
   &.error {
-    background: #fef2f2;
-    color: #991b1b;
+    background: var(--fs-danger-bg);
+    color: var(--fs-danger);
   }
 }
 
@@ -45,7 +45,8 @@
 
 // Infosys marks what a team is missing with a red background
 .missing {
-  background: #fecaca;
+  background: var(--fs-danger-bg);
+  color: var(--fs-danger);
   justify-self: start;
   padding: 0 0.4rem;
 }
@@ -58,7 +59,7 @@
   td {
     text-align: left;
     padding: 0.3rem 0.6rem;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--fs-divider);
   }
 }
 
@@ -67,7 +68,7 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 
-  mat-icon {
+  [nz-icon] {
     width: 18px;
     height: 18px;
     font-size: 18px;

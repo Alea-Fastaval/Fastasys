@@ -19,13 +19,13 @@ const participantEdit = ['participant_edit'] as const;
 const activityView = ['activity_view', 'activity_edit'] as const;
 const activityEdit = ['activity_edit'] as const;
 
-export const toolbarNavigation: readonly NavigationItem[] = [
+export const navigation: readonly NavigationItem[] = [
+  { label: 'infosysNav.overview', icon: 'dashboard', path: '/' },
   {
     label: 'nav.participants',
-    icon: 'people',
+    icon: 'team',
     activePaths: ['/participants', '/id-card-templates'],
     links: [
-      { label: 'infosysNav.overview', path: '/participants', privileges: participantView },
       { label: 'participants.allParticipants', path: '/participants', privileges: participantView },
       {
         label: 'infosysNav.participantSearch',
@@ -49,10 +49,9 @@ export const toolbarNavigation: readonly NavigationItem[] = [
   },
   {
     label: 'nav.activities',
-    icon: 'casino',
+    icon: 'appstore',
     activePaths: ['/activities', '/runs', '/management/activity-settings'],
     links: [
-      { label: 'infosysNav.overview', path: '/activities', privileges: activityView },
       { label: 'infosysNav.allActivities', path: '/activities', privileges: activityView },
       { label: 'infosysNav.graphicalOverview' },
       { label: 'activities.create', path: '/activities/new', privileges: activityEdit },
@@ -60,7 +59,6 @@ export const toolbarNavigation: readonly NavigationItem[] = [
       { label: 'infosysNav.activitySignupStatistics' },
       { label: 'infosysNav.gameMasterBriefings' },
       { label: 'infosysNav.exportGameMasters' },
-      { label: 'infosysNav.runs', path: '/runs', privileges: activityView },
       { label: 'runs.allRuns', path: '/runs', privileges: activityView },
       { label: 'infosysNav.createRun' },
       {
@@ -77,7 +75,7 @@ export const toolbarNavigation: readonly NavigationItem[] = [
   },
   {
     label: 'infosysNav.rooms',
-    icon: 'meeting_room',
+    icon: 'home',
     activePaths: ['/resources/rooms'],
     links: [
       { label: 'infosysNav.allRooms', path: '/resources/rooms' },
@@ -88,7 +86,7 @@ export const toolbarNavigation: readonly NavigationItem[] = [
   },
   {
     label: 'infosysNav.wear',
-    icon: 'checkroom',
+    icon: 'skin',
     activePaths: ['/resources/wear'],
     links: [
       { label: 'infosysNav.overview', path: '/resources/wear' },
@@ -104,7 +102,7 @@ export const toolbarNavigation: readonly NavigationItem[] = [
   },
   {
     label: 'infosysNav.food',
-    icon: 'restaurant',
+    icon: 'coffee',
     activePaths: ['/resources/food'],
     links: [
       {
@@ -123,7 +121,7 @@ export const toolbarNavigation: readonly NavigationItem[] = [
   },
   {
     label: 'infosysNav.economy',
-    icon: 'payments',
+    icon: 'dollar',
     links: [
       { label: 'infosysNav.budgetOverview' },
       { label: 'infosysNav.accountingOverview' },
@@ -133,26 +131,26 @@ export const toolbarNavigation: readonly NavigationItem[] = [
   },
   {
     label: 'infosysNav.heroForce',
-    icon: 'calendar_today',
+    icon: 'calendar',
     activePaths: ['/hero-force'],
     links: [{ label: 'infosysNav.shiftOverview', path: '/hero-force' }, { label: 'infosysNav.shiftCategories' }],
   },
   {
     label: 'infosysNav.admission',
-    icon: 'confirmation_number',
+    icon: 'barcode',
     links: [
       { label: 'infosysNav.admissionTypes' },
       { label: 'infosysNav.createAdmissionType' },
       { label: 'infosysNav.statistics' },
     ],
   },
-  { label: 'infosysNav.shop', icon: 'shopping_cart', path: '/shop' },
-  { label: 'infosysNav.boardgames', icon: 'sports_esports', path: '/boardgames' },
-  { label: 'infosysNav.loans', icon: 'assignment_return' },
-  { label: 'infosysNav.log', icon: 'receipt_long' },
+  { label: 'infosysNav.shop', icon: 'shopping-cart', path: '/shop' },
+  { label: 'infosysNav.boardgames', icon: 'code', path: '/boardgames' },
+  { label: 'infosysNav.loans', icon: 'rollback' },
+  { label: 'infosysNav.log', icon: 'file-text' },
   {
     label: 'infosysNav.admin',
-    icon: 'manage_accounts',
+    icon: 'setting',
     activePaths: ['/user-management'],
     links: [
       { label: 'nav.users', path: '/user-management/users', adminOnly: true },
@@ -165,8 +163,8 @@ export const toolbarNavigation: readonly NavigationItem[] = [
   },
   {
     label: 'nav.signup',
-    icon: 'how_to_reg',
+    icon: 'user-switch',
     links: [{ label: 'infosysNav.customizeSignupPages' }, { label: 'infosysNav.signupSettings' }],
   },
-  { label: 'infosysNav.tasks', icon: 'assignment', path: '/communications' },
+  { label: 'infosysNav.tasks', icon: 'profile', path: '/communications' },
 ];

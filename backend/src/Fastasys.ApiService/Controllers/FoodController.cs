@@ -59,7 +59,7 @@ public class FoodController(InfosysDbContext db) : ControllerBase
         if (request.ServingIds.Length != 1) return BadRequest(new { code = "invalidTypeServings" });
         await using var transaction = await FoodOrders.LockTypes(db, [id], ct);
         var food = await db.FoodTypes.FindAsync([id], ct);
-        if (food is null) return NotFound(new { code = "typeNotFound" });
+        if (food is null || !food.IsActive) return NotFound(new { code = "typeNotFound" });
         if (!ApplyType(food, request)) return BadRequest(new { code = "invalidType" });
         if (transaction is not null)
         {
@@ -84,6 +84,33 @@ public class FoodController(InfosysDbContext db) : ControllerBase
         await db.SaveChangesAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return food;
+    }
+
+    [HttpDelete("types/{id:int}")]
+    [Authorize(Policy = "FoodManagement")]
+    public async Task<IActionResult> DeleteType(int id, CancellationToken ct)
+    {
+        await using var transaction = await FoodOrders.LockTypes(db, [id], ct);
+        var food = await db.FoodTypes.FindAsync([id], ct);
+        if (food is null) return NotFound(new { code = "typeNotFound" });
+        if (!food.IsActive) return NoContent();
+
+        if (transaction is not null)
+        {
+            var servingIds = await db.FoodServings.Where(s => s.FoodTypes.Any(t => t.Id == id)).Select(s => s.Id).ToArrayAsync(ct);
+            await FoodOrders.LockServingRows(db, servingIds, ct);
+        }
+
+        if (await db.ParticipantFoods.AnyAsync(o => o.FoodTypeId == id &&
+            (o.Quantity > 0 || o.Handouts.Any() || o.Offers.Any()), ct))
+            return Conflict(new { code = "typeHasOrders" });
+
+        var servings = await LoadTypeServings(id, [], ct);
+        foreach (var serving in servings) serving.FoodTypes.Remove(food);
+        food.IsActive = false;
+        await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return NoContent();
     }
 
     [HttpGet("servings")]

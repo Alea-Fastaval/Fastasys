@@ -11,10 +11,8 @@ import {
 } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
 import { IdCardTemplateOption, ParticipantIdCard } from '@shared/types';
-import { Card } from '@shared/components';
+import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { fetchImageUrl } from '../../id-cards/auth-images';
@@ -35,7 +33,7 @@ export function idCardTemplateText(
 // "participant-template"). Like the rest of that part of the page, it is for participant editors.
 @Component({
   selector: 'app-participant-id-card',
-  imports: [FormsModule, RouterLink, MatButtonModule, Card, TranslatePipe],
+  imports: [Button, FormsModule, Card, TranslatePipe],
   templateUrl: './participant-id-card.html',
   styleUrl: './participant-id-card.scss',
 })

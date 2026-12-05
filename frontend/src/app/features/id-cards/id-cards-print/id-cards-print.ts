@@ -1,8 +1,7 @@
+import { Button } from '@shared/components';
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { IdCards } from '@shared/types';
 import { TranslatePipe } from '@shared/pipes';
 import { QueryParamsService } from '@shared/services';
@@ -14,7 +13,7 @@ import { IdCardRendererService, RenderedCard } from '../id-card-renderer.service
 // which can also save a PDF (agreed 2026-11-18).
 @Component({
   selector: 'app-id-cards-print',
-  imports: [MatButtonModule, MatIconModule, TranslatePipe],
+  imports: [Button, TranslatePipe],
   providers: [QueryParamsService],
   templateUrl: './id-cards-print.html',
   styleUrl: './id-cards-print.scss',

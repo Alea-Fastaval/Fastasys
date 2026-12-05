@@ -21,14 +21,18 @@
 }
 .submit-btn {
   margin-top: 1rem;
-  padding: 1.5rem 0;
-  font-weight: bold;
 }
 .error-banner {
-  background-color: #fef2f2;
-  color: #dc2626;
+  background-color: var(--fs-danger-bg);
+  color: var(--fs-danger);
   padding: 0.75rem;
   border-radius: 6px;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--fs-danger-bg);
   font-size: 0.9rem;
+}
+
+.password-control {
+  display: flex;
+  gap: var(--fs-space-1);
+  align-items: center;
 }

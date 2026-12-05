@@ -5,16 +5,19 @@
   } @if (error(); as error) {
   <p class="error" role="alert">{{ 'activitySettings.' + error | translate }}</p>
   @if (!loaded() && error !== 'forbidden') {
-  <button mat-button (click)="load()" [disabled]="loading()">{{ 'activitySettings.retry' | translate }}</button>
+  <app-button appearance="quiet" (click)="load()" [disabled]="loading()"
+    >{{ 'activitySettings.retry' | translate }}</app-button
+  >
   } } @if (loaded()) {
   <app-card [title]="'activitySettings.karma' | translate">
     <p>{{ 'activitySettings.description' | translate }}</p>
     <form #settingsForm="ngForm" (ngSubmit)="save()">
       <div class="karma-values">
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.karmaTypes.Small' | translate }}</mat-label>
+        <div class="form-field">
+          <label for="activity-settings-smallKarma">{{ 'activities.karmaTypes.Small' | translate }}</label>
           <input
-            matInput
+            id="activity-settings-smallKarma"
+            appInput
             type="number"
             name="smallKarma"
             required
@@ -25,11 +28,12 @@
             [disabled]="saving()"
             (ngModelChange)="saved.set(false)"
           />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.karmaTypes.Medium' | translate }}</mat-label>
+        </div>
+        <div class="form-field">
+          <label for="activity-settings-mediumKarma">{{ 'activities.karmaTypes.Medium' | translate }}</label>
           <input
-            matInput
+            id="activity-settings-mediumKarma"
+            appInput
             type="number"
             name="mediumKarma"
             required
@@ -40,11 +44,12 @@
             [disabled]="saving()"
             (ngModelChange)="saved.set(false)"
           />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'activities.karmaTypes.Big' | translate }}</mat-label>
+        </div>
+        <div class="form-field">
+          <label for="activity-settings-bigKarma">{{ 'activities.karmaTypes.Big' | translate }}</label>
           <input
-            matInput
+            id="activity-settings-bigKarma"
+            appInput
             type="number"
             name="bigKarma"
             required
@@ -55,11 +60,11 @@
             [disabled]="saving()"
             (ngModelChange)="saved.set(false)"
           />
-        </mat-form-field>
+        </div>
       </div>
-      <button mat-raised-button type="submit" [disabled]="!canSave() || settingsForm.invalid">
+      <app-button appearance="primary" type="submit" [disabled]="!canSave() || settingsForm.invalid">
         {{ 'common.save' | translate }}
-      </button>
+      </app-button>
       @if (saved()) {
       <p role="status">{{ 'activitySettings.saved' | translate }}</p>
       }

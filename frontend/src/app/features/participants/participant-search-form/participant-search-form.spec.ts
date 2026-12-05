@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { describe, it, expect } from 'vitest';
+import { assert, describe, it, expect } from 'vitest';
 import { CriteriaSearchStep } from '@shared/types';
 import { ParticipantSearchFormComponent, newSearchForm, toSearchStep } from './participant-search-form';
 
@@ -63,8 +63,11 @@ describe('ParticipantSearchFormComponent', () => {
     fixture.componentInstance.searched.subscribe(step => sent.push(step));
 
     fixture.componentInstance.form().city = 'Aarhus';
-    fixture.componentInstance.toggleLanguage('Danish', true);
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[type=submit]')?.click();
+    const form = fixture.nativeElement as HTMLElement;
+    const danish = form.querySelector<HTMLInputElement>('input[name="languageDanish"]');
+    assert(danish);
+    danish.click();
+    form.querySelector<HTMLButtonElement>('button[type=submit]')?.click();
 
     expect(sent).toEqual([
       { criteria: { city: 'Aarhus', activityLanguages: ['Danish'] }, logic: 'And', combination: 'New' },

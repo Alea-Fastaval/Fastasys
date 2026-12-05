@@ -1,6 +1,8 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/activities"><mat-icon>arrow_back</mat-icon> {{ 'nav.activities' | translate }}</a>
+    <app-button appearance="quiet" route="/activities" icon="arrow-left">
+      {{ 'nav.activities' | translate }}</app-button
+    >
   </header>
 
   @if (flash) {
@@ -12,12 +14,12 @@
   } @if (activity(); as a) {
   <app-card [title]="'activities.detailTitle' | translate">
     <div class="card-actions">
-      <a mat-stroked-button [routerLink]="['/activities', a.id, 'edit']">
-        <mat-icon>edit</mat-icon> {{ 'activities.editDelete' | translate }}
-      </a>
-      <button mat-stroked-button type="button" (click)="openScheduleForm()">
-        <mat-icon>event</mat-icon> {{ 'activities.createSchedule' | translate }}
-      </button>
+      <app-button [route]="['/activities', a.id, 'edit']" icon="edit">
+        {{ 'activities.editDelete' | translate }}
+      </app-button>
+      <app-button (click)="openScheduleForm()" icon="calendar">
+        {{ 'activities.createSchedule' | translate }}
+      </app-button>
     </div>
 
     <dl class="field-list">
@@ -134,29 +136,36 @@
   @if (scheduleForm(); as form) {
   <app-card [title]="'activities.createSchedule' | translate">
     <form class="schedule-form" #newScheduleForm="ngForm" (ngSubmit)="createSchedule()">
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'activities.scheduleFields.start' | translate }}</mat-label>
-        <input matInput type="datetime-local" name="start" required [(ngModel)]="form.start" />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'activities.scheduleFields.end' | translate }}</mat-label>
-        <input matInput type="datetime-local" name="end" required [(ngModel)]="form.end" />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'activities.scheduleFields.meetingRoom' | translate }}</mat-label>
-        <mat-select name="roomId" [(ngModel)]="form.roomId">
+      <div class="form-field">
+        <label for="activity-detail-start">{{ 'activities.scheduleFields.start' | translate }}</label>
+        <input
+          id="activity-detail-start"
+          appInput
+          type="datetime-local"
+          name="start"
+          required
+          [(ngModel)]="form.start"
+        />
+      </div>
+      <div class="form-field">
+        <label for="activity-detail-end">{{ 'activities.scheduleFields.end' | translate }}</label>
+        <input id="activity-detail-end" appInput type="datetime-local" name="end" required [(ngModel)]="form.end" />
+      </div>
+      <div class="form-field">
+        <label for="activity-detail-roomId">{{ 'activities.scheduleFields.meetingRoom' | translate }}</label>
+        <nz-select nzId="activity-detail-roomId" name="roomId" [(ngModel)]="form.roomId">
           @for (room of rooms(); track room.id) {
-          <mat-option [value]="room.id">{{ room.name }}</mat-option>
+          <nz-option [nzValue]="room.id" [nzLabel]="(room.name)" />
           }
-        </mat-select>
-      </mat-form-field>
+        </nz-select>
+      </div>
       <div class="form-actions">
-        <button mat-raised-button color="primary" type="submit" [disabled]="busy() || newScheduleForm.invalid">
+        <app-button appearance="primary" type="submit" [disabled]="busy() || newScheduleForm.invalid">
           {{ 'activities.createSchedule' | translate }}
-        </button>
-        <button mat-button type="button" (click)="cancelScheduleForm()">
+        </app-button>
+        <app-button appearance="quiet" (click)="cancelScheduleForm()">
           {{ 'activities.buttons.cancel' | translate }}
-        </button>
+        </app-button>
       </div>
     </form>
   </app-card>
@@ -175,25 +184,16 @@
     }
     <div class="card-actions">
       @if (canManage()) {
-      <button mat-stroked-button type="button" [disabled]="busy()" (click)="setCancellation(schedule)">
+      <app-button [disabled]="busy()" (click)="setCancellation(schedule)">
         {{ (schedule.isCancelled ? 'activities.restoreSchedule' : 'activities.cancelSchedule') | translate }}
-      </button>
+      </app-button>
       }
-      <a
-        mat-stroked-button
-        class="edit-schedule"
-        [routerLink]="['/activities', a.id, 'schedules', schedule.id, 'edit']"
-      >
-        <mat-icon>edit</mat-icon> {{ 'activities.editDelete' | translate }}
-      </a>
-      <button
-        mat-stroked-button
-        type="button"
-        [disabled]="busy() || schedule.isCancelled"
-        (click)="createRun(schedule)"
-      >
-        <mat-icon>group_add</mat-icon> {{ 'runs.addRun' | translate }}
-      </button>
+      <app-button class="edit-schedule" [route]="['/activities', a.id, 'schedules', schedule.id, 'edit']" icon="edit">
+        {{ 'activities.editDelete' | translate }}
+      </app-button>
+      <app-button [disabled]="busy() || schedule.isCancelled" (click)="createRun(schedule)" icon="usergroup-add">
+        {{ 'runs.addRun' | translate }}
+      </app-button>
     </div>
 
     <!-- Infosys: the runs on the left, the schedule's signups on the right. A row of the signups, or a participant on a
@@ -219,9 +219,9 @@
               {{ 'runs.fields.needsGameMasters' | translate }}: {{ (run.needsGameMasters ? 'activities.yes' :
               'activities.no') | translate }}
             </span>
-            <button mat-button color="warn" type="button" [disabled]="busy()" (click)="deleteRun(run)">
+            <app-button appearance="danger" [disabled]="busy()" (click)="deleteRun(run)">
               {{ 'runs.deleteRun' | translate }}
-            </button>
+            </app-button>
           </header>
           @if (run.seats.length > 0) {
           <table class="seats">
@@ -235,7 +235,7 @@
                   [attr.aria-label]="'runs.fields.karma' | translate"
                   [title]="'runs.fields.karma' | translate"
                 >
-                  <mat-icon aria-hidden="true">balance</mat-icon>
+                  <span nz-icon nzType="dashboard" aria-hidden="true"></span>
                 </th>
               </tr>
             </thead>
@@ -267,17 +267,23 @@
           <thead>
             <tr>
               <th class="icon">
-                <mat-icon [title]="'activities.signups.gameMaster' | translate">military_tech</mat-icon>
+                <span nz-icon nzType="trophy" [title]="'activities.signups.gameMaster' | translate"></span>
               </th>
               <th class="name">{{ 'activities.signups.name' | translate }}</th>
               <th>{{ 'activities.signups.priority' | translate }}</th>
-              <th class="icon"><mat-icon [title]="'activities.signups.karma' | translate">balance</mat-icon></th>
-              <th class="icon"><mat-icon [title]="'activities.signups.age' | translate">cake</mat-icon></th>
               <th class="icon">
-                <mat-icon [title]="'participants.fields.desiredActivities' | translate">favorite_border</mat-icon>
+                <span nz-icon nzType="dashboard" [title]="'activities.signups.karma' | translate"></span>
               </th>
-              <th class="icon"><mat-icon [title]="'activities.signups.language' | translate">flag</mat-icon></th>
-              <th class="icon"><mat-icon [title]="'participants.notes.commentNote' | translate">chat</mat-icon></th>
+              <th class="icon"><span nz-icon nzType="gift" [title]="'activities.signups.age' | translate"></span></th>
+              <th class="icon">
+                <span nz-icon nzType="heart" [title]="'participants.fields.desiredActivities' | translate"></span>
+              </th>
+              <th class="icon">
+                <span nz-icon nzType="flag" [title]="'activities.signups.language' | translate"></span>
+              </th>
+              <th class="icon">
+                <span nz-icon nzType="message" [title]="'participants.notes.commentNote' | translate"></span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -296,7 +302,7 @@
             >
               <td class="icon">
                 @if (row.role === 'GameMaster') {
-                <mat-icon [title]="'activities.signups.gameMaster' | translate">military_tech</mat-icon>
+                <span nz-icon nzType="trophy" [title]="'activities.signups.gameMaster' | translate"></span>
                 }
               </td>
               <td class="name">
@@ -312,7 +318,12 @@
               <td>{{ row.age }}</td>
               <td class="icon">
                 @if (row.desiredActivitiesReached !== null) {
-                <mat-icon class="heart">{{ row.desiredActivitiesReached ? 'favorite' : 'favorite_border' }}</mat-icon>
+                <span
+                  nz-icon
+                  [nzType]="row.desiredActivitiesReached ? 'heart' : 'minus-circle'"
+                  aria-hidden="true"
+                  class="heart"
+                ></span>
                 }
               </td>
               <td class="language">
@@ -322,7 +333,7 @@
               </td>
               <td class="icon">
                 @if (row.note) {
-                <mat-icon>chat</mat-icon>
+                <span nz-icon nzType="message" aria-hidden="true"></span>
                 }
               </td>
             </tr>

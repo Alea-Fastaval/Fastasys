@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { NZ_MODAL_DATA, NzModalRef } from 'ng-zorro-antd/modal';
 import { TranslationService } from '@shared/services';
 import { assert, expect, it, onTestFinished, vi } from 'vitest';
 import { CreateServingDialog } from './create-serving-dialog';
@@ -8,16 +8,17 @@ import { FoodApi } from './food-api';
 
 it('opens the calendar and clock pickers and saves the selected local day and times', async () => {
   const createServing = vi.fn().mockResolvedValue({ id: 7 });
-  // jsdom has no layout or scrollIntoView implementation.
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+  // jsdom has no layout or scrollTo implementation.
+  Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: vi.fn() });
   onTestFinished(() => {
-    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
   });
   await TestBed.configureTestingModule({
     imports: [CreateServingDialog],
     providers: [
       { provide: FoodApi, useValue: { createServing } },
-      { provide: MatDialogRef, useValue: { close: vi.fn() } },
+      { provide: NZ_MODAL_DATA, useValue: null },
+      { provide: NzModalRef, useValue: { close: vi.fn() } },
       {
         provide: TranslationService,
         useValue: { currentLang: signal('en'), translations: signal({}), translate: (key: string) => key },
@@ -31,29 +32,37 @@ it('opens the calendar and clock pickers and saves the selected local day and ti
   fixture.detectChanges();
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;
-  const date = root.querySelector<HTMLInputElement>('input[name="date"]');
+  const date = root.querySelector<HTMLInputElement>('input#serving-date');
   assert(date);
+  date.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
   date.click();
   await fixture.whenStable();
-  const day = [...document.querySelectorAll<HTMLButtonElement>('.mat-calendar-body-cell')].find(
+  const day = [...document.querySelectorAll<HTMLButtonElement>('.ant-picker-cell-in-view')].find(
     cell => cell.textContent?.trim() === '24',
   );
   assert(day);
   day.click();
   await fixture.whenStable();
-  for (const [index, time] of ['17:00', '19:30'].entries()) {
-    root.querySelectorAll<HTMLButtonElement>('mat-timepicker-toggle button')[index].click();
+  for (const [name, hour, minute] of [
+    ['startsAt', '17', '00'],
+    ['endsAt', '19', '30'],
+  ]) {
+    const input = root.querySelector<HTMLInputElement>('#serving-' + name);
+    assert(input);
+    input.click();
     await fixture.whenStable();
-    const panelId = root.querySelectorAll('mat-timepicker')[index].getAttribute('mat-timepicker-panel-id');
-    assert(panelId);
-    const panel = document.getElementById(panelId);
-    assert(panel);
-    const option = [...panel.querySelectorAll<HTMLElement>('mat-option')].find(
-      item => item.textContent?.trim() === time,
-    );
-    assert(option);
-    option.click();
+    const columns = document.querySelectorAll('.ant-picker-time-panel-column');
+    for (const [index, value] of [hour, minute].entries()) {
+      const cell = Array.from(columns[index]?.querySelectorAll<HTMLElement>('.ant-picker-time-panel-cell') ?? []).find(
+        option => option.textContent?.trim() === value,
+      );
+      assert(cell);
+      cell.click();
+      await fixture.whenStable();
+    }
+    root.querySelector('form')?.click();
     await fixture.whenStable();
+    expect(input.value).toBe(hour + ':' + minute);
   }
   await form.save();
   expect(createServing).toHaveBeenCalledWith({
@@ -71,9 +80,9 @@ it('opens an existing serving with its times and saves the edit against the same
   await TestBed.configureTestingModule({
     imports: [CreateServingDialog],
     providers: [
-      { provide: MAT_DIALOG_DATA, useValue: serving },
+      { provide: NZ_MODAL_DATA, useValue: serving },
       { provide: FoodApi, useValue: { updateServing } },
-      { provide: MatDialogRef, useValue: { close } },
+      { provide: NzModalRef, useValue: { close } },
       {
         provide: TranslationService,
         useValue: { currentLang: signal('en'), translations: signal({}), translate: (key: string) => key },
@@ -86,7 +95,7 @@ it('opens an existing serving with its times and saves the edit against the same
   const root = fixture.nativeElement as HTMLElement;
   expect(root.querySelector('[name="date"]')).toBeNull();
   expect(root.textContent).toMatch(/Thursday.*Lunch/);
-  await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('[name="endsAt"]')?.value).toBe('14:30'));
+  await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('#serving-endsAt')?.value).toBe('14:30'));
   fixture.componentInstance.endsAt = new Date(2027, 2, 25, 15, 0);
   await fixture.componentInstance.save();
   expect(updateServing).toHaveBeenCalledExactlyOnceWith(8, '12:30', '15:00');

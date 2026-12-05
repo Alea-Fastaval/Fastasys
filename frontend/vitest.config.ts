@@ -38,12 +38,14 @@ function angularTemplatePlugin(): Plugin {
 export default defineConfig({
   plugins: [angularTemplatePlugin()],
   resolve: {
-    alias: {
-      '@shared': '/src/app/shared',
-      '@features': '/src/app/features',
-      '@assets': '/public/assets',
-      '@env': '/src/environments',
-    },
+    alias: [
+      // Match the Angular text loader for Phosphor SVG imports in tests.
+      { find: /^(@phosphor-icons\/core\/.+\.svg)$/, replacement: '$1?raw' },
+      { find: '@shared', replacement: '/src/app/shared' },
+      { find: '@features', replacement: '/src/app/features' },
+      { find: '@assets', replacement: '/public/assets' },
+      { find: '@env', replacement: '/src/environments' },
+    ],
   },
   test: {
     globals: true,

@@ -2,12 +2,10 @@ import { Component, HostListener, WritableSignal, computed, inject, signal } fro
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { Participant, ParticipantDetails, ParticipantOptions } from '@shared/types';
-import { Card } from '@shared/components';
+import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
 import { ParticipantFlashService } from '../participant-flash.service';
@@ -100,11 +98,9 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
 @Component({
   selector: 'app-participant-detail',
   imports: [
+    Button,
     FormsModule,
     NgTemplateOutlet,
-    RouterLink,
-    MatButtonModule,
-    MatIconModule,
     Card,
     TranslatePipe,
     FocusOnShowDirective,
@@ -503,7 +499,7 @@ export class ParticipantDetailComponent {
   public onKeyUp(event: KeyboardEvent): void {
     if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.altKey || event.ctrlKey) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest('textarea, input, select, mat-select') || this.editor()) return;
+    if (target?.closest('textarea, input, select, nz-select') || this.editor()) return;
 
     const participant = this.participant();
     const id = event.key === 'ArrowLeft' ? participant?.previousId : participant?.nextId;

@@ -23,7 +23,7 @@ app-card {
 }
 
 .languages {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--fs-divider);
   border-radius: 4px;
   margin: 0 0 1.25rem;
   display: flex;
@@ -33,7 +33,7 @@ app-card {
 
 hr {
   border: none;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--fs-divider);
   margin: 0.5rem 0 1rem;
 }
 

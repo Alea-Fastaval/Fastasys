@@ -12,7 +12,7 @@
   }
   p {
     margin: 0.25rem 0 0 0;
-    color: #64748b;
+    color: var(--fs-muted);
   }
 }
 .cards-grid {
@@ -29,5 +29,5 @@
 .price {
   font-size: 1.25rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--fs-text);
 }

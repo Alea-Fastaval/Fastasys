@@ -14,13 +14,13 @@
 .flash.error {
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--fs-danger-bg);
+  color: var(--fs-danger);
 }
 
 .none,
 .loading {
-  color: #6b7280;
+  color: var(--fs-muted);
   font-style: italic;
 }
 

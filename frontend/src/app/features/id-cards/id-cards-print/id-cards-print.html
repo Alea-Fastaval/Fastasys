@@ -2,9 +2,9 @@
   <header class="page-header no-print">
     <h1>{{ 'idCards.title' | translate }}</h1>
     @if (cards()?.length) {
-    <button mat-flat-button color="primary" type="button" class="print" (click)="print()">
-      <mat-icon>print</mat-icon> {{ 'idCards.print' | translate }}
-    </button>
+    <app-button appearance="primary" class="print" (click)="print()" icon="printer">
+      {{ 'idCards.print' | translate }}
+    </app-button>
     }
   </header>
 

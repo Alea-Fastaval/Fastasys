@@ -11,8 +11,8 @@
 .flash {
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #fef2f2;
-  color: #991b1b;
+  background: var(--fs-danger-bg);
+  color: var(--fs-danger);
 }
 
 // Infosys puts the selects next to each other with "Tilføj Tilmelding" after them
@@ -22,7 +22,7 @@
   align-items: baseline;
   gap: 0 1rem;
 
-  mat-form-field {
+  .form-field {
     min-width: 260px;
   }
 
@@ -39,7 +39,7 @@
 
   td {
     padding: 0.25rem 0;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--fs-divider);
     vertical-align: middle;
   }
 

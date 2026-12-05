@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { AuthService, TranslationService } from '@shared/services';
 import { assert, describe, expect, it, vi } from 'vitest';
 import { FoodComponent } from './food';
@@ -17,6 +18,7 @@ describe('Participant food orders', () => {
       foodTypeIds: [9],
     };
     const setOrder = vi.fn().mockResolvedValue(null);
+    const success = vi.fn();
     const labels: Record<string, string> = {
       'foodManagement.periods.Lunch': 'Lunch',
       'foodManagement.diets.Vegan': 'Vegan',
@@ -24,6 +26,7 @@ describe('Participant food orders', () => {
     await TestBed.configureTestingModule({
       imports: [FoodComponent],
       providers: [
+        { provide: NzNotificationService, useValue: { success } },
         { provide: AuthService, useValue: { hasPrivilege: (key: string) => key === 'food_participant_edit' } },
         {
           provide: TranslationService,
@@ -54,10 +57,11 @@ describe('Participant food orders', () => {
     await vi.waitFor(() => expect(page.busy()).toBe(false));
     fixture.detectChanges();
     expect(root.querySelector('select')).toBeNull();
-    const days = root.querySelectorAll('tbody');
+    const days = root.querySelectorAll('nz-table tbody.ant-table-tbody');
     expect(days, root.textContent ?? '').toHaveLength(2);
     expect(days[0].textContent).toMatch(/Thursday.*Lunch.*Falafel.*Vegan.*0.*0/s);
     expect(days[1].textContent).toMatch(/Friday.*Lunch.*Falafel.*Vegan.*7.*2/s);
+    expect(days[0].querySelectorAll('tr.ant-table-row')).toHaveLength(2);
     page.selectSection('orders');
     page.orderParticipant = 42;
     await fixture.whenStable();
@@ -71,6 +75,6 @@ describe('Participant food orders', () => {
     page.setOrder();
     await fixture.whenStable();
     expect(setOrder).toHaveBeenCalledExactlyOnceWith(2, 42, 9, 1);
-    expect(page.saved()).toBe('orderSaved');
+    expect(success).toHaveBeenCalledExactlyOnceWith('foodManagement.orderSaved', '');
   });
 });

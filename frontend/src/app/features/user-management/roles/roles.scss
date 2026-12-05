@@ -15,13 +15,13 @@
   }
   p {
     margin: 0.25rem 0 0 0;
-    color: #64748b;
+    color: var(--fs-muted);
   }
 }
 .sub-nav-tabs {
   display: flex;
   gap: 0.5rem;
-  border-bottom: 2px solid #e2e8f0;
+  border-bottom: 2px solid var(--fs-divider);
   margin-bottom: 1.5rem;
 }
 .tab-btn {
@@ -33,14 +33,14 @@
   background: transparent;
   font-size: 0.95rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--fs-muted);
   cursor: pointer;
   border-bottom: 3px solid transparent;
   text-decoration: none;
   transition: all 0.2s ease;
 
   &:hover {
-    color: #1e293b;
+    color: var(--fs-text);
   }
   &.active {
     color: #3b82f6;
@@ -60,16 +60,16 @@
 .role-item {
   padding: 0.75rem;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--fs-divider);
   cursor: pointer;
   transition: background 0.2s ease;
 
   &:hover {
-    background: #f8fafc;
+    background: var(--fs-canvas);
   }
   &.selected {
     border-color: #3b82f6;
-    background: #eff6ff;
+    background: var(--fs-selected);
   }
 }
 .role-item-header {
@@ -80,7 +80,7 @@
 .role-item-desc {
   display: block;
   font-size: 0.8rem;
-  color: #64748b;
+  color: var(--fs-muted);
   margin-top: 0.25rem;
 }
 .matrix-actions {
@@ -91,7 +91,7 @@
 }
 .matrix-intro {
   margin: 0;
-  color: #475569;
+  color: var(--fs-muted);
 }
 .matrix-table {
   width: 100%;
@@ -101,10 +101,10 @@
   th,
   td {
     padding: 0.85rem 1rem;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--fs-divider);
   }
   th {
-    background: #f8fafc;
+    background: var(--fs-canvas);
     font-weight: 600;
     color: #334155;
   }
@@ -125,7 +125,7 @@
 }
 .domain-key {
   font-size: 0.8rem;
-  color: #64748b;
+  color: var(--fs-muted);
 }
 .matrix-footer {
   display: flex;
@@ -146,7 +146,7 @@
 .modal-card {
   width: 100%;
   max-width: 550px;
-  background: white;
+  background: var(--fs-surface);
   border-radius: 12px;
 }
 .full-width {

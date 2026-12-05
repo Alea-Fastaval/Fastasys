@@ -10,9 +10,9 @@
     @for (wear of wearItems(); track wear.id) {
     <app-card [title]="wear.name" [subtitle]="wear.description" [hoverable]="true">
       <div class="card-footer">
-        <button mat-raised-button color="primary" (click)="orderWear(wear)">
-          <mat-icon>shopping_bag</mat-icon> {{ 'resources.orderWear' | translate }}
-        </button>
+        <app-button appearance="primary" (click)="orderWear(wear)" icon="shopping">
+          {{ 'resources.orderWear' | translate }}
+        </app-button>
       </div>
     </app-card>
     }

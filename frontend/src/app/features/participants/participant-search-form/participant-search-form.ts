@@ -1,11 +1,7 @@
+import { NzRadioModule } from 'ng-zorro-antd/radio';
+import { NzSelectModule } from 'ng-zorro-antd/select';
 import { Component, Input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatRadioModule } from '@angular/material/radio';
-import { MatSelectModule } from '@angular/material/select';
 import {
   BIRTH_DATE_RANGES,
   BirthDateRange,
@@ -20,7 +16,7 @@ import {
   SearchCombination,
   SearchLogic,
 } from '@shared/types';
-import { Card } from '@shared/components';
+import { Card, Checkbox, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 
 // The Infosys ja/nej selects start empty, which means the field is not used
@@ -148,17 +144,7 @@ export function toSearchStep(form: SearchForm): CriteriaSearchStep {
 // Infosys it searches instead of clearing the box (reported 2026-11-11). Indgang and Mad come with those features.
 @Component({
   selector: 'app-participant-search-form',
-  imports: [
-    FormsModule,
-    MatButtonModule,
-    MatCheckboxModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatRadioModule,
-    MatSelectModule,
-    Card,
-    TranslatePipe,
-  ],
+  imports: [Button, NzSelectModule, NzRadioModule, FormsModule, Checkbox, Card, TranslatePipe],
   templateUrl: './participant-search-form.html',
   styleUrl: './participant-search-form.scss',
 })

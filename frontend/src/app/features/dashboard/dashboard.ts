@@ -2,8 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
-import { Card } from '@shared/components';
+import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 
@@ -40,7 +39,7 @@ function chartBars(rows: { label: string; count: number }[]) {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [Card, MatButtonModule, NgTemplateOutlet, TranslatePipe],
+  imports: [Button, Card, NgTemplateOutlet, TranslatePipe],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })

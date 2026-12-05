@@ -1,10 +1,7 @@
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import {
   CategoryIdCardTemplate,
   ID_CARD_DATA_SOURCES,
@@ -13,7 +10,7 @@ import {
   IdCardTemplate,
   IdCardTemplateItem,
 } from '@shared/types';
-import { Card } from '@shared/components';
+import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { blobToDataUrl, fetchImageUrl } from '../auth-images';
@@ -34,7 +31,7 @@ type Message = 'saveFailed' | 'createFailed' | 'copyFailed' | 'removeFailed' | '
 // Infosys. "Kategori-skabeloner" gives each participant category its template.
 @Component({
   selector: 'app-id-card-templates',
-  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, Card, TranslatePipe],
+  imports: [Button, FormsModule, Card, TranslatePipe],
   templateUrl: './id-card-templates.html',
   styleUrl: './id-card-templates.scss',
 })

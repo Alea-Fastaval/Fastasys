@@ -1,60 +1,74 @@
-<h2 mat-dialog-title>{{ (serving ? 'foodManagement.editServing' : 'foodManagement.addServing') | translate }}</h2>
 <form #servingForm="ngForm" (ngSubmit)="servingForm.valid && save()">
-  <mat-dialog-content>
+  <div class="dialog-fields">
     @if (serving) {
     <p>{{ servingDay }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }}</p>
     } @else {
-    <mat-form-field appearance="outline">
-      <mat-label>{{ 'foodManagement.date' | translate }}</mat-label>
-      <input
-        matInput
+    <div class="form-field">
+      <label for="serving-date">{{ 'foodManagement.date' | translate }}</label>
+      <nz-date-picker
+        nzId="serving-date"
         name="date"
-        [matDatepicker]="calendar"
+        nzFormat="dd/MM/yyyy"
+        nzInputReadOnly
+        [nzAllowClear]="false"
+        [nzPlaceHolder]="'foodManagement.date' | translate"
         [(ngModel)]="date"
-        (click)="calendar.open()"
-        [disabled]="saving()"
-        readonly
+        [nzDisabled]="saving()"
         required
       />
-      <mat-datepicker-toggle matIconSuffix [for]="calendar" />
-      <mat-datepicker #calendar />
-    </mat-form-field>
-    <mat-form-field appearance="outline">
-      <mat-label>{{ 'foodManagement.period' | translate }}</mat-label>
-      <mat-select name="mealPeriod" [(ngModel)]="mealPeriod" [disabled]="saving()">
+    </div>
+    <div class="form-field">
+      <label for="create-serving-dialog-mealPeriod">{{ 'foodManagement.period' | translate }}</label>
+      <nz-select
+        nzId="create-serving-dialog-mealPeriod"
+        name="mealPeriod"
+        [(ngModel)]="mealPeriod"
+        [nzDisabled]="saving()"
+      >
         @for (period of periods; track period) {
-        <mat-option [value]="period">{{ 'foodManagement.periods.' + period | translate }}</mat-option>
+        <nz-option [nzValue]="period" [nzLabel]="('foodManagement.periods.' + period | translate)" />
         }
-      </mat-select>
-    </mat-form-field>
+      </nz-select>
+    </div>
     }
-    <mat-form-field appearance="outline">
-      <mat-label>{{ 'foodManagement.startsAt' | translate }}</mat-label>
-      <input
-        matInput
+    <div class="form-field">
+      <label for="serving-startsAt">{{ 'foodManagement.startsAt' | translate }}</label>
+      <nz-time-picker
+        nzId="serving-startsAt"
         name="startsAt"
-        [matTimepicker]="startPicker"
+        nzFormat="HH:mm"
+        nzPopupClassName="fs-time-panel"
+        [nzMinuteStep]="15"
+        [nzAllowEmpty]="false"
         [(ngModel)]="startsAt"
-        [disabled]="saving()"
+        [nzDisabled]="saving()"
         required
       />
-      <mat-timepicker-toggle matIconSuffix [for]="startPicker" />
-      <mat-timepicker #startPicker interval="15m" />
-    </mat-form-field>
-    <mat-form-field appearance="outline">
-      <mat-label>{{ 'foodManagement.endsAt' | translate }}</mat-label>
-      <input matInput name="endsAt" [matTimepicker]="endPicker" [(ngModel)]="endsAt" [disabled]="saving()" required />
-      <mat-timepicker-toggle matIconSuffix [for]="endPicker" />
-      <mat-timepicker #endPicker interval="15m" />
-    </mat-form-field>
+    </div>
+    <div class="form-field">
+      <label for="serving-endsAt">{{ 'foodManagement.endsAt' | translate }}</label>
+      <nz-time-picker
+        nzId="serving-endsAt"
+        name="endsAt"
+        nzFormat="HH:mm"
+        nzPopupClassName="fs-time-panel"
+        [nzMinuteStep]="15"
+        [nzAllowEmpty]="false"
+        [(ngModel)]="endsAt"
+        [nzDisabled]="saving()"
+        required
+      />
+    </div>
     @if (error(); as error) {
     <p role="alert">{{ error | translate }}</p>
     }
-  </mat-dialog-content>
-  <mat-dialog-actions align="end">
-    <button mat-button mat-dialog-close type="button" [disabled]="saving()">{{ 'common.cancel' | translate }}</button>
-    <button mat-flat-button type="submit" [disabled]="saving() || servingForm.invalid">
+  </div>
+  <div class="dialog-actions">
+    <app-button appearance="quiet" (click)="cancel()" [disabled]="saving()">
+      {{ 'common.cancel' | translate }}
+    </app-button>
+    <app-button appearance="primary" type="submit" [disabled]="saving() || servingForm.invalid">
       {{ 'common.save' | translate }}
-    </button>
-  </mat-dialog-actions>
+    </app-button>
+  </div>
 </form>
