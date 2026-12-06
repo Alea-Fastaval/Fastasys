@@ -1696,7 +1696,12 @@ public static class SignupEngine
             errors.Add(error);
         }
 
-        private static JsonObject NoField(string key) => new() { ["type"] = "no_field", ["info"] = key };
+        // A group:item key the engine doesn't know; Infosys's info is "group item" (split at the first colon)
+        private static JsonObject NoField(string key)
+        {
+            var colon = key.IndexOf(':');
+            return new() { ["type"] = "no_field", ["info"] = colon < 0 ? key : $"{key[..colon]} {key[(colon + 1)..]}" };
+        }
 
         private static JsonObject WrongValue(string key) => new() { ["type"] = "wrong_value", ["id"] = key };
 

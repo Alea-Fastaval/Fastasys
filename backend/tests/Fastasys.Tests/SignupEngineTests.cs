@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 using static Fastasys.ApiService.Services.SignupEngine;
@@ -403,15 +404,19 @@ public class SignupEngineTests
         );
     }
 
-    [Fact]
-    public void AnItemTheEngineDoesNotKnow_IsNoField()
+    [Theory]
+    [InlineData("favourite_colour")]
+    [InlineData("info_text")]
+    public void AnItemTheEngineDoesNotKnow_IsNoField(string key)
     {
+        // Also an item that isn't submitted (no_submit, e.g. email-confirm or together:hero) when it is sent anyway:
+        // Infosys's applySignup only skipped those when loading a signup
         var signup = Valid();
-        signup["practical"]!["favourite_colour"] = "blå";
+        signup["practical"]![key] = "blå";
 
         var (outcome, _) = Apply(signup);
 
-        AssertJson("""[{"type":"no_field","info":"participant favourite_colour"}]""", outcome.Errors["practical"]);
+        AssertJson($$"""[{"type":"no_field","info":"participant {{key}}"}]""", outcome.Errors["practical"]);
     }
 
     [Fact]
@@ -883,7 +888,7 @@ public class SignupEngineTests
         var (outcome, _) = Apply(signup);
 
         AssertJson(
-            """[{"type":"wrong_enum","id":"misc:mattres","value":"yes"},{"type":"no_field","info":"misc:pony"}]""",
+            """[{"type":"wrong_enum","id":"misc:mattres","value":"yes"},{"type":"no_field","info":"misc pony"}]""",
             outcome.Errors["entry"]
         );
         Assert.Empty(outcome.Plan.TicketTypeIds);
@@ -1388,6 +1393,48 @@ public class SignupEngineTests
         Assert.Equal(400 + 40 + 30, outcome.Total);
         Assert.Equal(outcome.Total, outcome.Plan.OriginalPrice);
         Assert.Equal(400, Number(Line(outcome, "entry", "sub_total")["value"]));
+    }
+
+    [Fact]
+    public void ASignupOfTheSeededForm_HasNoErrors()
+    {
+        // Infosys's own form (Data/Seed/Signup), filled the way its signup client sends it: no_submit items
+        // (email-confirm, use_nickname, together:*) aren't sent
+        var pages = SignupFormSeed
+            .ReadResources("pages")
+            .ToDictionary(
+                page => page.Key,
+                page => SignupFormJson.ParsePage(SignupFormSeed.PageFromSeed(page.Key, page.Json))
+            );
+        var main = SignupFormJson.ParseConfig(
+            SignupFormSeed.ConfigFromSeed(SignupFormSeed.ReadResources("config").Single(c => c.Key == "main").Json)
+        );
+        var signup = JsonNode
+            .Parse(
+                """
+                {
+                  "welcome": { "gdpr_accept": "on" },
+                  "practical": {
+                    "fornavn": "Test", "efternavn": "Testesen", "adresse1": "Testvej 1", "postnummer": "8000",
+                    "by": "Testby", "country": "DK", "mobiltlf": "12345678", "medbringer_mobil": "on",
+                    "birthdate": "1990-05-01", "email": "test@example.invalid", "main_lang": "da",
+                    "pronouns": "ask", "participant": "Deltager", "misc:alea": "off", "knows_fastaval_from": "7"
+                  },
+                  "entry": {
+                    "misc:ticket_fee": "on", "entry:partout": "on", "sleeping:partout": "on",
+                    "sleeping_area:regular": "on"
+                  }
+                }
+                """
+            )!
+            .AsObject();
+
+        var (outcome, participant) = Apply(signup, BaseContext with { Pages = pages, MainConfig = main });
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal([18, 1, 8], outcome.Plan.TicketTypeIds);
+        Assert.Equal(15 + 400 + 150, outcome.Total);
+        Assert.Equal("Testesen", participant.LastName);
     }
 
     // --- PHP semantics ---
