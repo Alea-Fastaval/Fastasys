@@ -33,23 +33,6 @@ public static class SignupPublicContent
         "Dec",
     ];
 
-    // Infosys's getConfig('main') listed the computed keys for its own config editor, which used the public endpoint and
-    // left them out. Fastasys's editor reads the stored module, so nothing reads it; it is kept for parity.
-    private static readonly string[] NoEdit =
-    [
-        "signup_end",
-        "paybyday",
-        "con_start",
-        "junior_signup_open",
-        "text_replacement",
-        "autocomplete",
-        "current_financial_support",
-        "current_junior_participants",
-        "junior_closed",
-        "current_bus_tickets",
-        "bank_fee",
-    ];
-
     /// <summary>
     /// The pages the page list leaves out (getAllPages): during the late signup, the pages in main's
     /// main_signup_only.pages, and the junior page until the junior signup opens. Infosys's admin editor asked for every
@@ -130,19 +113,13 @@ public static class SignupPublicContent
 
     /// <summary>
     /// getConfig('main'): the stored module with the computed values added after its own keys, in Infosys's order and
-    /// shape. Dates are "yyyy-mm-dd", or null while they aren't configured.
+    /// shape. Dates are "yyyy-mm-dd", or null while they aren't configured. Infosys's no_edit key, the computed keys
+    /// listed for its own config editor, isn't ported: Fastasys's editor reads the stored module.
     /// </summary>
     public static JsonObject MainConfig(string definition, MainConfigValues values)
     {
         var config = SignupFormJson.ParseConfig(definition);
 
-        var noEdit = new JsonArray();
-        foreach (var key in NoEdit)
-        {
-            noEdit.Add(key);
-        }
-
-        config["no_edit"] = noEdit;
         config["signup_end"] = DateText(values.SignupEnd);
         config["paybyday"] = DateText(values.PayByDay);
         config["con_start"] = DateText(values.ConventionStart);

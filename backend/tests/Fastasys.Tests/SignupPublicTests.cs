@@ -229,8 +229,8 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
     [Fact]
     public async Task Main_GetsTheComputedValues_AfterItsOwnKeys()
     {
-        // Infosys getConfig('main'): no_edit, the dates, junior_signup_open, text_replacement, autocomplete and the
-        // counts, appended in this order
+        // Infosys getConfig('main'): the dates, junior_signup_open, text_replacement, autocomplete and the counts,
+        // appended in this order. Infosys's no_edit (for its own config editor) isn't sent.
         using var db = await FormAsync();
 
         var main = Value(await Signup(db, OnTime).GetConfig("main", Ct));
@@ -242,7 +242,6 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
                 "max_junior_reserve",
                 "main_signup_only",
                 "dkk",
-                "no_edit",
                 "signup_end",
                 "paybyday",
                 "con_start",
@@ -256,7 +255,6 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
             ],
             main.Select(entry => entry.Key)
         );
-        Assert.Equal(11, main["no_edit"]!.AsArray().Count);
         Assert.Equal("2027-02-28", (string)main["signup_end"]!);
         Assert.Equal("2027-03-30", (string)main["paybyday"]!);
         Assert.Equal("2027-03-24", (string)main["con_start"]!);
@@ -270,12 +268,12 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
     }
 
     [Fact]
-    public async Task Main_CountsAndLooksUpLikeInfosys()
+    public async Task Main_CountsWithoutAnnulledParticipants_AndLooksUpLikeInfosys()
     {
         using var db = await FormAsync();
         db.Participants.AddRange(
             Participant(1, p => p.FinancialSupport = true),
-            // Infosys's counts include annulled participants
+            // Infosys's counts included annulled participants; Fastasys leaves them out (agreed deviation)
             Participant(2, p =>
             {
                 p.FinancialSupport = true;
@@ -351,10 +349,10 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
 
         var main = Value(await Signup(db, OnTime).GetConfig("main", Ct));
 
-        Assert.Equal(2, (int)main["current_financial_support"]!);
-        Assert.Equal(2, (int)main["current_junior_participants"]!);
+        Assert.Equal(1, (int)main["current_financial_support"]!);
+        Assert.Equal(1, (int)main["current_junior_participants"]!);
         Assert.False((bool)main["junior_closed"]!);
-        Assert.Equal(2, (int)main["current_bus_tickets"]!);
+        Assert.Equal(1, (int)main["current_bus_tickets"]!);
         Assert.Equal(15, (int)main["bank_fee"]!);
         var autocomplete = main["autocomplete"]!;
         var areas = autocomplete["organizer_categories"]!.AsObject();
@@ -677,6 +675,12 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
                 EndTime = Utc(2027, 3, 28, 4),
             }
         );
+        db.Participants.AddRange(
+            Participant(1),
+            Participant(2),
+            Participant(3),
+            Participant(4, p => p.IsAnnulled = true)
+        );
         db.ScheduleSignups.AddRange(
             new ScheduleSignup
             {
@@ -699,6 +703,14 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
                 ScheduleId = 10,
                 Role = RunSeatRole.GameMaster,
                 Priority = 0,
+            },
+            // Neither is an annulled participant's wish: Infosys counted it (agreed deviation)
+            new ScheduleSignup
+            {
+                ParticipantId = 4,
+                ScheduleId = 10,
+                Role = RunSeatRole.Player,
+                Priority = 1,
             }
         );
         await db.SaveChangesAsync(Ct);

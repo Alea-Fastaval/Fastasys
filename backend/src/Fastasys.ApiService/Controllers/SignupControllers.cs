@@ -225,9 +225,10 @@ public class SignupController(InfosysDbContext db, IOptions<ConventionOptions> c
             })
             .ToListAsync(ct);
 
-        // Infosys counted every wish to play, also an annulled participant's
+        // Infosys counted every wish to play, also an annulled participant's; Fastasys leaves annulled participants out
+        // (agreed deviation)
         var playerSignups = await db
-            .ScheduleSignups.Where(signup => signup.Role == RunSeatRole.Player)
+            .ScheduleSignups.Where(signup => signup.Role == RunSeatRole.Player && !signup.Participant.IsAnnulled)
             .GroupBy(signup => signup.ScheduleId)
             .Select(group => new { ScheduleId = group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.ScheduleId, group => group.Count, ct);
@@ -402,7 +403,8 @@ public class SignupController(InfosysDbContext db, IOptions<ConventionOptions> c
         return definition == null ? null : SignupFormJson.ParseConfig(definition);
     }
 
-    // The values Infosys's getConfig('main') looked up. The counts include annulled participants, as Infosys's did.
+    // The values Infosys's getConfig('main') looked up. Infosys's counts included annulled participants; Fastasys leaves
+    // them out (agreed deviation).
     private async Task<SignupPublicContent.MainConfigValues> MainConfigValuesAsync(CancellationToken ct)
     {
         var options = convention.Value;
@@ -462,14 +464,17 @@ public class SignupController(InfosysDbContext db, IOptions<ConventionOptions> c
                     .Select(country => (country.Code, country.NameDanish, country.NameEnglish)),
             ],
             GameTitles = [.. gameTitles.Select(title => (title.Id, title.Title, title.TitleEnglish))],
-            FinancialSupportCount = await db.Participants.CountAsync(participant => participant.FinancialSupport, ct),
+            FinancialSupportCount = await db.Participants.CountAsync(
+                participant => participant.FinancialSupport && !participant.IsAnnulled,
+                ct
+            ),
             JuniorParticipantCount = await db.Participants.CountAsync(
-                participant => participant.CategoryId == ParticipantCategory.JuniorId,
+                participant => participant.CategoryId == ParticipantCategory.JuniorId && !participant.IsAnnulled,
                 ct
             ),
             // Infosys counted the participants' tickets of the type named "Fastavalbussen"
             BusTicketCount = await db.ParticipantTickets.CountAsync(
-                ticket => ticket.TicketType.Kind == TicketKind.Bus,
+                ticket => ticket.TicketType.Kind == TicketKind.Bus && !ticket.Participant.IsAnnulled,
                 ct
             ),
             // Infosys used the type named "Bankoverførselsgebyr" when there was exactly one
