@@ -1271,7 +1271,7 @@
   "signupPages": {
     "title": "Signup page administration",
     "loading": "Loading the signup pages…",
-    "loadFailed": "Something went wrong communicating with Infosys\nThis may be a temporary error, and you are welcome to try again.\nIf the error persists, please contact admin@fastaval.dk",
+    "loadFailed": "Something went wrong communicating with Fastasys\nThis may be a temporary error, and you are welcome to try again.\nIf the error persists, please contact admin@fastaval.dk",
     "forbidden": "You don't have access to edit the signup pages.",
     "unknownPage": "There is no signup page at that address.",
     "retry": "Try again",
@@ -1304,8 +1304,8 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "delete": "Delete",
-    "confirmDelete": "Delete the selected element and everything in it?",
-    "selectHint": "Click a section, an element or an option to select it. Add inserts after the selection; Move and Delete work on the selection.",
+    "confirmDelete": "Delete this element and everything in it?",
+    "actionsHint": "Add, Move up, Move down and Delete are on each element. A new element goes first in the section when you add from the section, otherwise after the element. A new section goes after the section, and a new option after the option or last.",
     "required": "Required",
     "mayBeRequired": "May be required",
     "disabled": "Disabled",
@@ -1327,7 +1327,7 @@
       "notAnObject": "This must be a JSON object: { … }.",
       "reserved": "\"{{key}}\" is edited in the fields above and can't be here."
     },
-    "communicationError": "Something went wrong communicating with Infosys",
+    "communicationError": "Something went wrong communicating with Fastasys",
     "refused": "The change wasn't saved:\n{{message}}",
     "conflict": "Someone else saved the page after you loaded it, so your change wasn't saved. Reload the page and make the change again. Unsaved texts on the page will be lost.",
     "reload": "Reload the page"
@@ -1337,7 +1337,7 @@
     "module": "Module",
     "chooseModule": "Choose module",
     "loading": "Loading the settings…",
-    "loadFailed": "Something went wrong communicating with Infosys\nThis may be a temporary error, and you are welcome to try again.\nIf the error persists, please contact admin@fastaval.dk",
+    "loadFailed": "Something went wrong communicating with Fastasys\nThis may be a temporary error, and you are welcome to try again.\nIf the error persists, please contact admin@fastaval.dk",
     "forbidden": "You don't have access to edit the signup page settings.",
     "retry": "Try again",
     "save": "Save",

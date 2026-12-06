@@ -41,8 +41,12 @@ const practical = (revision = 3): SignupFormPage => ({ key: 'practical', revisio
 describe('SignupPagesComponent', () => {
   let http: HttpTestingController;
   let params: BehaviorSubject<ParamMap>;
+  let scrollIntoView: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    // jsdom has no scrolling
+    scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
     params = new BehaviorSubject(convertToParamMap({ key: 'practical' }));
     await TestBed.configureTestingModule({
       imports: [SignupPagesComponent],
@@ -105,6 +109,43 @@ describe('SignupPagesComponent', () => {
   };
 
   const firstItems = (component: SignupPagesComponent) => loaded(component).page.sections[0].items ?? [];
+
+  // An element's own buttons (Tilføj, Flyt op, Flyt ned, Slet)
+  const actions = (fixture: ReturnType<typeof render>, uid: string) => {
+    const row = element(fixture).querySelector<HTMLElement>(`[data-uid="${uid}"] > .element-actions`);
+    if (!row) throw new Error(`No buttons for ${uid}`);
+    return row;
+  };
+
+  const button = (row: HTMLElement, name: string) => {
+    const found = row.querySelector<HTMLButtonElement>(`app-button.${name} button`);
+    if (!found) throw new Error(`No ${name} button`);
+    return found;
+  };
+
+  const buttonNames = (row: HTMLElement) =>
+    Array.from(row.querySelectorAll('app-button')).map(entry => entry.className.split(' ')[0]);
+
+  const openMenu = (fixture: ReturnType<typeof render>, uid: string) => {
+    button(actions(fixture, uid), 'add').click();
+    fixture.detectChanges();
+    const menu = document.querySelector<HTMLElement>('.add-menu');
+    if (!menu) throw new Error('The menu did not open');
+    return menu;
+  };
+
+  const menuEntries = (menu: HTMLElement) =>
+    Array.from(menu.querySelectorAll('button')).map(
+      entry => Array.from(entry.classList).find(name => name.startsWith('add-') && name !== 'add-item') ?? '',
+    );
+
+  const menuEntry = (menu: HTMLElement, name: string) => {
+    const found = menu.querySelector<HTMLButtonElement>(`.${name}`);
+    if (!found) throw new Error(`No ${name} in the menu`);
+    return found;
+  };
+
+  const itemTypes = ['paragraph', 'text_input', 'text_area', 'checkbox', 'date', 'telephone', 'email', 'radio', 'list'];
 
   it("shows the pages and the page in Infosys's layout", async () => {
     const fixture = render();
@@ -239,81 +280,160 @@ describe('SignupPagesComponent', () => {
     expect(component.saveError()).toBe('signupPages.communicationError');
   });
 
-  it("adds elements where Infosys's editor did, also options to a select", () => {
+  it('gives every element its own buttons under its texts', () => {
     const fixture = render();
     const component = fixture.componentInstance;
-    const page = () => loaded(component).page;
+    const [contact, food] = loaded(component).page.sections;
+    const [email, select] = firstItems(component);
+    const option = (select.options ?? [])[0];
 
-    // Nothing selected: a section goes last, and items and options can't be added
-    component.addSection();
-    let put = expectPut();
-    expect(put.sections.map(section => section['headline'] ?? section['module'])).toEqual([
-      { en: 'Contact', da: 'Kontakt' },
-      'food',
-      { en: 'New Section', da: 'Ny Sektion' },
-    ]);
-    put.request.flush(practical(4));
-    component.addItem('email');
-    component.addOption();
-    http.expectNone(`${url}/practical`);
+    // The page can only get a section, as in Infosys's menu
+    expect(buttonNames(actions(fixture, 'page'))).toEqual(['add-section']);
+    for (const uid of [contact.uid, food.uid, email.uid, select.uid, option.uid]) {
+      expect(buttonNames(actions(fixture, uid))).toEqual(['add', 'move-up', 'move-down', 'delete']);
+    }
+    // Nothing to move past the ends of its own list
+    expect(button(actions(fixture, contact.uid), 'move-up').disabled).toBe(true);
+    expect(button(actions(fixture, contact.uid), 'move-down').disabled).toBe(false);
+    expect(button(actions(fixture, food.uid), 'move-down').disabled).toBe(true);
+    expect(button(actions(fixture, email.uid), 'move-up').disabled).toBe(true);
+    expect(button(actions(fixture, select.uid), 'move-down').disabled).toBe(true);
+    expect(button(actions(fixture, option.uid), 'move-up').disabled).toBe(true);
+    expect(button(actions(fixture, option.uid), 'move-down').disabled).toBe(true);
+  });
 
-    // The section selected: a new item goes first in it
-    component.selected.set(page().sections[0].uid);
-    component.addItem('checkbox');
-    put = expectPut(4);
+  it("adds from a section's own menu first in the section, and shows the new element", () => {
+    const fixture = render();
+    const component = fixture.componentInstance;
+    const contact = loaded(component).page.sections[0];
+
+    // The menu Infosys showed with a section selected: no option
+    const menu = openMenu(fixture, contact.uid);
+    expect(menuEntries(menu)).toEqual(['add-section', ...itemTypes.map(type => `add-${type}`)]);
+
+    menuEntry(menu, 'add-checkbox').click();
+    const put = expectPut();
     expect(sectionItems(put.sections)[0]).toEqual({
       type: 'checkbox',
       text: { en: 'New Item', da: 'Nyt Element' },
       infosys_id: 'unknown',
     });
-    put.request.flush(practical(5));
+    put.request.flush(practical(4));
+    fixture.detectChanges();
 
-    // An option of the select selected: a new option goes after it (Infosys's typo left select out)
-    const select = firstItems(component)[2];
-    component.selected.set((select.options ?? [])[0].uid);
-    expect(component.canAddOption()).toBe(true);
-    component.addOption();
-    put = expectPut(5);
-    expect(sectionItems(put.sections)[2]['options']).toEqual([
+    // Scrolled into view, with its first text ready for typing
+    const added = firstItems(component)[0];
+    expect(added.type).toBe('checkbox');
+    const fieldset = element(fixture).querySelector(`[data-uid="${added.uid}"]`);
+    expect(scrollIntoView.mock.contexts).toContain(fieldset);
+    expect(document.activeElement?.id).toBe(`signup-${added.uid}-infosys_id`);
+  });
+
+  it('offers options on radio and select items, also from an option', () => {
+    const fixture = render();
+    const component = fixture.componentInstance;
+    const select = firstItems(component)[1];
+
+    // Infosys's typo ('tiem:select') left select out; fixed
+    const menu = openMenu(fixture, select.uid);
+    expect(menuEntries(menu)).toEqual(['add-section', ...itemTypes.map(type => `add-${type}`), 'add-option']);
+    menuEntry(menu, 'add-option').click();
+    const put = expectPut();
+    expect(sectionItems(put.sections)[1]['options']).toEqual([
       { value: 'S', text: { en: 'Small', da: 'Lille' } },
       { value: 'unknown', text: { en: 'New Option', da: 'Ny Mulighed' } },
     ]);
-    put.request.flush(practical(6));
+    put.request.flush(practical(4));
+    fixture.detectChanges();
 
-    // A paragraph gets no infosys_id and goes after the selected item
-    component.selected.set(firstItems(component)[0].uid);
-    component.addItem('paragraph');
-    put = expectPut(6);
-    expect(sectionItems(put.sections)[1]).toEqual({ type: 'paragraph', text: { en: 'New Item', da: 'Nyt Element' } });
-    put.request.flush(practical(7));
+    const email = firstItems(component)[0];
+    expect(component.canAddOption(email.uid)).toBe(false);
+    expect(component.canAddOption((firstItems(component)[1].options ?? [])[0].uid)).toBe(true);
   });
 
-  it('moves and deletes the selected element', () => {
+  it("puts new elements where Infosys's editor did", () => {
     const fixture = render();
     const component = fixture.componentInstance;
+    const contact = loaded(component).page.sections[0];
     const [email, select] = firstItems(component);
+    const small = (select.options ?? [])[0];
+    const headlines = (sections: JsonObject[]) => sections.map(section => section['headline'] ?? section['module']);
+    const newSection = { en: 'New Section', da: 'Ny Sektion' };
 
-    expect(component.canMove(1)).toBe(false);
-    component.selected.set(email.uid);
-    expect(component.canMove(-1)).toBe(false);
-    expect(component.canMove(1)).toBe(true);
-    component.move(1);
+    // From the page: a section goes last
+    component.addSection(null);
     let put = expectPut();
-    expect(sectionItems(put.sections).map(item => item['infosys_id'])).toEqual(['size', 'email']);
+    expect(headlines(put.sections)).toEqual([{ en: 'Contact', da: 'Kontakt' }, 'food', newSection]);
     put.request.flush(practical(4));
-    expect(firstItems(component).map(item => item.uid)).toEqual([select.uid, email.uid]);
 
+    // From an item: a section goes after the item's section
+    component.addSection(email.uid);
+    put = expectPut(4);
+    expect(headlines(put.sections)).toEqual([{ en: 'Contact', da: 'Kontakt' }, newSection, 'food', newSection]);
+    put.request.flush(practical(5));
+
+    // From an option: an item goes after the option's item; a paragraph gets no infosys_id
+    component.addItem(small.uid, 'paragraph');
+    put = expectPut(5);
+    expect(sectionItems(put.sections).map(item => item['type'])).toEqual(['email', 'select', 'paragraph']);
+    expect(sectionItems(put.sections)[2]).toEqual({ type: 'paragraph', text: { en: 'New Item', da: 'Nyt Element' } });
+    put.request.flush(practical(6));
+
+    // From an option: an option goes after it; from an email: no option
+    component.addOption(email.uid);
+    http.expectNone(`${url}/practical`);
+    component.addOption(small.uid);
+    put = expectPut(6);
+    expect((sectionItems(put.sections)[1]['options'] as JsonObject[]).map(option => option['value'])).toEqual([
+      'S',
+      'unknown',
+    ]);
+    put.request.flush(practical(7));
+
+    // From the section: an item goes first
+    component.addItem(contact.uid, 'email');
+    put = expectPut(7);
+    expect(sectionItems(put.sections).map(item => item['type'])).toEqual(['email', 'email', 'select', 'paragraph']);
+    put.request.flush(practical(8));
+  });
+
+  it('moves an element with its own buttons and keeps the button in reach', () => {
+    const changed = practical();
+    sectionItems(changed.definition['sections'] as JsonObject[]).push({
+      type: 'paragraph',
+      text: { en: 'Note', da: 'Note' },
+    });
+    const fixture = render(changed);
+    const component = fixture.componentInstance;
+    const [email, select, note] = firstItems(component);
+
+    button(actions(fixture, email.uid), 'move-down').click();
+    const put = expectPut();
+    expect(sectionItems(put.sections).map(item => item['type'])).toEqual(['select', 'email', 'paragraph']);
+    put.request.flush(practical(4));
+    fixture.detectChanges();
+
+    expect(firstItems(component).map(item => item.uid)).toEqual([select.uid, email.uid, note.uid]);
+    // Focus stays on the moved element's button, so it can be pressed again
+    expect(document.activeElement).toBe(button(actions(fixture, email.uid), 'move-down'));
+  });
+
+  it('deletes an element after asking', () => {
+    const fixture = render();
+    const email = firstItems(fixture.componentInstance)[0];
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    component.remove();
+
+    button(actions(fixture, email.uid), 'delete').click();
     expect(confirm).toHaveBeenCalledWith('signupPages.confirmDelete');
     http.expectNone(`${url}/practical`);
 
     confirm.mockReturnValue(true);
-    component.remove();
-    put = expectPut(4);
+    button(actions(fixture, email.uid), 'delete').click();
+    const put = expectPut();
     expect(sectionItems(put.sections).map(item => item['infosys_id'])).toEqual(['size']);
-    put.request.flush(practical(5));
-    expect(component.selected()).toBeNull();
+    put.request.flush(practical(4));
+    fixture.detectChanges();
+    expect(element(fixture).querySelector(`[data-uid="${email.uid}"]`)).toBeNull();
   });
 
   it('checks Avanceret before sending it, and shows what the server refuses', () => {

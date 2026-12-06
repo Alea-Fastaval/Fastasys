@@ -1,7 +1,18 @@
 import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  Injector,
+  OnInit,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -34,7 +45,6 @@ import {
   newOption,
   newSection,
   optionItemTypes,
-  pageUid,
   parseAdvanced,
   removeNode,
   selectionContext,
@@ -67,9 +77,10 @@ interface FocusedField {
 /**
  * Infosys's "Tilpas sider" (Tilmelding → Tilpas sider, signup_admin_controller signupPages): the signup's pages with
  * their sections, items and options. As in Infosys every text has its own "Gem" (Enter, Ctrl+Enter or Ctrl+S; Esc
- * undoes), the ticks save at once, and elements are added where the selected element is. New: moving and deleting
- * elements, and "Avanceret" with the element's other keys as JSON (agreed 2026-12-05). Each change saves the whole page,
- * and a page someone else has saved in the meantime is refused.
+ * undoes) and the ticks save at once. New: moving and deleting elements, and "Avanceret" with the element's other keys
+ * as JSON (agreed 2026-12-05). Infosys added elements from a context menu on the selected element; here every element
+ * has its own Tilføj, Flyt op, Flyt ned and Slet under its texts, so nothing needs scrolling to a toolbar (asked for
+ * 2026-12-06). Each change saves the whole page, and a page someone else has saved in the meantime is refused.
  */
 @Component({
   selector: 'app-signup-pages',
@@ -92,6 +103,8 @@ export class SignupPagesComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translation = inject(TranslationService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly url = '/api/management/signup-form/pages';
   private focus: FocusedField | null = null;
 
@@ -107,7 +120,6 @@ export class SignupPagesComponent implements OnInit {
   // Unsaved texts by page, element and field
   public readonly drafts = signal<Record<string, string>>({});
   public readonly advancedErrors = signal<Record<string, string>>({});
-  public readonly selected = signal<string | null>(null);
   public readonly language = signal<LanguageFilter>('both');
   public readonly loading = signal(false);
   public readonly busy = signal(false);
@@ -119,26 +131,12 @@ export class SignupPagesComponent implements OnInit {
     const language = this.language();
     return language === 'both' ? languages : [language];
   });
-  public readonly context = computed(() => {
-    const current = this.current();
-    return current ? selectionContext(current.page, this.selected()) : { section: null, item: null, option: null };
-  });
-  public readonly canAddOption = computed(() => {
-    const item = this.context().item;
-    return !!item && optionItemTypes.includes(item.type);
-  });
-  // Moving and deleting work on the selected section, item or option
-  public readonly selectedElement = computed(() => {
-    const selected = this.selected();
-    return selected && selected !== pageUid && this.current() ? selected : null;
-  });
 
   public ngOnInit(): void {
     this.loadList();
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const key = params.get('key');
       this.currentKey.set(key);
-      this.selected.set(null);
       this.saveError.set(null);
       this.conflict.set(false);
       if (key) this.loadPage(key);
@@ -179,7 +177,6 @@ export class SignupPagesComponent implements OnInit {
     this.drafts.update(drafts =>
       Object.fromEntries(Object.entries(drafts).filter(([draftKey]) => !draftKey.startsWith(`${key}|`))),
     );
-    this.selected.set(null);
     this.conflict.set(false);
     this.saveError.set(null);
     this.loadPage(key);
@@ -187,12 +184,6 @@ export class SignupPagesComponent implements OnInit {
 
   public showsLanguage(lang: Lang): boolean {
     return this.language() === 'both' || this.language() === lang;
-  }
-
-  // Clicking an element selects it (Infosys: SignupPageControls.setSelection)
-  public select(event: Event): void {
-    const uid = (event.target as Element).closest('[data-uid]')?.getAttribute('data-uid');
-    if (uid) this.selected.set(uid);
   }
 
   public hasTicks(item: EditorItem): boolean {
@@ -312,45 +303,91 @@ export class SignupPagesComponent implements OnInit {
 
   // ---- Adding, moving and deleting ----
 
-  public addSection(): void {
+  // An element's "Tilføj" offers what Infosys's context menu offered with that element selected (need: 'page',
+  // 'section', 'item:radio'), and puts the new element where Infosys did: a section after the element's section (last
+  // from the page), an item first in the section or after the element's item, an option last or after the option.
+
+  public canAddOption(fromUid: string): boolean {
+    const current = this.current();
+    const item = current ? selectionContext(current.page, fromUid).item : null;
+    return !!item && optionItemTypes.includes(item.type);
+  }
+
+  public addSection(fromUid: string | null): void {
     const current = this.current();
     if (!current) return;
-    this.commitCurrent(insertSection(current.page, this.context().section?.uid ?? null, newSection()));
+    const section = fromUid ? selectionContext(current.page, fromUid).section : null;
+    const added = newSection();
+    this.commitCurrent(insertSection(current.page, section?.uid ?? null, added), () => this.reveal(added.uid));
   }
 
-  public addItem(type: AddableItemType): void {
+  public addItem(fromUid: string, type: AddableItemType): void {
     const current = this.current();
-    const { section, item } = this.context();
-    if (!current || !section) return;
-    this.commitCurrent(insertItem(current.page, section.uid, item?.uid ?? null, newItem(type)));
+    if (!current) return;
+    const { section, item } = selectionContext(current.page, fromUid);
+    if (!section) return;
+    const added = newItem(type);
+    this.commitCurrent(insertItem(current.page, section.uid, item?.uid ?? null, added), () => this.reveal(added.uid));
   }
 
-  public addOption(): void {
+  public addOption(fromUid: string): void {
     const current = this.current();
-    const { item, option } = this.context();
-    if (!current || !item || !this.canAddOption()) return;
-    this.commitCurrent(insertOption(current.page, item.uid, option?.uid ?? null, newOption()));
+    if (!current || !this.canAddOption(fromUid)) return;
+    const { item, option } = selectionContext(current.page, fromUid);
+    if (!item) return;
+    const added = newOption();
+    this.commitCurrent(insertOption(current.page, item.uid, option?.uid ?? null, added), () => this.reveal(added.uid));
   }
 
-  public canMove(direction: -1 | 1): boolean {
-    const uid = this.selectedElement();
+  public canMove(uid: string, direction: -1 | 1): boolean {
     const current = this.current();
-    return !!uid && !!current && canMove(current.page, uid, direction);
+    return !!current && canMove(current.page, uid, direction);
   }
 
-  public move(direction: -1 | 1): void {
-    const uid = this.selectedElement();
+  // The page scrolls along with the moved element, so the button stays under the pointer for the next click
+  public move(uid: string, direction: -1 | 1): void {
     const current = this.current();
-    if (!uid || !current || !this.canMove(direction)) return;
-    this.commitCurrent(moveNode(current.page, uid, direction));
+    if (!current || !this.canMove(uid, direction)) return;
+    const before = this.moveButton(uid, direction)?.getBoundingClientRect().top;
+    this.commitCurrent(moveNode(current.page, uid, direction), () =>
+      this.afterRender(() => {
+        const button = this.moveButton(uid, direction);
+        if (!button) return;
+        const shift = before === undefined ? 0 : button.getBoundingClientRect().top - before;
+        if (shift !== 0) window.scrollBy(0, shift);
+        button.focus({ preventScroll: true });
+      }),
+    );
   }
 
-  public remove(): void {
-    const uid = this.selectedElement();
+  public remove(uid: string): void {
     const current = this.current();
-    if (!uid || !current || this.busy()) return;
+    if (!current || this.busy()) return;
     if (!confirm(this.translation.translate('signupPages.confirmDelete'))) return;
-    this.commitCurrent(removeNode(current.page, uid), () => this.selected.set(null));
+    this.commitCurrent(removeNode(current.page, uid));
+  }
+
+  // A new element is scrolled into view with its first text field focused
+  private reveal(uid: string): void {
+    this.afterRender(() => {
+      const element = this.elementOf(uid);
+      if (!element) return;
+      element.scrollIntoView({ block: 'nearest' });
+      element.querySelector<HTMLElement>('.field input, .field textarea')?.focus({ preventScroll: true });
+    });
+  }
+
+  private elementOf(uid: string): HTMLElement | null {
+    return this.host.nativeElement.querySelector<HTMLElement>(`[data-uid="${uid}"]`);
+  }
+
+  private moveButton(uid: string, direction: -1 | 1): HTMLButtonElement | null {
+    const name = direction < 0 ? 'move-up' : 'move-down';
+    return this.elementOf(uid)?.querySelector<HTMLButtonElement>(`:scope > .element-actions .${name} button`) ?? null;
+  }
+
+  private afterRender(action: () => void): void {
+    afterNextRender(action, { injector: this.injector });
   }
 
   // ---- Saving ----

@@ -10,45 +10,43 @@
   </app-button>
   } }
 
-  <div class="editor-toolbar" role="toolbar" [attr.aria-label]="'signupPages.toolbar' | translate">
-    <nz-select
-      class="language"
-      nzId="signup-pages-language"
-      [attr.aria-label]="'signupPages.language' | translate"
-      [ngModel]="language()"
-      (ngModelChange)="language.set($event)"
-    >
-      <nz-option nzValue="both" [nzLabel]="'signupPages.showBoth' | translate" />
-      <nz-option nzValue="da" [nzLabel]="'signupPages.showDanish' | translate" />
-      <nz-option nzValue="en" [nzLabel]="'signupPages.showEnglish' | translate" />
-    </nz-select>
-    <app-button
-      class="bold"
-      [tooltip]="'signupPages.bold' | translate"
-      [disabled]="!current()"
-      (mousedown)="$event.preventDefault()"
-      (click)="bold()"
-    >
-      <strong>B</strong>
-    </app-button>
-    <app-button class="add" icon="plus" [menu]="addMenu" [disabled]="!current() || busy()">
-      {{ 'signupPages.add' | translate }}
-    </app-button>
-    <app-button class="move-up" icon="arrow-up" [disabled]="busy() || !canMove(-1)" (click)="move(-1)">
-      {{ 'signupPages.moveUp' | translate }}
-    </app-button>
-    <app-button class="move-down" icon="arrow-down" [disabled]="busy() || !canMove(1)" (click)="move(1)">
-      {{ 'signupPages.moveDown' | translate }}
-    </app-button>
-    <app-button
-      class="delete"
-      appearance="danger"
-      icon="delete"
-      [disabled]="busy() || !selectedElement()"
-      (click)="remove()"
-    >
-      {{ 'signupPages.delete' | translate }}
-    </app-button>
+  <!-- Stays in view below the app's header: the language filter, B, and what happened to the last change -->
+  <div class="editor-bar">
+    <div class="editor-toolbar" role="toolbar" [attr.aria-label]="'signupPages.toolbar' | translate">
+      <nz-select
+        class="language"
+        nzId="signup-pages-language"
+        [attr.aria-label]="'signupPages.language' | translate"
+        [ngModel]="language()"
+        (ngModelChange)="language.set($event)"
+      >
+        <nz-option nzValue="both" [nzLabel]="'signupPages.showBoth' | translate" />
+        <nz-option nzValue="da" [nzLabel]="'signupPages.showDanish' | translate" />
+        <nz-option nzValue="en" [nzLabel]="'signupPages.showEnglish' | translate" />
+      </nz-select>
+      <app-button
+        class="bold"
+        [tooltip]="'signupPages.bold' | translate"
+        [disabled]="!current()"
+        (mousedown)="$event.preventDefault()"
+        (click)="bold()"
+      >
+        <strong>B</strong>
+      </app-button>
+      @if (busy()) {
+      <span class="busy" role="status">{{ 'signupPages.busy' | translate }}</span>
+      }
+    </div>
+    @if (conflict()) {
+    <div class="conflict" role="alert">
+      <p>{{ 'signupPages.conflict' | translate }}</p>
+      <app-button class="reload" appearance="primary" (click)="reloadPage()"
+        >{{ 'signupPages.reload' | translate }}</app-button
+      >
+    </div>
+    } @if (saveError(); as message) {
+    <p class="error save-error" role="alert">{{ message }}</p>
+    }
   </div>
 
   <nav class="page-nav" [attr.aria-label]="'signupPages.pages' | translate">
@@ -71,29 +69,23 @@
     }
   </nav>
 
-  @if (conflict()) {
-  <div class="conflict" role="alert">
-    <p>{{ 'signupPages.conflict' | translate }}</p>
-    <app-button class="reload" appearance="primary" (click)="reloadPage()"
-      >{{ 'signupPages.reload' | translate }}</app-button
-    >
-  </div>
-  } @if (saveError(); as message) {
-  <p class="error save-error" role="alert">{{ message }}</p>
-  } @if (busy()) {
-  <p class="busy" role="status">{{ 'signupPages.busy' | translate }}</p>
-  } @if (current(); as loaded) {
-  <p class="hint">{{ 'signupPages.selectHint' | translate }}</p>
-  <!-- Clicking anywhere in an element selects it -->
-  <div class="page-editor" (click)="select($event)">
-    <fieldset class="signup-page" data-uid="page" [class.selected]="selected() === 'page'">
+  @if (current(); as loaded) {
+  <p class="hint">{{ 'signupPages.actionsHint' | translate }}</p>
+  <div class="page-editor">
+    <fieldset class="signup-page" data-uid="page">
       <legend>Page : {{ currentKey() }}</legend>
       <ng-container *ngTemplateOutlet="texts; context: { node: loaded.page, name: 'slug', multiline: false }" />
       <ng-container *ngTemplateOutlet="texts; context: { node: loaded.page, name: 'title', multiline: false }" />
       <ng-container *ngTemplateOutlet="advanced; context: { node: loaded.page }" />
+      <!-- With the page selected, Infosys's menu only offered a section, which went last -->
+      <div class="element-actions">
+        <app-button class="add-section" size="small" icon="plus" [disabled]="busy()" (click)="addSection(null)">
+          {{ 'signupPages.addSection' | translate }}
+        </app-button>
+      </div>
 
       @for (section of loaded.page.sections; track section.uid; let s = $index) {
-      <fieldset class="signup-page-section" [attr.data-uid]="section.uid" [class.selected]="selected() === section.uid">
+      <fieldset class="signup-page-section" [attr.data-uid]="section.uid">
         <legend>@if (section.module !== null) { Module : {{ section.module }} } @else { Section : {{ s }} }</legend>
         @if (section.module !== null) {
         <ng-container
@@ -103,14 +95,10 @@
         <ng-container *ngTemplateOutlet="texts; context: { node: section, name: 'headline', multiline: false }" />
         }
         <ng-container *ngTemplateOutlet="advanced; context: { node: section }" />
+        <ng-container *ngTemplateOutlet="actions; context: { node: section }" />
 
         @for (item of section.items ?? []; track item.uid) {
-        <fieldset
-          class="signup-page-item"
-          [attr.data-uid]="item.uid"
-          [attr.data-type]="item.type"
-          [class.selected]="selected() === item.uid"
-        >
+        <fieldset class="signup-page-item" [attr.data-uid]="item.uid" [attr.data-type]="item.type">
           <legend>
             {{ item.type }}@if (item.infosysId !== null) { : {{ item.infosysId }} } @if (hasTicks(item)) { @if
             (mayBeRequired(item)) {
@@ -144,19 +132,17 @@
           }
           <ng-container *ngTemplateOutlet="texts; context: { node: item, name: 'text', multiline: true }" />
           <ng-container *ngTemplateOutlet="advanced; context: { node: item }" />
+          <ng-container *ngTemplateOutlet="actions; context: { node: item }" />
 
           @for (option of item.options ?? []; track option.uid) {
-          <fieldset
-            class="signup-page-option"
-            [attr.data-uid]="option.uid"
-            [class.selected]="selected() === option.uid"
-          >
+          <fieldset class="signup-page-option" [attr.data-uid]="option.uid">
             <legend>option : {{ option.value }}</legend>
             <ng-container
               *ngTemplateOutlet="text; context: { node: option, field: 'value', multiline: false, label: 'value' }"
             />
             <ng-container *ngTemplateOutlet="texts; context: { node: option, name: 'text', multiline: false }" />
             <ng-container *ngTemplateOutlet="advanced; context: { node: option }" />
+            <ng-container *ngTemplateOutlet="actions; context: { node: option }" />
           </fieldset>
           }
         </fieldset>
@@ -258,30 +244,62 @@
   </details>
 </ng-template>
 
-<ng-template #addMenu>
-  <div cdkMenu class="toolbar-menu add-menu">
-    <button type="button" cdkMenuItem class="add-section" (cdkMenuItemTriggered)="addSection()">
-      {{ 'signupPages.addSection' | translate }}
-    </button>
-    @for (type of itemTypes; track type) {
-    <button
-      type="button"
-      cdkMenuItem
-      [class]="'add-item add-' + type"
-      [cdkMenuItemDisabled]="!context().section"
-      (cdkMenuItemTriggered)="addItem(type)"
+<!-- A section's, item's or option's own buttons, under its texts and their "Gem" -->
+<ng-template #actions let-node="node">
+  <div class="element-actions">
+    <app-button class="add" size="small" icon="plus" [menu]="addMenu" [disabled]="busy()">
+      {{ 'signupPages.add' | translate }}
+    </app-button>
+    <app-button
+      class="move-up"
+      size="small"
+      icon="arrow-up"
+      [disabled]="busy() || !canMove(node.uid, -1)"
+      (click)="move(node.uid, -1)"
     >
-      {{ 'signupPages.addItem.' + type | translate }}
-    </button>
-    }
-    <button
-      type="button"
-      cdkMenuItem
-      class="add-option"
-      [cdkMenuItemDisabled]="!canAddOption()"
-      (cdkMenuItemTriggered)="addOption()"
+      {{ 'signupPages.moveUp' | translate }}
+    </app-button>
+    <app-button
+      class="move-down"
+      size="small"
+      icon="arrow-down"
+      [disabled]="busy() || !canMove(node.uid, 1)"
+      (click)="move(node.uid, 1)"
     >
-      {{ 'signupPages.addOption' | translate }}
-    </button>
+      {{ 'signupPages.moveDown' | translate }}
+    </app-button>
+    <app-button
+      class="delete"
+      size="small"
+      appearance="danger"
+      icon="delete"
+      [disabled]="busy()"
+      (click)="remove(node.uid)"
+    >
+      {{ 'signupPages.delete' | translate }}
+    </app-button>
   </div>
+
+  <!-- Infosys's context menu for this element: only what can be added here -->
+  <ng-template #addMenu>
+    <div cdkMenu class="toolbar-menu add-menu">
+      <button type="button" cdkMenuItem class="add-section" (cdkMenuItemTriggered)="addSection(node.uid)">
+        {{ 'signupPages.addSection' | translate }}
+      </button>
+      @for (type of itemTypes; track type) {
+      <button
+        type="button"
+        cdkMenuItem
+        [class]="'add-item add-' + type"
+        (cdkMenuItemTriggered)="addItem(node.uid, type)"
+      >
+        {{ 'signupPages.addItem.' + type | translate }}
+      </button>
+      } @if (canAddOption(node.uid)) {
+      <button type="button" cdkMenuItem class="add-option" (cdkMenuItemTriggered)="addOption(node.uid)">
+        {{ 'signupPages.addOption' | translate }}
+      </button>
+      }
+    </div>
+  </ng-template>
 </ng-template>

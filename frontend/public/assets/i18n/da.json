@@ -1271,7 +1271,7 @@
   "signupPages": {
     "title": "Administration af tilmeldingssider",
     "loading": "Henter tilmeldingssider…",
-    "loadFailed": "Der skete en fejl i kommunikationen med Infosys\nDette kan være en midlertidig fejl og du er velkommen til at prøve igen.\nHvis fejlen fortsættter må du meget gerne kontakte admin@fastaval.dk",
+    "loadFailed": "Der skete en fejl i kommunikationen med Fastasys\nDette kan være en midlertidig fejl og du er velkommen til at prøve igen.\nHvis fejlen fortsætter må du meget gerne kontakte admin@fastaval.dk",
     "forbidden": "Du har ikke adgang til at redigere tilmeldingssiderne.",
     "unknownPage": "Der er ingen tilmeldingsside med den adresse.",
     "retry": "Prøv igen",
@@ -1304,8 +1304,8 @@
     "moveUp": "Flyt op",
     "moveDown": "Flyt ned",
     "delete": "Slet",
-    "confirmDelete": "Vil du slette det valgte element med alt indhold?",
-    "selectHint": "Klik på en sektion, et element eller en valgmulighed for at vælge den. Tilføj sætter ind efter det valgte; Flyt og Slet virker på det valgte.",
+    "confirmDelete": "Vil du slette elementet med alt indhold?",
+    "actionsHint": "Tilføj, Flyt op, Flyt ned og Slet sidder på hvert element. Et nyt element kommer først i sektionen, når du tilføjer fra sektionen, og ellers efter elementet. En ny sektion kommer efter sektionen, og en ny valgmulighed efter valgmuligheden eller sidst.",
     "required": "Påkrævet",
     "mayBeRequired": "Kan være påkrævet",
     "disabled": "Deaktiveret",
@@ -1327,7 +1327,7 @@
       "notAnObject": "Det skal være et JSON-objekt: { … }.",
       "reserved": "\"{{key}}\" redigeres i felterne ovenfor og kan ikke stå her."
     },
-    "communicationError": "Der skete en fejl i kommunikationen med infosys",
+    "communicationError": "Der skete en fejl i kommunikationen med Fastasys",
     "refused": "Ændringen blev ikke gemt:\n{{message}}",
     "conflict": "Siden er blevet gemt af en anden, siden du hentede den, så din ændring blev ikke gemt. Hent siden igen og lav ændringen igen. Ugemte tekster på siden går tabt.",
     "reload": "Hent siden igen"
@@ -1337,7 +1337,7 @@
     "module": "Modul",
     "chooseModule": "Vælg modul",
     "loading": "Henter indstillinger…",
-    "loadFailed": "Der skete en fejl i kommunikationen med Infosys\nDette kan være en midlertidig fejl og du er velkommen til at prøve igen.\nHvis fejlen fortsættter må du meget gerne kontakte admin@fastaval.dk",
+    "loadFailed": "Der skete en fejl i kommunikationen med Fastasys\nDette kan være en midlertidig fejl og du er velkommen til at prøve igen.\nHvis fejlen fortsætter må du meget gerne kontakte admin@fastaval.dk",
     "forbidden": "Du har ikke adgang til at redigere indstillingerne for tilmeldingssiderne.",
     "retry": "Prøv igen",
     "save": "Gem",
