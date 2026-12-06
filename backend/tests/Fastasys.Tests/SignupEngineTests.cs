@@ -24,22 +24,34 @@ public class SignupEngineTests
     private const string Seventeen = "2009-12-01";
     private const string Eighteen = "2009-03-24";
 
+    // advanced: the item's "Avanceret" keys as JSON (display_logic, equals, excludes …)
     private static SignupItemDefinition Item(
         string id,
         bool required = false,
         bool disabled = false,
         string[]? options = null,
-        bool noSubmit = false
-    ) =>
-        new()
+        bool noSubmit = false,
+        string type = "text_input",
+        string? advanced = null
+    )
+    {
+        var rules = advanced == null ? null : JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(advanced);
+        if (noSubmit)
         {
-            Type = "text_input",
+            rules ??= [];
+            rules["no_submit"] = JsonSerializer.SerializeToElement(true);
+        }
+
+        return new()
+        {
+            Type = type,
             InfosysId = id,
             Required = required,
             Disabled = disabled,
             Options = options?.Select(value => new SignupOptionDefinition { Value = value }).ToList(),
-            Advanced = noSubmit ? new() { ["no_submit"] = JsonSerializer.SerializeToElement(true) } : null,
+            Advanced = rules,
         };
+    }
 
     private static SignupItemDefinition[] Items(params string[] ids) => [.. ids.Select(id => Item(id))];
 
@@ -207,10 +219,11 @@ public class SignupEngineTests
                 1,
                 0,
                 new Dictionary<int, WearPriceOption> { [1] = new(11, 150), [2] = new(12, 0) },
-                [new(1, SizeS), new(1, SizeM)]
+                [new(1, SizeS), new(1, SizeM)],
+                false
             ),
-            [2] = new(2, 2, new Dictionary<int, WearPriceOption> { [2] = new(21, 100) }, []),
-            [3] = new(3, 0, new Dictionary<int, WearPriceOption> { [1] = new(31, 80) }, []),
+            [2] = new(2, 2, new Dictionary<int, WearPriceOption> { [2] = new(21, 100) }, [], false),
+            [3] = new(3, 0, new Dictionary<int, WearPriceOption> { [1] = new(31, 80) }, [], false),
         },
         WearAttributes = new Dictionary<int, WearRules.Attribute>
         {
@@ -220,11 +233,51 @@ public class SignupEngineTests
         },
         Runs = new Dictionary<int, RunOption>
         {
-            [1] = new(1, 10, null, 1, 30, false),
-            [2] = new(2, 11, 18, 0, 0, false),
-            [3] = new(3, 12, null, 1, 30, true),
+            [1] = Run(1, 10),
+            [2] = Run(2, 11, minAge: 18, gameMasters: 0, price: 0),
+            [3] = Run(3, 12, full: true),
         },
     };
+
+    // A run on convention day N (1 = Wednesday) from startHour for some hours; the times are UTC
+    private static RunOption Run(
+        int id,
+        int activityId,
+        int? minAge = null,
+        int gameMasters = 1,
+        int price = 30,
+        bool full = false,
+        ActivityType type = ActivityType.Scenario,
+        bool canSignUp = true,
+        bool exclusive = false,
+        ActivityLanguage gameMasterLanguage = ActivityLanguage.DanishAndEnglish,
+        int maxSignups = 0,
+        int playersPerTeam = 5,
+        int day = 2,
+        int startHour = 10,
+        int hours = 4
+    )
+    {
+        var date = Start.AddDays(day - 1);
+        var startsAt = date.ToDateTime(new TimeOnly(startHour, 0), DateTimeKind.Utc);
+        return new(
+            id,
+            activityId,
+            minAge,
+            gameMasters,
+            price,
+            full,
+            type,
+            canSignUp,
+            exclusive,
+            gameMasterLanguage,
+            maxSignups,
+            playersPerTeam,
+            date,
+            startsAt,
+            startsAt.AddHours(hours)
+        );
+    }
 
     // A signup without errors: the practical page with what is required
     private static JsonObject Valid(string category = "Deltager", string? birthDate = Adult)
@@ -504,7 +557,9 @@ public class SignupEngineTests
             { "work_area", "99", "wrong_enum" },
             { "game_id", "11", "wrong_enum" },
             { "knows_fastaval_from", "3", "wrong_enum" },
-            { "birthdate", "24-03-1990", "wrong_value" },
+            { "birthdate", "24-03-1990", "invalid_date" },
+            { "birthdate", "1929-12-31", "date_too_old" },
+            { "birthdate", "2027-02-16", "date_too_future" },
             { "desired_activities", "256", "wrong_value" },
             { "desired_activities", "-1", "wrong_value" },
             { "gm_max", "1.5", "wrong_value" },
@@ -1036,6 +1091,14 @@ public class SignupEngineTests
 
     // --- Activities ---
 
+    // The activity page with a partout entrance, so every day's runs can be picked (9c: the day filter)
+    private static JsonObject Activities(JsonObject items, string category = "Deltager", string? birthDate = Adult)
+    {
+        var signup = Valid("activity", items, category, birthDate);
+        signup["entry"] = new JsonObject { ["entry:partout"] = "on" };
+        return signup;
+    }
+
     [Theory]
     [InlineData("2", 30)]
     [InlineData("5", 0)]
@@ -1044,7 +1107,7 @@ public class SignupEngineTests
     {
         // With 4 priorities: 1–4 play with that priority, 5 is game master, 6 game master and play with priority 1.
         // B6: only playing costs the activity's price.
-        var (outcome, _) = Apply(Valid("activity", new JsonObject { ["activity:1"] = value }));
+        var (outcome, _) = Apply(Activities(new JsonObject { ["activity:1"] = value }));
 
         PlannedWish[] expected = value switch
         {
@@ -1081,7 +1144,7 @@ public class SignupEngineTests
     [InlineData(Eighteen, null)]
     public void AnActivityWithAMinimumAge_NeedsTheAge(string? birthDate, string? type)
     {
-        var (outcome, _) = Apply(Valid("activity", new JsonObject { ["activity:2"] = "1" }, birthDate: birthDate));
+        var (outcome, _) = Apply(Activities(new JsonObject { ["activity:2"] = "1" }, birthDate: birthDate));
 
         Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
         if (type == "age_min")
@@ -1099,7 +1162,7 @@ public class SignupEngineTests
     [InlineData("5", null)]
     public void AFullRun_OnlyTakesGameMasters(string value, string? type)
     {
-        var (outcome, _) = Apply(Valid("activity", new JsonObject { ["activity:3"] = value }));
+        var (outcome, _) = Apply(Activities(new JsonObject { ["activity:3"] = value }));
 
         Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
     }
@@ -1108,7 +1171,7 @@ public class SignupEngineTests
     public void AGameMasterWish_OnAnActivityWithoutGameMasters_IsRefused()
     {
         // B7 (agreed 2026-12-06): Infosys saved it
-        var (outcome, _) = Apply(Valid("activity", new JsonObject { ["activity:2"] = "5" }));
+        var (outcome, _) = Apply(Activities(new JsonObject { ["activity:2"] = "5" }));
 
         AssertJson("""[{"type":"no_game_masters","activity":11,"module":"activities"}]""", outcome.Errors["activity"]);
         Assert.Empty(outcome.Plan.Wishes);
@@ -1395,21 +1458,24 @@ public class SignupEngineTests
         Assert.Equal(400, Number(Line(outcome, "entry", "sub_total")["value"]));
     }
 
-    [Fact]
-    public void ASignupOfTheSeededForm_HasNoErrors()
-    {
-        // Infosys's own form (Data/Seed/Signup), filled the way its signup client sends it: no_submit items
-        // (email-confirm, use_nickname, together:*) aren't sent
-        var pages = SignupFormSeed
-            .ReadResources("pages")
-            .ToDictionary(
-                page => page.Key,
-                page => SignupFormJson.ParsePage(SignupFormSeed.PageFromSeed(page.Key, page.Json))
-            );
-        var main = SignupFormJson.ParseConfig(
-            SignupFormSeed.ConfigFromSeed(SignupFormSeed.ReadResources("config").Single(c => c.Key == "main").Json)
+    // Infosys's own form and config modules (Data/Seed/Signup)
+    private static readonly Dictionary<string, SignupPageDefinition> SeededPages = SignupFormSeed
+        .ReadResources("pages")
+        .ToDictionary(
+            page => page.Key,
+            page => SignupFormJson.ParsePage(SignupFormSeed.PageFromSeed(page.Key, page.Json))
         );
-        var signup = JsonNode
+
+    private static JsonObject SeededConfig(string key) =>
+        SignupFormJson.ParseConfig(
+            SignupFormSeed.ConfigFromSeed(SignupFormSeed.ReadResources("config").Single(c => c.Key == key).Json)
+        );
+
+    // A signup of the seeded form, filled the way its signup client sends it: no_submit items (email-confirm,
+    // use_nickname, together:*) aren't sent. With a partout entrance the together page needs one of its duties
+    // (require_one_if); the hero help shows by what it sends, and then needs 3 cells of the hero grid.
+    private static JsonObject SeededSignup() =>
+        JsonNode
             .Parse(
                 """
                 {
@@ -1423,18 +1489,790 @@ public class SignupEngineTests
                   "entry": {
                     "misc:ticket_fee": "on", "entry:partout": "on", "sleeping:partout": "on",
                     "sleeping_area:regular": "on"
+                  },
+                  "together": {
+                    "junior_gm": "off", "desired_diy_shifts": "1", "supergds": "off", "note:gds": "",
+                    "hero:2027-03-25-morning": "on", "hero:2027-03-26-afternoon": "on", "hero:2027-03-27-evening": "on"
                   }
                 }
                 """
             )!
             .AsObject();
 
-        var (outcome, participant) = Apply(signup, BaseContext with { Pages = pages, MainConfig = main });
+    [Fact]
+    public void ASignupOfTheSeededForm_HasNoErrors()
+    {
+        var (outcome, participant) = Apply(SeededSignup(), SeededContext());
 
         Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
         Assert.Equal([18, 1, 8], outcome.Plan.TicketTypeIds);
         Assert.Equal(15 + 400 + 150, outcome.Total);
         Assert.Equal("Testesen", participant.LastName);
+        Assert.Equal(1, participant.DesiredHeroTasks);
+        Assert.Equal(3, outcome.Plan.HeroAvailability.Count);
+    }
+
+    // The seeded form with its main module as the signup reads it (with the computed values) and its hero grid
+    private static Context SeededContext(SignupPublicContent.MainConfigValues? values = null) =>
+        BaseContext with
+        {
+            Pages = SeededPages,
+            MainConfig = SignupPublicContent.MainConfig(
+                SeededConfig("main").ToJsonString(),
+                values
+                    ?? new SignupPublicContent.MainConfigValues { ConventionStart = Start, IsJuniorSignupOpen = true }
+            ),
+            Hero = SignupEngineLoader.HeroGridOf(SeededConfig("hero")),
+        };
+
+    private static SignupPublicContent.MainConfigValues SeededValues(int financialSupport = 0, int juniors = 0) =>
+        new()
+        {
+            ConventionStart = Start,
+            IsJuniorSignupOpen = true,
+            FinancialSupportCount = financialSupport,
+            JuniorParticipantCount = juniors,
+        };
+
+    // The synthetic form with these items in place of the page's own ones of the same id, in its first section
+    private static Context WithItems(string pageKey, params SignupItemDefinition[] items)
+    {
+        var page = Pages[pageKey];
+        var ids = items.Select(item => item.InfosysId).ToHashSet();
+        var first = page.Sections![0];
+        var pages = new Dictionary<string, SignupPageDefinition>(Pages)
+        {
+            [pageKey] = page with
+            {
+                Sections =
+                [
+                    first with
+                    {
+                        Items = [.. first.Items!.Where(item => !ids.Contains(item.InfosysId)), .. items],
+                    },
+                    .. page.Sections.Skip(1),
+                ],
+            },
+        };
+        return BaseContext with { Pages = pages };
+    }
+
+    private static Context WithRuns(params RunOption[] runs) =>
+        BaseContext with
+        {
+            Runs = runs.ToDictionary(run => run.Id),
+        };
+
+    // --- The form's rules on the server (9c, agreed 2026-11-24; refused with an error, agreed 2026-12-06) ---
+
+    [Fact]
+    public void APageTheRulesClose_IsRefused_WhenItSendsAValue()
+    {
+        // The junior page is only open to juniors. Empty and unticked inputs are what an open page sends too (the
+        // plugin can leave inputs enabled on a hidden part), so they are skipped silently.
+        var signup = SeededSignup();
+        signup["junior"] = new JsonObject { ["junior:contact_name"] = "Kontakt Person" };
+        var harmless = SeededSignup();
+        harmless["junior"] = new JsonObject { ["junior:plus"] = "off", ["note:junior_comment"] = "" };
+
+        var (refused, _) = Apply(signup, SeededContext());
+        var (skipped, _) = Apply(harmless, SeededContext());
+
+        AssertJson("""{"junior":[{"type":"page_disabled","info":"junior"}]}""", refused.Errors);
+        Assert.Null(refused.Categories["junior"]);
+        Assert.False(skipped.HasErrors, skipped.Errors.ToJsonString());
+        Assert.Null(skipped.Categories["junior"]);
+    }
+
+    [Theory]
+    [InlineData(Seventeen, "on", "input_disabled")]
+    [InlineData(Seventeen, "off", null)]
+    [InlineData(Eighteen, "on", null)]
+    public void AnInputTheRulesClose_IsRefused_WhenItSendsAValue(string birthDate, string value, string? type)
+    {
+        // The sparkling wine is disabled under 18 (the item's display_logic)
+        var signup = SeededSignup();
+        signup["practical"]!["birthdate"] = birthDate;
+        signup["extra"] = new JsonObject { ["misc:party1"] = value };
+
+        var (outcome, _) = Apply(signup, SeededContext());
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "extra"));
+    }
+
+    [Fact]
+    public void AnInputInASectionTheRulesClose_IsRefused()
+    {
+        // The sleeping areas show once a night is ticked
+        var signup = SeededSignup();
+        signup["entry"]!.AsObject().Remove("sleeping:partout");
+
+        var (outcome, participant) = Apply(signup, SeededContext());
+
+        AssertJson("""{"entry":[{"type":"input_disabled","id":"sleeping_area:regular"}]}""", outcome.Errors);
+        Assert.Empty(participant.SleepingAreas);
+    }
+
+    [Theory]
+    [InlineData(Adult, 0, false, "option_disabled")]
+    [InlineData(Child, 70, false, "option_disabled")]
+    [InlineData(Child, 0, true, "option_disabled")]
+    [InlineData(Child, 0, false, null)]
+    public void AChoiceTheRulesClose_IsRefused(string birthDate, int juniors, bool late, string? type)
+    {
+        // B8: Juniordeltager is closed over 14, once the junior tickets and the reserve are gone (60 + 10), and in the
+        // late signup by main_signup_only.options
+        var signup = SeededSignup();
+        signup["practical"]!["participant"] = "Juniordeltager";
+        signup["practical"]!["birthdate"] = birthDate;
+        var context = SeededContext(SeededValues(juniors: juniors)) with
+        {
+            IsLate = late,
+            JuniorParticipantCount = juniors,
+        };
+
+        var (outcome, _) = Apply(signup, context);
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "practical"));
+        if (type != null)
+        {
+            Assert.Equal("Juniordeltager", (string?)Error(outcome, "practical", type)["value"]);
+        }
+    }
+
+    [Theory]
+    [InlineData("300", null)]
+    [InlineData("0", null)]
+    [InlineData("150", "wrong_enum")]
+    [InlineData("1600", "wrong_enum")]
+    [InlineData("300 kr.", "wrong_enum")]
+    public void ASelect_SendsOneOfItsOptions_OrANumberOfItsRange(string amount, string? type)
+    {
+        // render.js: the options, then start to end by step (support: 0 to 1500 by 100)
+        var signup = SeededSignup();
+        signup["extra"] = new JsonObject { ["misc:extra_support"] = amount };
+
+        var (outcome, _) = Apply(signup, SeededContext());
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "extra"));
+    }
+
+    [Theory]
+    [InlineData(87, false, null)]
+    [InlineData(88, false, "input_disabled")]
+    [InlineData(88, true, null)]
+    public void FinancialSupport_ClosesAtTheCap_ExceptForWhoeverHasIt(int count, bool hadIt, string? type)
+    {
+        // B8: current_financial_support against max_financial_support (88); the item's own tick keeps it open
+        var signup = SeededSignup();
+        signup["food"] = new JsonObject { ["financial_struggle"] = "on", ["food:1"] = "101" };
+        var context = SeededContext(SeededValues(financialSupport: count)) with
+        {
+            PreviouslyTicked = hadIt ? new HashSet<string> { "financial_struggle" } : new HashSet<string>(),
+        };
+
+        var (outcome, participant) = Apply(signup, context);
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "food"));
+        Assert.Equal(type == null, participant.FinancialSupport);
+    }
+
+    [Fact]
+    public void AnOpenPageThatIsNotSent_IsCheckedAsEmpty()
+    {
+        // The plugin checks every page before it sends the signup; B9 isn't reported a second time
+        var signup = SeededSignup();
+        signup.Remove("welcome");
+
+        var (outcome, _) = Apply(signup, SeededContext());
+
+        AssertJson(
+            """{"welcome":[{"type":"required","info":"welcome gdpr_accept","id":"gdpr_accept"}]}""",
+            outcome.Errors
+        );
+    }
+
+    [Theory]
+    [InlineData("off", "required")]
+    [InlineData("on", null)]
+    public void AleaMembership_IsRequiredForOrganizers(string alea, string? type)
+    {
+        // misc:alea's required_if; a checkbox is filled when it is ticked
+        var signup = SeededSignup();
+        signup["practical"]!["participant"] = "Arrangør";
+        signup["practical"]!["misc:alea"] = alea;
+        signup["organizer"] = new JsonObject { ["work_area"] = "5" };
+        signup.Remove("together");
+
+        var (outcome, _) = Apply(signup, SeededContext());
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "practical"));
+        if (type != null)
+        {
+            Assert.Equal("misc:alea", (string?)Error(outcome, "practical", type)["id"]);
+        }
+    }
+
+    [Theory]
+    [InlineData("Test", null)]
+    [InlineData("Anden", "match")]
+    public void AnItemThatMustEqualAnother_IsCompared(string lastName, string? type)
+    {
+        var context = WithItems("practical", Item("efternavn", advanced: """{"equals": "fornavn"}"""));
+        var signup = Valid();
+        signup["practical"]!["efternavn"] = lastName;
+
+        var (outcome, _) = Apply(signup, context);
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "practical"));
+    }
+
+    [Fact]
+    public void TwoTicksThatExcludeEachOther_AreAnErrorForBoth()
+    {
+        var signup = SeededSignup();
+        signup["entry"]!["entry:1"] = "on";
+
+        var (outcome, _) = Apply(signup, SeededContext());
+
+        AssertJson(
+            """
+            [{"type":"excludes","id":"entry:partout","other":"entry:1"},
+             {"type":"excludes","id":"entry:1","other":"entry:partout"}]
+            """,
+            outcome.Errors["entry"]
+        );
+    }
+
+    [Fact]
+    public void Excludes_OnlyWorksBetweenCheckboxes()
+    {
+        // The plugin's errors for a form that is set up wrong. A single id is read as a list of one (the plugin would
+        // have read its letters).
+        var context = WithItems(
+            "entry",
+            Item("misc:mattres", type: "checkbox", advanced: """{"excludes": "note:sleeping"}"""),
+            Item("misc:alea", type: "checkbox", advanced: """{"excludes": ["misc:unknown"]}"""),
+            Item("note:sleeping", advanced: """{"excludes": ["misc:alea"]}""")
+        );
+        var signup = Valid(
+            "entry",
+            new JsonObject
+            {
+                ["misc:mattres"] = "on",
+                ["misc:alea"] = "on",
+                ["note:sleeping"] = "x",
+            }
+        );
+
+        var (outcome, _) = Apply(signup, context);
+
+        AssertJson(
+            """
+            [{"type":"exclude_unsupported_other_type","id":"misc:mattres","other_id":"note:sleeping"},
+             {"type":"exclude_unsupported_other_type","id":"misc:alea","other_id":"misc:unknown"},
+             {"type":"exclude_unsupported_type","id":"note:sleeping","input_type":"text_input"}]
+            """,
+            outcome.Errors["entry"]
+        );
+    }
+
+    [Fact]
+    public void TheEntryPage_NeedsADay()
+    {
+        // require_one
+        var signup = SeededSignup();
+        signup["entry"] = new JsonObject { ["misc:ticket_fee"] = "on" };
+
+        var (outcome, _) = Apply(signup, SeededContext());
+
+        AssertJson("""{"entry":[{"type":"require_one","id":"entry","section":true}]}""", outcome.Errors);
+    }
+
+    [Theory]
+    [InlineData(null, "require_one")]
+    [InlineData("junior_gm", null)]
+    public void WithAPartoutEntrance_OneOfTheTogetherDutiesIsRequired(string? tick, string? type)
+    {
+        // require_one_if
+        var signup = SeededSignup();
+        signup.Remove("together");
+        if (tick != null)
+        {
+            signup["together"] = new JsonObject { [tick] = "on" };
+        }
+
+        var (outcome, _) = Apply(signup, SeededContext());
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "together"));
+    }
+
+    [Fact]
+    public void ATickThatIsNeverSent_CountsWhenWhatItShowsIsSent()
+    {
+        // use_nickname is no_submit; the nickname shows only once it is ticked
+        var signup = SeededSignup();
+        signup["practical"]!["nickname"] = "Testy";
+
+        var (outcome, participant) = Apply(signup, SeededContext());
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal("Testy", participant.Nickname);
+    }
+
+    [Theory]
+    [InlineData("activity:1", "5", new string[0])]
+    [InlineData("activity:1", "6", new string[0])]
+    [InlineData(null, null, new[] { "missing_task" })]
+    [InlineData("activity:1", "1", new[] { "missing_task" })]
+    [InlineData("activity:2", "5", new[] { "no_game_masters", "missing_task" })]
+    public void TheGameMasterDuty_NeedsAWishToRunAGame(string? key, string? value, string[] types)
+    {
+        // check_duties: gm_max shows that together:gm is ticked. B17: a wish that is refused doesn't count.
+        var signup = SeededSignup();
+        signup["together"] = new JsonObject { ["gm_max"] = "2" };
+        if (key != null)
+        {
+            signup["activity"] = new JsonObject { [key] = value };
+        }
+
+        var (outcome, _) = Apply(signup, SeededContext());
+
+        Assert.Equal(types, ErrorTypes(outcome, "activity"));
+        if (types.Contains("missing_task"))
+        {
+            AssertJson(
+                """{"type":"missing_task","id":"together:gm","category":"gm","module":"activities"}""",
+                Error(outcome, "activity", "missing_task")
+            );
+        }
+    }
+
+    [Theory]
+    [InlineData(ActivityType.BoardGame, null)]
+    [InlineData(ActivityType.Scenario, "missing_task")]
+    public void TheRulesGuideDuty_NeedsAWishToTeachABoardGame(ActivityType type, string? error)
+    {
+        var signup = SeededSignup();
+        signup["together"] = new JsonObject { ["rules_guide_max"] = "1" };
+        signup["activity"] = new JsonObject { ["activity:1"] = "5" };
+
+        var (outcome, _) = Apply(signup, SeededContext() with { Runs = WithRuns(Run(1, 10, type: type)).Runs });
+
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+        if (error != null)
+        {
+            Assert.Equal("rules", (string?)Error(outcome, "activity", error)["category"]);
+        }
+    }
+
+    [Theory]
+    [InlineData("hero:2027-03-24-morning", "unknown_time")]
+    [InlineData("hero:2027-03-29-evening", "unknown_day")]
+    [InlineData("hero:2027-03-28-morning", null)]
+    public void HeroAvailability_IsACellOfTheGrid(string cell, string? type)
+    {
+        // module_hero.js: five days from the convention's start, and no morning on the first day (skip 1)
+        var signup = SeededSignup();
+        signup["together"]![cell] = "on";
+
+        var (outcome, _) = Apply(signup, SeededContext());
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "together"));
+    }
+
+    [Fact]
+    public void HeroHelp_NeedsTheMinimumOfCells()
+    {
+        var signup = SeededSignup();
+        signup["together"]!.AsObject().Remove("hero:2027-03-27-evening");
+
+        var (outcome, _) = Apply(signup, SeededContext());
+
+        AssertJson("""{"together":[{"type":"min_selection","module":"hero"}]}""", outcome.Errors);
+    }
+
+    [Fact]
+    public void ARunWithoutSignup_IsNotOffered()
+    {
+        var (outcome, _) = Apply(
+            Activities(new JsonObject { ["activity:1"] = "1" }),
+            WithRuns(Run(1, 10, canSignUp: false))
+        );
+
+        AssertJson("""[{"type":"input_disabled","id":"activity:1"}]""", outcome.Errors["activity"]);
+        Assert.Empty(outcome.Plan.Wishes);
+    }
+
+    [Theory]
+    [InlineData("entry:2", 2, null)]
+    [InlineData("entry:2", 3, "input_disabled")]
+    [InlineData("entry:partout", 5, null)]
+    [InlineData("entry:partout", 6, "input_disabled")]
+    public void ARun_IsOfferedOnTheDaysOfTheEntrance(string entrance, int day, string? type)
+    {
+        // day_filter; the plugin's days are Wednesday to Sunday
+        var signup = Valid("activity", new JsonObject { ["activity:1"] = "1" });
+        signup["entry"] = new JsonObject { [entrance] = "on" };
+
+        var (outcome, _) = Apply(signup, WithRuns(Run(1, 10, day: day)));
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
+    }
+
+    // Saturday 27 March 2027 is day 4
+    [Theory]
+    [InlineData("Deltager", false, ActivityType.Junior, 4, 10, "input_disabled")]
+    [InlineData("Juniordeltager", false, ActivityType.Junior, 4, 10, null)]
+    [InlineData("Juniordeltager", false, ActivityType.Junior, 3, 10, "input_disabled")]
+    [InlineData("Juniordeltager", false, ActivityType.Scenario, 4, 15, "input_disabled")]
+    [InlineData("Juniordeltager", true, ActivityType.Scenario, 4, 12, "input_disabled")]
+    [InlineData("Juniordeltager", true, ActivityType.Scenario, 4, 15, null)]
+    public void TheRunsOffered_DependOnJuniorAndJuniorPlus(
+        string category,
+        bool plus,
+        ActivityType type,
+        int day,
+        int startHour,
+        string? error
+    )
+    {
+        // participant_filter: a junior only has junior activities, on Saturday; with junior plus the other activities
+        // too, but not one that overlaps a junior run that day. No one else has junior activities.
+        var context = WithRuns(
+            Run(1, 10, type: type, day: day, startHour: startHour),
+            Run(2, 11, type: ActivityType.Junior, day: 4, startHour: 10)
+        );
+        var signup = Activities(new JsonObject { ["activity:1"] = "1" }, category, Child);
+        if (plus)
+        {
+            signup["junior"] = new JsonObject { ["junior:plus"] = "on" };
+        }
+
+        var (outcome, _) = Apply(signup, context);
+
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+    }
+
+    [Theory]
+    [InlineData("10", "designer_own_game")]
+    [InlineData("", null)]
+    public void ADesigner_CannotWishTheirOwnBoardGame(string gameId, string? type)
+    {
+        var signup = Activities(new JsonObject { ["activity:1"] = "1" }, "Arrangør");
+        signup["practical"]!["game_id"] = gameId;
+
+        var (outcome, _) = Apply(signup, WithRuns(Run(1, 10, type: ActivityType.BoardGame)));
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
+    }
+
+    [Theory]
+    [InlineData("1", "game_masters_only")]
+    [InlineData("6", "game_masters_only")]
+    [InlineData("5", null)]
+    public void AnActivityWithoutPlayers_OnlyTakesGameMasters(string value, string? type)
+    {
+        var context = WithRuns(Run(1, 10, maxSignups: 0, playersPerTeam: 0));
+
+        var (outcome, _) = Apply(Activities(new JsonObject { ["activity:1"] = value }), context);
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
+    }
+
+    [Theory]
+    [InlineData(Child, "game_master_age")]
+    [InlineData(Adult, null)]
+    public void AGameMaster_IsAtLeastAgeKid(string birthDate, string? type)
+    {
+        var (outcome, _) = Apply(Activities(new JsonObject { ["activity:1"] = "5" }, birthDate: birthDate));
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
+        if (type != null)
+        {
+            AssertJson(
+                """[{"type":"game_master_age","id":"activity:1","activity":10,"module":"activities","min_age":15}]""",
+                outcome.Errors["activity"]
+            );
+        }
+    }
+
+    [Theory]
+    [InlineData("en", null, "game_master_language")]
+    [InlineData("en", "activity_language:dansk", null)]
+    [InlineData("da", null, null)]
+    public void AGameMaster_SpeaksTheGameMasterLanguage(string mainLanguage, string? ticked, string? type)
+    {
+        // check_gm: the main language, or a ticked activity language
+        var items = new JsonObject { ["activity:1"] = "5" };
+        if (ticked != null)
+        {
+            items[ticked] = "on";
+        }
+        var signup = Activities(items);
+        signup["practical"]!["main_lang"] = mainLanguage;
+
+        var (outcome, _) = Apply(signup, WithRuns(Run(1, 10, gameMasterLanguage: ActivityLanguage.Danish)));
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
+    }
+
+    [Theory]
+    [InlineData("1", "1", 12, "exclusive_overlap")]
+    [InlineData("6", "1", 12, "exclusive_overlap")]
+    [InlineData("2", "2", 12, "exclusive_overlap")]
+    [InlineData("1", "2", 12, null)]
+    [InlineData("3", "3", 12, null)]
+    [InlineData("1", "1", 14, null)]
+    public void OverlappingTimeExclusiveRuns_CannotHaveTheSameFirstOrSecondPriority(
+        string first,
+        string second,
+        int secondStart,
+        string? type
+    )
+    {
+        // choice_click: game master and 1st priority (6) counts as 1st; a run that starts as the other ends doesn't
+        // overlap it
+        var context = WithRuns(
+            Run(1, 10, exclusive: true, startHour: 10),
+            Run(2, 11, exclusive: true, startHour: secondStart)
+        );
+
+        var (outcome, _) = Apply(
+            Activities(new JsonObject { ["activity:1"] = first, ["activity:2"] = second }),
+            context
+        );
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
+        if (type != null)
+        {
+            Assert.Equal("activity:1", (string?)Error(outcome, "activity", type)["other"]);
+        }
+    }
+
+    [Theory]
+    [InlineData(1, "missing_junior")]
+    [InlineData(2, null)]
+    public void AJunior_WishesTheMinimumOfJuniorActivities(int wishes, string? type)
+    {
+        // check_junior: junior_min
+        var context = WithRuns(
+            Run(1, 10, type: ActivityType.Junior, day: 4),
+            Run(2, 11, type: ActivityType.Junior, day: 4, startHour: 15)
+        ) with
+        {
+            JuniorMinimum = 2,
+        };
+        var items = new JsonObject { ["activity:1"] = "1" };
+        if (wishes == 2)
+        {
+            items["activity:2"] = "2";
+        }
+
+        var (outcome, _) = Apply(Activities(items, "Juniordeltager", Child), context);
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
+    }
+
+    [Theory]
+    [InlineData("Arrangør", false, "required_wear")]
+    [InlineData("Arrangør", true, null)]
+    [InlineData("Deltager", false, null)]
+    public void RequiredWear_MustBeOrdered_WhenItHasAPrice(string category, bool order, string? type)
+    {
+        // Wear type 2 only has an organizer price
+        var context = BaseContext with
+        {
+            Wear = new Dictionary<int, WearOption>(BaseContext.Wear)
+            {
+                [2] = BaseContext.Wear[2] with { IsRequired = true },
+            },
+        };
+        var signup = order ? Wear(category, WearOrder(2, 1)) : Valid(category);
+
+        var (outcome, _) = Apply(signup, context);
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "wear"));
+        if (type != null)
+        {
+            AssertJson("""[{"type":"required_wear","module":"wear","wear_id":2}]""", outcome.Errors["wear"]);
+        }
+    }
+
+    [Fact]
+    public void TheAmountsOfAWearType_AddUpToItsMaximum()
+    {
+        // add_wear_order: max_order is for the wear type, not for each order
+        var (outcome, _) = Apply(Wear("Arrangør", WearOrder(2, 2), WearOrder(2, 1)));
+
+        AssertJson(
+            """[{"type":"wear_order_range","amount":3,"max_order":2,"wear_id":2,"module":"wear"}]""",
+            outcome.Errors["wear"]
+        );
+    }
+
+    // --- The plugin's JavaScript semantics (SignupDisplayLogic) ---
+
+    // A value from JSON, or undefined
+    private static JsValue Js(string json) => json == "undefined" ? JsValue.Undefined : JsValue.From(Rules(json));
+
+    private static JsonElement Rules(string json) => JsonDocument.Parse(json).RootElement.Clone();
+
+    [Theory]
+    [InlineData("\"1\"", "1", true)]
+    [InlineData("true", "1", true)]
+    [InlineData("true", "\"1\"", true)]
+    [InlineData("\"true\"", "true", false)]
+    [InlineData("null", "undefined", true)]
+    [InlineData("null", "0", false)]
+    [InlineData("\"\"", "0", true)]
+    [InlineData("\" \"", "false", true)]
+    [InlineData("\"0x10\"", "16", true)]
+    [InlineData("\"a\"", "\"a\"", true)]
+    [InlineData("\"a\"", "\"A\"", false)]
+    [InlineData("undefined", "\"\"", false)]
+    [InlineData("{}", "{}", false)]
+    public void LooseEquals_IsJavaScriptsDoubleEquals(string a, string b, bool equal)
+    {
+        Assert.Equal(equal, JsValue.LooseEquals(Js(a), Js(b)));
+        Assert.Equal(equal, JsValue.LooseEquals(Js(b), Js(a)));
+    }
+
+    [Theory]
+    [InlineData("\"10\"", "\"9\"", -1)]
+    [InlineData("\"10\"", "9", 1)]
+    [InlineData("17", "\"15\"", 1)]
+    [InlineData("null", "0", 0)]
+    [InlineData("\"\"", "0", 0)]
+    [InlineData("\"abc\"", "1", null)]
+    [InlineData("undefined", "0", null)]
+    public void Compare_IsJavaScriptsRelationalComparison(string a, string b, int? sign)
+    {
+        // Two texts compare as texts, anything else as numbers; NaN makes every comparison false
+        Assert.Equal(sign, JsValue.Compare(Js(a), Js(b)) is { } order ? Math.Sign(order) : null);
+    }
+
+    [Theory]
+    [InlineData("\"\"", false)]
+    [InlineData("\"0\"", true)]
+    [InlineData("0", false)]
+    [InlineData("\"required\"", true)]
+    [InlineData("null", false)]
+    [InlineData("undefined", false)]
+    [InlineData("false", false)]
+    [InlineData("{}", true)]
+    public void IsTruthy_IsJavaScriptsTruthiness(string value, bool truthy)
+    {
+        Assert.Equal(truthy, Js(value).IsTruthy);
+    }
+
+    private sealed class FakeForm : SignupDisplayLogic.IForm
+    {
+        public Dictionary<string, string> Values { get; init; } = [];
+        public HashSet<string> Before { get; init; } = [];
+        public JsonObject Settings { get; init; } = [];
+        public int Age { get; init; }
+
+        public JsValue ValueOf(string inputId) =>
+            Values.TryGetValue(inputId, out var value) ? JsValue.Of(value) : JsValue.Undefined;
+
+        public bool IsTicked(string inputId) => Values.GetValueOrDefault(inputId) == "on";
+
+        public bool WasTicked(string inputId) => Before.Contains(inputId);
+
+        public JsValue Config(string key) =>
+            Settings.TryGetPropertyValue(key, out var value) ? JsValue.From(value) : JsValue.Undefined;
+    }
+
+    private const string ShownForA = """
+        [{"type": "default", "status": "hidden"},
+         {"type": "field_compare", "input": "x", "compare": "equals", "value": "a", "status": "normal"}]
+        """;
+
+    [Theory]
+    [InlineData(ShownForA, "a", "\"normal\"")]
+    [InlineData(ShownForA, "b", "\"hidden\"")]
+    // The last rule that matches decides
+    [InlineData(
+        """
+        [{"type": "field_compare", "input": "x", "compare": "equals", "value": "a", "status": "disabled"},
+         {"type": "field_compare", "input": "x", "compare": "not_equals", "value": "b", "status": "hidden"}]
+        """,
+        "a",
+        "\"hidden\""
+    )]
+    // Without a comparison, or with one it doesn't know, the plugin's check_rule returns null
+    [InlineData("""[{"type": "field_compare", "input": "x", "value": "a", "status": "hidden"}]""", "a", "null")]
+    [InlineData(
+        """[{"type": "field_compare", "input": "x", "compare": "like", "value": "a", "status": "hidden"}]""",
+        "a",
+        "null"
+    )]
+    // A type it doesn't know compares undefined
+    [InlineData("""[{"type": "weather", "compare": "equals", "value": null, "status": "hidden"}]""", "a", "\"hidden\"")]
+    // A single rule (required_if), and a rule without a status gives true
+    [InlineData("""{"type": "field_compare", "input": "x", "compare": "equals", "value": "a"}""", "a", "true")]
+    public void Evaluate_AppliesTheRulesInOrder(string rules, string x, string expected)
+    {
+        var form = new FakeForm { Values = new() { ["x"] = x } };
+
+        var status = SignupDisplayLogic.Evaluate(Rules(rules), Js("\"normal\""), form);
+
+        Assert.Equal(Js(expected), status);
+    }
+
+    [Theory]
+    [InlineData(87, "\"normal\"")]
+    [InlineData(88, "\"disabled\"")]
+    public void ARuleValue_MayBeAConfigValue(int current, string expected)
+    {
+        // financial_struggle's cap: "config.max" is the config's max; the number and the text compare as numbers
+        var form = new FakeForm
+        {
+            Settings = new() { ["current"] = current, ["max"] = "88" },
+        };
+        var rules = Rules(
+            """
+            [{"type": "config", "config": "current", "compare": "greater_equal", "value": "config.max",
+              "status": "disabled"}]
+            """
+        );
+
+        Assert.Equal(Js(expected), SignupDisplayLogic.Evaluate(rules, Js("\"normal\""), form));
+    }
+
+    [Theory]
+    [InlineData(14, "\"disabled\"")]
+    [InlineData(15, "\"normal\"")]
+    public void AnAgeRule_ComparesTheAgeAtTheConventionsStart(int age, string expected)
+    {
+        var form = new FakeForm
+        {
+            Age = age,
+            Settings = new() { ["age_kid"] = "15" },
+        };
+        var rules = Rules("""[{"type": "age", "compare": "less", "value": "config.age_kid", "status": "disabled"}]""");
+
+        Assert.Equal(Js(expected), SignupDisplayLogic.Evaluate(rules, Js("\"normal\""), form));
+    }
+
+    [Theory]
+    [InlineData(null, false, "\"normal\"")]
+    [InlineData("own", false, "\"disabled\"")]
+    [InlineData("own", true, "\"normal\"")]
+    public void ACheckboxRuleOnTheItemItself_AsksWhetherItWasTickedBefore(string? ownId, bool before, string expected)
+    {
+        // The caps: "checkbox <itself> → normal" keeps the choice open for whoever had it, not for a new tick
+        var form = new FakeForm
+        {
+            Values = new() { ["own"] = "on" },
+            Before = before ? ["own"] : [],
+        };
+        var rules = Rules(
+            """[{"type": "default", "status": "disabled"}, {"type": "checkbox", "input": "own", "status": "normal"}]"""
+        );
+
+        Assert.Equal(Js(expected), SignupDisplayLogic.Evaluate(rules, Js("\"normal\""), form, ownId));
     }
 
     // --- PHP semantics ---

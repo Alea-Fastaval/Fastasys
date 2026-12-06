@@ -477,84 +477,8 @@ public class SignupController(
         return definition == null ? null : SignupFormJson.ParseConfig(definition);
     }
 
-    // The values Infosys's getConfig('main') looked up. Infosys's counts included annulled participants; Fastasys leaves
-    // them out (agreed deviation).
-    private async Task<SignupPublicContent.MainConfigValues> MainConfigValuesAsync(CancellationToken ct)
-    {
-        var options = convention.Value;
-        var status = await StatusAsync(ct);
-
-        var organizerAreas = await db
-            .OrganizerAreas.AsNoTracking()
-            .OrderBy(area => area.Id)
-            .Select(area => new
-            {
-                area.Id,
-                area.NameDanish,
-                area.NameEnglish,
-            })
-            .ToListAsync(ct);
-        var countries = await db
-            .Countries.AsNoTracking()
-            .Select(country => new
-            {
-                country.Code,
-                country.NameDanish,
-                country.NameEnglish,
-            })
-            .ToListAsync(ct);
-        // Infosys: the titles of the board games and scenarios (type braet or rolle), hidden ones too
-        var gameTitles = await db
-            .Activities.AsNoTracking()
-            .Where(activity => activity.Type == ActivityType.BoardGame || activity.Type == ActivityType.Scenario)
-            .OrderBy(activity => activity.Id)
-            .Select(activity => new
-            {
-                activity.Id,
-                activity.Title,
-                activity.TitleEnglish,
-            })
-            .ToListAsync(ct);
-        var bankFees = await db
-            .TicketTypes.AsNoTracking()
-            .Where(type => type.Kind == TicketKind.BankFee && type.IsOfferedInSignup)
-            .Select(type => type.Price)
-            .Take(2)
-            .ToListAsync(ct);
-
-        return new SignupPublicContent.MainConfigValues
-        {
-            SignupEnd = options.SignupEnd,
-            PayByDay = options.PayByDay,
-            ConventionStart = options.Start,
-            // Infosys: open from con.juniorsignup; Fastasys's junior signup also needs the signup to be open
-            IsJuniorSignupOpen = status.IsJuniorSignupOpen,
-            JuniorSignupStart = options.JuniorSignupStart,
-            OrganizerAreas = [.. organizerAreas.Select(area => (area.Id, area.NameDanish, area.NameEnglish))],
-            Countries =
-            [
-                .. countries
-                    .OrderBy(country => country.Code, StringComparer.Ordinal)
-                    .Select(country => (country.Code, country.NameDanish, country.NameEnglish)),
-            ],
-            GameTitles = [.. gameTitles.Select(title => (title.Id, title.Title, title.TitleEnglish))],
-            FinancialSupportCount = await db.Participants.CountAsync(
-                participant => participant.FinancialSupport && !participant.IsAnnulled,
-                ct
-            ),
-            JuniorParticipantCount = await db.Participants.CountAsync(
-                participant => participant.CategoryId == ParticipantCategory.JuniorId && !participant.IsAnnulled,
-                ct
-            ),
-            // Infosys counted the participants' tickets of the type named "Fastavalbussen"
-            BusTicketCount = await db.ParticipantTickets.CountAsync(
-                ticket => ticket.TicketType.Kind == TicketKind.Bus && !ticket.Participant.IsAnnulled,
-                ct
-            ),
-            // Infosys used the type named "Bankoverførselsgebyr" when there was exactly one
-            BankFee = bankFees.Count == 1 ? bankFees[0] : null,
-        };
-    }
+    private async Task<SignupPublicContent.MainConfigValues> MainConfigValuesAsync(CancellationToken ct) =>
+        await SignupEngineLoader.MainConfigValuesAsync(db, convention.Value, await StatusAsync(ct), ct);
 
     private static SignupTexts Texts(string? english, string? danish) => new() { English = english, Danish = danish };
 }

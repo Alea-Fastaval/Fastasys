@@ -24,6 +24,14 @@ namespace Fastasys.ApiService.Services;
 /// - The parent ticket is a line in the entry part of the breakdown (Infosys's entry page overwrote it).
 /// - A key is only read on the page that has it (as an item, or from the page's module), so a page that is closed
 ///   during the late signup can't be filled through another page.
+///
+/// Step 9c: the rules that only the signup plugin (fv-tilmelding) checked are checked here too (agreed 2026-11-24),
+/// with the plugin's semantics (<see cref="SignupDisplayLogic"/>): display_logic, required_if, required (a value, or a
+/// tick), equals, excludes, require_one(_if), the birth date's range, the hero grid and its minimum, the activities a
+/// participant can pick, the junior activities, the game master and rules guide duties (B17), required wear and the
+/// most of a wear type, and the caps (B8). Every open page is checked, also one that wasn't sent. What the rules close
+/// is refused with an error when it is sent with a value (agreed 2026-12-06); Infosys's own warnings for disabled
+/// items and pages stay.
 /// </summary>
 public static class SignupEngine
 {
@@ -41,6 +49,19 @@ public static class SignupEngine
 
     // Column sizes of Infosys deltagere (tinyint)
     private const int MaxTinyUnsigned = 255;
+
+    // The plugin's convention days, Wednesday to Sunday: entry:1–5, the hero grid's columns and the activity days
+    public const int PluginDays = 5;
+
+    // The plugin's birth date limits (logic.js check_page): from this date up to today
+    public static readonly DateOnly EarliestBirthDate = new(1930, 1, 1);
+
+    // The plugin's hard-coded ids of the together page's duty ticks (logic_activities.js check_duties)
+    private const string GameMasterDuty = "together:gm";
+    private const string RulesGuideDuty = "together:rules";
+
+    // The junior page's "Junior Plus" tick, which the plugin reads by this id
+    private const string JuniorPlus = "junior:plus";
 
     // The participant category each value of the "participant" radio gives. Infosys looked the category up by name;
     // Fastasys's categories are named Junior and Forældre.
@@ -108,28 +129,64 @@ public static class SignupEngine
 
     public sealed record WearPriceOption(int Id, int Price);
 
-    // A wear type with its price per participant category and its variants
+    // A wear type with its price per participant category and its variants. IsRequired: the participant must order it
+    // when it has a price for them.
     public sealed record WearOption(
         int Id,
         int MaxOrder,
         IReadOnlyDictionary<int, WearPriceOption> PricesByCategory,
-        IReadOnlyList<WearRules.VariantAttribute> Variants
+        IReadOnlyList<WearRules.VariantAttribute> Variants,
+        bool IsRequired
     );
 
     // A schedule the signup offers (not cancelled, of an activity that isn't hidden or a system activity). IsFull: the
-    // activity's MaxSignups is reached by other participants' wishes to play.
-    public sealed record RunOption(int Id, int ActivityId, int? MinAge, int GameMastersPerTeam, int Price, bool IsFull);
+    // activity's MaxSignups is reached by other participants' wishes to play. Day: the convention day it is listed under
+    // (api/signup/activities, with day_cutoff); StartsAt and EndsAt are UTC.
+    public sealed record RunOption(
+        int Id,
+        int ActivityId,
+        int? MinAge,
+        int GameMastersPerTeam,
+        int Price,
+        bool IsFull,
+        ActivityType Type,
+        bool CanSignUp,
+        bool IsTimeExclusive,
+        ActivityLanguage GameMasterLanguage,
+        int MaxSignups,
+        int MaxPlayersPerTeam,
+        DateOnly Day,
+        DateTime StartsAt,
+        DateTime EndsAt
+    );
+
+    // The hero grid (config module hero): the time slots, each left out of its first Skip days, and how many cells the
+    // participant must tick
+    public sealed record HeroSlot(string Key, int Skip);
+
+    public sealed record HeroGrid(int MinimumSelected, IReadOnlyList<HeroSlot> Slots);
 
     /// <summary>Everything the engine reads besides the signup itself</summary>
     public sealed record Context
     {
         public required IReadOnlyDictionary<string, SignupPageDefinition> Pages { get; init; }
 
-        // The stored main module (age_kid, age_young, max_junior_tickets, main_signup_only)
+        // The main module as the signup reads it (api/signup/config/main): the stored settings (age_kid, age_young,
+        // max_junior_tickets, main_signup_only …) and the computed values the form's config rules compare
+        // (current_financial_support, junior_closed …)
         public required JsonObject MainConfig { get; init; }
 
         // The number of player priorities (activities' choices.prio in the signup's language)
         public required int ChoiceCount { get; init; }
+
+        // The junior activities a junior participant must wish (activities' junior_min)
+        public int JuniorMinimum { get; init; }
+
+        // The hero grid; without it, hero availability is checked against the convention's dates only
+        public HeroGrid? Hero { get; init; }
+
+        // The checkboxes the participant had ticked before this signup (an edit, step 9d); a new participant has none
+        public IReadOnlySet<string> PreviouslyTicked { get; init; } = new HashSet<string>();
 
         public bool IsLate { get; init; }
         public bool IsJuniorOpen { get; init; }
@@ -213,10 +270,20 @@ public static class SignupEngine
     public static Outcome Apply(JsonObject signup, Context context, Participant participant) =>
         new Application(signup, context, participant).Run();
 
-    // An item of a page by its infosys_id (Infosys createLookup)
-    private sealed record LookupEntry(SignupItemDefinition Item, bool Disabled, bool Required, bool NoSubmit);
+    // An item of a page by its infosys_id (Infosys createLookup), with its section
+    private sealed record LookupEntry(
+        SignupSectionDefinition Section,
+        SignupItemDefinition Item,
+        bool Disabled,
+        bool Required,
+        bool NoSubmit
+    );
+
+    // An item of the form and where it is
+    private sealed record FormItem(string Page, SignupSectionDefinition Section, SignupItemDefinition Item);
 
     private sealed class Application(JsonObject signup, Context context, Participant participant)
+        : SignupDisplayLogic.IForm
     {
         private readonly Outcome outcome = new();
 
@@ -247,11 +314,25 @@ public static class SignupEngine
         private TicketOption? parentTicket;
         private bool parentLineAdded;
 
+        // The form as the plugin's rules see it (9c): the values that can be read, by key; every item of the open
+        // pages; and the no_submit checkboxes counted as ticked because something that only they open was sent
+        private readonly Dictionary<string, string> values = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, FormItem> formItems = new(StringComparer.Ordinal);
+        private readonly HashSet<string> inferredTicks = new(StringComparer.Ordinal);
+
+        // What was accepted, for the modules' checks after all pages
+        private readonly List<(string Key, RunOption Run, int Choice)> acceptedWishes = [];
+        private readonly Dictionary<int, int> orderedWear = [];
+        private int heroCells;
+
         private bool IsOrganizer => categoryId == ParticipantCategory.OrganizerId;
+
+        private bool IsJunior => categoryId == ParticipantCategory.JuniorId;
 
         public Outcome Run()
         {
             ReadAhead();
+            ReadForm();
 
             // The parent ticket (Infosys: category 11), picked before the pages so the entry page has its line
             // whichever page has the participant radio
@@ -281,6 +362,7 @@ public static class SignupEngine
                 AddFirstLine("entry", ParentLine(), parentTicket.Price);
             }
 
+            CheckForm();
             Finish();
             outcome.Plan.OriginalPrice = outcome.Total;
             return outcome;
@@ -296,6 +378,10 @@ public static class SignupEngine
             foreach (var (pageKey, key, value) in ReadableItems())
             {
                 var text = TextOf(value);
+                if (text != null)
+                {
+                    values[key] = text;
+                }
                 switch (key)
                 {
                     case "birthdate":
@@ -381,6 +467,203 @@ public static class SignupEngine
             }
         }
 
+        // --- The form's rules (9c) ---
+
+        // The pages in the page list, in their order
+        private IEnumerable<KeyValuePair<string, SignupPageDefinition>> PagesInOrder() =>
+            context
+                .Pages.Where(page => !hiddenPages.Contains(page.Key))
+                .OrderBy(page => page.Value.Order)
+                .ThenBy(page => page.Key, StringComparer.Ordinal);
+
+        private void ReadForm()
+        {
+            foreach (var (pageKey, page) in PagesInOrder())
+            {
+                foreach (var section in page.Sections ?? [])
+                {
+                    foreach (var item in section.Items ?? [])
+                    {
+                        if (item.InfosysId is { } id)
+                        {
+                            formItems.TryAdd(id, new FormItem(pageKey, section, item));
+                        }
+                    }
+                }
+            }
+
+            // The plugin never sends a no_submit checkbox (together:hero, use_nickname …). It opens a part of the form
+            // with one ({"type": "checkbox", "input": <it>, "status": "normal"}), and that part sends its inputs only
+            // while it is open; so the tick counts when anything in that part was sent.
+            foreach (var (pageKey, page) in PagesInOrder())
+            {
+                if (signup[pageKey] is not JsonObject sent)
+                {
+                    continue;
+                }
+
+                var lookup = Lookup(pageKey, page);
+                foreach (var section in page.Sections ?? [])
+                {
+                    var sectionSent = sent.Any(entry =>
+                        entry.Value != null
+                        && (
+                            lookup.TryGetValue(entry.Key, out var item)
+                                ? ReferenceEquals(item.Section, section)
+                                : IsModuleKey(section.Module, entry.Key)
+                        )
+                    );
+                    if (sectionSent)
+                    {
+                        InferTicks(section.Advanced);
+                    }
+
+                    foreach (var item in section.Items ?? [])
+                    {
+                        if (item.InfosysId is { } id && sent[id] != null)
+                        {
+                            InferTicks(item.Advanced);
+                        }
+                    }
+                }
+            }
+        }
+
+        private void InferTicks(Dictionary<string, JsonElement>? advanced)
+        {
+            if (Advanced(advanced, "display_logic") is not { ValueKind: JsonValueKind.Array } rules)
+            {
+                return;
+            }
+
+            foreach (var rule in rules.EnumerateArray())
+            {
+                if (
+                    rule.ValueKind == JsonValueKind.Object
+                    && Text(rule, "type") == "checkbox"
+                    && Text(rule, "status") == SignupDisplayLogic.Normal
+                    && Text(rule, "input") is { } input
+                    && formItems.TryGetValue(input, out var opener)
+                    && opener.Item.Type == "checkbox"
+                    && IsTrue(opener.Item.Advanced, "no_submit")
+                )
+                {
+                    inferredTicks.Add(input);
+                }
+            }
+        }
+
+        // An input that wasn't sent is empty; one the form doesn't have is undefined
+        public JsValue ValueOf(string inputId) =>
+            values.TryGetValue(inputId, out var text) ? JsValue.Of(text)
+            : formItems.ContainsKey(inputId) ? JsValue.Of(string.Empty)
+            : JsValue.Undefined;
+
+        public bool IsTicked(string inputId) =>
+            (values.TryGetValue(inputId, out var text) && text == "on") || inferredTicks.Contains(inputId);
+
+        public bool WasTicked(string inputId) => context.PreviouslyTicked.Contains(inputId);
+
+        public int Age => age ?? 0;
+
+        public JsValue Config(string key) =>
+            context.MainConfig.TryGetPropertyValue(key, out var value) ? JsValue.From(value) : JsValue.Undefined;
+
+        // The status a part's display_logic gives it; "normal" without rules
+        private JsValue Status(Dictionary<string, JsonElement>? advanced, string? ownId = null) =>
+            Advanced(advanced, "display_logic") is { } rules
+                ? SignupDisplayLogic.Evaluate(rules, JsValue.Of(SignupDisplayLogic.Normal), this, ownId)
+                : JsValue.Of(SignupDisplayLogic.Normal);
+
+        // A page in the page list is open while its rules leave it "normal"; any other status disables it
+        private bool IsPageOpen(string pageKey, SignupPageDefinition page) =>
+            !hiddenPages.Contains(pageKey) && Status(page.Advanced).Is(SignupDisplayLogic.Normal);
+
+        // A section's inputs are enabled only while it is "normal"
+        private bool IsSectionOpen(SignupSectionDefinition? section) =>
+            section == null || Status(section.Advanced).Is(SignupDisplayLogic.Normal);
+
+        // "disabled" and "hidden" disable an item or a choice; "required" only marks it
+        private static bool Closes(JsValue status) =>
+            status.Is(SignupDisplayLogic.Disabled) || status.Is(SignupDisplayLogic.Hidden);
+
+        private bool IsItemClosed(SignupItemDefinition item) => Closes(Status(item.Advanced, item.InfosysId));
+
+        // An item's input or a module's key, as the plugin has it enabled on an open page
+        private bool IsInputOpen(
+            SignupPageDefinition page,
+            IReadOnlyDictionary<string, LookupEntry> lookup,
+            string key
+        ) =>
+            lookup.TryGetValue(key, out var entry)
+                ? IsSectionOpen(entry.Section) && !IsItemClosed(entry.Item)
+                : IsSectionOpen(page.Sections?.FirstOrDefault(section => IsModuleKey(section.Module, key)));
+
+        // An item the plugin has enabled, wherever it is
+        private bool IsEnabled(FormItem formItem)
+        {
+            var page = context.Pages[formItem.Page];
+            return IsPageOpen(formItem.Page, page)
+                && IsSectionOpen(formItem.Section)
+                && !IsItemClosed(formItem.Item)
+                && !(
+                    Lookup(formItem.Page, page).TryGetValue(formItem.Item.InfosysId!, out var entry) && entry.Disabled
+                );
+        }
+
+        // A choice of a radio or select item closed by its rules, or during the late signup by main's
+        // main_signup_only.options (Infosys getPage's disabled_options)
+        private bool IsOptionClosed(string pageKey, SignupItemDefinition item, string value)
+        {
+            if (
+                context.IsLate
+                && context.MainConfig["main_signup_only"] is JsonObject signupOnly
+                && signupOnly["options"] is JsonObject options
+                && options[pageKey] is JsonObject pageOptions
+                && pageOptions[item.InfosysId!] is JsonArray late
+                && late.Any(node => TextOf(node) == value)
+            )
+            {
+                return true;
+            }
+
+            return item.Options?.Any(option => option.Value == value && Closes(Status(option.Advanced))) == true;
+        }
+
+        // A select offers its options and then its range (render.js render_select_input); a radio its options
+        private static bool IsChoice(SignupItemDefinition item, string value)
+        {
+            if (item.Options?.Any(option => option.Value == value) == true)
+            {
+                return true;
+            }
+
+            if (
+                item.Type != "select"
+                || Advanced(item.Advanced, "range") is not { ValueKind: JsonValueKind.Object } range
+                || !int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number)
+                || number.ToString(CultureInfo.InvariantCulture) != value
+            )
+            {
+                return false;
+            }
+
+            var start = range.GetProperty("start").GetInt32();
+            var end = range.GetProperty("end").GetInt32();
+            var step = range.TryGetProperty("step", out var given) ? given.GetInt32() : 1;
+            return number >= start && number <= end && (number - start) % step == 0;
+        }
+
+        // A value that would change something: not "", "off" or an empty list (an open input sends those too)
+        private static bool Matters(JsonNode? value) =>
+            value switch
+            {
+                null => false,
+                JsonArray list => list.Count > 0,
+                JsonValue => TextOf(value) is not ("" or "off"),
+                _ => true,
+            };
+
         // --- Pages ---
 
         private void ApplyPage(string pageKey, JsonNode? pageNode)
@@ -402,6 +685,16 @@ public static class SignupEngine
                 return;
             }
 
+            // 9c: the plugin doesn't send a page its rules close; one sent with a value is refused (agreed 2026-12-06)
+            if (!IsPageOpen(pageKey, page))
+            {
+                if (items.Any(entry => Matters(entry.Value)))
+                {
+                    AddError(pageKey, new JsonObject { ["type"] = "page_disabled", ["info"] = pageKey });
+                }
+                return;
+            }
+
             // Infosys removed the participant's food, activity wishes and wear when their page was sent
             switch (pageKey)
             {
@@ -417,24 +710,6 @@ public static class SignupEngine
             }
 
             var lookup = Lookup(pageKey, page);
-
-            // Infosys: a required, enabled item must be sent (isset: null counts as missing)
-            foreach (var (key, entry) in lookup)
-            {
-                if (entry.Required && !entry.Disabled && !entry.NoSubmit && items[key] == null)
-                {
-                    AddError(
-                        pageKey,
-                        new JsonObject
-                        {
-                            ["type"] = "required",
-                            ["info"] = $"{pageKey} {key}",
-                            ["id"] = key,
-                        }
-                    );
-                }
-            }
-
             var entries = new JsonArray();
             var pageTotal = 0m;
 
@@ -470,6 +745,40 @@ public static class SignupEngine
                 {
                     AddError(pageKey, new JsonObject { ["type"] = "no_field", ["info"] = $"{pageKey} {key}" });
                     continue;
+                }
+
+                // 9c: an input the rules close (itself or its section) isn't sent by the plugin, unless the plugin left
+                // it enabled; with a value it is refused
+                if (!IsInputOpen(page, lookup, key))
+                {
+                    if (Matters(value))
+                    {
+                        AddError(pageKey, new JsonObject { ["type"] = "input_disabled", ["id"] = key });
+                    }
+                    continue;
+                }
+
+                // A radio or select sends one of its choices, and not one its rules close (the caps, B8)
+                if (entry?.Item.Type is "radio" or "select" && TextOf(value) is { } chosen)
+                {
+                    if (!IsChoice(entry.Item, chosen))
+                    {
+                        AddError(pageKey, WrongEnum(key, chosen));
+                        continue;
+                    }
+                    if (IsOptionClosed(pageKey, entry.Item, chosen))
+                    {
+                        AddError(
+                            pageKey,
+                            new JsonObject
+                            {
+                                ["type"] = "option_disabled",
+                                ["id"] = key,
+                                ["value"] = chosen,
+                            }
+                        );
+                        continue;
+                    }
                 }
 
                 pageTotal += ApplyItem(pageKey, lookup, key, value, entries);
@@ -784,7 +1093,8 @@ public static class SignupEngine
             return true;
         }
 
-        // An empty birth date means unknown
+        // An empty birth date means unknown. 9c, the plugin's check (logic.js check_page): a yyyy-mm-dd date from
+        // 1930-01-01 up to today. The plugin's today is the UTC date; here it is the Danish one.
         private bool SetBirthDate(string pageKey, string key, string text)
         {
             if (text.Length == 0)
@@ -792,9 +1102,15 @@ public static class SignupEngine
                 participant.BirthDate = null;
                 return true;
             }
-            if (!TryDate(text, out var date))
+
+            var error =
+                !TryDate(text, out var date) ? "invalid_date"
+                : date < EarliestBirthDate ? "date_too_old"
+                : date > context.Today ? "date_too_future"
+                : null;
+            if (error != null)
             {
-                AddError(pageKey, WrongValue(key));
+                AddError(pageKey, new JsonObject { ["type"] = error, ["id"] = key });
                 return false;
             }
             participant.BirthDate = date;
@@ -1280,7 +1596,26 @@ public static class SignupEngine
                 return false;
             }
 
+            // 9c: the plugin's grid (module_hero.js) has the five days from the convention's start, and the config's
+            // time slots, each left out of its first "skip" days (no Wednesday morning)
+            if (context.Hero is { } grid && context.ConventionStart is { } start)
+            {
+                var day = date.DayNumber - start.DayNumber + 1;
+                if (day > PluginDays)
+                {
+                    AddError(pageKey, new JsonObject { ["type"] = "unknown_day", ["info"] = key });
+                    return false;
+                }
+                var slot = grid.Slots.FirstOrDefault(candidate => candidate.Key == item[(dash + 1)..]);
+                if (slot == null || day <= slot.Skip)
+                {
+                    AddError(pageKey, new JsonObject { ["type"] = "unknown_time", ["info"] = key });
+                    return false;
+                }
+            }
+
             outcome.Plan.HeroAvailability.Add(new PlannedHeroAvailability(date, period));
+            heroCells++;
             return true;
         }
 
@@ -1315,6 +1650,13 @@ public static class SignupEngine
                 return false;
             }
 
+            // 9c: the plugin disables the runs it doesn't offer this participant (logic_activities.js on_page)
+            if (!IsOffered(run))
+            {
+                AddError(pageKey, new JsonObject { ["type"] = "input_disabled", ["id"] = key });
+                return false;
+            }
+
             if (run.MinAge is { } minAge)
             {
                 if (!NeedsAge(pageKey, key))
@@ -1336,6 +1678,13 @@ public static class SignupEngine
                 }
             }
 
+            // 9c: a designer's own board game is locked at no wish (disable_for_designers)
+            if (run.Type == ActivityType.BoardGame && DesignedGameId() == run.ActivityId)
+            {
+                AddError(pageKey, ActivityError("designer_own_game", run, key));
+                return false;
+            }
+
             // A full run only takes game masters
             if (run.IsFull && choice != choiceCount + 1)
             {
@@ -1348,6 +1697,13 @@ public static class SignupEngine
                         ["module"] = "activities",
                     }
                 );
+                return false;
+            }
+
+            // 9c: an activity for no players (0 players per team and no maximum of signups) only takes game masters
+            if (run.MaxSignups == 0 && run.MaxPlayersPerTeam == 0 && choice != choiceCount + 1)
+            {
+                AddError(pageKey, ActivityError("game_masters_only", run, key));
                 return false;
             }
 
@@ -1367,6 +1723,21 @@ public static class SignupEngine
                 return false;
             }
 
+            // 9c: a game master is age_kid or older and speaks the game master language (check_gm)
+            if (runsIt && Age < ageKid)
+            {
+                var error = ActivityError("game_master_age", run, key);
+                error["min_age"] = ageKid;
+                AddError(pageKey, error);
+                return false;
+            }
+            if (runsIt && !SpeaksGameMasterLanguage(run))
+            {
+                AddError(pageKey, ActivityError("game_master_language", run, key));
+                return false;
+            }
+
+            acceptedWishes.Add((key, run, choice));
             if (runsIt)
                 outcome.Plan.Wishes.Add(new PlannedWish(run.Id, RunSeatRole.GameMaster, 0));
             if (plays)
@@ -1377,6 +1748,112 @@ public static class SignupEngine
             price = plays ? run.Price : 0;
             return true;
         }
+
+        // The runs the plugin offers (participant_filter, age_filter is age_min above, day_filter); a run without signup
+        // has no choice at all. A junior sees only junior activities; with junior plus everything except the runs that
+        // collide with a junior run; anyone else everything but junior activities.
+        private bool IsOffered(RunOption run)
+        {
+            if (!run.CanSignUp)
+            {
+                return false;
+            }
+
+            if (IsJunior && !IsTicked(JuniorPlus))
+            {
+                if (run.Type != ActivityType.Junior)
+                {
+                    return false;
+                }
+            }
+            else if (IsJunior)
+            {
+                if (run.Type != ActivityType.Junior && CollidesWithJuniorRun(run))
+                {
+                    return false;
+                }
+            }
+            else if (run.Type == ActivityType.Junior)
+            {
+                return false;
+            }
+
+            return IsAttending(run.Day);
+        }
+
+        // A run on a day with junior runs that overlaps one of them (the junior runs that can be picked)
+        private bool CollidesWithJuniorRun(RunOption run)
+        {
+            var juniorRuns = context
+                .Runs.Values.Where(other => other.Type == ActivityType.Junior && other.CanSignUp)
+                .ToList();
+            return juniorRuns.Any(junior => junior.Day == run.Day) && juniorRuns.Any(junior => Overlaps(run, junior));
+        }
+
+        // FVSignup.attending_day: a junior is there on the convention's Saturday and, without junior plus, on no other
+        // day (the plugin said day 4, which is Saturday when the convention starts on a Wednesday: B11); anyone else on
+        // the days of their entrance, all five with partout
+        private bool IsAttending(DateOnly day)
+        {
+            if (context.ConventionStart is not { } start)
+            {
+                return true;
+            }
+
+            var number = day.DayNumber - start.DayNumber + 1;
+            if (number is < 1 or > PluginDays)
+            {
+                return false;
+            }
+            if (IsJunior)
+            {
+                if (day.DayOfWeek == DayOfWeek.Saturday)
+                {
+                    return true;
+                }
+                if (!IsTicked(JuniorPlus))
+                {
+                    return false;
+                }
+            }
+
+            return IsTicked("entry:partout") || IsTicked($"entry:{number}");
+        }
+
+        // check_overlap: the other run neither ends before this one starts nor starts after it ends
+        private static bool Overlaps(RunOption run, RunOption other) =>
+            !(other.StartsAt < run.StartsAt && other.EndsAt <= run.StartsAt)
+            && !(other.StartsAt >= run.EndsAt && other.EndsAt > run.EndsAt);
+
+        // game_id while the plugin has it enabled: the author's or designer's own game
+        private int? DesignedGameId() =>
+            formItems.TryGetValue("game_id", out var item)
+            && IsEnabled(item)
+            && values.TryGetValue("game_id", out var text)
+            && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+                ? id
+                : null;
+
+        // check_gm: an activity for both languages, the participant's main language, or a ticked activity language
+        private bool SpeaksGameMasterLanguage(RunOption run)
+        {
+            var mainLanguage = values.GetValueOrDefault("main_lang");
+            return run.GameMasterLanguage switch
+            {
+                ActivityLanguage.Danish => mainLanguage == "da" || IsTicked("activity_language:dansk"),
+                ActivityLanguage.English => mainLanguage == "en" || IsTicked("activity_language:engelsk"),
+                _ => true,
+            };
+        }
+
+        private static JsonObject ActivityError(string type, RunOption run, string key) =>
+            new()
+            {
+                ["type"] = type,
+                ["id"] = key,
+                ["activity"] = run.ActivityId,
+                ["module"] = "activities",
+            };
 
         // note:<name>: Infosys kept the notes as keys of a JSON column; Fastasys has a column for each of them
         private bool ApplyNote(string pageKey, string key, string item, string text)
@@ -1412,9 +1889,7 @@ public static class SignupEngine
                 return 0;
             }
 
-            // The category from this signup, or the participant's own when it edits without changing it
-            var category = categoryId ?? (participant.Id != 0 ? participant.CategoryId : null);
-            if (category == null)
+            if (WearCategory is not { } category)
             {
                 AddError(pageKey, new JsonObject { ["type"] = "no_user_category", ["info"] = "wear_orders" });
                 return 0;
@@ -1423,10 +1898,38 @@ public static class SignupEngine
             var total = 0m;
             foreach (var orderNode in orders)
             {
-                total += ApplyWearOrder(pageKey, orderNode, category.Value, entries);
+                total += ApplyWearOrder(pageKey, orderNode, category, entries);
+            }
+
+            // 9c: the plugin lets a participant order at most max_order of a wear type in all (add_wear_order)
+            foreach (var (wearId, amount) in orderedWear)
+            {
+                var max = context.Wear[wearId].MaxOrder;
+                if (max > 0 && amount > max)
+                {
+                    AddError(
+                        pageKey,
+                        new JsonObject
+                        {
+                            ["type"] = "wear_order_range",
+                            ["amount"] = amount,
+                            ["max_order"] = max,
+                            ["wear_id"] = wearId,
+                            ["module"] = "wear",
+                        }
+                    );
+                }
             }
             return total;
         }
+
+        // The category from this signup, or the participant's own when it edits without changing it
+        private int? WearCategory => categoryId ?? (participant.Id != 0 ? participant.CategoryId : null);
+
+        // B16: the price for the participant's category, else the regular participant's
+        private static WearPriceOption? WearPrice(WearOption wear, int category) =>
+            wear.PricesByCategory.GetValueOrDefault(category)
+            ?? wear.PricesByCategory.GetValueOrDefault(ParticipantCategory.ParticipantId);
 
         private decimal ApplyWearOrder(string pageKey, JsonNode? orderNode, int category, JsonArray entries)
         {
@@ -1449,11 +1952,7 @@ public static class SignupEngine
                 return 0;
             }
 
-            // B16: the price for the participant's category, else the regular participant's
-            if (
-                !wear.PricesByCategory.TryGetValue(category, out var price)
-                && !wear.PricesByCategory.TryGetValue(ParticipantCategory.ParticipantId, out price)
-            )
+            if (WearPrice(wear, category) is not { } price)
             {
                 AddError(
                     pageKey,
@@ -1514,6 +2013,7 @@ public static class SignupEngine
             }
 
             outcome.Plan.WearOrders.Add(new PlannedWearOrder(price.Id, amount.Value, attributeIds!));
+            orderedWear[wear.Id] = orderedWear.GetValueOrDefault(wear.Id) + amount.Value;
             var orderPrice = (decimal)price.Price * amount.Value;
             entries.Add(
                 new JsonObject
@@ -1558,6 +2058,309 @@ public static class SignupEngine
             return ids;
         }
 
+        // --- The form's checks after all pages (9c, logic.js check_page) ---
+
+        // The plugin checks every open page before the signup is sent, also one with nothing to send; a page that wasn't
+        // sent is checked as empty
+        private void CheckForm()
+        {
+            foreach (var (pageKey, page) in PagesInOrder())
+            {
+                if (!IsPageOpen(pageKey, page))
+                {
+                    continue;
+                }
+
+                var sent = signup[pageKey] as JsonObject;
+                var lookup = Lookup(pageKey, page);
+                foreach (var section in page.Sections ?? [])
+                {
+                    CheckModule(pageKey, section);
+                    CheckRequireOne(pageKey, section);
+
+                    // A section that isn't "normal" disables its inputs, and the plugin skips disabled inputs
+                    if (!IsSectionOpen(section))
+                    {
+                        continue;
+                    }
+                    foreach (var item in section.Items ?? [])
+                    {
+                        if (
+                            item.InfosysId is { } id
+                            && lookup.TryGetValue(id, out var entry)
+                            && !entry.Disabled
+                            && !entry.NoSubmit
+                            && !IsItemClosed(item)
+                        )
+                        {
+                            CheckItem(pageKey, item, sent?[id]);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Required (a ticked checkbox, any other input not empty), equals and excludes. A no_submit item, such as the
+        // e-mail confirmation that must equal the e-mail, isn't sent, so it can't be checked here.
+        private void CheckItem(string pageKey, SignupItemDefinition item, JsonNode? value)
+        {
+            var id = item.InfosysId!;
+            var isCheckbox = item.Type == "checkbox";
+            var text = TextOf(value);
+
+            // required_if's rules start from false; a value that isn't a text already has its own error
+            var required =
+                item.Required
+                || (
+                    Advanced(item.Advanced, "required_if") is { } rules
+                    && SignupDisplayLogic.Evaluate(rules, JsValue.False, this).IsTruthy
+                );
+            if (required && (value == null || text != null) && (isCheckbox ? text != "on" : string.IsNullOrEmpty(text)))
+            {
+                AddError(
+                    pageKey,
+                    new JsonObject
+                    {
+                        ["type"] = "required",
+                        ["info"] = $"{pageKey} {id}",
+                        ["id"] = id,
+                    }
+                );
+            }
+
+            if (
+                Advanced(item.Advanced, "equals") is { ValueKind: JsonValueKind.String } other
+                && !JsValue.LooseEquals(ValueOf(id), ValueOf(other.GetString()!))
+            )
+            {
+                AddError(pageKey, new JsonObject { ["type"] = "match", ["id"] = id });
+            }
+
+            if (Advanced(item.Advanced, "excludes") is not { } excludes)
+            {
+                return;
+            }
+            if (!isCheckbox)
+            {
+                AddError(
+                    pageKey,
+                    new JsonObject
+                    {
+                        ["type"] = "exclude_unsupported_type",
+                        ["id"] = id,
+                        ["input_type"] = item.Type,
+                    }
+                );
+                return;
+            }
+            if (text != "on")
+            {
+                return;
+            }
+            foreach (var excluded in Ids(excludes))
+            {
+                if (!formItems.TryGetValue(excluded, out var otherItem) || otherItem.Item.Type != "checkbox")
+                {
+                    AddError(
+                        pageKey,
+                        new JsonObject
+                        {
+                            ["type"] = "exclude_unsupported_other_type",
+                            ["id"] = id,
+                            ["other_id"] = excluded,
+                        }
+                    );
+                }
+                else if (IsTicked(excluded))
+                {
+                    AddError(
+                        pageKey,
+                        new JsonObject
+                        {
+                            ["type"] = "excludes",
+                            ["id"] = id,
+                            ["other"] = excluded,
+                        }
+                    );
+                }
+            }
+        }
+
+        // require_one, or require_one_if's rules (from false) with its list: one of the inputs must be ticked or
+        // filled. The plugin checks it whatever the section's status.
+        private void CheckRequireOne(string pageKey, SignupSectionDefinition section)
+        {
+            var ids = Advanced(section.Advanced, "require_one");
+            if (
+                ids == null
+                && Advanced(section.Advanced, "require_one_if") is { ValueKind: JsonValueKind.Object } conditional
+                && conditional.TryGetProperty("rules", out var rules)
+                && SignupDisplayLogic.Evaluate(rules, JsValue.False, this).IsTruthy
+                && conditional.TryGetProperty("required", out var required)
+            )
+            {
+                ids = required;
+            }
+            if (ids == null || Ids(ids.Value).Any(IsFilled))
+            {
+                return;
+            }
+
+            var error = new JsonObject { ["type"] = "require_one" };
+            if (Advanced(section.Advanced, "section_id") is { ValueKind: JsonValueKind.String } sectionId)
+            {
+                error["id"] = sectionId.GetString();
+            }
+            error["section"] = true;
+            AddError(pageKey, error);
+        }
+
+        // A checkbox is ticked, any other input not empty; an input the form doesn't have counts as filled
+        private bool IsFilled(string id) =>
+            formItems.TryGetValue(id, out var item) && item.Item.Type == "checkbox"
+                ? IsTicked(id)
+                : !ValueOf(id).Is(string.Empty);
+
+        // The modules' check_errors
+        private void CheckModule(string pageKey, SignupSectionDefinition section)
+        {
+            switch (section.Module)
+            {
+                // FVSignupModuleHero: unless its section is hidden, at least min_select cells
+                case "hero":
+                    if (
+                        context.Hero is { } grid
+                        && !Status(section.Advanced).Is(SignupDisplayLogic.Hidden)
+                        && heroCells < grid.MinimumSelected
+                    )
+                    {
+                        AddError(pageKey, new JsonObject { ["type"] = "min_selection", ["module"] = "hero" });
+                    }
+                    break;
+                case "activities":
+                    CheckJuniorActivities(pageKey);
+                    CheckDuties(pageKey);
+                    CheckTimeExclusiveRuns(pageKey);
+                    break;
+                case "wear":
+                    CheckRequiredWear(pageKey);
+                    break;
+            }
+        }
+
+        // check_junior: a junior wishes at least junior_min junior activities
+        private void CheckJuniorActivities(string pageKey)
+        {
+            if (IsJunior && acceptedWishes.Count(wish => wish.Run.Type == ActivityType.Junior) < context.JuniorMinimum)
+            {
+                AddError(pageKey, new JsonObject { ["type"] = "missing_junior", ["module"] = "activities" });
+            }
+        }
+
+        // check_duties: whoever ticks game master or rules guide on the together page wishes to run a game (a board
+        // game for a rules guide). B17: only wishes the participant could pick count (the plugin also counted hidden
+        // ones).
+        private void CheckDuties(string pageKey)
+        {
+            var needsGameMaster = IsTicked(GameMasterDuty);
+            var needsRulesGuide = IsTicked(RulesGuideDuty);
+            foreach (var (_, run, choice) in acceptedWishes)
+            {
+                if (choice <= context.ChoiceCount || run.GameMastersPerTeam <= 0)
+                {
+                    continue;
+                }
+                if (run.Type == ActivityType.BoardGame)
+                {
+                    needsRulesGuide = false;
+                }
+                else
+                {
+                    needsGameMaster = false;
+                }
+            }
+
+            if (needsGameMaster)
+            {
+                AddError(pageKey, MissingTask(GameMasterDuty, "gm"));
+            }
+            if (needsRulesGuide)
+            {
+                AddError(pageKey, MissingTask(RulesGuideDuty, "rules"));
+            }
+        }
+
+        private static JsonObject MissingTask(string id, string category) =>
+            new()
+            {
+                ["type"] = "missing_task",
+                ["id"] = id,
+                ["category"] = category,
+                ["module"] = "activities",
+            };
+
+        // choice_click: on one day, two overlapping time-exclusive runs can't both be 1st priority (game master and 1st
+        // counts as 1st), nor both 2nd
+        private void CheckTimeExclusiveRuns(string pageKey)
+        {
+            for (var i = 0; i < acceptedWishes.Count; i++)
+            {
+                var (key, run, choice) = acceptedWishes[i];
+                var priority = ExclusivePriority(choice);
+                if (!run.IsTimeExclusive || priority == 0)
+                {
+                    continue;
+                }
+
+                for (var j = 0; j < i; j++)
+                {
+                    var (otherKey, other, otherChoice) = acceptedWishes[j];
+                    if (
+                        other.IsTimeExclusive
+                        && other.Day == run.Day
+                        && ExclusivePriority(otherChoice) == priority
+                        && Overlaps(run, other)
+                    )
+                    {
+                        var error = ActivityError("exclusive_overlap", run, key);
+                        error["other"] = otherKey;
+                        AddError(pageKey, error);
+                        break;
+                    }
+                }
+            }
+        }
+
+        private int ExclusivePriority(int choice) =>
+            choice == 1 || choice == context.ChoiceCount + 2 ? 1
+            : choice == 2 ? 2
+            : 0;
+
+        // FVSignupModuleWear.check_errors: a required wear type with a price for the participant must be ordered
+        private void CheckRequiredWear(string pageKey)
+        {
+            if (WearCategory is not { } category)
+            {
+                return;
+            }
+
+            foreach (var wear in context.Wear.Values.OrderBy(wear => wear.Id))
+            {
+                if (wear.IsRequired && WearPrice(wear, category) != null && !orderedWear.ContainsKey(wear.Id))
+                {
+                    AddError(
+                        pageKey,
+                        new JsonObject
+                        {
+                            ["type"] = "required_wear",
+                            ["module"] = "wear",
+                            ["wear_id"] = wear.Id,
+                        }
+                    );
+                }
+            }
+        }
+
         // --- After all pages ---
 
         private void Finish()
@@ -1586,8 +2389,13 @@ public static class SignupEngine
                 participant.JuniorContact = juniorContact;
             }
 
-            // B9: the GDPR consent must be given wherever the form asks for it (Infosys only checked that it was sent)
-            if (!outcome.Plan.GdprAccepted && PageWithItem("gdpr_accept") is { } gdprPage)
+            // B9: the GDPR consent must be given wherever the form asks for it (Infosys only checked that it was sent);
+            // once, when the form's own required check hasn't said so already
+            if (
+                !outcome.Plan.GdprAccepted
+                && PageWithItem("gdpr_accept") is { } gdprPage
+                && !HasError("required", "gdpr_accept")
+            )
             {
                 AddError(gdprPage, new JsonObject { ["type"] = "required", ["id"] = "gdpr_accept" });
             }
@@ -1646,6 +2454,7 @@ public static class SignupEngine
                     if (item.InfosysId is not { } id)
                         continue;
                     lookup[id] = new LookupEntry(
+                        section,
                         item,
                         item.Disabled || sectionDisabled || disabledItems.Contains(id),
                         item.Required,
@@ -1661,19 +2470,19 @@ public static class SignupEngine
             SignupPageDefinition page,
             IReadOnlyDictionary<string, LookupEntry> lookup,
             string key
-        ) =>
-            lookup.ContainsKey(key)
-            || page.Sections?.Any(section =>
-                section.Module switch
-                {
-                    "activities" => key.StartsWith("activity:", StringComparison.Ordinal),
-                    "food" => key.StartsWith("food:", StringComparison.Ordinal),
-                    "hero" => key.StartsWith("hero:", StringComparison.Ordinal),
-                    "pronouns" => key == "pronouns",
-                    "wear" => key == "wear_orders",
-                    _ => false,
-                }
-            ) == true;
+        ) => lookup.ContainsKey(key) || page.Sections?.Any(section => IsModuleKey(section.Module, key)) == true;
+
+        // A key the module sends
+        private static bool IsModuleKey(string? module, string key) =>
+            module switch
+            {
+                "activities" => key.StartsWith("activity:", StringComparison.Ordinal),
+                "food" => key.StartsWith("food:", StringComparison.Ordinal),
+                "hero" => key.StartsWith("hero:", StringComparison.Ordinal),
+                "pronouns" => key == "pronouns",
+                "wear" => key == "wear_orders",
+                _ => false,
+            };
 
         // A ticked checkbox sends "on" (B2)
         private bool IsOn(string pageKey, string key, string text)
@@ -1695,6 +2504,12 @@ public static class SignupEngine
             }
             errors.Add(error);
         }
+
+        private bool HasError(string type, string id) =>
+            outcome.Errors.Any(page =>
+                page.Value is JsonArray errors
+                && errors.Any(error => TextOf(error?["type"]) == type && TextOf(error?["id"]) == id)
+            );
 
         // A group:item key the engine doesn't know; Infosys's info is "group item" (split at the first colon)
         private static JsonObject NoField(string key)
@@ -1738,6 +2553,26 @@ public static class SignupEngine
 
     private static bool TryDate(string? text, out DateOnly date) =>
         DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+
+    // A key the editor keeps in "Avanceret" (display_logic, required_if, excludes …)
+    private static JsonElement? Advanced(Dictionary<string, JsonElement>? advanced, string name) =>
+        advanced != null && advanced.TryGetValue(name, out var value) ? value : null;
+
+    private static string? Text(JsonElement value, string name) =>
+        value.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.String
+            ? property.GetString()
+            : null;
+
+    // A list of infosys_ids, or one (the editor allows a text for excludes; the plugin would read its letters)
+    private static IEnumerable<string> Ids(JsonElement ids) =>
+        ids.ValueKind switch
+        {
+            JsonValueKind.Array => ids.EnumerateArray()
+                .Where(id => id.ValueKind == JsonValueKind.String)
+                .Select(id => id.GetString()!),
+            JsonValueKind.String => [ids.GetString()!],
+            _ => [],
+        };
 
     private static bool IsTrue(Dictionary<string, JsonElement>? advanced, string name) =>
         advanced != null

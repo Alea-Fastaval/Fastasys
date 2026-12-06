@@ -27,15 +27,24 @@ public static class SignupEngineLoader
         var modules = await db
             .SignupConfigModules.AsNoTracking()
             .Where(module =>
-                module.Key == SignupPublicContent.MainConfigKey || module.Key == SignupPublicContent.ActivitiesConfigKey
+                module.Key == SignupPublicContent.MainConfigKey
+                || module.Key == SignupPublicContent.ActivitiesConfigKey
+                || module.Key == SignupPublicContent.HeroConfigKey
             )
             .ToDictionaryAsync(module => module.Key, module => module.Definition, ct);
+
+        // The main module as the signup reads it, since the form's config rules compare its computed values
+        var mainValues = await MainConfigValuesAsync(db, convention, status, ct);
         var main = modules.TryGetValue(SignupPublicContent.MainConfigKey, out var mainDefinition)
-            ? SignupFormJson.ParseConfig(mainDefinition)
+            ? SignupPublicContent.MainConfig(mainDefinition, mainValues)
             : [];
         var activities = modules.TryGetValue(SignupPublicContent.ActivitiesConfigKey, out var activitiesDefinition)
             ? SignupFormJson.ParseConfig(activitiesDefinition)
             : [];
+        var hero = modules.TryGetValue(SignupPublicContent.HeroConfigKey, out var heroDefinition)
+            ? SignupFormJson.ParseConfig(heroDefinition)
+            : null;
+        var dayCutoff = SignupPublicContent.NumberOf(activities["day_cutoff"]);
 
         var tickets = await db
             .TicketTypes.AsNoTracking()
@@ -82,6 +91,13 @@ public static class SignupEngineLoader
                 schedule.Activity.GameMastersPerTeam,
                 schedule.Activity.Price,
                 schedule.Activity.MaxSignups,
+                schedule.Activity.Type,
+                schedule.Activity.CanSignUp,
+                schedule.Activity.IsTimeExclusive,
+                schedule.Activity.GameMasterLanguage,
+                schedule.Activity.MaxPlayersPerTeam,
+                schedule.StartTime,
+                schedule.EndTime,
                 Players = schedule.Signups.Count(signup =>
                     signup.Role == RunSeatRole.Player
                     && !signup.Participant.IsAnnulled
@@ -95,27 +111,19 @@ public static class SignupEngineLoader
             Pages = pages.ToDictionary(page => page.Key, page => SignupFormJson.ParsePage(page.Definition)),
             MainConfig = main,
             ChoiceCount = (activities["choices"]?["prio"]?[language] as JsonArray)?.Count ?? 0,
+            JuniorMinimum = SignupPublicContent.NumberOf(activities["junior_min"]),
+            Hero = hero == null ? null : HeroGridOf(hero),
             IsLate = status.IsLateSignup,
             IsJuniorOpen = status.IsJuniorSignupOpen,
             ConventionStart = convention.Start,
             ConventionEnd = convention.End,
             Today = ParticipantRules.DanishDate(nowUtc),
-            JuniorParticipantCount = await db.Participants.CountAsync(
-                participant => participant.CategoryId == ParticipantCategory.JuniorId && !participant.IsAnnulled,
-                ct
-            ),
+            JuniorParticipantCount = mainValues.JuniorParticipantCount,
             Tickets = tickets,
             CategoryIds = (await db.ParticipantCategories.Select(category => category.Id).ToListAsync(ct)).ToHashSet(),
-            CountryCodes = (await db.Countries.Select(country => country.Code).ToListAsync(ct)).ToHashSet(),
-            OrganizerAreaIds = (await db.OrganizerAreas.Select(area => area.Id).ToListAsync(ct)).ToHashSet(),
-            GameIds = (
-                await db
-                    .Activities.Where(activity =>
-                        activity.Type == ActivityType.BoardGame || activity.Type == ActivityType.Scenario
-                    )
-                    .Select(activity => activity.Id)
-                    .ToListAsync(ct)
-            ).ToHashSet(),
+            CountryCodes = mainValues.Countries.Select(country => country.Code).ToHashSet(),
+            OrganizerAreaIds = mainValues.OrganizerAreas.Select(area => area.Id).ToHashSet(),
+            GameIds = mainValues.GameTitles.Select(title => title.Id).ToHashSet(),
             // The active food types of each serving, as api/signup/food
             Servings = servings.ToDictionary(
                 serving => serving.Id,
@@ -143,7 +151,8 @@ public static class SignupEngineLoader
                             variant.Variant,
                             ToRule(variant.Attribute)
                         ))
-                        .ToList()
+                        .ToList(),
+                    type.IsRequired
                 )
             ),
             WearAttributes = wearAttributes.ToDictionary(attribute => attribute.Id, ToRule),
@@ -155,9 +164,119 @@ public static class SignupEngineLoader
                     run.MinAge,
                     run.GameMastersPerTeam,
                     run.Price,
-                    run.MaxSignups != 0 && run.Players >= run.MaxSignups
+                    run.MaxSignups != 0 && run.Players >= run.MaxSignups,
+                    run.Type,
+                    run.CanSignUp,
+                    run.IsTimeExclusive,
+                    run.GameMasterLanguage,
+                    run.MaxSignups,
+                    run.MaxPlayersPerTeam,
+                    SignupPublicContent.ConventionDay(run.StartTime, dayCutoff),
+                    DateTime.SpecifyKind(run.StartTime, DateTimeKind.Utc),
+                    DateTime.SpecifyKind(run.EndTime, DateTimeKind.Utc)
                 )
             ),
+        };
+    }
+
+    // The hero module's min_select and time slots ({infosys_id, skip}); a slot without an id can't be ticked
+    public static SignupEngine.HeroGrid HeroGridOf(JsonObject hero) =>
+        new(
+            SignupPublicContent.NumberOf(hero["min_select"]),
+            hero["times"] is JsonArray times
+                ?
+                [
+                    .. times
+                        .OfType<JsonObject>()
+                        .Where(slot => SignupEngine.TextOf(slot["infosys_id"]) != null)
+                        .Select(slot => new SignupEngine.HeroSlot(
+                            SignupEngine.TextOf(slot["infosys_id"])!,
+                            SignupPublicContent.NumberOf(slot["skip"])
+                        )),
+                ]
+                : []
+        );
+
+    /// <summary>
+    /// The values Infosys's getConfig('main') looked up (api/signup/config/main). Infosys's counts included annulled
+    /// participants; Fastasys leaves them out (agreed deviation).
+    /// </summary>
+    public static async Task<SignupPublicContent.MainConfigValues> MainConfigValuesAsync(
+        InfosysDbContext db,
+        ConventionOptions options,
+        SignupStatusDto status,
+        CancellationToken ct
+    )
+    {
+        var organizerAreas = await db
+            .OrganizerAreas.AsNoTracking()
+            .OrderBy(area => area.Id)
+            .Select(area => new
+            {
+                area.Id,
+                area.NameDanish,
+                area.NameEnglish,
+            })
+            .ToListAsync(ct);
+        var countries = await db
+            .Countries.AsNoTracking()
+            .Select(country => new
+            {
+                country.Code,
+                country.NameDanish,
+                country.NameEnglish,
+            })
+            .ToListAsync(ct);
+        // Infosys: the titles of the board games and scenarios (type braet or rolle), hidden ones too
+        var gameTitles = await db
+            .Activities.AsNoTracking()
+            .Where(activity => activity.Type == ActivityType.BoardGame || activity.Type == ActivityType.Scenario)
+            .OrderBy(activity => activity.Id)
+            .Select(activity => new
+            {
+                activity.Id,
+                activity.Title,
+                activity.TitleEnglish,
+            })
+            .ToListAsync(ct);
+        var bankFees = await db
+            .TicketTypes.AsNoTracking()
+            .Where(type => type.Kind == TicketKind.BankFee && type.IsOfferedInSignup)
+            .Select(type => type.Price)
+            .Take(2)
+            .ToListAsync(ct);
+
+        return new SignupPublicContent.MainConfigValues
+        {
+            SignupEnd = options.SignupEnd,
+            PayByDay = options.PayByDay,
+            ConventionStart = options.Start,
+            // Infosys: open from con.juniorsignup; Fastasys's junior signup also needs the signup to be open
+            IsJuniorSignupOpen = status.IsJuniorSignupOpen,
+            JuniorSignupStart = options.JuniorSignupStart,
+            OrganizerAreas = [.. organizerAreas.Select(area => (area.Id, area.NameDanish, area.NameEnglish))],
+            Countries =
+            [
+                .. countries
+                    .OrderBy(country => country.Code, StringComparer.Ordinal)
+                    .Select(country => (country.Code, country.NameDanish, country.NameEnglish)),
+            ],
+            GameTitles = [.. gameTitles.Select(title => (title.Id, title.Title, title.TitleEnglish))],
+            FinancialSupportCount = await db.Participants.CountAsync(
+                participant => participant.FinancialSupport && !participant.IsAnnulled,
+                ct
+            ),
+            JuniorParticipantCount = await db.Participants.CountAsync(
+                participant => participant.CategoryId == ParticipantCategory.JuniorId && !participant.IsAnnulled,
+                ct
+            ),
+            // Infosys counted the participants' tickets of the type named "Fastavalbussen"
+            BusTicketCount = await db.ParticipantTickets.CountAsync(
+                ticket => ticket.TicketType.Kind == TicketKind.Bus && !ticket.Participant.IsAnnulled,
+                ct
+            ),
+            // Infosys used the type named "Bankoverførselsgebyr" when there was exactly one
+            BankFee = bankFees.Count == 1 ? bankFees[0] : null,
         };
     }
 

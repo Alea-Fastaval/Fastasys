@@ -12,6 +12,7 @@ public static class SignupPublicContent
 {
     public const string MainConfigKey = "main";
     public const string ActivitiesConfigKey = "activities";
+    public const string HeroConfigKey = "hero";
     public const string JuniorPageKey = "junior";
 
     private static readonly TimeZoneInfo Copenhagen = TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
