@@ -49,14 +49,28 @@ public static class PriceRules
     //   Madbørs moves portions between orders, so the buyer pays for a bought portion and the seller no longer does
     //   (agreed 2026-12-05).
     // - Infosys left the order of meals at the same time open; here it is by food type id.
-    public static decimal Food(IEnumerable<FoodOrder> orders, bool financialSupport)
+    public static decimal Food(IEnumerable<FoodOrder> orders, bool financialSupport) =>
+        FoodPrices(orders.ToList(), financialSupport).Prices.Sum();
+
+    // What each order costs under the rules of Food, in the order given, and the free meals left over. The signup shows
+    // a price per order (Infosys's applySignup gave the free meals to the meals in the order they were sent; here they
+    // go by date like Food, so the breakdown and the participant page agree).
+    public static (IReadOnlyList<decimal> Prices, int FreeBreakfastsLeft, int FreeDinnersLeft) FoodPrices(
+        IReadOnlyList<FoodOrder> orders,
+        bool financialSupport
+    )
     {
         var freeBreakfasts = financialSupport ? FreeBreakfasts : 0;
         var freeDinners = financialSupport ? FreeDinners : 0;
-        var total = 0m;
+        var prices = new decimal[orders.Count];
 
-        foreach (var order in orders.OrderBy(o => o.Date).ThenBy(o => o.FoodTypeId))
+        var byDate = Enumerable
+            .Range(0, orders.Count)
+            .OrderBy(i => orders[i].Date)
+            .ThenBy(i => orders[i].FoodTypeId);
+        foreach (var index in byDate)
         {
+            var order = orders[index];
             if (order.Price <= 0)
             {
                 continue;
@@ -74,12 +88,12 @@ public static class PriceRules
                 }
                 else
                 {
-                    total += order.Price;
+                    prices[index] += order.Price;
                 }
             }
         }
 
-        return total;
+        return (prices, freeBreakfasts, freeDinners);
     }
 
     // calcWear: the price of each order times its amount

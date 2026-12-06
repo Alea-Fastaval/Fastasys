@@ -1,0 +1,1435 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
+using static Fastasys.ApiService.Services.SignupEngine;
+
+namespace Fastasys.Tests;
+
+// Pins the signup's dry run (Infosys SignupApiModel::applySignup), ported on 2026-12-06 as step 9b, with the fixes
+// agreed on 2026-11-24 and 2026-12-06 (B2, B3, B5–B11, B16, the parent line, required pronouns).
+public class SignupEngineTests
+{
+    // Fastaval 2027: Wednesday 24 to Monday 29 March
+    private static readonly DateOnly Start = new(2027, 3, 24);
+
+    private const string Adult = "1990-05-01";
+
+    // 10 at the convention's start
+    private const string Child = "2017-01-01";
+
+    // 17 and 18 at the convention's start
+    private const string Seventeen = "2009-12-01";
+    private const string Eighteen = "2009-03-24";
+
+    private static SignupItemDefinition Item(
+        string id,
+        bool required = false,
+        bool disabled = false,
+        string[]? options = null,
+        bool noSubmit = false
+    ) =>
+        new()
+        {
+            Type = "text_input",
+            InfosysId = id,
+            Required = required,
+            Disabled = disabled,
+            Options = options?.Select(value => new SignupOptionDefinition { Value = value }).ToList(),
+            Advanced = noSubmit ? new() { ["no_submit"] = JsonSerializer.SerializeToElement(true) } : null,
+        };
+
+    private static SignupItemDefinition[] Items(params string[] ids) => [.. ids.Select(id => Item(id))];
+
+    private static SignupPageDefinition Page(string? module, params SignupItemDefinition[] items) =>
+        new()
+        {
+            Sections =
+                module == null
+                    ? [new SignupSectionDefinition { Items = items }]
+                    : [new SignupSectionDefinition { Items = items }, new SignupSectionDefinition { Module = module }],
+        };
+
+    private static readonly Dictionary<string, SignupPageDefinition> Pages = new()
+    {
+        ["practical"] = Page(
+            "pronouns",
+            Item("participant", required: true),
+            Item("fornavn", required: true),
+            Item("efternavn"),
+            Item("email"),
+            Item("mobiltlf"),
+            Item("nickname"),
+            Item("country"),
+            Item("birthdate"),
+            Item("main_lang"),
+            Item("medbringer_mobil"),
+            Item("gdpr_accept"),
+            Item("knows_fastaval_from", options: ["", "1", "2"]),
+            Item("work_area"),
+            Item("game_id"),
+            Item("financial_struggle"),
+            Item("desired_activities"),
+            Item("gm_max"),
+            Item("favourite_colour"),
+            Item("info_text", required: true, noSubmit: true),
+            Item("old_field", required: true, disabled: true)
+        ),
+        ["entry"] = Page(
+            null,
+            Items(
+                "entry:partout",
+                "entry:1",
+                "entry:2",
+                "entry:9",
+                "sleeping:partout",
+                "sleeping:1",
+                "sleeping_area:family",
+                "sleeping_area:regular",
+                "sleeping_area:attic",
+                "misc:mattres",
+                "misc:party1",
+                "misc:alea",
+                "misc:ticket_fee",
+                "misc:fastaval_bus",
+                "misc:extra_support",
+                "misc:secret_support",
+                "misc:pony",
+                "note:sleeping"
+            )
+        ),
+        ["activity"] = Page(
+            "activities",
+            Items("activity_language:dansk", "activity_language:engelsk", "activity_language:klingon")
+        ),
+        ["food"] = Page("food"),
+        ["wear"] = Page("wear"),
+        ["hero"] = Page("hero", Items("note:gds", "supergds")),
+        ["junior"] = Page(
+            null,
+            Items(
+                "junior:entrance",
+                "junior:plus",
+                "junior:contact_name",
+                "junior:contact_number",
+                "junior:contact_mail",
+                "note:junior_comment"
+            )
+        ),
+        ["extra"] = Page(null, Item("ready_mandag"), Item("supergm", disabled: true), Item("note:comment")),
+    };
+
+    private const string MainConfig = """
+        {
+          "age_kid": 15,
+          "age_young": 21,
+          "max_junior_tickets": 2,
+          "main_signup_only": { "pages": ["activity"], "items": { "extra": ["ready_mandag"] } }
+        }
+        """;
+
+    private static TicketOption Ticket(
+        int id,
+        int price,
+        TicketKind kind,
+        bool partout = true,
+        int day = 1,
+        TicketAgeGroup group = TicketAgeGroup.All,
+        bool alea = false,
+        bool organizer = false,
+        bool family = false
+    ) => new(id, price, Start.AddDays(day - 1), kind, partout, group, alea, organizer, family);
+
+    private static readonly TicketOption[] Tickets =
+    [
+        Ticket(1, 400, TicketKind.Entrance),
+        Ticket(2, 200, TicketKind.Entrance, group: TicketAgeGroup.Child),
+        Ticket(3, 300, TicketKind.Entrance, alea: true),
+        Ticket(4, 0, TicketKind.Entrance, organizer: true),
+        Ticket(6, 120, TicketKind.Entrance, partout: false, day: 1),
+        Ticket(7, 130, TicketKind.Entrance, partout: false, day: 2),
+        Ticket(8, 150, TicketKind.Sleeping),
+        Ticket(9, 0, TicketKind.Sleeping, organizer: true),
+        Ticket(10, 100, TicketKind.Sleeping, family: true),
+        Ticket(11, 50, TicketKind.Sleeping, partout: false, day: 1),
+        Ticket(12, 200, TicketKind.Parent),
+        Ticket(13, 100, TicketKind.Junior),
+        Ticket(14, 110, TicketKind.JuniorReserve),
+        Ticket(15, 50, TicketKind.Mattress),
+        Ticket(16, 90, TicketKind.Party),
+        Ticket(17, 50, TicketKind.AleaMembership),
+        Ticket(18, 15, TicketKind.TicketFee),
+        Ticket(19, 100, TicketKind.Bus),
+        Ticket(20, 100, TicketKind.RichUncle),
+        Ticket(21, 300, TicketKind.RichUncle),
+        Ticket(22, 200, TicketKind.SecretUncle),
+        Ticket(23, 1500, TicketKind.RichUncle),
+    ];
+
+    private static ServingOption Serving(int id, int day, params FoodOption[] types) =>
+        new(id, Start.AddDays(day - 1), types.ToDictionary(type => type.FoodTypeId));
+
+    private static readonly WearRules.Attribute SizeS = new(201, WearAttributeKind.Size, "S", 1);
+    private static readonly WearRules.Attribute SizeM = new(202, WearAttributeKind.Size, "M", 2);
+    private static readonly WearRules.Attribute Black = new(203, WearAttributeKind.Color, "Sort", 1);
+
+    private static readonly Context BaseContext = new()
+    {
+        Pages = Pages,
+        MainConfig = SignupFormJson.ParseConfig(MainConfig),
+        ChoiceCount = 4,
+        IsJuniorOpen = true,
+        ConventionStart = Start,
+        ConventionEnd = Start.AddDays(5),
+        Today = new DateOnly(2027, 2, 15),
+        Tickets = Tickets,
+        CategoryIds = new HashSet<int> { 1, 2, 3, 4 },
+        CountryCodes = new HashSet<string> { "DK", "SE" },
+        OrganizerAreaIds = new HashSet<int> { 1, 2, 5 },
+        GameIds = new HashSet<int> { 10 },
+        Servings = new Dictionary<int, ServingOption>
+        {
+            [1] = Serving(1, 1, new FoodOption(101, 40m, MealPeriod.Breakfast)),
+            [2] = Serving(
+                2,
+                1,
+                new FoodOption(102, 60m, MealPeriod.Dinner),
+                new FoodOption(103, 60m, MealPeriod.Dinner)
+            ),
+            [3] = Serving(3, 2, new FoodOption(104, 40m, MealPeriod.Breakfast)),
+            [4] = Serving(4, 3, new FoodOption(106, 45m, MealPeriod.Breakfast)),
+        },
+        Wear = new Dictionary<int, WearOption>
+        {
+            [1] = new(
+                1,
+                0,
+                new Dictionary<int, WearPriceOption> { [1] = new(11, 150), [2] = new(12, 0) },
+                [new(1, SizeS), new(1, SizeM)]
+            ),
+            [2] = new(2, 2, new Dictionary<int, WearPriceOption> { [2] = new(21, 100) }, []),
+            [3] = new(3, 0, new Dictionary<int, WearPriceOption> { [1] = new(31, 80) }, []),
+        },
+        WearAttributes = new Dictionary<int, WearRules.Attribute>
+        {
+            [201] = SizeS,
+            [202] = SizeM,
+            [203] = Black,
+        },
+        Runs = new Dictionary<int, RunOption>
+        {
+            [1] = new(1, 10, null, 1, 30, false),
+            [2] = new(2, 11, 18, 0, 0, false),
+            [3] = new(3, 12, null, 1, 30, true),
+        },
+    };
+
+    // A signup without errors: the practical page with what is required
+    private static JsonObject Valid(string category = "Deltager", string? birthDate = Adult)
+    {
+        var practical = new JsonObject
+        {
+            ["participant"] = category,
+            ["fornavn"] = "Test",
+            ["gdpr_accept"] = "on",
+            ["pronouns"] = "fs",
+        };
+        if (birthDate != null)
+        {
+            practical["birthdate"] = birthDate;
+        }
+        if (category == "Arrangør")
+        {
+            practical["work_area"] = "5";
+        }
+        return new JsonObject { ["practical"] = practical };
+    }
+
+    private static JsonObject Valid(
+        string page,
+        JsonObject items,
+        string category = "Deltager",
+        string? birthDate = Adult
+    )
+    {
+        var signup = Valid(category, birthDate);
+        signup[page] = items;
+        return signup;
+    }
+
+    private static (Outcome Outcome, Participant Participant) Apply(JsonObject signup, Context? context = null)
+    {
+        var participant = new Participant();
+        return (SignupEngine.Apply(signup, context ?? BaseContext, participant), participant);
+    }
+
+    private static string[] Types(string? type) => type == null ? [] : [type];
+
+    private static string[] ErrorTypes(Outcome outcome, string page) =>
+        outcome.Errors[page] is JsonArray errors ? [.. errors.Select(error => (string)error!["type"]!)] : [];
+
+    private static JsonObject Error(Outcome outcome, string page, string type) =>
+        outcome.Errors[page]!.AsArray().Single(error => (string?)error!["type"] == type)!.AsObject();
+
+    private static string[] LineKeys(Outcome outcome, string page) =>
+        outcome.Categories[page] is JsonArray lines ? [.. lines.Select(line => (string?)line!["key"] ?? "")] : [];
+
+    private static JsonObject Line(Outcome outcome, string page, string key) =>
+        outcome.Categories[page]!.AsArray().Single(line => (string?)line!["key"] == key)!.AsObject();
+
+    private static decimal Number(JsonNode? node) => decimal.Parse(node!.ToJsonString(), CultureInfo.InvariantCulture);
+
+    private static void AssertJson(string expected, JsonNode? actual) =>
+        Assert.Equal(JsonNode.Parse(expected)!.ToJsonString(), actual?.ToJsonString());
+
+    // --- Pages and fields ---
+
+    [Fact]
+    public void AValidSignup_SetsTheFields_WithoutErrors()
+    {
+        var signup = Valid();
+        var practical = signup["practical"]!.AsObject();
+        practical["efternavn"] = "Testesen";
+        practical["email"] = " test@example.invalid ";
+        practical["mobiltlf"] = "+4512345678";
+        practical["nickname"] = "Testy";
+        practical["country"] = "DK";
+        practical["main_lang"] = "en";
+        practical["medbringer_mobil"] = "on";
+        practical["knows_fastaval_from"] = "2";
+        practical["desired_activities"] = "3";
+        practical["gm_max"] = "";
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal(ParticipantCategory.ParticipantId, participant.CategoryId);
+        Assert.Equal("Test", participant.FirstName);
+        Assert.Equal("Testesen", participant.LastName);
+        // Infosys normalized both on every save
+        Assert.Equal("test@example.invalid", participant.Email);
+        Assert.Equal("12345678", participant.PhoneNumber);
+        Assert.Equal("Testy", participant.Nickname);
+        Assert.Equal("DK", participant.CountryCode);
+        Assert.Equal(new DateOnly(1990, 5, 1), participant.BirthDate);
+        Assert.Equal(PreferredLanguage.English, participant.PreferredLanguage);
+        Assert.True(participant.SmsSignup);
+        Assert.Equal("fs", participant.Pronouns);
+        Assert.Equal(3, participant.DesiredActivities);
+        Assert.Null(participant.MaxGameMasterRuns);
+        Assert.True(outcome.Plan.GdprAccepted);
+        Assert.Equal(2, outcome.Plan.KnowsFastavalFrom);
+        Assert.Equal(0, outcome.Total);
+        // The breakdown has a line for each field in the order sent, but not the empty gm_max
+        Assert.Equal(
+            [
+                "participant",
+                "fornavn",
+                "gdpr_accept",
+                "pronouns",
+                "birthdate",
+                "efternavn",
+                "email",
+                "mobiltlf",
+                "nickname",
+                "country",
+                "main_lang",
+                "medbringer_mobil",
+                "knows_fastaval_from",
+                "desired_activities",
+                "sub_total",
+            ],
+            LineKeys(outcome, "practical")
+        );
+        AssertJson(
+            """{"special_module":"pronouns","key":"pronouns","value":"fs"}""",
+            Line(outcome, "practical", "pronouns")
+        );
+    }
+
+    [Fact]
+    public void TheBreakdown_LeavesOutEmptyZeroAndUntickedFields()
+    {
+        // Infosys: if ($value === "" || $value == 0 || $value === "off") no line
+        var signup = Valid();
+        signup["practical"]!["efternavn"] = "";
+        signup["practical"]!["desired_activities"] = "0";
+        signup["practical"]!["medbringer_mobil"] = "off";
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.False(outcome.HasErrors);
+        Assert.DoesNotContain("efternavn", LineKeys(outcome, "practical"));
+        Assert.DoesNotContain("desired_activities", LineKeys(outcome, "practical"));
+        Assert.DoesNotContain("medbringer_mobil", LineKeys(outcome, "practical"));
+        Assert.False(participant.SmsSignup);
+        Assert.Equal(0, participant.DesiredActivities);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARequiredItem_MustBeSent_NullIsNotSent(bool sendNull)
+    {
+        // Infosys: isset($signup[$page][$key]) for required items. Required items that are disabled or no_submit (a
+        // text that sends nothing) aren't required.
+        var signup = Valid();
+        signup["practical"]!.AsObject().Remove("fornavn");
+        if (sendNull)
+        {
+            signup["practical"]!["fornavn"] = null;
+        }
+
+        var (outcome, _) = Apply(signup);
+
+        AssertJson("""[{"type":"required","info":"practical fornavn","id":"fornavn"}]""", outcome.Errors["practical"]);
+    }
+
+    [Fact]
+    public void ADisabledItem_IsSkipped_WithAWarning()
+    {
+        var signup = Valid();
+        signup["practical"]!["old_field"] = "x";
+        signup["extra"] = new JsonObject { ["supergm"] = "on" };
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.False(outcome.HasErrors);
+        Assert.False(participant.SuperGameMaster);
+        AssertJson(
+            """[{"special_module":"submit","warning":"input_disabled","id":"supergm"},{"key":"sub_total","value":0}]""",
+            outcome.Categories["extra"]
+        );
+    }
+
+    [Fact]
+    public void AnItemTheEngineDoesNotKnow_IsNoField()
+    {
+        var signup = Valid();
+        signup["practical"]!["favourite_colour"] = "blå";
+
+        var (outcome, _) = Apply(signup);
+
+        AssertJson("""[{"type":"no_field","info":"participant favourite_colour"}]""", outcome.Errors["practical"]);
+    }
+
+    [Fact]
+    public void AKey_IsOnlyReadOnItsOwnPage()
+    {
+        // Fixed: Infosys read any key on any page, so a page closed during the late signup could be filled through
+        // another page
+        var signup = Valid("entry", new JsonObject { ["email"] = "test@example.invalid", ["supergds"] = "on" });
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.Equal(["no_field", "no_field"], ErrorTypes(outcome, "entry"));
+        Assert.Equal("entry email", (string?)outcome.Errors["entry"]![0]!["info"]);
+        Assert.NotEqual("test@example.invalid", participant.Email);
+        Assert.False(participant.SuperHero);
+    }
+
+    [Fact]
+    public void AnUnknownPage_OrOneThatIsNotAnObject_IsAMissingPage()
+    {
+        var signup = Valid();
+        signup["bonus"] = new JsonObject();
+        signup["entry"] = "on";
+
+        var (outcome, _) = Apply(signup);
+
+        AssertJson("""[{"type":"missing_page","info":"bonus"}]""", outcome.Errors["bonus"]);
+        Assert.Equal(["missing_page"], ErrorTypes(outcome, "entry"));
+    }
+
+    [Fact]
+    public void AMainSignupOnlyPage_IsDisabled_DuringTheLateSignup()
+    {
+        // Infosys: the page gets [{special_module: submit, warning: page_disabled}] and is not read
+        var signup = Valid("activity", new JsonObject { ["activity:1"] = "1" });
+
+        var (outcome, _) = Apply(signup, BaseContext with { IsLate = true });
+
+        Assert.False(outcome.HasErrors);
+        AssertJson("""[{"special_module":"submit","warning":"page_disabled"}]""", outcome.Categories["activity"]);
+        Assert.Empty(outcome.Plan.Wishes);
+        Assert.False(outcome.Plan.ReplacesWishes);
+    }
+
+    [Fact]
+    public void AMainSignupOnlyItem_IsDisabled_DuringTheLateSignup()
+    {
+        var signup = Valid("extra", new JsonObject { ["ready_mandag"] = "on" });
+
+        var (late, lateParticipant) = Apply(signup, BaseContext with { IsLate = true });
+        var (onTime, onTimeParticipant) = Apply(signup.DeepClone().AsObject());
+
+        Assert.False(late.HasErrors);
+        Assert.Equal("input_disabled", (string?)late.Categories["extra"]![0]!["warning"]);
+        Assert.False(lateParticipant.SetupHelpMonday);
+        Assert.True(onTimeParticipant.SetupHelpMonday);
+        Assert.False(onTime.HasErrors);
+    }
+
+    [Fact]
+    public void TheJuniorPage_IsDisabled_BeforeTheJuniorSignupOpens()
+    {
+        // Infosys only disabled the late pages; the junior page is left out of the page list before it opens, so it
+        // can't be sent then either
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Seventeen);
+
+        var (closed, _) = Apply(signup, BaseContext with { IsJuniorOpen = false });
+        var (open, _) = Apply(signup.DeepClone().AsObject());
+
+        Assert.Equal("page_disabled", (string?)closed.Categories["junior"]![0]!["warning"]);
+        Assert.Empty(closed.Plan.TicketTypeIds);
+        Assert.Equal([13], open.Plan.TicketTypeIds);
+        Assert.Equal(100, open.Total);
+    }
+
+    // --- Field values (B2: checked on submit) ---
+
+    public static TheoryData<string, string, string> WrongFields =>
+        new()
+        {
+            { "participant", "Gæst", "wrong_enum" },
+            { "country", "XX", "wrong_enum" },
+            { "main_lang", "de", "wrong_enum" },
+            { "medbringer_mobil", "ja", "wrong_enum" },
+            { "work_area", "99", "wrong_enum" },
+            { "game_id", "11", "wrong_enum" },
+            { "knows_fastaval_from", "3", "wrong_enum" },
+            { "birthdate", "24-03-1990", "wrong_value" },
+            { "desired_activities", "256", "wrong_value" },
+            { "desired_activities", "-1", "wrong_value" },
+            { "gm_max", "1.5", "wrong_value" },
+            { "fornavn", new string('a', 129), "too_long" },
+            { "nickname", new string('a', 21), "too_long" },
+        };
+
+    [Theory]
+    [MemberData(nameof(WrongFields))]
+    public void AFieldWithAWrongValue_IsAnError(string key, string value, string type)
+    {
+        var signup = Valid();
+        signup["practical"]![key] = value;
+
+        var (outcome, _) = Apply(signup);
+
+        Assert.Equal(type, (string?)outcome.Errors["practical"]![0]!["type"]);
+        Assert.Equal(key, (string?)outcome.Errors["practical"]![0]!["id"]);
+        Assert.DoesNotContain(key, LineKeys(outcome, "practical"));
+    }
+
+    [Fact]
+    public void TheNickname_MayHave20Characters_CountedAsTheReaderSeesThem()
+    {
+        // B10: Infosys cut it to 17 bytes; it may now have 20 characters, an emoji counting as one
+        var signup = Valid();
+        signup["practical"]!["nickname"] = string.Concat(Enumerable.Repeat("👍🏽", 20));
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.False(outcome.HasErrors);
+        // Each is a thumb and a skin tone: two surrogate pairs
+        Assert.Equal(20 * 4, participant.Nickname!.Length);
+    }
+
+    [Fact]
+    public void AnEmptyBirthDate_IsUnknown_AndAnEmptyKnowsFastavalFrom_IsZero()
+    {
+        var signup = Valid(birthDate: "");
+        signup["practical"]!["knows_fastaval_from"] = "";
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.False(outcome.HasErrors);
+        Assert.Null(participant.BirthDate);
+        Assert.Equal(0, outcome.Plan.KnowsFastavalFrom);
+    }
+
+    [Fact]
+    public void AnErrorMessage_SaysWhichValueWasWrong()
+    {
+        var signup = Valid();
+        signup["practical"]!["country"] = "XX";
+
+        var (outcome, _) = Apply(signup);
+
+        AssertJson("""[{"type":"wrong_enum","id":"country","value":"XX"}]""", outcome.Errors["practical"]);
+    }
+
+    [Fact]
+    public void ANumberValue_IsReadAsItsText()
+    {
+        // The browser sends texts; a JSON client may send numbers
+        var signup = Valid("food", new JsonObject { ["food:1"] = 101 });
+        signup["practical"]!["desired_activities"] = 2;
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.False(outcome.HasErrors);
+        Assert.Equal(2, participant.DesiredActivities);
+        Assert.Equal([new PlannedFood(101, Start)], outcome.Plan.Foods);
+    }
+
+    // --- Entrance and sleeping tickets ---
+
+    [Theory]
+    [InlineData(Child, 2)]
+    [InlineData(Eighteen, 1)]
+    [InlineData(Adult, 1)]
+    public void ThePartoutEntrance_ForTheOwnAgeGroup_WinsOverAllAges(string birthDate, int ticketId)
+    {
+        // Agreed 2026-12-06: under 15 is Child, under 21 Young, else Adult; there is no Young type here, so All
+        var (outcome, _) = Apply(Valid("entry", new JsonObject { ["entry:partout"] = "on" }, birthDate: birthDate));
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal([ticketId], outcome.Plan.TicketTypeIds);
+        Assert.Equal(
+            Tickets.Single(ticket => ticket.Id == ticketId).Price,
+            Number(Line(outcome, "entry", "entry:partout")["price"])
+        );
+    }
+
+    [Theory]
+    [InlineData(Adult, 3)]
+    [InlineData("2012-03-24", 3)]
+    [InlineData("2012-03-25", 2)]
+    [InlineData(Child, 2)]
+    public void TheAleaEntrance_IsForAleaMembersFrom15(string birthDate, int ticketId)
+    {
+        // Infosys: the Alea partout for Alea members of age_kid and over; the membership itself is a ticket too
+        var signup = Valid(
+            "entry",
+            new JsonObject { ["entry:partout"] = "on", ["misc:alea"] = "on" },
+            birthDate: birthDate
+        );
+
+        var (outcome, _) = Apply(signup);
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal([ticketId, 17], outcome.Plan.TicketTypeIds);
+    }
+
+    [Fact]
+    public void AnOrganizer_GetsTheOrganizerEntrance()
+    {
+        var (outcome, _) = Apply(Valid("entry", new JsonObject { ["entry:partout"] = "on" }, "Arrangør"));
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal([4], outcome.Plan.TicketTypeIds);
+    }
+
+    [Fact]
+    public void TheTicks_MustMatchExactly()
+    {
+        // B5: an Alea member who is an organizer needs a type ticked for both; Infosys took the first that had one
+        var signup = Valid("entry", new JsonObject { ["entry:partout"] = "on", ["misc:alea"] = "on" }, "Arrangør");
+
+        var (outcome, _) = Apply(signup);
+
+        AssertJson(
+            """[{"age":36,"alea":true,"organizer":true,"type":"no_entry","info":"entry:partout on"}]""",
+            outcome.Errors["entry"]
+        );
+        Assert.Equal([17], outcome.Plan.TicketTypeIds);
+    }
+
+    [Theory]
+    [InlineData(Adult, "several_entries")]
+    [InlineData(Child, null)]
+    public void SeveralTypesThatFit_IsAnError(string birthDate, string? error)
+    {
+        // The signup picks by the ticket types' fields, never by name, and needs exactly one
+        var context = BaseContext with { Tickets = [.. Tickets, Ticket(5, 410, TicketKind.Entrance)] };
+
+        var (outcome, _) = Apply(
+            Valid("entry", new JsonObject { ["entry:partout"] = "on" }, birthDate: birthDate),
+            context
+        );
+
+        Assert.Equal(Types(error), ErrorTypes(outcome, "entry"));
+    }
+
+    [Theory]
+    [InlineData("entry:1", 6)]
+    [InlineData("entry:2", 7)]
+    [InlineData("sleeping:1", 11)]
+    public void ADayTicket_IsTheTypeOnThatDay(string key, int ticketId)
+    {
+        // Infosys: day N is con.start + N - 1
+        var (outcome, _) = Apply(Valid("entry", new JsonObject { [key] = "on" }));
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal([ticketId], outcome.Plan.TicketTypeIds);
+    }
+
+    [Fact]
+    public void ADayWithoutATicket_IsNoEntry()
+    {
+        var (outcome, _) = Apply(Valid("entry", new JsonObject { ["entry:9"] = "on" }));
+
+        Assert.Equal(["no_entry"], ErrorTypes(outcome, "entry"));
+    }
+
+    [Theory]
+    [InlineData("Deltager", false, false, 8)]
+    [InlineData("Deltager", true, false, 8)]
+    [InlineData("Arrangør", false, false, 9)]
+    [InlineData("Arrangør", false, true, 10)]
+    [InlineData("Deltager", false, true, 10)]
+    public void ThePartoutSleeping_IgnoresAlea_AndFamilyWinsOverOrganizer(
+        string category,
+        bool alea,
+        bool family,
+        int ticketId
+    )
+    {
+        // Agreed 2026-12-06: the signup never picks a sleeping type for Alea members. FastaFamily is read from the
+        // same page, as in Infosys.
+        var entry = new JsonObject { ["sleeping:partout"] = "on" };
+        if (alea)
+            entry["misc:alea"] = "on";
+        if (family)
+            entry["sleeping_area:family"] = "on";
+
+        var (outcome, participant) = Apply(Valid("entry", entry, category));
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal(ticketId, outcome.Plan.TicketTypeIds[0]);
+        Assert.Equal(family ? new[] { SleepingArea.Family } : [], participant.SleepingAreas);
+    }
+
+    [Fact]
+    public void ATicketThatDependsOnAge_NeedsTheBirthDate()
+    {
+        var signup = Valid(
+            "entry",
+            new JsonObject { ["entry:partout"] = "on", ["sleeping:1"] = "on" },
+            birthDate: null
+        );
+
+        var (outcome, _) = Apply(signup);
+
+        AssertJson(
+            """[{"type":"no_age","id":"entry:partout"},{"type":"no_age","id":"sleeping:1"}]""",
+            outcome.Errors["entry"]
+        );
+    }
+
+    [Fact]
+    public void TheOrderOfThePagesAndKeys_DoesNotMatter()
+    {
+        // B3: Infosys read the age, Alea membership and category as it came to them, so an entrance before the birth
+        // date or the Alea tick got the wrong type
+        var signup = new JsonObject
+        {
+            ["entry"] = new JsonObject { ["entry:partout"] = "on", ["misc:alea"] = "on" },
+            ["practical"] = Valid()["practical"]!.DeepClone(),
+        };
+
+        var (outcome, _) = Apply(signup);
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal([3, 17], outcome.Plan.TicketTypeIds);
+    }
+
+    [Theory]
+    [InlineData(1, 13, 100)]
+    [InlineData(2, 14, 110)]
+    public void TheJuniorEntrance_IsTheReserve_OnceTheJuniorTicketsAreGone(int juniors, int ticketId, int price)
+    {
+        // Infosys: max_junior_tickets against the junior participants (annulled ones aren't counted, agreed 2026-12-06)
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Seventeen);
+
+        var (outcome, _) = Apply(signup, BaseContext with { JuniorParticipantCount = juniors });
+
+        Assert.Equal([ticketId], outcome.Plan.TicketTypeIds);
+        Assert.Equal(price, outcome.Total);
+    }
+
+    [Fact]
+    public void AParent_GetsTheParentTicket_FirstInTheEntryBreakdown()
+    {
+        // Fixed (agreed 2026-12-06): Infosys put the parent ticket in the entry part, and the entry page then
+        // overwrote it. The line is there whichever page comes first.
+        var signup = new JsonObject
+        {
+            ["entry"] = new JsonObject { ["misc:mattres"] = "on" },
+            ["practical"] = Valid("Forælder")["practical"]!.DeepClone(),
+        };
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal(ParticipantCategory.ParentId, participant.CategoryId);
+        Assert.Equal([12, 15], outcome.Plan.TicketTypeIds);
+        AssertJson(
+            """
+            [{"key":"parent","value":"on","price":200},{"key":"misc:mattres","value":"on","price":50},
+             {"key":"sub_total","value":250}]
+            """,
+            outcome.Categories["entry"]
+        );
+        Assert.Equal(250, outcome.Total);
+    }
+
+    [Fact]
+    public void AParent_WithoutTheEntryPage_StillGetsTheEntryLine()
+    {
+        var (outcome, _) = Apply(Valid("Forælder"));
+
+        AssertJson(
+            """[{"key":"parent","value":"on","price":200},{"key":"sub_total","value":200}]""",
+            outcome.Categories["entry"]
+        );
+        Assert.Equal(200, outcome.Total);
+        Assert.Equal(200, outcome.Plan.OriginalPrice);
+    }
+
+    [Fact]
+    public void AParent_WithoutAParentTicketType_IsAnError()
+    {
+        var context = BaseContext with { Tickets = [.. Tickets.Where(ticket => ticket.Kind != TicketKind.Parent)] };
+
+        var (outcome, _) = Apply(Valid("Forælder"), context);
+
+        Assert.Equal(["no_entry"], ErrorTypes(outcome, "entry"));
+        Assert.Equal("parent", (string?)outcome.Errors["entry"]![0]!["info"]);
+    }
+
+    // --- The other tickets ---
+
+    [Theory]
+    [InlineData(Seventeen, null)]
+    [InlineData(Eighteen, 16)]
+    public void TheSparklingWine_IsFor18AndOver(string birthDate, int? ticketId)
+    {
+        var (outcome, _) = Apply(Valid("entry", new JsonObject { ["misc:party1"] = "on" }, birthDate: birthDate));
+
+        if (ticketId == null)
+        {
+            AssertJson("""[{"type":"wine_too_young","id":"misc:party1","age":17}]""", outcome.Errors["entry"]);
+            Assert.Empty(outcome.Plan.TicketTypeIds);
+        }
+        else
+        {
+            Assert.False(outcome.HasErrors);
+            Assert.Equal([ticketId.Value], outcome.Plan.TicketTypeIds);
+        }
+    }
+
+    [Theory]
+    [InlineData(Child, false)]
+    [InlineData(Adult, true)]
+    public void ChildrenPayNoTicketFee(string birthDate, bool pays)
+    {
+        // Infosys: no fee under age_kid, and no line either
+        var (outcome, _) = Apply(Valid("entry", new JsonObject { ["misc:ticket_fee"] = "on" }, birthDate: birthDate));
+
+        Assert.False(outcome.HasErrors);
+        Assert.Equal(pays ? new[] { 18 } : [], outcome.Plan.TicketTypeIds);
+        Assert.Equal(pays ? new[] { "misc:ticket_fee", "sub_total" } : [], LineKeys(outcome, "entry"));
+    }
+
+    [Theory]
+    [InlineData("misc:extra_support", "350", 21)]
+    [InlineData("misc:extra_support", "100 kr.", 20)]
+    [InlineData("misc:extra_support", "99999", 23)]
+    [InlineData("misc:secret_support", "200", 22)]
+    public void Support_BuysTheUncleOfThatManyWholeHundreds_AtMost1500(string key, string amount, int ticketId)
+    {
+        // Infosys: min(15, intval($value / 100)) hundreds; the line shows "on"
+        var (outcome, _) = Apply(Valid("entry", new JsonObject { [key] = amount }));
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal([ticketId], outcome.Plan.TicketTypeIds);
+        Assert.Equal("on", (string?)Line(outcome, "entry", key)["value"]);
+    }
+
+    [Fact]
+    public void SupportBelow100_BuysNothing()
+    {
+        var (outcome, _) = Apply(Valid("entry", new JsonObject { ["misc:extra_support"] = "99" }));
+
+        Assert.False(outcome.HasErrors);
+        Assert.Empty(outcome.Plan.TicketTypeIds);
+        Assert.Null(outcome.Categories["entry"]);
+    }
+
+    [Fact]
+    public void SupportWithoutATypeOfThatPrice_IsAnError()
+    {
+        var (outcome, _) = Apply(Valid("entry", new JsonObject { ["misc:extra_support"] = "250" }));
+
+        Assert.Equal(["no_entry"], ErrorTypes(outcome, "entry"));
+    }
+
+    [Fact]
+    public void ACheckbox_SendsOnOrOff()
+    {
+        // B2: "off" is skipped, anything but "on" is wrong
+        var signup = Valid(
+            "entry",
+            new JsonObject
+            {
+                ["misc:mattres"] = "yes",
+                ["misc:fastaval_bus"] = "off",
+                ["misc:pony"] = "on",
+            }
+        );
+
+        var (outcome, _) = Apply(signup);
+
+        AssertJson(
+            """[{"type":"wrong_enum","id":"misc:mattres","value":"yes"},{"type":"no_field","info":"misc:pony"}]""",
+            outcome.Errors["entry"]
+        );
+        Assert.Empty(outcome.Plan.TicketTypeIds);
+    }
+
+    [Fact]
+    public void TheSleepingAreas_AreCollected_AndAnUnknownOneIsAnError()
+    {
+        var signup = Valid(
+            "entry",
+            new JsonObject { ["sleeping_area:regular"] = "on", ["sleeping_area:attic"] = "on" }
+        );
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.Equal([SleepingArea.Regular], participant.SleepingAreas);
+        AssertJson("""[{"type":"unknown_sleeping_area","id":"sleeping_area:attic"}]""", outcome.Errors["entry"]);
+    }
+
+    // --- Food ---
+
+    [Fact]
+    public void Food_IsAFoodTypeOfTheServing()
+    {
+        var (outcome, _) = Apply(Valid("food", new JsonObject { ["food:1"] = "101", ["food:2"] = "103" }));
+
+        Assert.False(outcome.HasErrors);
+        Assert.True(outcome.Plan.ReplacesFoods);
+        Assert.Equal([new PlannedFood(101, Start), new PlannedFood(103, Start)], outcome.Plan.Foods);
+        AssertJson(
+            """
+            [{"key":"food:1","value":"101","price":40},{"key":"food:2","value":"103","price":60},
+             {"key":"sub_total","value":100}]
+            """,
+            outcome.Categories["food"]
+        );
+    }
+
+    [Fact]
+    public void AFoodTypeThatIsNotOnTheServing_IsNoFood()
+    {
+        var (outcome, _) = Apply(Valid("food", new JsonObject { ["food:2"] = "101", ["food:99"] = "101" }));
+
+        AssertJson(
+            """[{"type":"no_food","info":"food:2 101"},{"type":"no_food","info":"food:99 101"}]""",
+            outcome.Errors["food"]
+        );
+        Assert.Empty(outcome.Plan.Foods);
+    }
+
+    [Fact]
+    public void AnEmptyFoodPage_StillReplacesTheFood()
+    {
+        // Infosys removed the participant's food when the page was sent
+        var (outcome, _) = Apply(Valid("food", new JsonObject()));
+
+        Assert.True(outcome.Plan.ReplacesFoods);
+        Assert.False(outcome.Plan.ReplacesWishes);
+        Assert.Null(outcome.Categories["food"]);
+    }
+
+    [Fact]
+    public void FinancialSupport_TheFreeMealsGoByDate_AndTheLeftoversAreAWarning()
+    {
+        // B3: Infosys gave the free meals to the first meals sent; they go by date like the participant's price
+        var signup = Valid(
+            "food",
+            new JsonObject
+            {
+                ["food:4"] = "106",
+                ["food:3"] = "104",
+                ["food:1"] = "101",
+            }
+        );
+        signup["practical"]!["financial_struggle"] = "on";
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.True(participant.FinancialSupport);
+        Assert.Equal(
+            [45m, 0m, 0m],
+            outcome.Categories["food"]!.AsArray().Take(3).Select(line => Number(line!["price"]))
+        );
+        Assert.Equal(45, outcome.Total);
+        AssertJson(
+            """
+            {"special_module":"food","warning":"unused_food_credits","key":"financial_struggle","breakfast_remaining":0,
+             "dinner_remaining":2}
+            """,
+            outcome.Categories["practical"]!.AsArray().Single(line => line!["warning"] != null)
+        );
+    }
+
+    [Fact]
+    public void FinancialSupport_WithoutFood_IsAnError()
+    {
+        var signup = Valid();
+        signup["practical"]!["financial_struggle"] = "on";
+
+        var (outcome, _) = Apply(signup);
+
+        AssertJson(
+            """[{"type":"no_food_credits_used","id":"financial_struggle","module":"food"}]""",
+            outcome.Errors["practical"]
+        );
+    }
+
+    // --- Hero availability ---
+
+    [Fact]
+    public void HeroAvailability_IsSentByDateAndTimeOfDay()
+    {
+        // B11: Infosys sent a weekday number and counted from con.start as if it were a Wednesday
+        var signup = Valid(
+            "hero",
+            new JsonObject { ["hero:2027-03-24-morning"] = "on", ["hero:2027-03-29-evening"] = "on" }
+        );
+
+        var (outcome, _) = Apply(signup);
+
+        Assert.False(outcome.HasErrors);
+        Assert.Equal(
+            [
+                new PlannedHeroAvailability(Start, HeroPeriod.Morning),
+                new PlannedHeroAvailability(Start.AddDays(5), HeroPeriod.Evening),
+            ],
+            outcome.Plan.HeroAvailability
+        );
+    }
+
+    [Theory]
+    [InlineData("hero:2027-03-23-morning", "unknown_day")]
+    [InlineData("hero:2027-03-30-morning", "unknown_day")]
+    [InlineData("hero:onsdag-morning", "unknown_day")]
+    [InlineData("hero:2027-03-24-night", "unknown_time")]
+    [InlineData("hero:2027-03-24", "unknown_time")]
+    public void HeroAvailability_OutsideTheConvention_IsAnError(string key, string type)
+    {
+        var (outcome, _) = Apply(Valid("hero", new JsonObject { [key] = "on" }));
+
+        Assert.Equal([type], ErrorTypes(outcome, "hero"));
+        Assert.Empty(outcome.Plan.HeroAvailability);
+    }
+
+    // --- Activities ---
+
+    [Theory]
+    [InlineData("2", 30)]
+    [InlineData("5", 0)]
+    [InlineData("6", 30)]
+    public void AnActivityValue_IsAPriority_OrGameMaster(string value, int price)
+    {
+        // With 4 priorities: 1–4 play with that priority, 5 is game master, 6 game master and play with priority 1.
+        // B6: only playing costs the activity's price.
+        var (outcome, _) = Apply(Valid("activity", new JsonObject { ["activity:1"] = value }));
+
+        PlannedWish[] expected = value switch
+        {
+            "2" => [new(1, RunSeatRole.Player, 2)],
+            "5" => [new(1, RunSeatRole.GameMaster, 0)],
+            _ => [new(1, RunSeatRole.GameMaster, 0), new(1, RunSeatRole.Player, 1)],
+        };
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.True(outcome.Plan.ReplacesWishes);
+        Assert.Equal(expected, outcome.Plan.Wishes);
+        AssertJson(
+            $$"""{"key":"activity:1","value":{{value}},"price":{{price}}}""",
+            Line(outcome, "activity", "activity:1")
+        );
+    }
+
+    [Theory]
+    [InlineData("activity:1", "0", "wrong_value")]
+    [InlineData("activity:1", "7", "wrong_value")]
+    [InlineData("activity:1", "x", "wrong_value")]
+    [InlineData("activity:99", "1", "no_run")]
+    [InlineData("activity:x", "1", "no_run")]
+    public void AnActivityValueOrRunThatDoesNotExist_IsAnError(string key, string value, string type)
+    {
+        var (outcome, _) = Apply(Valid("activity", new JsonObject { [key] = value }));
+
+        Assert.Equal([type], ErrorTypes(outcome, "activity"));
+        Assert.Empty(outcome.Plan.Wishes);
+    }
+
+    [Theory]
+    [InlineData(Seventeen, "age_min")]
+    [InlineData(null, "no_age")]
+    [InlineData(Eighteen, null)]
+    public void AnActivityWithAMinimumAge_NeedsTheAge(string? birthDate, string? type)
+    {
+        var (outcome, _) = Apply(Valid("activity", new JsonObject { ["activity:2"] = "1" }, birthDate: birthDate));
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
+        if (type == "age_min")
+        {
+            AssertJson(
+                """[{"type":"age_min","age":17,"min_age":18,"activity":11,"module":"activities"}]""",
+                outcome.Errors["activity"]
+            );
+        }
+    }
+
+    [Theory]
+    [InlineData("1", "full_run")]
+    [InlineData("6", "full_run")]
+    [InlineData("5", null)]
+    public void AFullRun_OnlyTakesGameMasters(string value, string? type)
+    {
+        var (outcome, _) = Apply(Valid("activity", new JsonObject { ["activity:3"] = value }));
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
+    }
+
+    [Fact]
+    public void AGameMasterWish_OnAnActivityWithoutGameMasters_IsRefused()
+    {
+        // B7 (agreed 2026-12-06): Infosys saved it
+        var (outcome, _) = Apply(Valid("activity", new JsonObject { ["activity:2"] = "5" }));
+
+        AssertJson("""[{"type":"no_game_masters","activity":11,"module":"activities"}]""", outcome.Errors["activity"]);
+        Assert.Empty(outcome.Plan.Wishes);
+    }
+
+    [Fact]
+    public void TheActivityLanguages_AreCollected_AndAnUnknownOneIsAnError()
+    {
+        var signup = Valid(
+            "activity",
+            new JsonObject
+            {
+                ["activity_language:engelsk"] = "on",
+                ["activity_language:dansk"] = "on",
+                ["activity_language:klingon"] = "on",
+            }
+        );
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.Equal([ParticipantLanguage.Danish, ParticipantLanguage.English], participant.ActivityLanguages);
+        AssertJson("""[{"type":"unknown_language","id":"activity_language:klingon"}]""", outcome.Errors["activity"]);
+    }
+
+    [Fact]
+    public void TheActivityLanguagesAndSleepingAreas_AreAlwaysSet()
+    {
+        // Infosys set both from what was sent, also when nothing was
+        var (_, participant) = Apply(Valid());
+
+        Assert.Empty(participant.ActivityLanguages);
+        Assert.Empty(participant.SleepingAreas);
+    }
+
+    // --- Wear ---
+
+    private static JsonObject WearOrder(JsonNode wearId, JsonNode amount, JsonNode? attributes = null)
+    {
+        var order = new JsonObject { ["wear_id"] = wearId, ["amount"] = amount };
+        if (attributes != null)
+            order["attributes"] = attributes;
+        return order;
+    }
+
+    private static JsonObject Wear(string category, params JsonNode[] orders) =>
+        Valid("wear", new JsonObject { ["wear_orders"] = new JsonArray(orders) }, category);
+
+    [Fact]
+    public void AWearOrder_CostsThePriceForTheCategory_TimesTheAmount()
+    {
+        var (outcome, _) = Apply(Wear("Deltager", WearOrder(1, 2, new JsonObject { ["size"] = 201 })));
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.True(outcome.Plan.ReplacesWearOrders);
+        var order = Assert.Single(outcome.Plan.WearOrders);
+        Assert.Equal((11, 2), (order.WearPriceId, order.Amount));
+        Assert.Equal([201], order.AttributeIds);
+        AssertJson(
+            """
+            [{"special_module":"wear","key":"wear_orders","value":{"wear_id":1,"amount":2,"attributes":{"size":201}},
+              "wear_id":1,"price":300,"amount":2,"attributes":{"size":201},"single_price":150},
+             {"key":"sub_total","value":300}]
+            """,
+            outcome.Categories["wear"]
+        );
+    }
+
+    [Fact]
+    public void TheAttributes_MayBeAList_AndTheAmountAText()
+    {
+        var (outcome, _) = Apply(Wear("Deltager", WearOrder(1, "1", new JsonArray(202))));
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal([202], outcome.Plan.WearOrders.Single().AttributeIds);
+    }
+
+    [Theory]
+    [InlineData("Juniordeltager", 3, 31, 80)]
+    [InlineData("Arrangør", 1, 12, 0)]
+    public void Wear_CostsTheCategorysPrice_ElseTheParticipantsPrice(
+        string category,
+        int wearId,
+        int priceId,
+        int price
+    )
+    {
+        // B16 (agreed 2026-12-06): Infosys's charged price
+        var attributes = wearId == 1 ? new JsonArray(201) : null;
+
+        var (outcome, _) = Apply(Wear(category, WearOrder(wearId, 1, attributes)));
+
+        Assert.Empty(ErrorTypes(outcome, "wear"));
+        Assert.Equal(priceId, outcome.Plan.WearOrders.Single().WearPriceId);
+        Assert.Equal(price, outcome.Total);
+    }
+
+    [Fact]
+    public void WearWithoutAPriceForTheCategoryOrParticipants_IsAnError()
+    {
+        var (outcome, _) = Apply(Wear("Deltager", WearOrder(2, 1)));
+
+        AssertJson(
+            """[{"type":"no_wear_price","module":"wear","info":"wear_order","user_category_id":1,"wear_id":2}]""",
+            outcome.Errors["wear"]
+        );
+    }
+
+    [Theory]
+    [InlineData("Deltager", 1, 11, 10)]
+    [InlineData("Deltager", 1, 0, 10)]
+    [InlineData("Arrangør", 2, 3, 2)]
+    public void TheAmount_IsFrom1ToTheWearsMaximum(string category, int wearId, int amount, int max)
+    {
+        // Infosys: max_order, or 10 when it is 0
+        var (outcome, _) = Apply(Wear(category, WearOrder(wearId, amount, wearId == 1 ? new JsonArray(201) : null)));
+
+        var error = Error(outcome, "wear", "wear_order_range");
+        Assert.Equal(max, (int)error["max_order"]!);
+        Assert.Empty(outcome.Plan.WearOrders);
+    }
+
+    public static TheoryData<int, string> WrongAttributes =>
+        new()
+        {
+            { 1, "{}" },
+            { 1, "[203]" },
+            { 1, "[201, 202]" },
+            { 1, "[999]" },
+            { 1, "\"S\"" },
+            { 3, "[201]" },
+        };
+
+    [Theory]
+    [MemberData(nameof(WrongAttributes))]
+    public void TheAttributes_MustBeOneChoiceOfAVariant(int wearId, string attributes)
+    {
+        // Checked since 2026-11-26; Infosys saved what it was sent
+        var (outcome, _) = Apply(Wear("Deltager", WearOrder(wearId, 1, JsonNode.Parse(attributes))));
+
+        Assert.Equal(["wear_order_fail"], ErrorTypes(outcome, "wear"));
+    }
+
+    [Fact]
+    public void EveryWrongWearOrder_IsReported()
+    {
+        // Infosys stopped at the first order out of range
+        var (outcome, _) = Apply(
+            Wear("Deltager", WearOrder(9, 1), WearOrder(1, 11, new JsonArray(201)), JsonValue.Create("x")!)
+        );
+
+        Assert.Equal(["no_wear", "wear_order_range", "no_wear"], ErrorTypes(outcome, "wear"));
+    }
+
+    [Fact]
+    public void Wear_NeedsTheCategory()
+    {
+        var signup = new JsonObject { ["wear"] = new JsonObject { ["wear_orders"] = new JsonArray(WearOrder(3, 1)) } };
+
+        var (outcome, _) = Apply(signup);
+
+        AssertJson("""[{"type":"no_user_category","info":"wear_orders"}]""", outcome.Errors["wear"]);
+    }
+
+    [Fact]
+    public void WearOrders_MustBeAList()
+    {
+        var (outcome, _) = Apply(Valid("wear", new JsonObject { ["wear_orders"] = "1" }));
+
+        AssertJson("""[{"type":"wrong_value","id":"wear_orders"}]""", outcome.Errors["wear"]);
+    }
+
+    // --- After all pages ---
+
+    [Fact]
+    public void AnOrganizer_MustPickAnOrganizerArea()
+    {
+        var signup = Valid("Arrangør");
+        signup["practical"]!.AsObject().Remove("work_area");
+
+        var (outcome, _) = Apply(signup);
+
+        AssertJson("""{"organizer":[{"type":"no_organizer_selection","id":"participant"}]}""", outcome.Errors);
+    }
+
+    [Theory]
+    [InlineData("1", true, 10)]
+    [InlineData("5", false, null)]
+    public void OnlyAuthorsAndDesigners_HaveAGame(string area, bool isAuthor, int? gameId)
+    {
+        var signup = Valid("Arrangør");
+        signup["practical"]!["work_area"] = area;
+        signup["practical"]!["game_id"] = "10";
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal(isAuthor, participant.IsAuthorOrDesigner);
+        Assert.Equal(gameId, participant.GameActivityId);
+    }
+
+    [Theory]
+    [InlineData("off")]
+    [InlineData(null)]
+    public void TheGdprConsent_MustBeGiven(string? value)
+    {
+        // B9: Infosys only checked that it was sent
+        var signup = Valid();
+        signup["practical"]!.AsObject().Remove("gdpr_accept");
+        if (value != null)
+            signup["practical"]!["gdpr_accept"] = value;
+
+        var (outcome, _) = Apply(signup);
+
+        AssertJson("""[{"type":"required","id":"gdpr_accept"}]""", outcome.Errors["practical"]);
+        Assert.False(outcome.Plan.GdprAccepted);
+    }
+
+    [Theory]
+    [InlineData(null, "required")]
+    [InlineData("none", "pronouns_fail")]
+    [InlineData("fsfs", "pronouns_fail")]
+    [InlineData("ask", null)]
+    [InlineData("fsfo", null)]
+    public void Pronouns_AreRequired(string? value, string? type)
+    {
+        // Agreed 2026-11-21: Infosys's "none" isn't a choice any more
+        var signup = Valid();
+        signup["practical"]!.AsObject().Remove("pronouns");
+        if (value != null)
+            signup["practical"]!["pronouns"] = value;
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.Equal(Types(type), ErrorTypes(outcome, "practical"));
+        if (type == null)
+            Assert.Equal(value, participant.Pronouns);
+    }
+
+    [Fact]
+    public void TheJuniorContact_IsCollected_AndTheNotesSet()
+    {
+        var signup = Valid(
+            "junior",
+            new JsonObject
+            {
+                ["junior:contact_name"] = "Kontakt Person",
+                ["junior:contact_number"] = "12345678",
+                ["junior:contact_mail"] = "kontakt@example.invalid",
+                ["junior:plus"] = "on",
+                ["note:junior_comment"] = "Glæder mig",
+            },
+            "Juniordeltager",
+            Seventeen
+        );
+        signup["extra"] = new JsonObject { ["note:comment"] = "Hej" };
+        signup["hero"] = new JsonObject { ["note:gds"] = "" };
+
+        var (outcome, participant) = Apply(signup);
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal(
+            "Navn: Kontakt Person\nTelefon: 12345678\nEmail: kontakt@example.invalid\n",
+            participant.JuniorContact
+        );
+        Assert.Equal("Glæder mig", participant.JuniorComment);
+        Assert.Equal("Hej", participant.CommentNote);
+        Assert.Equal("", participant.HeroForceNote);
+        // An empty note has no line
+        Assert.Null(outcome.Categories["hero"]);
+    }
+
+    [Fact]
+    public void TheTotal_AddsUpThePages()
+    {
+        var signup = Valid("entry", new JsonObject { ["entry:partout"] = "on" });
+        signup["food"] = new JsonObject { ["food:1"] = "101" };
+        signup["activity"] = new JsonObject { ["activity:1"] = "1" };
+
+        var (outcome, _) = Apply(signup);
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal(400 + 40 + 30, outcome.Total);
+        Assert.Equal(outcome.Total, outcome.Plan.OriginalPrice);
+        Assert.Equal(400, Number(Line(outcome, "entry", "sub_total")["value"]));
+    }
+
+    // --- PHP semantics ---
+
+    [Theory]
+    [InlineData("0", true)]
+    [InlineData("0.0", true)]
+    [InlineData(" 0", true)]
+    [InlineData("00", true)]
+    [InlineData("-0", true)]
+    [InlineData(".0", true)]
+    [InlineData("", false)]
+    [InlineData("1", false)]
+    [InlineData("a", false)]
+    [InlineData("0x0", false)]
+    public void IsLooseZero_IsPhp8sEqualsZero(string text, bool isZero)
+    {
+        Assert.Equal(isZero, IsLooseZero(text));
+    }
+
+    [Theory]
+    [InlineData("350", 350)]
+    [InlineData("100 kr.", 100)]
+    [InlineData("  42abc", 42)]
+    [InlineData("+7", 7)]
+    [InlineData("-5", -5)]
+    [InlineData("abc", 0)]
+    [InlineData("", 0)]
+    [InlineData("99999999999", int.MaxValue)]
+    public void PhpIntval_ReadsTheWholeNumberAtTheStart(string text, int number)
+    {
+        Assert.Equal(number, PhpIntval(text));
+    }
+
+    [Fact]
+    public void TextOf_IsAStringOrANumbersText()
+    {
+        Assert.Equal("on", TextOf(JsonValue.Create("on")));
+        Assert.Equal("12", TextOf(JsonValue.Create(12)));
+        Assert.Equal("1.5", TextOf(JsonNode.Parse("1.5")));
+        Assert.Null(TextOf(JsonValue.Create(true)));
+        Assert.Null(TextOf(new JsonObject()));
+        Assert.Null(TextOf(null));
+    }
+}

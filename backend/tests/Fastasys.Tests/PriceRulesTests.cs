@@ -185,6 +185,30 @@ public class PriceRulesTests
     }
 
     [Fact]
+    public void FoodPrices_GiveEachOrderItsPrice_InTheOrderGiven_WithTheFreeMealsByDate()
+    {
+        // The signup's breakdown shows a price per order. The free meals go by date as in Food, whatever order the
+        // orders come in (Infosys's applySignup gave them to the meals in the order they were sent; fixed as B3).
+        var orders = new[] { Breakfast(2, price: 42m), Dinner(0), Breakfast(0), Breakfast(1, quantity: 2) };
+
+        var (prices, breakfastsLeft, dinnersLeft) = FoodPrices(orders, financialSupport: true);
+
+        Assert.Equal([42m, 0m, 0m, 40m], prices);
+        Assert.Equal(0, breakfastsLeft);
+        Assert.Equal(1, dinnersLeft);
+        Assert.Equal(Food(orders, financialSupport: true), prices.Sum());
+    }
+
+    [Fact]
+    public void FoodPrices_WithoutFinancialSupport_LeaveNoFreeMeals()
+    {
+        var (prices, breakfastsLeft, dinnersLeft) = FoodPrices([Breakfast(0), Dinner(0, price: 0m)], false);
+
+        Assert.Equal([40m, 0m], prices);
+        Assert.Equal((0, 0), (breakfastsLeft, dinnersLeft));
+    }
+
+    [Fact]
     public void Wear_MultipliesEachPriceByItsAmount()
     {
         Assert.Equal(2 * 100 + 250, Wear([new WearOrder(100, 2), new WearOrder(250, 1)]));

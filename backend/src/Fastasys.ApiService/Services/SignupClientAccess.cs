@@ -41,20 +41,11 @@ public static class SignupClientAccess
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(SignupClientOptions.ReadRateLimit, context =>
-            {
-                var limit = context
-                    .RequestServices.GetRequiredService<IOptions<SignupClientOptions>>()
-                    .Value.ReadRequestsPerMinute;
-                return RateLimitPartition.GetFixedWindowLimiter(
-                    PartitionKey(context),
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = limit,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueLimit = 0,
-                    }
-                );
-            });
+                PerMinute(context, signup => signup.ReadRequestsPerMinute)
+            );
+            options.AddPolicy(SignupClientOptions.SubmitRateLimit, context =>
+                PerMinute(context, signup => signup.SubmitRequestsPerMinute)
+            );
         });
 
         services
@@ -81,4 +72,17 @@ public static class SignupClientAccess
     // The request limit is per IP address
     public static string PartitionKey(HttpContext context) =>
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    // A fixed window of one minute per IP address, with the limit read from the configuration per request. Each policy
+    // counts on its own.
+    private static RateLimitPartition<string> PerMinute(HttpContext context, Func<SignupClientOptions, int> limitOf)
+    {
+        var limit = limitOf(context.RequestServices.GetRequiredService<IOptions<SignupClientOptions>>().Value);
+        return RateLimitPartition.GetFixedWindowLimiter(PartitionKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+        });
+    }
 }

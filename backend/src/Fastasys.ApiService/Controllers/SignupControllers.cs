@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
@@ -11,7 +13,22 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Controllers;
 
-public record SignupSubmissionDto(string Email, string FormDataJson);
+// api/signup/submit's request (Infosys: the form fields signup[page][key] and lang). Signup: {page: {key: value}},
+// the values as the browser would send them (texts; wear_orders a list). Language: "da" or "en".
+public record SignupSubmitRequestDto
+{
+    [JsonPropertyName("signup")]
+    public JsonObject? Signup { get; init; }
+
+    [JsonPropertyName("lang")]
+    public string? Language { get; init; }
+}
+
+// Infosys's result: the errors and the breakdown lines per page ({page: [...]}), the total and what is paid already
+public record SignupSubmitResultDto(JsonObject Errors, JsonObject Categories, decimal Total, int Paid);
+
+// Token: what the signup is confirmed with (Infosys: hash); only when the signup has no errors
+public record SignupSubmitResponseDto(SignupSubmitResultDto Result, string? Token);
 
 // A page in the signup's page list (Infosys api/signup/pagelist gave {name: {slug, order}})
 public record SignupPageListItemDto(string Key, SignupTexts? Slug, int Order);
@@ -82,16 +99,20 @@ public record SignupWearImageDto(int Id, bool IsForAll, IReadOnlyList<int> Attri
 
 /// <summary>
 /// The public signup (Infosys SignupApiController, api/signup/*): the form's pages and settings and what can be chosen
-/// in it. Anyone may read them, also while the signup is closed, so the client can say so. The client's origins are
-/// allowed by CORS (SignupClientOptions), and every IP address has a request limit.
+/// in it, and submitting a signup. Anyone may read them, also while the signup is closed, so the client can say so. The
+/// client's origins are allowed by CORS (SignupClientOptions), and every IP address has a request limit.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
 [AllowAnonymous]
 [EnableCors(SignupClientOptions.CorsPolicy)]
 [EnableRateLimiting(SignupClientOptions.ReadRateLimit)]
-public class SignupController(InfosysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock)
-    : ControllerBase
+public class SignupController(
+    InfosysDbContext db,
+    IOptions<ConventionOptions> convention,
+    TimeProvider clock,
+    ILogger<SignupController> logger
+) : ControllerBase
 {
     // Infosys api/signup/pagelist: the pages by their order
     [HttpGet("pages")]
@@ -304,32 +325,85 @@ public class SignupController(InfosysDbContext db, IOptions<ConventionOptions> c
         return image == null ? NotFound(new { message = "Wear image not found" }) : File(image.Data, image.ContentType);
     }
 
-    // The scaffold's GET pages (the old signup_pages table) was removed with that table on 2026-12-05. Submit is
-    // rebuilt with the signup engine (step 9b).
+    /// <summary>
+    /// Infosys api/signup/submit: a dry run of the signup for a new participant. It returns the errors and the price
+    /// breakdown; without errors the signup is stored and its token returned, to confirm it with (step 9d). Infosys
+    /// wrote every submit to a file, also one with errors; only a signup without errors is stored here, with a random
+    /// token. While the signup is closed, nobody can submit (agreed 2026-12-06). Editing an existing participant's
+    /// signup comes with the password (step 9d).
+    /// </summary>
     [HttpPost("submit")]
-    public async Task<IActionResult> Submit([FromBody] SignupSubmissionDto dto)
+    [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
+    [RequestSizeLimit(SubmitSizeLimit)]
+    public async Task<ActionResult<SignupSubmitResponseDto>> Submit(
+        SignupSubmitRequestDto request,
+        CancellationToken ct
+    )
     {
+        if (request.Signup == null || request.Language is not ("da" or "en"))
+        {
+            return BadRequest(new { message = "A signup needs signup ({page: {key: value}}) and lang (da or en)" });
+        }
+
+        var status = await StatusAsync(ct);
+        if (!status.IsSignupOpen)
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new SignupSubmitResponseDto(
+                    new SignupSubmitResultDto(
+                        new JsonObject
+                        {
+                            ["confirm"] = new JsonArray { new JsonObject { ["type"] = "signup_closed" } },
+                        },
+                        [],
+                        0,
+                        0
+                    ),
+                    null
+                )
+            );
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var context = await SignupEngineLoader.LoadAsync(
+            db,
+            convention.Value,
+            status,
+            request.Language,
+            participantId: null,
+            now,
+            ct
+        );
+        var participant = new Participant();
+        var outcome = SignupEngine.Apply(request.Signup, context, participant);
+        var result = new SignupSubmitResultDto(
+            outcome.Errors,
+            outcome.Categories,
+            outcome.Total,
+            participant.AmountPaid
+        );
+        if (outcome.HasErrors)
+        {
+            return BadRequest(new SignupSubmitResponseDto(result, null));
+        }
+
         var submission = new SignupSubmission
         {
-            Email = dto.Email,
-            FormDataJson = dto.FormDataJson,
-            SubmittedAt = DateTime.UtcNow,
-            IsConfirmed = false,
-            ConfirmationToken = Guid.NewGuid().ToString("N"),
+            Token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SignupSubmission.TokenLength / 2)),
+            Data = request.Signup.ToJsonString(SignupFormJson.Storage),
+            Language = request.Language,
+            CreatedAt = now,
         };
-
         db.SignupSubmissions.Add(submission);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Signup submission {SubmissionId} stored", submission.Id);
 
-        return Ok(
-            new
-            {
-                submissionId = submission.Id,
-                token = submission.ConfirmationToken,
-                message = "Signup submitted successfully. Confirmation pending.",
-            }
-        );
+        return Ok(new SignupSubmitResponseDto(result, submission.Token));
     }
+
+    // A signup is a few kilobytes; the form's longest texts are notes
+    public const int SubmitSizeLimit = 256 * 1024;
 
     public static SignupWearDto ToWearDto(WearType type) =>
         new(

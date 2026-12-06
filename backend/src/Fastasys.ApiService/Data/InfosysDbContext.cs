@@ -220,6 +220,17 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             type.Property(t => t.IsOfferedInSignup).HasDefaultValue(true).HasSentinel(true);
         });
 
+        // The token is what the client confirms with, so it must be unique. A participant's submissions go with the
+        // participant when it is deleted: they hold the same personal data.
+        modelBuilder.Entity<SignupSubmission>(submission =>
+        {
+            submission.HasIndex(s => s.Token).IsUnique();
+            submission.HasOne(s => s.Participant)
+                .WithMany()
+                .HasForeignKey(s => s.ParticipantId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         // Infosys deltagere_indgang has the primary key (deltager_id, indgang_id) and foreign keys without ON DELETE
         // CASCADE. Deleting a participant removes their tickets (Infosys's code does that); a ticket type that
         // participants have can't be deleted.
