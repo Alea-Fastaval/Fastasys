@@ -47,6 +47,9 @@ builder.Services.Configure<ConventionOptions>(builder.Configuration.GetSection(C
 // The clock, so tests can set the time (used by the signup's opening)
 builder.Services.AddSingleton(TimeProvider.System);
 
+// The public signup client: CORS, request limits and the client's address behind the proxy
+builder.Services.AddSignupClientAccess(builder.Configuration);
+
 // Register custom services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<KarmaService>();
@@ -182,7 +185,12 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 // Configure HTTP pipeline
+// The client's address from the proxy first, so the request limits use it
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
+
+app.UseCors();
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

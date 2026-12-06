@@ -3,7 +3,9 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -104,11 +106,13 @@ public class SignupSettingsController(
 }
 
 /// <summary>
-/// The signup's state for the public signup, so anyone may read it.
+/// The signup's state for the public signup, so anyone may read it, with the signup client's CORS and request limit.
 /// </summary>
 [ApiController]
 [Route("api/signup/status")]
 [AllowAnonymous]
+[EnableCors(SignupClientOptions.CorsPolicy)]
+[EnableRateLimiting(SignupClientOptions.ReadRateLimit)]
 public class SignupStatusController(InfosysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock)
     : ControllerBase
 {

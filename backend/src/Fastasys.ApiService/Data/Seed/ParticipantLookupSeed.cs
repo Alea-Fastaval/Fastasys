@@ -10,7 +10,7 @@ public static class ParticipantLookupSeed
     [
         new() { Id = ParticipantCategory.ParticipantId, Name = "Deltager" },
         new() { Id = ParticipantCategory.OrganizerId, Name = "Arrangør", IsOrganizer = true },
-        new() { Id = 3, Name = "Junior" },
+        new() { Id = ParticipantCategory.JuniorId, Name = "Junior" },
         new() { Id = 4, Name = "Forældre" },
         new() { Id = 5, Name = "Freeloader" },
     ];
