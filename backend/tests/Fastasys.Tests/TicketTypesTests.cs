@@ -172,7 +172,23 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
 
         var type = Value(await Types(db).Get(5));
 
-        Assert.Equal(new TicketTypeDto(5, "Ottofest", 75, new DateOnly(2027, 3, 24), TicketKind.Other, false, 1), type);
+        Assert.Equal(
+            new TicketTypeDto(
+                5,
+                "Ottofest",
+                75,
+                new DateOnly(2027, 3, 24),
+                TicketKind.Other,
+                false,
+                TicketAgeGroup.All,
+                false,
+                false,
+                false,
+                true,
+                1
+            ),
+            type
+        );
         Assert.IsType<NotFoundObjectResult>((await Types(db).Get(6)).Result);
     }
 
@@ -221,6 +237,11 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             { ValidCreate() with { Day = new DateOnly(2027, 3, 30) }, true },
             { ValidCreate() with { Kind = null }, false },
             { ValidCreate() with { Kind = (TicketKind)99 }, false },
+            // The signup's kinds and age groups (agreed 2026-12-06)
+            { ValidCreate() with { Kind = TicketKind.BankFee }, true },
+            { ValidCreate() with { AgeGroup = TicketAgeGroup.Child }, true },
+            { ValidCreate() with { AgeGroup = null }, true },
+            { ValidCreate() with { AgeGroup = (TicketAgeGroup)99 }, false },
         };
 
     [Theory]
@@ -342,7 +363,20 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
 
         var updated = Value(await Types(db).Update(1, update with { Price = 80 }));
         Assert.Equal(
-            new TicketTypeDto(1, "Dagsbillet", 80, new DateOnly(2027, 3, 26), TicketKind.Entrance, false, 0),
+            new TicketTypeDto(
+                1,
+                "Dagsbillet",
+                80,
+                new DateOnly(2027, 3, 26),
+                TicketKind.Entrance,
+                false,
+                TicketAgeGroup.All,
+                false,
+                false,
+                false,
+                true,
+                0
+            ),
             updated
         );
         Assert.IsType<NotFoundObjectResult>((await Types(db).Update(2, update with { Price = 80 })).Result);
@@ -369,6 +403,135 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             (await Types(db).Update(1, update with { Day = new DateOnly(2027, 3, 30) })).Result
         );
         Assert.Equal(new DateOnly(2027, 2, 3), (await db.TicketTypes.SingleAsync(Ct)).Day);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdate_StoreTheSignupFields()
+    {
+        // The fields that replace Infosys's words in the name for the signup (agreed 2026-12-06): "Indgang - Partout -
+        // Arrangør - Alea" for a young organizer who is an Alea member, not offered in the signup
+        using var db = CreateDbContext();
+        var dto = ValidCreate() with
+        {
+            AgeGroup = TicketAgeGroup.Young,
+            IsForAleaMembers = true,
+            IsForOrganizers = true,
+            IsOfferedInSignup = false,
+        };
+
+        var created = Assert.IsType<TicketTypeDto>(
+            Assert.IsType<CreatedAtActionResult>((await Types(db).Create(dto)).Result).Value
+        );
+        db.ChangeTracker.Clear();
+
+        var stored = await db.TicketTypes.SingleAsync(Ct);
+        Assert.Equal(TicketAgeGroup.Young, stored.AgeGroup);
+        Assert.True(stored.IsForAleaMembers);
+        Assert.True(stored.IsForOrganizers);
+        Assert.False(stored.IsFastaFamily);
+        Assert.False(stored.IsOfferedInSignup);
+        Assert.Equal(
+            (TicketAgeGroup.Young, true, true, false),
+            (created.AgeGroup, created.IsForAleaMembers, created.IsForOrganizers, created.IsOfferedInSignup)
+        );
+
+        var update = new UpdateTicketTypeDto
+        {
+            Name = "Overnatning - FastaFamily",
+            Price = 250,
+            Kind = TicketKind.Sleeping,
+            IsAllConvention = true,
+            AgeGroup = TicketAgeGroup.Child,
+            IsFastaFamily = true,
+        };
+        var updated = Value(await Types(db).Update(stored.Id, update));
+
+        Assert.Equal(TicketAgeGroup.Child, updated.AgeGroup);
+        Assert.False(updated.IsForAleaMembers);
+        Assert.False(updated.IsForOrganizers);
+        Assert.True(updated.IsFastaFamily);
+        Assert.True(updated.IsOfferedInSignup);
+    }
+
+    public static TheoryData<TicketKind, bool, bool> KindsAndTheirSignupFields =>
+        new()
+        {
+            // kind, keeps the age group and the Alea/organizer ticks, keeps FastaFamily
+            { TicketKind.Entrance, true, false },
+            { TicketKind.Sleeping, true, true },
+            { TicketKind.AleaMembership, false, false },
+            { TicketKind.Other, false, false },
+            { TicketKind.Junior, false, false },
+            { TicketKind.JuniorReserve, false, false },
+            { TicketKind.Parent, false, false },
+            { TicketKind.Mattress, false, false },
+            { TicketKind.TicketFee, false, false },
+            { TicketKind.Bus, false, false },
+            { TicketKind.Party, false, false },
+            { TicketKind.RichUncle, false, false },
+            { TicketKind.SecretUncle, false, false },
+            { TicketKind.BankFee, false, false },
+        };
+
+    [Theory]
+    [MemberData(nameof(KindsAndTheirSignupFields))]
+    public void Apply_KeepsTheSignupFieldsOnlyForTheKindsThatUseThem(
+        TicketKind kind,
+        bool keepsAudience,
+        bool keepsFastaFamily
+    )
+    {
+        // The form hides the fields for the other kinds, so a type changed to another kind keeps no hidden ticks
+        var type = new TicketType();
+        var dto = ValidCreate() with
+        {
+            Kind = kind,
+            AgeGroup = TicketAgeGroup.Adult,
+            IsForAleaMembers = true,
+            IsForOrganizers = true,
+            IsFastaFamily = true,
+            IsOfferedInSignup = false,
+        };
+
+        TicketTypesController.Apply(type, dto, new DateOnly(2027, 3, 24));
+
+        Assert.Equal(keepsAudience ? TicketAgeGroup.Adult : TicketAgeGroup.All, type.AgeGroup);
+        Assert.Equal(keepsAudience, type.IsForAleaMembers);
+        Assert.Equal(keepsAudience, type.IsForOrganizers);
+        Assert.Equal(keepsFastaFamily, type.IsFastaFamily);
+        // Every kind can be left out of the signup
+        Assert.False(type.IsOfferedInSignup);
+        Assert.Equal(keepsAudience, TicketKinds.HasAudience(kind));
+    }
+
+    [Fact]
+    public void TheSignupFieldsDefaultToEveryoneAndOffered()
+    {
+        // An existing client or a request without the fields: for everyone, offered in the signup
+        var dto = System.Text.Json.JsonSerializer.Deserialize<CreateTicketTypeDto>(
+            """{"name":"Indgang - Partout","price":300,"kind":"Entrance","isAllConvention":true}""",
+            System.Text.Json.JsonSerializerOptions.Web
+        )!;
+        var type = new TicketType();
+
+        TicketTypesController.Apply(type, dto, new DateOnly(2027, 3, 24));
+
+        Assert.Equal(TicketAgeGroup.All, type.AgeGroup);
+        Assert.False(type.IsForAleaMembers || type.IsForOrganizers || type.IsFastaFamily);
+        Assert.True(type.IsOfferedInSignup);
+        Assert.True(new TicketType().IsOfferedInSignup);
+    }
+
+    [Fact]
+    public void TheModelSendsAnUntickedOfferedInSignup()
+    {
+        // The column defaults to true for the existing rows. With false as EF's sentinel, EF would leave an unticked
+        // "Kan vælges i tilmeldingen" out of the insert and PostgreSQL would store true.
+        using var db = CreateDbContext();
+        var property = db.Model.FindEntityType(typeof(TicketType))!.FindProperty(nameof(TicketType.IsOfferedInSignup))!;
+
+        Assert.Equal(true, property.GetDefaultValue());
+        Assert.Equal(true, property.Sentinel);
     }
 
     [Fact]

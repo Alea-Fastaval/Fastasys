@@ -7,7 +7,9 @@ import { NzSelectModule } from 'ng-zorro-antd/select';
 import {
   CreateTicketTypeDto,
   SignupStatus,
+  TICKET_AGE_GROUPS,
   TICKET_KINDS,
+  TicketAgeGroup,
   TicketKind,
   TicketType,
   TicketTypeFieldsDto,
@@ -17,7 +19,7 @@ import { Button, Card, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { TicketFlashService } from '../ticket-flash.service';
-import { dayWithDate, hasOwnDay, ticketDayOptions, translatedLongDay } from '../ticket-texts';
+import { dayWithDate, hasAudience, hasOwnDay, ticketDayOptions, translatedLongDay } from '../ticket-texts';
 
 // indgang.type is varchar(64)
 export const MAX_TICKET_NAME_LENGTH = 64;
@@ -29,11 +31,27 @@ export interface TicketTypeForm {
   day: string;
   kind: TicketKind | null;
   isAllConvention: boolean;
+  ageGroup: TicketAgeGroup;
+  isForAleaMembers: boolean;
+  isForOrganizers: boolean;
+  isFastaFamily: boolean;
+  isOfferedInSignup: boolean;
 }
 
-// Infosys's create form starts empty
+// Infosys's create form starts empty. A new type is for everyone and offered in the signup.
 export function newTicketTypeForm(): TicketTypeForm {
-  return { name: '', price: null, day: '', kind: null, isAllConvention: false };
+  return {
+    name: '',
+    price: null,
+    day: '',
+    kind: null,
+    isAllConvention: false,
+    ageGroup: 'All',
+    isForAleaMembers: false,
+    isForOrganizers: false,
+    isFastaFamily: false,
+    isOfferedInSignup: true,
+  };
 }
 
 export function toForm(type: TicketType): TicketTypeForm {
@@ -43,18 +61,29 @@ export function toForm(type: TicketType): TicketTypeForm {
     day: type.day,
     kind: type.kind,
     isAllConvention: type.isAllConvention,
+    ageGroup: type.ageGroup,
+    isForAleaMembers: type.isForAleaMembers,
+    isForOrganizers: type.isForOrganizers,
+    isFastaFamily: type.isFastaFamily,
+    isOfferedInSignup: type.isOfferedInSignup,
   };
 }
 
 // A type without a day of its own (partout, or an Alea membership) sends no day: the API gives it the convention's
-// first day (agreed 2026-11-25)
+// first day (agreed 2026-11-25). The fields the kind hides are sent as their defaults, like the API stores them.
 export function toDto(form: TicketTypeForm): TicketTypeFieldsDto {
+  const audience = hasAudience(form.kind);
   return {
     name: form.name,
     price: form.price,
     day: !hasOwnDay(form) || form.day === '' ? null : form.day,
     kind: form.kind,
     isAllConvention: form.isAllConvention,
+    ageGroup: audience ? form.ageGroup : 'All',
+    isForAleaMembers: audience && form.isForAleaMembers,
+    isForOrganizers: audience && form.isForOrganizers,
+    isFastaFamily: form.kind === 'Sleeping' && form.isFastaFamily,
+    isOfferedInSignup: form.isOfferedInSignup,
   };
 }
 
@@ -92,6 +121,7 @@ export class TicketTypeFormComponent implements OnInit {
   private readonly flash = inject(TicketFlashService);
 
   public readonly kinds = TICKET_KINDS;
+  public readonly ageGroups = TICKET_AGE_GROUPS;
   public readonly maxNameLength = MAX_TICKET_NAME_LENGTH;
   public readonly typeId = signal<number | null>(null);
   public readonly form = signal<TicketTypeForm | null>(null);
@@ -144,6 +174,11 @@ export class TicketTypeFormComponent implements OnInit {
   // "Dag" is shown for a type with a day of its own
   public hasOwnDay(form: TicketTypeForm): boolean {
     return hasOwnDay(form);
+  }
+
+  // "Aldersgruppe", "Til Alea-medlemmer" and "Til arrangører" are shown for entrance and sleep tickets
+  public hasAudience(form: TicketTypeForm): boolean {
+    return hasAudience(form.kind);
   }
 
   public canSubmit(form: TicketTypeForm): boolean {

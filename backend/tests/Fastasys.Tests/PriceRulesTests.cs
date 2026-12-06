@@ -52,6 +52,45 @@ public class PriceRulesTests
         Assert.Equal(Tickets.Sum(t => t.Price), Entry(Tickets) + Alea(Tickets) + Other(Tickets));
     }
 
+    // The signup's kinds (agreed 2026-12-06) on the line their Infosys names put them: "Indgang - Junior", "Indgang -
+    // Junior Reserve" and "Indgang - Forælder" contain "Indgang", so calcEntranceTickets counted them; the mattress,
+    // the fees, the bus, the party and the uncles were calcOtherStuff
+    public static TheoryData<TicketKind, bool> SignupKinds =>
+        new()
+        {
+            { TicketKind.Junior, true },
+            { TicketKind.JuniorReserve, true },
+            { TicketKind.Parent, true },
+            { TicketKind.Mattress, false },
+            { TicketKind.TicketFee, false },
+            { TicketKind.Bus, false },
+            { TicketKind.Party, false },
+            { TicketKind.RichUncle, false },
+            { TicketKind.SecretUncle, false },
+            { TicketKind.BankFee, false },
+        };
+
+    [Theory]
+    [MemberData(nameof(SignupKinds))]
+    public void TheSignupKinds_AreEntranceOrOther(TicketKind kind, bool isEntrance)
+    {
+        TicketRow[] tickets = [new(kind, 100)];
+
+        Assert.Equal(isEntrance ? 100 : 0, Entry(tickets));
+        Assert.Equal(0, Alea(tickets));
+        Assert.Equal(isEntrance ? 0 : 100, Other(tickets));
+        Assert.Equal(isEntrance, TicketKinds.IsEntrance(kind));
+    }
+
+    [Fact]
+    public void EveryKind_IsCountedOnExactlyOneLine()
+    {
+        // A kind added later must not fall between the lines
+        TicketRow[] tickets = [.. Enum.GetValues<TicketKind>().Select(kind => new TicketRow(kind, 10))];
+
+        Assert.Equal(tickets.Sum(t => t.Price), Entry(tickets) + Alea(tickets) + Other(tickets));
+    }
+
     [Fact]
     public void Food_AddsThePriceOfEveryPortion()
     {

@@ -15,6 +15,11 @@ const type = (overrides: Partial<TicketType>): TicketType => ({
   day: '2027-03-24',
   kind: 'Entrance',
   isAllConvention: true,
+  ageGroup: 'All',
+  isForAleaMembers: false,
+  isForOrganizers: false,
+  isFastaFamily: false,
+  isOfferedInSignup: true,
   soldCount: 0,
   ...overrides,
 });

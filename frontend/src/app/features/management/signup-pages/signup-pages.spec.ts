@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JsonObject, SignupFormPage, SignupFormPageSummary, UpdateSignupFormPage } from '@shared/types';
 import { SignupPagesComponent } from './signup-pages';
 
@@ -41,11 +41,11 @@ const practical = (revision = 3): SignupFormPage => ({ key: 'practical', revisio
 describe('SignupPagesComponent', () => {
   let http: HttpTestingController;
   let params: BehaviorSubject<ParamMap>;
-  let scrollIntoView: ReturnType<typeof vi.fn>;
+  let scrollIntoView: Mock<(arg?: boolean | ScrollIntoViewOptions) => void>;
 
   beforeEach(async () => {
     // jsdom has no scrolling
-    scrollIntoView = vi.fn();
+    scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
     Element.prototype.scrollIntoView = scrollIntoView;
     params = new BehaviorSubject(convertToParamMap({ key: 'practical' }));
     await TestBed.configureTestingModule({

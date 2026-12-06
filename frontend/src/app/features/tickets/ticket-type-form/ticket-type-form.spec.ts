@@ -22,6 +22,11 @@ const existing: TicketType = {
   day: '2027-03-24',
   kind: 'Sleeping',
   isAllConvention: false,
+  ageGroup: 'All',
+  isForAleaMembers: false,
+  isForOrganizers: false,
+  isFastaFamily: false,
+  isOfferedInSignup: true,
   soldCount: 3,
 };
 
@@ -58,7 +63,60 @@ describe('canSubmitTicketType (the rules the API checks)', () => {
       day: '2027-03-25',
       kind: 'Entrance',
       isAllConvention: false,
+      ageGroup: 'All',
+      isForAleaMembers: false,
+      isForOrganizers: false,
+      isFastaFamily: false,
+      isOfferedInSignup: true,
     });
+  });
+});
+
+describe('the signup fields (2026-12-06)', () => {
+  const ticked = {
+    ...complete,
+    ageGroup: 'Young' as const,
+    isForAleaMembers: true,
+    isForOrganizers: true,
+    isFastaFamily: true,
+    isOfferedInSignup: false,
+  };
+
+  it('starts a new type for everyone and offered in the signup', () => {
+    expect(newTicketTypeForm()).toMatchObject({
+      ageGroup: 'All',
+      isForAleaMembers: false,
+      isForOrganizers: false,
+      isFastaFamily: false,
+      isOfferedInSignup: true,
+    });
+  });
+
+  it('sends the age group and the Alea and organizer ticks for an entrance, without FastaFamily', () => {
+    expect(toDto(ticked)).toMatchObject({
+      ageGroup: 'Young',
+      isForAleaMembers: true,
+      isForOrganizers: true,
+      isFastaFamily: false,
+      isOfferedInSignup: false,
+    });
+  });
+
+  it('sends FastaFamily for a sleep ticket', () => {
+    expect(toDto({ ...ticked, kind: 'Sleeping' })).toMatchObject({ ageGroup: 'Young', isFastaFamily: true });
+  });
+
+  it('sends the defaults for the fields other kinds hide, like the API stores them', () => {
+    for (const kind of ['AleaMembership', 'Other', 'Junior', 'Bus', 'BankFee'] as const) {
+      expect(toDto({ ...ticked, kind })).toMatchObject({
+        ageGroup: 'All',
+        isForAleaMembers: false,
+        isForOrganizers: false,
+        isFastaFamily: false,
+        // Every kind can be left out of the signup
+        isOfferedInSignup: false,
+      });
+    }
   });
 });
 
@@ -133,6 +191,53 @@ describe('TicketTypeFormComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('nz-select[name="day"]')).toBeNull();
     expect(canSubmitTicketType({ ...complete, kind: 'AleaMembership', day: '' })).toBe(true);
     expect(toDto({ ...complete, kind: 'AleaMembership' }).day).toBeNull();
+  });
+
+  it('shows the age group and the Alea and organizer ticks for entrance and sleep tickets, FastaFamily for sleep', async () => {
+    const { fixture, component } = await render(null);
+    const element = fixture.nativeElement as HTMLElement;
+    const shown = () => ({
+      ageGroup: element.querySelector('nz-select[name="ageGroup"]') !== null,
+      alea: element.querySelector('[name="isForAleaMembers"]') !== null,
+      organizers: element.querySelector('[name="isForOrganizers"]') !== null,
+      fastaFamily: element.querySelector('[name="isFastaFamily"]') !== null,
+      offered: element.querySelector('[name="isOfferedInSignup"]') !== null,
+    });
+
+    // No kind chosen yet
+    expect(shown()).toEqual({ ageGroup: false, alea: false, organizers: false, fastaFamily: false, offered: true });
+
+    component.form.set({ ...complete, kind: 'Entrance' });
+    fixture.detectChanges();
+    expect(shown()).toEqual({ ageGroup: true, alea: true, organizers: true, fastaFamily: false, offered: true });
+
+    component.form.set({ ...complete, kind: 'Sleeping' });
+    fixture.detectChanges();
+    expect(shown()).toEqual({ ageGroup: true, alea: true, organizers: true, fastaFamily: true, offered: true });
+
+    component.form.set({ ...complete, kind: 'BankFee' });
+    fixture.detectChanges();
+    expect(shown()).toEqual({ ageGroup: false, alea: false, organizers: false, fastaFamily: false, offered: true });
+  });
+
+  it('offers every kind and every age group', async () => {
+    const { component } = await render(null);
+
+    expect(component.kinds).toContain('JuniorReserve');
+    expect(component.kinds).toContain('BankFee');
+    expect(component.kinds.length).toBe(14);
+    expect(component.ageGroups).toEqual(['All', 'Child', 'Young', 'Adult']);
+  });
+
+  it('loads the signup fields of the type being edited', async () => {
+    const { component } = await render('4', fastaval2027, {
+      ...existing,
+      ageGroup: 'Child',
+      isFastaFamily: true,
+      isOfferedInSignup: false,
+    });
+
+    expect(component.form()).toMatchObject({ ageGroup: 'Child', isFastaFamily: true, isOfferedInSignup: false });
   });
 
   it('keeps the day of a type that is outside the convention choosable', async () => {

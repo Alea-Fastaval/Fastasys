@@ -211,7 +211,14 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             signup.Property(s => s.Role).HasConversion<string>();
         });
 
-        modelBuilder.Entity<TicketType>().Property(t => t.Kind).HasConversion<string>();
+        modelBuilder.Entity<TicketType>(type =>
+        {
+            type.Property(t => t.Kind).HasConversion<string>();
+            type.Property(t => t.AgeGroup).HasConversion<string>().HasDefaultValue(TicketAgeGroup.All);
+            // Existing types stay in the signup until someone unticks them. The sentinel makes EF send false: with the
+            // CLR default (false) as sentinel, EF would leave false out of the insert and the database would store true.
+            type.Property(t => t.IsOfferedInSignup).HasDefaultValue(true).HasSentinel(true);
+        });
 
         // Infosys deltagere_indgang has the primary key (deltager_id, indgang_id) and foreign keys without ON DELETE
         // CASCADE. Deleting a participant removes their tickets (Infosys's code does that); a ticket type that

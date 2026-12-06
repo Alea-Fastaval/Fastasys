@@ -960,7 +960,7 @@ public class ParticipantsController : ControllerBase
 
     public static TicketLine TicketLineOf(TicketKind kind) => kind switch
     {
-        TicketKind.Entrance => TicketLine.Entrance,
+        _ when TicketKinds.IsEntrance(kind) => TicketLine.Entrance,
         TicketKind.Sleeping => TicketLine.Sleeping,
         _ => TicketLine.Other,
     };

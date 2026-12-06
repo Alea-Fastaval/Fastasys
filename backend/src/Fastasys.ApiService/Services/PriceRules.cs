@@ -27,7 +27,7 @@ public static class PriceRules
     // calcEntry: the entrance tickets (calcEntranceTickets) plus the sleep tickets (calcSleepTickets).
     // Infosys counted a ticket type that was both twice; a Fastasys ticket type is one kind only.
     public static decimal Entry(IEnumerable<TicketRow> tickets) =>
-        tickets.Where(t => t.Kind is TicketKind.Entrance or TicketKind.Sleeping).Sum(t => (decimal)t.Price);
+        tickets.Where(t => TicketKinds.IsEntrance(t.Kind) || t.Kind == TicketKind.Sleeping).Sum(t => (decimal)t.Price);
 
     // calcAlea: the Alea membership tickets
     public static decimal Alea(IEnumerable<TicketRow> tickets) =>
@@ -35,7 +35,9 @@ public static class PriceRules
 
     // calcOtherStuff: the tickets that are neither entrance, sleep nor Alea membership (party, fees, "Rig onkel", ...)
     public static decimal Other(IEnumerable<TicketRow> tickets) =>
-        tickets.Where(t => t.Kind == TicketKind.Other).Sum(t => (decimal)t.Price);
+        tickets
+            .Where(t => !TicketKinds.IsEntrance(t.Kind) && t.Kind is not (TicketKind.Sleeping or TicketKind.AleaMembership))
+            .Sum(t => (decimal)t.Price);
 
     // calcFood: every portion costs its food type's price, in date order. A portion with a price of 0 or less is
     // skipped and uses no free meal. With Økonomisk støtte the first FreeBreakfasts breakfast portions and the first

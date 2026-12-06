@@ -18,11 +18,17 @@ public record TicketTypeDto(
     DateOnly Day,
     TicketKind Kind,
     bool IsAllConvention,
+    TicketAgeGroup AgeGroup,
+    bool IsForAleaMembers,
+    bool IsForOrganizers,
+    bool IsFastaFamily,
+    bool IsOfferedInSignup,
     int SoldCount
 );
 
 // The fields of the Infosys create/edit form (indgang/createentry, indgang/editentry): Type, Pris and Start ("Dag"
-// here), plus the fields that say what the type is (agreed 2026-11-24, replacing Infosys's words in the name)
+// here), plus the fields that say what the type is (agreed 2026-11-24 and 2026-12-06, replacing Infosys's words in the
+// name). Fields a kind doesn't use are stored as their defaults (see TicketTypesController.Apply).
 public abstract record TicketTypeFieldsDto
 {
     public string? Name { get; init; }
@@ -30,6 +36,15 @@ public abstract record TicketTypeFieldsDto
     public DateOnly? Day { get; init; }
     public TicketKind? Kind { get; init; }
     public bool IsAllConvention { get; init; }
+
+    // Not sent: All
+    public TicketAgeGroup? AgeGroup { get; init; }
+    public bool IsForAleaMembers { get; init; }
+    public bool IsForOrganizers { get; init; }
+    public bool IsFastaFamily { get; init; }
+
+    // Not sent: offered, like a new type in the form
+    public bool IsOfferedInSignup { get; init; } = true;
 }
 
 public record CreateTicketTypeDto : TicketTypeFieldsDto;
@@ -236,6 +251,9 @@ public class TicketTypesController(
         if (dto.Kind is not { } kind || !Enum.IsDefined(kind))
             return (false, "Unknown kind");
 
+        if (dto.AgeGroup is { } ageGroup && !Enum.IsDefined(ageGroup))
+            return (false, "Unknown age group");
+
         // Infosys turned an empty or unreadable start into 1 January 1970 (fixed 2026-11-24)
         var hasOwnDay = HasOwnDay(kind, dto.IsAllConvention);
         if (DayToStore(dto, convention, currentDay) is not { } day)
@@ -273,13 +291,24 @@ public class TicketTypesController(
             ? dto.Day
             : convention.Start ?? currentDay ?? dto.Day;
 
-    private static void Apply(TicketType type, TicketTypeFieldsDto dto, DateOnly day)
+    // Stores the fields. The age group and the Alea/organizer ticks are only kept for entrance and sleep tickets, and
+    // FastaFamily only for sleep tickets (the form hides them for other kinds), so a type changed to another kind
+    // doesn't keep ticks nobody can see.
+    public static void Apply(TicketType type, TicketTypeFieldsDto dto, DateOnly day)
     {
+        var kind = dto.Kind!.Value;
+        var hasAudience = TicketKinds.HasAudience(kind);
+
         type.Name = dto.Name!;
         type.Price = dto.Price!.Value;
         type.Day = day;
-        type.Kind = dto.Kind!.Value;
+        type.Kind = kind;
         type.IsAllConvention = dto.IsAllConvention;
+        type.AgeGroup = hasAudience ? dto.AgeGroup ?? TicketAgeGroup.All : TicketAgeGroup.All;
+        type.IsForAleaMembers = hasAudience && dto.IsForAleaMembers;
+        type.IsForOrganizers = hasAudience && dto.IsForOrganizers;
+        type.IsFastaFamily = kind == TicketKind.Sleeping && dto.IsFastaFamily;
+        type.IsOfferedInSignup = dto.IsOfferedInSignup;
     }
 
     // The tickets "Antal solgt" and the statistics count (Infosys EntranceModel::getNumbersSold,
@@ -295,7 +324,20 @@ public class TicketTypesController(
             .ToDictionaryAsync(g => g.TicketTypeId, g => g.Count);
 
     private static TicketTypeDto ToDto(TicketType t, IReadOnlyDictionary<int, int> soldCounts) =>
-        new(t.Id, t.Name, t.Price, t.Day, t.Kind, t.IsAllConvention, soldCounts.GetValueOrDefault(t.Id));
+        new(
+            t.Id,
+            t.Name,
+            t.Price,
+            t.Day,
+            t.Kind,
+            t.IsAllConvention,
+            t.AgeGroup,
+            t.IsForAleaMembers,
+            t.IsForOrganizers,
+            t.IsFastaFamily,
+            t.IsOfferedInSignup,
+            soldCounts.GetValueOrDefault(t.Id)
+        );
 
     private string? CurrentUserId() => User?.FindFirstValue(ClaimTypes.NameIdentifier);
 }

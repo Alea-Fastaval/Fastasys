@@ -3351,11 +3351,31 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AgeGroup")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("All");
+
                     b.Property<DateOnly>("Day")
                         .HasColumnType("date");
 
                     b.Property<bool>("IsAllConvention")
                         .HasColumnType("boolean");
+
+                    b.Property<bool>("IsFastaFamily")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsForAleaMembers")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsForOrganizers")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsOfferedInSignup")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<string>("Kind")
                         .IsRequired()

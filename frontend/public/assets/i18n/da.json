@@ -1156,13 +1156,34 @@
       "day": "Dag",
       "kind": "Art",
       "isAllConvention": "Hele Fastaval (partout)",
+      "ageGroup": "Aldersgruppe",
+      "isForAleaMembers": "Til Alea-medlemmer",
+      "isForOrganizers": "Til arrangører",
+      "isFastaFamily": "FastaFamily",
+      "isOfferedInSignup": "Kan vælges i tilmeldingen",
       "soldCount": "Antal solgt"
+    },
+    "ageGroups": {
+      "All": "Alle",
+      "Child": "Barn",
+      "Young": "Ung",
+      "Adult": "Voksen"
     },
     "kinds": {
       "Entrance": "Indgang",
       "Sleeping": "Overnatning",
       "AleaMembership": "Alea-medlemskab",
-      "Other": "Andet"
+      "Other": "Andet",
+      "Junior": "Indgang, junior",
+      "JuniorReserve": "Indgang, junior-reserve",
+      "Parent": "Indgang, forælder",
+      "Mattress": "Leje af madras",
+      "TicketFee": "Billetgebyr",
+      "Bus": "Fastavalbussen",
+      "Party": "Fest",
+      "RichUncle": "Rig onkel",
+      "SecretUncle": "Hemmelig onkel",
+      "BankFee": "Bankoverførselsgebyr"
     },
     "buttons": {
       "create": "Opret",

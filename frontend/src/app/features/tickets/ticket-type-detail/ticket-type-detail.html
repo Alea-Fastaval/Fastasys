@@ -47,6 +47,30 @@
         <dd class="day">{{ dayText(t.day) }}</dd>
       </div>
       }
+      <!-- Who the signup gives the type to, like in the form: only entrance and sleep tickets use it -->
+      @if (hasAudience(t)) {
+      <div>
+        <dt>{{ 'tickets.fields.ageGroup' | translate }}:</dt>
+        <dd class="age-group">{{ 'tickets.ageGroups.' + t.ageGroup | translate }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'tickets.fields.isForAleaMembers' | translate }}:</dt>
+        <dd class="alea">{{ (t.isForAleaMembers ? 'common.yes' : 'common.no') | translate }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'tickets.fields.isForOrganizers' | translate }}:</dt>
+        <dd class="organizers">{{ (t.isForOrganizers ? 'common.yes' : 'common.no') | translate }}</dd>
+      </div>
+      } @if (t.kind === 'Sleeping') {
+      <div>
+        <dt>{{ 'tickets.fields.isFastaFamily' | translate }}:</dt>
+        <dd class="fasta-family">{{ (t.isFastaFamily ? 'common.yes' : 'common.no') | translate }}</dd>
+      </div>
+      }
+      <div>
+        <dt>{{ 'tickets.fields.isOfferedInSignup' | translate }}:</dt>
+        <dd class="offered">{{ (t.isOfferedInSignup ? 'common.yes' : 'common.no') | translate }}</dd>
+      </div>
       <div>
         <dt>{{ 'tickets.fields.soldCount' | translate }}:</dt>
         <dd class="sold">{{ t.soldCount }}</dd>

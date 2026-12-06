@@ -1,7 +1,31 @@
 // What a ticket type (Infosys indgang) is. Infosys worked it out from words in the name; here it is a field
-// (agreed 2026-11-24). More kinds come with the features that need them.
-export const TICKET_KINDS = ['Entrance', 'Sleeping', 'AleaMembership', 'Other'] as const;
+// (agreed 2026-11-24). The signup's kinds came with the signup (agreed 2026-12-06): the junior, junior reserve and
+// parent entrances, and the extras it sells once each.
+export const TICKET_KINDS = [
+  'Entrance',
+  'Sleeping',
+  'AleaMembership',
+  'Other',
+  'Junior',
+  'JuniorReserve',
+  'Parent',
+  'Mattress',
+  'TicketFee',
+  'Bus',
+  'Party',
+  'RichUncle',
+  'SecretUncle',
+  'BankFee',
+] as const;
 export type TicketKind = (typeof TICKET_KINDS)[number];
+
+// The kinds Infosys counted as entrances ("Indgang" in the name): Indgang line, Indgang headings in the statistics
+export const ENTRANCE_KINDS: readonly TicketKind[] = ['Entrance', 'Junior', 'JuniorReserve', 'Parent'];
+
+// The age a type is for (Child below 15, Young below 21, else Adult, at the convention's start). The signup prefers a
+// type for the participant's own group over one for All.
+export const TICKET_AGE_GROUPS = ['All', 'Child', 'Young', 'Adult'] as const;
+export type TicketAgeGroup = (typeof TICKET_AGE_GROUPS)[number];
 
 // A ticket type with the number of participants who have it (Infosys "Antal solgt")
 export interface TicketType {
@@ -15,6 +39,14 @@ export interface TicketType {
   kind: TicketKind;
   // "Partout": for the whole convention, not only for day
   isAllConvention: boolean;
+  // Who the signup gives the type to. Only entrance and sleep tickets use the age group and the Alea/organizer ticks,
+  // and only sleep tickets FastaFamily; the API stores the defaults for the other kinds.
+  ageGroup: TicketAgeGroup;
+  isForAleaMembers: boolean;
+  isForOrganizers: boolean;
+  isFastaFamily: boolean;
+  // "Kan vælges i tilmeldingen"
+  isOfferedInSignup: boolean;
   soldCount: number;
 }
 
@@ -26,6 +58,11 @@ export interface TicketTypeFieldsDto {
   day: string | null;
   kind: TicketKind | null;
   isAllConvention: boolean;
+  ageGroup: TicketAgeGroup;
+  isForAleaMembers: boolean;
+  isForOrganizers: boolean;
+  isFastaFamily: boolean;
+  isOfferedInSignup: boolean;
 }
 
 export type CreateTicketTypeDto = TicketTypeFieldsDto;

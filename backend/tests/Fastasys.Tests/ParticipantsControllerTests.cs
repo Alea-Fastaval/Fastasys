@@ -1081,6 +1081,24 @@ public class ParticipantsControllerTests
             participant.Details!.Tickets);
     }
 
+    [Theory]
+    [InlineData(TicketKind.Junior, TicketLine.Entrance)]
+    [InlineData(TicketKind.JuniorReserve, TicketLine.Entrance)]
+    [InlineData(TicketKind.Parent, TicketLine.Entrance)]
+    [InlineData(TicketKind.Mattress, TicketLine.Other)]
+    [InlineData(TicketKind.TicketFee, TicketLine.Other)]
+    [InlineData(TicketKind.Bus, TicketLine.Other)]
+    [InlineData(TicketKind.Party, TicketLine.Other)]
+    [InlineData(TicketKind.RichUncle, TicketLine.Other)]
+    [InlineData(TicketKind.SecretUncle, TicketLine.Other)]
+    [InlineData(TicketKind.BankFee, TicketLine.Other)]
+    public void TicketLineOf_PutsTheSignupKindsWhereTheirInfosysNamesDid(TicketKind kind, TicketLine line)
+    {
+        // Infosys's "Indgang" line held every ticket with "Indgang" in the name, including the junior and parent
+        // entrances (agreed 2026-12-06); the rest were "Andet"
+        Assert.Equal(line, ParticipantsController.TicketLineOf(kind));
+    }
+
     [Fact]
     public async Task Delete_RemovesTheParticipantsTickets()
     {

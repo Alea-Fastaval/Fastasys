@@ -66,7 +66,36 @@
           <label nz-checkbox name="isAllConvention" [(ngModel)]="f.isAllConvention">
             {{ 'tickets.fields.isAllConvention' | translate }}
           </label>
+          <label nz-checkbox name="isOfferedInSignup" [(ngModel)]="f.isOfferedInSignup">
+            {{ 'tickets.fields.isOfferedInSignup' | translate }}
+          </label>
         </div>
+
+        <!-- Who the signup gives the type to (agreed 2026-12-06); only entrance and sleep tickets use it -->
+        @if (hasAudience(f)) {
+        <div class="form-field">
+          <label for="ticket-type-form-age-group">{{ 'tickets.fields.ageGroup' | translate }}</label>
+          <nz-select nzId="ticket-type-form-age-group" name="ageGroup" [(ngModel)]="f.ageGroup">
+            @for (group of ageGroups; track group) {
+            <nz-option [nzValue]="group" [nzLabel]="('tickets.ageGroups.' + group | translate)" />
+            }
+          </nz-select>
+        </div>
+
+        <div class="checkboxes wide audience">
+          <label nz-checkbox name="isForAleaMembers" [(ngModel)]="f.isForAleaMembers">
+            {{ 'tickets.fields.isForAleaMembers' | translate }}
+          </label>
+          <label nz-checkbox name="isForOrganizers" [(ngModel)]="f.isForOrganizers">
+            {{ 'tickets.fields.isForOrganizers' | translate }}
+          </label>
+          @if (f.kind === 'Sleeping') {
+          <label nz-checkbox name="isFastaFamily" [(ngModel)]="f.isFastaFamily">
+            {{ 'tickets.fields.isFastaFamily' | translate }}
+          </label>
+          }
+        </div>
+        }
 
         <!-- A partout type and an Alea membership have no day of their own; the API gives them the convention's first
              day (agreed 2026-11-25) -->

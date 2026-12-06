@@ -3,6 +3,7 @@ import { Weekday } from '@shared/utils';
 import { TicketKind, TicketTypeOption } from '@shared/types';
 import {
   dayWithDate,
+  hasAudience,
   hasOwnDay,
   statsDayText,
   statsKindKey,
@@ -125,6 +126,25 @@ describe('the ticket type texts', () => {
     expect(statsKindKey({ kind: 'AleaMembership', isAllConvention: true })).toBe('tickets.kinds.AleaMembership');
     expect(statsKindKey({ kind: 'Other', isAllConvention: true })).toBe('tickets.kinds.Other');
     expect(statsKindKey({ kind: 'Other', isAllConvention: false })).toBe('tickets.kinds.Other');
+  });
+
+  it('puts the junior and parent entrances under Indgang, and names the signup extras by their kind (2026-12-06)', () => {
+    // "Indgang - Junior", "Indgang - Junior Reserve" and "Indgang - Forælder" were entrances by name in Infosys
+    expect(statsKindKey({ kind: 'Junior', isAllConvention: true })).toBe('tickets.stats.entrancePartout');
+    expect(statsKindKey({ kind: 'JuniorReserve', isAllConvention: true })).toBe('tickets.stats.entrancePartout');
+    expect(statsKindKey({ kind: 'Parent', isAllConvention: false })).toBe('tickets.stats.entranceDay');
+    for (const kind of ['Mattress', 'TicketFee', 'Bus', 'Party', 'RichUncle', 'SecretUncle', 'BankFee'] as const) {
+      expect(statsKindKey({ kind, isAllConvention: true })).toBe(`tickets.kinds.${kind}`);
+    }
+  });
+
+  it('uses the age group and the Alea and organizer ticks for entrance and sleep tickets only', () => {
+    expect(hasAudience('Entrance')).toBe(true);
+    expect(hasAudience('Sleeping')).toBe(true);
+    expect(hasAudience('Junior')).toBe(false);
+    expect(hasAudience('AleaMembership')).toBe(false);
+    expect(hasAudience('Other')).toBe(false);
+    expect(hasAudience(null)).toBe(false);
   });
 
   it('shows each type under a statistics heading by its day, as Partout, or as Antal solgt', () => {

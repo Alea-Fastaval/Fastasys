@@ -1156,13 +1156,34 @@
       "day": "Day",
       "kind": "Kind",
       "isAllConvention": "All of Fastaval (partout)",
+      "ageGroup": "Age group",
+      "isForAleaMembers": "For Alea members",
+      "isForOrganizers": "For organizers",
+      "isFastaFamily": "FastaFamily",
+      "isOfferedInSignup": "Can be chosen in the signup",
       "soldCount": "Number sold"
+    },
+    "ageGroups": {
+      "All": "All",
+      "Child": "Child",
+      "Young": "Young",
+      "Adult": "Adult"
     },
     "kinds": {
       "Entrance": "Entrance",
       "Sleeping": "Accommodation",
       "AleaMembership": "Alea membership",
-      "Other": "Other"
+      "Other": "Other",
+      "Junior": "Entrance, junior",
+      "JuniorReserve": "Entrance, junior reserve",
+      "Parent": "Entrance, parent",
+      "Mattress": "Mattress rental",
+      "TicketFee": "Ticket fee",
+      "Bus": "Fastaval bus",
+      "Party": "Party",
+      "RichUncle": "Rich uncle",
+      "SecretUncle": "Secret uncle",
+      "BankFee": "Bank transfer fee"
     },
     "buttons": {
       "create": "Create",

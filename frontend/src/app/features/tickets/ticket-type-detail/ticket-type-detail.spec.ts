@@ -14,6 +14,11 @@ const type: TicketType = {
   day: '2027-03-24',
   kind: 'Entrance',
   isAllConvention: true,
+  ageGroup: 'Young',
+  isForAleaMembers: true,
+  isForOrganizers: false,
+  isFastaFamily: false,
+  isOfferedInSignup: true,
   soldCount: 7,
 };
 
@@ -77,6 +82,40 @@ describe('TicketTypeDetailComponent', () => {
     const element = await render(['entrance_view'], true, { ...type, kind: 'AleaMembership', isAllConvention: false });
 
     expect(element.querySelector('.day')).toBeNull();
+  });
+
+  it('shows who the signup gives an entrance to, without FastaFamily (2026-12-06)', async () => {
+    const element = await render(['entrance_view']);
+
+    expect(text(element, '.age-group')).toBe('tickets.ageGroups.Young');
+    expect(text(element, '.alea')).toBe('common.yes');
+    expect(text(element, '.organizers')).toBe('common.no');
+    expect(element.querySelector('.fasta-family')).toBeNull();
+    expect(text(element, '.offered')).toBe('common.yes');
+  });
+
+  it('shows FastaFamily for a sleep ticket', async () => {
+    const element = await render(['entrance_view'], true, { ...type, kind: 'Sleeping', isFastaFamily: true });
+
+    expect(text(element, '.fasta-family')).toBe('common.yes');
+    expect(text(element, '.age-group')).toBe('tickets.ageGroups.Young');
+  });
+
+  it('shows only "Kan vælges i tilmeldingen" for the other kinds', async () => {
+    const element = await render(['entrance_view'], true, {
+      ...type,
+      kind: 'BankFee',
+      ageGroup: 'All',
+      isForAleaMembers: false,
+      isOfferedInSignup: false,
+    });
+
+    expect(text(element, '.kind')).toBe('tickets.kinds.BankFee');
+    expect(element.querySelector('.age-group')).toBeNull();
+    expect(element.querySelector('.alea')).toBeNull();
+    expect(element.querySelector('.organizers')).toBeNull();
+    expect(element.querySelector('.fasta-family')).toBeNull();
+    expect(text(element, '.offered')).toBe('common.no');
   });
 
   it('links "ret/slet" for entrance_edit', async () => {

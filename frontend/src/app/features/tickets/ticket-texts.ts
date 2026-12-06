@@ -1,4 +1,4 @@
-import { TicketKind, TicketStatsGroup, TicketStatsType, TicketTypeOption } from '@shared/types';
+import { ENTRANCE_KINDS, TicketKind, TicketStatsGroup, TicketStatsType, TicketTypeOption } from '@shared/types';
 import { TranslationService } from '@shared/services';
 import { Weekday, datesBetween, weekdayOfDate } from '@shared/utils';
 
@@ -70,18 +70,21 @@ export function ticketSearchText(option: TicketTypeOption, shortDay: ShortDay): 
 
 // The line under a heading on the statistics page: what kind of tickets they are, like Indgang::getProperType. The
 // heading itself is the name (agreed 2026-11-25): Infosys's heading was only this, so an Alea membership or an
-// "Andet" type for the whole convention looked like "Indgang, partout".
+// "Andet" type for the whole convention looked like "Indgang, partout". The junior and parent entrances are entrances,
+// as their names made them in Infosys; the signup's other kinds show their own name, like "Andet".
 export function statsKindKey(group: Pick<TicketStatsGroup, 'kind' | 'isAllConvention'>): string {
-  switch (group.kind) {
-    case 'AleaMembership':
-      return 'tickets.kinds.AleaMembership';
-    case 'Other':
-      return 'tickets.kinds.Other';
-    case 'Sleeping':
-      return group.isAllConvention ? 'tickets.stats.sleepingPartout' : 'tickets.stats.sleepingDay';
-    default:
-      return group.isAllConvention ? 'tickets.stats.entrancePartout' : 'tickets.stats.entranceDay';
+  if (group.kind === 'Sleeping') {
+    return group.isAllConvention ? 'tickets.stats.sleepingPartout' : 'tickets.stats.sleepingDay';
   }
+  if (ENTRANCE_KINDS.includes(group.kind)) {
+    return group.isAllConvention ? 'tickets.stats.entrancePartout' : 'tickets.stats.entranceDay';
+  }
+  return `tickets.kinds.${group.kind}`;
+}
+
+// Whether the signup uses a type's age group and Alea/organizer ticks: entrance and sleep tickets (agreed 2026-12-06)
+export function hasAudience(kind: TicketKind | null): boolean {
+  return kind === 'Entrance' || kind === 'Sleeping';
 }
 
 // A day on the statistics page: "Ons, 24" (Infosys DanishDayNames(date('D, j')))
