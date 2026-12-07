@@ -128,8 +128,8 @@ export interface Participant {
 // The amounts of the Pris breakdown box in DKK, with øre when food prices have them (see ParticipantPriceDto in the
 // API)
 export interface ParticipantPrice {
-  // "Oprindelig pris fra tilmelding": the price the signup calculated; not part of the totals. null until the signup
-  // is ported.
+  // "Oprindelig pris fra tilmelding": the price the signup calculated when it was confirmed; not part of the totals.
+  // null for a participant who never confirmed a signup.
   originalPrice: number | null;
   // "Indgang + overnatning"
   entry: number;

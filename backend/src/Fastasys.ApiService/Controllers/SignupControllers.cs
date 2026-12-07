@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -14,7 +15,8 @@ using Microsoft.Extensions.Options;
 namespace Fastasys.ApiService.Controllers;
 
 // api/signup/submit's request (Infosys: the form fields signup[page][key] and lang). Signup: {page: {key: value}},
-// the values as the browser would send them (texts; wear_orders a list). Language: "da" or "en".
+// the values as the browser would send them (texts; wear_orders a list). Language: "da" or "en". Info: the participant
+// who edits their signup; none for a new participant.
 public record SignupSubmitRequestDto
 {
     [JsonPropertyName("signup")]
@@ -22,6 +24,20 @@ public record SignupSubmitRequestDto
 
     [JsonPropertyName("lang")]
     public string? Language { get; init; }
+
+    [JsonPropertyName("info")]
+    public SignupInfoDto? Info { get; init; }
+}
+
+// A participant's number and password (Infosys: info {id, pass}). In a response the password is only there for a new
+// participant, the one time it is shown.
+public record SignupInfoDto
+{
+    [JsonPropertyName("id")]
+    public int? Id { get; init; }
+
+    [JsonPropertyName("password")]
+    public string? Password { get; init; }
 }
 
 // Infosys's result: the errors and the breakdown lines per page ({page: [...]}), the total and what is paid already
@@ -29,6 +45,35 @@ public record SignupSubmitResultDto(JsonObject Errors, JsonObject Categories, de
 
 // Token: what the signup is confirmed with (Infosys: hash); only when the signup has no errors
 public record SignupSubmitResponseDto(SignupSubmitResultDto Result, string? Token);
+
+// api/signup/confirm's request (Infosys: hash, lang and info): the token from submit, and the participant's number and
+// password when they edit their signup
+public record SignupConfirmRequestDto
+{
+    [JsonPropertyName("token")]
+    public string? Token { get; init; }
+
+    [JsonPropertyName("info")]
+    public SignupInfoDto? Info { get; init; }
+}
+
+// Info: the participant's number, and a new participant's password (only here, once)
+public record SignupConfirmResponseDto(SignupSubmitResultDto Result, SignupInfoDto? Info);
+
+// api/signup/load's request (Infosys: id and pass): the participant's number or e-mail address, and their password
+public record SignupLoadRequestDto
+{
+    [JsonPropertyName("id")]
+    public JsonNode? Id { get; init; }
+
+    [JsonPropertyName("password")]
+    public string? Password { get; init; }
+}
+
+// The participant's number (Infosys put it in the signup, as they may have used their e-mail address), their signup
+// as the form's values ({key: value}), what couldn't be loaded (B13: Infosys made those errors), and the errors that
+// refuse the load
+public record SignupLoadResponseDto(int? Id, JsonObject Signup, JsonArray Warnings, JsonArray Errors);
 
 // A page in the signup's page list (Infosys api/signup/pagelist gave {name: {slug, order}})
 public record SignupPageListItemDto(string Key, SignupTexts? Slug, int Order);
@@ -111,6 +156,7 @@ public class SignupController(
     InfosysDbContext db,
     IOptions<ConventionOptions> convention,
     TimeProvider clock,
+    SignupPasswordGuard passwordGuard,
     ILogger<SignupController> logger
 ) : ControllerBase
 {
@@ -326,11 +372,12 @@ public class SignupController(
     }
 
     /// <summary>
-    /// Infosys api/signup/submit: a dry run of the signup for a new participant. It returns the errors and the price
-    /// breakdown; without errors the signup is stored and its token returned, to confirm it with (step 9d). Infosys
-    /// wrote every submit to a file, also one with errors; only a signup without errors is stored here, with a random
-    /// token. While the signup is closed, nobody can submit (agreed 2026-12-06). Editing an existing participant's
-    /// signup comes with the password (step 9d).
+    /// Infosys api/signup/submit: a dry run of the signup, for a new participant or (with info) one who edits their
+    /// signup. It returns the errors and the price breakdown; without errors the signup is stored and its token returned,
+    /// to confirm it with. Infosys wrote every submit to a file, also one with errors; only a signup without errors is
+    /// stored here, with a random token. While the signup is closed, nobody can submit (agreed 2026-12-06). Infosys's
+    /// edit took the participant's number without the password; the password is checked here, since the dry run shows
+    /// the participant's own tickets and prices.
     /// </summary>
     [HttpPost("submit")]
     [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
@@ -348,34 +395,51 @@ public class SignupController(
         var status = await StatusAsync(ct);
         if (!status.IsSignupOpen)
         {
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new SignupSubmitResponseDto(
-                    new SignupSubmitResultDto(
-                        new JsonObject
-                        {
-                            ["confirm"] = new JsonArray { new JsonObject { ["type"] = "signup_closed" } },
-                        },
-                        [],
-                        0,
-                        0
-                    ),
-                    null
-                )
-            );
+            return Refused(StatusCodes.Status403Forbidden, "signup_closed", token: null);
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var context = await SignupEngineLoader.LoadAsync(
-            db,
-            convention.Value,
-            status,
-            request.Language,
-            participantId: null,
-            now,
-            ct
-        );
-        var participant = new Participant();
+        Participant participant;
+        SignupEngine.Context context;
+        if (request.Info != null)
+        {
+            var (refusal, refusalStatus, found) = await CheckPasswordAsync(request.Info, now, ct);
+            if (found == null)
+            {
+                return Refused(refusalStatus, refusal!, token: null);
+            }
+
+            // A copy that isn't tracked: the dry run changes it, and it is never saved
+            participant = await SignupPrefill
+                .WithSignup(db.Participants.AsNoTracking())
+                .SingleAsync(p => p.Id == found.Id, ct);
+            context = SignupPrefill.ForEdit(
+                await SignupEngineLoader.LoadAsync(
+                    db,
+                    convention.Value,
+                    status,
+                    request.Language,
+                    participant.Id,
+                    now,
+                    ct
+                ),
+                participant
+            );
+        }
+        else
+        {
+            participant = new Participant();
+            context = await SignupEngineLoader.LoadAsync(
+                db,
+                convention.Value,
+                status,
+                request.Language,
+                participantId: null,
+                now,
+                ct
+            );
+        }
+
         var outcome = SignupEngine.Apply(request.Signup, context, participant);
         var result = new SignupSubmitResultDto(
             outcome.Errors,
@@ -393,17 +457,298 @@ public class SignupController(
             Token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SignupSubmission.TokenLength / 2)),
             Data = request.Signup.ToJsonString(SignupFormJson.Storage),
             Language = request.Language,
+            ParticipantId = request.Info != null ? participant.Id : null,
             CreatedAt = now,
         };
         db.SignupSubmissions.Add(submission);
         await db.SaveChangesAsync(ct);
-        logger.LogInformation("Signup submission {SubmissionId} stored", submission.Id);
+        logger.LogInformation(
+            "Signup submission {SubmissionId} stored for participant {ParticipantId}",
+            submission.Id,
+            submission.ParticipantId
+        );
 
         return Ok(new SignupSubmitResponseDto(result, submission.Token));
     }
 
+    /// <summary>
+    /// Infosys api/signup/confirm: applies a submitted signup, to a new participant or (with info) the participant who
+    /// submitted their edit, and returns the participant's number and a new participant's password. It runs the signup
+    /// again, since things may have changed since the submit, and writes everything in one transaction or nothing (B1:
+    /// Infosys wrote as it went and left an empty participant behind on errors). A token is confirmed once (agreed
+    /// 2026-12-07; Infosys made a second participant). The confirmation e-mail comes with step 10.
+    /// </summary>
+    [HttpPost("confirm")]
+    [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
+    public async Task<ActionResult<SignupConfirmResponseDto>> Confirm(
+        SignupConfirmRequestDto request,
+        CancellationToken ct
+    )
+    {
+        if (string.IsNullOrEmpty(request.Token))
+        {
+            return BadRequest(new { message = "A confirm needs the token from submit" });
+        }
+
+        var status = await StatusAsync(ct);
+        if (!status.IsSignupOpen)
+        {
+            return ConfirmRefused(StatusCodes.Status403Forbidden, "signup_closed");
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (request.Info != null)
+        {
+            var (refusal, refusalStatus, found) = await CheckPasswordAsync(request.Info, now, ct);
+            if (found == null)
+            {
+                return ConfirmRefused(refusalStatus, refusal!);
+            }
+        }
+
+        await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(ct) : null;
+
+        // Two confirms of the same token wait for each other here, so only one of them confirms it
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM signup_submissions WHERE \"Token\" = {request.Token} FOR UPDATE",
+                ct
+            );
+        }
+        var submission = await db.SignupSubmissions.SingleOrDefaultAsync(s => s.Token == request.Token, ct);
+        if (submission == null)
+        {
+            return ConfirmRefused(StatusCodes.Status404NotFound, "unknown_token");
+        }
+        if (submission.ConfirmedAt != null)
+        {
+            return ConfirmRefused(StatusCodes.Status409Conflict, "already_confirmed");
+        }
+
+        // A new participant's signup is confirmed without info, an edit with the participant who submitted it
+        if (submission.ParticipantId != request.Info?.Id)
+        {
+            return ConfirmRefused(StatusCodes.Status400BadRequest, "wrong_info");
+        }
+
+        var signup = JsonNode.Parse(submission.Data)!.AsObject();
+
+        // Cancelling a schedule takes the same lock, so the runs read below stay as they are until the commit
+        await ScheduleWriteLock.LockAsync(db, ScheduleIdsOf(signup), ct);
+
+        var isEdit = submission.ParticipantId != null;
+        var participant = isEdit
+            ? await SignupPrefill.WithSignup(db.Participants).SingleAsync(p => p.Id == submission.ParticipantId, ct)
+            : new Participant();
+        var context = await SignupEngineLoader.LoadAsync(
+            db,
+            convention.Value,
+            status,
+            submission.Language,
+            isEdit ? participant.Id : null,
+            now,
+            ct
+        );
+        if (isEdit)
+        {
+            context = SignupPrefill.ForEdit(context, participant);
+        }
+
+        var outcome = SignupEngine.Apply(signup, context, participant);
+        var result = new SignupSubmitResultDto(
+            outcome.Errors,
+            outcome.Categories,
+            outcome.Total,
+            participant.AmountPaid
+        );
+        if (outcome.HasErrors)
+        {
+            // Nothing is written: the transaction is rolled back and the changed participant isn't saved
+            return BadRequest(new SignupConfirmResponseDto(result, null));
+        }
+
+        string? password = null;
+        if (!isEdit)
+        {
+            password = ParticipantPasswords.Renew(participant);
+            participant.CreatedAt = now;
+            await InsertAsync(participant, ct);
+        }
+
+        SignupConfirmation.Apply(db, participant, outcome, context, now);
+        submission.ConfirmedAt = now;
+        submission.ParticipantId = participant.Id;
+        await db.SaveChangesAsync(ct);
+        if (transaction != null)
+        {
+            await transaction.CommitAsync(ct);
+        }
+
+        logger.LogInformation(
+            "Signup submission {SubmissionId} confirmed for participant {ParticipantId} ({Kind})",
+            submission.Id,
+            participant.Id,
+            isEdit ? "edit" : "new"
+        );
+
+        return Ok(new SignupConfirmResponseDto(result, new SignupInfoDto { Id = participant.Id, Password = password }));
+    }
+
+    /// <summary>
+    /// Infosys api/signup/load: the participant's signup as the form's values, to fill in the form for an edit, found
+    /// by their number or e-mail address and password. It works while the signup is closed too (it only reads). B13:
+    /// what can't be loaded is a warning, not an error. Infosys compared the password loosely in plain text, with no
+    /// limit (S1).
+    /// </summary>
+    [HttpPost("load")]
+    [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
+    public async Task<ActionResult<SignupLoadResponseDto>> Load(SignupLoadRequestDto request, CancellationToken ct)
+    {
+        var id = SignupEngine.TextOf(request.Id)?.Trim();
+        if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(request.Password))
+        {
+            return BadRequest(new { message = "A load needs id (the participant's number or e-mail) and password" });
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var address = ClientAddress();
+        if (passwordGuard.IsBlocked(address))
+        {
+            return LoadRefused(StatusCodes.Status429TooManyRequests, "too_many_attempts");
+        }
+
+        // Infosys: by number, else by e-mail address (MySQL compared it without case)
+        List<Participant> candidates;
+        if (int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+        {
+            candidates = await db.Participants.Where(p => p.Id == number).ToListAsync(ct);
+        }
+        else
+        {
+            var email = id.ToLowerInvariant();
+            candidates = await db
+                .Participants.Where(p => p.Email.ToLower() == email)
+                .OrderBy(p => p.Id)
+                .ToListAsync(ct);
+        }
+
+        var (check, found) = ParticipantPasswords.Verify(candidates, request.Password, now);
+        await db.SaveChangesAsync(ct);
+        if (found == null)
+        {
+            if (check == ParticipantPasswords.Check.Locked)
+            {
+                return LoadRefused(StatusCodes.Status400BadRequest, "password_locked");
+            }
+            passwordGuard.CountWrong(address);
+            return LoadRefused(StatusCodes.Status400BadRequest, "wrong_info");
+        }
+
+        var participant = await SignupPrefill
+            .WithSignup(db.Participants.AsNoTracking())
+            .SingleAsync(p => p.Id == found.Id, ct);
+        // Infosys counted the priorities of the English texts
+        var context = await SignupEngineLoader.LoadAsync(
+            db,
+            convention.Value,
+            await StatusAsync(ct),
+            "en",
+            participant.Id,
+            now,
+            ct
+        );
+        var prefill = SignupPrefill.Build(participant, context);
+        logger.LogInformation("Signup of participant {ParticipantId} loaded", participant.Id);
+
+        return Ok(new SignupLoadResponseDto(participant.Id, prefill.Signup, prefill.Warnings, []));
+    }
+
     // A signup is a few kilobytes; the form's longest texts are notes
     public const int SubmitSizeLimit = 256 * 1024;
+
+    // Checks the password of the participant with the number in info. Refusal and its status when it isn't theirs.
+    private async Task<(string? Refusal, int Status, Participant? Participant)> CheckPasswordAsync(
+        SignupInfoDto info,
+        DateTime now,
+        CancellationToken ct
+    )
+    {
+        var address = ClientAddress();
+        if (passwordGuard.IsBlocked(address))
+        {
+            return ("too_many_attempts", StatusCodes.Status429TooManyRequests, null);
+        }
+
+        var candidates = info.Id is { } id ? await db.Participants.Where(p => p.Id == id).ToListAsync(ct) : [];
+        var (check, found) = ParticipantPasswords.Verify(candidates, info.Password, now);
+        await db.SaveChangesAsync(ct);
+        if (found != null)
+        {
+            return (null, StatusCodes.Status200OK, found);
+        }
+        if (check == ParticipantPasswords.Check.Locked)
+        {
+            return ("password_locked", StatusCodes.Status400BadRequest, null);
+        }
+        passwordGuard.CountWrong(address);
+        logger.LogInformation("Wrong signup password for participant {ParticipantId}", info.Id);
+        return ("wrong_info", StatusCodes.Status400BadRequest, null);
+    }
+
+    private string ClientAddress() => HttpContext is { } http ? SignupClientAccess.PartitionKey(http) : "unknown";
+
+    // A new participant gets the lowest free number (Infosys setInsertId); two at the same time may pick the same one,
+    // so the second tries again (as ParticipantsController.Create)
+    private async Task InsertAsync(Participant participant, CancellationToken ct)
+    {
+        const int attempts = 3;
+        for (var attempt = 1; ; attempt++)
+        {
+            var usedIds = await db.Participants.Select(p => p.Id).ToListAsync(ct);
+            participant.Id = ParticipantRules.LowestFreeId(usedIds);
+            db.Participants.Add(participant);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                return;
+            }
+            catch (DbUpdateException) when (attempt < attempts)
+            {
+                db.Entry(participant).State = EntityState.Detached;
+            }
+        }
+    }
+
+    // The runs a signup wishes (activity:<schedule id>), to lock before they are read
+    private static IEnumerable<int> ScheduleIdsOf(JsonObject signup) =>
+        signup
+            .Select(page => page.Value)
+            .OfType<JsonObject>()
+            .SelectMany(page => page.Select(entry => entry.Key))
+            .Where(key => key.StartsWith("activity:", StringComparison.Ordinal))
+            .Select(key =>
+                int.TryParse(key["activity:".Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+                    ? id
+                    : 0
+            )
+            .Where(id => id > 0);
+
+    private ObjectResult Refused(int status, string type, string? token) =>
+        StatusCode(status, new SignupSubmitResponseDto(ErrorResult(type), token));
+
+    private ObjectResult ConfirmRefused(int status, string type) =>
+        StatusCode(status, new SignupConfirmResponseDto(ErrorResult(type), null));
+
+    private ObjectResult LoadRefused(int status, string type) =>
+        StatusCode(
+            status,
+            new SignupLoadResponseDto(null, [], [], new JsonArray { new JsonObject { ["type"] = type } })
+        );
+
+    // Infosys put the signup's own errors (wrong_info, database) on the confirm page
+    private static SignupSubmitResultDto ErrorResult(string type) =>
+        new(new JsonObject { ["confirm"] = new JsonArray { new JsonObject { ["type"] = type } } }, [], 0, 0);
 
     public static SignupWearDto ToWearDto(WearType type) =>
         new(

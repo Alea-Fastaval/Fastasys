@@ -2317,4 +2317,230 @@ public class SignupEngineTests
         Assert.Null(TextOf(new JsonObject()));
         Assert.Null(TextOf(null));
     }
+
+    // --- An edit of a signup (9d, agreed 2026-12-07) ---
+
+    // GRATIST Partout: a type the staff give, which the signup doesn't offer
+    private static readonly TicketOption StaffPartout = Ticket(30, 0, TicketKind.Entrance) with
+    {
+        IsOfferedInSignup = false,
+    };
+
+    private static readonly TicketOption BankFee = Ticket(31, 20, TicketKind.BankFee);
+
+    [Fact]
+    public void AnEdit_UsesTheStaffGivenTicket_ForItsTick()
+    {
+        // The signup doesn't sell a second entrance to whoever has GRATIST Partout; the tick costs what that type costs
+        var signup = Valid("entry", new JsonObject { ["entry:partout"] = "on" });
+
+        var (outcome, _) = Apply(signup, BaseContext with { OwnTickets = [StaffPartout] });
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal([30], outcome.Plan.TicketTypeIds);
+        Assert.Empty(outcome.Plan.KeptTicketTypeIds);
+        Assert.Equal(0, Number(Line(outcome, "entry", "entry:partout")["price"]));
+        Assert.Equal(0, outcome.Total);
+    }
+
+    [Fact]
+    public void AnEdit_KeepsStaffGivenTickets_AndTheBankFee_WhenTheirTickIsntSent()
+    {
+        // Infosys kept only the bank fee (its id 37); the entrance the signup sold is replaced by what is sent now
+        var signup = Valid("entry", new JsonObject { ["entry:1"] = "on" });
+        var own = new[] { StaffPartout, BankFee, TicketType(1) };
+
+        var (outcome, _) = Apply(signup, BaseContext with { OwnTickets = own });
+
+        Assert.Equal([6], outcome.Plan.TicketTypeIds);
+        Assert.Equal([30, 31], outcome.Plan.KeptTicketTypeIds);
+        Assert.Equal(120, outcome.Total);
+    }
+
+    [Theory]
+    [InlineData(true, new[] { 13, 16, 24 })]
+    [InlineData(false, new[] { 24 })]
+    public void AnEdit_KeepsTheTicketsWhoseTickCantBeSent(bool late, int[] kept)
+    {
+        // B4: in the late signup the junior page is closed, so Infosys dropped a junior's junior ticket; the sparkling
+        // wine's item is closed too (Infosys kept its id 81). A type no tick buys (Other) can't be sent either. The
+        // mattress's tick can be sent, so it goes when it isn't ticked.
+        var context = BaseContext with
+        {
+            IsLate = late,
+            MainConfig = SignupFormJson.ParseConfig(
+                """
+                {
+                  "age_kid": 15, "age_young": 21, "max_junior_tickets": 2,
+                  "main_signup_only": { "pages": ["activity", "junior"], "items": { "entry": ["misc:party1"] } }
+                }
+                """
+            ),
+            OwnTickets =
+            [
+                TicketType(13),
+                TicketType(16),
+                TicketType(15),
+                Ticket(24, 10, TicketKind.Other),
+                TicketType(1),
+            ],
+        };
+        var signup = Valid("entry", new JsonObject { ["entry:partout"] = "on" });
+
+        var (outcome, _) = Apply(signup, context);
+
+        Assert.Equal([1], outcome.Plan.TicketTypeIds);
+        Assert.Equal(kept, outcome.Plan.KeptTicketTypeIds);
+        Assert.Equal(400, outcome.Total);
+    }
+
+    [Theory]
+    [InlineData(false, 14)]
+    [InlineData(true, 13)]
+    public void AJuniorWithAJuniorTicket_KeepsIt_WhenTheJuniorTicketsAreGone(bool hasJuniorTicket, int ticket)
+    {
+        // Infosys: the reserve ticket once the junior tickets are gone, unless the participant has a junior ticket
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Seventeen);
+        var context = BaseContext with
+        {
+            JuniorParticipantCount = 2,
+            OwnTickets = hasJuniorTicket ? [TicketType(13)] : [],
+        };
+
+        var (outcome, _) = Apply(signup, context);
+
+        Assert.Equal([ticket], outcome.Plan.TicketTypeIds);
+    }
+
+    [Theory]
+    [InlineData(70, false)]
+    [InlineData(0, true)]
+    public void AnEdit_MayKeepAChoiceTheRulesClose(int juniors, bool late)
+    {
+        // Juniordeltager is closed once the junior tickets are gone and in the late signup; a junior keeps it (the plugin
+        // silently made them Deltager). Another participant still can't pick it.
+        var signup = SeededSignup();
+        signup["practical"]!["participant"] = "Juniordeltager";
+        signup["practical"]!["birthdate"] = Child;
+        var context = SeededContext(SeededValues(juniors: juniors)) with
+        {
+            IsLate = late,
+            JuniorParticipantCount = juniors,
+        };
+        var junior = context with
+        {
+            PreviousValues = new Dictionary<string, string> { ["participant"] = "Juniordeltager" },
+        };
+        var other = context with { PreviousValues = new Dictionary<string, string> { ["participant"] = "Deltager" } };
+
+        var (kept, participant) = Apply(signup, junior);
+        var (refused, _) = Apply(signup.DeepClone().AsObject(), other);
+
+        Assert.DoesNotContain("option_disabled", ErrorTypes(kept, "practical"));
+        Assert.Equal(ParticipantCategory.JuniorId, participant.CategoryId);
+        Assert.Contains("option_disabled", ErrorTypes(refused, "practical"));
+    }
+
+    [Theory]
+    [InlineData(true, new[] { ParticipantLanguage.English })]
+    [InlineData(false, new ParticipantLanguage[0])]
+    public void AnEdit_KeepsTheActivityLanguages_WhileTheActivityPageIsClosed(
+        bool late,
+        ParticipantLanguage[] languages
+    )
+    {
+        // The activity page is closed in the late signup; Infosys emptied the languages. On time, an open page that
+        // isn't sent has none ticked, as in Infosys.
+        var context = BaseContext with
+        {
+            IsLate = late,
+            PreviouslyTicked = new HashSet<string> { "activity_language:engelsk" },
+        };
+
+        var (_, participant) = Apply(Valid(), context);
+
+        Assert.Equal(languages, participant.ActivityLanguages);
+    }
+
+    [Fact]
+    public void AnEdit_KeepsASleepingAreaWhoseCheckboxIsDisabled()
+    {
+        var context = WithItems("entry", Item("sleeping_area:family", disabled: true)) with
+        {
+            PreviouslyTicked = new HashSet<string> { "sleeping_area:family", "sleeping_area:regular" },
+        };
+        var signup = Valid("entry", new JsonObject { ["sleeping:partout"] = "on" });
+
+        var (_, participant) = Apply(signup, context);
+
+        Assert.Equal([SleepingArea.Family], participant.SleepingAreas);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void HeroAvailability_IsReplaced_UnlessNoOpenPageHasTheGrid(bool late, bool replaces)
+    {
+        var context = BaseContext with
+        {
+            IsLate = late,
+            MainConfig = SignupFormJson.ParseConfig("""{"age_kid": 15, "main_signup_only": {"pages": ["hero"]}}"""),
+        };
+
+        var (outcome, _) = Apply(Valid(), context);
+
+        Assert.Equal(replaces, outcome.Plan.ReplacesHeroAvailability);
+    }
+
+    [Fact]
+    public void ANewSignup_KeepsNothing()
+    {
+        var (outcome, participant) = Apply(Valid("entry", new JsonObject { ["entry:partout"] = "on" }));
+
+        Assert.Equal([1], outcome.Plan.TicketTypeIds);
+        Assert.Empty(outcome.Plan.KeptTicketTypeIds);
+        Assert.Empty(participant.ActivityLanguages);
+    }
+
+    [Theory]
+    [InlineData(TicketKind.Entrance, true, 1, "entry:partout", "on")]
+    [InlineData(TicketKind.Entrance, false, 3, "entry:3", "on")]
+    [InlineData(TicketKind.Sleeping, true, 1, "sleeping:partout", "on")]
+    [InlineData(TicketKind.Sleeping, false, 1, "sleeping:1", "on")]
+    [InlineData(TicketKind.Junior, true, 1, "junior:entrance", "on")]
+    [InlineData(TicketKind.JuniorReserve, true, 1, "junior:entrance", "on")]
+    [InlineData(TicketKind.AleaMembership, true, 1, "misc:alea", "on")]
+    [InlineData(TicketKind.TicketFee, true, 1, "misc:ticket_fee", "on")]
+    [InlineData(TicketKind.Mattress, true, 1, "misc:mattres", "on")]
+    [InlineData(TicketKind.Bus, true, 1, "misc:fastaval_bus", "on")]
+    [InlineData(TicketKind.Party, true, 1, "misc:party1", "on")]
+    [InlineData(TicketKind.RichUncle, true, 1, "misc:extra_support", "300")]
+    [InlineData(TicketKind.SecretUncle, true, 1, "misc:secret_support", "300")]
+    [InlineData(TicketKind.Parent, true, 1, null, null)]
+    [InlineData(TicketKind.BankFee, true, 1, null, null)]
+    [InlineData(TicketKind.Other, true, 1, null, null)]
+    [InlineData(TicketKind.Entrance, false, 0, null, null)]
+    public void TickOf_IsTheSignupsTickForATicketType(
+        TicketKind kind,
+        bool partout,
+        int day,
+        string? key,
+        string? value
+    )
+    {
+        // Infosys loadSignup; day 0 is the day before the convention
+        var tick = TickOf(Ticket(1, 300, kind, partout, day), Start);
+
+        Assert.Equal(key, tick?.Key);
+        Assert.Equal(value, tick?.Value);
+    }
+
+    [Fact]
+    public void ADayTicket_HasNoTick_WithoutTheConventionsStart()
+    {
+        Assert.Null(TickOf(Ticket(6, 120, TicketKind.Entrance, partout: false), null));
+        Assert.Equal("participant", BuyingKey(TicketType(12), Start));
+    }
+
+    private static TicketOption TicketType(int id) => Tickets.Single(ticket => ticket.Id == id);
 }

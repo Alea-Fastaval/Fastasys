@@ -106,6 +106,10 @@
       <app-button [route]="['/participants', p.id, 'edit']" icon="edit">
         {{ (p.details?.isAnnulled ? 'participants.editDelete' : 'participants.edit') | translate }}
       </app-button>
+      <!-- Not in Infosys, whose staff read the password on the character sheet (agreed 2026-12-07) -->
+      <app-button class="new-password" icon="key" [disabled]="passwordBusy()" (click)="createPassword(p)">
+        {{ 'participants.newPassword.button' | translate }}
+      </app-button>
       }
       <!-- Infosys's "Spillerseddel" link opens the same printable sheet as "Print spillerseddel" (see
            ParticipantActionsComponent). Not ported yet. -->
@@ -115,6 +119,9 @@
         </app-button>
       </span>
     </div>
+    @if (newPassword(); as password) {
+    <p class="flash new-password-shown">{{ 'participants.newPassword.shown' | translate: { password } }}</p>
+    }
 
     <dl class="field-list">
       <div class="field">

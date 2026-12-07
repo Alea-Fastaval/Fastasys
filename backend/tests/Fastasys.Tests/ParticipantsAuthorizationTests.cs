@@ -294,6 +294,32 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.DeleteAsync($"{url}/1/Player", ct)).StatusCode);
     }
 
+    // "Nyt kodeord" (agreed 2026-12-07): the password logs into the participant's signup and the Fastaval app, so only
+    // users who may edit participants may make one
+    [Fact]
+    public async Task NewPassword_NeedsTheRightToEditParticipants()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var editor = await CreateClientWithPrivilegeAsync("participant_edit");
+        var viewer = await CreateClientWithPrivilegesAsync("participant_view", "activity_edit");
+        var created = await (await editor.PostAsJsonAsync("/api/participants", NewParticipant(), ct)).Content.ReadFromJsonAsync<ParticipantDto>(ct);
+        Assert.NotNull(created);
+        var url = $"/api/participants/{created.Id}/password";
+
+        var anonymous = await _factory.CreateClient().PostAsync(url, null, ct);
+        var refused = await viewer.PostAsync(url, null, ct);
+        var made = await editor.PostAsync(url, null, ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, made.StatusCode);
+        var password = await made.Content.ReadFromJsonAsync<ParticipantPasswordDto>(ct);
+        Assert.Matches("^[1-9][0-9]{5}$", password?.Password);
+        // The participant page never shows the password or its hash
+        var page = await (await editor.GetAsync($"/api/participants/{created.Id}", ct)).Content.ReadAsStringAsync(ct);
+        Assert.DoesNotContain("password", page, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public async Task SeatEditor_IsOpenToUsersWhoMayEditParticipantsAndActivities()
     {

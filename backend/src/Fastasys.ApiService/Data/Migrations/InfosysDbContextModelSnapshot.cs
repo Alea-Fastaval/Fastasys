@@ -2509,6 +2509,9 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<int>("ExtraVouchers")
                         .HasColumnType("integer");
 
+                    b.Property<int>("FailedPasswordAttempts")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("FinancialSupport")
                         .HasColumnType("boolean");
 
@@ -2519,6 +2522,9 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.Property<int?>("GameActivityId")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("GdprAcceptedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("HeroForceNote")
                         .HasColumnType("text");
@@ -2547,6 +2553,9 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<bool>("JuniorGameMaster")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("KnowsFastavalFrom")
+                        .HasColumnType("integer");
+
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -2569,6 +2578,16 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.Property<int?>("OrganizerAreaId")
                         .HasColumnType("integer");
+
+                    b.Property<decimal?>("OriginalPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("PasswordHash")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("PasswordLockedUntil")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PaymentNote")
                         .IsRequired()

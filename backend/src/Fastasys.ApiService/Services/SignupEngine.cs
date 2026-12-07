@@ -109,7 +109,7 @@ public static class SignupEngine
         ["evening"] = HeroPeriod.Evening,
     };
 
-    // A ticket type the signup may pick (IsOfferedInSignup)
+    // A ticket type the signup may pick (IsOfferedInSignup), or one a participant who edits their signup has
     public sealed record TicketOption(
         int Id,
         int Price,
@@ -119,7 +119,8 @@ public static class SignupEngine
         TicketAgeGroup AgeGroup = TicketAgeGroup.All,
         bool IsForAleaMembers = false,
         bool IsForOrganizers = false,
-        bool IsFastaFamily = false
+        bool IsFastaFamily = false,
+        bool IsOfferedInSignup = true
     );
 
     // A food type on a serving (main's model: a day and meal period with the food types served)
@@ -185,8 +186,13 @@ public static class SignupEngine
         // The hero grid; without it, hero availability is checked against the convention's dates only
         public HeroGrid? Hero { get; init; }
 
-        // The checkboxes the participant had ticked before this signup (an edit, step 9d); a new participant has none
+        // An edit (step 9d): the values the participant's signup has now, as the load gives them (SignupPrefill), and
+        // the checkboxes among them that are ticked. A new participant has none.
+        public IReadOnlyDictionary<string, string> PreviousValues { get; init; } = new Dictionary<string, string>();
         public IReadOnlySet<string> PreviouslyTicked { get; init; } = new HashSet<string>();
+
+        // An edit: the participant's tickets, also the types the staff gave that the signup doesn't offer
+        public IReadOnlyList<TicketOption> OwnTickets { get; init; } = [];
 
         public bool IsLate { get; init; }
         public bool IsJuniorOpen { get; init; }
@@ -231,7 +237,17 @@ public static class SignupEngine
     /// </summary>
     public sealed class Plan
     {
+        // The tickets the signup gives (bought, or the participant's staff-given ticket for a tick)
         public List<int> TicketTypeIds { get; } = [];
+
+        // The participant's tickets an edit keeps although the signup doesn't give them (agreed 2026-12-07): staff-given
+        // types, the bank transfer fee, and types whose tick can't be sent now. They aren't in the breakdown or the total,
+        // like Infosys's kept bank fee and sparkling wine.
+        public List<int> KeptTicketTypeIds { get; } = [];
+
+        // Hero availability is replaced unless the form can't send it (no open page has the hero grid)
+        public bool ReplacesHeroAvailability { get; set; }
+
         public List<PlannedFood> Foods { get; } = [];
         public bool ReplacesFoods { get; set; }
         public List<PlannedWearOrder> WearOrders { get; } = [];
@@ -314,6 +330,10 @@ public static class SignupEngine
         private TicketOption? parentTicket;
         private bool parentLineAdded;
 
+        // An edit (agreed 2026-12-07): the participant's staff-given tickets (types the signup doesn't offer), by the
+        // tick that shows them
+        private readonly Dictionary<(string Key, string Value), TicketOption> staffTickets = [];
+
         // The form as the plugin's rules see it (9c): the values that can be read, by key; every item of the open
         // pages; and the no_submit checkboxes counted as ticked because something that only they open was sent
         private readonly Dictionary<string, string> values = new(StringComparer.Ordinal);
@@ -333,6 +353,14 @@ public static class SignupEngine
         {
             ReadAhead();
             ReadForm();
+
+            foreach (var own in context.OwnTickets.Where(own => !own.IsOfferedInSignup).OrderBy(own => own.Id))
+            {
+                if (TickOf(own, context.ConventionStart) is { } tick)
+                {
+                    staffTickets.TryAdd(tick, own);
+                }
+            }
 
             // The parent ticket (Infosys: category 11), picked before the pages so the entry page has its line
             // whichever page has the participant radio
@@ -564,6 +592,9 @@ public static class SignupEngine
 
         public bool WasTicked(string inputId) => context.PreviouslyTicked.Contains(inputId);
 
+        private bool IsPreviousValue(string key, string value) =>
+            context.PreviousValues.TryGetValue(key, out var previous) && previous == value;
+
         public int Age => age ?? 0;
 
         public JsValue Config(string key) =>
@@ -766,7 +797,9 @@ public static class SignupEngine
                         AddError(pageKey, WrongEnum(key, chosen));
                         continue;
                     }
-                    if (IsOptionClosed(pageKey, entry.Item, chosen))
+                    // An edit may keep the choice the participant has (agreed 2026-12-07), e.g. Juniordeltager when the
+                    // junior tickets are gone or in the late signup; the plugin silently switched it to Deltager
+                    if (IsOptionClosed(pageKey, entry.Item, chosen) && !IsPreviousValue(key, chosen))
                     {
                         AddError(
                             pageKey,
@@ -900,11 +933,15 @@ public static class SignupEngine
                         return 0;
                     break;
                 case "entry":
-                    if (!IsOn(pageKey, key, text) || !ApplyEntry(pageKey, key, item, text, out price))
+                    if (!IsOn(pageKey, key, text))
+                        return 0;
+                    if (!UseStaffTicket(key, text, out price) && !ApplyEntry(pageKey, key, item, text, out price))
                         return 0;
                     break;
                 case "sleeping":
-                    if (!IsOn(pageKey, key, text) || !ApplySleeping(pageKey, key, item, text, out price))
+                    if (!IsOn(pageKey, key, text))
+                        return 0;
+                    if (!UseStaffTicket(key, text, out price) && !ApplySleeping(pageKey, key, item, text, out price))
                         return 0;
                     break;
                 case "sleeping_area":
@@ -1284,6 +1321,20 @@ public static class SignupEngine
             return null;
         }
 
+        // Agreed 2026-12-07: a ticket the staff gave (a type the signup doesn't offer) is the participant's ticket for the
+        // tick that shows it, so the signup doesn't sell them a second one. It costs what the type costs.
+        private bool UseStaffTicket(string key, string value, out decimal price)
+        {
+            price = 0;
+            if (!staffTickets.TryGetValue((key, value), out var own))
+            {
+                return false;
+            }
+            outcome.Plan.TicketTypeIds.Add(own.Id);
+            price = own.Price;
+            return true;
+        }
+
         private bool AddTicket(TicketOption? ticket, out decimal price)
         {
             price = ticket?.Price ?? 0;
@@ -1432,10 +1483,16 @@ public static class SignupEngine
                 case "entrance":
                     if (!IsOn(pageKey, key, text))
                         return false;
-                    // Infosys: the reserve ticket once the junior tickets are gone
+                    if (UseStaffTicket(key, text, out price))
+                        return true;
+                    // Infosys: the reserve ticket once the junior tickets are gone, unless the participant has a junior
+                    // ticket already (an edit)
                     var maxJunior = SignupPublicContent.NumberOf(context.MainConfig["max_junior_tickets"]);
+                    var hasJunior = context.OwnTickets.Any(own => own.Kind == TicketKind.Junior);
                     var kind =
-                        context.JuniorParticipantCount >= maxJunior ? TicketKind.JuniorReserve : TicketKind.Junior;
+                        !hasJunior && context.JuniorParticipantCount >= maxJunior
+                            ? TicketKind.JuniorReserve
+                            : TicketKind.Junior;
                     return AddTicket(
                         PickTicket(
                             pageKey,
@@ -1470,6 +1527,13 @@ public static class SignupEngine
         private bool ApplyMisc(string pageKey, string key, string item, string text, JsonObject line, out decimal price)
         {
             price = 0;
+
+            // A staff-given ticket for the tick needs none of the checks below
+            if (text == "on" && UseStaffTicket(key, text, out price))
+            {
+                return true;
+            }
+
             switch (item)
             {
                 case "mattres":
@@ -1543,6 +1607,11 @@ public static class SignupEngine
             }
 
             line["value"] = "on";
+            var amount = (hundreds * 100).ToString(CultureInfo.InvariantCulture);
+            if (UseStaffTicket(key, amount, out price))
+            {
+                return true;
+            }
             return AddTicket(
                 PickTicket(
                     pageKey,
@@ -2365,8 +2434,19 @@ public static class SignupEngine
 
         private void Finish()
         {
+            // Agreed 2026-12-07: an edit keeps what the form can't send now (a page or item closed in the late signup, or
+            // ticked Deaktiveret): the languages and sleeping areas ticked before, and tickets (KeepTickets). Infosys
+            // replaced them all on every signup.
+            languages.AddRange(KeptTicks("activity_language:", Languages).Where(kept => !languages.Contains(kept)));
+            sleepingAreas.AddRange(
+                KeptTicks("sleeping_area:", SleepingAreas).Where(kept => !sleepingAreas.Contains(kept))
+            );
             participant.ActivityLanguages = [.. languages.Order()];
             participant.SleepingAreas = [.. sleepingAreas];
+            KeepTickets();
+            outcome.Plan.ReplacesHeroAvailability = context.Pages.Any(page =>
+                !hiddenPages.Contains(page.Key) && page.Value.Sections?.Any(section => section.Module == "hero") == true
+            );
 
             // Infosys: an organizer must pick an organizer area. Scenario writers and board game designers are authors;
             // anyone else has no game.
@@ -2408,6 +2488,42 @@ public static class SignupEngine
                     PageWithModule("pronouns") ?? "practical",
                     new JsonObject { ["type"] = "required", ["id"] = "pronouns" }
                 );
+            }
+        }
+
+        // The values of the checkboxes <prefix><value> that were ticked before and can't be read now
+        private IEnumerable<T> KeptTicks<T>(string prefix, IReadOnlyDictionary<string, T> byValue) =>
+            context
+                .PreviouslyTicked.Where(key =>
+                    key.StartsWith(prefix, StringComparison.Ordinal)
+                    && PageWithItem(key) == null
+                    && byValue.ContainsKey(key[prefix.Length..])
+                )
+                .Order(StringComparer.Ordinal)
+                .Select(key => byValue[key[prefix.Length..]]);
+
+        // The participant's tickets the signup doesn't give but an edit keeps (agreed 2026-12-07): staff-given types, the
+        // bank transfer fee (Infosys kept its id 37), types no tick buys, and types whose tick can't be read now (a page
+        // or item closed in the late signup, or ticked Deaktiveret). Infosys kept only the fee and, in the late signup,
+        // the sparkling wine (its id 81); it dropped a junior's junior ticket in the late signup (B4).
+        private void KeepTickets()
+        {
+            foreach (var own in context.OwnTickets.OrderBy(own => own.Id))
+            {
+                var key = BuyingKey(own, context.ConventionStart);
+                var kept =
+                    !own.IsOfferedInSignup
+                    || own.Kind == TicketKind.BankFee
+                    || key == null
+                    || PageWithItem(key) == null;
+                if (
+                    kept
+                    && !outcome.Plan.TicketTypeIds.Contains(own.Id)
+                    && !outcome.Plan.KeptTicketTypeIds.Contains(own.Id)
+                )
+                {
+                    outcome.Plan.KeptTicketTypeIds.Add(own.Id);
+                }
             }
         }
 
@@ -2536,6 +2652,63 @@ public static class SignupEngine
                 ["max"] = max,
             };
     }
+
+    /// <summary>
+    /// The signup's tick for a ticket type and its value (Infosys loadSignup): entry:partout or entry:&lt;day&gt; for an
+    /// entrance (day 1 is the convention's first day), sleeping:… for a night's sleep, junior:entrance, the misc
+    /// checkboxes, and the amount of misc:extra_support / misc:secret_support. None for a parent's ticket (the
+    /// participant category buys it), the bank transfer fee and other types, or a day ticket without the convention's
+    /// start or before it.
+    /// </summary>
+    public static (string Key, string Value)? TickOf(TicketOption ticket, DateOnly? conventionStart)
+    {
+        switch (ticket.Kind)
+        {
+            case TicketKind.Entrance:
+            case TicketKind.Sleeping:
+                var group = ticket.Kind == TicketKind.Entrance ? "entry" : "sleeping";
+                if (ticket.IsAllConvention)
+                {
+                    return ($"{group}:partout", "on");
+                }
+                if (conventionStart is not { } start || ticket.Day < start)
+                {
+                    return null;
+                }
+                return ($"{group}:{ticket.Day.DayNumber - start.DayNumber + 1}", "on");
+            case TicketKind.Junior:
+            case TicketKind.JuniorReserve:
+                return ("junior:entrance", "on");
+            case TicketKind.AleaMembership:
+                return ("misc:alea", "on");
+            case TicketKind.TicketFee:
+                return ("misc:ticket_fee", "on");
+            case TicketKind.Mattress:
+                return ("misc:mattres", "on");
+            case TicketKind.Bus:
+                return ("misc:fastaval_bus", "on");
+            case TicketKind.Party:
+                return ("misc:party1", "on");
+            case TicketKind.RichUncle:
+                return ("misc:extra_support", ticket.Price.ToString(CultureInfo.InvariantCulture));
+            case TicketKind.SecretUncle:
+                return ("misc:secret_support", ticket.Price.ToString(CultureInfo.InvariantCulture));
+            default:
+                return null;
+        }
+    }
+
+    // The key whose value buys a ticket type: its tick, or the participant category for a parent's ticket
+    public static string? BuyingKey(TicketOption ticket, DateOnly? conventionStart) =>
+        ticket.Kind == TicketKind.Parent ? "participant" : TickOf(ticket, conventionStart)?.Key;
+
+    // The checkboxes activity_language:<value> and sleeping_area:<value> by their participant values
+    public static string LanguageValue(ParticipantLanguage language) =>
+        Languages.Single(entry => entry.Value == language).Key;
+
+    public static string SleepingAreaValue(SleepingArea area) => SleepingAreas.Single(entry => entry.Value == area).Key;
+
+    public static string HeroPeriodValue(HeroPeriod period) => HeroPeriods.Single(entry => entry.Value == period).Key;
 
     // A value as the text the browser would send: a string, or a number's text. Anything else is no text.
     public static string? TextOf(JsonNode? node) =>

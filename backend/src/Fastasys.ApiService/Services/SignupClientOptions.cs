@@ -25,4 +25,8 @@ public class SignupClientOptions
     // How many signups one IP address may send to api/signup/submit per minute. Each submit without errors stores a
     // row, so this is much lower than the read limit; Infosys had no limit.
     public int SubmitRequestsPerMinute { get; set; } = 30;
+
+    // How many wrong participant passwords one IP address may send per hour (SignupPasswordGuard); then it can't try
+    // any until the hour is over. Each participant is also locked for 15 minutes after 10 wrong tries in a row.
+    public int WrongPasswordsPerHour { get; set; } = 20;
 }

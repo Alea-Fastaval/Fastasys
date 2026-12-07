@@ -124,7 +124,7 @@ describe('ParticipantPriceComponent', () => {
     ]);
   });
 
-  it('leaves out the original price, and its divider, until the signup is ported', async () => {
+  it('leaves out the original price, and its divider, without a confirmed signup', async () => {
     const element = await render({ ...price, originalPrice: null }, 450);
 
     expect(element.querySelector('.original-price')).toBeNull();

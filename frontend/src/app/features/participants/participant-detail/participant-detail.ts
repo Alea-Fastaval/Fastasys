@@ -7,7 +7,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Participant, ParticipantDetails, ParticipantOptions } from '@shared/types';
 import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { AuthService } from '@shared/services';
+import { AuthService, TranslationService } from '@shared/services';
 import { ParticipantFlashService } from '../participant-flash.service';
 import { FocusOnShowDirective } from './focus-on-show.directive';
 import { ParticipantWearComponent } from '../participant-wear/participant-wear';
@@ -123,6 +123,7 @@ export class ParticipantDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly flashService = inject(ParticipantFlashService);
+  private readonly translation = inject(TranslationService);
   // The seat editor (Aktiviteter "Ret/slet") also needs the right to edit activities. Infosys: Activity-admin,
   // Infonaut or admin.
   private readonly mayEditSeats = inject(AuthService).hasPrivilege('activity_edit');
@@ -144,6 +145,9 @@ export class ParticipantDetailComponent {
   public readonly saved = signal<string | null>(null);
   public readonly failed = signal<string | null>(null);
   public readonly errorKey = signal<string | null>(null);
+  // "Nyt kodeord": the participant's new password, shown once (the API keeps only its hash)
+  public readonly newPassword = signal<string | null>(null);
+  public readonly passwordBusy = signal(false);
 
   public readonly pronounFirstChoices = PRONOUN_FIRST_CHOICES;
   public readonly pronounCodes = PRONOUN_CODES;
@@ -501,6 +505,26 @@ export class ParticipantDetailComponent {
       });
   }
 
+  // "Nyt kodeord" (agreed 2026-12-07): a new 6-digit password for the participant's signup and the Fastaval app. The old
+  // one stops working, so the user confirms first.
+  public createPassword(p: Participant): void {
+    if (this.passwordBusy() || !confirm(this.translation.translate('participants.newPassword.confirm'))) return;
+
+    this.passwordBusy.set(true);
+    this.newPassword.set(null);
+    this.http.post<{ password: string }>(`/api/participants/${p.id}/password`, null).subscribe({
+      next: response => {
+        this.passwordBusy.set(false);
+        this.errorKey.set(null);
+        this.newPassword.set(response.password);
+      },
+      error: () => {
+        this.passwordBusy.set(false);
+        this.errorKey.set('passwordCreateFailed');
+      },
+    });
+  }
+
   // Infosys: the left and right arrow keys show the previous and next participant, unless the user is typing
   @HostListener('document:keyup', ['$event'])
   public onKeyUp(event: KeyboardEvent): void {
@@ -527,6 +551,7 @@ export class ParticipantDetailComponent {
     this.participant.set(null);
     this.notFound.set(false);
     this.editor.set(null);
+    this.newPassword.set(null);
     this.http.get<Participant>(`/api/participants/${id}`).subscribe({
       next: participant => {
         this.participant.set(participant);

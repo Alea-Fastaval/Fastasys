@@ -51,7 +51,7 @@ public class ParticipantPriceTests
     }
 
     [Fact]
-    public void OriginalPrice_IsSentAsNull_UntilTheSignupIsPorted()
+    public void OriginalPrice_IsSentAsNull_WithoutAConfirmedSignup()
     {
         var json = JsonSerializer.SerializeToElement(Price with { OriginalPrice = null }, JsonSerializerOptions.Web);
 

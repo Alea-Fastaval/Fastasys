@@ -45,8 +45,8 @@ export function priceDifferences(price: ParticipantPrice, amountPaid: number): P
 // signup, what the participant's tickets, food, wear, activities and the like cost, what they have paid, and the
 // difference both for the signup and at check-in. Unlike the other boxes, Infosys shows it to its Read-only roles.
 // The API works out the amounts and the totals (see ParticipantPriceDto in ParticipantsController); this box shows
-// them as they are. "Oprindelig pris fra tilmelding" is left out while the API sends null for it: the signup that
-// stores it is not ported yet.
+// them as they are. "Oprindelig pris fra tilmelding" is left out while the API sends null for it: the participant never
+// confirmed a signup (Infosys showed 0).
 @Component({
   selector: 'app-participant-price',
   imports: [Card, TranslatePipe],

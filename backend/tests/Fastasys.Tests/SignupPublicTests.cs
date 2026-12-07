@@ -67,7 +67,14 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
         InfosysDbContext db,
         DateTimeOffset now,
         ConventionOptions? convention = null
-    ) => new(db, Options.Create(convention ?? Convention), new TestClock(now), NullLogger<SignupController>.Instance);
+    ) =>
+        new(
+            db,
+            Options.Create(convention ?? Convention),
+            new TestClock(now),
+            new SignupPasswordGuard(Options.Create(new SignupClientOptions())),
+            NullLogger<SignupController>.Instance
+        );
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);

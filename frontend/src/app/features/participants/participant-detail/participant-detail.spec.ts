@@ -114,7 +114,7 @@ const participant: Participant = {
   previousId: 3,
   nextId: 9,
   canEdit: true,
-  // The participant has nothing that costs anything; the signup's original price is not ported yet
+  // The participant has nothing that costs anything and never confirmed a signup (no original price)
   price: {
     originalPrice: null,
     entry: 0,
@@ -500,6 +500,51 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(actions).toEqual(['printCharacterSheet', 'paymentMode']);
     expect(element.querySelector('.card-actions app-button.character-sheet button')).not.toBeNull();
     expect(element.querySelector('.card-actions a')).toBeNull();
+    // Nor can they make a new password
+    expect(element.querySelector('.card-actions app-button.new-password')).toBeNull();
+  });
+
+  it('makes a new password after the user confirms, and shows it once', async () => {
+    // Agreed 2026-12-07: the API keeps only the password's hash, so the user passes the new one on
+    const { component, element, fixture, params } = await setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const button = () => element.querySelector<HTMLButtonElement>('.card-actions app-button.new-password button');
+
+    button()?.click();
+    httpMock.expectNone({ method: 'POST' });
+    button()?.click();
+    fixture.detectChanges();
+    expect(button()?.disabled).toBe(true);
+    httpMock.expectOne({ method: 'POST', url: '/api/participants/7/password' }).flush({ password: '482913' });
+    fixture.detectChanges();
+
+    expect(confirm).toHaveBeenCalledWith('participants.newPassword.confirm');
+    expect(component.newPassword()).toBe('482913');
+    expect(element.querySelector('.new-password-shown')).not.toBeNull();
+    expect(button()?.disabled).toBe(false);
+
+    // Gone when the next participant is shown
+    params.next(convertToParamMap({ id: '9' }));
+    httpMock.expectOne('/api/participants/9').flush({ ...participant, id: 9 });
+    fixture.detectChanges();
+    expect(component.newPassword()).toBeNull();
+    expect(element.querySelector('.new-password-shown')).toBeNull();
+  });
+
+  it('says so when no new password could be made', async () => {
+    const { component, element, fixture } = await setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    component.createPassword(shown(component));
+    httpMock
+      .expectOne({ method: 'POST', url: '/api/participants/7/password' })
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(component.errorKey()).toBe('passwordCreateFailed');
+    expect(component.newPassword()).toBeNull();
+    expect(element.querySelector('.new-password-shown')).toBeNull();
+    expect(component.passwordBusy()).toBe(false);
   });
 
   it('shows the boxes below the notes, read-only, to viewers who may view activities', async () => {

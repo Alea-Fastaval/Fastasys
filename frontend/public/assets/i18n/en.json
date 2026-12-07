@@ -540,6 +540,11 @@
       "paymentMode": "Payment mode",
       "characterSheet": "Character sheet"
     },
+    "newPassword": {
+      "button": "New password",
+      "confirm": "Make a new password for the participant? The old password stops working.",
+      "shown": "The participant's new password is {{password}}. It is only shown here, so pass it on to the participant now."
+    },
     "wear": {
       "title": "Wear",
       "pieces": "pcs.",
@@ -667,7 +672,8 @@
       "signupDeleteFailed": "Could not delete the signup",
       "entranceFoodWearUpdateFailed": "Could not update the participant.",
       "heroAvailabilityUpdateFailed": "Could not update the participant.",
-      "heroAvailabilityNotUpdated": "The participant's hero task signups were not updated."
+      "heroAvailabilityNotUpdated": "The participant's hero task signups were not updated.",
+      "passwordCreateFailed": "Could not make a new password."
     },
     "seats": {
       "title": "Update activities",

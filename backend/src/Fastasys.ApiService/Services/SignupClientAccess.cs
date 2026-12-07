@@ -23,6 +23,7 @@ public static class SignupClientAccess
     )
     {
         services.Configure<SignupClientOptions>(configuration.GetSection(SignupClientOptions.Section));
+        services.AddSingleton<SignupPasswordGuard>();
 
         services.AddCors();
         services

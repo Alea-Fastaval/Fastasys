@@ -94,7 +94,13 @@ public class SignupSubmitTests(TestWebApplicationFactory factory) : IClassFixtur
     }
 
     private static SignupController Signup(InfosysDbContext db) =>
-        new(db, Options.Create(Convention), new TestClock(OnTime), NullLogger<SignupController>.Instance);
+        new(
+            db,
+            Options.Create(Convention),
+            new TestClock(OnTime),
+            new SignupPasswordGuard(Options.Create(new SignupClientOptions())),
+            NullLogger<SignupController>.Instance
+        );
 
     private static JsonObject ValidSignup() =>
         new()

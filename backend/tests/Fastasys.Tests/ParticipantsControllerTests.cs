@@ -906,9 +906,9 @@ public class ParticipantsControllerTests
     public async Task Get_PricesWhatTheParticipantHas()
     {
         // Infosys visdeltager's Pris breakdown box (Deltagere::calc*, see PriceRulesTests for the rules). The
-        // participant is a Brætspilsdesigner with Økonomisk støtte.
+        // participant is a Brætspilsdesigner with Økonomisk støtte, whose confirmed signup cost 1200.
         using var db = CreateDbContext();
-        await AddAsync(db, 1, p => { p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId; p.FinancialSupport = true; });
+        await AddAsync(db, 1, p => { p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId; p.FinancialSupport = true; p.OriginalPrice = 1200; });
         await AddAsync(db, 2);
 
         db.TicketTypes.AddRange(
@@ -978,7 +978,7 @@ public class ParticipantsControllerTests
 
         Assert.Equal(
             new ParticipantPriceDto(
-                OriginalPrice: null,
+                OriginalPrice: 1200,
                 Entry: 400 + 150,
                 Food: 45.50m + 30m,
                 Wear: 2 * 100,

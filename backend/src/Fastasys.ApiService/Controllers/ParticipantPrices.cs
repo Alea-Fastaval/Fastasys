@@ -52,8 +52,7 @@ internal static class ParticipantPrices
             .ToList();
 
         return new ParticipantPriceDto(
-            // TODO when the signup is ported (step 9): its stored total (see ParticipantPriceDto)
-            OriginalPrice: null,
+            OriginalPrice: p.OriginalPrice,
             Entry: PriceRules.Entry(tickets),
             Food: PriceRules.Food(food, p.FinancialSupport),
             Wear: PriceRules.Wear(wear),

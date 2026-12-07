@@ -540,6 +540,11 @@
       "paymentMode": "Betalings mode",
       "characterSheet": "Spillerseddel"
     },
+    "newPassword": {
+      "button": "Nyt kodeord",
+      "confirm": "Lav et nyt kodeord til deltageren? Det gamle kodeord holder op med at virke.",
+      "shown": "Deltagerens nye kodeord er {{password}}. Det vises kun her, så giv det videre til deltageren nu."
+    },
     "wear": {
       "title": "Wear",
       "pieces": "stk.",
@@ -667,7 +672,8 @@
       "signupDeleteFailed": "Kunne ikke slette tilmeldingen",
       "entranceFoodWearUpdateFailed": "Kunne ikke opdatere deltageren.",
       "heroAvailabilityUpdateFailed": "Kunne ikke opdatere deltageren.",
-      "heroAvailabilityNotUpdated": "Deltagerens Heltetjanser-tilmeldinger blev ikke opdateret."
+      "heroAvailabilityNotUpdated": "Deltagerens Heltetjanser-tilmeldinger blev ikke opdateret.",
+      "passwordCreateFailed": "Kunne ikke lave et nyt kodeord."
     },
     "seats": {
       "title": "Opdater Aktiviteter",
