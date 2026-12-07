@@ -2360,7 +2360,7 @@ public class SignupEngineTests
     [Fact]
     public void AKeptStaffGivenTicket_IsInTheBreakdownAndTheTotal()
     {
-        // The user, 2026-12-08: last on the page of its tick, or the entry page when it has none. The bank fee and the
+        // The user, 2026-12-07: last on the page of its tick, or the entry page when it has none. The bank fee and the
         // other kept tickets stay out, as in Infosys.
         var party = Ticket(32, 75, TicketKind.Party) with
         {
@@ -2408,7 +2408,7 @@ public class SignupEngineTests
     [Fact]
     public void AnEdit_KeepsACategoryStaffGave()
     {
-        // The user, 2026-12-08. The load sends the category's name, which the form sends back; Infosys set the category
+        // The user, 2026-12-07. The load sends the category's name, which the form sends back; Infosys set the category
         // the form sent, so a Freeloader who edited became a Deltager.
         var (outcome, participant) = EditByFreeloader(Valid("Freeloader"), BaseContext);
 

@@ -994,7 +994,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_ShowsAnOriginalPriceOf0_WithoutAConfirmedSignup()
     {
-        // Infosys's original_price defaults to 0 and the box shows it (the user, 2026-12-08)
+        // Infosys's original_price defaults to 0 and the box shows it (the user, 2026-12-07)
         using var db = CreateDbContext();
         await AddAsync(db, 1);
 

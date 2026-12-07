@@ -1100,7 +1100,7 @@ public static class SignupEngine
         // The participant category (the parent ticket is picked in Run)
         private bool ApplyCategory(string pageKey, string key, string text)
         {
-            // An edit keeps a category staff gave (the user, 2026-12-08): the form sends back the value the load gave
+            // An edit keeps a category staff gave (the user, 2026-12-07): the form sends back the value the load gave
             // (the category's name), and can't change it. Infosys set the category the form sent, so a Freeloader who
             // edited became a Deltager.
             if (HasStaffCategory)
@@ -2573,7 +2573,7 @@ public static class SignupEngine
             }
         }
 
-        // A kept staff-given ticket is in the breakdown and the total (the user, 2026-12-08), last on the page of its tick,
+        // A kept staff-given ticket is in the breakdown and the total (the user, 2026-12-07), last on the page of its tick,
         // or the entry page when it has none: {key: staff_ticket, value: its name, id, price}
         private void AddStaffTicketLine(TicketOption ticket, string? key)
         {

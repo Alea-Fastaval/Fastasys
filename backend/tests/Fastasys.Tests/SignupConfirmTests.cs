@@ -465,7 +465,7 @@ public class SignupConfirmTests
     [Fact]
     public async Task AFreeloadersEdit_KeepsTheirCategory_AndChargesTheirStaffGivenTicket()
     {
-        // The user, 2026-12-08: a category staff gave stays through an edit (Infosys made the Freeloader a Deltager),
+        // The user, 2026-12-07: a category staff gave stays through an edit (Infosys made the Freeloader a Deltager),
         // and a kept staff-given ticket is in the breakdown, the total and the original price
         const int freeloader = 5;
         const int staffExtra = 6;
