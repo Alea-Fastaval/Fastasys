@@ -71,7 +71,8 @@ public static class SignupPrefill
             type.IsForAleaMembers,
             type.IsForOrganizers,
             type.IsFastaFamily,
-            type.IsOfferedInSignup
+            type.IsOfferedInSignup,
+            type.Name
         );
 
     /// <summary>The participant's signup as the form's values, and warnings for what can't be shown.</summary>
@@ -204,7 +205,8 @@ public static class SignupPrefill
         };
 
     // Infosys: Arrangør for an organizer category, else the category's name; Fastasys's categories are named Junior and
-    // Forældre, so the signup's values are used for them
+    // Forældre, so the signup's values are used for them. A category staff gave (Freeloader) is sent by its name, which
+    // an edit sends back to keep it.
     private static string CategoryValue(Participant participant)
     {
         if (participant.Category?.IsOrganizer == true)

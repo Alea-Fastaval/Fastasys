@@ -35,7 +35,7 @@ public class ParticipantPriceTests
     public void Totals_LeaveTheOriginalPriceOut()
     {
         // "Oprindelig pris fra tilmelding" is shown for comparison only
-        var withoutOriginal = Price with { OriginalPrice = null };
+        var withoutOriginal = Price with { OriginalPrice = 0 };
 
         Assert.Equal(Price.SignupTotal, withoutOriginal.SignupTotal);
         Assert.Equal(Price.CheckInTotal, withoutOriginal.CheckInTotal);
@@ -48,13 +48,5 @@ public class ParticipantPriceTests
 
         Assert.Equal(965.50m, json.GetProperty("signupTotal").GetDecimal());
         Assert.Equal(905.50m, json.GetProperty("checkInTotal").GetDecimal());
-    }
-
-    [Fact]
-    public void OriginalPrice_IsSentAsNull_WithoutAConfirmedSignup()
-    {
-        var json = JsonSerializer.SerializeToElement(Price with { OriginalPrice = null }, JsonSerializerOptions.Web);
-
-        Assert.Equal(JsonValueKind.Null, json.GetProperty("originalPrice").ValueKind);
     }
 }

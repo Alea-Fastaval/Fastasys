@@ -1,7 +1,6 @@
 <app-card [title]="'participants.price.title' | translate">
   <table class="price-breakdown">
     <tbody>
-      @if (price.originalPrice !== null) {
       <tr class="original-price">
         <td>{{ 'participants.price.originalPrice' | translate }}</td>
         <td class="amount">{{ priceText(price.originalPrice) }}</td>
@@ -9,7 +8,6 @@
       <tr class="divider">
         <td colspan="2"><hr /></td>
       </tr>
-      }
       <tr class="entry">
         <td>{{ 'participants.price.entry' | translate }}</td>
         <td class="amount">{{ priceText(price.entry) }}</td>

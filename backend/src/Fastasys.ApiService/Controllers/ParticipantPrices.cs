@@ -52,7 +52,7 @@ internal static class ParticipantPrices
             .ToList();
 
         return new ParticipantPriceDto(
-            OriginalPrice: p.OriginalPrice,
+            OriginalPrice: p.OriginalPrice ?? 0,
             Entry: PriceRules.Entry(tickets),
             Food: PriceRules.Food(food, p.FinancialSupport),
             Wear: PriceRules.Wear(wear),

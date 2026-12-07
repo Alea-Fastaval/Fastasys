@@ -124,13 +124,12 @@ describe('ParticipantPriceComponent', () => {
     ]);
   });
 
-  it('leaves out the original price, and its divider, without a confirmed signup', async () => {
-    const element = await render({ ...price, originalPrice: null }, 450);
+  it('shows an original price of 0 without a confirmed signup, like Infosys', async () => {
+    const element = await render({ ...price, originalPrice: 0 }, 450);
 
-    expect(element.querySelector('.original-price')).toBeNull();
     const rows = [...element.querySelectorAll('.price-breakdown tr')].map(rowText);
-    expect(rows[0]).toEqual(['participants.price.entry', '400 DKK']);
-    expect(rows.filter(row => row.length === 0).length).toBe(1);
+    expect(rows[0]).toEqual(['participants.price.originalPrice', '0 DKK']);
+    expect(rows.filter(row => row.length === 0).length).toBe(2);
   });
 
   it('shows øre in the language of the page', async () => {

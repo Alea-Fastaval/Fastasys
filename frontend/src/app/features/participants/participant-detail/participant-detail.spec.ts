@@ -114,9 +114,9 @@ const participant: Participant = {
   previousId: 3,
   nextId: 9,
   canEdit: true,
-  // The participant has nothing that costs anything and never confirmed a signup (no original price)
+  // The participant has nothing that costs anything and never confirmed a signup (original price 0)
   price: {
-    originalPrice: null,
+    originalPrice: 0,
     entry: 0,
     food: 0,
     wear: 0,
@@ -375,7 +375,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
 
   it('passes the price and the amount paid to the Pris breakdown box', async () => {
     const price: ParticipantPrice = {
-      originalPrice: null,
+      originalPrice: 0,
       entry: 400,
       food: 150,
       wear: 200,

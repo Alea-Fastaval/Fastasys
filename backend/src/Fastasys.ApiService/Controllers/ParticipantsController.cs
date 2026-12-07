@@ -103,8 +103,8 @@ public record ParticipantHeroSignupDto(string? Category, DateOnly Date, string H
 //
 // The fields are Deltagere::calc*, ported in PriceRules and loaded by ParticipantPrices:
 // - OriginalPrice, "Oprindelig pris fra tilmelding": deltagere.original_price, the total the signup calculated and
-//   stored when it was confirmed (step 9d). It is not part of the totals. It is null for a participant who never
-//   confirmed a signup (Infosys showed 0), and the box then leaves the line out.
+//   stored when it was confirmed (step 9d). It is not part of the totals. It is 0 for a participant who never
+//   confirmed a signup, as Infosys showed it (the user, 2026-12-08).
 // - Entry, "Indgang + overnatning" (calcEntry): the entrance and sleeping tickets.
 // - Food, "Mad" (calcFood): the food orders' portions, with free meals for Økonomisk støtte (PriceRules.Food).
 // - Wear, "Wear" (calcWear): UnitPrice × Amount over the wear orders (see ParticipantWearOrderDto).
@@ -119,7 +119,7 @@ public record ParticipantHeroSignupDto(string? Category, DateOnly Date, string H
 // Infosys's totals also add 300 for each of rig_onkel and hemmelig_onkel (calcRichBastard), with no line in the box.
 // Those admin-only columns are not ported; new signups buy "Rig onkel" tickets instead, which are in Other.
 public record ParticipantPriceDto(
-    decimal? OriginalPrice,
+    decimal OriginalPrice,
     decimal Entry,
     decimal Food,
     decimal Wear,

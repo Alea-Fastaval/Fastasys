@@ -462,6 +462,55 @@ public class SignupConfirmTests
         );
     }
 
+    [Fact]
+    public async Task AFreeloadersEdit_KeepsTheirCategory_AndChargesTheirStaffGivenTicket()
+    {
+        // The user, 2026-12-08: a category staff gave stays through an edit (Infosys made the Freeloader a Deltager),
+        // and a kept staff-given ticket is in the breakdown, the total and the original price
+        const int freeloader = 5;
+        const int staffExtra = 6;
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+        (await db.Participants.SingleAsync(Ct)).CategoryId = freeloader;
+        db.TicketTypes.Add(
+            Ticket(staffExtra, "Ekstra (personale)", 50, TicketKind.Other, partout: false, offered: false)
+        );
+        db.ParticipantTickets.Add(new ParticipantTicket { ParticipantId = 5, TicketTypeId = staffExtra });
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var (_, loaded) = await LoadAsync(db, "5", "123456");
+        var asDeltager = await Signup(db)
+            .Submit(
+                new SignupSubmitRequestDto
+                {
+                    Signup = NewSignup(),
+                    Language = "da",
+                    Info = Info(5),
+                },
+                Ct
+            );
+        var signup = NewSignup();
+        signup["practical"]!["participant"] = "Freeloader";
+        var (status, response) = await ConfirmAsync(db, await SubmitAsync(db, signup, Info(5)), Info(5));
+
+        Assert.Equal("Freeloader", (string?)loaded.Signup["participant"]);
+        Assert.Equal(
+            """{"practical":[{"type":"option_disabled","id":"participant","value":"Deltager"}]}""",
+            Result(asDeltager).Value.Result.Errors.ToJsonString()
+        );
+        Assert.Equal(StatusCodes.Status200OK, status);
+        Assert.Equal(400 + 30 + 50, response.Result.Total);
+        Assert.Contains(
+            """{"key":"staff_ticket","value":"Ekstra (personale)","id":6,"price":50}""",
+            response.Result.Categories["entry"]!.AsArray().Select(line => line!.ToJsonString())
+        );
+        var participant = await SignupPrefill.WithSignup(db.Participants.AsNoTracking()).SingleAsync(Ct);
+        Assert.Equal(freeloader, participant.CategoryId);
+        Assert.Equal(400 + 30 + 50, participant.OriginalPrice);
+        Assert.Equal([Partout, staffExtra], participant.Tickets.Select(ticket => ticket.TicketTypeId).Order());
+    }
+
     [Theory]
     [InlineData(false, null)]
     [InlineData(true, 6)]

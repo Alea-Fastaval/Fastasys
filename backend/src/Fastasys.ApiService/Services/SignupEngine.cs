@@ -109,7 +109,8 @@ public static class SignupEngine
         ["evening"] = HeroPeriod.Evening,
     };
 
-    // A ticket type the signup may pick (IsOfferedInSignup), or one a participant who edits their signup has
+    // A ticket type the signup may pick (IsOfferedInSignup), or one a participant who edits their signup has. The name
+    // is only needed for a staff-given ticket's line in the breakdown.
     public sealed record TicketOption(
         int Id,
         int Price,
@@ -120,7 +121,8 @@ public static class SignupEngine
         bool IsForAleaMembers = false,
         bool IsForOrganizers = false,
         bool IsFastaFamily = false,
-        bool IsOfferedInSignup = true
+        bool IsOfferedInSignup = true,
+        string Name = ""
     );
 
     // A food type on a serving (main's model: a day and meal period with the food types served)
@@ -348,6 +350,13 @@ public static class SignupEngine
         private bool IsOrganizer => categoryId == ParticipantCategory.OrganizerId;
 
         private bool IsJunior => categoryId == ParticipantCategory.JuniorId;
+
+        // An edit by a participant whose category staff gave and the form doesn't offer (Fastasys: Freeloader). The
+        // signup's rules treat them as no particular category, and their wear prices are their category's.
+        private bool HasStaffCategory =>
+            participant.Id != 0
+            && context.PreviousValues.ContainsKey("participant")
+            && !CategoryByValue.Values.Contains(participant.CategoryId);
 
         public Outcome Run()
         {
@@ -789,8 +798,13 @@ public static class SignupEngine
                     continue;
                 }
 
-                // A radio or select sends one of its choices, and not one its rules close (the caps, B8)
-                if (entry?.Item.Type is "radio" or "select" && TextOf(value) is { } chosen)
+                // A radio or select sends one of its choices, and not one its rules close (the caps, B8). A category
+                // staff gave isn't a choice; ApplyCategory checks it.
+                if (
+                    entry?.Item.Type is "radio" or "select"
+                    && TextOf(value) is { } chosen
+                    && !(key == "participant" && HasStaffCategory)
+                )
                 {
                     if (!IsChoice(entry.Item, chosen))
                     {
@@ -861,7 +875,11 @@ public static class SignupEngine
         }
 
         // Puts a line first in a page's breakdown, joining what the page already has (e.g. its page_disabled warning)
-        private void AddFirstLine(string pageKey, JsonObject line, decimal price)
+        private void AddFirstLine(string pageKey, JsonObject line, decimal price) =>
+            AddLine(pageKey, line, price, true);
+
+        // Puts a line first or last (before the sub_total) in a page's breakdown, joining what the page already has
+        private void AddLine(string pageKey, JsonObject line, decimal price, bool first)
         {
             if (outcome.Categories[pageKey] is not JsonArray entries)
             {
@@ -869,11 +887,14 @@ public static class SignupEngine
                 return;
             }
 
-            entries.Insert(0, line);
-            if (
-                entries.OfType<JsonObject>().FirstOrDefault(entry => TextOf(entry["key"]) == "sub_total") is
-                { } subTotal
-            )
+            var subTotal = entries.OfType<JsonObject>().FirstOrDefault(entry => TextOf(entry["key"]) == "sub_total");
+            entries.Insert(
+                first ? 0
+                    : subTotal == null ? entries.Count
+                    : entries.IndexOf(subTotal),
+                line
+            );
+            if (subTotal != null)
             {
                 subTotal["value"] = subTotal["value"]!.GetValue<decimal>() + price;
             }
@@ -1079,6 +1100,27 @@ public static class SignupEngine
         // The participant category (the parent ticket is picked in Run)
         private bool ApplyCategory(string pageKey, string key, string text)
         {
+            // An edit keeps a category staff gave (the user, 2026-12-08): the form sends back the value the load gave
+            // (the category's name), and can't change it. Infosys set the category the form sent, so a Freeloader who
+            // edited became a Deltager.
+            if (HasStaffCategory)
+            {
+                if (IsPreviousValue(key, text))
+                {
+                    return true;
+                }
+                AddError(
+                    pageKey,
+                    new JsonObject
+                    {
+                        ["type"] = "option_disabled",
+                        ["id"] = key,
+                        ["value"] = text,
+                    }
+                );
+                return false;
+            }
+
             if (!CategoryByValue.TryGetValue(text, out var category) || !context.CategoryIds.Contains(category))
             {
                 AddError(pageKey, WrongEnum(key, text));
@@ -2523,8 +2565,34 @@ public static class SignupEngine
                 )
                 {
                     outcome.Plan.KeptTicketTypeIds.Add(own.Id);
+                    if (!own.IsOfferedInSignup)
+                    {
+                        AddStaffTicketLine(own, key);
+                    }
                 }
             }
+        }
+
+        // A kept staff-given ticket is in the breakdown and the total (the user, 2026-12-08), last on the page of its tick,
+        // or the entry page when it has none: {key: staff_ticket, value: its name, id, price}
+        private void AddStaffTicketLine(TicketOption ticket, string? key)
+        {
+            var page = (key == null ? null : context.Pages.Keys.Order(StringComparer.Ordinal).FirstOrDefault(HasItem))
+                ?? "entry";
+            AddLine(
+                page,
+                new JsonObject
+                {
+                    ["key"] = "staff_ticket",
+                    ["value"] = ticket.Name,
+                    ["id"] = ticket.Id,
+                    ["price"] = ticket.Price,
+                },
+                ticket.Price,
+                first: false
+            );
+
+            bool HasItem(string pageKey) => Lookup(pageKey, context.Pages[pageKey]).ContainsKey(key!);
         }
 
         private string? PageWithItem(string infosysId) =>

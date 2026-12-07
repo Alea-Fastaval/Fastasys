@@ -44,7 +44,7 @@ const existing: Participant = {
   nextId: null,
   canEdit: true,
   price: {
-    originalPrice: null,
+    originalPrice: 0,
     entry: 0,
     food: 0,
     wear: 0,

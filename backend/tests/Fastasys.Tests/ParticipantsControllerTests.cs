@@ -348,13 +348,13 @@ public class ParticipantsControllerTests
         Assert.Null(participant.Details.SleepingNote);
         Assert.Equal("Brætspilsdesigner", participant.Details.OrganizerAreaName);
         // Sleeping places are not ported yet; the participant page shows that while they are null.
-        // The participant has no wear, tickets or meals, so nothing costs anything. The signup's original price comes
-        // with the signup.
+        // The participant has no wear, tickets or meals, so nothing costs anything. Without a confirmed signup the
+        // original price is 0, as in Infosys.
         Assert.Empty(participant.Details.WearOrders);
         Assert.Empty(participant.Details.Tickets);
         Assert.Empty(participant.Details.Meals);
         Assert.Null(participant.Details.SleepingPlaces);
-        Assert.Equal(new ParticipantPriceDto(null, 0, 0, 0, 0, 0, 0, 0), participant.Price);
+        Assert.Equal(new ParticipantPriceDto(0, 0, 0, 0, 0, 0, 0, 0), participant.Price);
         // No photo and no template yet
         Assert.Equal(new ParticipantIdCardDto(null, null, null, null), participant.Details.IdCard);
         // The hero force tasks are not ported yet either; the participant hasn't said when they can help
@@ -989,6 +989,18 @@ public class ParticipantsControllerTests
             price);
         Assert.Equal(1010.50m, price.SignupTotal);
         Assert.Equal(1000.50m, price.CheckInTotal);
+    }
+
+    [Fact]
+    public async Task Get_ShowsAnOriginalPriceOf0_WithoutAConfirmedSignup()
+    {
+        // Infosys's original_price defaults to 0 and the box shows it (the user, 2026-12-08)
+        using var db = CreateDbContext();
+        await AddAsync(db, 1);
+
+        var price = Ok(await CreateController(db).Get(1)).Price;
+
+        Assert.Equal(0, price.OriginalPrice);
     }
 
     [Fact]

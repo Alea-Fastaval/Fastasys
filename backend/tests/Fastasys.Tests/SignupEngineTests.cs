@@ -2357,6 +2357,100 @@ public class SignupEngineTests
         Assert.Equal(120, outcome.Total);
     }
 
+    [Fact]
+    public void AKeptStaffGivenTicket_IsInTheBreakdownAndTheTotal()
+    {
+        // The user, 2026-12-08: last on the page of its tick, or the entry page when it has none. The bank fee and the
+        // other kept tickets stay out, as in Infosys.
+        var party = Ticket(32, 75, TicketKind.Party) with
+        {
+            IsOfferedInSignup = false,
+            Name = "Ottofest (personale)",
+        };
+        var extra = Ticket(33, 50, TicketKind.Other) with { IsOfferedInSignup = false, Name = "Ekstra" };
+        var junior = Ticket(34, 30, TicketKind.Junior) with { IsOfferedInSignup = false, Name = "Junior (personale)" };
+        var signup = Valid("entry", new JsonObject { ["entry:1"] = "on" });
+
+        var (outcome, _) = Apply(signup, BaseContext with { OwnTickets = [junior, extra, party, BankFee] });
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal([31, 32, 33, 34], outcome.Plan.KeptTicketTypeIds);
+        Assert.Equal(["entry:1", "staff_ticket", "staff_ticket", "sub_total"], LineKeys(outcome, "entry"));
+        AssertJson(
+            """
+            [
+              {"key":"entry:1","value":"on","price":120},
+              {"key":"staff_ticket","value":"Ottofest (personale)","id":32,"price":75},
+              {"key":"staff_ticket","value":"Ekstra","id":33,"price":50},
+              {"key":"sub_total","value":245}
+            ]
+            """,
+            outcome.Categories["entry"]
+        );
+        AssertJson(
+            """[{"key":"staff_ticket","value":"Junior (personale)","id":34,"price":30},{"key":"sub_total","value":30}]""",
+            outcome.Categories["junior"]
+        );
+        Assert.Equal(120 + 75 + 50 + 30, outcome.Total);
+        Assert.Equal(outcome.Total, outcome.Plan.OriginalPrice);
+    }
+
+    // Freeloader: a category staff give, which the signup doesn't offer
+    private const int Freeloader = 5;
+
+    private static (Outcome Outcome, Participant Participant) EditByFreeloader(JsonObject signup, Context context)
+    {
+        var participant = new Participant { Id = 7, CategoryId = Freeloader };
+        var edit = context with { PreviousValues = new Dictionary<string, string> { ["participant"] = "Freeloader" } };
+        return (SignupEngine.Apply(signup, edit, participant), participant);
+    }
+
+    [Fact]
+    public void AnEdit_KeepsACategoryStaffGave()
+    {
+        // The user, 2026-12-08. The load sends the category's name, which the form sends back; Infosys set the category
+        // the form sent, so a Freeloader who edited became a Deltager.
+        var (outcome, participant) = EditByFreeloader(Valid("Freeloader"), BaseContext);
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal(Freeloader, participant.CategoryId);
+        Assert.Equal("Freeloader", (string?)Line(outcome, "practical", "participant")["value"]);
+    }
+
+    [Theory]
+    [InlineData("Deltager")]
+    [InlineData("Arrangør")]
+    public void AnEdit_CantChangeACategoryStaffGave(string category)
+    {
+        var (outcome, participant) = EditByFreeloader(Valid(category), BaseContext);
+
+        AssertJson(
+            $$"""{"type":"option_disabled","id":"participant","value":"{{category}}"}""",
+            Error(outcome, "practical", "option_disabled")
+        );
+        Assert.Equal(Freeloader, participant.CategoryId);
+    }
+
+    [Fact]
+    public void AnEdit_KeepsACategoryStaffGave_ThoughTheFormsRadioDoesntHaveIt()
+    {
+        var signup = SeededSignup();
+        signup["practical"]!["participant"] = "Freeloader";
+
+        var (outcome, participant) = EditByFreeloader(signup, SeededContext());
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal(Freeloader, participant.CategoryId);
+    }
+
+    [Fact]
+    public void ANewParticipant_CantPickACategoryStaffGive()
+    {
+        var (outcome, _) = Apply(Valid("Freeloader"));
+
+        Assert.Contains("wrong_enum", ErrorTypes(outcome, "practical"));
+    }
+
     [Theory]
     [InlineData(true, new[] { 13, 16, 24 })]
     [InlineData(false, new[] { 24 })]

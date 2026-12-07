@@ -129,8 +129,8 @@ export interface Participant {
 // API)
 export interface ParticipantPrice {
   // "Oprindelig pris fra tilmelding": the price the signup calculated when it was confirmed; not part of the totals.
-  // null for a participant who never confirmed a signup.
-  originalPrice: number | null;
+  // 0 for a participant who never confirmed a signup (Infosys's default).
+  originalPrice: number;
   // "Indgang + overnatning"
   entry: number;
   food: number;
