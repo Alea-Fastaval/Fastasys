@@ -15,6 +15,7 @@ import { ActivitySettingsComponent } from './features/management/activity-settin
 import { SignupSettingsComponent } from './features/management/signup-settings/signup-settings';
 import { SignupPagesComponent } from './features/management/signup-pages/signup-pages';
 import { SignupSubmissionsComponent } from './features/management/signup-submissions/signup-submissions';
+import { SignupResetComponent } from './features/management/signup-reset/signup-reset';
 import { ParticipantDetailComponent } from './features/participants/participant-detail/participant-detail';
 import { ParticipantFormComponent } from './features/participants/participant-form/participant-form';
 import { ParticipantSeatsComponent } from './features/participants/participant-seats/participant-seats';
@@ -206,6 +207,12 @@ export const routes: Routes = [
     component: SignupSubmissionsComponent,
     canActivate: [authGuard],
     data: { page: ['nav.signup', 'infosysNav.signupSubmissions'] },
+  },
+  {
+    path: 'management/signup-reset',
+    component: SignupResetComponent,
+    canActivate: [authGuard],
+    data: { page: ['nav.signup', 'infosysNav.resetSignup'] },
   },
   {
     path: 'participants/:id/hero-availability',

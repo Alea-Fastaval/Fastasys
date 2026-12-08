@@ -156,13 +156,17 @@ export const navigation: readonly NavigationItem[] = [
       { label: 'infosysNav.privileges', path: '/user-management/roles', adminOnly: true },
       { label: 'infosysNav.generateNameBadges' },
       { label: 'infosysNav.evaluationEmail' },
-      { label: 'infosysNav.resetSignup' },
     ],
   },
   {
     label: 'nav.signup',
     icon: 'user-switch',
-    activePaths: ['/management/signup-settings', '/management/signup-pages', '/management/signup-submissions'],
+    activePaths: [
+      '/management/signup-settings',
+      '/management/signup-pages',
+      '/management/signup-submissions',
+      '/management/signup-reset',
+    ],
     links: [
       { label: 'infosysNav.customizeSignupPages', path: '/management/signup-pages', privileges: ['signup_form_edit'] },
       { label: 'infosysNav.signupSettings', path: '/management/signup-settings', privileges: ['signup_form_edit'] },
@@ -171,6 +175,8 @@ export const navigation: readonly NavigationItem[] = [
         path: '/management/signup-submissions',
         privileges: ['signup_form_edit'],
       },
+      // Infosys had it in the Admin menu; moved here on 2026-12-07, still only for the Admin role
+      { label: 'infosysNav.resetSignup', path: '/management/signup-reset', adminOnly: true },
     ],
   },
   { label: 'infosysNav.tasks', icon: 'profile', path: '/communications' },

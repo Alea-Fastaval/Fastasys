@@ -1296,6 +1296,17 @@
     "updated": "Signup settings saved.",
     "forbidden": "You do not have permission to manage signup settings."
   },
+  "signupReset": {
+    "title": "Reset signup",
+    "question": "Are you sure you want to delete all signups?",
+    "description": "Every participant is deleted with everything that belongs to them (tickets, food, wear, activity wishes, seats, hero force shifts, payments and ID photos), and every signup, also the unconfirmed ones. Activities, ticket types and settings are kept, and the signup is not switched off.",
+    "confirm": "Yes, I understand this is a one-way street.",
+    "submit": "Do it!",
+    "reset": "Signups reset",
+    "notConfirmed": "Not resetting as you did not confirm",
+    "resetFailed": "Could not reset the signup. Nothing was deleted.",
+    "forbidden": "Only administrators can reset the signup."
+  },
   "signupSubmissions": {
     "title": "Unconfirmed signups",
     "description": "Signups that were sent but never confirmed. Confirmed signups are participants and are found under Participants.",

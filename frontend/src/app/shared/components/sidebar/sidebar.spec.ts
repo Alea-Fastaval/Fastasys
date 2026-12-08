@@ -123,10 +123,27 @@ describe('Sidebar', () => {
       '/resources/tickets/new',
       '/resources/tickets/stats',
     ]);
+    // "Nulstil tilmelding" is only for the Admin role
     expect(links('nav.signup')).toEqual([
       '/management/signup-pages',
       '/management/signup-settings',
       '/management/signup-submissions',
+    ]);
+    TestBed.inject(AuthService).currentUser.set({
+      id: 1,
+      username: 'admin',
+      firstName: 'Admin',
+      lastName: 'User',
+      email: '',
+      roles: ['Admin'],
+      privileges: [],
+    });
+    fixture.detectChanges();
+    expect(links('nav.signup')).toEqual([
+      '/management/signup-pages',
+      '/management/signup-settings',
+      '/management/signup-submissions',
+      '/management/signup-reset',
     ]);
   });
 

@@ -37,3 +37,13 @@ export interface UnconfirmedSignupSubmission {
 export interface DeletedSignupSubmissions {
   deleted: number;
 }
+
+// POST /api/management/signup-reset (Admin only); confirm is Infosys's "one-way street" checkbox
+export interface ResetSignup {
+  confirm: boolean;
+}
+
+export interface ResetSignupResult {
+  deletedParticipants: number;
+  deletedSubmissions: number;
+}

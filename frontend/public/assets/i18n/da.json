@@ -1296,6 +1296,17 @@
     "updated": "Tilmeldingsindstillingerne er gemt.",
     "forbidden": "Du har ikke adgang til at ændre tilmeldingsindstillinger."
   },
+  "signupReset": {
+    "title": "Nulstil tilmelding",
+    "question": "Er du sikker på du vil slette alle tilmeldinger?",
+    "description": "Alle deltagere slettes med alt, der hører til dem (billetter, mad, wear, aktivitetsønsker, pladser, heltetjanser, betalinger og ID-billeder), og alle tilmeldinger, også de ubekræftede. Aktiviteter, billettyper og indstillinger bevares, og tilmeldingen bliver ikke slået fra.",
+    "confirm": "Ja, jeg er med på det er en one-way street.",
+    "submit": "Slet alle tilmeldinger",
+    "reset": "Tilmeldingerne er slettet.",
+    "notConfirmed": "Intet slettet, da du ikke bekræftede.",
+    "resetFailed": "Kunne ikke nulstille tilmeldingen. Intet er slettet.",
+    "forbidden": "Kun administratorer kan nulstille tilmeldingen."
+  },
   "signupSubmissions": {
     "title": "Ubekræftede tilmeldinger",
     "description": "Tilmeldinger, der er sendt, men aldrig bekræftet. Bekræftede tilmeldinger er deltagere og findes under Deltagere.",
