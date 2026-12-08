@@ -33,6 +33,26 @@ describe('WearHandoutComponent (Infosys wear/handout)', () => {
     return { fixture, component: fixture.componentInstance, element: fixture.nativeElement as HTMLElement };
   };
 
+  // What the user does: type the id in the field and press the button, or Enter
+  it.each(['button', 'enter'])('sends the id typed in the field (%s)', async how => {
+    const { fixture, element } = await render();
+
+    const input = element.querySelector<HTMLInputElement>('input#user-id');
+    if (!input) throw new Error('No id field');
+    input.value = '4';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    if (how === 'button') {
+      element.querySelector<HTMLButtonElement>('app-button.mark-done button')?.click();
+    } else {
+      input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+    }
+
+    const request = http.expectOne('/api/wear-handout');
+    expect(request.request.body).toEqual({ input: '4' });
+    request.flush(result);
+  });
+
   it('hands out the scanned participant\'s wear and offers "Undo"', async () => {
     const { fixture, component, element } = await render();
 

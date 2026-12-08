@@ -43,7 +43,9 @@ export class CheckInComponent implements AfterViewInit {
   private readonly http = inject(HttpClient);
   private readonly translation = inject(TranslationService);
 
-  @ViewChild('userId') private readonly userIdInput?: ElementRef<HTMLInputElement>;
+  // Not named "userId": in the template a reference with that name would hide the property, so [(ngModel)] would
+  // never fill it
+  @ViewChild('userIdInput') private readonly userIdInput?: ElementRef<HTMLInputElement>;
 
   public userId = '';
   public readonly busy = signal(false);
