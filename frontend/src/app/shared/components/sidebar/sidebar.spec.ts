@@ -123,7 +123,11 @@ describe('Sidebar', () => {
       '/resources/tickets/new',
       '/resources/tickets/stats',
     ]);
-    expect(links('nav.signup')).toEqual(['/management/signup-pages', '/management/signup-settings']);
+    expect(links('nav.signup')).toEqual([
+      '/management/signup-pages',
+      '/management/signup-settings',
+      '/management/signup-submissions',
+    ]);
   });
 
   it('marks the Wear group active on the wear pages', async () => {

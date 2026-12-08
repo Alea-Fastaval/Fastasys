@@ -185,6 +185,7 @@
     "resetSignup": "Nulstil tilmelding",
     "customizeSignupPages": "Tilpas sider",
     "signupSettings": "Indstillinger",
+    "signupSubmissions": "Ubekræftede tilmeldinger",
     "tasks": "Opgaver"
   },
   "common": {
@@ -1294,6 +1295,33 @@
     "updateFailed": "Kunne ikke gemme tilmeldingsindstillingerne. Prøv igen.",
     "updated": "Tilmeldingsindstillingerne er gemt.",
     "forbidden": "Du har ikke adgang til at ændre tilmeldingsindstillinger."
+  },
+  "signupSubmissions": {
+    "title": "Ubekræftede tilmeldinger",
+    "description": "Tilmeldinger, der er sendt, men aldrig bekræftet. Bekræftede tilmeldinger er deltagere og findes under Deltagere.",
+    "loading": "Henter ubekræftede tilmeldinger…",
+    "retry": "Prøv igen",
+    "empty": "Der er ingen ubekræftede tilmeldinger.",
+    "createdAt": "Oprettet",
+    "name": "Navn",
+    "email": "E-mail",
+    "language": "Sprog",
+    "participant": "Deltager",
+    "newParticipant": "Ny",
+    "languages": {
+      "da": "Dansk",
+      "en": "Engelsk"
+    },
+    "delete": "Slet",
+    "deleteAll": "Slet alle",
+    "confirmDelete": "Er du sikker på, at du vil slette tilmeldingen?",
+    "confirmDeleteAll": "Er du sikker på, at du vil slette alle ubekræftede tilmeldinger?",
+    "deleted": "Tilmeldingen er slettet.",
+    "allDeleted": "{{count}} ubekræftede tilmeldinger er slettet.",
+    "loadFailed": "De ubekræftede tilmeldinger kunne ikke hentes.",
+    "deleteFailed": "Kunne ikke slette. Prøv igen.",
+    "notFound": "Tilmeldingen findes ikke længere. Listen er opdateret.",
+    "forbidden": "Du har ikke adgang til at administrere tilmeldingen."
   },
   "signupPages": {
     "title": "Administration af tilmeldingssider",

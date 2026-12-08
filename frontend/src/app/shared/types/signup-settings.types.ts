@@ -21,3 +21,19 @@ export interface SignupSettings {
 export interface UpdateSignupSettings {
   isOpen: boolean;
 }
+
+// A signup that was sent but never confirmed (GET /api/management/signup-submissions). Name and email are what the
+// person typed ("" when missing); participantId is the participant who edited their signup, null for a new one.
+// createdAt is a UTC instant.
+export interface UnconfirmedSignupSubmission {
+  id: number;
+  createdAt: string;
+  language: string;
+  participantId: number | null;
+  name: string;
+  email: string;
+}
+
+export interface DeletedSignupSubmissions {
+  deleted: number;
+}

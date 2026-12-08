@@ -1,0 +1,62 @@
+<div class="page-container">
+  <header class="page-header">
+    <h1>{{ 'signupSubmissions.title' | translate }}</h1>
+    @if (submissions()?.length) {
+    <app-button class="delete-all" appearance="danger" icon="delete" [disabled]="busy()" (click)="deleteAll()">
+      {{ 'signupSubmissions.deleteAll' | translate }}
+    </app-button>
+    }
+  </header>
+  <p class="hint">{{ 'signupSubmissions.description' | translate }}</p>
+
+  @if (loading()) {
+  <p role="status">{{ 'signupSubmissions.loading' | translate }}</p>
+  } @if (message(); as message) {
+  <p class="flash" role="status">{{ 'signupSubmissions.' + message | translate: { count: '' + deletedCount() } }}</p>
+  } @if (error(); as error) {
+  <p class="flash error" role="alert">{{ 'signupSubmissions.' + error | translate }}</p>
+  @if (error === 'loadFailed') {
+  <app-button class="retry" appearance="quiet" (click)="load()" [disabled]="loading()">
+    {{ 'signupSubmissions.retry' | translate }}
+  </app-button>
+  } } @if (submissions(); as list) { @if (list.length === 0) {
+  <p class="empty">{{ 'signupSubmissions.empty' | translate }}</p>
+  } @else {
+  <app-card>
+    <table class="submission-table">
+      <thead>
+        <tr>
+          <th>{{ 'signupSubmissions.createdAt' | translate }}</th>
+          <th>{{ 'signupSubmissions.name' | translate }}</th>
+          <th>{{ 'signupSubmissions.email' | translate }}</th>
+          <th>{{ 'signupSubmissions.language' | translate }}</th>
+          <th>{{ 'signupSubmissions.participant' | translate }}</th>
+          <th class="actions"><span class="visually-hidden">{{ 'signupSubmissions.delete' | translate }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (submission of list; track submission.id) {
+        <tr>
+          <td class="created">{{ createdText(submission) }}</td>
+          <td class="name">{{ submission.name || '–' }}</td>
+          <td class="email">{{ submission.email || '–' }}</td>
+          <td class="language">
+            @if (languageKey(submission); as key) { {{ key | translate }} } @else { {{ submission.language }} }
+          </td>
+          <td class="participant">
+            @if (submission.participantId === null) { {{ 'signupSubmissions.newParticipant' | translate }} } @else {
+            <a [routerLink]="['/participants', submission.participantId]">{{ submission.participantId }}</a>
+            }
+          </td>
+          <td class="actions">
+            <app-button appearance="quiet" icon="delete" [disabled]="busy()" (click)="delete(submission)">
+              {{ 'signupSubmissions.delete' | translate }}
+            </app-button>
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </app-card>
+  } }
+</div>

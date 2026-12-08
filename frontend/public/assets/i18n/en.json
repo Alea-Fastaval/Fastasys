@@ -185,6 +185,7 @@
     "resetSignup": "Reset signup",
     "customizeSignupPages": "Customize pages",
     "signupSettings": "Settings",
+    "signupSubmissions": "Unconfirmed signups",
     "tasks": "Tasks"
   },
   "common": {
@@ -1294,6 +1295,33 @@
     "updateFailed": "Could not save the signup settings. Please try again.",
     "updated": "Signup settings saved.",
     "forbidden": "You do not have permission to manage signup settings."
+  },
+  "signupSubmissions": {
+    "title": "Unconfirmed signups",
+    "description": "Signups that were sent but never confirmed. Confirmed signups are participants and are found under Participants.",
+    "loading": "Loading unconfirmed signups…",
+    "retry": "Try again",
+    "empty": "There are no unconfirmed signups.",
+    "createdAt": "Created",
+    "name": "Name",
+    "email": "Email",
+    "language": "Language",
+    "participant": "Participant",
+    "newParticipant": "New",
+    "languages": {
+      "da": "Danish",
+      "en": "English"
+    },
+    "delete": "Delete",
+    "deleteAll": "Delete all",
+    "confirmDelete": "Are you sure you want to delete the signup?",
+    "confirmDeleteAll": "Are you sure you want to delete all unconfirmed signups?",
+    "deleted": "The signup has been deleted.",
+    "allDeleted": "{{count}} unconfirmed signups have been deleted.",
+    "loadFailed": "Could not load the unconfirmed signups.",
+    "deleteFailed": "Could not delete. Please try again.",
+    "notFound": "The signup no longer exists. The list has been updated.",
+    "forbidden": "You do not have permission to manage the signup."
   },
   "signupPages": {
     "title": "Signup page administration",
