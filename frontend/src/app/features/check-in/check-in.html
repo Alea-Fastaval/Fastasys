@@ -1,0 +1,33 @@
+<div class="page-container">
+  <app-card [title]="'checkIn.title' | translate">
+    <label for="user-id">{{ 'checkIn.scan' | translate }}</label>
+    <div class="scan">
+      <input
+        #userId
+        id="user-id"
+        type="text"
+        name="userId"
+        autocomplete="off"
+        [(ngModel)]="userId"
+        (keyup.enter)="checkIn()"
+      />
+      <app-button appearance="primary" class="check-in" (click)="checkIn()">
+        {{ 'checkIn.submit' | translate }}
+      </app-button>
+    </div>
+
+    @if (result(); as r) {
+    <fieldset class="registration">
+      <legend>{{ 'checkIn.result' | translate }}</legend>
+      <div class="registration-result" [class.error]="r.type === 'error'">
+        <p>{{ r.text }}</p>
+      </div>
+      @for (note of r.notes; track note.kind) {
+      <p class="note" [class]="note.kind">{{ note.text }}</p>
+      } @if (showUndo()) {
+      <app-button class="undo" (click)="undo()"> {{ 'checkIn.undo' | translate }} </app-button>
+      }
+    </fieldset>
+    }
+  </app-card>
+</div>

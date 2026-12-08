@@ -39,6 +39,7 @@ const existing: Participant = {
   categoryId: 2,
   categoryName: 'Arrangør',
   amountPaid: 100,
+  checkInBalance: null,
   smsSignup: false,
   previousId: null,
   nextId: null,

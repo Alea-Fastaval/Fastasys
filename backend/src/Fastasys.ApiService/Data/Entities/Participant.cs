@@ -135,6 +135,12 @@ public class Participant
     // with the old and the new amount, whichever code sets it.
     public int AmountPaid { get; set; }
 
+    // Infosys: checkin_balance ("Afregnet ved check-in"), whole DKK. Check-in settles the difference between the check-in
+    // total and AmountPaid: it stores the difference here (positive: the participant paid it; negative: they got it
+    // back; 0: nothing) and sets AmountPaid to the total, so AmountPaid - CheckInBalance is what was paid before.
+    // null until the participant is checked in. Infosys's money model, approved 2026-12-08.
+    public int? CheckInBalance { get; set; }
+
     // Infosys: admin_note, beskeder, paid_note
     public string AdminNote { get; set; } = string.Empty;
     public string MessageToParticipant { get; set; } = string.Empty;

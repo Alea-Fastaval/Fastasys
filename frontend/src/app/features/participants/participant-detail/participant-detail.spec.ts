@@ -16,6 +16,7 @@ import { AuthService } from '@shared/services';
 import { ParticipantFlashService } from '../participant-flash.service';
 import { ParticipantDetailComponent, editorValue } from './participant-detail';
 import { ParticipantActivitySignupsComponent } from '../participant-activity-signups/participant-activity-signups';
+import { ParticipantPriceComponent } from '../participant-price/participant-price';
 
 const details: ParticipantDetails = {
   organizerAreaId: 2,
@@ -110,6 +111,7 @@ const participant: Participant = {
   categoryId: 1,
   categoryName: 'Deltager',
   amountPaid: 450,
+  checkInBalance: null,
   smsSignup: true,
   previousId: 3,
   nextId: 9,
@@ -311,12 +313,45 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(actions).toContain('checkInAndPrint');
   });
 
-  it('shows "Afregnet ved check-in" as not ported yet', async () => {
-    const { element } = await setup();
+  it('shows "Afregnet ved check-in" as "Ikke tjekket ind" before check-in', async () => {
+    const { fixture, element } = await setup();
 
-    expect(element.querySelector('.checkin-balance dd.not-ported')?.textContent).toContain(
-      'participants.notPortedShort',
-    );
+    expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('participants.notCheckedIn');
+    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid).toBe(450);
+  });
+
+  // Infosys participant.js checkIn: the participant owes 150, so the page asks first, then checks in and reloads
+  it('checks the participant in after "Marker betalt og fortsæt" and shows the balance', async () => {
+    const owing: Participant = {
+      ...participant,
+      price: { ...participant.price, assignedActivities: 600, checkInTotal: 600 },
+      details: { ...details, isAnnulled: false },
+    };
+    const { fixture, element } = await setup(owing);
+
+    element.querySelector<HTMLButtonElement>('.action[data-action="checkIn"] button')?.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.check-in-prompt h2')?.textContent?.trim()).toBe('participants.checkIn.pay');
+
+    element.querySelector<HTMLButtonElement>('.check-in-prompt app-button.mark-paid button')?.click();
+    const request = httpMock.expectOne('/api/participants/7/check-in');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ addPaymentNote: true });
+    request.flush({ participantId: 7, name: 'Testa', balance: 150, sleepsOnPremises: false, isUnder18: false });
+    httpMock.expectOne('/api/participants/7').flush({
+      ...owing,
+      amountPaid: 600,
+      checkInBalance: 150,
+      details: { ...owing.details, checkedInAt: '2027-03-24T09:00:00Z' },
+    });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.check-in-message')?.textContent?.trim()).toBe('participants.checkIn.done');
+    expect(element.querySelector('.check-in-prompt')).toBeNull();
+    expect(element.querySelector('.action[data-action="checkIn"]')).toBeNull();
+    expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('150 DKK');
+    // "Forudbetalt" stays what was paid before check-in
+    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid).toBe(450);
   });
 
   it('shows "Med i Heltestyrken" from the hero force signups', async () => {

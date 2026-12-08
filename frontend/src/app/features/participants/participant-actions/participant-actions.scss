@@ -13,4 +13,40 @@
 .action {
   display: inline-block;
   cursor: not-allowed;
+
+  &.ported {
+    cursor: auto;
+  }
+}
+
+.check-in-message {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--fs-success-bg);
+  color: var(--fs-success);
+
+  &.error {
+    background: var(--fs-danger-bg);
+    color: var(--fs-danger);
+  }
+}
+
+.check-in-prompt {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--fs-divider);
+  border-radius: 8px;
+
+  p {
+    margin: 0 0 0.5rem;
+  }
+
+  h2 {
+    margin: 0 0 1rem;
+  }
+}
+
+.prompt-buttons {
+  display: flex;
+  gap: 0.5rem;
 }

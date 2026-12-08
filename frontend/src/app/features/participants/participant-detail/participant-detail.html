@@ -12,10 +12,10 @@
     } }
   </header>
 
-  <!-- Infosys's buttons above the page: Print spillerseddel, Check in, Send tilmeldings email and the payment mode. Not
-       ported yet; see ParticipantActionsComponent for how. -->
+  <!-- Infosys's buttons above the page: Print spillerseddel, Check in, Send tilmeldings email and the payment mode. Only
+       Check in is ported; see ParticipantActionsComponent for the others. -->
   @if (participant(); as p) {
-  <app-participant-actions [participant]="p" />
+  <app-participant-actions [participant]="p" (checkedIn)="refresh()" />
   } @if (flash(); as f) {
   <p class="flash" [class.error]="f.type === 'error'">{{ 'participants.messages.' + f.key | translate }}</p>
   } @if (errorKey(); as key) {
@@ -180,11 +180,13 @@
         </dd>
       </div>
       <!-- Infosys checkin_balance: what the participant paid (or got back) at check-in, CheckInTotal - AmountPaid at
-           that time, 0 when nothing was owed, and "Ikke tjekket ind" before check-in. It needs a new column, which
-           comes with check-in (a schema change to approve then). -->
+           that time, 0 when nothing was owed, and "Ikke tjekket ind" before check-in -->
       <div class="field checkin-balance">
         <dt>{{ 'participants.fields.checkInBalance' | translate }}:</dt>
-        <dd class="not-ported">{{ 'participants.notPortedShort' | translate }}</dd>
+        <dd>
+          {{ p.checkInBalance === null ? ('participants.notCheckedIn' | translate) :
+          checkInBalanceText(p.checkInBalance) }}
+        </dd>
       </div>
     </dl>
     <hr />
@@ -216,7 +218,7 @@
     <app-participant-sleeping [places]="d.sleepingPlaces" />
     <app-participant-wear [orders]="d.wearOrders" [participantId]="p.id" [canEdit]="mayEditWear" />
     }
-    <app-participant-price [price]="p.price" [amountPaid]="p.amountPaid" />
+    <app-participant-price [price]="p.price" [amountPaid]="prepaid(p)" />
   </div>
 
   @if (p.details; as d) {

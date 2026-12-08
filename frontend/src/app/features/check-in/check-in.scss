@@ -1,0 +1,70 @@
+.page-container {
+  padding: 2rem;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.scan {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+
+  input {
+    font-size: 1.25rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--fs-control-border);
+    border-radius: 4px;
+  }
+}
+
+.registration {
+  margin-top: 1.5rem;
+  border: 1px solid var(--fs-divider);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+}
+
+.registration-result {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--fs-success-bg);
+  color: var(--fs-success);
+  margin-bottom: 0.5rem;
+
+  &.error {
+    background: var(--fs-danger-bg);
+    color: var(--fs-danger);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+// Infosys shows the amount in blue, "sover på Fastaval" in aqua and "under 18" in coral; here the theme's colours
+.note {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  font-weight: 600;
+
+  &.money {
+    background: var(--fs-info-bg);
+    color: var(--fs-info);
+  }
+
+  &.sleeps {
+    background: var(--fs-success-bg);
+    color: var(--fs-success);
+  }
+
+  &.under18 {
+    background: var(--fs-warning-bg);
+    color: var(--fs-warning);
+  }
+}

@@ -41,6 +41,9 @@ public record ParticipantDto(
     int CategoryId,
     string CategoryName,
     int AmountPaid,
+    // "Afregnet ved check-in" (Participant.CheckInBalance): null until checked in. The Pris box shows "Forudbetalt" as
+    // AmountPaid - CheckInBalance, what was paid before check-in (agreed 2026-12-08).
+    int? CheckInBalance,
     bool SmsSignup,
     // Infosys "Vis forrige" / "Vis næste": the participant with the nearest lower / higher id
     int? PreviousId,
@@ -95,11 +98,12 @@ public record ParticipantHeroSignupDto(string? Category, DateOnly Date, string H
 // the box to its Read-only roles and in "Betalings mode" too, unlike the other boxes.
 // The box shows each field below on its own line, then:
 // - "Pris for tilmelding (inklusiv ændringer fra Fastasys)" = SignupTotal (Infosys: "fra infosys")
-// - "Forudbetalt" = AmountPaid
-// - "Difference for tilmelding" = SignupTotal - AmountPaid
+// - "Forudbetalt" = AmountPaid - CheckInBalance (what was paid before check-in; agreed 2026-12-08). Infosys showed
+//   betalt_beloeb, which check-in sets to the check-in total.
+// - "Difference for tilmelding" = SignupTotal - Forudbetalt
 // - "Pris for ikke tildelte aktiviteter" = SignedUpActivities - AssignedActivities
 // - "Total pris ved check-ind" = CheckInTotal (Infosys: "chek-ind")
-// - "Difference ved check-ind (CheckInTotal - AmountPaid):" = CheckInTotal - AmountPaid
+// - "Difference ved check-ind (CheckInTotal - Forudbetalt):" = CheckInTotal - Forudbetalt
 //
 // The fields are Deltagere::calc*, ported in PriceRules and loaded by ParticipantPrices:
 // - OriginalPrice, "Oprindelig pris fra tilmelding": deltagere.original_price, the total the signup calculated and
@@ -1050,6 +1054,7 @@ public class ParticipantsController : ControllerBase
             p.CategoryId,
             p.Category?.Name ?? string.Empty,
             p.AmountPaid,
+            p.CheckInBalance,
             p.SmsSignup,
             previousId,
             nextId,

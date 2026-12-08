@@ -13,7 +13,7 @@ import { FocusOnShowDirective } from './focus-on-show.directive';
 import { ParticipantWearComponent } from '../participant-wear/participant-wear';
 import { ParticipantEntranceFoodComponent } from '../participant-entrance-food/participant-entrance-food';
 import { ParticipantSleepingComponent } from '../participant-sleeping/participant-sleeping';
-import { ParticipantPriceComponent } from '../participant-price/participant-price';
+import { ParticipantPriceComponent, priceText } from '../participant-price/participant-price';
 import { ParticipantActivitiesComponent } from '../participant-activities/participant-activities';
 import { ParticipantActivitySignupsComponent } from '../participant-activity-signups/participant-activity-signups';
 import { ParticipantIdCardComponent } from '../participant-id-card/participant-id-card';
@@ -442,6 +442,17 @@ export class ParticipantDetailComponent {
   // activity-locked
   public canEditSignups(p: Participant): boolean {
     return p.details !== null && !p.details.isActivityLocked;
+  }
+
+  // "Afregnet ved check-in": what the participant paid (or got back) at check-in, e.g. "150 DKK"
+  public checkInBalanceText(balance: number): string {
+    return priceText(balance, this.translation.currentLang());
+  }
+
+  // The Pris box's "Forudbetalt": what was paid before check-in, so the differences stay what they were at check-in
+  // (agreed 2026-12-08). Infosys showed betalt_beloeb, which check-in sets to the check-in total.
+  public prepaid(p: Participant): number {
+    return p.amountPaid - (p.checkInBalance ?? 0);
   }
 
   public selectedLabel(def: EditableField, p: Participant): string {

@@ -86,6 +86,9 @@ builder.Services.AddAuthorizationBuilder()
     // roles with ParticipantController/* may also change them
     .AddPolicy("ParticipantView", "participant_view", "participant_edit")
     .AddPolicy("ParticipantManagement", "participant_edit")
+    // Infosys: Infonaut and Admin check participants in. Here participant editors and the check-in privilege, which the
+    // Infonaut role gets (agreed 2026-12-08).
+    .AddPolicy("CheckIn", "participant_edit", "checkin_edit")
     .AddPolicy("ActivityView", "activity_view", "activity_edit")
     .AddPolicy("ActivityManagement", "activity_edit")
     // Opening the signup; later also editing the signup form (agreed 2026-11-24)

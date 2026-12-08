@@ -23,6 +23,7 @@ import { ParticipantSignupsComponent } from './features/participants/participant
 import { ParticipantPhotoComponent } from './features/participants/participant-photo/participant-photo';
 import { IdCardTemplatesComponent } from './features/id-cards/id-card-templates/id-card-templates';
 import { IdCardsPrintComponent } from './features/id-cards/id-cards-print/id-cards-print';
+import { CheckInComponent } from './features/check-in/check-in';
 import { FoodComponent } from './features/resources/food/food';
 import { FoodPickupComponent } from './features/resources/food/food-pickup';
 import { RoomsComponent } from './features/resources/rooms/rooms';
@@ -120,6 +121,12 @@ export const routes: Routes = [
     component: IdCardsPrintComponent,
     canActivate: [authGuard],
     data: { page: ['nav.participants', 'idCards.title'] },
+  },
+  {
+    path: 'check-in',
+    component: CheckInComponent,
+    canActivate: [authGuard],
+    data: { page: ['nav.participants', 'infosysNav.checkIn'] },
   },
   {
     path: 'activities',

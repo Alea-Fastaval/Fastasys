@@ -28,6 +28,7 @@ public static class DbSeeder
             ("Assign Payment to Participant","payment_participant_edit"),
             ("Assign Sleeping to participant","sleeping_participant_edit"),
             ("Assign Wear to Participant", "wear_participant_edit"),
+            ("Check in Participant", "checkin_edit"),
             ("Distribute Boardgame", "boardgame_distribute_edit"),
             ("Distribute Food", "food_distribute_edit"),
             ("Distribute Wear", "wear_distribute_edit"),
@@ -101,7 +102,8 @@ public static class DbSeeder
 
         // Default Roles with default privileges
 
-        SeedRole(db, "Infonaut", "Member of the Info", []);
+        // Infosys's Infonaut role checks participants in (agreed 2026-12-08)
+        SeedRole(db, "Infonaut", "Member of the Info", ["checkin_edit"]);
         SeedRole(db, "Infoboss", "Manager of the Info", []);
         SeedRole(db, "Food distribution", "Food distribution role", []);
         SeedRole(db, "Activity planner", "Activity planner, Scenario responsible, boardgame responsible", []);

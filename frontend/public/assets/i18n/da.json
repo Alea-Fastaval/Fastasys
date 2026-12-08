@@ -546,6 +546,15 @@
       "confirm": "Lav et nyt kodeord til deltageren? Det gamle kodeord holder op med at virke.",
       "shown": "Deltagerens nye kodeord er {{password}}. Det vises kun her, så giv det videre til deltageren nu."
     },
+    "checkIn": {
+      "outstanding": "Deltageren har et udestående med Fastaval.",
+      "pay": "Deltageren skal betale {{amount}} ekstra",
+      "refund": "Deltageren skal have {{amount}} tilbage",
+      "markPaid": "Marker betalt og fortsæt",
+      "cancel": "Fortryd",
+      "done": "Checkin gennemført",
+      "failed": "Kunne ikke tjekke deltageren ind."
+    },
     "wear": {
       "title": "Wear",
       "pieces": "stk.",
@@ -840,6 +849,29 @@
     "loading": "Henter ID-kortene ...",
     "none": "Ingen ID-kort at vise.",
     "failed": "ID-kortene kunne ikke hentes."
+  },
+  "checkIn": {
+    "title": "Check-in",
+    "scan": "Indtast/scan deltager id",
+    "submit": "Check-in",
+    "result": "Resultat",
+    "undo": "Undo",
+    "checkedIn": "{{name}} (ID: {{id}}) er nu tjekket ind - hvis det er en fejl, så tryk på Undo-knappen.",
+    "undone": "{{name}} (ID: {{id}}) er nu markeret ikke-tjekket-ind - hvis det er en fejl, så tryk på Undo-knappen.",
+    "owes": "Deltageren skylder at betale {{amount}}.",
+    "refund": "Deltageren skal have {{amount}} tilbage.",
+    "sleeps": "Deltageren sover på Fastaval.",
+    "under18": "Deltageren er under 18 år.",
+    "error": "Fejl:",
+    "errors": {
+      "noInput": "Intet id indtastet",
+      "noId": "bruger id mangler",
+      "notFound": "ingen bruger med det id",
+      "alreadyCheckedIn": "deltageren (ID: {{id}}) er allerede tjekket ind.",
+      "annulled": "deltageren (ID: {{id}}) er annulleret.",
+      "undoFailed": "Kunne ikke fjerne sidste registrering",
+      "unknown": "Der skete en ukendt fejl"
+    }
   },
   "idCardTemplates": {
     "title": "ID skabeloner",

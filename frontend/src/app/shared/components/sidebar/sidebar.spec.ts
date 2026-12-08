@@ -147,6 +147,33 @@ describe('Sidebar', () => {
     ]);
   });
 
+  // Check-in-registrering: participant editors and the check-in privilege, which the Infonaut role has (2026-12-08)
+  it('links Check-in-registrering for participant editors and the check-in privilege', () => {
+    const links = () => {
+      const submenu = sidebar.querySelector('button[data-menu-key="nav.participants"]')?.closest('li');
+      return Array.from(submenu?.querySelectorAll('.fs-menu-links a') ?? []).map(link => link.getAttribute('href'));
+    };
+    const signIn = (privileges: string[]) => {
+      TestBed.inject(AuthService).currentUser.set({
+        id: 2,
+        username: 'helper',
+        firstName: 'Test',
+        lastName: 'Hjælper',
+        email: '',
+        roles: [],
+        privileges,
+      });
+      fixture.detectChanges();
+    };
+
+    signIn(['participant_view']);
+    expect(links()).not.toContain('/check-in');
+    signIn(['checkin_edit']);
+    expect(links()).toEqual(['/check-in']);
+    signIn(['participant_edit']);
+    expect(links()).toContain('/check-in');
+  });
+
   it('marks the Wear group active on the wear pages', async () => {
     await router.navigateByUrl('/wear/types/3');
     await fixture.whenStable();

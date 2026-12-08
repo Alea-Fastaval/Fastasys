@@ -546,6 +546,15 @@
       "confirm": "Make a new password for the participant? The old password stops working.",
       "shown": "The participant's new password is {{password}}. It is only shown here, so pass it on to the participant now."
     },
+    "checkIn": {
+      "outstanding": "The participant has an outstanding balance with Fastaval.",
+      "pay": "The participant must pay {{amount}} extra",
+      "refund": "The participant gets {{amount}} back",
+      "markPaid": "Mark paid and continue",
+      "cancel": "Cancel",
+      "done": "Check-in completed",
+      "failed": "Could not check the participant in."
+    },
     "wear": {
       "title": "Wear",
       "pieces": "pcs.",
@@ -840,6 +849,29 @@
     "loading": "Loading the ID cards ...",
     "none": "No ID cards to show.",
     "failed": "The ID cards could not be loaded."
+  },
+  "checkIn": {
+    "title": "Check-in",
+    "scan": "Type/scan participant id",
+    "submit": "Check-in",
+    "result": "Result",
+    "undo": "Undo",
+    "checkedIn": "{{name}} (ID: {{id}}) is now checked in - if this is a mistake, press the Undo button.",
+    "undone": "{{name}} (ID: {{id}}) is now marked not checked in - if this is a mistake, press the Undo button.",
+    "owes": "The participant owes {{amount}}.",
+    "refund": "The participant gets {{amount}} back.",
+    "sleeps": "The participant sleeps at Fastaval.",
+    "under18": "The participant is under 18.",
+    "error": "Error:",
+    "errors": {
+      "noInput": "No id typed",
+      "noId": "the user id is missing",
+      "notFound": "no user with that id",
+      "alreadyCheckedIn": "the participant (ID: {{id}}) is already checked in.",
+      "annulled": "the participant (ID: {{id}}) is annulled.",
+      "undoFailed": "Couldn't remove the last registration",
+      "unknown": "An unknown error happened"
+    }
   },
   "idCardTemplates": {
     "title": "ID templates",

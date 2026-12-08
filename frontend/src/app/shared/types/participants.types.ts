@@ -114,6 +114,9 @@ export interface Participant {
   categoryId: number;
   categoryName: string;
   amountPaid: number;
+  // "Afregnet ved check-in": the difference check-in settled (positive paid, negative paid back); null until checked
+  // in. Check-in sets amountPaid to the check-in total, so amountPaid - checkInBalance was paid before.
+  checkInBalance: number | null;
   smsSignup: boolean;
   previousId: number | null;
   nextId: number | null;
@@ -359,6 +362,30 @@ export interface ParticipantOptions {
 
 export interface IdCardTemplateOption {
   id: number;
+  name: string;
+}
+
+// Check-in (CheckInController). The desk sends what was typed or scanned: an id or a badge's barcode.
+export interface CheckInInputDto {
+  input: string;
+}
+
+// The participant page's "Check in"; addPaymentNote after "Marker betalt og fortsæt"
+export interface ParticipantCheckInDto {
+  addPaymentNote: boolean;
+}
+
+// A check-in. balance is what was settled: positive the participant pays it, negative they get it back, 0 nothing.
+export interface CheckInResult {
+  participantId: number;
+  name: string;
+  balance: number;
+  sleepsOnPremises: boolean;
+  isUnder18: boolean;
+}
+
+export interface CheckInUndoResult {
+  participantId: number;
   name: string;
 }
 

@@ -2476,6 +2476,9 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<int>("CategoryId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("CheckInBalance")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("CheckedInAt")
                         .HasColumnType("timestamp with time zone");
 

@@ -28,7 +28,7 @@ export const navigation: readonly NavigationItem[] = [
   {
     label: 'nav.participants',
     icon: 'team',
-    activePaths: ['/participants', '/id-card-templates'],
+    activePaths: ['/participants', '/id-card-templates', '/check-in'],
     links: [
       { label: 'participants.allParticipants', path: '/participants', privileges: participantView },
       {
@@ -40,7 +40,8 @@ export const navigation: readonly NavigationItem[] = [
       { label: 'infosysNav.gameMasters' },
       { label: 'participants.createTitle', path: '/participants/new', privileges: participantEdit },
       { label: 'infosysNav.createAndCheckIn' },
-      { label: 'infosysNav.checkIn' },
+      // Infosys: Infonaut and Admin. Here participant editors and the check-in privilege (agreed 2026-12-08).
+      { label: 'infosysNav.checkIn', path: '/check-in', privileges: ['participant_edit', 'checkin_edit'] },
       { label: 'infosysNav.doubleBookings' },
       { label: 'infosysNav.refunds' },
       { label: 'infosysNav.outstandingPayments' },
