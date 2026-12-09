@@ -98,36 +98,6 @@ builder.Services.AddControllers()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddProblemDetails();
 
-builder.Services.AddOpenApi(options =>
-{
-    options.AddDocumentTransformer((document, context, cancellationToken) =>
-    {
-        document.Info = new OpenApiInfo
-        {
-            Title = "Fastasys API",
-            Version = "v1",
-            Description = "Fastaval Convention Management System - ASP.NET Core Web API"
-        };
-
-        var securityScheme = new OpenApiSecurityScheme
-        {
-            Name = "Authorization",
-            Description = "Enter JWT Bearer token format: `Bearer {your_token}`",
-            In = ParameterLocation.Header,
-            Type = SecuritySchemeType.Http,
-            Scheme = "bearer",
-            BearerFormat = "JWT"
-        };
-
-        document.Components ??= new OpenApiComponents();
-        var schemes = document.Components.SecuritySchemes ?? new Dictionary<string, IOpenApiSecurityScheme>();
-        schemes["Bearer"] = securityScheme;
-        document.Components.SecuritySchemes = schemes;
-
-        return Task.CompletedTask;
-    });
-});
-
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo
@@ -169,9 +139,8 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
 
-// Enable Swagger JSON & OpenAPI
+// Enable Swagger JSON (the OpenAPI document Scalar and Swagger UI read)
 app.UseSwagger();
-app.MapOpenApi();
 
 // Modern Scalar API Reference UI at /scalar/v1
 app.MapScalarApiReference(options =>
