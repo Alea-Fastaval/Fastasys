@@ -2,6 +2,10 @@
   "foodManagement": {
     "admin": "Madadministration",
     "pickup": "Madudlevering",
+    "lookupParticipant": "Find deltager",
+    "currentServing": "I gang nu",
+    "participantOrder": "Deltagerens bestilling",
+    "latestHandout": "Seneste udlevering",
     "servings": "Udleveringstider",
     "orders": "Deltagerbestillinger",
     "market": "Madbørs",
@@ -96,7 +100,6 @@
   },
   "nav": {
     "brand": "FastaSys",
-    "fastival2026": "Fastival 2026",
     "collapseMenu": "Skjul navigation",
     "expandMenu": "Vis navigation",
     "participantRecord": "Stamkort",
@@ -119,6 +122,8 @@
     "logout": "Log ud",
     "menu": "Menu",
     "language": "Sprog",
+    "switchToEnglish": "Skift til engelsk",
+    "switchToDanish": "Skift til dansk",
     "english": "English",
     "danish": "Dansk",
     "management": "Administration"
@@ -384,6 +389,10 @@
     "list": {
       "searchTitle": "Søgning",
       "search": "Søg",
+      "advancedSearch": "Avanceret søgning",
+      "filterResults": "Filtrér resultater",
+      "resetFilter": "Nulstil resultatfilter",
+      "resultsCount": "Resultater: {{count}}",
       "moreColumns": "Tilføj/fjern kolonne",
       "resetColumns": "Reset kolonner",
       "searchLabel": "Søgning",
@@ -1296,7 +1305,8 @@
     "title": "Udseende",
     "light": "Lys",
     "dark": "Mørk",
-    "system": "System"
+    "switchToLight": "Skift til lyst tema",
+    "switchToDark": "Skift til mørkt tema"
   },
   "auth": {
     "showPassword": "Vis adgangskode",

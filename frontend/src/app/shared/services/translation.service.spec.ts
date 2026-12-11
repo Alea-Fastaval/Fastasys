@@ -47,18 +47,11 @@ describe('TranslationService', () => {
   };
 
   beforeEach(() => {
-    globalThis.localStorage?.removeItem('fastasys_lang');
-
     TestBed.configureTestingModule({
       providers: [TranslationService, provideHttpClient(), provideHttpClientTesting()],
     });
 
-    service = TestBed.inject(TranslationService);
     httpMock = TestBed.inject(HttpTestingController);
-
-    // Default load triggered on constructor
-    const req = httpMock.expectOne('/assets/i18n/en.json');
-    req.flush(mockEnDict);
   });
 
   afterEach(() => {
@@ -66,7 +59,21 @@ describe('TranslationService', () => {
     globalThis.localStorage?.clear();
   });
 
-  it('should initialize and load default English dictionary', () => {
+  it('defaults to Danish without saving an implicit choice', () => {
+    localStorage.removeItem('fastasys_lang');
+    service = TestBed.inject(TranslationService);
+    httpMock.expectOne('/assets/i18n/da.json').flush(mockDaDict);
+    expect(service.currentLang()).toBe('da');
+    expect(service.translate('nav.participants')).toBe('Deltagere');
+    expect(document.documentElement.lang).toBe('da');
+    expect(localStorage.getItem('fastasys_lang')).toBeNull();
+  });
+
+  it('restarts using the saved English choice', () => {
+    service = TestBed.inject(TranslationService);
+    httpMock.expectOne('/assets/i18n/en.json').flush(mockEnDict);
+    expect(localStorage.getItem('fastasys_lang')).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
     expect(service.currentLang()).toBe('en');
     expect(service.translate('nav.participants')).toBe('Participants');
     expect(service.translate('nav.management')).toBe('Management');
@@ -81,7 +88,10 @@ describe('TranslationService', () => {
   });
 
   it('should switch language to Danish and update role/nav translations', () => {
+    service = TestBed.inject(TranslationService);
+    httpMock.expectOne('/assets/i18n/en.json').flush(mockEnDict);
     service.setLanguage('da');
+    expect(localStorage.getItem('fastasys_lang')).toBe('da');
 
     const req = httpMock.expectOne('/assets/i18n/da.json');
     expect(req.request.method).toBe('GET');
@@ -98,6 +108,8 @@ describe('TranslationService', () => {
   });
 
   it('should fallback to key if key is missing in dictionary', () => {
+    service = TestBed.inject(TranslationService);
+    httpMock.expectOne('/assets/i18n/en.json').flush(mockEnDict);
     expect(service.translate('nonexistent.key')).toBe('nonexistent.key');
   });
 });

@@ -135,7 +135,7 @@ export const navigation: readonly NavigationItem[] = [
   },
   {
     label: 'infosysNav.admission',
-    icon: 'barcode',
+    icon: 'phosphor:ticket-fill',
     activePaths: ['/resources/tickets'],
     links: [
       { label: 'infosysNav.admissionTypes', path: '/resources/tickets', privileges: entranceView },

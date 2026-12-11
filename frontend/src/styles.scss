@@ -74,16 +74,7 @@ app-toolbar .account-trigger > .ant-btn {
   background: var(--fs-selected);
 }
 
-app-toolbar .lang-switcher-btn > .ant-btn {
-  gap: var(--fs-space-1);
-  padding-inline: var(--fs-space-2);
-}
-
 @media (max-width: 370px) {
-  app-toolbar .lang-switcher-btn > .ant-btn .anticon {
-    display: none;
-  }
-
   app-toolbar .public-links .ant-btn {
     padding-inline: var(--fs-space-1);
   }
@@ -98,7 +89,7 @@ app-toolbar .lang-switcher-btn > .ant-btn {
   overflow: auto;
   padding: var(--fs-space-1);
   color: var(--fs-text);
-  background: var(--fs-surface);
+  background: var(--fs-raised);
   border: 1px solid var(--fs-divider);
   border-radius: var(--fs-radius);
   box-shadow: var(--fs-shadow);

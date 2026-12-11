@@ -13,7 +13,12 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   writable: true,
 });
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  // Keep the existing feature fixtures in their explicitly selected English locale.
+  // Tests that model a first visit clear this preference before creating the app.
+  localStorage.setItem('fastasys_lang', 'en');
+});
 
 @NgModule({ providers: [fastasysIcons] })
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- keep the providers across TestBed resets

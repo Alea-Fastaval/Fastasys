@@ -2,6 +2,10 @@
   "foodManagement": {
     "admin": "Food administration",
     "pickup": "Food pickup",
+    "lookupParticipant": "Find a participant",
+    "currentServing": "Happening now",
+    "participantOrder": "Participant order",
+    "latestHandout": "Latest handout",
     "servings": "Serving times",
     "orders": "Participant orders",
     "market": "Meal exchange",
@@ -96,7 +100,6 @@
   },
   "nav": {
     "brand": "FastaSys",
-    "fastival2026": "Fastival 2026",
     "collapseMenu": "Collapse navigation",
     "expandMenu": "Expand navigation",
     "participantRecord": "Participant record",
@@ -119,6 +122,8 @@
     "logout": "Logout",
     "menu": "Menu",
     "language": "Language",
+    "switchToEnglish": "Switch to English",
+    "switchToDanish": "Switch to Danish",
     "english": "English",
     "danish": "Dansk",
     "management": "Management"
@@ -384,6 +389,10 @@
     "list": {
       "searchTitle": "Search",
       "search": "Search",
+      "advancedSearch": "Advanced search",
+      "filterResults": "Filter results",
+      "resetFilter": "Clear results filter",
+      "resultsCount": "Results: {{count}}",
       "moreColumns": "Add/remove column",
       "resetColumns": "Reset columns",
       "searchLabel": "Search",
@@ -1296,7 +1305,8 @@
     "title": "Appearance",
     "light": "Light",
     "dark": "Dark",
-    "system": "System"
+    "switchToLight": "Switch to light theme",
+    "switchToDark": "Switch to dark theme"
   },
   "auth": {
     "showPassword": "Show password",

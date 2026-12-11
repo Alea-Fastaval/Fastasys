@@ -13,7 +13,7 @@
   gap: var(--fs-space-3);
   min-height: var(--fs-header-height, 64px);
   padding: var(--fs-space-1) var(--fs-space-4);
-  background: var(--fs-surface);
+  background: var(--fs-masthead);
   color: var(--fs-text);
   border-bottom: 1px solid var(--fs-divider);
 }
@@ -78,7 +78,7 @@
 }
 
 .page-breadcrumb {
-  color: var(--fs-muted);
+  color: var(--fs-on-masthead-muted);
   font-size: 0.75rem;
 }
 
@@ -130,11 +130,10 @@
   border-bottom: 1px solid var(--fs-divider);
 }
 
-.flag-img {
-  width: 22px;
-  height: 15px;
-  border-radius: 2px;
-  object-fit: cover;
+.language-flag {
+  display: block;
+  flex: none;
+  object-fit: contain;
 }
 
 @media (max-width: 900px) {

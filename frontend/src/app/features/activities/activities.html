@@ -21,7 +21,8 @@
         @for (activity of group.activities; track activity.id) {
         <li>
           <a [routerLink]="['/activities', activity.id]">
-            <strong>{{ activity.title }} / {{ activity.titleEnglish }}</strong> - <em>ID {{ activity.id }}</em>
+            <strong>{{ activity.title }} / {{ activity.titleEnglish }}</strong>
+            <span class="activity-id">{{ 'activities.fields.id' | translate }} {{ activity.id }}</span>
           </a>
         </li>
         }
