@@ -49,7 +49,9 @@ import { signupPreviewRoutes } from './features/signup/signup-preview.routes';
 import { RunDetailComponent } from './features/runs/run-detail/run-detail';
 import { RunFormComponent } from './features/runs/run-form/run-form';
 import { RunsComponent } from './features/runs/runs';
-import { RolesComponent } from './features/user-management/roles/roles';
+import { RolesComponent, rolesUnsavedGuard } from './features/user-management/roles/roles';
+import { RightsComponent } from './features/user-management/rights/rights';
+import { adminManagementGuard } from './features/user-management/admin-management.guard';
 import {
   EmailTemplatesComponent,
   emailTemplateAccessGuard,
@@ -366,14 +368,21 @@ export const routes: Routes = [
   {
     path: 'user-management/users',
     component: UsersComponent,
-    canActivate: [authGuard],
+    canActivate: [authGuard, adminManagementGuard],
     data: { page: ['infosysNav.admin', 'nav.users'] },
   },
   {
     path: 'user-management/roles',
     component: RolesComponent,
-    canActivate: [authGuard],
-    data: { page: ['infosysNav.admin', 'nav.roles'] },
+    canActivate: [authGuard, adminManagementGuard],
+    canDeactivate: [rolesUnsavedGuard],
+    data: { page: ['infosysNav.admin', 'infosysNav.roles'] },
+  },
+  {
+    path: 'user-management/rights',
+    component: RightsComponent,
+    canActivate: [authGuard, adminManagementGuard],
+    data: { page: ['infosysNav.admin', 'infosysNav.privileges'] },
   },
   {
     path: 'user-management/email-templates',

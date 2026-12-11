@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { UsersComponent } from './users';
 import { User, Role } from '@shared/types';
 import { describe, beforeEach, afterEach, it, expect } from 'vitest';
@@ -10,6 +11,7 @@ describe('UsersComponent', () => {
   let component: UsersComponent;
   let fixture: ComponentFixture<UsersComponent>;
   let httpMock: HttpTestingController;
+  let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
   const mockRoles: Role[] = [
     { id: 1, name: 'Admin', description: 'Administrator', privileges: [] },
@@ -30,9 +32,15 @@ describe('UsersComponent', () => {
   ];
 
   beforeEach(async () => {
+    query = new BehaviorSubject(convertToParamMap({}));
     await TestBed.configureTestingModule({
       imports: [UsersComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: query } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(UsersComponent);
@@ -63,6 +71,19 @@ describe('UsersComponent', () => {
     expect(component.users().length).toBe(1);
     expect(component.users()[0].username).toBe('admin');
     expect(component.availableRoles().length).toBe(2);
+  });
+
+  it('uses the role deep link and does not assign roles to newly created users by default', () => {
+    query.next(convertToParamMap({ roleId: '2' }));
+    handleInit();
+    httpMock.expectOne('/api/users?roleId=2').flush([]);
+    httpMock.expectOne('/api/users/roles').flush(mockRoles);
+    expect(component.roleFilter()).toBe(2);
+
+    component.openCreateUserModal();
+    expect(component.formUser.roleIds).toEqual([]);
+    component.openEditUserModal(mockUsers[0]);
+    expect(component.formUser.roleIds).toEqual([1]);
   });
 
   it('should toggle active status for a user', () => {
