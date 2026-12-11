@@ -25,6 +25,8 @@ describe('Sidebar', () => {
           { path: 'boardgames', children: [] },
           { path: 'shop', children: [] },
           { path: 'wear/types/:id', children: [] },
+          { path: 'user-management/roles', children: [] },
+          { path: 'user-management/rights', children: [] },
         ]),
       ],
     });
@@ -74,6 +76,17 @@ describe('Sidebar', () => {
     await fixture.whenStable();
     const activities = sidebar.querySelector('.fs-menu-group-active button[data-menu-key="nav.activities"]');
     expect(activities?.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('opens Roles and Rights as different Admin destinations with the matching active item', async () => {
+    await click('button[data-menu-key="infosysNav.admin"]');
+    await click('a[href="/user-management/roles"]');
+    expect(router.url).toBe('/user-management/roles');
+    expect(sidebar.querySelector('a[href="/user-management/roles"][aria-current="page"]')).not.toBeNull();
+    await click('a[href="/user-management/rights"]');
+    expect(router.url).toBe('/user-management/rights');
+    expect(sidebar.querySelector('a[href="/user-management/rights"][aria-current="page"]')).not.toBeNull();
+    expect(sidebar.querySelector('a[href="/user-management/roles"][aria-current="page"]')).toBeNull();
   });
 
   it('uses the inline submenu and retains disabled entries', async () => {

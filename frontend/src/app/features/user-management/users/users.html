@@ -32,6 +32,15 @@
         />
       </div>
     </div>
+    <div class="form-field role-filter">
+      <label for="users-role-filter">{{ 'access.filterRole' | translate }}</label>
+      <select id="users-role-filter" appInput (change)="setRoleFilter($any($event.target).value)">
+        <option value="" [selected]="roleFilter() === null">{{ 'access.allRoles' | translate }}</option>
+        @for (role of availableRoles(); track role.id) {
+        <option [value]="role.id" [selected]="roleFilter() === role.id">{{ role.name }}</option>
+        }
+      </select>
+    </div>
   </div>
 
   <nz-table #userTable [nzData]="users()" [nzFrontPagination]="false" [nzShowPagination]="false" class="full-table">
