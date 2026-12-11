@@ -112,7 +112,6 @@
     "wear": "Wear",
     "rooms": "Rooms & Locations",
     "boardgames": "Boardgames",
-    "communications": "Comms",
     "users": "Users",
     "roles": "Roles & Access",
     "login": "Login",
@@ -123,6 +122,9 @@
     "english": "English",
     "danish": "Dansk",
     "management": "Management"
+  },
+  "publicSignupUnavailable": {
+    "message": "Registration through Fastasys is not open. Check the Fastaval website for information on how to register."
   },
   "infosysNav": {
     "overview": "Overview",
@@ -185,8 +187,7 @@
     "resetSignup": "Reset signup",
     "customizeSignupPages": "Customize pages",
     "signupSettings": "Settings",
-    "signupSubmissions": "Unconfirmed signups",
-    "tasks": "Tasks"
+    "signupSubmissions": "Unconfirmed signups"
   },
   "common": {
     "id": "ID",
@@ -1260,14 +1261,6 @@
     "checkout": "Check Out",
     "return": "Return Game",
     "activeLoans": "Active Board Game Loans"
-  },
-  "communications": {
-    "title": "Communications & Support Tickets",
-    "subtitle": "Support tickets, reply threads, email/SMS broadcasts, and newsletters.",
-    "tickets": "Support Tickets",
-    "newsletters": "Newsletters",
-    "createTicket": "Create Support Ticket",
-    "publishNewsletter": "Publish Broadcast Newsletter"
   },
   "appearance": {
     "title": "Appearance",

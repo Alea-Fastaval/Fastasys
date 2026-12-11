@@ -112,7 +112,6 @@
     "wear": "Wear",
     "rooms": "Lokaler & Rum",
     "boardgames": "Brætspiludlån",
-    "communications": "Kommunikation",
     "users": "Brugere",
     "roles": "Roller & Rettigheder",
     "login": "Log ind",
@@ -123,6 +122,9 @@
     "english": "English",
     "danish": "Dansk",
     "management": "Administration"
+  },
+  "publicSignupUnavailable": {
+    "message": "Tilmelding via Fastasys er ikke åben. Se Fastavals hjemmeside for oplysninger om, hvordan du tilmelder dig."
   },
   "infosysNav": {
     "overview": "Oversigt",
@@ -185,8 +187,7 @@
     "resetSignup": "Nulstil tilmelding",
     "customizeSignupPages": "Tilpas sider",
     "signupSettings": "Indstillinger",
-    "signupSubmissions": "Ubekræftede tilmeldinger",
-    "tasks": "Opgaver"
+    "signupSubmissions": "Ubekræftede tilmeldinger"
   },
   "common": {
     "id": "ID",
@@ -1260,14 +1261,6 @@
     "checkout": "Udlån spil",
     "return": "Aflever spil",
     "activeLoans": "Aktive brætspiludlån"
-  },
-  "communications": {
-    "title": "Kommunikation & Supportbilletter",
-    "subtitle": "Supporthenvendelser, beskedtråde, e-mail/SMS udsendelser og nyhedsbreve.",
-    "tickets": "Supportbilletter",
-    "newsletters": "Nyhedsbreve",
-    "createTicket": "Opret supportbillet",
-    "publishNewsletter": "Udsend nyhedsbrev"
   },
   "appearance": {
     "title": "Udseende",
