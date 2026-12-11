@@ -4,8 +4,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Fastasys.Tests;
 
-// Pins when the signup is open, as agreed on 2026-11-24: a person must switch it on AND the opening day must have begun
-// (Danish time). Infosys had no such check; the WordPress plugin had an "åben" setting.
+// Pins local boundaries for the schedule independent of host time zone.
 public class SignupOpeningRulesTests
 {
     private static DateTime Utc(string instant) =>
@@ -15,15 +14,21 @@ public class SignupOpeningRulesTests
         date == null ? null : DateOnly.Parse(date, CultureInfo.InvariantCulture);
 
     [Theory]
-    // Opening day 1 February 2027; Denmark is UTC+1 then
-    [InlineData(true, "2027-02-01", "2027-01-31T22:59:59Z", false)] // 23:59:59 the day before
-    [InlineData(true, "2027-02-01", "2027-01-31T23:00:00Z", true)] // 00:00 on the opening day
-    [InlineData(true, "2027-02-01", "2027-03-25T12:00:00Z", true)] // late signup stays open until switched off
-    [InlineData(false, "2027-02-01", "2027-02-10T12:00:00Z", false)] // the day has come, but nobody switched it on
-    [InlineData(true, null, "2027-02-10T12:00:00Z", false)] // switched on, but the opening day isn't set
-    public void IsOpen_NeedsBothTheSwitchAndTheOpeningDay(bool switchedOn, string? start, string now, bool expected)
+    [InlineData("2026-12-01T00:00:00", "2027-03-29", "2026-11-30T22:59:59Z", false)]
+    [InlineData("2026-12-01T00:00:00", "2027-03-29", "2026-11-30T23:00:00Z", true)]
+    [InlineData("2027-02-01T15:00:30", "2027-03-29", "2027-02-01T14:00:29Z", false)]
+    [InlineData("2027-02-01T15:00:30", "2027-03-29", "2027-02-01T14:00:30Z", true)]
+    [InlineData("2027-02-01T00:00:00", "2027-03-29", "2027-03-29T21:59:59Z", true)]
+    [InlineData("2027-02-01T00:00:00", "2027-03-29", "2027-03-29T22:00:00Z", false)]
+    [InlineData("2027-07-01T16:00:00", "2027-07-02", "2027-07-01T14:00:00Z", true)]
+    [InlineData("2027-10-31T02:30:00", "2027-10-31", "2027-10-31T00:30:00Z", false)]
+    [InlineData("2027-10-31T02:30:00", "2027-10-31", "2027-10-31T01:30:00Z", true)]
+    [InlineData("2027-02-01T00:00:00", null, "2027-02-10T12:00:00Z", false)]
+    [InlineData(null, "2027-03-29", "2027-02-10T12:00:00Z", false)]
+    public void IsOpen_UsesTheCopenhagenOpeningInstantAndInclusiveFinalDay(string? start, string? end, string now, bool expected)
     {
-        Assert.Equal(expected, SignupOpeningRules.IsOpen(switchedOn, Date(start), Utc(now)));
+        var local = start == null ? (DateTime?)null : DateTime.Parse(start, CultureInfo.InvariantCulture);
+        Assert.Equal(expected, SignupOpeningRules.IsOpen(local, Date(end), Utc(now)));
     }
 
     [Theory]

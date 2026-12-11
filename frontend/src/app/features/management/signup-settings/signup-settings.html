@@ -11,25 +11,12 @@
   } } @if (settings(); as s) {
   <app-card [title]="'signupSettings.opening' | translate">
     <p class="signup-status" [class.open]="s.status.isSignupOpen">
-      {{ 'signupSettings.status.' + statusKey(s) | translate: { date: s.status.signupStart ?? '' } }}
+      {{ 'signupSettings.status.' + statusKey(s) | translate: { date: displayOpening(s.signupStartLocal) } }}
     </p>
     <p class="junior-status">
       {{ 'signupSettings.status.' + (s.status.isJuniorSignupOpen ? 'juniorOpen' : 'juniorClosed') | translate }}
     </p>
     <p>{{ 'signupSettings.description' | translate }}</p>
-    <form (ngSubmit)="submit()">
-      <label nz-checkbox name="isOpen" [(ngModel)]="isOpen" [nzDisabled]="busy()" (ngModelChange)="updated.set(false)">
-        {{ 'signupSettings.switch' | translate }}
-      </label>
-      <div class="form-actions">
-        <app-button appearance="primary" type="submit" [disabled]="!canSubmit()">
-          {{ 'common.save' | translate }}
-        </app-button>
-      </div>
-      @if (updated()) {
-      <p role="status">{{ 'signupSettings.updated' | translate }}</p>
-      }
-    </form>
   </app-card>
   <app-card [title]="'signupSettings.dates' | translate">
     <p class="hint">{{ 'signupSettings.datesHint' | translate }}</p>
@@ -43,6 +30,7 @@
           [id]="field.key"
           [name]="field.key"
           [type]="field.type"
+          [attr.step]="field.type === 'datetime-local' ? 1 : null"
           [(ngModel)]="dates[field.key]"
           (ngModelChange)="datesUpdated.set(false)"
         />

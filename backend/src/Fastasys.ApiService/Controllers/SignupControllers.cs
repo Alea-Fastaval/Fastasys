@@ -894,11 +894,7 @@ public class SignupController(
     private async Task<SignupStatusDto> StatusAsync(CancellationToken ct)
     {
         var settings = await ConventionOptions.ReadSettingsAsync(db, ct);
-        return SignupSettingsController.ToStatusDto(
-            settings?.IsOpen ?? false,
-            ConventionOptions.Resolve(convention.Value, settings),
-            clock.GetUtcNow().UtcDateTime
-        );
+        return SignupSettingsController.ToStatusDto(settings, convention.Value, clock.GetUtcNow().UtcDateTime);
     }
 
     private async Task<JsonObject?> StoredConfigAsync(string key, CancellationToken ct)

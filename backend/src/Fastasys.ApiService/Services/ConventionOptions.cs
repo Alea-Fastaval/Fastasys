@@ -21,18 +21,23 @@ public class ConventionOptions
         CancellationToken ct = default
     ) => Resolve(defaults, await ReadSettingsAsync(db, ct));
 
-    public static ConventionOptions Resolve(ConventionOptions defaults, SignupSettings? settings) =>
-        settings is not { DatesRevision: > 0 }
-            ? defaults
-            : new ConventionOptions
-            {
-                Start = settings.ConventionStart,
-                End = settings.ConventionEnd,
-                SignupStart = settings.SignupStart,
-                SignupEnd = settings.SignupEnd,
-                JuniorSignupStart = settings.JuniorSignupStart,
-                PayByDay = settings.PayByDay,
-            };
+    public static ConventionOptions Resolve(ConventionOptions defaults, SignupSettings? settings)
+    {
+        var edited = settings is { DatesRevision: > 0 };
+        var legacyStart = edited ? settings!.SignupStart : defaults.SignupStart;
+        return new ConventionOptions
+        {
+            Start = edited ? settings!.ConventionStart : defaults.Start,
+            End = edited ? settings!.ConventionEnd : defaults.End,
+            SignupStart = legacyStart,
+            // A previously closed schedule did not authorize opening. Keep it closed until an editor saves an opening.
+            SignupStartLocal = settings?.SignupStartLocal
+                ?? (settings is { IsOpen: true } ? legacyStart?.ToDateTime(TimeOnly.MinValue) : null),
+            SignupEnd = edited ? settings!.SignupEnd : defaults.SignupEnd,
+            JuniorSignupStart = edited ? settings!.JuniorSignupStart : defaults.JuniorSignupStart,
+            PayByDay = edited ? settings!.PayByDay : defaults.PayByDay,
+        };
+    }
 
     // Infosys con.start: the convention's first day. Ages are measured on this day, as in Infosys.
     public DateOnly? Start { get; set; }
@@ -40,10 +45,11 @@ public class ConventionOptions
     // Infosys con.end: the convention's last day
     public DateOnly? End { get; set; }
 
-    // Infosys con.signupstart: the day the signup opens, from 00:00 Danish time. Infosys only used it for statistics; the
-    // WordPress plugin's "åben" setting opened the signup. Agreed on 2026-11-24: the signup is open only when this day
-    // has begun AND a person has switched it on (see SignupOpeningRules).
+    // Legacy deployment date, applied at midnight only if the previous schedule was armed.
     public DateOnly? SignupStart { get; set; }
+
+    // Effective opening time, represented as an unspecified Copenhagen wall-clock value.
+    public DateTime? SignupStartLocal { get; private set; }
 
     // Infosys con.signupend: the last day of the ordinary signup. A signup later than this day (Danish time) is a late
     // signup. Infosys already counted the day itself as late; agreed on 2026-11-18 that it is still on time.

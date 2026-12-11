@@ -1,5 +1,5 @@
 // Whether the public signup is open, with the dates behind it (GET /api/signup/status). Dates are Danish calendar days
-// ("2027-02-01"); juniorSignupStart is a UTC instant.
+// ("2027-02-01"); signupOpensAt and juniorSignupStart are UTC instants.
 export interface SignupStatus {
   isSignupOpen: boolean;
   isLateSignup: boolean;
@@ -10,23 +10,21 @@ export interface SignupStatus {
   conventionStart: string | null;
   conventionEnd: string | null;
   payByDay: string | null;
+  signupOpensAt?: string | null;
+  isSignupFinished?: boolean;
 }
 
-// The manual switch (isOpen) and the resulting status (GET /api/management/signup-settings)
+// Copenhagen opening time and the resulting calendar status (GET /api/management/signup-settings)
 export interface SignupSettings {
-  isOpen: boolean;
   status: SignupStatus;
   datesRevision: number;
+  signupStartLocal: string | null;
   juniorSignupStartLocal: string | null;
-}
-
-export interface UpdateSignupSettings {
-  isOpen: boolean;
 }
 
 export interface UpdateSignupDates {
   revision: number;
-  signupStart: string | null;
+  signupStartLocal: string | null;
   signupEnd: string | null;
   juniorSignupStartLocal: string | null;
   conventionStart: string | null;
