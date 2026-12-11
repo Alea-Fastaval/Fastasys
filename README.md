@@ -96,11 +96,17 @@ docker compose -f docker-compose.coolify.yml run --rm --no-deps api --provision-
 ```
 
 This imports only the embedded signup definitions. It does not configure or open registration, run migrations, or
-create development users, participants, or other demo data. The command fills each of the two tables only while it is
-empty, so rerunning it never replaces an existing definition or restores a removed entry in a nonempty table. It is
-not an event-to-event update mechanism. To check a staging setup, log in with an authorized account, check that the
-form pages and configuration modules appear, and save and reopen one representative edit. Verify independently that
-the public signup remains closed.
+create development users, participants, or other demo data. On a partial catalog, it reports missing definitions
+and stops without writes. After comparing the stable keys and approving the missing content, explicitly opt in:
+
+```sh
+docker compose -f docker-compose.coolify.yml run --rm --no-deps api --provision-signup-form --add-missing
+```
+
+This adds only absent embedded keys. It leaves all existing content, revisions, and positions unchanged and appends
+missing pages in their original relative order. Because this can restore a deliberately removed key, do not use it as
+part of normal startup or event-to-event updates. To check staging, use an authorized account to open and save a
+representative page, and verify that public signup remains closed.
 
 ## Checks
 

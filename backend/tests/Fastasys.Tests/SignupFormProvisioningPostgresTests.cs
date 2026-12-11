@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.Tests;
@@ -32,27 +33,49 @@ public class SignupFormProvisioningPostgresTests
     }
 
     [PostgresFact]
-    public async Task ProvisioningOnlyFillsEmptyTablesAndPreservesPreviouslyEditedSections()
+    public async Task PartialCatalogRequiresOptInAndPreservesCustomPagesAndEdits()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
         await using var db = new InfosysDbContext(database.Options);
         await db.Database.MigrateAsync(Ct);
-        var approvedPage = SignupFormSeed.ReadResources("pages").Single(page => page.Key == "welcome");
-        var editedDefinition = SignupFormSeed
-            .PageFromSeed(approvedPage.Key, approvedPage.Json)
-            .Replace("Velkommen", "Arrangørens velkomst", StringComparison.Ordinal);
-
-        db.SignupFormPages.Add(new() { Key = approvedPage.Key, Definition = editedDefinition, Revision = 4 });
+        var seedPages = SignupFormSeed.ReadResources("pages");
+        var welcome = seedPages.Single(page => page.Key == "welcome");
+        var edited = SignupFormJson.ParsePage(SignupFormSeed.PageFromSeed(welcome.Key, welcome.Json));
+        var existingWelcome = SignupFormJson.Serialize(edited with { Order = 9 });
+        var custom = SignupFormJson.Serialize(edited with { Order = 23 });
+        const string customModule = """{"organizerEdit":"Keep this"}""";
+        db.SignupFormPages.AddRange(
+            new() { Key = "welcome", Definition = existingWelcome, Revision = 4 },
+            new() { Key = "organizer-page", Definition = custom, Revision = 2 }
+        );
+        db.SignupConfigModules.Add(new() { Key = "main", Definition = customModule, Revision = 3 });
         await db.SaveChangesAsync(Ct);
 
-        Assert.Equal((0, 8), await SignupFormSeed.ProvisionAsync(db, Ct));
-        var storedPage = await db.SignupFormPages.AsNoTracking().SingleAsync(Ct);
-        Assert.Contains("Arrangørens velkomst", storedPage.Definition);
-        Assert.Equal(4, storedPage.Revision);
+        var originalPages = await db.SignupFormPages.AsNoTracking().ToDictionaryAsync(page => page.Key, Ct);
 
-        db.SignupConfigModules.Remove(await db.SignupConfigModules.SingleAsync(module => module.Key == "hero", Ct));
-        await db.SaveChangesAsync(Ct);
-        Assert.Equal((0, 0), await SignupFormSeed.ProvisionAsync(db, Ct));
-        Assert.False(await db.SignupConfigModules.AnyAsync(module => module.Key == "hero", Ct));
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => SignupFormSeed.ProvisionAsync(db, Ct));
+        Assert.Contains("No changes made", refusal.Message);
+        Assert.Equal(2, await db.SignupFormPages.CountAsync(Ct));
+        Assert.Equal(1, await db.SignupConfigModules.CountAsync(Ct));
+
+        Assert.Equal((10, 7), await SignupFormSeed.ProvisionAsync(db, Ct, addMissing: true));
+        var pages = await db.SignupFormPages.AsNoTracking().ToListAsync(Ct);
+        var savedWelcome = pages.Single(page => page.Key == "welcome");
+        var savedCustom = pages.Single(page => page.Key == "organizer-page");
+        var savedConfig = await db.SignupConfigModules.AsNoTracking().SingleAsync(module => module.Key == "main", Ct);
+        Assert.Equal((originalPages["welcome"].Definition, 4), (savedWelcome.Definition, savedWelcome.Revision));
+        Assert.Equal((originalPages["organizer-page"].Definition, 2), (savedCustom.Definition, savedCustom.Revision));
+        Assert.Equal("Keep this", SignupFormJson.ParseConfig(savedConfig.Definition)["organizerEdit"]!.GetValue<string>());
+        Assert.Equal(3, savedConfig.Revision);
+        var added = pages.Where(page => page.Key is not ("welcome" or "organizer-page"))
+            .OrderBy(page => SignupFormJson.ParsePage(page.Definition).Order).ToArray();
+        var expectedOrder = seedPages.Where(page => page.Key != "welcome")
+            .OrderBy(page => SignupFormJson.ParsePage(page.Json).Order)
+            .ThenBy(page => page.Key, StringComparer.Ordinal)
+            .Select(page => page.Key);
+        Assert.Equal(expectedOrder, added.Select(page => page.Key));
+        Assert.All(added, page => Assert.True(SignupFormJson.ParsePage(page.Definition).Order > 23));
+        Assert.Equal((0, 0), await SignupFormSeed.ProvisionAsync(db, Ct, addMissing: true));
+        Assert.False((await db.SignupSettings.AsNoTracking().SingleAsync(Ct)).IsOpen);
     }
 }

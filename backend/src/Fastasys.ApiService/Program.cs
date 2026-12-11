@@ -10,7 +10,8 @@ using Fastasys.ApiService.helpers;
 using Scalar.AspNetCore;
 
 // Only the explicit one-shot command initializes the form outside Development.
-var provisionSignupForm = args is ["--provision-signup-form"];
+var addMissingSignupDefinitions = args is ["--provision-signup-form", "--add-missing"];
+var provisionSignupForm = addMissingSignupDefinitions || args is ["--provision-signup-form"];
 var builder = WebApplication.CreateBuilder(provisionSignupForm ? [] : args);
 
 if (builder.Environment.IsEnvironment("Testing"))
@@ -164,7 +165,7 @@ if (provisionSignupForm)
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
-    var (pagesAdded, configModulesAdded) = await SignupFormSeed.ProvisionAsync(db);
+    var (pagesAdded, configModulesAdded) = await SignupFormSeed.ProvisionAsync(db, addMissing: addMissingSignupDefinitions);
     app.Logger.LogInformation("Signup form provisioning complete: {PageCount} pages and {ModuleCount} configuration modules added.",
         pagesAdded, configModulesAdded);
     return;
