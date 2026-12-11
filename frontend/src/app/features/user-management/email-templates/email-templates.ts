@@ -117,6 +117,7 @@ export class EmailTemplatesComponent implements OnInit {
 
   public edit(field: Field, value: string) {
     if (this.saving()) return;
+    this.focusedField.set(field);
     this[field].set(value);
     this.editVersion++;
     this.previewResult.set(null);
@@ -124,8 +125,17 @@ export class EmailTemplatesComponent implements OnInit {
     if (this.error() !== 'conflict') this.error.set(null);
   }
 
+  public canInsertPlaceholder(key: string): boolean {
+    return this.focusedField() === 'body' || key === 'eventYear' || key === 'siteName';
+  }
+
   public insertPlaceholder(key: string) {
-    if (this.saving() || !this.template()?.placeholders.some(item => item.key === key)) return;
+    if (
+      this.saving() ||
+      !this.canInsertPlaceholder(key) ||
+      !this.template()?.placeholders.some(item => item.key === key)
+    )
+      return;
     const field = this.focusedField();
     const input = (field === 'subject' ? this.subjectInput() : this.bodyInput())?.nativeElement;
     const text = this[field]();

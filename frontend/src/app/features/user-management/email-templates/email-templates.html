@@ -81,7 +81,7 @@
               [attr.maxlength]="maxSubject"
               [value]="subject()"
               (input)="edit('subject', subjectInput.value)"
-              (focus)="focusedField.set('subject')"
+              (focusin)="focusedField.set('subject')"
               [readonly]="saving()"
               required
             />
@@ -95,7 +95,7 @@
               [attr.maxlength]="maxBody"
               [value]="body()"
               (input)="edit('body', bodyInput.value)"
-              (focus)="focusedField.set('body')"
+              (focusin)="focusedField.set('body')"
               [readonly]="saving()"
               aria-describedby="email-template-body-help"
               required
@@ -105,13 +105,16 @@
             @if (currentTemplate.placeholders.length) {
             <fieldset class="placeholders">
               <legend>{{ 'emailTemplates.placeholders' | translate }}</legend>
-              <p class="hint">{{ 'emailTemplates.insertHelp' | translate }}</p>
+              <p class="hint">
+                {{ (focusedField() === 'subject' ? 'emailTemplates.insertSubjectHelp' : 'emailTemplates.insertHelp') |
+                translate }}
+              </p>
               <ul>
                 @for (item of currentTemplate.placeholders; track item.key) {
                 <li>
                   <app-button
                     size="small"
-                    [disabled]="saving()"
+                    [disabled]="saving() || !canInsertPlaceholder(item.key)"
                     [attr.data-placeholder]="item.key"
                     [ariaLabel]="'emailTemplates.insert' | translate: { name: item.label }"
                     (click)="insertPlaceholder(item.key)"

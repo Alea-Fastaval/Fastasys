@@ -1309,6 +1309,7 @@
     "bodyHelp": "Almindelig tekst. Brug felterne nedenfor til oplysninger, der ændrer sig fra mail til mail.",
     "placeholders": "Dynamiske felter",
     "insertHelp": "Vælg et felt for at indsætte det dér, hvor du sidst skrev.",
+    "insertSubjectHelp": "Kun årstal og hjemmesidens navn kan indsættes i emnet. Klik i beskeden for at indsætte de øvrige felter.",
     "insert": "Indsæt {{name}}",
     "required": "Påkrævet",
     "preview": "Forhåndsvisning",

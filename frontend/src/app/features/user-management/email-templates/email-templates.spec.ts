@@ -27,13 +27,14 @@ const historical: EmailTemplateSummary = {
 const template: EmailTemplate = {
   ...summary,
   language: 'en',
-  subject: 'Registration {{participantNumber}}',
-  body: 'Hello {{firstName}}\nWelcome',
+  subject: 'Registration {{eventYear}}',
+  body: 'Hello {{firstName}}\nWelcome {{participantNumber}}',
   revision: 3,
   sourcePaths: ['include/templates/participant/sendsignupemailen.phtml'],
   placeholders: [
     { key: 'firstName', label: 'First name', example: 'Sam', required: true },
     { key: 'participantNumber', label: 'Participant number', example: '123', required: true },
+    { key: 'eventYear', label: 'Year', example: '2027', required: false },
   ],
 };
 
@@ -99,7 +100,7 @@ describe('Email template editor', () => {
   it('inserts a dynamic field at the caret and previews unsaved text as inert content', () => {
     start();
     const field = input('#email-template-body', 'Hello ');
-    field.dispatchEvent(new Event('focus'));
+    field.dispatchEvent(new Event('focusin', { bubbles: true }));
     field.setSelectionRange(6, 6);
     button('[data-placeholder="firstName"]').click();
     fixture.detectChanges();
@@ -115,6 +116,18 @@ describe('Email template editor', () => {
     expect(output.textContent).toContain('Hello <b>Sam</b>');
     expect(output.querySelector('b')).toBeNull();
     http.expectNone(request => request.method !== 'GET');
+  });
+
+  it('offers only backend-approved fields when editing a subject', () => {
+    start();
+    const field = input('#email-template-subject', 'An event in ');
+    field.dispatchEvent(new Event('focusin', { bubbles: true }));
+    field.setSelectionRange(field.value.length, field.value.length);
+    fixture.detectChanges();
+    expect(button('[data-placeholder="firstName"]').disabled).toBe(true);
+    button('[data-placeholder="eventYear"]').click();
+    fixture.detectChanges();
+    expect(field.value).toBe('An event in {{eventYear}}');
   });
 
   it('disables switching while editing and saves against the current revision', () => {

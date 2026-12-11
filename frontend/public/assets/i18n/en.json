@@ -1309,6 +1309,7 @@
     "bodyHelp": "Plain text. Use the fields below for information that changes with each message.",
     "placeholders": "Dynamic fields",
     "insertHelp": "Choose a field to insert it where you last typed.",
+    "insertSubjectHelp": "Only the event year and site name can go in the subject. Select the message field to insert other fields.",
     "insert": "Insert {{name}}",
     "required": "Required",
     "preview": "Preview",
