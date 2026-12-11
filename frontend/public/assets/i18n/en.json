@@ -1246,14 +1246,12 @@
     },
     "handout": {
       "title": "Wear handout",
-      "scan": "Type/scan participant id",
-      "mark": "Mark handed out",
-      "result": "Result",
-      "undo": "Undo",
+      "scan": "Participant number or badge",
+      "undo": "Undo handout",
       "pieces": "pcs.",
       "inSize": "in size",
-      "marked": "{{name}} (ID: {{id}}) marked as having received wear - if this is a mistake, press the Undo button. Wear to hand out:",
-      "undone": "{{name}} (ID: {{id}}) is no longer marked as having received wear. Wear marked not handed out:",
+      "marked": "Wear for {{name}} (#{{id}}) was marked as handed out.",
+      "undone": "Handout for {{name}} (#{{id}}) was undone.",
       "error": "Error:",
       "errors": {
         "noInput": "No id typed",
@@ -1265,8 +1263,32 @@
         "noWear": "the participant (ID: {{id}}) hasn't ordered wear.",
         "alreadyReceived": "the participant (ID: {{id}}) has already been handed some of their wear.",
         "undoFailed": "Couldn't remove the last registration",
-        "unknown": "An unknown error happened"
-      }
+        "unknown": "An unknown error happened",
+        "reviewChanged": "The order or its status changed. Look up the participant again before recording anything else.",
+        "confirmationUnknown": "Could not verify whether the change was recorded. Look up the participant again before retrying.",
+        "notReceived": "The handout has changed and cannot be undone here.",
+        "forbidden": "You do not have permission to hand out wear."
+      },
+      "lookupHint": "Type a participant number or scan a badge. Nothing is recorded until you confirm.",
+      "lookup": "Find order",
+      "loading": "Loading order…",
+      "reviewTitle": "Check the order",
+      "orderLine": "Order line #{{id}}",
+      "variant": {
+        "Model": "Model",
+        "Design": "Design",
+        "Color": "Color",
+        "Size": "Size"
+      },
+      "cannotConfirm": "Some or all items are already handed out. No second handout is recorded here.",
+      "reviewConfirm": "Continue to confirmation",
+      "confirmTitle": "Confirm handout",
+      "confirmHint": "This marks {{count}} items as handed out together. Check that every item and variant is correct.",
+      "confirm": "Confirm handout",
+      "saving": "Recording…",
+      "lastAction": "Last action",
+      "undoTitle": "Undo this handout?",
+      "undoHint": "Only undo if the participant has not received the items or has returned them."
     },
     "messages": {
       "created": "The wear type was created.",

@@ -1246,14 +1246,12 @@
     },
     "handout": {
       "title": "Wear udlevering",
-      "scan": "Indtast/scan deltager id",
-      "mark": "Marker udleveret",
-      "result": "Resultat",
-      "undo": "Undo",
+      "scan": "Deltagernummer eller navneskilt",
+      "undo": "Fortryd udlevering",
       "pieces": "stk.",
       "inSize": "i str.",
-      "marked": "{{name}} (ID: {{id}}) markeret wear modtaget - hvis det er en fejl, så tryk på Undo-knappen. Wear, der skal udleveres:",
-      "undone": "{{name}} (ID: {{id}}) har fået slettet markeringen for udlevering af wear. Wear markeret ikke udleveret:",
+      "marked": "Wear til {{name}} (#{{id}}) er registreret som udleveret.",
+      "undone": "Udleveringen til {{name}} (#{{id}}) er fortrudt.",
       "error": "Fejl:",
       "errors": {
         "noInput": "Intet id indtastet",
@@ -1265,8 +1263,32 @@
         "noWear": "deltageren (ID: {{id}}) har ikke bestilt wear.",
         "alreadyReceived": "deltageren (ID: {{id}}) har allerede fået udleveret noget af sit wear.",
         "undoFailed": "Kunne ikke fjerne sidste registrering",
-        "unknown": "Der skete en ukendt fejl"
-      }
+        "unknown": "Der skete en ukendt fejl",
+        "reviewChanged": "Bestillingen eller status er ændret. Slå deltageren op igen, før du registrerer mere.",
+        "confirmationUnknown": "Kunne ikke bekræfte, om ændringen blev registreret. Slå deltageren op igen, før du prøver igen.",
+        "notReceived": "Udleveringen er ændret og kan ikke fortrydes her.",
+        "forbidden": "Du har ikke rettighed til at udlevere wear."
+      },
+      "lookupHint": "Slå en deltager op på nummer eller ved at scanne navneskiltet. Intet registreres, før du bekræfter.",
+      "lookup": "Find bestilling",
+      "loading": "Henter bestilling…",
+      "reviewTitle": "Kontrollér bestillingen",
+      "orderLine": "Bestillingslinje #{{id}}",
+      "variant": {
+        "Model": "Model",
+        "Design": "Design",
+        "Color": "Farve",
+        "Size": "Størrelse"
+      },
+      "cannotConfirm": "Bestillingen er helt eller delvist udleveret. Der registreres ikke en ny udlevering her.",
+      "reviewConfirm": "Gå til bekræftelse",
+      "confirmTitle": "Bekræft udlevering",
+      "confirmHint": "Du registrerer {{count}} stk. som udleveret på én gang. Kontrollér, at alle varer og varianter stemmer.",
+      "confirm": "Bekræft udlevering",
+      "saving": "Registrerer…",
+      "lastAction": "Seneste handling",
+      "undoTitle": "Fortryd denne udlevering?",
+      "undoHint": "Fortryd kun, hvis deltageren ikke har fået varerne, eller du har fået dem tilbage."
     },
     "messages": {
       "created": "Wear typen blev oprettet.",
