@@ -3,6 +3,7 @@ using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -153,8 +154,15 @@ public class SignupConfirmTests
             IsOfferedInSignup = offered,
         };
 
-    private SignupController Signup(InfosysDbContext db) =>
-        new(db, Options.Create(Convention), clock, guard, NullLogger<SignupController>.Instance);
+    private SignupController Signup(InfosysDbContext db, SignupQuoteAccess? quoteAccess = null) =>
+        new(
+            db,
+            Options.Create(Convention),
+            clock,
+            guard,
+            NullLogger<SignupController>.Instance,
+            quoteAccess: quoteAccess
+        );
 
     private static JsonObject NewSignup() =>
         JsonNode
@@ -231,6 +239,99 @@ public class SignupConfirmTests
     }
 
     private static SignupInfoDto Info(int id, string password = "123456") => new() { Id = id, Password = password };
+
+    [Fact]
+    public async Task RepeatedPriceEstimates_DoNotStoreADraft_AndUseTheReviewedPriceRules()
+    {
+        using var db = await FormAsync();
+        var controller = Signup(db);
+        var quoteRequest = new SignupQuoteRequestDto(NewSignup(), "da", null);
+        var (status, quote) = Result(await controller.Quote(quoteRequest, Ct));
+        Assert.Equal(200, status);
+        Assert.Equal(new SignupQuoteDto(430, 0), quote);
+
+        var activity = await db.Activities.SingleAsync(Ct);
+        activity.Price = 80;
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var (_, newQuote) = Result(await controller.Quote(quoteRequest, Ct));
+        Assert.Equal(new SignupQuoteDto(480, 0), newQuote);
+
+        var incomplete = NewSignup();
+        incomplete["practical"]!["fornavn"] = "";
+        var (_, noQuote) = Result(await controller.Quote(new SignupQuoteRequestDto(incomplete, "da", null), Ct));
+        Assert.Equal(new SignupQuoteDto(null, null, "incomplete"), noQuote);
+        Assert.Empty(db.ChangeTracker.Entries<Participant>());
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+        Assert.Empty(await db.SignupConfirmationMailIntents.ToListAsync(Ct));
+        var review = Result(
+            await controller.Submit(new SignupSubmitRequestDto { Signup = NewSignup(), Language = "da" }, Ct)
+        ).Value;
+        Assert.Equal(newQuote.Total, review.Result.Total);
+        Assert.NotNull(review.Token);
+    }
+
+    [Fact]
+    public async Task EditingEstimate_UsesOnlyAuthenticatedParticipant_AndDoesNotMutateTheAccount()
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 1);
+        await ExistingAsync(db, 2);
+        var quoteAccess = new SignupQuoteAccess(new EphemeralDataProtectionProvider(), clock);
+        var controller = Signup(db, quoteAccess);
+
+        var (_, refused) = Result(await controller.Load(new SignupLoadRequestDto { Id = "1", Password = "bad" }, Ct));
+        Assert.Null(refused.QuoteAccess);
+
+        var (_, loaded) = Result(await controller.Load(new SignupLoadRequestDto { Id = "1", Password = "123456" }, Ct));
+        Assert.NotNull(loaded.QuoteAccess);
+        var existing = await db.Participants.SingleAsync(p => p.Id == 1, Ct);
+        existing.FailedPasswordAttempts = 2;
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var quoteRequest = new SignupQuoteRequestDto(NewSignup(), "da", loaded.QuoteAccess);
+        var (status, quote) = Result(await controller.Quote(quoteRequest, Ct));
+        Assert.Equal(200, status);
+        Assert.Equal(new SignupQuoteDto(430, 100), quote);
+        Assert.Empty(db.ChangeTracker.Entries<Participant>());
+        var after = await db.Participants.AsNoTracking().SingleAsync(p => p.Id == 1, Ct);
+        Assert.Equal(("Før", 100, 2), (after.FirstName, after.AmountPaid, after.FailedPasswordAttempts));
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+
+        // A differently keyed issuer (restart or another environment) fails closed.
+        var otherIssuer = new SignupQuoteAccess(new EphemeralDataProtectionProvider(), clock);
+        Assert.Equal(401, Result(await Signup(db, otherIssuer).Quote(quoteRequest, Ct)).Status);
+        Assert.Equal(401, Result(await controller.Quote(quoteRequest with { QuoteAccess = "not-a-token" }, Ct)).Status);
+
+        // A lock or code renewal revokes access immediately, without trying a password.
+        existing = await db.Participants.SingleAsync(p => p.Id == 1, Ct);
+        existing.PasswordLockedUntil = clock.Now.UtcDateTime.AddMinutes(15);
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal(401, Result(await controller.Quote(quoteRequest, Ct)).Status);
+        ParticipantPasswords.Renew(existing);
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal(401, Result(await controller.Quote(quoteRequest, Ct)).Status);
+
+        var renewedAccess = quoteAccess.Issue(existing);
+        Assert.NotNull(renewedAccess);
+        clock.Now += TimeSpan.FromMinutes(31);
+        Assert.Equal(401, Result(await controller.Quote(quoteRequest with { QuoteAccess = renewedAccess }, Ct)).Status);
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Quotes_WhenClosed_DontReturnATotal()
+    {
+        using var db = await FormAsync();
+        (await db.SignupSettings.SingleAsync(Ct)).IsOpen = false;
+        await db.SaveChangesAsync(Ct);
+        var (status, response) = Result(await Signup(db).Quote(new SignupQuoteRequestDto(NewSignup(), "da", null), Ct));
+        Assert.Equal(403, status);
+        Assert.Equal(new SignupQuoteDto(null, null, "signup_closed"), response);
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+    }
 
     // --- Confirm ---
 
