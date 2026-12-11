@@ -60,7 +60,8 @@ describe('ActivitiesComponent', () => {
 
     expect(fixture.componentInstance.groups()).toHaveLength(1);
     expect(fixture.nativeElement.textContent).toContain('Skjult spil / Hidden game');
-    expect(fixture.nativeElement.textContent).toContain('ID 7');
+    expect(fixture.nativeElement.querySelector('.activity-id')?.textContent).toContain('activities.fields.id 7');
+    expect(fixture.nativeElement.querySelector('.activity-list a')?.getAttribute('href')).toBe('/activities/7');
   });
 
   it('shows the Infosys no-results text when there are no activities', () => {

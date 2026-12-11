@@ -3325,6 +3325,12 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<int?>("ParticipantId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("ReviewedPaid")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("ReviewedTotal")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(64)

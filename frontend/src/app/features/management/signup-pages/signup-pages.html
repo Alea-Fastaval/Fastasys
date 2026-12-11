@@ -186,7 +186,34 @@
         </app-button>
       </div>
 
-      @for (section of loaded.page.sections; track section.uid; let s = $index) {
+      @if (loaded.page.sections.length) {
+      <div class="question-palette">
+        <label for="signup-question-type">{{ 'signupPages.questionType' | translate }}</label>
+        <nz-select
+          class="question-type"
+          nzId="signup-question-type"
+          [ngModel]="paletteType()"
+          (ngModelChange)="paletteType.set($event)"
+          [nzDisabled]="busy()"
+        >
+          @for (type of itemTypes; track type) {
+          <nz-option [nzValue]="type" [nzLabel]="'signupPages.addItem.' + type | translate" />
+          }
+        </nz-select>
+        <div
+          cdkDropList
+          [cdkDropListData]="null"
+          [cdkDropListConnectedTo]="questionDropLists()"
+          cdkDropListSortingDisabled
+        >
+          <div class="drag-new-question" cdkDrag [cdkDragData]="{ type: paletteType() }" [cdkDragDisabled]="busy()">
+            <span aria-hidden="true">⠿</span>
+            {{ 'signupPages.dragToAdd' | translate }}
+          </div>
+        </div>
+        <p class="hint">{{ 'signupPages.dragKeyboardHint' | translate }}</p>
+      </div>
+      } @for (section of loaded.page.sections; track section.uid; let s = $index) {
       <fieldset class="signup-page-section" [attr.data-uid]="section.uid">
         <legend>@if (section.module !== null) { Module : {{ section.module }} } @else { Section : {{ s }} }</legend>
         @if (section.module !== null) {
@@ -199,56 +226,90 @@
         <ng-container *ngTemplateOutlet="advanced; context: { node: section }" />
         <ng-container *ngTemplateOutlet="actions; context: { node: section }" />
 
-        @for (item of section.items ?? []; track item.uid) {
-        <fieldset class="signup-page-item" [attr.data-uid]="item.uid" [attr.data-type]="item.type">
-          <legend>
-            {{ item.type }}@if (item.infosysId !== null) { : {{ item.infosysId }} } @if (hasTicks(item)) { @if
-            (mayBeRequired(item)) {
-            <span class="tick may-be-required">{{ 'signupPages.mayBeRequired' | translate }}</span>
-            } @else {
-            <label
-              nz-checkbox
-              class="tick required"
-              [ngModel]="item.required"
-              [nzDisabled]="busy()"
-              (ngModelChange)="updateFlag(item.uid, 'required', $event)"
-            >
-              {{ 'signupPages.required' | translate }}
-            </label>
-            }
-            <label
-              nz-checkbox
-              class="tick disabled"
-              [ngModel]="item.disabled"
-              [nzDisabled]="busy()"
-              (ngModelChange)="updateFlag(item.uid, 'disabled', $event)"
-            >
-              {{ 'signupPages.disabled' | translate }}
-            </label>
-            }
-          </legend>
-          @if (item.infosysId !== null) {
-          <ng-container
-            *ngTemplateOutlet="text; context: { node: item, field: 'infosys_id', multiline: false, label: 'infosysId' }"
-          />
-          }
-          <ng-container *ngTemplateOutlet="texts; context: { node: item, name: 'text', multiline: true }" />
-          <ng-container *ngTemplateOutlet="advanced; context: { node: item }" />
-          <ng-container *ngTemplateOutlet="actions; context: { node: item }" />
-
-          @for (option of item.options ?? []; track option.uid) {
-          <fieldset class="signup-page-option" [attr.data-uid]="option.uid">
-            <legend>option : {{ option.value }}</legend>
+        <div
+          class="signup-question-list"
+          cdkDropList
+          [id]="questionDropListId(section.uid)"
+          [cdkDropListData]="section"
+          (cdkDropListDropped)="dropQuestion($event)"
+        >
+          @if (!section.items?.length) {
+          <p class="hint question-drop-hint">{{ 'signupPages.dropInSection' | translate }}</p>
+          } @for (item of section.items ?? []; track item.uid) {
+          <fieldset
+            class="signup-page-item"
+            [attr.data-uid]="item.uid"
+            [attr.data-type]="item.type"
+            cdkDrag
+            [cdkDragData]="{ uid: item.uid }"
+            [cdkDragDisabled]="busy()"
+          >
+            <legend>
+              {{ item.type }}@if (item.infosysId !== null) { : {{ item.infosysId }} } @if (hasTicks(item)) { @if
+              (mayBeRequired(item)) {
+              <span class="tick may-be-required">{{ 'signupPages.mayBeRequired' | translate }}</span>
+              } @else {
+              <label
+                nz-checkbox
+                class="tick required"
+                [ngModel]="item.required"
+                [nzDisabled]="busy()"
+                (ngModelChange)="updateFlag(item.uid, 'required', $event)"
+              >
+                {{ 'signupPages.required' | translate }}
+              </label>
+              }
+              <label
+                nz-checkbox
+                class="tick disabled"
+                [ngModel]="item.disabled"
+                [nzDisabled]="busy()"
+                (ngModelChange)="updateFlag(item.uid, 'disabled', $event)"
+              >
+                {{ 'signupPages.disabled' | translate }}
+              </label>
+              }
+            </legend>
+            <span
+              class="question-drag-handle"
+              cdkDragHandle
+              [attr.title]="'signupPages.dragToMove' | translate"
+              aria-hidden="true"
+            ></span>
+            @if (item.infosysId !== null) {
             <ng-container
-              *ngTemplateOutlet="text; context: { node: option, field: 'value', multiline: false, label: 'value' }"
+              *ngTemplateOutlet="text; context: { node: item, field: 'infosys_id', multiline: false, label: 'infosysId' }"
             />
-            <ng-container *ngTemplateOutlet="texts; context: { node: option, name: 'text', multiline: false }" />
-            <ng-container *ngTemplateOutlet="advanced; context: { node: option }" />
-            <ng-container *ngTemplateOutlet="actions; context: { node: option }" />
+            }
+            <ng-container *ngTemplateOutlet="texts; context: { node: item, name: 'text', multiline: true }" />
+            @if (item.type === 'text_input') {
+            <label
+              nz-checkbox
+              class="tick digits-only"
+              [ngModel]="item.advanced['digits_only'] === true"
+              [nzDisabled]="busy() || isChanged(item.uid, 'advanced')"
+              (ngModelChange)="updateDigitsOnly(item, $event)"
+            >
+              {{ 'signupPages.digitsOnly' | translate }}
+            </label>
+            }
+            <ng-container *ngTemplateOutlet="advanced; context: { node: item }" />
+            <ng-container *ngTemplateOutlet="actions; context: { node: item }" />
+
+            @for (option of item.options ?? []; track option.uid) {
+            <fieldset class="signup-page-option" [attr.data-uid]="option.uid">
+              <legend>option : {{ option.value }}</legend>
+              <ng-container
+                *ngTemplateOutlet="text; context: { node: option, field: 'value', multiline: false, label: 'value' }"
+              />
+              <ng-container *ngTemplateOutlet="texts; context: { node: option, name: 'text', multiline: false }" />
+              <ng-container *ngTemplateOutlet="advanced; context: { node: option }" />
+              <ng-container *ngTemplateOutlet="actions; context: { node: option }" />
+            </fieldset>
+            }
           </fieldset>
           }
-        </fieldset>
-        }
+        </div>
       </fieldset>
       }
     </fieldset>

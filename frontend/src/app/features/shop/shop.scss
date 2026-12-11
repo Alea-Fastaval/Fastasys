@@ -57,11 +57,11 @@
   transition: background 0.2s;
 }
 .btn-primary {
-  background: #3b82f6;
-  color: white;
+  background: var(--fs-primary);
+  color: var(--fs-on-primary);
 
   &:hover:not(:disabled) {
-    background: #2563eb;
+    background: var(--fs-primary-hover);
   }
 }
 .btn:disabled {

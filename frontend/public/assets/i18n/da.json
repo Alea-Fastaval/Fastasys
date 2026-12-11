@@ -2,6 +2,10 @@
   "foodManagement": {
     "admin": "Madadministration",
     "pickup": "Madudlevering",
+    "lookupParticipant": "Find deltager",
+    "currentServing": "I gang nu",
+    "participantOrder": "Deltagerens bestilling",
+    "latestHandout": "Seneste udlevering",
     "servings": "Udleveringstider",
     "orders": "Deltagerbestillinger",
     "market": "Madbørs",
@@ -96,7 +100,6 @@
   },
   "nav": {
     "brand": "FastaSys",
-    "fastival2026": "Fastival 2026",
     "collapseMenu": "Skjul navigation",
     "expandMenu": "Vis navigation",
     "participantRecord": "Stamkort",
@@ -119,6 +122,8 @@
     "logout": "Log ud",
     "menu": "Menu",
     "language": "Sprog",
+    "switchToEnglish": "Skift til engelsk",
+    "switchToDanish": "Skift til dansk",
     "english": "English",
     "danish": "Dansk",
     "management": "Administration"
@@ -315,6 +320,36 @@
     "selectRole": "Vælg en rolle",
     "selectRolePrompt": "Vælg venligst en rolle i sidepanelet for at gennemse eller redigere rettighedsmatrixen."
   },
+  "participantSheet": {
+    "show": "Vis spillerseddel",
+    "hide": "Skjul spillerseddel",
+    "title": "Spillerseddel",
+    "previewOnly": "Kun til internt brug. Tildelte sovepladser og ekstra aktivitetsblokke vises ikke. Kun heltevagter, der allerede er tildelt i Fastasys, vises.",
+    "message": "Besked til deltageren",
+    "activities": "Tildelte aktiviteter",
+    "heroShifts": "Tildelte helteopgaver",
+    "run": "Hold",
+    "meetingRoom": "Mødested",
+    "runRoom": "Spillelokale",
+    "roles": {
+      "Player": "Spiller",
+      "GameMaster": "Spilleder"
+    },
+    "ticketGroups": {
+      "entrance": "Indgangsbilletter",
+      "sleeping": "Overnatningsbilletter",
+      "other": "Andre billetter"
+    },
+    "wholeConvention": "Hele Fastaval",
+    "meals": "Madbestillinger",
+    "served": "Serveringstid",
+    "wear": "Wearbestillinger",
+    "none": "Ingen",
+    "loading": "Henter spillerseddel…",
+    "retry": "Prøv igen",
+    "unavailable": "Spillersedlen kan kun vises for bekræftede, ikke-annullerede tilmeldinger.",
+    "failed": "Kunne ikke hente spillersedlen. Prøv igen."
+  },
   "participants": {
     "allParticipants": "Alle deltagere",
     "createTitle": "Opret deltager",
@@ -354,6 +389,10 @@
     "list": {
       "searchTitle": "Søgning",
       "search": "Søg",
+      "advancedSearch": "Avanceret søgning",
+      "filterResults": "Filtrér resultater",
+      "resetFilter": "Nulstil resultatfilter",
+      "resultsCount": "Resultater: {{count}}",
       "moreColumns": "Tilføj/fjern kolonne",
       "resetColumns": "Reset kolonner",
       "searchLabel": "Søgning",
@@ -1266,7 +1305,8 @@
     "title": "Udseende",
     "light": "Lys",
     "dark": "Mørk",
-    "system": "System"
+    "switchToLight": "Skift til lyst tema",
+    "switchToDark": "Skift til mørkt tema"
   },
   "auth": {
     "showPassword": "Vis adgangskode",
@@ -1432,6 +1472,12 @@
     "forbidden": "Du har ikke adgang til at administrere tilmeldingen."
   },
   "signupPages": {
+    "questionType": "Spørgsmålstype",
+    "dragToAdd": "Træk for at tilføje",
+    "dragToMove": "Træk for at flytte spørgsmålet",
+    "dragKeyboardHint": "Træk spørgsmål inden for deres sektion. Du kan også bruge Tilføj, Flyt op og Flyt ned uden at trække.",
+    "dropInSection": "Slip et spørgsmål her",
+    "digitsOnly": "Kun cifre (0–9)",
     "createPage": "Opret side",
     "createPageHint": "Brug en kort, fast nøgle som praktisk-info. Siden føjes straks til tilmeldingsformularen.",
     "pageKey": "Fast nøgle",

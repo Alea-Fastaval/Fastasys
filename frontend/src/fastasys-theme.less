@@ -28,19 +28,19 @@
 @fastaval-white: #fff;
 
 // Application colors, typography, and dimensions.
-@canvas: #fff9f2;
-@ink: #251b14;
-@muted: #62554b;
-@link: #9c3800;
-@selected: #fff0dc;
-@control-border: #8b796b;
-@separator: #eadfd4;
-@navy: #163c58;
-@success: #216047;
+@canvas: #f5debe;
+@ink: #26170e;
+@muted: #604633;
+@link: #8b5000;
+@selected: @fastaval-peach;
+@control-border: #7a5b44;
+@separator: #d4ae82;
+@navy: #1e4d63;
+@success: #1e6b3a;
 @success-bg: #e6f4ea;
 @warning: #785100;
 @warning-bg: #fff0cc;
-@danger: #a52a29;
+@danger: #b3261e;
 @danger-bg: #fdebe9;
 
 // NG Zorro shades the notification close color at build time.
@@ -65,12 +65,12 @@
 @primary-color-active: #eb8500;
 @component-background: var(--fs-surface);
 @layout-body-background: var(--fs-canvas);
-@layout-sider-background-light: var(--fs-surface);
+@layout-sider-background-light: var(--fs-sidebar);
 @body-background: var(--fs-canvas);
 @background-color-light: var(--fs-canvas);
 @background-color-base: var(--fs-selected);
 @background-color-dark: var(--fs-selected);
-@item-hover-bg: var(--fs-canvas);
+@item-hover-bg: var(--fs-raised);
 
 @disabled-color: var(--fs-muted);
 @disabled-bg: var(--fs-canvas);
@@ -106,7 +106,7 @@
 @radio-button-checked-color: var(--fs-link);
 
 @table-border-color: @separator;
-@table-header-bg: var(--fs-canvas);
+@table-header-bg: var(--fs-raised);
 @table-row-hover-bg: var(--fs-selected);
 @btn-font-weight: 600;
 @btn-shadow: none;
@@ -118,7 +118,12 @@
 @checkbox-check-bg: @component-background;
 @divider-color: var(--fs-divider);
 @select-item-selected-bg: var(--fs-selected);
-@select-item-active-bg: var(--fs-canvas);
+@select-item-active-bg: var(--fs-selected);
+@select-dropdown-bg: var(--fs-raised);
+@modal-content-bg: var(--fs-raised);
+@modal-header-bg: var(--fs-raised);
+@drawer-bg: var(--fs-raised);
+@picker-panel-bg: var(--fs-raised);
 @card-padding-base: 16px;
 @card-radius: 12px;
 @tag-border-radius: 999px;
@@ -133,14 +138,26 @@
 
 :root {
   color-scheme: light dark;
-  --fs-canvas: light-dark(@canvas, #1b1510);
-  --fs-surface: light-dark(@fastaval-white, #251b14);
-  --fs-text: light-dark(@ink, #fff5e8);
-  --fs-muted: light-dark(@muted, #cbbbaa);
-  --fs-link: light-dark(@link, #ffb454);
-  --fs-selected: light-dark(@selected, #443426);
-  --fs-control-border: light-dark(@control-border, #a28c78);
-  --fs-divider: light-dark(@separator, #554334);
+  // Fastasys Festival Platform Redesign · v2 Stitch palette.
+  --fs-canvas: light-dark(@canvas, #101d2a);
+  --fs-surface: light-dark(#ffedda, #192b3b);
+  --fs-raised: light-dark(#ffedda, #23384a);
+  --fs-masthead: light-dark(#e7aa65, #152534);
+  --fs-on-masthead-muted: light-dark(#513824, #b8c7d6);
+  --fs-sidebar: light-dark(var(--fs-surface), var(--fs-masthead));
+  --fs-text: light-dark(@ink, #f0f5fa);
+  --fs-muted: light-dark(@muted, #b8c7d6);
+  --fs-link: light-dark(@link, @fastaval-orange);
+  --fs-primary: light-dark(@link, @fastaval-orange);
+  --fs-primary-hover: light-dark(#754300, #ffac35);
+  --fs-primary-active: light-dark(#633900, #f9ad1b);
+  --fs-on-primary: light-dark(@fastaval-white, #101d2a);
+  --fs-secondary: light-dark(@navy, @fastaval-blue);
+  --fs-secondary-hover: light-dark(#163d50, #e1f4ff);
+  --fs-on-secondary: light-dark(@fastaval-white, #103443);
+  --fs-selected: light-dark(@selected, #23384a);
+  --fs-control-border: light-dark(@control-border, #7b93a8);
+  --fs-divider: light-dark(@separator, #2d455b);
   --fs-focus: light-dark(@navy, @fastaval-blue);
   --fs-success: light-dark(@success, #a7e4c3);
   --fs-success-bg: light-dark(@success-bg, #233d30);
@@ -148,9 +165,9 @@
   --fs-warning-bg: light-dark(@warning-bg, #4b3617);
   --fs-danger: light-dark(@danger, #ffb5ad);
   --fs-danger-bg: light-dark(@danger-bg, #4e2625);
-  --fs-info: light-dark(@navy, @fastaval-blue);
-  --fs-info-bg: light-dark(@fastaval-blue, #213846);
-  --fs-welcome: light-dark(@fastaval-peach, #863700);
+  --fs-info: light-dark(#103443, @fastaval-blue);
+  --fs-info-bg: light-dark(@fastaval-blue, #23384a);
+  --fs-welcome: var(--fs-selected);
   --fs-font: @font-family;
   --fs-control-height: @height-base;
   --fs-radius: @border-radius-base;
@@ -211,8 +228,50 @@ a.ant-btn {
 }
 
 .ant-btn-primary:not([disabled], .ant-btn-dangerous) {
-  color: @ink;
-  border-color: @link;
+  color: var(--fs-on-primary);
+  background: var(--fs-primary);
+  border-color: var(--fs-primary);
+
+  &:hover {
+    color: var(--fs-on-primary);
+    background: var(--fs-primary-hover);
+    border-color: var(--fs-primary-hover);
+  }
+
+  &:active {
+    background: var(--fs-primary-active);
+    border-color: var(--fs-primary-active);
+  }
+}
+
+.ant-btn-link:not([disabled], .ant-btn-dangerous),
+.ant-btn-default:not([disabled], .ant-btn-dangerous):hover {
+  color: var(--fs-link);
+}
+
+.ant-btn-default:not([disabled], .ant-btn-dangerous):hover {
+  border-color: var(--fs-link);
+}
+
+// The library needs a literal Less color to generate its palette; override
+// accent-bearing controls at runtime so both themes work.
+.ant-checkbox-checked .ant-checkbox-inner,
+.ant-steps-item-process > .ant-steps-item-container > .ant-steps-item-icon,
+.ant-picker-cell-in-view.ant-picker-cell-selected .ant-picker-cell-inner {
+  background: var(--fs-primary);
+  border-color: var(--fs-primary);
+}
+
+.ant-checkbox-checked .ant-checkbox-inner::after {
+  border-color: var(--fs-on-primary);
+}
+
+.ant-radio-checked .ant-radio-inner {
+  border-color: var(--fs-primary);
+}
+
+.ant-radio-inner::after {
+  background: var(--fs-primary);
 }
 
 .ant-btn:focus-visible,
@@ -253,7 +312,7 @@ a.ant-btn {
 
 .ant-steps-item-process .ant-steps-item-icon > .ant-steps-icon,
 .ant-picker-cell-in-view.ant-picker-cell-selected .ant-picker-cell-inner {
-  color: @ink;
+  color: var(--fs-on-primary);
 }
 
 .ant-select-item-option-selected:not(.ant-select-item-option-disabled),
@@ -283,7 +342,7 @@ a.ant-btn {
     }
 
     &.ant-picker-time-panel-cell-selected .ant-picker-time-panel-cell-inner {
-      background: light-dark(@fastaval-peach, #62401f);
+      background: var(--fs-selected);
       color: var(--fs-text);
       font-weight: 700;
     }
@@ -317,6 +376,11 @@ a.ant-btn {
 .ant-table-thead > tr > th,
 .ant-table-tbody > tr > td {
   border-bottom-color: var(--fs-divider);
+}
+
+.ant-table .ant-table-tbody > tr.ant-table-row-selected > td,
+.ant-table .ant-table-tbody > tr.ant-table-row-selected:hover > td {
+  background: var(--fs-selected);
 }
 
 // NG Zorro styles body cells as td. Match those styles on the serving row headers.

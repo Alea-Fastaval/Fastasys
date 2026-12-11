@@ -344,6 +344,78 @@ public class SignupConfirmTests
         Assert.Null((await db.SignupSubmissions.SingleAsync(Ct)).ConfirmedAt);
     }
 
+    [Fact]
+    public async Task ChangedTotalRequiresAnotherReviewBeforeCreatingParticipant()
+    {
+        using var db = await FormAsync();
+        var token = await SubmitAsync(db, NewSignup());
+        var reviewed = await db.SignupSubmissions.SingleAsync(Ct);
+        Assert.Equal(430m, reviewed.ReviewedTotal);
+        var ticket = await db.TicketTypes.SingleAsync(ticket => ticket.Id == Partout, Ct);
+        ticket.Price = 450;
+        await db.SaveChangesAsync(Ct);
+
+        var (status, response) = await ConfirmAsync(db, token);
+
+        Assert.Equal(StatusCodes.Status409Conflict, status);
+        Assert.Equal("price_changed", ErrorType(response.Result.Errors));
+        Assert.Equal(480m, response.Result.Total);
+        Assert.Null(response.Info);
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+        var stored = await db.SignupSubmissions.AsNoTracking().SingleAsync(Ct);
+        Assert.Null(stored.ConfirmedAt);
+        Assert.Equal(430m, stored.ReviewedTotal);
+
+        var freshToken = await SubmitAsync(db, NewSignup());
+        Assert.NotEqual(token, freshToken);
+        var (confirmed, confirmedResponse) = await ConfirmAsync(db, freshToken);
+        Assert.Equal(StatusCodes.Status200OK, confirmed);
+        Assert.Equal(480m, confirmedResponse.Result.Total);
+        Assert.Equal(1, await db.Participants.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task LegacyUnquotedSubmissionRequiresReview()
+    {
+        using var db = await FormAsync();
+        var token = await SubmitAsync(db, NewSignup());
+        var legacy = await db.SignupSubmissions.SingleAsync(Ct);
+        legacy.ReviewedTotal = null;
+        legacy.ReviewedPaid = null;
+        await db.SaveChangesAsync(Ct);
+
+        var (status, response) = await ConfirmAsync(db, token);
+
+        Assert.Equal(StatusCodes.Status409Conflict, status);
+        Assert.Equal("review_required", ErrorType(response.Result.Errors));
+        Assert.Null(response.Info);
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+        Assert.Null((await db.SignupSubmissions.AsNoTracking().SingleAsync(Ct)).ConfirmedAt);
+    }
+
+    [Fact]
+    public async Task ChangedPaidBalanceRequiresAnotherReviewBeforeEditingParticipant()
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+        var token = await SubmitAsync(db, NewSignup(), Info(5));
+        var participant = await db.Participants.SingleAsync(Ct);
+        participant.AmountPaid = 150;
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var (status, response) = await ConfirmAsync(db, token, Info(5));
+
+        Assert.Equal(StatusCodes.Status409Conflict, status);
+        Assert.Equal("price_changed", ErrorType(response.Result.Errors));
+        Assert.Equal(150, response.Result.Paid);
+        Assert.Null(response.Info);
+        Assert.Equal("Før", (await db.Participants.AsNoTracking().SingleAsync(Ct)).FirstName);
+        var stored = await db.SignupSubmissions.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(100, stored.ReviewedPaid);
+        Assert.Null(stored.ConfirmedAt);
+    }
+
     // --- An edit ---
 
     [Fact]

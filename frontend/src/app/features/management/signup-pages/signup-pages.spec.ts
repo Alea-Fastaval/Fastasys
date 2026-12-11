@@ -1,3 +1,5 @@
+import { CdkDropList } from '@angular/cdk/drag-drop';
+import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -159,6 +161,60 @@ describe('SignupPagesComponent', () => {
   };
 
   const sectionItems = (sections: JsonObject[], index = 0) => sections[index]['items'] as JsonObject[];
+
+  it('adds from the drag palette at the drop index and moves a question with its rules intact', () => {
+    const fixture = render();
+    let lists = fixture.debugElement.queryAll(By.directive(CdkDropList));
+    const section = lists[1].injector.get(CdkDropList);
+    lists[1].triggerEventHandler('cdkDropListDropped', {
+      item: { data: { type: 'radio' } },
+      container: section,
+      previousContainer: lists[0].injector.get(CdkDropList),
+      currentIndex: 1,
+      isPointerOverContainer: true,
+    });
+    let { request, body, sections } = expectPut();
+    expect(sectionItems(sections).map(item => item['type'])).toEqual(['email', 'radio', 'select']);
+    request.flush({ key: 'practical', revision: 4, definition: body.definition });
+    fixture.detectChanges();
+
+    lists = fixture.debugElement.queryAll(By.directive(CdkDropList));
+    const updated = lists[1].injector.get(CdkDropList);
+    const item = fixture.componentInstance.current()?.page.sections[0].items?.[2];
+    lists[1].triggerEventHandler('cdkDropListDropped', {
+      item: { data: { uid: item?.uid } },
+      container: updated,
+      previousContainer: updated,
+      previousIndex: 2,
+      currentIndex: 0,
+      isPointerOverContainer: true,
+    });
+    ({ request, body, sections } = expectPut(4));
+    expect(sectionItems(sections).map(item => item['type'])).toEqual(['select', 'email', 'radio']);
+    expect(sectionItems(sections)[0]['required_if']).toEqual({ type: 'checkbox', input: 'wear' });
+    expect(sectionItems(sections)[0]['options']).toEqual([{ value: 'S', text: { en: 'Small', da: 'Lille' } }]);
+    request.flush({ key: 'practical', revision: 5, definition: body.definition });
+  });
+
+  it('toggles digits-only on a text field without changing its other rules and rolls back a failed save', async () => {
+    const page = practical();
+    const [section] = page.definition['sections'] as JsonObject[];
+    const [item] = section['items'] as JsonObject[];
+    item['type'] = 'text_input';
+    item['maxlength'] = 7;
+
+    const fixture = render(page);
+    const checkbox = input(fixture, '.digits-only input') as HTMLInputElement;
+    checkbox.click();
+    fixture.detectChanges();
+    const { request, sections } = expectPut();
+    expect(sectionItems(sections)[0]).toMatchObject({ type: 'text_input', maxlength: 7, digits_only: true });
+    request.flush({}, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(checkbox.checked).toBe(false);
+  });
 
   const loaded = (component: SignupPagesComponent) => {
     const current = component.current();

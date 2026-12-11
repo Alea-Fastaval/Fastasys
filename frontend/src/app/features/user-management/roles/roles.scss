@@ -43,8 +43,8 @@
     color: var(--fs-text);
   }
   &.active {
-    color: #3b82f6;
-    border-bottom-color: #3b82f6;
+    color: var(--fs-link);
+    border-bottom-color: var(--fs-link);
   }
 }
 .roles-layout {
@@ -68,7 +68,7 @@
     background: var(--fs-canvas);
   }
   &.selected {
-    border-color: #3b82f6;
+    border-color: var(--fs-link);
     background: var(--fs-selected);
   }
 }
@@ -106,7 +106,7 @@
   th {
     background: var(--fs-canvas);
     font-weight: 600;
-    color: #334155;
+    color: var(--fs-muted);
   }
 }
 .text-center {
@@ -118,7 +118,7 @@
   gap: 0.75rem;
 }
 .domain-icon {
-  color: #3b82f6;
+  color: var(--fs-link);
 }
 .domain-name {
   display: block;

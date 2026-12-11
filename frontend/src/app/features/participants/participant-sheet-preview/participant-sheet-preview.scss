@@ -1,0 +1,31 @@
+:host {
+  display: block;
+  margin-block: 0.75rem;
+}
+
+.preview-toggle {
+  margin-block-end: 0.5rem;
+}
+
+.participant-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sheet-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+
+  ul {
+    padding-inline-start: 1.25rem;
+  }
+
+  li + li {
+    margin-block-start: 0.5rem;
+  }
+
+  li > span {
+    display: block;
+  }
+}

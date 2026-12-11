@@ -66,6 +66,10 @@ describe('Food pickup', () => {
   it('requires a choice among ordered dishes and undoes the exact recorded portion', async () => {
     const component = fixture.componentInstance;
     expect(component.servingId()).toBe(8);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.current-serving')?.textContent).toContain(
+      'foodManagement.currentServing',
+    );
     component.changeLookup('42');
     component.search();
     await fixture.whenStable();
@@ -89,11 +93,16 @@ describe('Food pickup', () => {
       expect.objectContaining({ participantId: 42, foodTypeId: 11, requestId: expect.any(String) }),
     );
     expect(component.available()[0].remaining).toBe(1);
+    fixture.detectChanges();
+    expect(html.querySelector('.pickup-order')?.textContent).toContain('Test Participant');
+    expect(html.querySelector('.pickup-receipt [role="status"]')?.textContent).toContain('Chicken sandwich');
 
     component.undo();
     await fixture.whenStable();
     expect(api.undo).toHaveBeenCalledExactlyOnceWith(8, 'one-portion');
     expect(component.available()[0].remaining).toBe(2);
+    fixture.detectChanges();
+    expect(html.querySelector('.pickup-receipt')?.textContent).toContain('foodManagement.handoutUndone');
   });
 
   it('selects the only available dish for a fast handout', async () => {

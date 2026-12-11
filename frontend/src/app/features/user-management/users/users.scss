@@ -43,8 +43,8 @@
     color: var(--fs-text);
   }
   &.active {
-    color: #3b82f6;
-    border-bottom-color: #3b82f6;
+    color: var(--fs-link);
+    border-bottom-color: var(--fs-link);
   }
 }
 .toolbar {

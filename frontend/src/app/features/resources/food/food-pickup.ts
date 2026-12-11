@@ -20,7 +20,7 @@ interface Receipt {
   selector: 'app-food-pickup',
   imports: [Alert, Card, DatePipe, FormsModule, Input, Button, TranslatePipe],
   templateUrl: './food-pickup.html',
-  styleUrl: './food.scss',
+  styleUrl: './food-pickup.scss',
 })
 export class FoodPickupComponent implements OnInit {
   private readonly api = inject(FoodApi);
@@ -33,6 +33,7 @@ export class FoodPickupComponent implements OnInit {
   readonly servings = signal<FoodServing[]>([]);
   readonly servingsByDay = computed(() => groupServingsByDay(this.servings()));
   readonly servingId = signal<number | null>(null);
+  readonly selectedServing = computed(() => this.servings().find(serving => serving.id === this.servingId()));
   readonly lookup = signal('');
   readonly participant = signal<FoodParticipant | null>(null);
   readonly available = computed(() => this.participant()?.orders.filter(order => order.remaining > 0) ?? []);
