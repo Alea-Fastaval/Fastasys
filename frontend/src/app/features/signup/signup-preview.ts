@@ -80,6 +80,7 @@ export class SignupPreviewComponent {
     ),
   );
   protected readonly state = this.session.state;
+  protected readonly estimate = this.session.estimate;
   protected readonly busy = computed(() => ['loading', 'reviewing', 'confirming'].includes(this.state().kind));
   protected readonly finished = computed(() =>
     ['confirmed', 'confirmation-unknown', 'already-confirmed'].includes(this.state().kind),
@@ -115,6 +116,14 @@ export class SignupPreviewComponent {
           this.editId.set(current.prefill.id);
         });
       }
+    });
+    effect(() => {
+      const current = this.state();
+      const quoteWanted =
+        this.canWrite() && ['draft', 'loaded', 'review-rejected', 'confirm-rejected'].includes(current.kind);
+      const submission = quoteWanted ? payload(this.pages(), this.context()) : null;
+      const language = this.lang();
+      untracked(() => (submission ? this.session.quoteLater(submission, language) : this.session.clearQuote()));
     });
   }
 

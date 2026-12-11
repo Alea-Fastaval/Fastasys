@@ -182,6 +182,20 @@
       </section>
       } }
     </fieldset>
+    @let live = estimate(); @if (live.kind !== 'hidden') {
+    <p class="estimate" aria-live="polite">
+      @switch (live.kind) { @case ('pending') { {{ copy('Opdaterer prisestimat…', 'Updating price estimate…') }} } @case
+      ('incomplete') { {{ copy('Udfyld formularen for at se et prisestimat.', 'Complete the form to see a price
+      estimate.') }} } @case ('expired') { {{ copy('Hent din tilmelding igen for at se et nyt prisestimat.', 'Load your
+      signup again to see a new price estimate.') }} } @case ('unavailable') { {{ copy('Prisestimat ikke tilgængeligt.
+      Du kan stadig gennemgå tilmeldingen.', 'Price estimate unavailable. You can still review the signup.') }} } @case
+      ('priced') { {{ copy('Prisestimat:', 'Estimated total:') }}
+      <strong>{{ live.total | currency: 'DKK' : 'code' : '1.0-2' }}</strong>
+      @if (editId() !== null) {
+      <span>{{ copy('Allerede betalt:', 'Already paid:') }} {{ live.paid | currency: 'DKK' : 'code' : '1.0-2' }}</span>
+      } } }
+    </p>
+    }
     <button class="primary" type="submit" [disabled]="busy() || !canWrite()">
       {{ copy('Gennemgå prisen', 'Review signup price') }}
     </button>
