@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SignupPreviewComponent } from './signup-preview';
 import { canOpenSignupPreview } from './signup-preview-access';
@@ -25,9 +26,20 @@ describe('internal participant signup preview', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<SignupPreviewComponent>;
   let host: HTMLElement;
+  let routeData: { staffPreview?: boolean };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    routeData = {};
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { data: routeData } },
+        },
+      ],
+    });
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -134,6 +146,44 @@ describe('internal participant signup preview', () => {
     expect(invalid).toEqual([]);
     click('button.primary[type=submit]');
   }
+
+  it('uses the guarded read-only preview when public signup is closed and never sends input', async () => {
+    routeData.staffPreview = true;
+    fixture = TestBed.createComponent(SignupPreviewComponent);
+    host = fixture.nativeElement as HTMLElement;
+    http.expectOne({ method: 'GET', url: '/api/management/signup-form/preview' }).flush([
+      {
+        key: 'welcome',
+        data: {
+          title: labels('Gemte oplysninger', 'Saved details'),
+          sections: [
+            {
+              items: [{ infosys_id: 'fornavn', type: 'text_input', text: labels('Fornavn', 'First name') }],
+            },
+          ],
+        },
+      },
+      { key: 'food', data: { title: labels('Mad', 'Food'), sections: [{ module: 'food' }] } },
+    ]);
+    http.expectOne('/api/signup/status').flush({ ...status, isSignupOpen: false, isLateSignup: false });
+    http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });
+    http.expectOne('/api/signup/config/hero').flush({});
+    http.expectOne('/api/signup/config/main').flush({});
+    fixture.detectChanges();
+
+    expect(host.querySelector('h1')?.textContent).toContain('Forhåndsvisning af tilmelding');
+    expect(host.textContent).toContain('Gemte oplysninger');
+    expect(host.textContent).toContain('Dette modul kan endnu ikke forhåndsvises');
+    expect(host.textContent).not.toContain('Tilmeldingen er lukket i denne database');
+    expect(host.querySelector('#preview-code, button[type="submit"]')).toBeNull();
+    expect(query<HTMLInputElement>('#preview-welcome-0-0').disabled).toBe(false);
+    fill('#preview-welcome-0-0', 'Synthetic text');
+    const event = new Event('submit', { bubbles: true, cancelable: true });
+    query<HTMLFormElement>('form').dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 350));
+    http.expectNone(request => request.method !== 'GET' || request.url === '/api/signup/pages');
+  });
 
   it('is absent by default and cannot open outside explicitly configured loopback development', () => {
     expect(signupPreviewRoutes).toEqual([]);

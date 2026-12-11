@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { JsonObject, JsonValue } from '@shared/types/signup.types';
 import type { SignupStatus } from '@shared/types/signup-settings.types';
@@ -50,6 +51,7 @@ interface PreviewConfig {
 export class SignupPreviewComponent {
   private readonly api = inject(ParticipantSignupApi);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly staffPreview = inject(ActivatedRoute, { optional: true })?.snapshot.data['staffPreview'] === true;
   protected readonly session = inject(ParticipantSignupSession);
   protected readonly lang = signal<SignupLanguage>('da');
   protected readonly draft = signal<PreviewDraft>({});
@@ -72,7 +74,11 @@ export class SignupPreviewComponent {
     );
   });
   protected readonly canWrite = computed(
-    () => this.fetched()?.status.isSignupOpen === true && this.pages().length > 0 && !this.hasUnsupported(),
+    () =>
+      !this.staffPreview &&
+      this.fetched()?.status.isSignupOpen === true &&
+      this.pages().length > 0 &&
+      !this.hasUnsupported(),
   );
   protected readonly hasUnsupported = computed(() =>
     this.pages().some(
@@ -106,6 +112,7 @@ export class SignupPreviewComponent {
   });
   protected readonly isInput = isInput;
   protected readonly checked = checked;
+  protected readonly moduleUnavailable = unsupported;
 
   constructor() {
     this.fetchConfig();
@@ -131,27 +138,41 @@ export class SignupPreviewComponent {
 
   protected fetchConfig(): void {
     this.failed.set(false);
-    this.api
-      .pages()
+    this.fetched.set(null);
+    const pages = this.staffPreview
+      ? this.api.staffPreviewPages()
+      : this.api.pages().pipe(
+          switchMap(links => {
+            const sorted = [...links].sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
+            return sorted.length
+              ? forkJoin(sorted.map(link => this.api.page(link.key).pipe(map(data => ({ key: link.key, data })))))
+              : of([]);
+          }),
+        );
+    // Resolve the guarded resource first. A rejected staff preview does not load any other form data.
+    pages
       .pipe(
-        switchMap(links => {
-          const sorted = [...links].sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
-          const pages = sorted.length
-            ? forkJoin(sorted.map(link => this.api.page(link.key).pipe(map(data => ({ key: link.key, data })))))
-            : of([]);
-          return forkJoin({
+        switchMap(definitions =>
+          forkJoin({
             status: this.api.status(),
-            pages,
+            pages: of(definitions),
             activities: this.api.activities(),
             hero: this.optionalConfig('hero'),
             main: this.optionalConfig('main'),
-          });
-        }),
+          }),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: ({ status, pages, activities, hero, main }) => {
-          this.fetched.set({ status, pages, activities: activities.activities, runs: activities.runs, hero, main });
+          this.fetched.set({
+            status,
+            pages,
+            activities: activities.activities,
+            runs: activities.runs,
+            hero,
+            main: this.staffPreview ? { ...main, junior_signup_open: true } : main,
+          });
           this.draft.set(draftFrom(this.pages()));
         },
         error: () => this.failed.set(true),
@@ -160,7 +181,7 @@ export class SignupPreviewComponent {
 
   protected loadFrom(event: Event, id: HTMLInputElement, code: HTMLInputElement): void {
     event.preventDefault();
-    if (this.busy() || this.finished()) return;
+    if (this.staffPreview || this.busy() || this.finished()) return;
     this.prior.set({});
     this.draft.set(draftFrom(this.pages()));
     this.editId.set(null);

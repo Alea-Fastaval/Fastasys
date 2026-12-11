@@ -125,6 +125,12 @@ export class ParticipantSignupApi {
     return this.http.get<JsonObject>(`${endpoint}/pages/${encodeURIComponent(key)}`);
   }
 
+  public staffPreviewPages(): Observable<{ key: string; data: JsonObject }[]> {
+    return this.http.get<{ key: string; data: JsonObject }[]>('/api/management/signup-form/preview', {
+      cache: 'no-store',
+    });
+  }
+
   public configKeys(): Observable<string[]> {
     return this.http.get<string[]>(`${endpoint}/config`);
   }
