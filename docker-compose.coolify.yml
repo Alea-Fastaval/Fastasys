@@ -1,5 +1,4 @@
-# Add at the repository root. Keep docker-compose.yml for local development.
-# Coolify parses exclude_from_hc before invoking Docker Compose.
+# Coolify uses these service health checks. Keep docker-compose.yml for local development.
 services:
   postgres:
     image: postgres:18-alpine
@@ -11,12 +10,13 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
       retries: 10
 
   migrations:
+    exclude_from_hc: true
     build:
       context: .
       dockerfile: backend/src/Fastasys.ApiService/Dockerfile
@@ -27,6 +27,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # One-shot job: successful exit, not a running health check, is the readiness condition.
     restart: "no"
 
   api:
@@ -41,6 +42,21 @@ services:
     depends_on:
       migrations:
         condition: service_completed_successfully
+    healthcheck:
+      # The ASP.NET runtime includes Bash, but not an HTTP client.
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          read -r protocol status _ <&3
+          [[ "$$protocol" == HTTP/* && "$$status" == 200 ]]
+      interval: 15s
+      timeout: 6s
+      retries: 3
+      start_period: 30s
     expose:
       - "8080"
 
@@ -51,6 +67,12 @@ services:
     restart: unless-stopped
     depends_on:
       - api
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1/index.html"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     expose:
       - "80"
 
