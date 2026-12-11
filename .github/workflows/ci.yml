@@ -22,6 +22,18 @@ jobs:
       fail-fast: false
       matrix:
         check: [Format, Build, Test, Migrations]
+    services:
+      postgres:
+        image: ${{ matrix.check == 'Test' && 'postgres:18-alpine' || '' }}
+        env:
+          POSTGRES_PASSWORD: fastasys-ci-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@v7
         with:
@@ -59,8 +71,10 @@ jobs:
         if: matrix.check == 'Test' || matrix.check == 'Migrations'
         run: dotnet build Fastasys.slnx --configuration Release --no-restore
 
-      - name: Test
+      - name: Test against isolated PostgreSQL
         if: matrix.check == 'Test'
+        env:
+          FASTASYS_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports['5432'] }};Database=postgres;Username=postgres;Password=fastasys-ci-only
         run: dotnet test backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --no-build --no-restore
 
       - name: Verify migrations are current
