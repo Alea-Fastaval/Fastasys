@@ -1,0 +1,114 @@
+<div class="preview-toggle">
+  <app-button icon="eye" [expanded]="isOpen()" (click)="togglePreview()">
+    {{ (isOpen() ? 'participantSheet.hide' : 'participantSheet.show') | translate }}
+  </app-button>
+</div>
+
+@if (isOpen()) {
+<app-card [title]="'participantSheet.title' | translate">
+  @if (sheet(); as data) {
+  <p class="preview-help">{{ 'participantSheet.previewOnly' | translate }}</p>
+  <h3>{{ data.displayName }}</h3>
+  @if (data.messageToParticipant) {
+  <h4>{{ 'participantSheet.message' | translate }}</h4>
+  <p class="participant-message">{{ data.messageToParticipant }}</p>
+  }
+
+  <div class="sheet-sections">
+    <section>
+      <h4>{{ 'participantSheet.activities' | translate }}</h4>
+      <ul>
+        @for (activity of data.activities; track $index) {
+        <li>
+          <strong>{{ localizedName(activity.title, activity.titleEnglish) }}</strong>
+          <span
+            >{{ 'participantSheet.roles.' + activity.role | translate }} · {{ 'participantSheet.run' | translate }} {{
+            activity.runNumber }}</span
+          >
+          <span>{{ formatDateTime(activity.startsAt) }} – {{ formatDateTime(activity.endsAt) }}</span>
+          @if (activity.meetingRoom) {
+          <span>{{ 'participantSheet.meetingRoom' | translate }}: {{ activity.meetingRoom }}</span>
+          }
+          <span>{{ 'participantSheet.runRoom' | translate }}: {{ activity.runRoom }}</span>
+        </li>
+        } @empty {
+        <li>{{ 'participantSheet.none' | translate }}</li>
+        }
+      </ul>
+    </section>
+
+    <section>
+      <h4>{{ 'participantSheet.heroShifts' | translate }}</h4>
+      <ul>
+        @for (shift of data.heroShifts; track $index) {
+        <li>
+          <strong>{{ shift.title }}</strong>
+          <span>{{ formatDateTime(shift.startsAt) }} – {{ formatDateTime(shift.endsAt) }}</span>
+        </li>
+        } @empty {
+        <li>{{ 'participantSheet.none' | translate }}</li>
+        }
+      </ul>
+    </section>
+
+    @for (group of ticketGroups; track group) {
+    <section>
+      <h4>{{ 'participantSheet.ticketGroups.' + group | translate }}</h4>
+      <ul>
+        @for (ticket of ticketsByGroup(data, group); track $index) {
+        <li>
+          <strong>{{ ticket.name }}</strong>
+          <span>{{ ticket.isAllConvention ? ('participantSheet.wholeConvention' | translate) : ticket.day }}</span>
+        </li>
+        } @empty {
+        <li>{{ 'participantSheet.none' | translate }}</li>
+        }
+      </ul>
+    </section>
+    }
+
+    <section>
+      <h4>{{ 'participantSheet.meals' | translate }}</h4>
+      <ul>
+        @for (meal of data.meals; track $index) {
+        <li>
+          <strong>{{ meal.quantity }} × {{ localizedName(meal.name, meal.nameEnglish) }}</strong>
+          <span>{{ meal.day }}</span>
+          @for (window of meal.servingWindows; track $index) {
+          <span
+            >{{ 'participantSheet.served' | translate }}: {{ window.startsAt.slice(0, 5) }} – {{ window.endsAt.slice(0,
+            5) }}</span
+          >
+          }
+        </li>
+        } @empty {
+        <li>{{ 'participantSheet.none' | translate }}</li>
+        }
+      </ul>
+    </section>
+
+    <section>
+      <h4>{{ 'participantSheet.wear' | translate }}</h4>
+      <ul>
+        @for (item of data.wear; track $index) {
+        <li>
+          <strong>{{ item.quantity }} × {{ localizedName(item.name, item.nameEnglish) }}</strong>
+          @if (item.variants.length) {
+          <span>{{ variantsText(item.variants) }}</span>
+          }
+        </li>
+        } @empty {
+        <li>{{ 'participantSheet.none' | translate }}</li>
+        }
+      </ul>
+    </section>
+  </div>
+  } @else if (error(); as errorKey) {
+  <p role="status">{{ 'participantSheet.' + errorKey | translate }}</p>
+  @if (errorKey === 'failed') {
+  <app-button (click)="load()">{{ 'participantSheet.retry' | translate }}</app-button>
+  } } @else {
+  <p role="status">{{ 'participantSheet.loading' | translate }}</p>
+  }
+</app-card>
+}

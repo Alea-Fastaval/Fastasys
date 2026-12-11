@@ -16,7 +16,9 @@
        Check in is ported; see ParticipantActionsComponent for the others. -->
   @if (participant(); as p) {
   <app-participant-actions [participant]="p" (checkedIn)="refresh()" />
-  } @if (flash(); as f) {
+  @if (p.canEdit && !p.details?.isAnnulled) {
+  <app-participant-sheet-preview [participantId]="p.id" />
+  } } @if (flash(); as f) {
   <p class="flash" [class.error]="f.type === 'error'">{{ 'participants.messages.' + f.key | translate }}</p>
   } @if (errorKey(); as key) {
   <p class="flash error">{{ 'participants.messages.' + key | translate }}</p>
