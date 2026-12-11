@@ -53,6 +53,11 @@ describe('Sidebar', () => {
     await fixture.whenStable();
   }
 
+  it('does not expose the retired Tasks page to administrators', () => {
+    expect(sidebar.querySelector('a[href="/communications"]')).toBeNull();
+    expect(sidebar.textContent).not.toContain('infosysNav.tasks');
+  });
+
   it('updates the active destination after each navigation', async () => {
     const selected = () => sidebar.querySelector('a[aria-current="page"]')?.getAttribute('href');
     await router.navigateByUrl('/');

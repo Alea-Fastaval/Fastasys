@@ -5,7 +5,6 @@ import { ActivityDetailComponent } from './features/activities/activity-detail/a
 import { ActivityFormComponent } from './features/activities/activity-form/activity-form';
 import { ScheduleFormComponent } from './features/activities/schedule-form/schedule-form';
 import { BoardgamesComponent } from './features/boardgames/boardgames';
-import { CommunicationsComponent } from './features/communications/communications';
 import { DashboardComponent } from './features/dashboard/dashboard';
 import { HeroForceComponent } from './features/hero-force/hero-force';
 import { LoginComponent } from './features/login/login';
@@ -348,12 +347,6 @@ export const routes: Routes = [
     component: BoardgamesComponent,
     canActivate: [authGuard],
     data: { page: ['infosysNav.boardgames'] },
-  },
-  {
-    path: 'communications',
-    component: CommunicationsComponent,
-    canActivate: [authGuard],
-    data: { page: ['infosysNav.tasks'] },
   },
   {
     path: 'user-management/users',
