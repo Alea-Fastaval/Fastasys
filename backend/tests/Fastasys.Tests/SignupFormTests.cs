@@ -602,6 +602,41 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         Assert.Equal(HttpStatusCode.BadRequest, missingRevision.StatusCode);
     }
 
+    [Theory]
+    [InlineData(null, false, 401)]
+    [InlineData("participant_view", false, 403)]
+    [InlineData("signup_form_edit", false, 200)]
+    [InlineData("participant_view", true, 200)]
+    public async Task StaffPreviewUsesSignupManagementPolicy(string? privilege, bool admin, int status)
+    {
+        using var client = await ClientAsync(privilege, admin);
+        using var response = await client.GetAsync($"{Url}/preview", Ct);
+        Assert.Equal(status, (int)response.StatusCode);
+        if (status == 200)
+            Assert.True(response.Headers.CacheControl?.NoStore == true);
+    }
+
+    [Fact]
+    public async Task StaffPreviewReadsCurrentPagesInOrderEvenWithSignupClosed()
+    {
+        await using var db = NewDb();
+        var last = JsonNode.Parse(PageJson(title: """{"en":"Latest saved title","da":"Senest gemte titel"}"""))!;
+        last["order"] = 20;
+        db.SignupFormPages.AddRange(
+            new SignupFormPage { Key = "junior", Definition = last.ToJsonString(), Revision = 8 },
+            new SignupFormPage { Key = "welcome", Definition = PageJson() }
+        );
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var preview = Value(await Controller(db).GetPreview(Ct));
+        Assert.Equal(["welcome", "junior"], preview.Select(page => page.Key));
+        Assert.Equal("Senest gemte titel", (string?)preview[1].Data["title"]!["da"]);
+        Assert.False(db.ChangeTracker.HasChanges());
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+    }
+
     // ---- Helpers ----
 
     private const string Texts = """{"en": "Text", "da": "Tekst"}""";

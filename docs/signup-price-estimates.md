@@ -27,5 +27,9 @@ form, prices, eligibility checks and already-paid balance.
   separate per-IP budget (`SignupClient:QuoteRequestsPerMinute`, default 60).
   Disabled signup windows still refuse quotes.
 - The preview debounces edits, cancels and clears superseded estimates, and
-  keeps review available when an estimate is unavailable. The production web
-  build continues to omit the internal preview.
+  keeps review available when an estimate is unavailable. This interactive
+  test route is still limited to the explicit local preview build.
+- The staff preview in the signup menu uses the same form renderer and reads
+  the saved form even when public signup is closed. It requires the existing
+  signup management policy and never requests quotes, loads participant
+  credentials, or submits registrations.

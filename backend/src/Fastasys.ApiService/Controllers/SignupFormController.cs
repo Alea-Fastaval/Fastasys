@@ -17,6 +17,8 @@ public record SignupFormPageSummaryDto(string Key, int Order, SignupTexts? Slug,
 // A page or config module as stored, in Infosys's JSON shape
 public record SignupFormPageDto(string Key, int Revision, JsonElement Definition);
 
+public record SignupPreviewPageDto(string Key, JsonObject Data);
+
 public record CreateSignupFormPageDto(string? Key, SignupTexts? Slug, SignupTexts? Title);
 
 public record SignupFormPageVersionDto(string Key, int Revision);
@@ -60,6 +62,29 @@ public class SignupFormController(InfosysDbContext db, ILogger<SignupFormControl
     {
         var pages = await db.SignupFormPages.AsNoTracking().ToListAsync(ct);
         return Ok(Summarize(pages));
+    }
+
+    // Staff sees the saved form, even when the public page list is filtered by the
+    // opening dates. This endpoint accepts no participant input and never writes.
+    [HttpGet("preview")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<IReadOnlyList<SignupPreviewPageDto>>> GetPreview(CancellationToken ct)
+    {
+        var pages = await db.SignupFormPages.AsNoTracking().ToListAsync(ct);
+        return Ok(
+            pages
+                .Select(page => (
+                    Page: new SignupPreviewPageDto(
+                        page.Key,
+                        SignupPublicContent.PageForSignup(page.Key, page.Definition, mainConfig: null, isLate: false)
+                    ),
+                    Order: SignupFormJson.ParsePage(page.Definition).Order
+                ))
+                .OrderBy(item => item.Order)
+                .ThenBy(item => item.Page.Key, StringComparer.Ordinal)
+                .Select(item => item.Page)
+                .ToList()
+        );
     }
 
     [HttpPost("pages")]
