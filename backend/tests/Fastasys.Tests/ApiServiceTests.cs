@@ -152,20 +152,10 @@ public class ApiServiceTests
     }
 
     [Fact]
-    public async Task ShopController_CreateOrder_DecreasesStockAndCreatesSale()
+    public void ShopController_RetiresTheUnscopedDemoOrderFlow()
     {
-        using var db = CreateDbContext();
-        var product = new Product { Name = "T-Shirt", Price = 100m, Stock = 10, IsActive = true };
-        db.Products.Add(product);
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var controller = new ShopController(db);
-        var result = await controller.CreateOrder(new CreateOrderDto(product.Id, 2, null));
-
-        Assert.IsType<OkObjectResult>(result);
-        var updatedProduct = await db.Products.FindAsync([product.Id], TestContext.Current.CancellationToken);
-        Assert.NotNull(updatedProduct);
-        Assert.Equal(8, updatedProduct.Stock);
+        var result = new ShopController().Retired();
+        Assert.Equal(410, Assert.IsType<StatusCodeResult>(result).StatusCode);
     }
 
     [Fact]
