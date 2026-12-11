@@ -69,6 +69,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<SignupFormPage> SignupFormPages => Set<SignupFormPage>();
     public DbSet<SignupConfigModule> SignupConfigModules => Set<SignupConfigModule>();
     public DbSet<SignupSubmission> SignupSubmissions => Set<SignupSubmission>();
+    public DbSet<SignupConfirmationMailIntent> SignupConfirmationMailIntents => Set<SignupConfirmationMailIntent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -240,6 +241,21 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             submission.HasOne(s => s.Participant)
                 .WithMany()
                 .HasForeignKey(s => s.ParticipantId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SignupConfirmationMailIntent>(intent =>
+        {
+            intent.ToTable("signup_confirmation_mail_intents");
+            intent.HasKey(mail => mail.SignupSubmissionId);
+            intent.Property(mail => mail.SignupSubmissionId).ValueGeneratedNever();
+            intent.Property(mail => mail.TemplateKey).HasMaxLength(100);
+            intent.Property(mail => mail.Language).HasMaxLength(2);
+            intent.Property(mail => mail.Kind).HasConversion<string>().HasMaxLength(16);
+            intent.Property(mail => mail.State).HasConversion<string>().HasMaxLength(20);
+            intent.HasOne(mail => mail.SignupSubmission)
+                .WithOne()
+                .HasForeignKey<SignupConfirmationMailIntent>(mail => mail.SignupSubmissionId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
