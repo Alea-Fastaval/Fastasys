@@ -206,3 +206,54 @@ legend {
 .page-order-controls span {
   flex: 1 1 10rem;
 }
+
+.question-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+  align-items: center;
+  margin: var(--fs-space-3) 0;
+}
+
+.question-type {
+  min-width: 11rem;
+}
+
+.question-palette .hint {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+.drag-new-question,
+.question-drag-handle {
+  cursor: grab;
+  touch-action: none;
+  padding: var(--fs-space-2);
+}
+
+.drag-new-question {
+  border: 1px solid var(--fs-border);
+  border-radius: var(--fs-radius);
+}
+
+.signup-question-list {
+  min-height: 3rem;
+}
+
+.question-drop-hint {
+  padding: var(--fs-space-2);
+  border: 1px dashed var(--fs-border);
+  border-radius: var(--fs-radius);
+}
+
+.cdk-drag-preview {
+  background: var(--fs-canvas);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.3;
+}
+
+.question-drag-handle::before {
+  content: '⠿';
+}

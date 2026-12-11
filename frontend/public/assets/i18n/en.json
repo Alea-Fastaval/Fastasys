@@ -1432,6 +1432,12 @@
     "forbidden": "You do not have permission to manage the signup."
   },
   "signupPages": {
+    "questionType": "Question type",
+    "dragToAdd": "Drag to add",
+    "dragToMove": "Drag to move the question",
+    "dragKeyboardHint": "Drag questions within their section. You can also use Add, Move up and Move down without dragging.",
+    "dropInSection": "Drop a question here",
+    "digitsOnly": "Digits only (0–9)",
     "createPage": "Create page",
     "createPageHint": "Use a short, permanent key such as practical-info. The page is added to the signup form immediately.",
     "pageKey": "Permanent key",
