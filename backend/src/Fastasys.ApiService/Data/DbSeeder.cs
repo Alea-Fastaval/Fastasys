@@ -46,6 +46,7 @@ public static class DbSeeder
             ("Edit Room", "room_edit"),
             ("Edit Run", "run_edit"),
             ("Edit Signup Form", "signup_form_edit"),
+            ("Edit Email Templates", "email_template_edit"),
             ("Edit User", "user_edit"),
             ("Edit Wear", "wear_edit"),
             ("Reset Entrance Assignments", "entrance_assignment_reset_edit"),

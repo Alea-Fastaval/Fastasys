@@ -60,6 +60,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<BoardgameLoan> BoardgameLoans => Set<BoardgameLoan>();
     public DbSet<LoanItem> LoanItems => Set<LoanItem>();
 
+    public DbSet<EmailTemplateOverride> EmailTemplateOverrides => Set<EmailTemplateOverride>();
     public DbSet<Newsletter> Newsletters => Set<Newsletter>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
@@ -85,6 +86,17 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
         {
             settings.Property(s => s.Id).ValueGeneratedNever();
             settings.HasData(new SignupSettings());
+        });
+
+        modelBuilder.Entity<EmailTemplateOverride>(template =>
+        {
+            template.ToTable("email_template_overrides");
+            template.HasKey(t => new { t.Key, t.Language });
+            template.Property(t => t.Key).HasMaxLength(100);
+            template.Property(t => t.Language).HasMaxLength(2);
+            template.Property(t => t.Subject).HasMaxLength(200);
+            template.Property(t => t.Body).HasMaxLength(20000);
+            template.Property(t => t.Revision).IsConcurrencyToken();
         });
 
         // Composite Keys & Junction Tables (Provider agnostic)
