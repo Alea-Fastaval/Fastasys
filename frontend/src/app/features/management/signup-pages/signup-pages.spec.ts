@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JsonObject, SignupFormPage, SignupFormPageSummary, UpdateSignupFormPage } from '@shared/types';
@@ -91,6 +91,64 @@ describe('SignupPagesComponent', () => {
 
   const key = (field: HTMLElement, key: string, init: KeyboardEventInit = {}) =>
     field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+
+  it('creates a page with a permanent key and both languages, then navigates to it', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = render();
+    element(fixture).querySelector<HTMLButtonElement>('.create-page button')?.click();
+    fixture.detectChanges();
+    for (const [field, value] of Object.entries({
+      key: 'travel-info',
+      'title-da': 'Rejseinfo',
+      'title-en': 'Travel information',
+      'slug-da': 'Rejse',
+      'slug-en': 'Travel',
+    })) {
+      type(fixture, input(fixture, '#new-signup-page-' + field), value);
+    }
+    element(fixture).querySelector<HTMLFormElement>('form.page-structure')?.dispatchEvent(new Event('submit'));
+    const request = http.expectOne(url);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      key: 'travel-info',
+      title: { da: 'Rejseinfo', en: 'Travel information' },
+      slug: { da: 'Rejse', en: 'Travel' },
+    });
+    request.flush({ key: 'travel-info', revision: 0, definition: { ...request.request.body, order: 3, sections: [] } });
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith(['/management/signup-pages', 'travel-info']);
+    expect(fixture.componentInstance.pages().map(page => page.key)).toEqual(['welcome', 'practical', 'travel-info']);
+  });
+
+  it('saves an explicit reorder with revisions and updates the cached page without discarding its drafts', () => {
+    const fixture = render();
+    const ui = element(fixture);
+    const component = fixture.componentInstance;
+    type(fixture, input(fixture, '#signup-page-title-en'), 'Unsaved title');
+    ui.querySelector<HTMLButtonElement>('.edit-page-order button')?.click();
+    fixture.detectChanges();
+    ui.querySelectorAll<HTMLButtonElement>('.page-up button')[1].click();
+    fixture.detectChanges();
+    expect(component.pages().map(page => page.key)).toEqual(['welcome', 'practical']);
+    ui.querySelector<HTMLButtonElement>('.save-page-order button')?.click();
+    const request = http.expectOne('/api/management/signup-form/page-order');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({
+      pages: [
+        { key: 'practical', revision: 3 },
+        { key: 'welcome', revision: 0 },
+      ],
+    });
+    request.flush([
+      { ...summaries[1], order: 1, revision: 4 },
+      { ...summaries[0], order: 2, revision: 1 },
+    ]);
+    fixture.detectChanges();
+    expect(component.pages().map(page => page.key)).toEqual(['practical', 'welcome']);
+    expect(component.current()?.revision).toBe(4);
+    expect(component.current()?.page.order).toBe(1);
+    expect(input(fixture, '#signup-page-title-en').value).toBe('Unsaved title');
+  });
 
   const expectPut = (revision = 3) => {
     const request = http.expectOne(`${url}/practical`);

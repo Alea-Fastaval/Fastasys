@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
@@ -15,6 +16,12 @@ public record SignupFormPageSummaryDto(string Key, int Order, SignupTexts? Slug,
 
 // A page or config module as stored, in Infosys's JSON shape
 public record SignupFormPageDto(string Key, int Revision, JsonElement Definition);
+
+public record CreateSignupFormPageDto(string? Key, SignupTexts? Slug, SignupTexts? Title);
+
+public record SignupFormPageVersionDto(string Key, int Revision);
+
+public record UpdateSignupFormPageOrderDto(IReadOnlyList<SignupFormPageVersionDto>? Pages);
 
 public record SignupConfigModuleDto(string Key, int Revision, JsonElement Definition);
 
@@ -52,21 +59,119 @@ public class SignupFormController(InfosysDbContext db, ILogger<SignupFormControl
     public async Task<ActionResult<IReadOnlyList<SignupFormPageSummaryDto>>> GetPages(CancellationToken ct)
     {
         var pages = await db.SignupFormPages.AsNoTracking().ToListAsync(ct);
-        return Ok(
-            pages
-                .Select(page => (page, definition: SignupFormJson.ParsePage(page.Definition)))
-                .OrderBy(entry => entry.definition.Order)
-                .ThenBy(entry => entry.page.Key, StringComparer.Ordinal)
-                .Select(entry => new SignupFormPageSummaryDto(
-                    entry.page.Key,
-                    entry.definition.Order,
-                    entry.definition.Slug,
-                    entry.definition.Title,
-                    entry.page.Revision
-                ))
-                .ToList()
-        );
+        return Ok(Summarize(pages));
     }
+
+    [HttpPost("pages")]
+    public async Task<ActionResult<SignupFormPageDto>> CreatePage(CreateSignupFormPageDto values, CancellationToken ct)
+    {
+        if (values.Key is not { Length: > 0 and <= SignupFormPage.MaxKeyLength } key ||
+            !Regex.IsMatch(key, @"\A[a-z][a-z0-9-]*\z"))
+        {
+            return BadRequest(new { message = "Use a lowercase key starting with a letter, with up to 32 letters, digits or hyphens" });
+        }
+        if (!HasBothLanguages(values.Slug) || !HasBothLanguages(values.Title))
+        {
+            return BadRequest(new { message = "Enter a slug and title in both Danish and English" });
+        }
+
+        await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(ct) : null;
+        if (transaction is not null) await LockPageStructure(ct);
+        var pages = await db.SignupFormPages.AsNoTracking().ToListAsync(ct);
+        if (pages.Any(page => page.Key == key))
+        {
+            return Conflict(new { message = "A page with this key already exists" });
+        }
+
+        var lastOrder = pages.Select(page => SignupFormJson.ParsePage(page.Definition).Order).DefaultIfEmpty(0).Max();
+        if (lastOrder == int.MaxValue)
+        {
+            return BadRequest(new { message = "Save a new page order before adding another page" });
+        }
+        var definition = new SignupPageDefinition
+        {
+            Title = TrimTexts(values.Title!),
+            Slug = TrimTexts(values.Slug!),
+            Order = lastOrder + 1,
+            Sections = [],
+        };
+        var page = new SignupFormPage { Key = key, Definition = SignupFormJson.Serialize(definition) };
+        db.SignupFormPages.Add(page);
+        await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        logger.LogInformation("Signup page {PageKey} created by user {UserId}", page.Key, CurrentUserId());
+        return CreatedAtAction(nameof(GetPage), new { key = page.Key }, ToDto(page));
+    }
+
+    [HttpPut("page-order")]
+    public async Task<ActionResult<IReadOnlyList<SignupFormPageSummaryDto>>> UpdatePageOrder(
+        UpdateSignupFormPageOrderDto values,
+        CancellationToken ct
+    )
+    {
+        if (values.Pages is not { Count: > 0 } order ||
+            order.Any(entry => entry is null || string.IsNullOrWhiteSpace(entry.Key)) ||
+            order.Select(entry => entry.Key).Distinct(StringComparer.Ordinal).Count() != order.Count)
+        {
+            return BadRequest(new { message = "Specify each page exactly once" });
+        }
+
+        await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(ct) : null;
+        if (transaction is not null) await LockPageStructure(ct);
+        var pages = await db.SignupFormPages.ToDictionaryAsync(page => page.Key, StringComparer.Ordinal, ct);
+        if (pages.Count != order.Count ||
+            order.Any(entry => !pages.TryGetValue(entry.Key, out var page) || entry.Revision != page.Revision))
+        {
+            return Conflict(new { message = "The page list changed; refresh it and choose the order again" });
+        }
+
+        for (var index = 0; index < order.Count; index++)
+        {
+            var page = pages[order[index].Key];
+            if (SignupFormJson.ParsePage(page.Definition).Order == index + 1) continue;
+
+            // Update only order; do not strip existing keys or rules from an imported Infosys page.
+            var document = JsonNode.Parse(page.Definition)!.AsObject();
+            document["order"] = index + 1;
+            page.Definition = SignupFormJson.Serialize(document);
+            page.Revision++;
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return PageConflict();
+        }
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        logger.LogInformation("Signup pages reordered by user {UserId}", CurrentUserId());
+        return Ok(Summarize(pages.Values));
+    }
+
+    // Serialize the short create/reorder operations with each other and with page edits, while allowing reads.
+    private Task LockPageStructure(CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync("LOCK TABLE signup_form_pages IN SHARE ROW EXCLUSIVE MODE", ct);
+
+    private static IReadOnlyList<SignupFormPageSummaryDto> Summarize(IEnumerable<SignupFormPage> pages) =>
+        pages.Select(page => (page, definition: SignupFormJson.ParsePage(page.Definition)))
+            .OrderBy(entry => entry.definition.Order)
+            .ThenBy(entry => entry.page.Key, StringComparer.Ordinal)
+            .Select(entry => new SignupFormPageSummaryDto(
+                entry.page.Key,
+                entry.definition.Order,
+                entry.definition.Slug,
+                entry.definition.Title,
+                entry.page.Revision
+            ))
+            .ToList();
+
+    private static bool HasBothLanguages(SignupTexts? texts) =>
+        !string.IsNullOrWhiteSpace(texts?.Danish) && !string.IsNullOrWhiteSpace(texts?.English);
+
+    private static SignupTexts TrimTexts(SignupTexts texts) =>
+        texts with { Danish = texts.Danish!.Trim(), English = texts.English!.Trim() };
 
     [HttpGet("pages/{key}")]
     public async Task<ActionResult<SignupFormPageDto>> GetPage(string key, CancellationToken ct)

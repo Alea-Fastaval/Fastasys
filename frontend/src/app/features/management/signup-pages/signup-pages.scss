@@ -172,3 +172,37 @@ legend {
     grid-template-columns: 1fr;
   }
 }
+
+.page-structure-actions,
+.page-order-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fs-space-2);
+}
+
+.page-structure {
+  margin: 0;
+  padding: var(--fs-space-3);
+}
+
+.page-structure fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.page-structure label {
+  display: grid;
+  gap: var(--fs-space-1);
+  max-width: 24rem;
+  margin-bottom: var(--fs-space-2);
+}
+
+.page-order-row {
+  margin-bottom: var(--fs-space-2);
+}
+
+.page-order-controls span {
+  flex: 1 1 10rem;
+}
