@@ -1,0 +1,77 @@
+name: Coolify health checks
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/coolify-smoke.yml
+      - docker-compose.coolify.yml
+      - backend/src/Fastasys.ApiService/Dockerfile
+      - backend/src/Fastasys.ApiService/Program.cs
+      - backend/src/Fastasys.ApiService/Services/DatabaseReadinessCheck.cs
+      - frontend/Dockerfile
+      - frontend/nginx.conf
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose-health:
+    name: Coolify Compose smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      COMPOSE_FILE: docker-compose.coolify.yml
+      COMPOSE_PROJECT_NAME: fastasys-health-ci
+      POSTGRES_PASSWORD: disposable-ci-postgres-password
+      JWT_SECRET: disposable-ci-signing-secret-not-for-production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate Compose and wait for the test stack
+        run: |
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 180
+
+      - name: Check that the API detects and recovers from database downtime
+        shell: bash
+        run: |
+          api="$(docker compose ps --quiet api)"
+          frontend="$(docker compose ps --quiet frontend)"
+          migration="$(docker compose ps --all --quiet migrations)"
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$migration")" = 0
+
+          health() {
+            docker inspect --format '{{.State.Health.Status}}' "$1"
+          }
+
+          wait_for_api_health() {
+            for ((attempt = 0; attempt < 30; attempt++)); do
+              if [[ "$(health "$api")" == "$1" ]]; then
+                return 0
+              fi
+              sleep 3
+            done
+            echo "API health did not become $1"
+            return 1
+          }
+
+          test "$(health "$api")" = healthy
+          test "$(health "$frontend")" = healthy
+          docker compose stop postgres
+          wait_for_api_health unhealthy
+          test "$(health "$frontend")" = healthy
+          docker compose start postgres
+          wait_for_api_health healthy
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color --tail 100
+
+      - name: Stop and remove the disposable test stack
+        if: always()
+        run: docker compose down --volumes
