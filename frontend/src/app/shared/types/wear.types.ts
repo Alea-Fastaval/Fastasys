@@ -188,6 +188,26 @@ export interface WearHandoutResult {
   items: WearHandoutItem[];
 }
 
+export interface WearHandoutDecisionDto {
+  participantId: number;
+  revision: string;
+}
+
+export interface WearHandoutReviewItem {
+  id: number;
+  name: string;
+  amount: number;
+  isReceived: boolean;
+  attributes: { kind: WearAttributeKind; name: string }[];
+}
+
+export interface WearHandoutReview {
+  participantId: number;
+  name: string;
+  revision: string;
+  items: WearHandoutReviewItem[];
+}
+
 // The Wear part of "Rediger indgang, mad og wear": an order of the participant
 export interface ParticipantWearOrderRow {
   id: number;

@@ -1,21 +1,27 @@
-import { AfterViewInit, Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  ViewChild,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { WearHandoutInputDto, WearHandoutResult } from '@shared/types';
+import { CanActivateFn, Router } from '@angular/router';
+import { WearHandoutDecisionDto, WearHandoutReview } from '@shared/types';
 import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { TranslationService } from '@shared/services';
-import { handoutItemText } from '../wear-texts';
+import { AuthService } from '@shared/services';
 
-// What the "Resultat" box shows: the message and, after a success, the wear handed out or taken back. "Marker
-// udleveret" shows the participant's category after each line.
-export interface HandoutResult {
-  type: 'success' | 'error';
-  text: string;
-  items: { text: string; category: string | null }[];
-}
+export const wearHandoutAccessGuard: CanActivateFn = () =>
+  inject(AuthService).hasPrivilege('wear_distribute_edit') || inject(Router).createUrlTree(['/']);
 
-// The refusals the API gives, by reason (WearHandoutController); each is "Fejl: ..." in Infosys
 const ERROR_KEYS: Record<string, string> = {
   noInput: 'noId',
   notFound: 'notFound',
@@ -24,12 +30,12 @@ const ERROR_KEYS: Record<string, string> = {
   notCheckedIn: 'notCheckedIn',
   noWear: 'noWear',
   alreadyReceived: 'alreadyReceived',
+  notReceived: 'notReceived',
+  reviewChanged: 'reviewChanged',
 };
 
-// Infosys wear/handout ("Wear udlevering", wear_handout.js): type or scan a participant id and "Marker udleveret"
-// (Enter does the same) to hand out all their wear; "Undo" takes the last one back. The box shows the participant
-// and the wear to hand out, or the error. While a request runs, new scans are ignored (Infosys played a sound; its
-// sounds aren't ported).
+const API = '/api/wear-handout';
+
 @Component({
   selector: 'app-wear-handout',
   imports: [Button, FormsModule, Card, TranslatePipe],
@@ -38,98 +44,114 @@ const ERROR_KEYS: Record<string, string> = {
 })
 export class WearHandoutComponent implements AfterViewInit {
   private readonly http = inject(HttpClient);
-  private readonly translation = inject(TranslationService);
-
-  // Not named "userId": in the template a reference with that name would hide the property, so [(ngModel)] would
-  // never fill it
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   @ViewChild('userIdInput') private readonly userIdInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('reviewHeading') private readonly reviewHeading?: ElementRef<HTMLHeadingElement>;
+  @ViewChild('confirmation') private readonly confirmation?: ElementRef<HTMLDialogElement>;
 
   public userId = '';
   public readonly busy = signal(false);
-  public readonly result = signal<HandoutResult | null>(null);
-  public readonly showUndo = signal(false);
-  // The id of the last participant served, for "Undo"
-  private lastUser = '';
+  public readonly review = signal<WearHandoutReview | null>(null);
+  public readonly last = signal<{ participant: WearHandoutReview; undone: boolean } | null>(null);
+  public readonly error = signal<{ key: string; id: string } | null>(null);
+  public readonly intent = signal<'confirm' | 'undo' | null>(null);
+  public readonly hasIssuedItems = computed(() => this.review()?.items.some(line => line.isReceived) ?? false);
+  public readonly totalItems = computed(() => this.review()?.items.reduce((sum, line) => sum + line.amount, 0) ?? 0);
 
   public ngAfterViewInit(): void {
-    this.focus();
+    this.focusScanner();
   }
 
-  // "Marker udleveret"
-  public markHandedOut(): void {
-    if (this.busy()) return;
+  public scanChanged(value: string): void {
+    this.userId = value;
+    this.review.set(null);
+    this.error.set(null);
+  }
 
-    this.lastUser = this.userId;
-    this.userId = '';
-    this.focus();
-
-    if (this.lastUser === '') {
-      this.showUndo.set(false);
-      this.result.set(this.error('wear.handout.errors.noInput'));
+  public lookup(): void {
+    if (this.busy() || this.intent()) return;
+    this.review.set(null);
+    this.error.set(null);
+    const input = this.userId.trim();
+    if (!input) {
+      this.error.set({ key: 'noInput', id: '' });
+      this.focusScanner();
       return;
     }
 
     this.busy.set(true);
-    const dto: WearHandoutInputDto = { input: this.lastUser };
-    this.http.post<WearHandoutResult>('/api/wear-handout', dto).subscribe({
-      next: result => {
-        this.busy.set(false);
-        this.showUndo.set(true);
-        this.result.set(this.success('wear.handout.marked', result, true));
-      },
-      error: (err: HttpErrorResponse) => {
-        this.busy.set(false);
-        this.showUndo.set(false);
-        const key = ERROR_KEYS[err.error?.reason] ?? 'unknown';
-        this.result.set(this.error(`wear.handout.errors.${key}`, { id: String(err.error?.participantId ?? '') }));
-      },
-    });
+    this.http
+      .post<WearHandoutReview>(API + '/review', { input })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: review => {
+          this.busy.set(false);
+          this.review.set(review);
+          afterNextRender(() => this.reviewHeading?.nativeElement.focus(), { injector: this.injector });
+        },
+        error: (error: HttpErrorResponse) => this.failed(error),
+      });
   }
 
-  // "Undo"; Infosys shows the same error whatever went wrong
-  public undo(): void {
+  public openConfirmation(intent: 'confirm' | 'undo'): void {
+    if (this.busy() || this.intent()) return;
+    if (intent === 'confirm' && (!this.review() || this.hasIssuedItems())) return;
+    if (intent === 'undo' && this.last()?.undone !== false) return;
+    this.intent.set(intent);
+    this.confirmation?.nativeElement.showModal();
+  }
+
+  public closeConfirmation(event?: Event): void {
+    event?.preventDefault();
     if (this.busy()) return;
+    // The browser restores focus to the button that opened the dialog.
+    this.confirmation?.nativeElement.close();
+    this.intent.set(null);
+  }
+
+  public decide(): void {
+    if (this.busy()) return;
+    const intent = this.intent();
+    const reviewed = intent === 'confirm' ? this.review() : this.last()?.participant;
+    if (!intent || !reviewed || (intent === 'confirm' && this.hasIssuedItems())) return;
+    const body: WearHandoutDecisionDto = { participantId: reviewed.participantId, revision: reviewed.revision };
 
     this.busy.set(true);
-    this.showUndo.set(false);
-    this.focus();
-    const dto: WearHandoutInputDto = { input: this.lastUser };
-    this.http.post<WearHandoutResult>('/api/wear-handout/undo', dto).subscribe({
-      next: result => {
-        this.busy.set(false);
-        this.result.set(this.success('wear.handout.undone', result, false));
-      },
-      error: () => {
-        this.busy.set(false);
-        this.result.set(this.error('wear.handout.errors.undoFailed'));
-      },
-    });
+    this.error.set(null);
+    const suffix = intent === 'confirm' ? '/confirm' : '/confirm/undo';
+    this.http
+      .post<WearHandoutReview>(API + suffix, body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: participant => {
+          this.busy.set(false);
+          this.closeConfirmation();
+          this.last.set({ participant, undone: intent === 'undo' });
+          this.review.set(null);
+          this.userId = '';
+          this.focusScanner();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.busy.set(false);
+          this.closeConfirmation();
+          this.review.set(null);
+          // The action may have succeeded despite a lost response. Never replay a decision from the old view.
+          this.failed(error, 'confirmationUnknown');
+          if (intent === 'undo') this.last.set(null);
+        },
+      });
   }
 
-  private success(key: string, result: WearHandoutResult, withCategory: boolean): HandoutResult {
-    const words = {
-      pieces: this.translation.translate('wear.handout.pieces'),
-      inSize: this.translation.translate('wear.handout.inSize'),
-    };
-    return {
-      type: 'success',
-      text: this.translation.translate(key, { name: result.name, id: String(result.participantId) }),
-      items: result.items.map(item => ({
-        text: handoutItemText(item, words),
-        category: withCategory ? result.categoryName : null,
-      })),
-    };
+  private failed(error: HttpErrorResponse, fallback = 'unknown'): void {
+    this.busy.set(false);
+    const key = error.status === 403 ? 'forbidden' : (ERROR_KEYS[error.error?.reason] ?? fallback);
+    this.error.set({ key, id: String(error.error?.participantId ?? '') });
+    this.focusScanner();
   }
 
-  private error(key: string, params?: Record<string, string>): HandoutResult {
-    return {
-      type: 'error',
-      text: `${this.translation.translate('wear.handout.error')} ${this.translation.translate(key, params)}`,
-      items: [],
-    };
-  }
-
-  private focus(): void {
+  private focusScanner(): void {
     this.userIdInput?.nativeElement.focus();
+    this.userIdInput?.nativeElement.select();
   }
 }

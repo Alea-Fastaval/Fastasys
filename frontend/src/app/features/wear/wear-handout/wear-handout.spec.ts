@@ -2,22 +2,38 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, describe, expect, it } from 'vitest';
-import { WearHandoutResult } from '@shared/types';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WearHandoutReview } from '@shared/types';
 import { WearHandoutComponent } from './wear-handout';
 
-const result: WearHandoutResult = {
+const review: WearHandoutReview = {
   participantId: 4,
   name: 'Kaptajnen',
-  categoryName: 'Deltager',
+  revision: 'reviewed',
   items: [
-    { name: 'T-shirt-Sort', amount: 2, size: 'M' },
-    { name: 'Kasket', amount: 1, size: null },
+    {
+      id: 33,
+      name: 'T-shirt',
+      amount: 2,
+      isReceived: false,
+      attributes: [
+        { kind: 'Color', name: 'Sort' },
+        { kind: 'Size', name: 'M' },
+      ],
+    },
+    { id: 34, name: 'Kasket', amount: 1, isReceived: false, attributes: [] },
   ],
 };
 
-describe('WearHandoutComponent (Infosys wear/handout)', () => {
+const issued: WearHandoutReview = {
+  ...review,
+  revision: 'issued',
+  items: review.items.map(line => ({ ...line, isReceived: true })),
+};
+
+describe('reviewed wear handout', () => {
   let http: HttpTestingController;
+  const endpoint = '/api/wear-handout';
 
   afterEach(() => http.verify());
 
@@ -30,112 +46,147 @@ describe('WearHandoutComponent (Infosys wear/handout)', () => {
     const fixture = TestBed.createComponent(WearHandoutComponent);
     fixture.detectChanges();
     http.match('/assets/i18n/en.json').forEach(request => request.flush({}));
-    return { fixture, component: fixture.componentInstance, element: fixture.nativeElement as HTMLElement };
+    const element = fixture.nativeElement as HTMLElement;
+    const dialog = element.querySelector('dialog');
+    if (!dialog) throw new Error('No handout confirmation dialog');
+    // jsdom does not implement the modal top layer.
+    const open = vi.fn(() => dialog.setAttribute('open', ''));
+    const close = vi.fn(() => dialog.removeAttribute('open'));
+    Object.assign(dialog, { showModal: open, close });
+    return { fixture, component: fixture.componentInstance, element, dialog, open };
   };
 
-  // What the user does: type the id in the field and press the button, or Enter
-  it.each(['button', 'enter'])('sends the id typed in the field (%s)', async how => {
-    const { fixture, element } = await render();
+  function click(element: HTMLElement, selector: string): void {
+    const button = element.querySelector<HTMLButtonElement>(selector);
+    if (!button) throw new Error('No button for ' + selector);
+    button.click();
+  }
 
-    const input = element.querySelector<HTMLInputElement>('input#user-id');
-    if (!input) throw new Error('No id field');
-    input.value = '4';
+  it.each(['submit button', 'scanner enter'])('looks up without recording via %s', async mode => {
+    const { fixture, element, open } = await render();
+    const input = element.querySelector<HTMLInputElement>('#user-id');
+    if (!input) throw new Error('No scanner input');
+    input.value = '00004';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    if (how === 'button') {
-      element.querySelector<HTMLButtonElement>('app-button.mark-done button')?.click();
+    if (mode === 'submit button') {
+      click(element, '.lookup button');
     } else {
-      input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+      const form = element.querySelector('form');
+      if (!form) throw new Error('No scan form');
+      form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
     }
 
-    const request = http.expectOne('/api/wear-handout');
-    expect(request.request.body).toEqual({ input: '4' });
-    request.flush(result);
-  });
-
-  it('hands out the scanned participant\'s wear and offers "Undo"', async () => {
-    const { fixture, component, element } = await render();
-
-    component.userId = '4';
-    component.markHandedOut();
-    expect(component.userId).toBe('');
-    const request = http.expectOne('/api/wear-handout');
-    expect(request.request.body).toEqual({ input: '4' });
-    request.flush(result);
+    const request = http.expectOne({ method: 'POST', url: endpoint + '/review' });
+    expect(request.request.body).toEqual({ input: '00004' });
+    request.flush(review);
     fixture.detectChanges();
-
-    expect(element.querySelector('.registration-result p')?.textContent).toBe('wear.handout.marked');
-    const lines = [...element.querySelectorAll('.registration-result li')].map(li =>
-      li.textContent?.replace(/\s+/g, ' ').trim(),
-    );
-    expect(lines).toEqual([
-      'T-shirt-Sort: 2 wear.handout.pieces wear.handout.inSize M (Deltager)',
-      'Kasket: 1 wear.handout.pieces (Deltager)',
+    const lines = [...element.querySelectorAll('.items li')].map(line => line.textContent);
+    expect(lines[0]).toContain('T-shirt');
+    expect(lines[0]).toContain('Sort');
+    expect([...element.querySelectorAll('.items li:first-child dd')].map(value => value.textContent)).toEqual([
+      'Sort',
+      'M',
     ]);
+    expect(lines[0]).toContain('2 wear.handout.pieces');
+    expect(lines[1]).toContain('Kasket');
+    expect(open).not.toHaveBeenCalled();
+    http.expectNone(endpoint);
+    http.expectNone(endpoint + '/confirm');
 
-    element.querySelector<HTMLButtonElement>('app-button.undo button')?.click();
-    const undo = http.expectOne('/api/wear-handout/undo');
-    expect(undo.request.body).toEqual({ input: '4' });
-    undo.flush(result);
+    click(element, '.review-confirm button');
     fixture.detectChanges();
-
-    expect(element.querySelector('.registration-result p')?.textContent).toBe('wear.handout.undone');
-    // Undo shows the wear without the category
-    expect(element.querySelector('.registration-result li')?.textContent?.trim()).toBe(
-      'T-shirt-Sort: 2 wear.handout.pieces wear.handout.inSize M',
-    );
-    expect(element.querySelector('app-button.undo button')).toBeNull();
+    expect(open).toHaveBeenCalledOnce();
+    click(element, '.cancel-dialog');
+    fixture.detectChanges();
+    http.expectNone(endpoint + '/confirm');
+    expect(element.querySelector('dialog[open]')).toBeNull();
+    expect(element.querySelector('.review')?.textContent).toContain('Kaptajnen');
   });
 
-  it('says "Intet id indtastet" without asking the API', async () => {
+  it('records only after explicit modal confirmation and reviews undo separately', async () => {
     const { fixture, component, element } = await render();
-
-    component.markHandedOut();
+    component.userId = '4';
+    component.lookup();
+    http.expectOne(endpoint + '/review').flush(review);
     fixture.detectChanges();
+    click(element, '.review-confirm button');
+    fixture.detectChanges();
+    click(element, '.decide button');
+    const record = http.expectOne({ method: 'POST', url: endpoint + '/confirm' });
+    expect(record.request.body).toEqual({ participantId: 4, revision: 'reviewed' });
+    record.flush(issued);
+    fixture.detectChanges();
+    expect(element.querySelector('.last')?.textContent).toContain('wear.handout.marked');
+    expect(component.userId).toBe('');
+    click(element, '.undo button');
+    fixture.detectChanges();
+    http.expectNone(endpoint + '/confirm/undo');
 
-    expect(element.querySelector('.registration-result.error')?.textContent).toContain(
-      'wear.handout.error wear.handout.errors.noInput',
-    );
+    click(element, '.decide button');
+    const undo = http.expectOne(endpoint + '/confirm/undo');
+    expect(undo.request.body).toEqual({ participantId: 4, revision: 'issued' });
+    undo.flush({ ...review, revision: 'returned' });
+    fixture.detectChanges();
+    expect(element.querySelector('.last')?.textContent).toContain('wear.handout.undone');
+    expect(element.querySelector('.undo')).toBeNull();
   });
 
-  it('shows the reason a handout was refused, and no "Undo"', async () => {
+  it('shows already issued lines without offering a second confirmation', async () => {
     const { fixture, component, element } = await render();
+    component.userId = '4';
+    component.lookup();
+    http.expectOne(endpoint + '/review').flush(issued);
+    fixture.detectChanges();
+    expect(element.querySelector('.items li.issued')).not.toBeNull();
+    expect(element.querySelector('.notice.error')?.textContent).toContain('wear.handout.cannotConfirm');
+    expect(element.querySelector('.review-confirm')).toBeNull();
+    component.openConfirmation('confirm');
+    component.decide();
+    http.expectNone(endpoint + '/confirm');
+  });
+
+  it('requires a fresh lookup after conflicting changes and does not retry automatically', async () => {
+    const { fixture, component, element } = await render();
+    component.userId = '4';
+    component.lookup();
+    http.expectOne(endpoint + '/review').flush(review);
+    component.openConfirmation('confirm');
+    component.decide();
+    http.expectOne(endpoint + '/confirm').flush({ reason: 'reviewChanged' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('wear.handout.errors.reviewChanged');
+    expect(element.querySelector('.items')).toBeNull();
+    expect(component.userId).toBe('4');
+    component.decide();
+    http.expectNone(endpoint + '/confirm');
+  });
+
+  it('clears the previous review when a new number is typed', async () => {
+    const { component } = await render();
+    component.userId = '4';
+    component.lookup();
+    http.expectOne(endpoint + '/review').flush(review);
+    component.scanChanged('5');
+    component.openConfirmation('confirm');
+    component.decide();
+    http.expectNone(endpoint + '/confirm');
+  });
+
+  it('shows lookup validation or the server refusal without an undo action', async () => {
+    const { fixture, component, element } = await render();
+    component.lookup();
+    http.expectNone(endpoint + '/review');
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('wear.handout.errors.noInput');
 
     component.userId = '4';
-    component.markHandedOut();
+    component.lookup();
     http
-      .expectOne('/api/wear-handout')
+      .expectOne(endpoint + '/review')
       .flush({ reason: 'notCheckedIn', participantId: 4 }, { status: 409, statusText: 'Conflict' });
     fixture.detectChanges();
-
-    expect(component.result()?.text).toBe('wear.handout.error wear.handout.errors.notCheckedIn');
-    expect(element.querySelector('app-button.undo button')).toBeNull();
-  });
-
-  it('refuses an annulled participant', async () => {
-    const { component } = await render();
-
-    component.userId = '9';
-    component.markHandedOut();
-    http
-      .expectOne('/api/wear-handout')
-      .flush({ reason: 'annulled', participantId: 9 }, { status: 409, statusText: 'Conflict' });
-
-    expect(component.result()?.text).toBe('wear.handout.error wear.handout.errors.annulled');
-    expect(component.showUndo()).toBe(false);
-  });
-
-  it('shows the same message whatever made "Undo" fail, like Infosys', async () => {
-    const { component } = await render();
-
-    component.userId = '4';
-    component.markHandedOut();
-    http.expectOne('/api/wear-handout').flush(result);
-    component.undo();
-    http
-      .expectOne('/api/wear-handout/undo')
-      .flush({ reason: 'notReceived', participantId: 4 }, { status: 409, statusText: 'Conflict' });
-
-    expect(component.result()?.text).toBe('wear.handout.error wear.handout.errors.undoFailed');
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('wear.handout.errors.notCheckedIn');
+    expect(element.querySelector('.undo')).toBeNull();
   });
 });

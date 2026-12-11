@@ -837,6 +837,61 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     // ---- Wear-udlevering ----
 
     [Fact]
+    public async Task Review_IsReadOnlyAndShowsExactVariantsAndAlreadyIssuedLines()
+    {
+        using var db = CreateDbContext();
+        await SeedAsync(db);
+        await AddOrderAsync(db, 401, 1, 1, 2, false, Herre, Sort, S);
+        await AddOrderAsync(db, 402, 1, 1, 1, true, Dame, Sort, M);
+
+        var snapshot = Value(await Handout(db).Review(new WearHandoutInputDto("00001")));
+
+        Assert.Equal(1, snapshot.ParticipantId);
+        Assert.Equal(64, snapshot.Revision.Length);
+        Assert.Equal(new[] { 401, 402 }, snapshot.Items.Select(item => item.Id));
+        Assert.Equal("T-shirt", snapshot.Items[0].Name);
+        Assert.Equal(2, snapshot.Items[0].Amount);
+        Assert.Equal(
+            [
+                new(WearAttributeKind.Model, "Herre"), new(WearAttributeKind.Color, "Sort"),
+                new(WearAttributeKind.Size, "S"),
+            ],
+            snapshot.Items[0].Attributes
+        );
+        Assert.False(snapshot.Items[0].IsReceived);
+        Assert.True(snapshot.Items[1].IsReceived);
+        var refused = (await Handout(db).Confirm(new(1, snapshot.Revision))).Result;
+        Assert.Equal("alreadyReceived", Field(refused!, "reason"));
+        Assert.Equal([false, true], await db.ParticipantWearOrders.OrderBy(o => o.Id).Select(o => o.IsReceived).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Confirm_RefusesStaleOrderAndRequiresFreshRevisionForUndo()
+    {
+        using var db = CreateDbContext();
+        await SeedAsync(db);
+        await AddOrderAsync(db, 1, 1, 1, 2, false, Herre, Sort, S);
+        await AddOrderAsync(db, 2, 1, 3, 1, false);
+        var review = Value(await Handout(db).Review(new WearHandoutInputDto("1")));
+        var original = await db.ParticipantWearOrders.FindAsync([1], Ct);
+        original!.Amount = 3;
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var changed = (await Handout(db).Confirm(new(1, review.Revision))).Result;
+        Assert.Equal("reviewChanged", Field(changed!, "reason"));
+        Assert.All(await db.ParticipantWearOrders.AsNoTracking().ToListAsync(Ct), item => Assert.False(item.IsReceived));
+
+        var fresh = Value(await Handout(db).Review(new WearHandoutInputDto("1")));
+        Assert.Equal(3, fresh.Items[0].Amount);
+        var handedOut = Value(await Handout(db).Confirm(new(1, fresh.Revision)));
+        Assert.All(handedOut.Items, item => Assert.True(item.IsReceived));
+        Assert.Equal("reviewChanged", Field((await Handout(db).Confirm(new(1, fresh.Revision))).Result!, "reason"));
+        Assert.Equal("reviewChanged", Field((await Handout(db).UndoReviewed(new(1, fresh.Revision))).Result!, "reason"));
+        Assert.All(Value(await Handout(db).UndoReviewed(new(1, handedOut.Revision))).Items, item => Assert.False(item.IsReceived));
+    }
+
+    [Fact]
     public async Task HandOut_MarksAllTheParticipantsWear()
     {
         // WearModel::markWearReceived: the lines show the participant's category
@@ -1174,7 +1229,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [InlineData("wear_view", HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden)]
     [InlineData("wear_edit", HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden)]
     [InlineData("wear_list_view", HttpStatusCode.OK, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden)]
-    [InlineData("wear_distribute_edit", HttpStatusCode.OK, HttpStatusCode.NotFound, HttpStatusCode.NotFound)]
+    [InlineData("wear_distribute_edit", HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.NotFound)]
     public async Task OrderLists_NeedTheWearList_HandingOutNeedsWearDistribute(
         string? privilege,
         HttpStatusCode lists,
@@ -1200,6 +1255,14 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
             handout,
             (await client.PostAsJsonAsync("/api/wear-handout", new WearHandoutInputDto("987654"), Ct)).StatusCode
         );
+        using var review = await client.PostAsJsonAsync("/api/wear-handout/review", new WearHandoutInputDto("987654"), Ct);
+        Assert.Equal(handout, review.StatusCode);
+        // The private order review cannot be recovered from an HTTP cache.
+        if (handout == HttpStatusCode.NotFound)
+            Assert.True(review.Headers.CacheControl?.NoStore);
+        var decision = new WearHandoutDecisionDto(987654, new string('A', 64));
+        Assert.Equal(handout, (await client.PostAsJsonAsync("/api/wear-handout/confirm", decision, Ct)).StatusCode);
+        Assert.Equal(handout, (await client.PostAsJsonAsync("/api/wear-handout/confirm/undo", decision, Ct)).StatusCode);
     }
 
     [Theory]

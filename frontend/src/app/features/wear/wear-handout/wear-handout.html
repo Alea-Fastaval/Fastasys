@@ -1,45 +1,112 @@
 <div class="page-container">
-  <header class="page-header">
-    <app-button appearance="quiet" route="/wear" icon="arrow-left"> {{ 'wear.title' | translate }} </app-button>
+  <header>
+    <p class="eyebrow">{{ 'wear.title' | translate }}</p>
+    <h1>{{ 'wear.handout.title' | translate }}</h1>
+    <p class="hint">{{ 'wear.handout.lookupHint' | translate }}</p>
   </header>
 
-  <app-card [title]="'wear.handout.title' | translate">
-    <label for="user-id">{{ 'wear.handout.scan' | translate }}</label>
-    <div class="scan">
-      <input
-        #userIdInput
-        id="user-id"
-        type="text"
-        name="userId"
-        autocomplete="off"
-        [(ngModel)]="userId"
-        (keyup.enter)="markHandedOut()"
-      />
-      <app-button appearance="primary" class="mark-done" (click)="markHandedOut()">
-        {{ 'wear.handout.mark' | translate }}
+  <app-card>
+    <form class="scan" (ngSubmit)="lookup()">
+      <div>
+        <label for="user-id">{{ 'wear.handout.scan' | translate }}</label>
+        <input
+          #userIdInput
+          id="user-id"
+          type="text"
+          inputmode="numeric"
+          maxlength="32"
+          name="userId"
+          autocomplete="off"
+          [ngModel]="userId"
+          (ngModelChange)="scanChanged($event)"
+          [readOnly]="busy()"
+        />
+      </div>
+      <app-button appearance="primary" type="submit" class="lookup" [disabled]="busy()">
+        {{ 'wear.handout.lookup' | translate }}
+      </app-button>
+    </form>
+  </app-card>
+
+  @if (busy() && !intent()) {
+  <p class="hint" role="status">{{ 'wear.handout.loading' | translate }}</p>
+  } @if (error(); as err) {
+  <p class="notice error" role="alert">{{ 'wear.handout.errors.' + err.key | translate: { id: err.id } }}</p>
+  }
+
+  <section class="review" [hidden]="!review()" aria-labelledby="review-heading">
+    <h2 tabindex="-1" #reviewHeading id="review-heading">{{ 'wear.handout.reviewTitle' | translate }}</h2>
+    @if (review(); as current) {
+    <p class="participant"><strong>{{ current.name }}</strong> · #{{ current.participantId }}</p>
+    <ul class="items">
+      @for (line of current.items; track line.id) {
+      <li [class.issued]="line.isReceived">
+        <div class="item-info">
+          <h3>{{ line.name }}</h3>
+          @if (line.attributes.length) {
+          <dl>
+            @for (attribute of line.attributes; track $index) {
+            <div>
+              <dt>{{ 'wear.handout.variant.' + attribute.kind | translate }}</dt>
+              <dd>{{ attribute.name }}</dd>
+            </div>
+            }
+          </dl>
+          }
+          <small>{{ 'wear.handout.orderLine' | translate: { id: '' + line.id } }}</small>
+        </div>
+        <div class="item-status">
+          <strong>{{ line.amount }} {{ 'wear.handout.pieces' | translate }}</strong>
+          <span>{{ (line.isReceived ? 'wear.orders.received' : 'wear.orders.notReceived') | translate }}</span>
+        </div>
+      </li>
+      }
+    </ul>
+    @if (hasIssuedItems()) {
+    <p class="notice error" role="status">{{ 'wear.handout.cannotConfirm' | translate }}</p>
+    } @else {
+    <app-button appearance="primary" class="review-confirm" (click)="openConfirmation('confirm')" [disabled]="busy()">
+      {{ 'wear.handout.reviewConfirm' | translate }}
+    </app-button>
+    } }
+  </section>
+
+  @if (last(); as done) {
+  <section class="last" aria-labelledby="handout-result">
+    <h2 id="handout-result">{{ 'wear.handout.lastAction' | translate }}</h2>
+    <p class="notice success" role="status">
+      {{ (done.undone ? 'wear.handout.undone' : 'wear.handout.marked') | translate: { name: done.participant.name, id:
+      ('' + done.participant.participantId) } }}
+    </p>
+    @if (!done.undone) {
+    <app-button class="undo" (click)="openConfirmation('undo')" [disabled]="busy()">
+      {{ 'wear.handout.undo' | translate }}
+    </app-button>
+    }
+  </section>
+  }
+
+  <dialog #confirmation (cancel)="closeConfirmation($event)" aria-labelledby="handout-confirm-title">
+    <h2 id="handout-confirm-title">
+      {{ (intent() === 'undo' ? 'wear.handout.undoTitle' : 'wear.handout.confirmTitle') | translate }}
+    </h2>
+    @if (intent() === 'undo' ? last()?.participant : review(); as confirmed) {
+    <p><strong>{{ confirmed.name }}</strong> · #{{ confirmed.participantId }}</p>
+    @if (intent() === 'undo') {
+    <p>{{ 'wear.handout.undoHint' | translate }}</p>
+    } @else {
+    <p>{{ 'wear.handout.confirmHint' | translate: { count: '' + totalItems() } }}</p>
+    } }
+    <div class="dialog-actions">
+      <button type="button" class="cancel-dialog" autofocus [disabled]="busy()" (click)="closeConfirmation()">
+        {{ 'common.cancel' | translate }}
+      </button>
+      <app-button appearance="primary" class="decide" [disabled]="busy()" (click)="decide()">
+        {{ (intent() === 'undo' ? 'wear.handout.undo' : 'wear.handout.confirm') | translate }}
       </app-button>
     </div>
-
-    @if (result(); as r) {
-    <fieldset class="registration">
-      <legend>{{ 'wear.handout.result' | translate }}</legend>
-      <div class="registration-result" [class.error]="r.type === 'error'">
-        <p>{{ r.text }}</p>
-        @if (r.items.length > 0) {
-        <ul>
-          @for (item of r.items; track $index) {
-          <li>
-            <strong>{{ item.text }}</strong>
-            @if (item.category) { ({{ item.category }}) }
-          </li>
-          }
-        </ul>
-        }
-      </div>
-      @if (showUndo()) {
-      <app-button class="undo" (click)="undo()"> {{ 'wear.handout.undo' | translate }} </app-button>
-      }
-    </fieldset>
+    @if (busy() && intent()) {
+    <p role="status">{{ 'wear.handout.saving' | translate }}</p>
     }
-  </app-card>
+  </dialog>
 </div>
