@@ -1,13 +1,14 @@
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Data;
 
 /// <summary>
 /// The signup form as Infosys had it: its 11 page files (include/signup/pages/*.json) and 8 config files
 /// (include/signup/config/*.json), committed as seed data (agreed 2026-12-05) and embedded in the assembly. Each table is
-/// filled once, while it is empty; after that the editor owns the content.
+/// filled by the development seed or the explicit operator command. Existing definitions are owned by the editor.
 /// </summary>
 public static class SignupFormSeed
 {
@@ -17,24 +18,87 @@ public static class SignupFormSeed
     {
         if (!db.SignupFormPages.Any())
         {
-            foreach (var (key, json) in ReadResources("pages"))
-            {
-                db.SignupFormPages.Add(new SignupFormPage { Key = key, Definition = PageFromSeed(key, json) });
-            }
-
-            db.SaveChanges();
+            db.SignupFormPages.AddRange(CreatePages());
         }
 
         if (!db.SignupConfigModules.Any())
         {
-            foreach (var (key, json) in ReadResources("config"))
+            db.SignupConfigModules.AddRange(CreateConfigModules());
+        }
+
+        db.SaveChanges();
+    }
+
+    /// <summary>
+    /// Explicit PostgreSQL bootstrap for a migrated database. It touches only the signup definitions, not the
+    /// opening settings or other development data. Partial catalogs require explicit approval to add missing defaults.
+    /// </summary>
+    public static async Task<(int PagesAdded, int ConfigModulesAdded)> ProvisionAsync(
+        InfosysDbContext db,
+        CancellationToken ct = default,
+        bool addMissing = false
+    )
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        // Serialize the empty-table checks with concurrent provisioning and editor writes.
+        // The lock does not block readers of the form.
+        await db.Database.ExecuteSqlRawAsync(
+            "LOCK TABLE signup_form_pages, signup_config_modules IN SHARE ROW EXCLUSIVE MODE",
+            ct
+        );
+        var existingPages = await db.SignupFormPages.AsNoTracking().ToListAsync(ct);
+        var existingModuleKeys = await db.SignupConfigModules.Select(module => module.Key).ToListAsync(ct);
+        var pageKeys = existingPages.Select(page => page.Key).ToHashSet(StringComparer.Ordinal);
+        var moduleKeys = existingModuleKeys.ToHashSet(StringComparer.Ordinal);
+        var pages = CreatePages().Where(page => !pageKeys.Contains(page.Key)).ToArray();
+        var modules = CreateConfigModules().Where(module => !moduleKeys.Contains(module.Key)).ToArray();
+
+        if (!addMissing && ((pageKeys.Count > 0 && pages.Length > 0) || (moduleKeys.Count > 0 && modules.Length > 0)))
+        {
+            throw new InvalidOperationException(
+                $"Signup definitions are incomplete ({pages.Length} missing seed pages, {modules.Length} missing seed modules). "
+                    + "No changes made. Review the missing defaults before rerunning with --add-missing."
+            );
+        }
+
+        if (existingPages.Count > 0 && pages.Length > 0)
+        {
+            // Keep every organizer-controlled position. Append missing defaults in their original relative order.
+            var lastOrder = existingPages.Max(page => SignupFormJson.ParsePage(page.Definition).Order);
+            if ((long)lastOrder + pages.Length > int.MaxValue)
             {
-                db.SignupConfigModules.Add(new SignupConfigModule { Key = key, Definition = ConfigFromSeed(json) });
+                throw new InvalidOperationException("Reorder the existing signup pages before adding missing defaults.");
             }
 
-            db.SaveChanges();
+            foreach (var (page, definition) in pages
+                .Select(page => (Page: page, Definition: SignupFormJson.ParsePage(page.Definition)))
+                .OrderBy(item => item.Definition.Order)
+                .ThenBy(item => item.Page.Key, StringComparer.Ordinal))
+            {
+                page.Definition = SignupFormJson.Serialize(definition with { Order = ++lastOrder });
+            }
         }
+        db.SignupFormPages.AddRange(pages);
+        db.SignupConfigModules.AddRange(modules);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        return (pages.Length, modules.Length);
     }
+
+    private static SignupFormPage[] CreatePages() =>
+        [.. ReadResources("pages").Select(file => new SignupFormPage
+        {
+            Key = file.Key,
+            Definition = PageFromSeed(file.Key, file.Json),
+        })];
+
+    private static SignupConfigModule[] CreateConfigModules() =>
+        [.. ReadResources("config").Select(file => new SignupConfigModule
+        {
+            Key = file.Key,
+            Definition = ConfigFromSeed(file.Json),
+        })];
 
     // The files in Data/Seed/Signup/<folder>, by key (the file name without .json), sorted by key
     public static IReadOnlyList<(string Key, string Json)> ReadResources(string folder)

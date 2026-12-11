@@ -82,6 +82,32 @@ dotnet tool run dotnet-ef migrations add DescriptiveChangeName --project backend
 
 Compose applies migrations for local development. For an actual deployment pipeline, generate a reviewed idempotent SQL artifact or a migration bundle and run it as a dedicated job with a schema-deployment identity; do not grant the runtime API schema-changing permissions.
 
+## Initialize signup definitions in staging or production
+
+The signup editor needs its form pages and configuration modules even while public registration is closed. Review the
+versioned JSON under `backend/src/Fastasys.ApiService/Data/Seed/Signup/` for the target event before publishing it:
+the existing public signup API can read these definitions even while it refuses registration submissions.
+
+After applying the database migrations, run the following one-time command using the matching API image, in the
+target Compose project and with its configured environment:
+
+```sh
+docker compose -f docker-compose.coolify.yml run --rm --no-deps api --provision-signup-form
+```
+
+This imports only the embedded signup definitions. It does not configure or open registration, run migrations, or
+create development users, participants, or other demo data. On a partial catalog, it reports missing definitions
+and stops without writes. After comparing the stable keys and approving the missing content, explicitly opt in:
+
+```sh
+docker compose -f docker-compose.coolify.yml run --rm --no-deps api --provision-signup-form --add-missing
+```
+
+This adds only absent embedded keys. It leaves all existing content, revisions, and positions unchanged and appends
+missing pages in their original relative order. Because this can restore a deliberately removed key, do not use it as
+part of normal startup or event-to-event updates. To check staging, use an authorized account to open and save a
+representative page, and verify that public signup remains closed.
+
 ## Checks
 
 Run the same checks as CI from the Dev Container:
