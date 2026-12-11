@@ -556,13 +556,10 @@ export class SignupPagesComponent implements OnInit {
     }
     if (!submitted.length) return;
     this.commit(key, page, () => {
-      this.drafts.update(drafts => {
-        const updated = { ...drafts };
-        for (const [draftKey, value] of submitted) {
-          if (updated[draftKey] === value) delete updated[draftKey];
-        }
-        return updated;
-      });
+      const sent = new Map(submitted);
+      this.drafts.update(drafts =>
+        Object.fromEntries(Object.entries(drafts).filter(([draftKey, value]) => sent.get(draftKey) !== value)),
+      );
     });
   }
 
