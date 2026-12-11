@@ -31,6 +31,12 @@ const str = (value: JsonValue | undefined) =>
   typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string' ? String(value) : '';
 export const flag = (value: JsonValue | undefined) => value === true || value === 'true';
 export const checked = (value: string | undefined) => !!value && !['off', '0', 'false'].includes(value);
+const ids = (value: JsonValue | undefined): string[] =>
+  Array.isArray(value)
+    ? value.filter((id): id is string => typeof id === 'string')
+    : typeof value === 'string'
+      ? [value]
+      : [];
 export const isInput = (field: PreviewField) => !!field.id && inputs.has(field.type);
 export const unsupported = (module: string) => !!module && !providedModules.has(module);
 
@@ -60,6 +66,7 @@ export function makePage(
   hero: JsonObject,
   dates: readonly string[],
   lang: SignupLanguage,
+  config: JsonObject = {},
 ): PreviewPage {
   const formatter = new Intl.DateTimeFormat(lang === 'da' ? 'da-DK' : 'en-GB', {
     timeZone: 'Europe/Copenhagen',
@@ -73,7 +80,28 @@ export function makePage(
     data,
     sections: list(data['sections']).map(section => {
       const module = str(section['module']);
-      const fields = list(section['items']).map(field);
+      const fields = list(section['items']).map(item => {
+        const input = field(item);
+        const disabledItems = ids(data['disabled_items']);
+        const disabledOptions = ids(asObject(data['disabled_options'])?.[input.id]);
+        if (disabledItems.includes(input.id)) input.data = { ...input.data, disabled: true };
+        input.options = input.options.map(option =>
+          disabledOptions.includes(option.value) ? { ...option, data: { ...option.data, disabled: true } } : option,
+        );
+        const autocomplete = asObject(item['autocomplete']);
+        const source = str(autocomplete?.['list']);
+        if (autocomplete?.['mode'] === 'exhaustive' && ['organizer_categories', 'game_titles'].includes(source)) {
+          const values = asObject(asObject(config['autocomplete'])?.[source]);
+          input.type = 'select';
+          input.options = Object.values(values ?? {})
+            .flatMap(value => {
+              const option = asObject(value);
+              return option && str(option['id']) ? [{ value: str(option['id']), text: option, data: {} }] : [];
+            })
+            .sort((a, b) => translated(a.text, lang).localeCompare(translated(b.text, lang), lang));
+        }
+        return input;
+      });
       if (module === 'pronouns') {
         fields.push(
           field({
@@ -93,6 +121,7 @@ export function makePage(
           fields.push({
             ...field({
               infosys_id: 'activity:' + run.id,
+              no_submit_empty: true,
               type: 'select',
               text: { ...activity.title },
               options: [1, 2, 3].map(n => ({ value: String(n), text: { da: n + '. prioritet', en: 'Priority ' + n } })),
@@ -151,6 +180,33 @@ export function draftFrom(pages: PreviewPage[], previous?: JsonObject): PreviewD
       ),
     ]),
   );
+}
+
+// Preserve each user choice, except for alternatives that the loaded configuration
+// explicitly declares mutually exclusive (for example a festival pass and day tickets).
+export function updateDraft(
+  pages: PreviewPage[],
+  draft: PreviewDraft,
+  page: string,
+  id: string,
+  value: string,
+): PreviewDraft {
+  let next = { ...draft, [page]: { ...draft[page], [id]: value } };
+  const fields = pages.flatMap(p => p.sections.flatMap(section => section.fields.map(item => ({ page: p.key, item }))));
+  const changed = fields.find(entry => entry.page === page && entry.item.id === id)?.item;
+  if (changed?.type !== 'checkbox' || !checked(value)) return next;
+  const excludes = ids(changed.data['excludes']);
+  for (const other of fields) {
+    if (
+      other.item.type !== 'checkbox' ||
+      other.item.id === id ||
+      (!excludes.includes(other.item.id) && !ids(other.item.data['excludes']).includes(id)) ||
+      !checked(next[other.page]?.[other.item.id])
+    )
+      continue;
+    next = { ...next, [other.page]: { ...next[other.page], [other.item.id]: 'off' } };
+  }
+  return next;
 }
 
 export interface PreviewRuleContext {
@@ -223,7 +279,27 @@ export function display(data: JsonObject, context: PreviewRuleContext, ownId?: s
 }
 
 export function required(item: PreviewField, context: PreviewRuleContext): boolean {
-  return flag(item.data['required']) || applyRules(item.data['required_if'], false, context, item.id) === true;
+  const conditional = applyRules(item.data['required_if'], false, context);
+  return (
+    flag(item.data['required']) ||
+    display(item.data, context, item.id) === 'required' ||
+    conditional === true ||
+    conditional === 'required'
+  );
+}
+
+export function optionStatus(
+  option: PreviewField['options'][number],
+  field: PreviewField,
+  context: PreviewRuleContext,
+): JsonValue {
+  const status = display(option.data, context);
+  // The server explicitly lets an existing signup keep its previously selected option.
+  return (status === 'disabled' || status === 'hidden') &&
+    option.value !== '' &&
+    str(context.previous[field.id]) === option.value
+    ? 'normal'
+    : status;
 }
 
 export function payload(pages: PreviewPage[], context: PreviewRuleContext): PreviewDraft {
@@ -237,13 +313,18 @@ export function payload(pages: PreviewPage[], context: PreviewRuleContext): Prev
             .filter(section => display(section.data, context) === 'normal')
             .flatMap(section =>
               section.fields.flatMap(item => {
-                if (!isInput(item) || flag(item.data['no_submit']) || display(item.data, context, item.id) !== 'normal')
+                const status = display(item.data, context, item.id);
+                if (!isInput(item) || flag(item.data['no_submit']) || status === 'hidden' || status === 'disabled')
                   return [];
                 const value = context.draft[page.key]?.[item.id] ?? '';
                 if (
                   value &&
-                  item.options.length &&
-                  !item.options.some(o => o.value === value && display(o.data, context, item.id) === 'normal')
+                  ['radio', 'select'].includes(item.type) &&
+                  !item.options.some(o => {
+                    if (o.value !== value) return false;
+                    const status = optionStatus(o, item, context);
+                    return status !== 'disabled' && status !== 'hidden';
+                  })
                 )
                   return [];
                 if (flag(item.data['no_submit_empty']) && (!value || value === '0')) return [];

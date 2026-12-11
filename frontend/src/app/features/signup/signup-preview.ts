@@ -21,10 +21,12 @@ import {
   flag,
   isInput,
   makePage,
+  optionStatus,
   payload,
   required,
   translated,
   unsupported,
+  updateDraft,
   type PreviewDraft,
   type PreviewField,
 } from './signup-preview-form';
@@ -66,7 +68,7 @@ export class SignupPreviewComponent {
     if (!data) return [];
     const dates = conventionDays(data.status.conventionStart, data.status.conventionEnd);
     return data.pages.map(page =>
-      makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang()),
+      makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang(), data.main),
     );
   });
   protected readonly canWrite = computed(
@@ -176,7 +178,7 @@ export class SignupPreviewComponent {
 
   protected update(page: string, field: string, value: string): void {
     this.session.invalidateReview();
-    this.draft.update(draft => ({ ...draft, [page]: { ...draft[page], [field]: value } }));
+    this.draft.update(draft => updateDraft(this.pages(), draft, page, field, value));
   }
 
   protected review(event: Event): void {
@@ -195,7 +197,12 @@ export class SignupPreviewComponent {
   }
 
   protected label(value: JsonValue | undefined): string {
-    return translated(value, this.lang());
+    const config = this.fetched()?.main['text_replacement'];
+    return translated(value, this.lang()).replace(/\[replace\](\w+)\[\/replace\]/g, (_, key: string) =>
+      config && typeof config === 'object' && !Array.isArray(config)
+        ? translated(config[key], this.lang()) || this.copy('snart', 'soon')
+        : this.copy('snart', 'soon'),
+    );
   }
 
   protected copy(da: string, en: string): string {
@@ -204,6 +211,10 @@ export class SignupPreviewComponent {
 
   protected visibility(data: JsonObject, ownId?: string): JsonValue {
     return display(data, this.context(), ownId);
+  }
+
+  protected choiceVisibility(option: PreviewField['options'][number], field: PreviewField): JsonValue {
+    return optionStatus(option, field, this.context());
   }
 
   protected required(field: PreviewField): boolean {
@@ -228,6 +239,9 @@ export class SignupPreviewComponent {
       .find(item => item.key === page)
       ?.sections.flatMap(section => section.fields)
       .find(item => item.id === id);
+    const section = this.pages()
+      .find(item => item.key === page)
+      ?.sections.find(item => item.data['section_id'] === id);
     const local = field?.data['errors'];
     const explanation =
       local && typeof local === 'object' && !Array.isArray(local) ? this.label(local[issue.type]) : '';
@@ -244,6 +258,19 @@ export class SignupPreviewComponent {
       signup_closed: ['Tilmeldingen er lukket.', 'Signup is closed.'],
       wrong_info: ['Nummer/e-mail og kode passer ikke sammen.', 'The number/email and code do not match.'],
       required: ['Feltet skal udfyldes.', 'This field is required.'],
+      require_one: ['Vælg mindst én mulighed.', 'Choose at least one option.'],
+      excludes: [
+        'Dette valg kan ikke kombineres med det andet valg.',
+        'This choice cannot be combined with the other choice.',
+      ],
+      input_disabled: [
+        'Dette felt er ikke tilgængeligt med dine nuværende valg.',
+        'This field is not available with your current choices.',
+      ],
+      option_disabled: [
+        'Vælg en mulighed, der er åben for din tilmelding.',
+        'Choose an option available for your signup.',
+      ],
       digits_only: ['Brug kun cifre.', 'Use digits only.'],
       too_many_attempts: [
         'For mange forsøg. Vent, før du prøver igen.',
@@ -252,7 +279,10 @@ export class SignupPreviewComponent {
       password_locked: ['Koden er midlertidigt låst.', 'The code is temporarily locked.'],
     };
     const translated = messages[issue.type];
-    return [this.label(field?.text) || id || page, translated ? this.copy(...translated) : issue.type]
+    return [
+      this.label(field?.text) || this.label(section?.data['headline']) || id || page,
+      translated ? this.copy(...translated) : issue.type,
+    ]
       .filter(Boolean)
       .join(': ');
   }
