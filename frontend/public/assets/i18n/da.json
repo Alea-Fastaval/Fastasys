@@ -123,6 +123,9 @@
     "danish": "Dansk",
     "management": "Administration"
   },
+  "publicSignupUnavailable": {
+    "message": "Tilmelding via Fastasys er ikke åben. Se Fastavals hjemmeside for oplysninger om, hvordan du tilmelder dig."
+  },
   "infosysNav": {
     "overview": "Oversigt",
     "participantSearch": "Deltagersøgning",

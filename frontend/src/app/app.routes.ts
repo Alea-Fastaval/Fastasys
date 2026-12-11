@@ -43,7 +43,7 @@ import { TicketTypeFormComponent } from './features/tickets/ticket-type-form/tic
 import { TicketStatsComponent } from './features/tickets/ticket-stats/ticket-stats';
 import { ParticipantEntranceFoodWearComponent } from './features/participants/participant-entrance-food-wear/participant-entrance-food-wear';
 import { ParticipantHeroAvailabilityComponent } from './features/participants/participant-hero-availability/participant-hero-availability';
-import { SignupComponent } from './features/signup/signup';
+import { SignupClosedComponent } from './features/signup-closed/signup-closed';
 import { RunDetailComponent } from './features/runs/run-detail/run-detail';
 import { RunFormComponent } from './features/runs/run-form/run-form';
 import { RunsComponent } from './features/runs/runs';
@@ -59,7 +59,8 @@ export const routes: Routes = [
     data: { page: ['infosysNav.overview'] },
   },
   { path: 'login', component: LoginComponent, data: { page: ['nav.login'] } },
-  { path: 'signup', component: SignupComponent, data: { page: ['nav.signup'] } },
+  // Use the closed page until the participant client can complete signup against the new API.
+  { path: 'signup', component: SignupClosedComponent, data: { page: ['nav.signup'] } },
   { path: 'profile', component: ProfileComponent, canActivate: [authGuard], data: { page: ['profile.edit'] } },
   {
     path: 'participants',
