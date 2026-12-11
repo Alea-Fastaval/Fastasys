@@ -9,6 +9,7 @@ namespace Fastasys.ApiService.Controllers;
 public record ParticipantSheetDto(
     string DisplayName,
     string MessageToParticipant,
+    bool IsBasedOnStaffCheckIn,
     IReadOnlyList<SheetActivityDto> Activities,
     IReadOnlyList<SheetHeroShiftDto> HeroShifts,
     IReadOnlyList<SheetTicketDto> Tickets,
@@ -43,9 +44,20 @@ public class ParticipantSheetController(InfosysDbContext db) : ControllerBase
     public async Task<ActionResult<ParticipantSheetDto>> Get(int participantId, CancellationToken ct)
     {
         var participant = await db.Participants.AsNoTracking()
-            .Where(p => p.Id == participantId && !p.IsAnnulled &&
-                db.SignupSubmissions.Any(s => s.ParticipantId == p.Id && s.ConfirmedAt != null))
-            .Select(p => new { p.FirstName, p.LastName, p.Nickname, p.MessageToParticipant })
+            .Where(p => p.Id == participantId && !p.IsAnnulled)
+            .Select(p => new
+            {
+                p.FirstName,
+                p.LastName,
+                p.Nickname,
+                p.MessageToParticipant,
+                HasConfirmedSignup = db.SignupSubmissions.Any(s => s.ParticipantId == p.Id && s.ConfirmedAt != null),
+                // A recorded staff check-in is evidence of attendance, not proof of signup. A linked draft
+                // without a confirmation cannot take the fallback, and check-in undo removes eligibility.
+                IsEligibleByStaffCheckIn = p.CheckedInAt != null && !p.IsNoShow &&
+                    !db.SignupSubmissions.Any(s => s.ParticipantId == p.Id),
+            })
+            .Where(p => p.HasConfirmedSignup || p.IsEligibleByStaffCheckIn)
             .SingleOrDefaultAsync(ct);
 
         if (participant is null) return NotFound();
@@ -85,7 +97,7 @@ public class ParticipantSheetController(InfosysDbContext db) : ControllerBase
             .ToListAsync(ct);
 
         return new ParticipantSheetDto(Participant.DisplayName(participant.FirstName, participant.LastName, participant.Nickname),
-            participant.MessageToParticipant, activities, heroShifts, tickets, meals, wear);
+            participant.MessageToParticipant, !participant.HasConfirmedSignup, activities, heroShifts, tickets, meals, wear);
     }
 
     private async Task<IReadOnlyList<SheetMealDto>> LoadMeals(int participantId, CancellationToken ct)

@@ -27,6 +27,7 @@ describe('ParticipantSheetPreviewComponent', () => {
     fixture.componentInstance.togglePreview();
     http.expectOne({ method: 'GET', url: '/api/participants/12/sheet' }).flush({
       displayName: 'Synthetic participant',
+      isBasedOnStaffCheckIn: false,
       messageToParticipant: '<strong>Meet at the information desk</strong>',
       activities: [
         {
@@ -49,6 +50,7 @@ describe('ParticipantSheetPreviewComponent', () => {
     fixture.detectChanges();
     const card = fixture.nativeElement.querySelector('app-card') as HTMLElement;
     expect(card.textContent).toContain('Synthetic participant');
+    expect(card.textContent).not.toContain('participantSheet.staffCheckedIn');
     expect(card.textContent).toMatch(/Assigned game|Tildelt spil/);
     expect(card.textContent).toContain('2027-03-25 11:00');
     expect(card.textContent).toContain('Assembly room');
@@ -61,6 +63,25 @@ describe('ParticipantSheetPreviewComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-card')).toBeNull();
     expect(fixture.componentInstance.sheet()).toBeNull();
+  });
+
+  it('distinguishes a checked-in participant from a confirmed signup', () => {
+    fixture.componentInstance.togglePreview();
+    http.expectOne('/api/participants/12/sheet').flush({
+      displayName: 'Checked-in participant',
+      messageToParticipant: '',
+      isBasedOnStaffCheckIn: true,
+      activities: [],
+      heroShifts: [],
+      tickets: [],
+      meals: [],
+      wear: [],
+    });
+
+    fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('app-card') as HTMLElement;
+    expect(card.textContent).toContain('Checked-in participant');
+    expect(card.textContent).toContain('participantSheet.staffCheckedIn');
   });
 
   it('cancels the request and closes the old preview when changing participants', () => {
