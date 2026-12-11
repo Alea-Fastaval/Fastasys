@@ -185,5 +185,4 @@ export const navigation: readonly NavigationItem[] = [
       { label: 'infosysNav.resetSignup', path: '/management/signup-reset', adminOnly: true },
     ],
   },
-  { label: 'infosysNav.tasks', icon: 'profile', path: '/communications' },
 ];

@@ -112,7 +112,6 @@
     "wear": "Wear",
     "rooms": "Lokaler & Rum",
     "boardgames": "Brætspiludlån",
-    "communications": "Kommunikation",
     "users": "Brugere",
     "roles": "Roller & Rettigheder",
     "login": "Log ind",
@@ -123,6 +122,9 @@
     "english": "English",
     "danish": "Dansk",
     "management": "Administration"
+  },
+  "publicSignupUnavailable": {
+    "message": "Tilmelding via Fastasys er ikke åben. Se Fastavals hjemmeside for oplysninger om, hvordan du tilmelder dig."
   },
   "infosysNav": {
     "overview": "Oversigt",
@@ -185,8 +187,7 @@
     "resetSignup": "Nulstil tilmelding",
     "customizeSignupPages": "Tilpas sider",
     "signupSettings": "Indstillinger",
-    "signupSubmissions": "Ubekræftede tilmeldinger",
-    "tasks": "Opgaver"
+    "signupSubmissions": "Ubekræftede tilmeldinger"
   },
   "common": {
     "id": "ID",
@@ -1261,14 +1262,6 @@
     "return": "Aflever spil",
     "activeLoans": "Aktive brætspiludlån"
   },
-  "communications": {
-    "title": "Kommunikation & Supportbilletter",
-    "subtitle": "Supporthenvendelser, beskedtråde, e-mail/SMS udsendelser og nyhedsbreve.",
-    "tickets": "Supportbilletter",
-    "newsletters": "Nyhedsbreve",
-    "createTicket": "Opret supportbillet",
-    "publishNewsletter": "Udsend nyhedsbrev"
-  },
   "appearance": {
     "title": "Udseende",
     "light": "Lys",
@@ -1439,6 +1432,19 @@
     "forbidden": "Du har ikke adgang til at administrere tilmeldingen."
   },
   "signupPages": {
+    "createPage": "Opret side",
+    "createPageHint": "Brug en kort, fast nøgle som praktisk-info. Siden føjes straks til tilmeldingsformularen.",
+    "pageKey": "Fast nøgle",
+    "slugLabel": "Navn i navigationen",
+    "titleLabel": "Titel",
+    "pageCreated": "Tilmeldingssiden er oprettet.",
+    "editOrder": "Redigér siderækkefølge",
+    "editOrderHint": "Flyt hele sider, og gem for at opdatere tilmeldingsformularen.",
+    "saveOrder": "Gem rækkefølge",
+    "orderSaved": "Siderækkefølgen er gemt.",
+    "orderConflict": "Sidelisten er ændret og hentet igen. Vælg rækkefølgen på ny.",
+    "cancelStructure": "Annullér",
+    "keyExists": "Der findes allerede en tilmeldingsside med den nøgle.",
     "title": "Administration af tilmeldingssider",
     "loading": "Henter tilmeldingssider…",
     "loadFailed": "Der skete en fejl i kommunikationen med Fastasys\nDette kan være en midlertidig fejl og du er velkommen til at prøve igen.\nHvis fejlen fortsætter må du meget gerne kontakte admin@fastaval.dk",

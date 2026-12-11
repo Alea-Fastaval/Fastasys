@@ -15,13 +15,13 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { Button, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { SignupFormPage, SignupFormPageSummary, UpdateSignupFormPage } from '@shared/types';
+import { SignupFormPage, SignupFormPageSummary, SignupTexts, UpdateSignupFormPage } from '@shared/types';
 import {
   AddableItemType,
   EditorItem,
@@ -58,6 +58,12 @@ import {
 export type EditableField = TextField | 'advanced';
 type LanguageFilter = 'both' | Lang;
 type LoadError = 'loadFailed' | 'forbidden' | 'unknownPage';
+interface NewPage {
+  key: string;
+  slug: SignupTexts;
+  title: SignupTexts;
+}
+const blankPage = (): NewPage => ({ key: '', slug: { da: '', en: '' }, title: { da: '', en: '' } });
 
 const without = <T>(record: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([entry]) => entry !== key));
@@ -101,6 +107,7 @@ interface FocusedField {
 export class SignupPagesComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translation = inject(TranslationService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -126,6 +133,20 @@ export class SignupPagesComponent implements OnInit {
   public readonly loadError = signal<LoadError | null>(null);
   public readonly saveError = signal<string | null>(null);
   public readonly conflict = signal(false);
+  public readonly creationOpen = signal(false);
+  public readonly newPage = signal<NewPage>(blankPage());
+  public readonly pendingOrder = signal<SignupFormPageSummary[] | null>(null);
+  public readonly structureError = signal<string | null>(null);
+  public readonly structureStatus = signal<string | null>(null);
+  public readonly canCreate = computed(() => {
+    const { key, title, slug } = this.newPage();
+    return /^[a-z][a-z0-9-]{0,31}$/.test(key) && [title.da, title.en, slug.da, slug.en].every(text => !!text.trim());
+  });
+  public readonly orderChanged = computed(
+    () => this.pendingOrder()?.some((entry, index) => entry.key !== this.pages()[index]?.key) ?? false,
+  );
+  public readonly structureFields: readonly ('title' | 'slug')[] = ['title', 'slug'];
+  public readonly structureLanguages = languages;
 
   public readonly shownLanguages = computed(() => {
     const language = this.language();
@@ -156,6 +177,136 @@ export class SignupPagesComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  public openCreate(): void {
+    this.pendingOrder.set(null);
+    this.structureError.set(null);
+    this.structureStatus.set(null);
+    this.creationOpen.set(true);
+    this.afterRender(() => this.host.nativeElement.querySelector<HTMLElement>('#new-signup-page-key')?.focus());
+  }
+
+  public closeStructure(): void {
+    const wasCreating = this.creationOpen();
+    this.creationOpen.set(false);
+    this.pendingOrder.set(null);
+    this.structureError.set(null);
+    this.newPage.set(blankPage());
+    this.afterRender(() =>
+      this.host.nativeElement
+        .querySelector<HTMLElement>((wasCreating ? '.create-page' : '.edit-page-order') + ' button')
+        ?.focus(),
+    );
+  }
+
+  public setNewKey(event: Event): void {
+    this.newPage.update(page => ({ ...page, key: (event.target as HTMLInputElement).value }));
+  }
+
+  public setNewText(field: 'title' | 'slug', language: Lang, event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.newPage.update(page => ({ ...page, [field]: { ...page[field], [language]: value } }));
+  }
+
+  public createPage(): void {
+    if (this.busy() || !this.canCreate()) return;
+    this.busy.set(true);
+    this.structureError.set(null);
+    this.structureStatus.set(null);
+    this.http.post<SignupFormPage>(this.url, this.newPage()).subscribe({
+      next: result => {
+        const page = fromDocument(result.definition);
+        this.setPage(result.key, page, result.revision);
+        this.pages.update(pages => [
+          ...pages,
+          { key: result.key, order: page.order, title: page.title, slug: page.slug, revision: result.revision },
+        ]);
+        this.busy.set(false);
+        this.closeStructure();
+        this.structureStatus.set('signupPages.pageCreated');
+        void this.router.navigate(['/management/signup-pages', result.key]);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.busy.set(false);
+        this.structureError.set(error.status === 409 ? 'signupPages.keyExists' : this.structureFailure(error));
+      },
+    });
+  }
+
+  public openOrder(): void {
+    this.creationOpen.set(false);
+    this.structureError.set(null);
+    this.structureStatus.set(null);
+    this.pendingOrder.set([...this.pages()]);
+  }
+
+  public movePage(index: number, direction: -1 | 1): void {
+    const order = this.pendingOrder();
+    if (!order || this.busy() || index + direction < 0 || index + direction >= order.length) return;
+    const updated = [...order];
+    const moved = updated[index];
+    [updated[index], updated[index + direction]] = [updated[index + direction], moved];
+    this.pendingOrder.set(updated);
+    this.afterRender(() => {
+      const row = this.host.nativeElement.querySelectorAll<HTMLElement>('.page-order-row')[index + direction];
+      const preferred = (direction < 0 ? '.page-up' : '.page-down') + ' button:not([disabled])';
+      (
+        row?.querySelector<HTMLElement>(preferred) ??
+        row?.querySelector<HTMLElement>('.page-order-move button:not([disabled])')
+      )?.focus();
+    });
+  }
+
+  public saveOrder(): void {
+    const order = this.pendingOrder();
+    if (!order || !this.orderChanged() || this.busy()) return;
+    this.busy.set(true);
+    this.structureError.set(null);
+    this.structureStatus.set(null);
+    const revisions = new Map(order.map(entry => [entry.key, entry.revision]));
+    this.http
+      .put<SignupFormPageSummary[]>('/api/management/signup-form/page-order', {
+        pages: order.map(({ key, revision }) => ({ key, revision })),
+      })
+      .subscribe({
+        next: pages => {
+          this.loaded.update(cache => {
+            const updated = { ...cache };
+            for (const summary of pages) {
+              const entry = updated[summary.key];
+              // Only advance revisions for documents based on the submitted snapshot.
+              if (entry && entry.revision === revisions.get(summary.key)) {
+                updated[summary.key] = { revision: summary.revision, page: { ...entry.page, order: summary.order } };
+              }
+            }
+            return updated;
+          });
+          this.pages.set(pages);
+          this.busy.set(false);
+          this.closeStructure();
+          this.structureStatus.set('signupPages.orderSaved');
+        },
+        error: (error: HttpErrorResponse) => {
+          this.busy.set(false);
+          if (error.status === 409) {
+            this.pendingOrder.set(null);
+            this.structureError.set('signupPages.orderConflict');
+            this.loadList();
+          } else {
+            this.structureError.set(this.structureFailure(error));
+          }
+        },
+      });
+  }
+
+  public pageLabel(page: SignupFormPageSummary): string {
+    const lang = this.language() === 'en' ? 'en' : 'da';
+    return page.title?.[lang] || page.slug?.[lang] || page.key;
+  }
+
+  private structureFailure(error: HttpErrorResponse): string {
+    return error.status === 403 ? 'signupPages.forbidden' : 'signupPages.communicationError';
   }
 
   public loadPage(key: string): void {

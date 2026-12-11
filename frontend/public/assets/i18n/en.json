@@ -112,7 +112,6 @@
     "wear": "Wear",
     "rooms": "Rooms & Locations",
     "boardgames": "Boardgames",
-    "communications": "Comms",
     "users": "Users",
     "roles": "Roles & Access",
     "login": "Login",
@@ -123,6 +122,9 @@
     "english": "English",
     "danish": "Dansk",
     "management": "Management"
+  },
+  "publicSignupUnavailable": {
+    "message": "Registration through Fastasys is not open. Check the Fastaval website for information on how to register."
   },
   "infosysNav": {
     "overview": "Overview",
@@ -185,8 +187,7 @@
     "resetSignup": "Reset signup",
     "customizeSignupPages": "Customize pages",
     "signupSettings": "Settings",
-    "signupSubmissions": "Unconfirmed signups",
-    "tasks": "Tasks"
+    "signupSubmissions": "Unconfirmed signups"
   },
   "common": {
     "id": "ID",
@@ -1261,14 +1262,6 @@
     "return": "Return Game",
     "activeLoans": "Active Board Game Loans"
   },
-  "communications": {
-    "title": "Communications & Support Tickets",
-    "subtitle": "Support tickets, reply threads, email/SMS broadcasts, and newsletters.",
-    "tickets": "Support Tickets",
-    "newsletters": "Newsletters",
-    "createTicket": "Create Support Ticket",
-    "publishNewsletter": "Publish Broadcast Newsletter"
-  },
   "appearance": {
     "title": "Appearance",
     "light": "Light",
@@ -1439,6 +1432,19 @@
     "forbidden": "You do not have permission to manage the signup."
   },
   "signupPages": {
+    "createPage": "Create page",
+    "createPageHint": "Use a short, permanent key such as practical-info. The page is added to the signup form immediately.",
+    "pageKey": "Permanent key",
+    "slugLabel": "Navigation label",
+    "titleLabel": "Title",
+    "pageCreated": "Signup page created.",
+    "editOrder": "Edit page order",
+    "editOrderHint": "Move whole pages and then save to update the signup form.",
+    "saveOrder": "Save order",
+    "orderSaved": "Page order saved.",
+    "orderConflict": "The page list changed. It has been refreshed; choose the order again.",
+    "cancelStructure": "Cancel",
+    "keyExists": "There is already a signup page with that key.",
     "title": "Signup page administration",
     "loading": "Loading the signup pages…",
     "loadFailed": "Something went wrong communicating with Fastasys\nThis may be a temporary error, and you are welcome to try again.\nIf the error persists, please contact admin@fastaval.dk",

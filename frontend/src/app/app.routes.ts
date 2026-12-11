@@ -5,7 +5,6 @@ import { ActivityDetailComponent } from './features/activities/activity-detail/a
 import { ActivityFormComponent } from './features/activities/activity-form/activity-form';
 import { ScheduleFormComponent } from './features/activities/schedule-form/schedule-form';
 import { BoardgamesComponent } from './features/boardgames/boardgames';
-import { CommunicationsComponent } from './features/communications/communications';
 import { DashboardComponent } from './features/dashboard/dashboard';
 import { HeroForceComponent } from './features/hero-force/hero-force';
 import { LoginComponent } from './features/login/login';
@@ -44,7 +43,7 @@ import { TicketTypeFormComponent } from './features/tickets/ticket-type-form/tic
 import { TicketStatsComponent } from './features/tickets/ticket-stats/ticket-stats';
 import { ParticipantEntranceFoodWearComponent } from './features/participants/participant-entrance-food-wear/participant-entrance-food-wear';
 import { ParticipantHeroAvailabilityComponent } from './features/participants/participant-hero-availability/participant-hero-availability';
-import { SignupComponent } from './features/signup/signup';
+import { SignupClosedComponent } from './features/signup-closed/signup-closed';
 import { RunDetailComponent } from './features/runs/run-detail/run-detail';
 import { RunFormComponent } from './features/runs/run-form/run-form';
 import { RunsComponent } from './features/runs/runs';
@@ -65,7 +64,8 @@ export const routes: Routes = [
     data: { page: ['infosysNav.overview'] },
   },
   { path: 'login', component: LoginComponent, data: { page: ['nav.login'] } },
-  { path: 'signup', component: SignupComponent, data: { page: ['nav.signup'] } },
+  // Use the closed page until the participant client can complete signup against the new API.
+  { path: 'signup', component: SignupClosedComponent, data: { page: ['nav.signup'] } },
   { path: 'profile', component: ProfileComponent, canActivate: [authGuard], data: { page: ['profile.edit'] } },
   {
     path: 'participants',
@@ -353,12 +353,6 @@ export const routes: Routes = [
     component: BoardgamesComponent,
     canActivate: [authGuard],
     data: { page: ['infosysNav.boardgames'] },
-  },
-  {
-    path: 'communications',
-    component: CommunicationsComponent,
-    canActivate: [authGuard],
-    data: { page: ['infosysNav.tasks'] },
   },
   {
     path: 'user-management/users',
