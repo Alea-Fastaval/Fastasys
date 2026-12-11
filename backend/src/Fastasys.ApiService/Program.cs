@@ -9,7 +9,9 @@ using Fastasys.ApiService.helpers;
 
 using Scalar.AspNetCore;
 
-var builder = WebApplication.CreateBuilder(args);
+// Only the explicit one-shot command initializes the form outside Development.
+var provisionSignupForm = args is ["--provision-signup-form"];
+var builder = WebApplication.CreateBuilder(provisionSignupForm ? [] : args);
 
 if (builder.Environment.IsEnvironment("Testing"))
 {
@@ -156,6 +158,16 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+
+if (provisionSignupForm)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+    var (pagesAdded, configModulesAdded) = await SignupFormSeed.ProvisionAsync(db);
+    app.Logger.LogInformation("Signup form provisioning complete: {PageCount} pages and {ModuleCount} configuration modules added.",
+        pagesAdded, configModulesAdded);
+    return;
+}
 
 // Configure HTTP pipeline
 // The client's address from the proxy first, so the request limits use it

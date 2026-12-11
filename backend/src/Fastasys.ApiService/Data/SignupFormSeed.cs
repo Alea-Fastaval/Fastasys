@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Data;
 
@@ -17,24 +18,56 @@ public static class SignupFormSeed
     {
         if (!db.SignupFormPages.Any())
         {
-            foreach (var (key, json) in ReadResources("pages"))
-            {
-                db.SignupFormPages.Add(new SignupFormPage { Key = key, Definition = PageFromSeed(key, json) });
-            }
-
-            db.SaveChanges();
+            db.SignupFormPages.AddRange(CreatePages());
         }
 
         if (!db.SignupConfigModules.Any())
         {
-            foreach (var (key, json) in ReadResources("config"))
-            {
-                db.SignupConfigModules.Add(new SignupConfigModule { Key = key, Definition = ConfigFromSeed(json) });
-            }
-
-            db.SaveChanges();
+            db.SignupConfigModules.AddRange(CreateConfigModules());
         }
+
+        db.SaveChanges();
     }
+
+    /// <summary>
+    /// Explicit PostgreSQL bootstrap for a migrated database. It touches only the signup definitions, not the
+    /// opening settings or other development data. A nonempty table is owned by the editor and left as-is.
+    /// </summary>
+    public static async Task<(int PagesAdded, int ConfigModulesAdded)> ProvisionAsync(
+        InfosysDbContext db,
+        CancellationToken ct = default
+    )
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        // Serialize the empty-table checks with concurrent provisioning and editor writes.
+        // The lock does not block readers of the form.
+        await db.Database.ExecuteSqlRawAsync(
+            "LOCK TABLE signup_form_pages, signup_config_modules IN SHARE ROW EXCLUSIVE MODE",
+            ct
+        );
+        var pages = await db.SignupFormPages.AnyAsync(ct) ? [] : CreatePages();
+        var modules = await db.SignupConfigModules.AnyAsync(ct) ? [] : CreateConfigModules();
+        db.SignupFormPages.AddRange(pages);
+        db.SignupConfigModules.AddRange(modules);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        return (pages.Length, modules.Length);
+    }
+
+    private static SignupFormPage[] CreatePages() =>
+        [.. ReadResources("pages").Select(file => new SignupFormPage
+        {
+            Key = file.Key,
+            Definition = PageFromSeed(file.Key, file.Json),
+        })];
+
+    private static SignupConfigModule[] CreateConfigModules() =>
+        [.. ReadResources("config").Select(file => new SignupConfigModule
+        {
+            Key = file.Key,
+            Definition = ConfigFromSeed(file.Json),
+        })];
 
     // The files in Data/Seed/Signup/<folder>, by key (the file name without .json), sorted by key
     public static IReadOnlyList<(string Key, string Json)> ReadResources(string folder)
