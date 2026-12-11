@@ -131,6 +131,7 @@ describe('Sidebar', () => {
     // "Nulstil tilmelding" is only for the Admin role
     expect(links('nav.signup')).toEqual([
       '/management/signup-pages',
+      '/management/signup-preview',
       '/management/signup-settings',
       '/management/signup-submissions',
     ]);
@@ -146,6 +147,7 @@ describe('Sidebar', () => {
     fixture.detectChanges();
     expect(links('nav.signup')).toEqual([
       '/management/signup-pages',
+      '/management/signup-preview',
       '/management/signup-settings',
       '/management/signup-submissions',
       '/management/signup-reset',
