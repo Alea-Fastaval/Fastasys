@@ -315,6 +315,36 @@
     "selectRole": "Vælg en rolle",
     "selectRolePrompt": "Vælg venligst en rolle i sidepanelet for at gennemse eller redigere rettighedsmatrixen."
   },
+  "participantSheet": {
+    "show": "Vis spillerseddel",
+    "hide": "Skjul spillerseddel",
+    "title": "Spillerseddel",
+    "previewOnly": "Kun til internt brug. Tildelte sovepladser og ekstra aktivitetsblokke vises ikke. Kun heltevagter, der allerede er tildelt i Fastasys, vises.",
+    "message": "Besked til deltageren",
+    "activities": "Tildelte aktiviteter",
+    "heroShifts": "Tildelte helteopgaver",
+    "run": "Hold",
+    "meetingRoom": "Mødested",
+    "runRoom": "Spillelokale",
+    "roles": {
+      "Player": "Spiller",
+      "GameMaster": "Spilleder"
+    },
+    "ticketGroups": {
+      "entrance": "Indgangsbilletter",
+      "sleeping": "Overnatningsbilletter",
+      "other": "Andre billetter"
+    },
+    "wholeConvention": "Hele Fastaval",
+    "meals": "Madbestillinger",
+    "served": "Serveringstid",
+    "wear": "Wearbestillinger",
+    "none": "Ingen",
+    "loading": "Henter spillerseddel…",
+    "retry": "Prøv igen",
+    "unavailable": "Spillersedlen kan kun vises for bekræftede, ikke-annullerede tilmeldinger.",
+    "failed": "Kunne ikke hente spillersedlen. Prøv igen."
+  },
   "participants": {
     "allParticipants": "Alle deltagere",
     "createTitle": "Opret deltager",

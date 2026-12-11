@@ -70,6 +70,53 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         return client;
     }
 
+    [Fact]
+    public async Task ParticipantSheetRequiresEditingRightsAndAConfirmedNonCancelledSignup()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var editor = await CreateClientWithPrivilegeAsync("participant_edit");
+        using var viewer = await CreateClientWithPrivilegesAsync("participant_view", "activity_edit");
+        using var anonymous = _factory.CreateClient();
+        var participant = new Participant
+        {
+            FirstName = "Synthetic",
+            LastName = "Sheet",
+            Email = "not-on-sheet@example.invalid",
+            AdminNote = "private-admin-note",
+            PaymentNote = "private-payment-note",
+            MessageToParticipant = "participant-facing-note",
+        };
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var draft = new SignupSubmission { Token = Guid.NewGuid().ToString("N"), Participant = participant };
+        db.Add(draft);
+        await db.SaveChangesAsync(ct);
+        var url = $"/api/participants/{participant.Id}/sheet";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(url, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(url, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync(url, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync("/api/participants/0/sheet", ct)).StatusCode);
+
+        draft.ConfirmedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(url, ct)).StatusCode);
+        using var response = await editor.GetAsync(url, ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var payload = await response.Content.ReadAsStringAsync(ct);
+        Assert.Contains("participant-facing-note", payload);
+        Assert.DoesNotContain("not-on-sheet@example.invalid", payload);
+        Assert.DoesNotContain("private-admin-note", payload);
+        Assert.DoesNotContain("private-payment-note", payload);
+
+        participant.IsAnnulled = true;
+        await db.SaveChangesAsync(ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync(url, ct)).StatusCode);
+    }
+
     private static CreateParticipantDto NewParticipant() => new()
     {
         CategoryId = ParticipantCategory.ParticipantId,
