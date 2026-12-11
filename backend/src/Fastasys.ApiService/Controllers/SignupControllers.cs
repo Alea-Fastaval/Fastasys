@@ -456,6 +456,8 @@ public class SignupController(
         {
             Token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SignupSubmission.TokenLength / 2)),
             Data = request.Signup.ToJsonString(SignupFormJson.Storage),
+            ReviewedTotal = result.Total,
+            ReviewedPaid = result.Paid,
             Language = request.Language,
             ParticipantId = request.Info != null ? participant.Id : null,
             CreatedAt = now,
@@ -566,6 +568,19 @@ public class SignupController(
         {
             // Nothing is written: the transaction is rolled back and the changed participant isn't saved
             return BadRequest(new SignupConfirmResponseDto(result, null));
+        }
+
+        var reviewError = submission.ReviewedTotal == null || submission.ReviewedPaid == null
+            ? "review_required"
+            : submission.ReviewedTotal != result.Total || submission.ReviewedPaid != result.Paid
+                ? "price_changed"
+                : null;
+        if (reviewError != null)
+        {
+            // Do not consume the token, change the recorded quote, or write any participant data. The client
+            // must submit a fresh review and show it to the participant before an explicit confirmation.
+            var errors = new JsonObject { ["confirm"] = new JsonArray { new JsonObject { ["type"] = reviewError } } };
+            return Conflict(new SignupConfirmResponseDto(result with { Errors = errors }, null));
         }
 
         string? password = null;

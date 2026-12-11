@@ -25,6 +25,10 @@ public class SignupSubmission
     [Column(TypeName = "json")]
     public string Data { get; set; } = "{}";
 
+    // Server-calculated values returned for explicit review. Older submissions have no review quote.
+    public decimal? ReviewedTotal { get; set; }
+    public int? ReviewedPaid { get; set; }
+
     // "da" or "en", the language the signup was made in
     [MaxLength(2)]
     public string Language { get; set; } = string.Empty;
