@@ -45,15 +45,18 @@ describe('internal participant signup preview', () => {
 
   afterEach(() => http.verify());
 
-  function init(isSignupOpen = true, includeDigits = false): void {
+  function init(isSignupOpen = true, includeDigits = false, conditional = false): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
-    http.expectOne('/api/signup/pages').flush([
-      { key: 'activity', order: 20 },
-      { key: 'practical', order: 10 },
-      { key: 'entry', order: 15 },
-      { key: 'together', order: 30 },
-    ]);
+    http
+      .expectOne('/api/signup/pages')
+      .flush([
+        { key: 'activity', order: 20 },
+        { key: 'practical', order: 10 },
+        { key: 'entry', order: 15 },
+        { key: 'together', order: 30 },
+        ...(conditional ? [{ key: 'junior', order: 12 }] : []),
+      ]);
     http.expectOne('/api/signup/pages/practical').flush({
       title: labels('Dine oplysninger', 'Your details'),
       sections: [
@@ -63,7 +66,10 @@ describe('internal participant signup preview', () => {
               infosys_id: 'participant',
               type: 'radio',
               text: labels('Deltagertype', 'Participant type'),
-              options: [{ value: 'Deltager', text: labels('Deltager', 'Participant'), default: true }],
+              options: [
+                { value: 'Deltager', text: labels('Deltager', 'Participant'), default: true },
+                ...(conditional ? [{ value: 'Juniordeltager', text: labels('Juniordeltager', 'Junior') }] : []),
+              ],
             },
             { infosys_id: 'fornavn', type: 'text_input', required: true, text: labels('Fornavn', 'First name') },
             { infosys_id: 'birthdate', type: 'date', text: labels('Fødselsdato', 'Birth date') },
@@ -84,6 +90,22 @@ describe('internal participant signup preview', () => {
         { module: 'pronouns' },
       ],
     });
+    if (conditional) {
+      http.expectOne('/api/signup/pages/junior').flush({
+        title: labels('Junior', 'Junior'),
+        display_logic: [
+          { type: 'default', status: 'disabled' },
+          { type: 'field_compare', status: 'normal', input: 'participant', compare: 'equals', value: 'Juniordeltager' },
+        ],
+        sections: [
+          {
+            items: [
+              { infosys_id: 'junior:contact_name', type: 'text_input', text: labels('Kontaktperson', 'Contact') },
+            ],
+          },
+        ],
+      });
+    }
     http.expectOne('/api/signup/pages/entry').flush({
       title: labels('Indgang', 'Entry'),
       sections: [{ items: [{ infosys_id: 'entry:partout', type: 'checkbox', text: labels('Partout', 'All days') }] }],
@@ -130,14 +152,27 @@ describe('internal participant signup preview', () => {
     fixture.detectChanges();
   }
 
+  function next(): void {
+    click('.step-actions .primary');
+  }
+
+  function goTo(index: number): void {
+    const targets = host.querySelectorAll<HTMLButtonElement>('.step-rail .step-link');
+    targets[index].click();
+    fixture.detectChanges();
+  }
+
   function prepareReview(): void {
     fill('#preview-practical-0-1', 'Test');
     fill('#preview-practical-0-2', '1990-05-01');
     fill('#preview-practical-0-3', 'test@example.invalid');
     click('#preview-practical-0-4');
+    next();
     click('#preview-entry-0-0');
+    next();
     click('#preview-activity-0-0');
     fill('#preview-activity-1-0', '1');
+    next();
     click('#preview-together-0-0');
     const form = query<HTMLFormElement>('form:has(button.primary)');
     const invalid = [
@@ -173,7 +208,6 @@ describe('internal participant signup preview', () => {
 
     expect(host.querySelector('h1')?.textContent).toContain('Forhåndsvisning af tilmelding');
     expect(host.textContent).toContain('Gemte oplysninger');
-    expect(host.textContent).toContain('Dette modul kan endnu ikke forhåndsvises');
     expect(host.textContent).not.toContain('Tilmeldingen er lukket i denne database');
     expect(host.querySelector('#preview-code, button[type="submit"]')).toBeNull();
     expect(query<HTMLInputElement>('#preview-welcome-0-0').disabled).toBe(false);
@@ -181,6 +215,11 @@ describe('internal participant signup preview', () => {
     const event = new Event('submit', { bubbles: true, cancelable: true });
     query<HTMLFormElement>('form').dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Dette modul kan endnu ikke forhåndsvises');
+    expect(host.querySelector('button[type="submit"]')).toBeNull();
+    click('.step-actions .back');
+    expect(query<HTMLInputElement>('#preview-welcome-0-0').value).toBe('Synthetic text');
     await new Promise(resolve => setTimeout(resolve, 350));
     http.expectNone(request => request.method !== 'GET' || request.url === '/api/signup/pages');
   });
@@ -195,7 +234,7 @@ describe('internal participant signup preview', () => {
 
   it('shows API order, sends the reviewed 430 DKK fixture shape, confirms once and reloads by code', () => {
     init();
-    expect([...host.querySelectorAll('.page h2')].map(node => node.textContent?.trim())).toEqual([
+    expect([...host.querySelectorAll('.step-rail .step-link strong')].map(node => node.textContent?.trim())).toEqual([
       'Dine oplysninger',
       'Indgang',
       'Aktiviteter',
@@ -225,9 +264,9 @@ describe('internal participant signup preview', () => {
     http.expectNone('/api/signup/confirm');
     submit.flush({ token: 'preview-quote', result });
     fixture.detectChanges();
-    expect(host.querySelector('.summary')?.textContent).toMatch(/DKK\s*430/);
+    expect(host.querySelector('.price-summary')?.textContent).toMatch(/DKK\s*430/);
 
-    click('.summary button');
+    click('.price-summary button');
     const confirm = http.expectOne('/api/signup/confirm');
     expect(confirm.request.body).toEqual({ token: 'preview-quote' });
     expect(host.querySelector('.summary button')).toBeNull();
@@ -277,7 +316,11 @@ describe('internal participant signup preview', () => {
     );
     fixture.detectChanges();
     expect(query('.messages').textContent).toContain(message);
-    expect(input.value).toBe('0042');
+    click('.messages .error-link');
+    const invalid = query<HTMLInputElement>('#preview-practical-0-5');
+    expect(invalid.value).toBe('0042');
+    expect(invalid.getAttribute('aria-invalid')).toBe('true');
+    expect(query('.field-errors').textContent).toContain(message);
   });
 
   it('does not resubmit if the server refuses a changed price', () => {
@@ -285,7 +328,7 @@ describe('internal participant signup preview', () => {
     prepareReview();
     http.expectOne('/api/signup/submit').flush({ token: 'old-price', result });
     fixture.detectChanges();
-    click('.summary button');
+    click('.price-summary button');
     http.expectOne('/api/signup/confirm').flush(
       {
         result: { ...result, total: 450, errors: { confirm: [{ type: 'price_changed' }] } },
@@ -300,9 +343,48 @@ describe('internal participant signup preview', () => {
     http.expectNone('/api/signup/confirm');
   });
 
+  it('updates steps from current choices without losing answers when changing step or language', () => {
+    init(true, false, true);
+    expect(query('.step-kicker').textContent).toContain('Trin 1 af 4');
+    expect(host.querySelectorAll('.page').length).toBe(1);
+    expect(host.querySelector('#preview-junior-0-0')).toBeNull();
+    fill('#preview-practical-0-1', 'Test');
+    click('#preview-practical-0-4');
+    click('input[value="Juniordeltager"]');
+    expect(query('.step-kicker').textContent).toContain('Trin 1 af 5');
+    next();
+    expect(query('#signup-step-title').textContent).toBe('Junior');
+    expect(query('.step-kicker').textContent).toContain('Trin 2 af 5');
+    fill('#preview-junior-0-0', 'Only synthetic');
+    click('.step-actions .back');
+    expect(query<HTMLInputElement>('#preview-practical-0-1').value).toBe('Test');
+    fill('#preview-language', 'en');
+    next();
+    expect(query<HTMLInputElement>('#preview-junior-0-0').value).toBe('Only synthetic');
+    expect(query('.step-kicker').textContent).toContain('Step 2 of 5');
+    click('.step-actions .back');
+    click('input[value="Deltager"]');
+    expect(query('.step-kicker').textContent).toContain('Step 1 of 4');
+    expect(host.querySelector('#preview-junior-0-0')).toBeNull();
+  });
+
+  it('returns from review to edit without confirming the prior token', () => {
+    init();
+    prepareReview();
+    http.expectOne('/api/signup/submit').flush({ token: 'old-price', result });
+    fixture.detectChanges();
+    click('button[aria-label="Redigér Dine oplysninger"]');
+    expect(host.querySelector('.price-summary')).toBeNull();
+    fill('#preview-practical-0-1', 'Changed');
+    expect(query<HTMLInputElement>('#preview-practical-0-1').value).toBe('Changed');
+    http.expectNone('/api/signup/confirm');
+    http.expectNone('/api/signup/submit');
+  });
+
   it('allows loading but disables review when signup is closed', () => {
     init(false);
-    expect(host.querySelector<HTMLButtonElement>('.primary')?.disabled).toBe(true);
+    goTo(3);
+    expect(host.querySelector<HTMLButtonElement>('.step-actions button[type="submit"]')?.disabled).toBe(true);
     expect(host.querySelector<HTMLButtonElement>('.load button')?.disabled).toBe(false);
     expect(host.textContent).toContain('Tilmeldingen er lukket');
   });
