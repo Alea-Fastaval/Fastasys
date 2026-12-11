@@ -1733,6 +1733,35 @@ namespace Fastasys.ApiService.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.EmailTemplateOverride", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Key", "Language");
+
+                    b.ToTable("email_template_overrides", (string)null);
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodHandout", b =>
                 {
                     b.Property<Guid>("Id")
