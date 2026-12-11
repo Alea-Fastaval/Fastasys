@@ -1,5 +1,6 @@
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -47,7 +48,8 @@ public record UpdateRoleRequestDto(string Name, string Description, List<int> Pr
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = RequireActiveAdminFilter.Role)]
+[TypeFilter(typeof(RequireActiveAdminFilter))]
 public class UsersController(InfosysDbContext db) : ControllerBase
 {
     [HttpGet]
