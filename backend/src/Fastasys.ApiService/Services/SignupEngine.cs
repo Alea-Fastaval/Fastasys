@@ -760,6 +760,26 @@ public static class SignupEngine
                 parentLineAdded = true;
             }
 
+            // The legacy client sent a fixed "on" for configured hidden
+            // tickets. Quote, review and confirmation must apply the same
+            // automatic line even when a client does not send that field.
+            var automaticTicket = pageKey switch
+            {
+                "entry" => "misc:ticket_fee",
+                "junior" => "junior:entrance",
+                _ => null,
+            };
+            if (automaticTicket is not null
+                && lookup.TryGetValue(automaticTicket, out var automatic)
+                && automatic.Item.Type == "hidden"
+                && !automatic.Disabled
+                && !automatic.NoSubmit
+                && IsInputOpen(page, lookup, automaticTicket))
+            {
+                items = (JsonObject)items.DeepClone();
+                items[automaticTicket] = "on";
+            }
+
             foreach (var (key, value) in items)
             {
                 // null isn't sent (isset), as for required items above

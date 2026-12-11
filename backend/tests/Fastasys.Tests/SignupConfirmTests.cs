@@ -396,6 +396,61 @@ public class SignupConfirmTests
         Assert.Single(await db.Participants.ToListAsync(Ct));
     }
 
+    [PostgresFact]
+    public async Task ConfiguredTicketFeeAppliesThroughQuoteReviewConfirmAndPrefill()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var page = await db.SignupFormPages.SingleAsync(entry => entry.Key == "entry", Ct);
+        page.Definition = SignupFormJson.Serialize(
+            Page(
+                2,
+                null,
+                Item("entry:partout"),
+                Item("entry:1"),
+                Item("sleeping:1"),
+                Item("misc:ticket_fee") with { Type = "hidden" }
+            )
+        );
+        const int sleeping = 5;
+        const int fee = 6;
+        db.TicketTypes.AddRange(
+            Ticket(sleeping, "Overnatning - Enkelt", 85, TicketKind.Sleeping, partout: false),
+            Ticket(fee, "Billetgebyr", 15, TicketKind.TicketFee, partout: false)
+        );
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var signup = NewSignup();
+        signup["entry"] = new JsonObject { ["entry:1"] = "on", ["sleeping:1"] = "on" };
+        signup["activity"]!.AsObject().Remove("activity:10");
+        var controller = Signup(db);
+        var (quoteStatus, quote) = Result(await controller.Quote(new SignupQuoteRequestDto(signup, "da", null), Ct));
+        Assert.Equal(200, quoteStatus);
+        Assert.Equal(new SignupQuoteDto(220, 0), quote);
+        Assert.Null(signup["entry"]!["misc:ticket_fee"]);
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+
+        var token = await SubmitAsync(db, signup);
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+        var (confirmStatus, receipt) = await ConfirmAsync(db, token);
+        Assert.Equal(200, confirmStatus);
+        Assert.Equal(220, receipt.Result.Total);
+        Assert.Equal(0, receipt.Result.Paid);
+        var participant = await SignupPrefill.WithSignup(db.Participants.AsNoTracking()).SingleAsync(Ct);
+        Assert.Equal([DayTicket, sleeping, fee], participant.Tickets.Select(ticket => ticket.TicketTypeId).Order());
+
+        var (loadStatus, loaded) = await LoadAsync(
+            db,
+            participant.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            receipt.Info!.Password!
+        );
+        Assert.Equal(200, loadStatus);
+        Assert.Equal("on", (string?)loaded.Signup["entry:1"]);
+        Assert.Equal("on", (string?)loaded.Signup["sleeping:1"]);
+    }
+
     // --- Confirm ---
 
     [Fact]
