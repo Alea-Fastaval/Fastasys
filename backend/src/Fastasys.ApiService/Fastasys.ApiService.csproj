@@ -26,6 +26,8 @@
     <!-- The signup form's seed (SignupFormSeed), built into the assembly instead of published as files -->
     <Content Remove="Data\Seed\Signup\**\*.json" />
     <EmbeddedResource Include="Data\Seed\Signup\**\*.json" />
+    <Content Remove="Data\Seed\EmailTemplates\catalog.json" />
+    <EmbeddedResource Include="Data\Seed\EmailTemplates\catalog.json" />
   </ItemGroup>
 
 </Project>

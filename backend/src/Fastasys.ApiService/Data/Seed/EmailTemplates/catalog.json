@@ -1,0 +1,996 @@
+[
+  {
+    "key": "signup-confirmation",
+    "name": "Signup confirmation",
+    "category": "registration",
+    "sourceStatus": "ported",
+    "versions": {
+      "da": {
+        "subject": "Tilmelding til Fastaval {{eventYear}}",
+        "body": "Tak for din tilmelding!\n\nDin tilmelding er registreret med deltagernummer {{participantId}}. Herunder kan du se de oplysninger, der er registreret. Du modtager information om dit personlige program tættere på Fastaval.\n\nDu kan finde eller ændre din tilmelding her frem til {{changeDeadline}}:\n{{registrationLink}}\n\nBetaling\n{{paymentDetails}}\n\nDine registrerede valg\n{{registrationSummary}}\n\nHvis din tilmelding kræver et billede til navneskiltet, får du et særskilt link til upload. Har du spørgsmål, kan du kontakte {{contactEmail}}.\n\nVi ses på Fastaval {{eventYear}}!"
+      },
+      "en": {
+        "subject": "Signup for Fastaval {{eventYear}}",
+        "body": "Thank you for signing up!\n\nYour signup has been registered with participant number {{participantId}}. Your registered details are below. You will receive information about your personal schedule closer to Fastaval.\n\nYou can find or change your registration until {{changeDeadline}} here:\n{{registrationLink}}\n\nPayment\n{{paymentDetails}}\n\nYour registered choices\n{{registrationSummary}}\n\nIf your registration requires a badge photo, you will receive a separate upload link. If you have any questions, contact {{contactEmail}}.\n\nSee you at Fastaval {{eventYear}}!"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": true
+      },
+      {
+        "key": "participantId",
+        "label": "Participant number",
+        "example": "12345",
+        "required": true
+      },
+      {
+        "key": "registrationLink",
+        "label": "Registration page",
+        "example": "https://fastaval.example.invalid/registration",
+        "required": true
+      },
+      {
+        "key": "registrationSummary",
+        "label": "Selected registration details",
+        "example": "Entrance: full convention\nAccommodation: organizer dormitory\nFood: Friday dinner\nActivities: Game Session, Friday at 14:00\nWear: one shirt\nHero Force: availability saved\nTotal: 850 DKK",
+        "required": true
+      },
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": false
+      },
+      {
+        "key": "changeDeadline",
+        "label": "Registration change deadline",
+        "example": "21 February 2099",
+        "required": false
+      },
+      {
+        "key": "paymentDetails",
+        "label": "Applicable approved payment details",
+        "example": "Total: 850 DKK\nAlready paid: 500 DKK\nRemaining: 350 DKK\nPayment options: https://fastaval.example.invalid/payment",
+        "required": false
+      },
+      {
+        "key": "photoLink",
+        "label": "Secure photo upload link",
+        "example": "https://fastaval.example.invalid/photo/demo",
+        "required": false
+      },
+      {
+        "key": "contactEmail",
+        "label": "Organizer contact address",
+        "example": "info@fastaval.example.invalid",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/sendsignupemail.phtml",
+      "include/templates/participant/sendsignupemailen.phtml"
+    ]
+  },
+  {
+    "key": "junior-signup-confirmation",
+    "name": "Junior signup confirmation",
+    "category": "registration",
+    "sourceStatus": "ported",
+    "versions": {
+      "da": {
+        "subject": "Tilmelding til Fastaval Junior",
+        "body": "Kære {{firstName}}!\n\nDu er hermed tilmeldt Fastaval Junior. Vi glæder os til at møde dig: {{juniorTime}}.\n\nNår tilmeldingen lukker, samler Junior-holdet grupperne. Derefter sender de en mail med dine spil og praktiske oplysninger fra {{juniorContact}}. Bed dine forældre om at tjekke oplysningerne om betaling i jeres tilmelding.\n\nDine registrerede valg:\n{{registrationSummary}}"
+      },
+      "en": {
+        "subject": "Registration for Fastaval Junior",
+        "body": "Dear {{firstName}},\n\nYou are registered for Fastaval Junior. We look forward to seeing you: {{juniorTime}}.\n\nAfter registration closes, the Junior team will make the groups and send your games and practical information from {{juniorContact}}. Please ask your parents or guardians to check the payment information in your signup.\n\nYour registered choices:\n{{registrationSummary}}"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": true
+      },
+      {
+        "key": "juniorTime",
+        "label": "Junior arrival time",
+        "example": "Saturday at 09:30",
+        "required": true
+      },
+      {
+        "key": "juniorContact",
+        "label": "Junior team contact",
+        "example": "junior@fastaval.example.invalid",
+        "required": true
+      },
+      {
+        "key": "registrationSummary",
+        "label": "Selected registration details",
+        "example": "Entrance: full convention\nAccommodation: organizer dormitory\nFood: Friday dinner\nActivities: Game Session, Friday at 14:00\nWear: one shirt\nHero Force: availability saved\nTotal: 850 DKK",
+        "required": true
+      },
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": false
+      },
+      {
+        "key": "participantId",
+        "label": "Participant number",
+        "example": "12345",
+        "required": false
+      },
+      {
+        "key": "registrationLink",
+        "label": "Registration page",
+        "example": "https://fastaval.example.invalid/registration",
+        "required": false
+      },
+      {
+        "key": "paymentDetails",
+        "label": "Applicable approved payment details",
+        "example": "Total: 850 DKK\nAlready paid: 500 DKK\nRemaining: 350 DKK\nPayment options: https://fastaval.example.invalid/payment",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/sendsignupemail.phtml"
+    ]
+  },
+  {
+    "key": "junior-reserve-confirmation",
+    "name": "Junior reserve-list confirmation",
+    "category": "registration",
+    "sourceStatus": "ported",
+    "versions": {
+      "da": {
+        "subject": "Fastaval Junior: reservekø",
+        "body": "Kære {{firstName}}!\n\nDu er på Fastaval Juniors reservekø. Det er ikke sikkert, at vi kan tilbyde en plads eller opfylde alle dine ønsker. Junior-holdet kontakter dine forældre, når de ved, om der er plads.\n\nDet du har ønsket at spille:\n{{juniorChoices}}\n\nI kan finde tilmeldingen med deltagernummer {{participantId}} her:\n{{registrationLink}}\n\nVent med at betale for Junior, til I ved, om der er plads. En tilmelding til det øvrige Fastaval følger stadig de almindelige betalingsfrister. Spørgsmål: {{juniorContact}}."
+      },
+      "en": {
+        "subject": "Fastaval Junior: reserve list",
+        "body": "Dear {{firstName}},\n\nYou are on the Fastaval Junior reserve list. We cannot guarantee a place or that we can meet all your wishes. The Junior team will contact your parents or guardians when they know whether a place is available.\n\nYour activity wishes:\n{{juniorChoices}}\n\nFind your signup with participant number {{participantId}}:\n{{registrationLink}}\n\nPlease wait until a place is confirmed before paying for Junior. A registration for the rest of Fastaval still follows the normal payment deadlines. Questions: {{juniorContact}}."
+      }
+    },
+    "placeholders": [
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": true
+      },
+      {
+        "key": "participantId",
+        "label": "Participant number",
+        "example": "12345",
+        "required": true
+      },
+      {
+        "key": "juniorContact",
+        "label": "Junior team contact",
+        "example": "junior@fastaval.example.invalid",
+        "required": true
+      },
+      {
+        "key": "juniorChoices",
+        "label": "Saved Junior activity choices",
+        "example": "Board games workshop; Junior role-playing",
+        "required": true
+      },
+      {
+        "key": "registrationLink",
+        "label": "Registration page",
+        "example": "https://fastaval.example.invalid/registration",
+        "required": true
+      },
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": false
+      },
+      {
+        "key": "changeDeadline",
+        "label": "Registration change deadline",
+        "example": "21 February 2099",
+        "required": false
+      },
+      {
+        "key": "juniorTime",
+        "label": "Junior arrival time",
+        "example": "Saturday at 09:30",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/sendsignupemail.phtml"
+    ]
+  },
+  {
+    "key": "participant-code-recovery",
+    "name": "Participant code recovery",
+    "category": "access",
+    "sourceStatus": "ported",
+    "versions": {
+      "da": {
+        "subject": "Fastaval: nulstil din tilmeldingskode",
+        "body": "Hej {{firstName}},\n\nDu har bedt om at ændre din kode til tilmeldingen hos Fastaval. Du kan gøre det via linket her:\n{{resetLink}}\n\nHvis du ikke selv har bedt om det, kan du se bort fra mailen. Det kan skyldes en fejl, eller at flere deltagere bruger samme mailadresse.\n\nMed venlig hilsen\nFastaval"
+      },
+      "en": {
+        "subject": "Password reminder",
+        "body": "Hi {{firstName}},\n\nYou have asked to have your code for the Fastaval signup changed. Use the link below:\n{{resetLink}}\n\nIf you did not ask for this email yourself, someone else may have requested the change by accident or more than one person may have signed up with the same email address. You can ignore this email.\n\nWith kind regards\nFastaval"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": true
+      },
+      {
+        "key": "resetLink",
+        "label": "One-time reset link",
+        "example": "https://fastaval.example.invalid/reset/demo",
+        "required": true
+      },
+      {
+        "key": "expiresAt",
+        "label": "Reset link expiration time",
+        "example": "20:00",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/sendpasswordemailda.phtml",
+      "include/templates/participant/sendpasswordemailen.phtml"
+    ]
+  },
+  {
+    "key": "staff-password-reset",
+    "name": "Staff password reset",
+    "category": "access",
+    "sourceStatus": "ported",
+    "versions": {
+      "da": {
+        "subject": "{{siteName}}: anmodning om nulstilling af adgangskode",
+        "body": "Hej,\n\nDu har bedt om at nulstille din adgangskode til {{siteName}}. Brug linket nedenfor:\n{{resetLink}}\n\nLinket er gyldigt indtil {{expiresAt}}. Derefter skal du anmode om et nyt.\n\nHvis du ikke selv har bedt om dette, kan du se bort fra mailen. Kontakt os, hvis det gentager sig.\n\nMed venlig hilsen\n{{siteName}}"
+      },
+      "en": {
+        "subject": "{{siteName}}: Password reset request received",
+        "body": "Hi,\n\nYou have asked to have your password for {{siteName}} changed. Use the link below:\n{{resetLink}}\n\nYou have until {{expiresAt}} to reset your password. After that the link is invalid.\n\nIf you did not ask for this email, ignore it. Please notify us if it happens again.\n\nWith kind regards\n{{siteName}}"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "siteName",
+        "label": "Service name",
+        "example": "Fastasys",
+        "required": true
+      },
+      {
+        "key": "resetLink",
+        "label": "One-time reset link",
+        "example": "https://fastaval.example.invalid/reset/demo",
+        "required": true
+      },
+      {
+        "key": "expiresAt",
+        "label": "Reset link expiration time",
+        "example": "20:00",
+        "required": true
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/index/passwordresetemail.phtml"
+    ]
+  },
+  {
+    "key": "payment-confirmation",
+    "name": "Payment confirmation",
+    "category": "payment",
+    "sourceStatus": "ported",
+    "versions": {
+      "da": {
+        "subject": "Bekræftelse af betaling til Fastaval",
+        "body": "Kære {{firstName}},\n\nVi bekræfter hermed, at vi har modtaget din onlinebetaling på {{amount}} kr.\n\nVi glæder os til at se dig på Fastaval."
+      },
+      "en": {
+        "subject": "Payment confirmation for Fastaval",
+        "body": "Dear {{firstName}},\n\nWe hereby confirm that we have received your online payment of {{amount}} DKK.\n\nWe are looking forward to seeing you at Fastaval."
+      }
+    },
+    "placeholders": [
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": true
+      },
+      {
+        "key": "amount",
+        "label": "Confirmed amount in DKK",
+        "example": "500",
+        "required": true
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/mail/payment_confirm_mail_da.phtml",
+      "include/templates/mail/payment_confirm_mail_en.phtml"
+    ]
+  },
+  {
+    "key": "photo-upload-reminder",
+    "name": "Photo upload reminder",
+    "category": "event",
+    "sourceStatus": "ported",
+    "versions": {
+      "da": {
+        "subject": "Fastaval: foto upload reminder",
+        "body": "Vi mangler et billede til dit arrangørnavneskilt.\n\nNår du uploader, skal du bruge skyderen til at beskære billedet, så dit ansigt fylder ca. 80 % af højden.\n{{photoLink}}\n\nFrist: {{photoDeadline}}. Hvis du ikke uploader et godkendt billede inden fristen, bliver navneskiltet trykt uden foto, og du kan ikke få arrangørrabatter på Fastaval.\n\nVenlig hilsen\nFastaval"
+      },
+      "en": {
+        "subject": "Fastaval: photo upload reminder",
+        "body": "We are still missing a photo for your organizer ID badge.\n\nUse the slider to crop your photo so your face fills about 80% of the height of the frame:\n{{photoLink}}\n\nDeadline: {{photoDeadline}}. If an acceptable photo is not uploaded by the deadline, your badge will be printed without a photo and you cannot receive organizer discounts.\n\nKind regards\nThe Fastaval Team"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "photoLink",
+        "label": "Secure photo upload link",
+        "example": "https://fastaval.example.invalid/photo/demo",
+        "required": true
+      },
+      {
+        "key": "photoDeadline",
+        "label": "Photo upload deadline",
+        "example": "Friday at 22:00",
+        "required": true
+      },
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": false
+      },
+      {
+        "key": "contactEmail",
+        "label": "Organizer contact address",
+        "example": "info@fastaval.example.invalid",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/photo/sendphotouploadreminderda.phtml",
+      "include/templates/photo/sendphotouploadreminderen.phtml"
+    ]
+  },
+  {
+    "key": "setup",
+    "name": "Setup team information",
+    "category": "event",
+    "sourceStatus": "reference",
+    "versions": {
+      "da": {
+        "subject": "Opsætning af Fastaval {{eventYear}}",
+        "body": "Kære {{firstName}},\n\nDu har meldt dig til opsætningen på Fastaval {{eventYear}}. Vi starter {{setupStart}}. Meld dig til den ansvarlige for opsætningen ved ankomst, og fortæl om opgaver, du kan eller ikke kan løse.\n\n{{setupDetails}}\n\nFølg koordineringen her, og meld kostbehov til holdet:\n{{setupGroupLink}}\n\nVed måltiderne gives praktiske beskeder. Se den aktuelle opsætningsinformation for overnatning, flytning og aftensamvær.\n\nTak, fordi du hjælper!\nHovedarrangørerne og opsætningsansvarlige"
+      },
+      "en": {
+        "subject": "Fastaval Set-up {{eventYear}}",
+        "body": "Dear {{firstName}},\n\nYou have signed up for the setup team at Fastaval {{eventYear}}. We start {{setupStart}}. Please check in with the setup manager on arrival and tell them which tasks you can or cannot do.\n\n{{setupDetails}}\n\nFollow the coordination here and let the team know about any dietary requirements:\n{{setupGroupLink}}\n\nPractical announcements take place at meals. Check the current setup notes for accommodation, moves and evening activities.\n\nThank you for helping!\nThe main organizers and setup managers"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": true
+      },
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": true
+      },
+      {
+        "key": "setupStart",
+        "label": "Setup date and time",
+        "example": "Monday at 10:00",
+        "required": true
+      },
+      {
+        "key": "setupDetails",
+        "label": "Approved setup logistics",
+        "example": "Check in with the setup manager when you arrive. Meals are served in the main hall.",
+        "required": true
+      },
+      {
+        "key": "setupGroupLink",
+        "label": "Setup coordination link",
+        "example": "https://fastaval.example.invalid/setup",
+        "required": false
+      },
+      {
+        "key": "contactEmail",
+        "label": "Organizer contact address",
+        "example": "info@fastaval.example.invalid",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/mail/setup_mail_da.phtml",
+      "include/templates/mail/setup_mail_en.phtml"
+    ]
+  },
+  {
+    "key": "evaluation",
+    "name": "Evaluation survey",
+    "category": "event",
+    "sourceStatus": "reference",
+    "versions": {
+      "da": {
+        "subject": "Evaluering af Fastaval {{eventYear}}",
+        "body": "Tak, fordi du deltog på Fastaval {{eventYear}}!\n\nVi vil gerne høre, hvad der gik godt, og hvad vi kan gøre bedre. Evalueringen tager cirka fem minutter og handler om de forskellige dele af festivalen.\n\n{{organizerQuestions}}\n\n• Dansk evaluering: {{surveyDa}}\n• English evaluation: {{surveyEn}}\n\nTusind tak. Vi håber at se dig igen!\nFastaval"
+      },
+      "en": {
+        "subject": "Evaluation of Fastaval {{eventYear}}",
+        "body": "Thank you for taking part in Fastaval {{eventYear}}!\n\nPlease tell us what worked and what we can improve. The survey takes approximately five minutes and covers the different parts of the festival.\n\n{{organizerQuestions}}\n\n• Danish evaluation: {{surveyDa}}\n• English evaluation: {{surveyEn}}\n\nThank you! We hope to see you again.\nFastaval"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": true
+      },
+      {
+        "key": "surveyDa",
+        "label": "Danish survey link",
+        "example": "https://fastaval.example.invalid/evaluation/da",
+        "required": true
+      },
+      {
+        "key": "surveyEn",
+        "label": "English survey link",
+        "example": "https://fastaval.example.invalid/evaluation/en",
+        "required": true
+      },
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": false
+      },
+      {
+        "key": "organizerQuestions",
+        "label": "Organizer-specific survey introduction",
+        "example": "For organizers, the survey begins with questions about your role.",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/mail/evaluation_mail_da.phtml",
+      "include/templates/mail/evaluation_mail_en.phtml"
+    ]
+  },
+  {
+    "key": "evaluation-legacy-review",
+    "name": "Evaluation survey (previous version)",
+    "category": "event",
+    "sourceStatus": "reference",
+    "versions": {
+      "da": {
+        "subject": "Evaluering af Fastaval {{eventYear}}",
+        "body": "Tak, fordi du deltog på Fastaval {{eventYear}}!\n\nVi vil gerne høre, hvad der gik godt, og hvad vi kan gøre bedre. Evalueringen tager cirka fem minutter og handler om de forskellige dele af festivalen.\n\n{{organizerQuestions}}\n\n• Dansk evaluering: {{surveyDa}}\n• English evaluation: {{surveyEn}}\n\nTusind tak. Vi håber at se dig igen!\nFastaval"
+      },
+      "en": {
+        "subject": "Evaluation of Fastaval {{eventYear}}",
+        "body": "Thank you for taking part in Fastaval {{eventYear}}!\n\nPlease tell us what worked and what we can improve. The survey takes approximately five minutes and covers the different parts of the festival.\n\n{{organizerQuestions}}\n\n• Danish evaluation: {{surveyDa}}\n• English evaluation: {{surveyEn}}\n\nThank you! We hope to see you again.\nFastaval"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": true
+      },
+      {
+        "key": "surveyDa",
+        "label": "Danish survey link",
+        "example": "https://fastaval.example.invalid/evaluation/da",
+        "required": true
+      },
+      {
+        "key": "surveyEn",
+        "label": "English survey link",
+        "example": "https://fastaval.example.invalid/evaluation/en",
+        "required": true
+      },
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": false
+      },
+      {
+        "key": "organizerQuestions",
+        "label": "Organizer-specific survey introduction",
+        "example": "For organizers, the survey begins with questions about your role.",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/reviewda.phtml",
+      "include/templates/participant/reviewen.phtml"
+    ]
+  },
+  {
+    "key": "participant-welcome",
+    "name": "Participant welcome and programme",
+    "category": "event",
+    "sourceStatus": "reference",
+    "versions": {
+      "da": {
+        "subject": "Fastaval {{eventYear}}: Dit Fastavalprogram",
+        "body": "Kære {{firstName}},\n\nVi glæder os til at se dig på Fastaval {{eventYear}}.\n\nPraktisk information\n{{practicalDetails}}\n\nVed ankomst skal du tjekke ind i Informationen. Se praktisk information for hjælp til førstegangsdeltagere, kontakt, åbningstider, app og nedpilning.\n\nDit Fastavalprogram og Heltestyrken\n{{programmeDetails}}\n\nDu kan se din aktuelle deltagerseddel her:\n{{sheetLink}}\n\nVi ses på Fastaval!"
+      },
+      "en": {
+        "subject": "Fastaval {{eventYear}}: Your Fastaval programme",
+        "body": "Dear {{firstName}},\n\nWe look forward to seeing you at Fastaval {{eventYear}}.\n\nPractical information\n{{practicalDetails}}\n\nCheck in at the Info when you arrive. See the practical notes for first-time participants, contacts, opening hours, the app and the final clean-up.\n\nYour programme and the Hero Force\n{{programmeDetails}}\n\nSee your current participant sheet here:\n{{sheetLink}}\n\nSee you at Fastaval!"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": true
+      },
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": true
+      },
+      {
+        "key": "sheetLink",
+        "label": "Authenticated participant sheet",
+        "example": "https://fastaval.example.invalid/sheet",
+        "required": true
+      },
+      {
+        "key": "practicalDetails",
+        "label": "Approved practical information",
+        "example": "Find the venue, Info opening hours, check-in and app information on the official event website.",
+        "required": true
+      },
+      {
+        "key": "programmeDetails",
+        "label": "Approved programme and assignment notes",
+        "example": "Check your assigned activity times, locations, shifts and accommodation.",
+        "required": true
+      },
+      {
+        "key": "contactEmail",
+        "label": "Organizer contact address",
+        "example": "info@fastaval.example.invalid",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/welcomemailda.phtml",
+      "include/templates/participant/welcomemailen.phtml",
+      "include/scripts/send_see_details_mail.php"
+    ]
+  },
+  {
+    "key": "participant-sheet-update",
+    "name": "Participant sheet update",
+    "category": "event",
+    "sourceStatus": "reference",
+    "versions": {
+      "da": {
+        "subject": "Fastaval: Opdateret deltagerseddel",
+        "body": "Kære {{firstName}},\n\n{{correctionNotice}}\n\nDeltagerprogrammer og heltevagter er nu fordelt. Tjek den aktuelle deltagerseddel, og giv besked hvis din vagt ligger uden for de dage, hvor du er på Fastaval. Se også eventuelt tildelt sovested.\n{{sheetLink}}\n\n{{programmeDetails}}\n\nHusk at tjekke ind i Informationen ved ankomst."
+      },
+      "en": {
+        "subject": "Fastaval: Updated participant sheet",
+        "body": "Dear {{firstName}},\n\n{{correctionNotice}}\n\nIndividual programmes and Hero Force shifts have been assigned. Check the current participant sheet and contact us if your shift is outside your stay. Check any assigned accommodation there as well.\n{{sheetLink}}\n\n{{programmeDetails}}\n\nRemember to check in at the Info on arrival."
+      }
+    },
+    "placeholders": [
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": true
+      },
+      {
+        "key": "sheetLink",
+        "label": "Authenticated participant sheet",
+        "example": "https://fastaval.example.invalid/sheet",
+        "required": true
+      },
+      {
+        "key": "programmeDetails",
+        "label": "Approved programme and assignment notes",
+        "example": "Check your assigned activity times, locations, shifts and accommodation.",
+        "required": true
+      },
+      {
+        "key": "correctionNotice",
+        "label": "Approved correction to an earlier mail",
+        "example": "The Info desk location has changed. See the updated practical information.",
+        "required": false
+      },
+      {
+        "key": "practicalDetails",
+        "label": "Approved practical information",
+        "example": "Find the venue, Info opening hours, check-in and app information on the official event website.",
+        "required": false
+      },
+      {
+        "key": "contactEmail",
+        "label": "Organizer contact address",
+        "example": "info@fastaval.example.invalid",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/welcomemail2da.phtml",
+      "include/templates/participant/welcomemail2en.phtml"
+    ]
+  },
+  {
+    "key": "historical-passcode-fix",
+    "name": "Historical passcode correction",
+    "category": "access",
+    "sourceStatus": "reference",
+    "versions": {
+      "da": {
+        "subject": "Ny kode til Fastaval {{eventYear}}",
+        "body": "Kære {{firstName}},\n\nDer har været et problem med din kode til Fastaval-appen. Brug et sikkert link til selv at oprette en ny kode:\n{{resetLink}}\n\nVenlig hilsen\nFastaval IT"
+      },
+      "en": {
+        "subject": "New passcode for Fastaval {{eventYear}}",
+        "body": "Dear {{firstName}},\n\nThere was a problem with your passcode for the Fastaval app. Use a secure link to set a new code yourself:\n{{resetLink}}\n\nKind regards\nFastaval IT"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": true
+      },
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": true
+      },
+      {
+        "key": "resetLink",
+        "label": "One-time reset link",
+        "example": "https://fastaval.example.invalid/reset/demo",
+        "required": true
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/mail/fixpass_mail_da.phtml",
+      "include/templates/mail/fixpass_mail_en.phtml"
+    ]
+  },
+  {
+    "key": "payment-reminder-regular",
+    "name": "Payment reminder",
+    "category": "payment",
+    "sourceStatus": "reference",
+    "versions": {
+      "da": {
+        "subject": "Reminder: betaling for tilmelding til Fastaval {{eventYear}}",
+        "body": "Vi har endnu ikke registreret din betaling. Hvis du har betalt for nylig, kan det skyldes en forsinkelse. Ubetalte mad- og wearbestillinger kan miste deres reservation efter fristen.\n\nRestbeløb: {{balance}} kr.\nFrist: {{paymentDeadline}}\n\nBetalingsmuligheder og eventuelt gebyr:\n{{paymentDetails}}\n\nMed venlig hilsen\nFastaval"
+      },
+      "en": {
+        "subject": "Reminder: payment for Fastaval sign-up {{eventYear}}",
+        "body": "We have not registered your payment yet. If you paid recently, the records may not be up to date. Unpaid food and wear orders may lose their reservation after the deadline.\n\nOutstanding balance: {{balance}} DKK\nDeadline: {{paymentDeadline}}\n\nPayment options and any applicable fee:\n{{paymentDetails}}\n\nKind regards\nFastaval"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": true
+      },
+      {
+        "key": "balance",
+        "label": "Unpaid amount in DKK",
+        "example": "350",
+        "required": true
+      },
+      {
+        "key": "paymentDeadline",
+        "label": "Payment deadline",
+        "example": "24 February 2099",
+        "required": true
+      },
+      {
+        "key": "paymentDetails",
+        "label": "Applicable approved payment details",
+        "example": "Total: 850 DKK\nAlready paid: 500 DKK\nRemaining: 350 DKK\nPayment options: https://fastaval.example.invalid/payment",
+        "required": true
+      },
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": false
+      },
+      {
+        "key": "paymentLink",
+        "label": "Secure payment link",
+        "example": "https://fastaval.example.invalid/payment",
+        "required": false
+      },
+      {
+        "key": "contactEmail",
+        "label": "Organizer contact address",
+        "example": "info@fastaval.example.invalid",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/paymentreminderregular-da.phtml",
+      "include/templates/participant/paymentreminderregular-en.phtml"
+    ]
+  },
+  {
+    "key": "payment-reminder-late",
+    "name": "Overdue payment reminder",
+    "category": "payment",
+    "sourceStatus": "reference",
+    "versions": {
+      "da": {
+        "subject": "Reminder: betaling for tilmelding til Fastaval {{eventYear}}",
+        "body": "Betalingsfristen er overskredet, og vi har ikke registreret betalingen.\n\nRestbeløb: {{balance}} kr.\nFrist: {{paymentDeadline}}\n\nBetalingsmuligheder og eventuelt gebyr:\n{{paymentDetails}}\n\nMed venlig hilsen\nFastaval"
+      },
+      "en": {
+        "subject": "Reminder: payment for Fastaval sign-up {{eventYear}}",
+        "body": "The payment deadline has passed and we have not registered your payment.\n\nOutstanding balance: {{balance}} DKK\nDeadline: {{paymentDeadline}}\n\nPayment options and any applicable fee:\n{{paymentDetails}}\n\nKind regards\nFastaval"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": true
+      },
+      {
+        "key": "balance",
+        "label": "Unpaid amount in DKK",
+        "example": "350",
+        "required": true
+      },
+      {
+        "key": "paymentDeadline",
+        "label": "Payment deadline",
+        "example": "24 February 2099",
+        "required": true
+      },
+      {
+        "key": "paymentDetails",
+        "label": "Applicable approved payment details",
+        "example": "Total: 850 DKK\nAlready paid: 500 DKK\nRemaining: 350 DKK\nPayment options: https://fastaval.example.invalid/payment",
+        "required": true
+      },
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": false
+      },
+      {
+        "key": "paymentLink",
+        "label": "Secure payment link",
+        "example": "https://fastaval.example.invalid/payment",
+        "required": false
+      },
+      {
+        "key": "contactEmail",
+        "label": "Organizer contact address",
+        "example": "info@fastaval.example.invalid",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/paymentreminderlate-da.phtml",
+      "include/templates/participant/paymentreminderlate-en.phtml"
+    ]
+  },
+  {
+    "key": "payment-reminder-second",
+    "name": "Second payment reminder",
+    "category": "payment",
+    "sourceStatus": "reference",
+    "versions": {
+      "da": {
+        "subject": "Reminder: betaling for tilmelding til Fastaval {{eventYear}}",
+        "body": "Vi kan stadig ikke se din betaling. Kontrollér status inden fristen, så vi kan undgå at annullere din tilmelding.\n\nRestbeløb: {{balance}} kr.\nFrist: {{paymentDeadline}}\n\nBetalingsmuligheder og eventuelt gebyr:\n{{paymentDetails}}\n\nMed venlig hilsen\nFastaval"
+      },
+      "en": {
+        "subject": "Reminder: payment for Fastaval sign-up {{eventYear}}",
+        "body": "We still cannot see your payment. Check the status before the deadline so that we can avoid cancelling your registration.\n\nOutstanding balance: {{balance}} DKK\nDeadline: {{paymentDeadline}}\n\nPayment options and any applicable fee:\n{{paymentDetails}}\n\nKind regards\nFastaval"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": true
+      },
+      {
+        "key": "balance",
+        "label": "Unpaid amount in DKK",
+        "example": "350",
+        "required": true
+      },
+      {
+        "key": "paymentDeadline",
+        "label": "Payment deadline",
+        "example": "24 February 2099",
+        "required": true
+      },
+      {
+        "key": "paymentDetails",
+        "label": "Applicable approved payment details",
+        "example": "Total: 850 DKK\nAlready paid: 500 DKK\nRemaining: 350 DKK\nPayment options: https://fastaval.example.invalid/payment",
+        "required": true
+      },
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": false
+      },
+      {
+        "key": "paymentLink",
+        "label": "Secure payment link",
+        "example": "https://fastaval.example.invalid/payment",
+        "required": false
+      },
+      {
+        "key": "contactEmail",
+        "label": "Organizer contact address",
+        "example": "info@fastaval.example.invalid",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/secondpaymentreminder-da.phtml",
+      "include/templates/participant/secondpaymentreminder-en.phtml"
+    ]
+  },
+  {
+    "key": "payment-reminder-final",
+    "name": "Final payment reminder",
+    "category": "payment",
+    "sourceStatus": "reference",
+    "versions": {
+      "da": {
+        "subject": "Sidste reminder om betaling for Fastaval {{eventYear}}",
+        "body": "Dette er sidste påmindelse, inden en ubetalt tilmelding kan blive annulleret.\n\nRestbeløb: {{balance}} kr.\nFrist: {{paymentDeadline}}\n\nBetalingsmuligheder og eventuelt gebyr:\n{{paymentDetails}}\n\nMed venlig hilsen\nFastaval"
+      },
+      "en": {
+        "subject": "Final reminder of payment for Fastaval {{eventYear}}",
+        "body": "This is the final reminder before an unpaid registration may be cancelled.\n\nOutstanding balance: {{balance}} DKK\nDeadline: {{paymentDeadline}}\n\nPayment options and any applicable fee:\n{{paymentDetails}}\n\nKind regards\nFastaval"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": true
+      },
+      {
+        "key": "balance",
+        "label": "Unpaid amount in DKK",
+        "example": "350",
+        "required": true
+      },
+      {
+        "key": "paymentDeadline",
+        "label": "Payment deadline",
+        "example": "24 February 2099",
+        "required": true
+      },
+      {
+        "key": "paymentDetails",
+        "label": "Applicable approved payment details",
+        "example": "Total: 850 DKK\nAlready paid: 500 DKK\nRemaining: 350 DKK\nPayment options: https://fastaval.example.invalid/payment",
+        "required": true
+      },
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": false
+      },
+      {
+        "key": "paymentLink",
+        "label": "Secure payment link",
+        "example": "https://fastaval.example.invalid/payment",
+        "required": false
+      },
+      {
+        "key": "contactEmail",
+        "label": "Organizer contact address",
+        "example": "info@fastaval.example.invalid",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/finalpaymentreminder-da.phtml",
+      "include/templates/participant/finalpaymentreminder-en.phtml"
+    ]
+  },
+  {
+    "key": "payment-signup-cancelled",
+    "name": "Registration cancelled after missed payment",
+    "category": "payment",
+    "sourceStatus": "reference",
+    "versions": {
+      "da": {
+        "subject": "Din tilmelding til Fastaval {{eventYear}}",
+        "body": "Kære {{firstName}},\n\nVi har ikke modtaget betaling til Fastaval {{eventYear}}. Din tilmelding er derfor blevet annulleret.\n\nKontakt {{contactEmail}}, hvis du mener, at der er sket en fejl.\n\nMed venlig hilsen\nFastaval"
+      },
+      "en": {
+        "subject": "Your signup for Fastaval {{eventYear}}",
+        "body": "Dear {{firstName}},\n\nWe have not received payment for Fastaval {{eventYear}}. Your registration has therefore been cancelled.\n\nContact {{contactEmail}} if you think this is an error.\n\nKind regards\nFastaval"
+      }
+    },
+    "placeholders": [
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": true
+      },
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": true
+      },
+      {
+        "key": "contactEmail",
+        "label": "Organizer contact address",
+        "example": "info@fastaval.example.invalid",
+        "required": true
+      },
+      {
+        "key": "participantId",
+        "label": "Participant number",
+        "example": "12345",
+        "required": false
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/paymentreminderannulled-da.phtml",
+      "include/templates/participant/paymentreminderannulled-en.phtml"
+    ]
+  }
+]
