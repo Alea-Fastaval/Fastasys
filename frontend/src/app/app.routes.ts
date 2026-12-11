@@ -35,7 +35,7 @@ import { WearAttributesComponent } from './features/wear/wear-attributes/wear-at
 import { WearImageUploadComponent } from './features/wear/wear-image-upload/wear-image-upload';
 import { WearBreakdownComponent } from './features/wear/wear-breakdown/wear-breakdown';
 import { WearOrdersComponent } from './features/wear/wear-orders/wear-orders';
-import { WearHandoutComponent } from './features/wear/wear-handout/wear-handout';
+import { WearHandoutComponent, wearHandoutAccessGuard } from './features/wear/wear-handout/wear-handout';
 import { ShopComponent } from './features/shop/shop';
 import { TicketTypesComponent } from './features/tickets/ticket-types/ticket-types';
 import { TicketTypeDetailComponent } from './features/tickets/ticket-type-detail/ticket-type-detail';
@@ -319,7 +319,7 @@ export const routes: Routes = [
   {
     path: 'wear/handout',
     component: WearHandoutComponent,
-    canActivate: [authGuard],
+    canActivate: [authGuard, wearHandoutAccessGuard],
     data: { page: ['infosysNav.wear', 'wear.menu.handout'] },
   },
   {

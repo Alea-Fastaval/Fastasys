@@ -129,7 +129,7 @@ describe('Sidebar', () => {
     expect(links('infosysNav.wear')).toEqual(['/wear', '/wear/breakdown', '/wear/types']);
     expect(links('infosysNav.admission')).toEqual([]);
     signIn(['wear_distribute_edit']);
-    expect(links('infosysNav.wear')).toEqual(['/wear', '/wear/orders', '/wear/orders/unfilled', '/wear/handout']);
+    expect(links('infosysNav.wear')).toEqual(['/wear/handout']);
 
     signIn(['entrance_view']);
     expect(links('infosysNav.wear')).toEqual([]);
