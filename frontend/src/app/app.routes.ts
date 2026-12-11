@@ -48,6 +48,11 @@ import { RunDetailComponent } from './features/runs/run-detail/run-detail';
 import { RunFormComponent } from './features/runs/run-form/run-form';
 import { RunsComponent } from './features/runs/runs';
 import { RolesComponent } from './features/user-management/roles/roles';
+import {
+  EmailTemplatesComponent,
+  emailTemplateAccessGuard,
+  emailTemplateUnsavedGuard,
+} from './features/user-management/email-templates/email-templates';
 import { UsersComponent } from './features/user-management/users/users';
 
 export const routes: Routes = [
@@ -360,6 +365,13 @@ export const routes: Routes = [
     component: RolesComponent,
     canActivate: [authGuard],
     data: { page: ['infosysNav.admin', 'nav.roles'] },
+  },
+  {
+    path: 'user-management/email-templates',
+    component: EmailTemplatesComponent,
+    canActivate: [authGuard, emailTemplateAccessGuard],
+    canDeactivate: [emailTemplateUnsavedGuard],
+    data: { page: ['infosysNav.admin', 'emailTemplates.title'] },
   },
   { path: 'user-management', redirectTo: 'user-management/users', pathMatch: 'full' },
   { path: '**', redirectTo: 'participants' },
