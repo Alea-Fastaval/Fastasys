@@ -44,6 +44,7 @@ import { TicketStatsComponent } from './features/tickets/ticket-stats/ticket-sta
 import { ParticipantEntranceFoodWearComponent } from './features/participants/participant-entrance-food-wear/participant-entrance-food-wear';
 import { ParticipantHeroAvailabilityComponent } from './features/participants/participant-hero-availability/participant-hero-availability';
 import { SignupClosedComponent } from './features/signup-closed/signup-closed';
+import { staffSignupPreviewGuard } from './features/signup/signup-preview-access';
 import { signupPreviewRoutes } from './features/signup/signup-preview.routes';
 import { RunDetailComponent } from './features/runs/run-detail/run-detail';
 import { RunFormComponent } from './features/runs/run-form/run-form';
@@ -197,6 +198,12 @@ export const routes: Routes = [
     component: FoodPickupComponent,
     canActivate: [authGuard],
     data: { page: ['nav.food', 'foodManagement.pickup'] },
+  },
+  {
+    path: 'management/signup-preview',
+    canActivate: [authGuard, staffSignupPreviewGuard],
+    loadComponent: () => import('./features/signup/signup-preview').then(module => module.SignupPreviewComponent),
+    data: { page: ['nav.signup', 'infosysNav.signupPreview'], staffPreview: true },
   },
   {
     path: 'management/signup-settings',

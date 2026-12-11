@@ -1,7 +1,10 @@
 <main class="preview" [attr.lang]="lang()">
   <header>
     <div class="top">
-      <h1>{{ copy('Intern tilmeldingsprøve', 'Internal signup preview') }}</h1>
+      <h1>
+        {{ staffPreview ? copy('Forhåndsvisning af tilmelding', 'Signup preview') : copy('Intern tilmeldingsprøve',
+        'Internal signup preview') }}
+      </h1>
       <label for="preview-language">{{ copy('Sprog', 'Language') }}</label>
       <select
         id="preview-language"
@@ -13,29 +16,36 @@
         <option value="en">English</option>
       </select>
     </div>
+    @if (staffPreview) {
+    <p>
+      {{ copy('Du ser den senest gemte formular. Det, du udfylder her, bliver ikke sendt eller gemt.', 'This is the
+      latest saved form. Anything you enter here is not submitted or saved.') }}
+    </p>
+    } @else {
     <p>
       {{ copy('Brug kun fiktive oplysninger og en isoleret testdatabase. Dette er ikke Fastavals offentlige
       tilmelding.', 'Use only fictional details and an isolated test database. This is not Fastaval’s public signup.')
       }}
     </p>
+    }
   </header>
 
   @if (failed()) {
   <p role="alert">{{ copy('Formularen kunne ikke hentes.', 'The form could not be loaded.') }}</p>
   <button type="button" (click)="fetchConfig()">{{ copy('Prøv igen', 'Try again') }}</button>
-  } @else if (fetched(); as content) { @let current = state(); @if (!content.status.isSignupOpen) {
+  } @else if (fetched(); as content) { @let current = state(); @if (!staffPreview && !content.status.isSignupOpen) {
   <p role="status">
     {{ copy('Tilmeldingen er lukket i denne database. Du kan stadig hente en eksisterende tilmelding.', 'Signup is
     closed in this database. You can still load an existing signup.') }}
   </p>
-  } @else if (hasUnsupported()) {
+  } @else if (!staffPreview && hasUnsupported()) {
   <p role="status">
     {{ copy('Formularen bruger moduler, som ikke er klar i dette preview. Den kan ses, men ikke sendes.', 'The form uses
     modules that are not ready in this preview. It can be viewed but not submitted.') }}
   </p>
   } @else if (!pages().length) {
-  <p role="status">{{ copy('Testdatabasen har ingen formularsider.', 'This test database has no form pages.') }}</p>
-  } @if (!finished()) {
+  <p role="status">{{ copy('Der er endnu ikke gemt nogen formularsider.', 'No form pages have been saved yet.') }}</p>
+  } @if (!staffPreview && !finished()) {
   <form class="load form-row" autocomplete="off" (submit)="loadFrom($event, id, code)">
     <label for="preview-id">{{ copy('Deltagernummer eller e-mail', 'Participant number or email') }}</label>
     <input id="preview-id" #id required />
@@ -82,7 +92,7 @@
   <p role="status">{{ copy('Redigerer deltager', 'Editing participant') }} {{ participant }}</p>
   }
   <form class="form-row" autocomplete="off" (submit)="review($event)">
-    <fieldset [disabled]="busy() || !canWrite()">
+    <fieldset [disabled]="busy() || (!staffPreview && !canWrite())">
       @for (page of pages(); track page.key) { @if (visibility(page.data) !== 'hidden') {
       <section class="page">
         <h2>{{ label(page.data['title']) || label(page.data['slug']) || page.key }}</h2>
@@ -92,6 +102,11 @@
           <fieldset [disabled]="visibility(section.data) === 'disabled'">
             @if (label(section.data['headline']); as headline) {
             <legend>{{ headline }}</legend>
+            } @if (staffPreview && moduleUnavailable(section.module)) {
+            <p class="section-copy">
+              {{ copy('Dette modul kan endnu ikke forhåndsvises:', 'This module is not yet available in the preview:')
+              }} {{ section.module }}
+            </p>
             } @for (field of section.fields; track $index; let fieldIndex = $index) { @if (visibility(field.data,
             field.id) !== 'hidden') { @let inputId = 'preview-' + page.key + '-' + sectionIndex + '-' + fieldIndex; @let
             disabled = visibility(field.data, field.id) === 'disabled'; @let caption = label(field.text) || field.id;
@@ -182,7 +197,7 @@
       </section>
       } }
     </fieldset>
-    @let live = estimate(); @if (live.kind !== 'hidden') {
+    @if (!staffPreview) { @let live = estimate(); @if (live.kind !== 'hidden') {
     <p class="estimate" aria-live="polite">
       @switch (live.kind) { @case ('pending') { {{ copy('Opdaterer prisestimat…', 'Updating price estimate…') }} } @case
       ('incomplete') { {{ copy('Udfyld formularen for at se et prisestimat.', 'Complete the form to see a price
@@ -199,6 +214,7 @@
     <button class="primary" type="submit" [disabled]="busy() || !canWrite()">
       {{ copy('Gennemgå prisen', 'Review signup price') }}
     </button>
+    }
   </form>
   @if (busy()) {
   <p role="status">{{ copy('Venter på serveren…', 'Waiting for the server…') }}</p>
