@@ -152,4 +152,24 @@ describe('participant signup session', () => {
     http.expectOne('/api/signup/load').flush(null, { status: 503, statusText: 'Unavailable' });
     expect(session.state()).toEqual({ kind: 'request-failed', operation: 'load' });
   });
+  it('drops the first identity when a later participant switch fails', () => {
+    session.load(21, '123456');
+    http.expectOne('/api/signup/load').flush({ id: 21, signup: {}, warnings: [], errors: [] });
+    session.load(42, '654321');
+    http
+      .expectOne('/api/signup/load')
+      .flush(
+        { id: null, signup: {}, warnings: [], errors: [{ type: 'wrong_info' }] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    session.invalidateReview();
+    session.review(draft, 'en');
+    http.expectNone('/api/signup/submit');
+
+    session.startNew();
+    session.review(draft, 'en');
+    const review = http.expectOne('/api/signup/submit');
+    expect(review.request.body).toEqual({ signup: draft, lang: 'en' });
+    review.flush({ token: 'new-signup', result });
+  });
 });

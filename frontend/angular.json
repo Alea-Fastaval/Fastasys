@@ -35,6 +35,21 @@
             "styles": ["src/fastasys-theme.less", "src/styles.scss"]
           },
           "configurations": {
+            "signup-preview": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.signup-preview.ts"
+                },
+                {
+                  "replace": "src/app/features/signup/signup-preview.routes.ts",
+                  "with": "src/app/features/signup/signup-preview.dev-routes.ts"
+                }
+              ]
+            },
             "production": {
               "outputHashing": "all",
               "optimization": { "fonts": false }
@@ -54,6 +69,9 @@
             "prebundle": { "exclude": ["@phosphor-icons/core"] }
           },
           "configurations": {
+            "signup-preview": {
+              "buildTarget": "fastasys:build:signup-preview"
+            },
             "production": {
               "buildTarget": "fastasys:build:production"
             },

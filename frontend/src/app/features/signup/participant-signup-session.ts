@@ -42,6 +42,7 @@ export class ParticipantSignupSession {
 
   public load(id: number | string, password: string): void {
     if (this.busy() || this.isTerminal()) return;
+    this.credentials = undefined;
     this.token = undefined;
     const revision = ++this.revision;
     this.stateSignal.set({ kind: 'loading' });
@@ -65,7 +66,7 @@ export class ParticipantSignupSession {
   }
 
   public review(signup: SignupDraft, language: SignupLanguage): void {
-    if (this.busy() || this.isTerminal()) return;
+    if (this.busy() || this.isTerminal() || this.failedIdentityChange()) return;
     this.token = undefined;
     const revision = ++this.revision;
     this.stateSignal.set({ kind: 'reviewing' });
@@ -89,7 +90,13 @@ export class ParticipantSignupSession {
   }
 
   public invalidateReview(): void {
-    if (this.state().kind === 'confirming' || this.state().kind === 'loading' || this.isTerminal()) return;
+    if (
+      this.state().kind === 'confirming' ||
+      this.state().kind === 'loading' ||
+      this.isTerminal() ||
+      this.failedIdentityChange()
+    )
+      return;
     this.token = undefined;
     this.revision++;
     this.stateSignal.set({ kind: 'draft' });
@@ -128,6 +135,11 @@ export class ParticipantSignupSession {
     this.token = undefined;
     this.revision++;
     this.stateSignal.set({ kind: 'draft' });
+  }
+
+  private failedIdentityChange(): boolean {
+    const state = this.state();
+    return state.kind === 'load-rejected' || (state.kind === 'request-failed' && state.operation === 'load');
   }
 
   private busy(): boolean {
