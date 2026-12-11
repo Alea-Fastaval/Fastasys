@@ -1462,6 +1462,12 @@
     "forbidden": "Du har ikke adgang til at administrere tilmeldingen."
   },
   "signupPages": {
+    "questionType": "Spørgsmålstype",
+    "dragToAdd": "Træk for at tilføje",
+    "dragToMove": "Træk for at flytte spørgsmålet",
+    "dragKeyboardHint": "Træk spørgsmål inden for deres sektion. Du kan også bruge Tilføj, Flyt op og Flyt ned uden at trække.",
+    "dropInSection": "Slip et spørgsmål her",
+    "digitsOnly": "Kun cifre (0–9)",
     "createPage": "Opret side",
     "createPageHint": "Brug en kort, fast nøgle som praktisk-info. Siden føjes straks til tilmeldingsformularen.",
     "pageKey": "Fast nøgle",

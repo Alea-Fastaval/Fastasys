@@ -35,7 +35,7 @@ public static class SignupFormRules
     public static readonly string[] ItemAdvancedKeys =
     [
         "display_logic", "required_if", "excludes", "autocomplete", "equals", "errors", "maxlength", "no_load",
-        "no_submit", "range", "text_id",
+        "no_submit", "range", "text_id", "digits_only",
     ];
 
     public static readonly string[] OptionAdvancedKeys = ["display_logic", "default"];
@@ -143,6 +143,11 @@ public static class SignupFormRules
             }
         }
 
+        if (item.Type != "text_input" && item.Advanced?.ContainsKey("digits_only") == true)
+        {
+            errors.Add($"{path}.digits_only: can only be used on text input");
+        }
+
         CheckAdvanced(item.Advanced, ItemAdvancedKeys, path, errors);
     }
 
@@ -207,7 +212,7 @@ public static class SignupFormRules
         "maxlength" => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var length) && length > 0
             ? null
             : $"{at}: must be a whole number above 0",
-        "no_load" or "no_submit" or "default" or "disabled" =>
+        "no_load" or "no_submit" or "default" or "disabled" or "digits_only" =>
             IsTrueOrFalse(value) ? null : $"{at}: must be true or false",
         "range" => CheckRange(value, at),
         _ => null,

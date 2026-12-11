@@ -440,6 +440,44 @@ public class SignupEngineTests
         AssertJson("""[{"type":"required","info":"practical fornavn","id":"fornavn"}]""", outcome.Errors["practical"]);
     }
 
+    [Theory]
+    [InlineData("0042", true)]
+    [InlineData("4a", false)]
+    [InlineData("-42", false)]
+    [InlineData("4 2", false)]
+    [InlineData("٤٢", false)]
+    public void DigitsOnlyRejectsNonAsciiDigitsWithoutCoercingText(string value, bool valid)
+    {
+        var original = Pages["practical"];
+        var practical = original with
+        {
+            Sections =
+            [
+                original.Sections![0] with
+                {
+                    Items = original.Sections[0].Items!.Select(item => item.InfosysId == "fornavn"
+                        ? Item("fornavn", required: true, advanced: """{"digits_only":true}""")
+                        : item).ToArray(),
+                },
+                .. original.Sections.Skip(1),
+            ],
+        };
+        var pages = new Dictionary<string, SignupPageDefinition>(Pages) { ["practical"] = practical };
+        var signup = Valid();
+        signup["practical"]!["fornavn"] = value;
+        var (outcome, participant) = Apply(signup, BaseContext with { Pages = pages });
+        if (valid)
+        {
+            Assert.False(outcome.HasErrors);
+            Assert.Equal(value, participant.FirstName);
+        }
+        else
+        {
+            Assert.Equal(["digits_only"], ErrorTypes(outcome, "practical"));
+            Assert.Equal("fornavn", (string?)Error(outcome, "practical", "digits_only")["id"]);
+        }
+    }
+
     [Fact]
     public void ADisabledItem_IsSkipped_WithAWarning()
     {

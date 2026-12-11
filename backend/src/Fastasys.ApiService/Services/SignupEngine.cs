@@ -2211,7 +2211,7 @@ public static class SignupEngine
             }
         }
 
-        // Required (a ticked checkbox, any other input not empty), equals and excludes. A no_submit item, such as the
+        // Required, digit-only text, equals and excludes. A no_submit item, such as the
         // e-mail confirmation that must equal the e-mail, isn't sent, so it can't be checked here.
         private void CheckItem(string pageKey, SignupItemDefinition item, JsonNode? value)
         {
@@ -2237,6 +2237,15 @@ public static class SignupEngine
                         ["id"] = id,
                     }
                 );
+            }
+
+            // This Fastasys field rule does not coerce the text: leading zeroes stay intact.
+            if (item.Type == "text_input"
+                && IsTrue(item.Advanced, "digits_only")
+                && !string.IsNullOrEmpty(text)
+                && text.Any(character => !char.IsAsciiDigit(character)))
+            {
+                AddError(pageKey, new JsonObject { ["type"] = "digits_only", ["id"] = id });
             }
 
             if (

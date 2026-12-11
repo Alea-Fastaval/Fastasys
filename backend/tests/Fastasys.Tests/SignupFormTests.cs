@@ -392,6 +392,43 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
     // ---- Controller ----
 
     [Fact]
+    public void OriginalSignupAdminFieldTypesStillRoundTrip()
+    {
+        var items = string.Join(",", new[]
+        {
+            Item("paragraph", id: null),
+            Item("text_input", "name"),
+            Item("text_area", "note"),
+            Item("checkbox", "agree"),
+            Item("date", "date"),
+            Item("telephone", "phone"),
+            Item("email", "email"),
+            Item("radio", "choice", $""", "options": [{Option}]"""),
+            Item("list", id: null),
+        });
+        var original = SignupFormJson.ParsePage(PageJson(items));
+        Assert.True(SignupFormRules.ValidatePage(original).IsValid);
+        var saved = SignupFormJson.ParsePage(SignupFormJson.Serialize(original));
+        Assert.Equal(original.Title, saved.Title);
+        Assert.Equal(original.Sections![0].Headline, saved.Sections![0].Headline);
+        Assert.Equal(SignupFormRules.AddableItemTypes, saved.Sections[0].Items!.Select(item => item.Type));
+        Assert.Equal("a", saved.Sections[0].Items![7].Options![0].Value);
+    }
+
+    [Theory]
+    [InlineData("text_input", "true", true)]
+    [InlineData("text_input", "false", true)]
+    [InlineData("text_input", "1", false)]
+    [InlineData("email", "true", false)]
+    public void DigitsOnlyAppliesToTextInputAndRequiresABoolean(string type, string rule, bool valid)
+    {
+        var definition = SignupFormJson.ParsePage(PageJson(Item(type, extra: $""", "digits_only": {rule}""")));
+        var result = SignupFormRules.ValidatePage(definition);
+        Assert.Equal(valid, result.IsValid);
+        if (!valid) Assert.Contains("digits_only", result.Error);
+    }
+
+    [Fact]
     public async Task GetPages_ListsThePagesByOrder()
     {
         using var db = NewDb();
