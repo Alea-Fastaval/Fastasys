@@ -1,0 +1,71 @@
+<div class="page-container">
+  <header class="page-header">
+    <app-button appearance="quiet" [route]="['/participants', participantId]" icon="arrow-left">
+      {{ 'participants.seats.backToParticipant' | translate }}
+    </app-button>
+  </header>
+
+  @if (notFound()) {
+  <p class="flash error">{{ 'participants.messages.notFound' | translate }}</p>
+  } @else if (page(); as p) {
+  <app-card [title]="'participants.heroAvailability.title' | translate">
+    <div class="choose">
+      <div class="form-field">
+        <label for="hero-availability-category">{{ 'participants.heroAvailability.category' | translate }}</label>
+        <nz-select nzId="hero-availability-category" name="chosenCategory" [(ngModel)]="chosenCategory">
+          <nz-option [nzValue]="null" [nzLabel]="('participants.entranceFoodWear.choose' | translate)" />
+          <nz-option [nzValue]="anyCategory" [nzLabel]="('participants.heroSignups.anyCategory' | translate)" />
+          @for (category of p.categories; track category.id) {
+          <nz-option [nzValue]="category.id" [nzLabel]="category.nameDanish" />
+          }
+        </nz-select>
+      </div>
+      <div class="form-field">
+        <label for="hero-availability-day">{{ 'participants.heroAvailability.day' | translate }}</label>
+        <nz-select nzId="hero-availability-day" name="chosenDay" [(ngModel)]="chosenDay">
+          <nz-option [nzValue]="null" [nzLabel]="('participants.entranceFoodWear.choose' | translate)" />
+          @for (day of days(); track day) {
+          <nz-option [nzValue]="day" [nzLabel]="dayText(day)" />
+          }
+        </nz-select>
+      </div>
+      <div class="form-field narrow">
+        <label for="hero-availability-period">{{ 'participants.heroAvailability.period' | translate }}</label>
+        <nz-select nzId="hero-availability-period" name="chosenPeriod" [(ngModel)]="chosenPeriod">
+          <nz-option [nzValue]="null" [nzLabel]="('participants.entranceFoodWear.choose' | translate)" />
+          @for (period of periods; track period) {
+          <nz-option [nzValue]="period" [nzLabel]="hours[period]" />
+          }
+        </nz-select>
+      </div>
+      <app-button class="add-period" [disabled]="!canAdd()" (click)="add()" icon="plus">
+        {{ 'participants.heroAvailability.add' | translate }}
+      </app-button>
+    </div>
+
+    <table class="row-list period-list">
+      <tbody>
+        @for (row of rows(); track row) {
+        <tr>
+          <td class="period">{{ rowText(row) }}</td>
+          <td class="actions">
+            <app-button appearance="danger" (click)="remove(row)">
+              {{ 'participants.seats.delete' | translate }}
+            </app-button>
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+
+    <div class="form-actions">
+      <app-button appearance="primary" class="update" [disabled]="busy()" (click)="submit()">
+        {{ 'participants.seats.update' | translate }}
+      </app-button>
+      <app-button appearance="quiet" class="cancel" (click)="cancel()">
+        {{ 'participants.heroAvailability.cancel' | translate }}
+      </app-button>
+    </div>
+  </app-card>
+  }
+</div>

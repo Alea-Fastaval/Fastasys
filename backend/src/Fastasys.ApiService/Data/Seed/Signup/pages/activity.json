@@ -1,0 +1,318 @@
+{
+    "order": 8,
+    "slug": {
+        "en": "Activities",
+        "da": "Aktiviteter"
+    },
+    "title": {
+        "en": "Activities",
+        "da": "Aktiviteter"
+    },
+    "display_logic": [
+        {
+            "type": "field_compare",
+            "status": "disabled",
+            "input": "participant",
+            "compare": "equals",
+            "value": "For\u00e6lder"
+        }
+    ],
+    "sections": [
+        {
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "",
+                        "da": "Nu skal du v\u00e6lge, hvad du gerne vil spille i l\u00f8bet af dagen. Du kan se alle aktiviteterne for Fastaval Junior nedenfor.\nDu kommer til at spille 2 ting. F\u00f8rste blok kl. 10-12 og anden blok kl. 13-15. Du v\u00e6lger ikke selv, hvad du vil spille i hvilken blok - det finder vi ud af, n\u00e5r vi l\u00e6gger hold."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "",
+                        "da": "[b]V\u00e6lg 4 eller flere prioriteter.[\/b]\nVi beder jer om at prioritere b\u00e5de br\u00e6tspil og rollespil, for det er stort puslespil, vi skal i gang med, n\u00e5r vi laver hold. Som udgangspunkt skal man regne med at komme til at spille b\u00e5de br\u00e6tspil og rollespil.\nHvis du har et stort \u00f8nske om kun at spille det ene eller det andet, s\u00e5 skriv det i kommentarfeltet p\u00e5 den forrige side, s\u00e5 vil vi fors\u00f8ge at tage hensyn til det."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "",
+                        "da": "Som udgangspunkt skal man tilmelde sig inden for sin aldersgruppe. Det g\u00f8r det nemmere at l\u00e6gge hold, og nemmere for den voksne ansvarlige at sikre, at alle f\u00e5r en god oplevelse. Hvis man som for\u00e6lder er i tvivl om, hvorvidt en aktivitet passer til barnet, eller hvis man har en meget god grund til at v\u00e6lge en aktivitet uden for aldersgruppen, kan man skrive til [email]junior@fastaval.dk[\/email]"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "",
+                        "da": "[b]Bonusinfo: Hvis du gerne vil spille rollespil [\/b]\nHvert rollespilshold f\u00e5r sit eget lokale. Din spilleder er en erfaren, voksen rollespiller, og scenariet er skrevet, s\u00e5 det kan spilles af b\u00e5de nybegyndere og erfarne rollespillere p\u00e5 din alder. S\u00e5 hvis det er f\u00f8rste gang, du skal spille rollespil, kan du trygt kaste dig ud i det \u2013 vi lover, at du ikke kan g\u00f8re noget forkert. :-)"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "",
+                        "da": "[b]Bonusinfo: Hvis du gerne vil spille br\u00e6tspil [\/b]\nI er h\u00f8jst fem j\u00e6vnaldrende br\u00e6tspillere p\u00e5 holdet, og I kommer til at sidde i vores lille f\u00e6lleslokale sammen med et eller to andre hold \u2013 eller i f\u00e6llesomr\u00e5det, hvis I er blandt de \u00e6ldste. Der er en voksen spilleder p\u00e5, som kender spillet og sidder med under hele spillet for at forklare reglerne og hj\u00e6lpe undervejs."
+                    }
+                }
+            ],
+            "display_logic": [
+                {
+                    "type": "default",
+                    "status": "hidden"
+                },
+                {
+                    "type": "field_compare",
+                    "status": "normal",
+                    "input": "participant",
+                    "compare": "equals",
+                    "value": "Juniordeltager"
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "\u00a0",
+                "da": "S\u00e5dan prioriterer du - Junior"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "",
+                        "da": "Som Junior deltager kan du v\u00e6lge, hvad du skal spille i l\u00f8bet af dagen. I kan se alle aktiviteterne for Fastaval Junior nedenfor. Du kommer til at spille 2 ting. F\u00f8rste blok kl. 10-12 og anden blok kl. 13-15."
+                    }
+                },
+                {
+                    "type": "list",
+                    "text": {
+                        "en": "",
+                        "da": "Klik p\u00e5 de enkelte aktivitetsnavne for at se en foromtale\/beskrivelse.\nDu prioriterer ved at klikke p\u00e5 s\u00f8jlen ud for hver aktivitet.\n1-3 indikerer din prioritering (1 er h\u00f8jest, 3 lavest). 'SL' og 'SL\/1. prioritet' er ikke til Junior - s\u00e5 dem skal du bare ignorere.\nDu skal v\u00e6lge mindst 4 prioriteter.\nForvirret? [url=https:\/\/www.fastaval.dk\/ny-paa-fastaval\/]Der er hj\u00e6lp at hente her (\u00e5bner i nyt vindue)[\/url]"
+                    }
+                }
+            ],
+            "display_logic": [
+                {
+                    "type": "default",
+                    "status": "hidden"
+                },
+                {
+                    "type": "field_compare",
+                    "status": "normal",
+                    "input": "participant",
+                    "compare": "equals",
+                    "value": "Juniordeltager"
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "",
+                "da": "Hvis du ogs\u00e5 deltager i det almindelige Fastaval\u00a0"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "",
+                        "da": "Hvis du ogs\u00e5 deltager i det almindelige Fastaval, ud over at deltage i Fastaval Junior, vil der v\u00e6re flere aktiviteter at v\u00e6lge imellem. Junior-aktiviteterne er markeret med r\u00f8d, og afholdes l\u00f8rdag, de andre aktiviteter er farvekodet med andre farver. Husk at du som deltager til Fastaval Junior stadig skal prioritere mindst 4 Fastaval Junior aktiviteter, som beskrevet ovenfor."
+                    }
+                }
+            ],
+            "display_logic": [
+                {
+                    "type": "default",
+                    "status": "hidden"
+                },
+                {
+                    "type": "checkbox",
+                    "status": "normal",
+                    "input": "junior:plus"
+                }
+            ]
+        },
+        {
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "This is the sign-up page for the activities of Fastaval 2026.",
+                        "da": "Dette er tilmeldingssiden for aktiviteter til Fastaval 2026."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Below, you will be able to sign up the activities available at Fastaval 2026, including scenarios and boardgames premiering at this years Fastaval, a trip to the swimmingpool, Super Sunday activities, Magic tournaments, and much more.\u00a0",
+                        "da": "Nedenfor vil det v\u00e6re muligt at tilmelde sig aktiviteterne, der er tilg\u00e6ngelige p\u00e5 Fastaval 2026, heriblandt premierescenarier og -br\u00e6tspil, en tur i sv\u00f8mmehallen, Super S\u00f8ndag aktiviteter, Magic turneringer og meget mere.\u00a0"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Click on the individual activities for a short description and find an overview at [url=https:\/\/www.fastaval.dk\/en\/]website[\/url].",
+                        "da": "Klik p\u00e5 de enkelte aktiviteter for at se en foromtale\/beskrivelse af aktiviteten eller se oversigten p\u00e5 [url=https:\/\/www.fastaval.dk\/]hjemmesiden[\/url].\u00a0"
+                    }
+                }
+            ],
+            "display_logic": [
+                {
+                    "type": "field_compare",
+                    "status": "hidden",
+                    "input": "participant",
+                    "compare": "equals",
+                    "value": "Juniordeltager"
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "How to prioritize",
+                "da": "S\u00e5dan prioriterer du"
+            },
+            "items": [
+                {
+                    "type": "list",
+                    "text": {
+                        "en": "You prioritize a given activity by clicking on the column next to it\nPriorities run from 1-4 (1 is highest, 4 lowest).\nYou can choose one 1st and 2nd priority in each time slot\nYou can choose as many 3rd and 4th priorities as you would like",
+                        "da": "Du prioriterer ved at klikke p\u00e5 s\u00f8jlen ud for hver aktivitet\n1-4 indikerer din prioritering (1 er h\u00f8jest, 4 lavest)\nFor hver blok kan du v\u00e6lge en 1. og 2. prioritet\nDu kan v\u00e6lge s\u00e5 mange 3. og 4. prioriteter, du har lyst til"
+                    }
+                }
+            ],
+            "display_logic": [
+                {
+                    "type": "field_compare",
+                    "status": "hidden",
+                    "input": "participant",
+                    "compare": "equals",
+                    "value": "Juniordeltager"
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "In which languages would you like to participate in activities?\n",
+                "da": "P\u00e5 hvilke sprog vil du gerne deltage i aktiviteter?\n"
+            },
+            "items": [
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Danish\n",
+                        "da": "Dansk"
+                    },
+                    "infosys_id": "activity_language:dansk"
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "English\n",
+                        "da": "Engelsk\n"
+                    },
+                    "infosys_id": "activity_language:engelsk"
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Scandinavian (Danish\/Swedish\/Norwegian)\n",
+                        "da": "Skandinavisk (Dansk\/Svensk\/Norsk)\n"
+                    },
+                    "infosys_id": "activity_language:skandinavisk",
+                    "disabled": "true"
+                }
+            ],
+            "display_logic": [
+                {
+                    "type": "field_compare",
+                    "status": "hidden",
+                    "input": "participant",
+                    "compare": "equals",
+                    "value": "Juniordeltager"
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "Maximum number of scenarios\/boardgames",
+                "da": "Maksimalt antal scenarier\/br\u00e6tspil"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "If you want to sign up for many scenarios\/boardgames, but only play a limited number in total, you can write down a maximum here.",
+                        "da": "Hvis du gerne vil tilmelde dig mange scenarier\/br\u00e6tspil, men kun spille et begr\u00e6nset antal i alt, kan du skrive et maksimum her."
+                    }
+                },
+                {
+                    "type": "select",
+                    "text": {
+                        "en": "Maximum games I want to join",
+                        "da": "Antal spil jeg h\u00f8jst vil spille"
+                    },
+                    "infosys_id": "desired_activities",
+                    "options": [
+                        {
+                            "text": {
+                                "en": "No limit",
+                                "da": "Ingen gr\u00e6nse"
+                            },
+                            "value": 0
+                        }
+                    ],
+                    "range": {
+                        "start": 1,
+                        "end": 12
+                    }
+                }
+            ],
+            "display_logic": [
+                {
+                    "type": "field_compare",
+                    "status": "hidden",
+                    "input": "participant",
+                    "compare": "equals",
+                    "value": "Juniordeltager"
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "Do you want to be a\u00a0game master\/game guide?",
+                "da": "Vil du v\u00e6re spilleder\/regelformidler?"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "\u00a0If you want to be a\u00a0scenario facilitator\/game guide (eg. if you have chosen it as part of 'Fastaval together'), you can input which scenarios\/board games you want to facilitate\/guide bellow.",
+                        "da": "Hvis du gerne vil v\u00e6re spilleder\/regelformidler (for eksempel som en del af F\u00e6lles Fastaval), kan du nedenfor ogs\u00e5 angive, hvilke scenarier\/br\u00e6tspil du gerne vil spillede\/regelformidle.\u00a0"
+                    }
+                },
+                {
+                    "type": "list",
+                    "text": {
+                        "en": "'GM\/GG' means you would like to be a game master (GM) of a scenario or game guide (GG) for a board game.\n'GM\/GG - 1st prio' means you would like to be a player if you cannot be a game master\/guide.",
+                        "da": "'SL\/RF' betyder, at du gerne vil v\u00e6re spilleder p\u00e5 et scenarie eller regelformidler p\u00e5 et br\u00e6tspil.\n'SL\/RF - 1. prio' betyder, at du gerne vil v\u00e6re spiller, hvis du ikke kan blive spilleder eller regelformidler."
+                    }
+                }
+            ],
+            "display_logic": [
+                {
+                    "type": "field_compare",
+                    "status": "hidden",
+                    "input": "participant",
+                    "compare": "equals",
+                    "value": "Juniordeltager"
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "\n",
+                "da": "\n"
+            },
+            "module": "activities"
+        }
+    ]
+}

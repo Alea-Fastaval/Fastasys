@@ -12,6 +12,10 @@ import { LoginComponent } from './features/login/login';
 import { ProfileComponent } from './features/profile/profile';
 import { ParticipantsComponent } from './features/participants/participants';
 import { ActivitySettingsComponent } from './features/management/activity-settings/activity-settings';
+import { SignupSettingsComponent } from './features/management/signup-settings/signup-settings';
+import { SignupPagesComponent } from './features/management/signup-pages/signup-pages';
+import { SignupSubmissionsComponent } from './features/management/signup-submissions/signup-submissions';
+import { SignupResetComponent } from './features/management/signup-reset/signup-reset';
 import { ParticipantDetailComponent } from './features/participants/participant-detail/participant-detail';
 import { ParticipantFormComponent } from './features/participants/participant-form/participant-form';
 import { ParticipantSeatsComponent } from './features/participants/participant-seats/participant-seats';
@@ -19,11 +23,27 @@ import { ParticipantSignupsComponent } from './features/participants/participant
 import { ParticipantPhotoComponent } from './features/participants/participant-photo/participant-photo';
 import { IdCardTemplatesComponent } from './features/id-cards/id-card-templates/id-card-templates';
 import { IdCardsPrintComponent } from './features/id-cards/id-cards-print/id-cards-print';
+import { CheckInComponent } from './features/check-in/check-in';
 import { FoodComponent } from './features/resources/food/food';
 import { FoodPickupComponent } from './features/resources/food/food-pickup';
 import { RoomsComponent } from './features/resources/rooms/rooms';
-import { WearComponent } from './features/resources/wear/wear';
+import { WearOverviewComponent } from './features/wear/wear-overview/wear-overview';
+import { WearTypesComponent } from './features/wear/wear-types/wear-types';
+import { WearTypeDetailComponent } from './features/wear/wear-type-detail/wear-type-detail';
+import { WearTypeFormComponent } from './features/wear/wear-type-form/wear-type-form';
+import { WearMiniListComponent } from './features/wear/wear-mini-list/wear-mini-list';
+import { WearAttributesComponent } from './features/wear/wear-attributes/wear-attributes';
+import { WearImageUploadComponent } from './features/wear/wear-image-upload/wear-image-upload';
+import { WearBreakdownComponent } from './features/wear/wear-breakdown/wear-breakdown';
+import { WearOrdersComponent } from './features/wear/wear-orders/wear-orders';
+import { WearHandoutComponent } from './features/wear/wear-handout/wear-handout';
 import { ShopComponent } from './features/shop/shop';
+import { TicketTypesComponent } from './features/tickets/ticket-types/ticket-types';
+import { TicketTypeDetailComponent } from './features/tickets/ticket-type-detail/ticket-type-detail';
+import { TicketTypeFormComponent } from './features/tickets/ticket-type-form/ticket-type-form';
+import { TicketStatsComponent } from './features/tickets/ticket-stats/ticket-stats';
+import { ParticipantEntranceFoodWearComponent } from './features/participants/participant-entrance-food-wear/participant-entrance-food-wear';
+import { ParticipantHeroAvailabilityComponent } from './features/participants/participant-hero-availability/participant-hero-availability';
 import { SignupComponent } from './features/signup/signup';
 import { RunDetailComponent } from './features/runs/run-detail/run-detail';
 import { RunFormComponent } from './features/runs/run-form/run-form';
@@ -103,6 +123,12 @@ export const routes: Routes = [
     data: { page: ['nav.participants', 'idCards.title'] },
   },
   {
+    path: 'check-in',
+    component: CheckInComponent,
+    canActivate: [authGuard],
+    data: { page: ['nav.participants', 'infosysNav.checkIn'] },
+  },
+  {
     path: 'activities',
     component: ActivitiesComponent,
     canActivate: [authGuard],
@@ -165,7 +191,151 @@ export const routes: Routes = [
     canActivate: [authGuard],
     data: { page: ['nav.food', 'foodManagement.pickup'] },
   },
-  { path: 'resources/wear', component: WearComponent, canActivate: [authGuard], data: { page: ['infosysNav.wear'] } },
+  {
+    path: 'management/signup-settings',
+    component: SignupSettingsComponent,
+    canActivate: [authGuard],
+    data: { page: ['nav.signup', 'infosysNav.signupSettings'] },
+  },
+  {
+    path: 'management/signup-pages',
+    component: SignupPagesComponent,
+    canActivate: [authGuard],
+    data: { page: ['nav.signup', 'infosysNav.customizeSignupPages'] },
+  },
+  {
+    path: 'management/signup-pages/:key',
+    component: SignupPagesComponent,
+    canActivate: [authGuard],
+    data: { page: ['nav.signup', 'infosysNav.customizeSignupPages'] },
+  },
+  {
+    path: 'management/signup-submissions',
+    component: SignupSubmissionsComponent,
+    canActivate: [authGuard],
+    data: { page: ['nav.signup', 'infosysNav.signupSubmissions'] },
+  },
+  {
+    path: 'management/signup-reset',
+    component: SignupResetComponent,
+    canActivate: [authGuard],
+    data: { page: ['nav.signup', 'infosysNav.resetSignup'] },
+  },
+  {
+    path: 'participants/:id/hero-availability',
+    component: ParticipantHeroAvailabilityComponent,
+    canActivate: [authGuard],
+    data: { page: ['nav.participants', 'participants.heroAvailability.title'] },
+  },
+  {
+    path: 'participants/:id/entrance-food-wear',
+    component: ParticipantEntranceFoodWearComponent,
+    canActivate: [authGuard],
+    data: { page: ['nav.participants', 'participants.entranceFoodWear.editTitle'] },
+  },
+  { path: 'resources/wear', redirectTo: 'wear', pathMatch: 'full' },
+  {
+    path: 'wear',
+    component: WearOverviewComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.wear', 'wear.menu.overview'] },
+  },
+  {
+    path: 'wear/types',
+    component: WearTypesComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.wear', 'wear.menu.types'] },
+  },
+  {
+    path: 'wear/types/new',
+    component: WearTypeFormComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.wear', 'wear.menu.create'] },
+  },
+  {
+    path: 'wear/types/:id',
+    component: WearTypeDetailComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.wear', 'wear.menu.types'] },
+  },
+  {
+    path: 'wear/types/:id/edit',
+    component: WearTypeFormComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.wear', 'wear.editTitle'] },
+  },
+  {
+    path: 'wear/types/:id/orders',
+    component: WearMiniListComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.wear', 'wear.menu.orders'] },
+  },
+  {
+    path: 'wear/attributes',
+    component: WearAttributesComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.wear', 'wear.menu.attributes'] },
+  },
+  {
+    path: 'wear/images/upload',
+    component: WearImageUploadComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.wear', 'wear.menu.uploadImage'] },
+  },
+  {
+    path: 'wear/breakdown',
+    component: WearBreakdownComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.wear', 'wear.menu.breakdown'] },
+  },
+  {
+    path: 'wear/orders',
+    component: WearOrdersComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.wear', 'wear.menu.orders'] },
+  },
+  {
+    path: 'wear/orders/unfilled',
+    component: WearOrdersComponent,
+    canActivate: [authGuard],
+    data: { unfilled: true, page: ['infosysNav.wear', 'wear.menu.unfilled'] },
+  },
+  {
+    path: 'wear/handout',
+    component: WearHandoutComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.wear', 'wear.menu.handout'] },
+  },
+  {
+    path: 'resources/tickets',
+    component: TicketTypesComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.admission', 'infosysNav.admissionTypes'] },
+  },
+  {
+    path: 'resources/tickets/new',
+    component: TicketTypeFormComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.admission', 'infosysNav.createAdmissionType'] },
+  },
+  {
+    path: 'resources/tickets/stats',
+    component: TicketStatsComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.admission', 'infosysNav.statistics'] },
+  },
+  {
+    path: 'resources/tickets/:id',
+    component: TicketTypeDetailComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.admission', 'infosysNav.admissionTypes'] },
+  },
+  {
+    path: 'resources/tickets/:id/edit',
+    component: TicketTypeFormComponent,
+    canActivate: [authGuard],
+    data: { page: ['infosysNav.admission', 'tickets.editTitle'] },
+  },
   {
     path: 'resources/rooms',
     component: RoomsComponent,

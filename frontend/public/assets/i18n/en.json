@@ -109,7 +109,7 @@
     "shop": "Shop",
     "resources": "Resources",
     "food": "Food & Catering",
-    "wear": "Wear & Merchandise",
+    "wear": "Wear",
     "rooms": "Rooms & Locations",
     "boardgames": "Boardgames",
     "communications": "Comms",
@@ -155,14 +155,6 @@
     "createRoom": "Create room",
     "sleepingStatistics": "Sleeping statistics",
     "wear": "Merchandise",
-    "wearOrderOverview": "Order overview",
-    "allWearOrders": "All orders",
-    "pendingWearOrders": "Pending pickups",
-    "wearTypes": "Merchandise types",
-    "createWearType": "Create merchandise type",
-    "editWearProperties": "Edit merchandise properties",
-    "uploadWearImage": "Upload merchandise image",
-    "wearPickup": "Merchandise pickup",
     "food": "Food",
     "foodTypes": "Food types",
     "createFoodType": "Create food type",
@@ -193,6 +185,7 @@
     "resetSignup": "Reset signup",
     "customizeSignupPages": "Customize pages",
     "signupSettings": "Settings",
+    "signupSubmissions": "Unconfirmed signups",
     "tasks": "Tasks"
   },
   "common": {
@@ -420,6 +413,7 @@
       "maxRulesGuideGames": "Max Rules Guide",
       "pronouns": "Pronouns",
       "sleepingAreas": "Desired sleeping areas",
+      "hasHeroSignup": "Hero force, signed up",
       "adminNote": "Admin note",
       "messageToParticipant": "Message from FV",
       "paymentNote": "Payment note",
@@ -483,7 +477,8 @@
         "Union": "Add the search to the previous result",
         "Difference": "Subtract the previous result from this search"
       },
-      "submit": "Search"
+      "submit": "Search",
+      "tickets": "Entrance"
     },
     "fields": {
       "birthDate": "Birth date",
@@ -546,13 +541,26 @@
       "paymentMode": "Payment mode",
       "characterSheet": "Character sheet"
     },
+    "newPassword": {
+      "button": "New password",
+      "confirm": "Make a new password for the participant? The old password stops working.",
+      "shown": "The participant's new password is {{password}}. It is only shown here, so pass it on to the participant now."
+    },
+    "checkIn": {
+      "outstanding": "The participant has an outstanding balance with Fastaval.",
+      "pay": "The participant must pay {{amount}} extra",
+      "refund": "The participant gets {{amount}} back",
+      "markPaid": "Mark paid and continue",
+      "cancel": "Cancel",
+      "done": "Check-in completed",
+      "failed": "Could not check the participant in."
+    },
     "wear": {
       "title": "Wear",
       "pieces": "pcs.",
       "size": "size",
       "received": "Handed out",
-      "notReceived": "Not handed out",
-      "notPorted": "Wear has not been moved to Fastasys yet."
+      "notReceived": "Not handed out"
     },
     "entranceFood": {
       "title": "Entrance / Food",
@@ -561,11 +569,8 @@
       "other": "Other",
       "meals": "Food",
       "partout": "Partout",
-      "digital": "(Digital)",
       "received": "Handed out",
-      "notReceived": "Not handed out",
-      "ticketsNotPorted": "Entrance has not been moved to Fastasys yet.",
-      "mealsNotPorted": "Food has not been moved to Fastasys yet."
+      "notReceived": "Not handed out"
     },
     "sleeping": {
       "title": "Sleeping place",
@@ -582,13 +587,12 @@
       "activities": "Activities",
       "other": "Other (party, fees, etc)",
       "alea": "Alea",
-      "signupTotal": "Price for signup (including changes from infosys)",
+      "signupTotal": "Price for signup (including changes from Fastasys)",
       "amountPaid": "Prepaid",
       "signupDifference": "Difference for signup",
       "unassignedActivities": "Price for activities not assigned",
       "checkInTotal": "Total price at check-in",
-      "checkInDifference": "Difference at check-in ({{total}} - {{paid}}):",
-      "notPorted": "Prices have not been moved to Fastasys yet."
+      "checkInDifference": "Difference at check-in ({{total}} - {{paid}}):"
     },
     "idCard": {
       "title": "ID card",
@@ -603,7 +607,16 @@
       "title": "Hero Force, tasks"
     },
     "heroSignups": {
-      "title": "Hero Force, signups"
+      "title": "Hero Force, signups",
+      "anyCategory": "All"
+    },
+    "heroAvailability": {
+      "title": "Update Hero Force signups",
+      "category": "Category",
+      "day": "Day",
+      "period": "Time",
+      "add": "Add shift",
+      "cancel": "Cancel"
     },
     "heroForceNotPorted": "The Hero Force has not been moved to Fastasys yet.",
     "activities": {
@@ -666,7 +679,11 @@
       "signupNotFound": "Cannot find the schedule",
       "signupNoGameMasters": "The activity has no game masters.",
       "signupUpdateFailed": "Could not update the participant.",
-      "signupDeleteFailed": "Could not delete the signup"
+      "signupDeleteFailed": "Could not delete the signup",
+      "entranceFoodWearUpdateFailed": "Could not update the participant.",
+      "heroAvailabilityUpdateFailed": "Could not update the participant.",
+      "heroAvailabilityNotUpdated": "The participant's hero task signups were not updated.",
+      "passwordCreateFailed": "Could not make a new password."
     },
     "seats": {
       "title": "Update activities",
@@ -690,6 +707,16 @@
       "delete": "Delete",
       "confirmDelete": "Are you sure?",
       "sortTitle": "Sort by priority"
+    },
+    "entranceFoodWear": {
+      "editTitle": "Edit entrance and wear",
+      "ticketType": "Ticket type",
+      "choose": "Choose",
+      "add": "Add",
+      "wear": "Wear",
+      "wearType": "Wear",
+      "price": "Price",
+      "amount": "Amount"
     }
   },
   "activities": {
@@ -822,6 +849,29 @@
     "loading": "Loading the ID cards ...",
     "none": "No ID cards to show.",
     "failed": "The ID cards could not be loaded."
+  },
+  "checkIn": {
+    "title": "Check-in",
+    "scan": "Type/scan participant id",
+    "submit": "Check-in",
+    "result": "Result",
+    "undo": "Undo",
+    "checkedIn": "{{name}} (ID: {{id}}) is now checked in - if this is a mistake, press the Undo button.",
+    "undone": "{{name}} (ID: {{id}}) is now marked not checked in - if this is a mistake, press the Undo button.",
+    "owes": "The participant owes {{amount}}.",
+    "refund": "The participant gets {{amount}} back.",
+    "sleeps": "The participant sleeps at Fastaval.",
+    "under18": "The participant is under 18.",
+    "error": "Error:",
+    "errors": {
+      "noInput": "No id typed",
+      "noId": "the user id is missing",
+      "notFound": "no user with that id",
+      "alreadyCheckedIn": "the participant (ID: {{id}}) is already checked in.",
+      "annulled": "the participant (ID: {{id}}) is annulled.",
+      "undoFailed": "Couldn't remove the last registration",
+      "unknown": "An unknown error happened"
+    }
   },
   "idCardTemplates": {
     "title": "ID templates",
@@ -976,18 +1026,230 @@
     "tabFood": "Food & Catering",
     "tabWear": "Wear & Merchandise",
     "tabRooms": "Rooms & Locations",
-    "foodTitle": "Food & Catering Management",
-    "foodSubtitle": "Manage catering options, meal tickets, and participant dietary preferences.",
-    "wearTitle": "Wear & Merchandise Management",
-    "wearSubtitle": "Manage t-shirts, hoodies, and official Fastaval merchandise inventory.",
     "roomsTitle": "Rooms & Locations Management",
     "roomsSubtitle": "Manage convention venue rooms, sleeping areas, and event locations.",
-    "orderFood": "Order Meal Ticket",
-    "orderWear": "Order Merchandise",
     "capacity": "Capacity",
     "location": "Location",
     "stock": "Stock Level",
     "size": "Size"
+  },
+  "wear": {
+    "title": "Wear",
+    "youCan": "You can:",
+    "links": {
+      "breakdown": "see an overview of the wear ordered",
+      "orders": "see all wear orders",
+      "unfilled": "see all wear orders not handed out",
+      "types": "see all wear types",
+      "create": "create a wear type",
+      "attributes": "Edit wear attributes",
+      "uploadImage": "Upload wear image",
+      "handout": "open the wear handout"
+    },
+    "menu": {
+      "overview": "Overview",
+      "breakdown": "Order overview",
+      "orders": "All orders",
+      "unfilled": "All not handed out",
+      "types": "Wear types",
+      "create": "Create wear type",
+      "attributes": "Edit wear attributes",
+      "uploadImage": "Upload wear image",
+      "handout": "Wear handout"
+    },
+    "typesTitle": "Wear types",
+    "create": "Create wear type",
+    "detailTitle": "Wear",
+    "editDelete": "edit/delete",
+    "createTitle": "Create wear",
+    "editTitle": "Update wear",
+    "deleteConfirmTitle": "Delete the wear type {{name}}?",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "orderedHint": "Can't be deleted: {{count}} orders were made at the price.",
+    "fields": {
+      "id": "Id",
+      "nameDanish": "Name",
+      "descriptionDanish": "Description",
+      "nameEnglish": "English title",
+      "descriptionEnglish": "English description",
+      "maxOrder": "Max order",
+      "isRequired": "Required",
+      "position": "Order",
+      "category": "Participant category",
+      "price": "Price",
+      "variants": "Variants",
+      "images": "Image settings",
+      "prices": "Wear prices",
+      "danish": "Danish",
+      "english": "English",
+      "all": "All",
+      "chooseImage": "Choose image"
+    },
+    "kinds": {
+      "Model": "model",
+      "Design": "design",
+      "Color": "color",
+      "Size": "size"
+    },
+    "buttons": {
+      "create": "Create",
+      "update": "Update",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "addVariant": "Add variant",
+      "addImage": "Add image",
+      "cancelImage": "Cancel",
+      "confirmImage": "Add image",
+      "addPrice": "Add",
+      "removePrice": "Delete",
+      "addAttribute": "Add attribute",
+      "saveAttribute": "Save",
+      "upload": "Upload"
+    },
+    "attributesTitle": "Edit wear attributes",
+    "newAttributeDanish": "navn",
+    "newAttributeEnglish": "name",
+    "uploadTitle": "Upload wear image",
+    "breakdown": {
+      "title": "Order overview",
+      "ordered": "Wear ordered",
+      "total": "Total",
+      "noSize": "No size"
+    },
+    "orders": {
+      "title": "All orders",
+      "unfilledTitle": "All not handed out",
+      "print": "Print version",
+      "id": "ID",
+      "name": "Name",
+      "kind": "Category",
+      "amount": "Amount",
+      "size": "Size",
+      "status": "Status",
+      "received": "Handed out",
+      "notReceived": "Not handed out",
+      "markReceived": "Mark handed out",
+      "undoReceived": "Undo handout",
+      "miniTitle": "List of {{name}} orders"
+    },
+    "handout": {
+      "title": "Wear handout",
+      "scan": "Type/scan participant id",
+      "mark": "Mark handed out",
+      "result": "Result",
+      "undo": "Undo",
+      "pieces": "pcs.",
+      "inSize": "in size",
+      "marked": "{{name}} (ID: {{id}}) marked as having received wear - if this is a mistake, press the Undo button. Wear to hand out:",
+      "undone": "{{name}} (ID: {{id}}) is no longer marked as having received wear. Wear marked not handed out:",
+      "error": "Error:",
+      "errors": {
+        "noInput": "No id typed",
+        "noId": "the user id is missing",
+        "notFound": "no user with that id",
+        "noShow": "the participant isn't checked in yet",
+        "annulled": "the participant (ID: {{id}}) is annulled.",
+        "notCheckedIn": "the participant (ID: {{id}}) isn't checked in.",
+        "noWear": "the participant (ID: {{id}}) hasn't ordered wear.",
+        "alreadyReceived": "the participant (ID: {{id}}) has already been handed some of their wear.",
+        "undoFailed": "Couldn't remove the last registration",
+        "unknown": "An unknown error happened"
+      }
+    },
+    "messages": {
+      "created": "The wear type was created.",
+      "createFailed": "The wear type couldn't be created.",
+      "notCreated": "The wear type wasn't created.",
+      "updated": "The wear type was updated.",
+      "updateFailed": "Couldn't update the wear type.",
+      "notUpdated": "The wear type wasn't updated.",
+      "deleted": "The wear type was deleted",
+      "deleteFailed": "Couldn't delete the wear type",
+      "inUse": "This wear type already has {{count}} orders. To delete the wear type you must delete these orders. (If the signup hasn't opened yet, you could reset the whole signup)",
+      "priceOrdered": "The price for {{category}} couldn't be removed, because participants have ordered at it.",
+      "notFound": "Oops! Couldn't find any participants matching what you typed.",
+      "loadFailed": "Couldn't load the wear.",
+      "moveFailed": "Couldn't move the wear type.",
+      "attributeSaveFailed": "Couldn't save the attribute.",
+      "uploaded": "The image {{name}} was uploaded.",
+      "notImage": "Infosys couldn't recognise the file as an image",
+      "nameTaken": "There is already a file with the same name",
+      "tooLarge": "The image is too large. It can be at most 10 MB.",
+      "uploadFailed": "An unknown error happened during the upload",
+      "markFailed": "Couldn't change the marking"
+    }
+  },
+  "tickets": {
+    "allTitle": "All ticket types",
+    "create": "Create ticket type",
+    "createTitle": "Create ticket type",
+    "editTitle": "Update ticket type",
+    "editDelete": "Edit/delete",
+    "partout": "Partout",
+    "deleteConfirmTitle": "Delete ticket type?",
+    "fields": {
+      "id": "Id",
+      "name": "Type",
+      "price": "Price",
+      "day": "Day",
+      "kind": "Kind",
+      "isAllConvention": "All of Fastaval (partout)",
+      "ageGroup": "Age group",
+      "isForAleaMembers": "For Alea members",
+      "isForOrganizers": "For organizers",
+      "isFastaFamily": "FastaFamily",
+      "isOfferedInSignup": "Can be chosen in the signup",
+      "soldCount": "Number sold"
+    },
+    "ageGroups": {
+      "All": "All",
+      "Child": "Child",
+      "Young": "Young",
+      "Adult": "Adult"
+    },
+    "kinds": {
+      "Entrance": "Entrance",
+      "Sleeping": "Accommodation",
+      "AleaMembership": "Alea membership",
+      "Other": "Other",
+      "Junior": "Entrance, junior",
+      "JuniorReserve": "Entrance, junior reserve",
+      "Parent": "Entrance, parent",
+      "Mattress": "Mattress rental",
+      "TicketFee": "Ticket fee",
+      "Bus": "Fastaval bus",
+      "Party": "Party",
+      "RichUncle": "Rich uncle",
+      "SecretUncle": "Secret uncle",
+      "BankFee": "Bank transfer fee"
+    },
+    "buttons": {
+      "create": "Create",
+      "update": "Update",
+      "cancel": "Cancel",
+      "delete": "Delete"
+    },
+    "stats": {
+      "title": "Statistics",
+      "heading": "Entrance statistics",
+      "entrancePartout": "Entrance, partout",
+      "sleepingPartout": "Accommodation, partout",
+      "entranceDay": "Entrance, single day",
+      "sleepingDay": "Accommodation, single day"
+    },
+    "messages": {
+      "created": "The ticket type was created.",
+      "createFailed": "The ticket type could not be created.",
+      "updated": "The ticket type was updated.",
+      "updateFailed": "Could not update the ticket type.",
+      "notUpdated": "The ticket type was not updated.",
+      "deleted": "The ticket type was deleted",
+      "deleteFailed": "Could not delete the ticket type",
+      "notFound": "Could not find a ticket type matching the criteria.",
+      "loadFailed": "Could not load the ticket types.",
+      "noConventionDays": "Fastaval's dates are not set, so no day can be chosen."
+    }
   },
   "boardgames": {
     "title": "Boardgame Lending Library",
@@ -1035,5 +1297,154 @@
     "saveFailed": "Could not save activity settings. Please try again.",
     "saved": "Activity settings saved.",
     "forbidden": "You do not have permission to manage activity settings."
+  },
+  "signupSettings": {
+    "title": "Signup settings",
+    "opening": "Opening",
+    "description": "The signup is only open when it is switched on here and the opening day has begun. After the last day of the regular signup it is a late signup until the signup is switched off.",
+    "switch": "The signup is switched on",
+    "status": {
+      "open": "The signup is open.",
+      "openLate": "The signup is open. It is a late signup.",
+      "closedSwitchedOff": "The signup is closed because it is not switched on.",
+      "closedNoStart": "The signup is closed because the opening day is not set.",
+      "closedBeforeStart": "The signup is closed until {{date}} at 00:00.",
+      "juniorOpen": "The Fastaval Junior signup is open.",
+      "juniorClosed": "The Fastaval Junior signup is closed."
+    },
+    "dates": "Dates",
+    "signupStart": "The signup opens",
+    "atMidnight": "{{date}} at 00:00",
+    "signupEnd": "Last day of the regular signup",
+    "juniorSignupStart": "Fastaval Junior opens",
+    "convention": "Fastaval",
+    "payByDay": "Last day of payment",
+    "notSet": "Not set",
+    "datesHint": "The dates are set in the API's configuration (the Convention section).",
+    "loading": "Loading settings…",
+    "retry": "Try again",
+    "loadFailed": "Could not load the signup settings.",
+    "updateFailed": "Could not save the signup settings. Please try again.",
+    "updated": "Signup settings saved.",
+    "forbidden": "You do not have permission to manage signup settings."
+  },
+  "signupReset": {
+    "title": "Reset signup",
+    "question": "Are you sure you want to delete all signups?",
+    "description": "Every participant is deleted with everything that belongs to them (tickets, food, wear, activity wishes, seats, hero force shifts, payments and ID photos), and every signup, also the unconfirmed ones. Activities, ticket types and settings are kept, and the signup is not switched off.",
+    "confirm": "Yes, I understand this is a one-way street.",
+    "submit": "Do it!",
+    "reset": "Signups reset",
+    "notConfirmed": "Not resetting as you did not confirm",
+    "resetFailed": "Could not reset the signup. Nothing was deleted.",
+    "forbidden": "Only administrators can reset the signup."
+  },
+  "signupSubmissions": {
+    "title": "Unconfirmed signups",
+    "description": "Signups that were sent but never confirmed. Confirmed signups are participants and are found under Participants.",
+    "loading": "Loading unconfirmed signups…",
+    "retry": "Try again",
+    "empty": "There are no unconfirmed signups.",
+    "createdAt": "Created",
+    "name": "Name",
+    "email": "Email",
+    "language": "Language",
+    "participant": "Participant",
+    "newParticipant": "New",
+    "languages": {
+      "da": "Danish",
+      "en": "English"
+    },
+    "delete": "Delete",
+    "deleteAll": "Delete all",
+    "confirmDelete": "Are you sure you want to delete the signup?",
+    "confirmDeleteAll": "Are you sure you want to delete all unconfirmed signups?",
+    "deleted": "The signup has been deleted.",
+    "allDeleted": "{{count}} unconfirmed signups have been deleted.",
+    "loadFailed": "Could not load the unconfirmed signups.",
+    "deleteFailed": "Could not delete. Please try again.",
+    "notFound": "The signup no longer exists. The list has been updated.",
+    "forbidden": "You do not have permission to manage the signup."
+  },
+  "signupPages": {
+    "title": "Signup page administration",
+    "loading": "Loading the signup pages…",
+    "loadFailed": "Something went wrong communicating with Fastasys\nThis may be a temporary error, and you are welcome to try again.\nIf the error persists, please contact admin@fastaval.dk",
+    "forbidden": "You don't have access to edit the signup pages.",
+    "unknownPage": "There is no signup page at that address.",
+    "retry": "Try again",
+    "choosePage": "Choose a page.",
+    "pages": "Signup pages",
+    "toolbar": "Editing",
+    "language": "Language",
+    "showBoth": "Show both",
+    "showDanish": "Show Danish",
+    "showEnglish": "Show English",
+    "languageNames": {
+      "en": "English",
+      "da": "Danish"
+    },
+    "bold": "Bold the selected text (Ctrl+B)",
+    "add": "Add",
+    "addSection": "Add section",
+    "addItem": {
+      "paragraph": "Add text element",
+      "text_input": "Add text input",
+      "text_area": "Add large text field",
+      "checkbox": "Add checkbox",
+      "date": "Add date",
+      "telephone": "Add phone number",
+      "email": "Add email",
+      "radio": "Add radio buttons",
+      "list": "Add list"
+    },
+    "addOption": "Add option",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "delete": "Delete",
+    "confirmDelete": "Delete this element and everything in it?",
+    "actionsHint": "Add, Move up, Move down and Delete are on each element. A new element goes first in the section when you add from the section, otherwise after the element. A new section goes after the section, and a new option after the option or last.",
+    "required": "Required",
+    "mayBeRequired": "May be required",
+    "disabled": "Disabled",
+    "save": "Save",
+    "busy": "Saving…",
+    "fields": {
+      "slug": "Address",
+      "title": "Title",
+      "headline": "Headline",
+      "module": "Module",
+      "text": "Text",
+      "infosysId": "infosys_id",
+      "value": "Value",
+      "advanced": "Advanced"
+    },
+    "advancedHint": "The element's other keys as JSON, e.g. display_logic, required_if and excludes. The server checks them when you save.",
+    "advancedErrors": {
+      "invalidJson": "This isn't valid JSON.",
+      "notAnObject": "This must be a JSON object: { … }.",
+      "reserved": "\"{{key}}\" is edited in the fields above and can't be here."
+    },
+    "communicationError": "Something went wrong communicating with Fastasys",
+    "refused": "The change wasn't saved:\n{{message}}",
+    "conflict": "Someone else saved the page after you loaded it, so your change wasn't saved. Reload the page and make the change again. Unsaved texts on the page will be lost.",
+    "reload": "Reload the page"
+  },
+  "signupConfig": {
+    "title": "Signup page settings",
+    "module": "Module",
+    "chooseModule": "Choose module",
+    "loading": "Loading the settings…",
+    "loadFailed": "Something went wrong communicating with Fastasys\nThis may be a temporary error, and you are welcome to try again.\nIf the error persists, please contact admin@fastaval.dk",
+    "forbidden": "You don't have access to edit the signup page settings.",
+    "retry": "Try again",
+    "save": "Save",
+    "notANumber": "Must be a number.",
+    "refused": "The change wasn't saved: {{message}}",
+    "empty": "(empty)",
+    "languageNames": {
+      "en": "English",
+      "da": "Danish"
+    }
   }
 }

@@ -1,0 +1,45 @@
+<div class="page-container">
+  <header class="page-header">
+    <app-button appearance="quiet" route="/wear" icon="arrow-left"> {{ 'wear.title' | translate }} </app-button>
+  </header>
+
+  <app-card [title]="'wear.handout.title' | translate">
+    <label for="user-id">{{ 'wear.handout.scan' | translate }}</label>
+    <div class="scan">
+      <input
+        #userIdInput
+        id="user-id"
+        type="text"
+        name="userId"
+        autocomplete="off"
+        [(ngModel)]="userId"
+        (keyup.enter)="markHandedOut()"
+      />
+      <app-button appearance="primary" class="mark-done" (click)="markHandedOut()">
+        {{ 'wear.handout.mark' | translate }}
+      </app-button>
+    </div>
+
+    @if (result(); as r) {
+    <fieldset class="registration">
+      <legend>{{ 'wear.handout.result' | translate }}</legend>
+      <div class="registration-result" [class.error]="r.type === 'error'">
+        <p>{{ r.text }}</p>
+        @if (r.items.length > 0) {
+        <ul>
+          @for (item of r.items; track $index) {
+          <li>
+            <strong>{{ item.text }}</strong>
+            @if (item.category) { ({{ item.category }}) }
+          </li>
+          }
+        </ul>
+        }
+      </div>
+      @if (showUndo()) {
+      <app-button class="undo" (click)="undo()"> {{ 'wear.handout.undo' | translate }} </app-button>
+      }
+    </fieldset>
+    }
+  </app-card>
+</div>

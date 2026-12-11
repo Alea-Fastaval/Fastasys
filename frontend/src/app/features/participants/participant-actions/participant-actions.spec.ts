@@ -1,14 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { describe, it, expect } from 'vitest';
-import { Participant, ParticipantDetails } from '@shared/types';
-import { ParticipantActionsComponent, participantActions } from './participant-actions';
+import { describe, it, expect, afterEach } from 'vitest';
+import { Participant, ParticipantDetails, ParticipantPrice } from '@shared/types';
+import { ParticipantActionsComponent, checkInDifference, participantActions } from './participant-actions';
 
 // Only the fields the buttons look at matter here
 const details = { checkedInAt: null, isAnnulled: false } as ParticipantDetails;
-const editorView = { id: 7, canEdit: true, details } as Participant;
-const viewerView = { id: 7, canEdit: false, details: null } as Participant;
+const price = { checkInTotal: 450 } as ParticipantPrice;
+const editorView = { id: 7, canEdit: true, details, price, amountPaid: 450 } as Participant;
+const viewerView = { id: 7, canEdit: false, details: null, price, amountPaid: 450 } as Participant;
 
 describe('participantActions (the buttons at the top of the Infosys participant page)', () => {
   it('shows editors every button in the Infosys order', () => {
@@ -37,24 +38,53 @@ describe('participantActions (the buttons at the top of the Infosys participant 
   });
 });
 
+describe('checkInDifference (Infosys "Difference ved check-ind")', () => {
+  const withTotal = (checkInTotal: number, amountPaid: number): Participant => ({
+    ...editorView,
+    price: { ...price, checkInTotal },
+    amountPaid,
+  });
+
+  it('is the check-in total minus what was paid, in whole kroner rounded half away from zero like the API', () => {
+    expect(checkInDifference(withTotal(600, 450))).toBe(150);
+    expect(checkInDifference(withTotal(300, 450))).toBe(-150);
+    expect(checkInDifference(withTotal(450, 450))).toBe(0);
+    expect(checkInDifference(withTotal(450.5, 450))).toBe(1);
+    expect(checkInDifference(withTotal(450.49, 450))).toBe(0);
+  });
+});
+
 describe('ParticipantActionsComponent', () => {
+  let http: HttpTestingController;
+
+  afterEach(() => http.verify());
+
   const render = async (participant: Participant) => {
     await TestBed.configureTestingModule({
       imports: [ParticipantActionsComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(ParticipantActionsComponent);
     fixture.componentRef.setInput('participant', participant);
     fixture.detectChanges();
-    TestBed.inject(HttpTestingController)
-      .match('/assets/i18n/en.json')
-      .forEach(req => req.flush({}));
+    http.match('/assets/i18n/en.json').forEach(req => req.flush({}));
     fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+    let checkedIn = 0;
+    fixture.componentInstance.checkedIn.subscribe(() => checkedIn++);
+    return {
+      fixture,
+      component: fixture.componentInstance,
+      element: fixture.nativeElement as HTMLElement,
+      checkedIn: () => checkedIn,
+    };
   };
 
-  it('shows the buttons disabled, with a tooltip saying they are not ported yet', async () => {
-    const element = await render(editorView);
+  const button = (element: HTMLElement, action: string) =>
+    element.querySelector<HTMLButtonElement>(`.action[data-action="${action}"] button`);
+
+  it('shows the buttons that are not ported disabled, with a tooltip; Check in works', async () => {
+    const { element } = await render(editorView);
 
     const actions = [...element.querySelectorAll<HTMLElement>('.action')];
     expect(actions.map(a => a.querySelector('button')?.textContent?.trim())).toEqual([
@@ -65,7 +95,87 @@ describe('ParticipantActionsComponent', () => {
       'participants.actions.registerBankTransfer',
       'participants.actions.paymentMode',
     ]);
-    expect(actions.every(a => a.querySelector('button')?.disabled)).toBe(true);
-    expect(actions.every(a => a.title === 'participants.notPortedTitle')).toBe(true);
+    const notPorted = actions.filter(a => a.dataset['action'] !== 'checkIn');
+    expect(notPorted.every(a => a.querySelector('button')?.disabled)).toBe(true);
+    expect(notPorted.every(a => a.title === 'participants.notPortedTitle')).toBe(true);
+    expect(button(element, 'checkIn')?.disabled).toBe(false);
+    expect(element.querySelector<HTMLElement>('.action[data-action="checkIn"]')?.title).toBe('');
+  });
+
+  it('checks the participant in at once when nothing is owed', async () => {
+    const { fixture, element, checkedIn } = await render(editorView);
+
+    button(element, 'checkIn')?.click();
+    const request = http.expectOne('/api/participants/7/check-in');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ addPaymentNote: false });
+    request.flush({ participantId: 7, name: 'Testa', balance: 0, sleepsOnPremises: false, isUnder18: false });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.check-in-message')?.textContent?.trim()).toBe('participants.checkIn.done');
+    expect(element.querySelector('.check-in-message.error')).toBeNull();
+    expect(checkedIn()).toBe(1);
+  });
+
+  it('asks first when the participant gets money back, and "Fortryd" doesn\'t check in', async () => {
+    const { fixture, component, element, checkedIn } = await render({ ...editorView, amountPaid: 600 });
+
+    button(element, 'checkIn')?.click();
+    fixture.detectChanges();
+
+    expect(component.outstanding()).toBe(-150);
+    expect(element.querySelector('.check-in-prompt p')?.textContent).toBe('participants.checkIn.outstanding');
+    expect(element.querySelector('.check-in-prompt h2')?.textContent?.trim()).toBe('participants.checkIn.refund');
+    // The button can't be pressed again while the page asks
+    expect(button(element, 'checkIn')?.disabled).toBe(true);
+
+    element.querySelector<HTMLButtonElement>('.check-in-prompt app-button.cancel button')?.click();
+    fixture.detectChanges();
+
+    expect(element.querySelector('.check-in-prompt')).toBeNull();
+    expect(button(element, 'checkIn')?.disabled).toBe(false);
+    expect(checkedIn()).toBe(0);
+  });
+
+  it('says "Deltageren skal betale {x} ekstra" or "Deltageren skal have {x} tilbage"', async () => {
+    const { component } = await render(editorView);
+
+    expect(component.outstandingText(150)).toBe('participants.checkIn.pay');
+    expect(component.outstandingText(-150)).toBe('participants.checkIn.refund');
+  });
+
+  it('asks the API to note the payment after "Marker betalt og fortsæt"', async () => {
+    const { fixture, element, checkedIn } = await render({ ...editorView, price: { ...price, checkInTotal: 600 } });
+
+    button(element, 'checkIn')?.click();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.check-in-prompt app-button.mark-paid button')?.click();
+    const request = http.expectOne('/api/participants/7/check-in');
+    expect(request.request.body).toEqual({ addPaymentNote: true });
+    request.flush({ participantId: 7, name: 'Testa', balance: 150, sleepsOnPremises: false, isUnder18: false });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.check-in-prompt')).toBeNull();
+    expect(checkedIn()).toBe(1);
+  });
+
+  it.each([
+    ['alreadyCheckedIn', 409, 'alreadyCheckedIn'],
+    ['annulled', 409, 'annulled'],
+    ['notFound', 404, 'notFound'],
+    ['other', 500, 'unknown'],
+  ])('says "Kunne ikke tjekke deltageren ind." with the reason (%s)', async (reason, status, key) => {
+    const { fixture, element, checkedIn } = await render(editorView);
+
+    button(element, 'checkIn')?.click();
+    http
+      .expectOne('/api/participants/7/check-in')
+      .flush({ reason, participantId: 7 }, { status, statusText: 'Refused' });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.check-in-message.error')?.textContent?.trim()).toBe(
+      `participants.checkIn.failed checkIn.error checkIn.errors.${key}`,
+    );
+    expect(checkedIn()).toBe(0);
   });
 });

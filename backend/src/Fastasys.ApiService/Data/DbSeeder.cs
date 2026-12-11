@@ -28,6 +28,7 @@ public static class DbSeeder
             ("Assign Payment to Participant","payment_participant_edit"),
             ("Assign Sleeping to participant","sleeping_participant_edit"),
             ("Assign Wear to Participant", "wear_participant_edit"),
+            ("Check in Participant", "checkin_edit"),
             ("Distribute Boardgame", "boardgame_distribute_edit"),
             ("Distribute Food", "food_distribute_edit"),
             ("Distribute Wear", "wear_distribute_edit"),
@@ -101,7 +102,8 @@ public static class DbSeeder
 
         // Default Roles with default privileges
 
-        SeedRole(db, "Infonaut", "Member of the Info", []);
+        // Infosys's Infonaut role checks participants in (agreed 2026-12-08)
+        SeedRole(db, "Infonaut", "Member of the Info", ["checkin_edit"]);
         SeedRole(db, "Infoboss", "Manager of the Info", []);
         SeedRole(db, "Food distribution", "Food distribution role", []);
         SeedRole(db, "Activity planner", "Activity planner, Scenario responsible, boardgame responsible", []);
@@ -113,6 +115,8 @@ public static class DbSeeder
         SeedRole(db, "Scenario jury", "Jury member for scenarios", []);
         SeedRole(db, "Full Read-only", "All reading privileges", [.. requiredPrivileges.Select(x => x.Item2).Where(x => x.EndsWith("_view"))]);
         SeedRole(db, "Accounting", "Accounting and budget", []);
+
+        SignupFormSeed.Seed(db);
 
         // Default Admin User with the special admin role
         var adminUser = db.Users.FirstOrDefault(u => u.Username == "admin");
@@ -257,11 +261,32 @@ public static class DbSeeder
                 new FoodType { Name = "Aftensmad (Vegansk)", NameEnglish = "Dinner (Vegan)", Price = 85.00m, IsActive = true, MealPeriod = MealPeriod.Dinner, Diet = FoodDiet.Vegan }
             );
 
-            // Demo Wear Items
-            db.WearItems.AddRange(
-                new WearItem { Name = "Fastaval Hoodie", Description = "Warm hoodie with embroidered logo", Price = 350.00m, Size = "L", Stock = 25 },
-                new WearItem { Name = "Fastaval Cap", Description = "Adjustable snapback cap", Price = 120.00m, Size = "One Size", Stock = 40 }
-            );
+            // Demo Wear Types: a hoodie in the seeded sizes S-XL (attributes 12-15) and a cap without variants
+            var hoodie = new WearType
+            {
+                NameDanish = "Fastaval Hoodie",
+                NameEnglish = "Fastaval Hoodie",
+                DescriptionDanish = "Varm hoodie med broderet logo",
+                DescriptionEnglish = "Warm hoodie with embroidered logo",
+                Position = 1
+            };
+            hoodie.Prices.Add(new WearPrice { ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 350 });
+            hoodie.Prices.Add(new WearPrice { ParticipantCategoryId = ParticipantCategory.OrganizerId, Price = 300 });
+            foreach (var sizeId in new[] { 12, 13, 14, 15 })
+            {
+                hoodie.VariantAttributes.Add(new WearVariantAttribute { Variant = 0, AttributeId = sizeId });
+            }
+
+            var cap = new WearType
+            {
+                NameDanish = "Fastaval Kasket",
+                NameEnglish = "Fastaval Cap",
+                DescriptionDanish = "Justerbar kasket",
+                DescriptionEnglish = "Adjustable snapback cap",
+                Position = 2
+            };
+            cap.Prices.Add(new WearPrice { ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 120 });
+            db.WearTypes.AddRange(hoodie, cap);
 
             // Demo Rooms
             db.Rooms.AddRange(

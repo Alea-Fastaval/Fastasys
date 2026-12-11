@@ -91,7 +91,7 @@ describe('ParticipantsComponent (Infosys deltager/visalle and search_result)', (
 
   it('opens the search form from the navigation link', async () => {
     const { harness, element, component } = await open('/participants?showSearch=true');
-    httpMock.expectOne('/api/participants/options').flush({ categories: [], organizerAreas: [] });
+    httpMock.expectOne('/api/participants/options').flush({ categories: [], organizerAreas: [], ticketTypes: [] });
     await answer(harness, search());
 
     expect(element.querySelector('app-participant-search-form')).not.toBeNull();

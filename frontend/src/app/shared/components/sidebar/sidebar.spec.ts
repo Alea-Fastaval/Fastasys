@@ -24,6 +24,7 @@ describe('Sidebar', () => {
           { path: 'activities/:id', children: [] },
           { path: 'boardgames', children: [] },
           { path: 'shop', children: [] },
+          { path: 'wear/types/:id', children: [] },
         ]),
       ],
     });
@@ -85,6 +86,99 @@ describe('Sidebar', () => {
     );
     expect(destination?.disabled).toBe(true);
     expect(sidebar.querySelector('a[href="/activities/new"]')).not.toBeNull();
+  });
+
+  // The ported pages of Infosys's Wear, Indgang and Tilmelding menus, each shown to the users who may open it
+  it('links the Wear, Indgang and Tilmelding groups to the pages the user may open', () => {
+    const links = (group: string) => {
+      const submenu = sidebar.querySelector(`button[data-menu-key="${group}"]`)?.closest('li');
+      return Array.from(submenu?.querySelectorAll('.fs-menu-links a') ?? []).map(link => link.getAttribute('href'));
+    };
+    const signIn = (privileges: string[]) => {
+      TestBed.inject(AuthService).currentUser.set({
+        id: 2,
+        username: 'helper',
+        firstName: 'Test',
+        lastName: 'Hjælper',
+        email: '',
+        roles: [],
+        privileges,
+      });
+      fixture.detectChanges();
+    };
+
+    signIn(['wear_view']);
+    expect(links('infosysNav.wear')).toEqual(['/wear', '/wear/breakdown', '/wear/types']);
+    expect(links('infosysNav.admission')).toEqual([]);
+    signIn(['wear_distribute_edit']);
+    expect(links('infosysNav.wear')).toEqual(['/wear', '/wear/orders', '/wear/orders/unfilled', '/wear/handout']);
+
+    signIn(['entrance_view']);
+    expect(links('infosysNav.wear')).toEqual([]);
+    expect(links('infosysNav.admission')).toEqual(['/resources/tickets', '/resources/tickets/stats']);
+    expect(links('nav.signup')).toEqual([]);
+    signIn(['entrance_edit', 'signup_form_edit']);
+    expect(links('infosysNav.admission')).toEqual([
+      '/resources/tickets',
+      '/resources/tickets/new',
+      '/resources/tickets/stats',
+    ]);
+    // "Nulstil tilmelding" is only for the Admin role
+    expect(links('nav.signup')).toEqual([
+      '/management/signup-pages',
+      '/management/signup-settings',
+      '/management/signup-submissions',
+    ]);
+    TestBed.inject(AuthService).currentUser.set({
+      id: 1,
+      username: 'admin',
+      firstName: 'Admin',
+      lastName: 'User',
+      email: '',
+      roles: ['Admin'],
+      privileges: [],
+    });
+    fixture.detectChanges();
+    expect(links('nav.signup')).toEqual([
+      '/management/signup-pages',
+      '/management/signup-settings',
+      '/management/signup-submissions',
+      '/management/signup-reset',
+    ]);
+  });
+
+  // Check-in-registrering: participant editors and the check-in privilege, which the Infonaut role has (2026-12-08)
+  it('links Check-in-registrering for participant editors and the check-in privilege', () => {
+    const links = () => {
+      const submenu = sidebar.querySelector('button[data-menu-key="nav.participants"]')?.closest('li');
+      return Array.from(submenu?.querySelectorAll('.fs-menu-links a') ?? []).map(link => link.getAttribute('href'));
+    };
+    const signIn = (privileges: string[]) => {
+      TestBed.inject(AuthService).currentUser.set({
+        id: 2,
+        username: 'helper',
+        firstName: 'Test',
+        lastName: 'Hjælper',
+        email: '',
+        roles: [],
+        privileges,
+      });
+      fixture.detectChanges();
+    };
+
+    signIn(['participant_view']);
+    expect(links()).not.toContain('/check-in');
+    signIn(['checkin_edit']);
+    expect(links()).toEqual(['/check-in']);
+    signIn(['participant_edit']);
+    expect(links()).toContain('/check-in');
+  });
+
+  it('marks the Wear group active on the wear pages', async () => {
+    await router.navigateByUrl('/wear/types/3');
+    await fixture.whenStable();
+    expect(sidebar.querySelector('.fs-menu-group-active button[data-menu-key="infosysNav.wear"]')).not.toBeNull();
+    expect(sidebar.querySelector('.fs-menu-group-active button[data-menu-key="infosysNav.admission"]')).toBeNull();
   });
 
   it('highlights participant search separately and supports a collapsed sidebar', async () => {

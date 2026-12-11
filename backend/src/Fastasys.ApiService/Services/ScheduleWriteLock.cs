@@ -29,6 +29,17 @@ public static class ScheduleWriteLock
         }
     }
 
+    // The same lock inside a transaction the caller has begun (the signup's confirm)
+    public static async Task LockAsync(InfosysDbContext db, IEnumerable<int> scheduleIds, CancellationToken ct)
+    {
+        if (!db.Database.IsNpgsql()) return;
+        var ids = scheduleIds.Distinct().Order().ToArray();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM schedule WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR UPDATE",
+            ct
+        );
+    }
+
     // The participant editors save several schedules at once. The rows are locked in id order, so two requests
     // can't deadlock.
     public static async Task<IDbContextTransaction?> AcquireAsync(InfosysDbContext db, IEnumerable<int> scheduleIds)

@@ -1733,29 +1733,6 @@ namespace Fastasys.ApiService.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.EntranceType", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<decimal>("Price")
-                        .HasColumnType("numeric");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("EntranceTypes");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodHandout", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1964,6 +1941,74 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasKey("ShiftId", "ParticipantId");
 
                     b.ToTable("HeroForceShiftParticipants");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroTaskCategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<int>("Id"), 8L, null, null, null, null, null);
+
+                    b.Property<string>("NameDanish")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("NameEnglish")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("hero_force_categories");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            NameDanish = "Forplejning",
+                            NameEnglish = "Food-handling"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            NameDanish = "Service",
+                            NameEnglish = "Service"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            NameDanish = "Rengøring",
+                            NameEnglish = "Cleaning"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            NameDanish = "Manuelt arbejde",
+                            NameEnglish = "Manual labor"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            NameDanish = "Brandvagt",
+                            NameEnglish = "Night watch"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            NameDanish = "James (Otto-fest tjener)",
+                            NameEnglish = "James (Otto-celebration waiter)"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            NameDanish = "Ungdomslounge",
+                            NameEnglish = "Youth lounge"
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.IdCardTemplate", b =>
@@ -2431,6 +2476,9 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<int>("CategoryId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("CheckInBalance")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("CheckedInAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2464,6 +2512,9 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<int>("ExtraVouchers")
                         .HasColumnType("integer");
 
+                    b.Property<int>("FailedPasswordAttempts")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("FinancialSupport")
                         .HasColumnType("boolean");
 
@@ -2474,6 +2525,9 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.Property<int?>("GameActivityId")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("GdprAcceptedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("HeroForceNote")
                         .HasColumnType("text");
@@ -2502,6 +2556,9 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<bool>("JuniorGameMaster")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("KnowsFastavalFrom")
+                        .HasColumnType("integer");
+
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -2524,6 +2581,16 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.Property<int?>("OrganizerAreaId")
                         .HasColumnType("integer");
+
+                    b.Property<decimal?>("OriginalPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("PasswordHash")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("PasswordLockedUntil")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PaymentNote")
                         .IsRequired()
@@ -2685,6 +2752,39 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("ParticipantFoods");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantHeroAvailability", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("ParticipantId", "Date", "Period", "CategoryId")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ParticipantId", "Date", "Period", "CategoryId"), false);
+
+                    b.ToTable("participant_hero_availability");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantPhoto", b =>
                 {
                     b.Property<int>("ParticipantId")
@@ -2716,22 +2816,63 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("participant_photos");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantWear", b =>
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantTicket", b =>
                 {
                     b.Property<int>("ParticipantId")
                         .HasColumnType("integer");
 
-                    b.Property<int>("WearItemId")
+                    b.Property<int>("TicketTypeId")
                         .HasColumnType("integer");
 
-                    b.Property<int>("Quantity")
+                    b.HasKey("ParticipantId", "TicketTypeId");
+
+                    b.HasIndex("TicketTypeId");
+
+                    b.ToTable("participant_tickets");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantWearOrder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer");
 
-                    b.HasKey("ParticipantId", "WearItemId");
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.HasIndex("WearItemId");
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer");
 
-                    b.ToTable("ParticipantWears");
+                    b.Property<bool>("IsReceived")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WearPriceId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParticipantId");
+
+                    b.HasIndex("WearPriceId");
+
+                    b.ToTable("participant_wear_orders");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantWearOrderAttribute", b =>
+                {
+                    b.Property<int>("OrderId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("AttributeId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("OrderId", "AttributeId");
+
+                    b.HasIndex("AttributeId");
+
+                    b.ToTable("participant_wear_order_attributes");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Payment", b =>
@@ -3035,94 +3176,62 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("schedule_signups");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupConfig", b =>
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupConfigModule", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<string>("Key")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.HasKey("Key");
 
-                    b.Property<string>("ConfigKey")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("ConfigValue")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Module")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("SignupConfigs");
+                    b.ToTable("signup_config_modules");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupPage", b =>
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupFormPage", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
+                    b.Property<string>("Key")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
+                    b.Property<string>("Definition")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasColumnType("json");
 
-                    b.Property<int>("OrderIndex")
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                    b.HasKey("Key");
 
-                    b.ToTable("SignupPages");
+                    b.ToTable("signup_form_pages");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupPageElement", b =>
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupSettings", b =>
                 {
                     b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ElementType")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<bool>("IsRequired")
+                    b.Property<bool>("IsOpen")
                         .HasColumnType("boolean");
-
-                    b.Property<string>("Label")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("OptionsJson")
-                        .HasColumnType("text");
-
-                    b.Property<int>("OrderIndex")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("PageId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("ValidationRules")
-                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PageId");
+                    b.ToTable("signup_settings");
 
-                    b.ToTable("SignupPageElements");
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            IsOpen = false
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupSubmission", b =>
@@ -3133,32 +3242,37 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("ConfirmationToken")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<DateTime?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("FormDataJson")
+                    b.Property<string>("Data")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasColumnType("json");
 
-                    b.Property<bool>("IsConfirmed")
-                        .HasColumnType("boolean");
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
 
                     b.Property<int?>("ParticipantId")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime>("SubmittedAt")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ParticipantId");
 
-                    b.ToTable("SignupSubmissions");
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.ToTable("signup_submissions");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SmsLog", b =>
@@ -3256,6 +3370,57 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("TicketMessages");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AgeGroup")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("All");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsAllConvention")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsFastaFamily")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsForAleaMembers")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsForOrganizers")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsOfferedInSignup")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Price")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ticket_types");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.User", b =>
                 {
                     b.Property<int>("Id")
@@ -3313,7 +3478,192 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("user_roles");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearItem", b =>
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearAttribute", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<int>("Id"), 20L, null, null, null, null, null);
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("NameDanish")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("NameEnglish")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("wear_attributes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Kind = "Size",
+                            NameDanish = "Baby 56(0-1 md)",
+                            NameEnglish = "Baby 56(0-1 mo)",
+                            Position = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Kind = "Size",
+                            NameDanish = "Baby 62(2-3 md)",
+                            NameEnglish = "Baby 62(2-3 mo)",
+                            Position = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Kind = "Size",
+                            NameDanish = "Baby 68(3-6 md)",
+                            NameEnglish = "Baby 68(3-6 mo)",
+                            Position = 3
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Kind = "Size",
+                            NameDanish = "Baby 74(6-9 md)",
+                            NameEnglish = "Baby 74(6-9 mo)",
+                            Position = 4
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Kind = "Size",
+                            NameDanish = "Baby 80(9-12 md)",
+                            NameEnglish = "Baby 80(9-12 mo)",
+                            Position = 5
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Kind = "Size",
+                            NameDanish = "Baby 86/92(1-2 år)",
+                            NameEnglish = "Baby 86/92(1-2 yr)",
+                            Position = 6
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Kind = "Size",
+                            NameDanish = "Barn 98/104(3-4 år)",
+                            NameEnglish = "Child 98/104(3-4 yr)",
+                            Position = 7
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Kind = "Size",
+                            NameDanish = "Barn 110/116(5-6 år)",
+                            NameEnglish = "Child 110/116(5-6 yr)",
+                            Position = 8
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Kind = "Size",
+                            NameDanish = "Barn 122/128(7-8 år)",
+                            NameEnglish = "Child 122/128(7-8 yr)",
+                            Position = 9
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Kind = "Size",
+                            NameDanish = "Barn 134/146(9-11 år)",
+                            NameEnglish = "Child 134/146(9-11 yr)",
+                            Position = 10
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Kind = "Size",
+                            NameDanish = "Barn 152/164(12-14 år)",
+                            NameEnglish = "Child 152/164(12-14 yr)",
+                            Position = 11
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Kind = "Size",
+                            NameDanish = "S",
+                            NameEnglish = "S",
+                            Position = 12
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Kind = "Size",
+                            NameDanish = "M",
+                            NameEnglish = "M",
+                            Position = 13
+                        },
+                        new
+                        {
+                            Id = 14,
+                            Kind = "Size",
+                            NameDanish = "L",
+                            NameEnglish = "L",
+                            Position = 14
+                        },
+                        new
+                        {
+                            Id = 15,
+                            Kind = "Size",
+                            NameDanish = "XL",
+                            NameEnglish = "XL",
+                            Position = 15
+                        },
+                        new
+                        {
+                            Id = 16,
+                            Kind = "Size",
+                            NameDanish = "XXL",
+                            NameEnglish = "XXL",
+                            Position = 16
+                        },
+                        new
+                        {
+                            Id = 17,
+                            Kind = "Size",
+                            NameDanish = "3XL",
+                            NameEnglish = "3XL",
+                            Position = 17
+                        },
+                        new
+                        {
+                            Id = 18,
+                            Kind = "Size",
+                            NameDanish = "4XL",
+                            NameEnglish = "4XL",
+                            Position = 18
+                        },
+                        new
+                        {
+                            Id = 19,
+                            Kind = "Size",
+                            NameDanish = "5XL",
+                            NameEnglish = "5XL",
+                            Position = 19
+                        });
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearImage", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -3321,27 +3671,142 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Description")
+                    b.Property<string>("ContentType")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
-                    b.Property<string>("Name")
+                    b.Property<byte[]>("Data")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasColumnType("bytea");
 
-                    b.Property<decimal>("Price")
-                        .HasColumnType("numeric");
-
-                    b.Property<string>("Size")
+                    b.Property<string>("FileName")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
 
-                    b.Property<int>("Stock")
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileName")
+                        .IsUnique();
+
+                    b.ToTable("wear_images");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearImageLink", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AttributeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WearImageId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WearTypeId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
-                    b.ToTable("WearItems");
+                    b.HasIndex("AttributeId");
+
+                    b.HasIndex("WearTypeId");
+
+                    b.HasIndex("WearImageId", "WearTypeId", "AttributeId")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("WearImageId", "WearTypeId", "AttributeId"), false);
+
+                    b.ToTable("wear_image_links");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearPrice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ParticipantCategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Price")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WearTypeId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParticipantCategoryId");
+
+                    b.HasIndex("WearTypeId", "ParticipantCategoryId")
+                        .IsUnique();
+
+                    b.ToTable("wear_prices");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("DescriptionDanish")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("DescriptionEnglish")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("MaxOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NameDanish")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("NameEnglish")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("wear_types");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearVariantAttribute", b =>
+                {
+                    b.Property<int>("WearTypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Variant")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("AttributeId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("WearTypeId", "Variant", "AttributeId");
+
+                    b.HasIndex("AttributeId");
+
+                    b.ToTable("wear_variant_attributes");
                 });
 
             modelBuilder.Entity("FoodServingTypes", b =>
@@ -3518,6 +3983,24 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Participant");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantHeroAvailability", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.HeroTaskCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
+                        .WithMany("HeroAvailability")
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Participant");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantPhoto", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
@@ -3529,23 +4012,61 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Participant");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantWear", b =>
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantTicket", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
-                        .WithMany("Wears")
+                        .WithMany("Tickets")
                         .HasForeignKey("ParticipantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Fastasys.ApiService.Data.Entities.WearItem", "WearItem")
-                        .WithMany("ParticipantWearItems")
-                        .HasForeignKey("WearItemId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                    b.HasOne("Fastasys.ApiService.Data.Entities.TicketType", "TicketType")
+                        .WithMany()
+                        .HasForeignKey("TicketTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Participant");
 
-                    b.Navigation("WearItem");
+                    b.Navigation("TicketType");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantWearOrder", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
+                        .WithMany("WearOrders")
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.WearPrice", "WearPrice")
+                        .WithMany()
+                        .HasForeignKey("WearPriceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Participant");
+
+                    b.Navigation("WearPrice");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantWearOrderAttribute", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.WearAttribute", "Attribute")
+                        .WithMany()
+                        .HasForeignKey("AttributeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.ParticipantWearOrder", "Order")
+                        .WithMany("Attributes")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Attribute");
+
+                    b.Navigation("Order");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Payment", b =>
@@ -3669,22 +4190,12 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Schedule");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupPageElement", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.SignupPage", "Page")
-                        .WithMany("Elements")
-                        .HasForeignKey("PageId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Page");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupSubmission", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
                         .WithMany()
-                        .HasForeignKey("ParticipantId");
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Participant");
                 });
@@ -3738,6 +4249,70 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearImageLink", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.WearAttribute", "Attribute")
+                        .WithMany()
+                        .HasForeignKey("AttributeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.WearImage", "WearImage")
+                        .WithMany()
+                        .HasForeignKey("WearImageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.WearType", "WearType")
+                        .WithMany("ImageLinks")
+                        .HasForeignKey("WearTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Attribute");
+
+                    b.Navigation("WearImage");
+
+                    b.Navigation("WearType");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearPrice", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.ParticipantCategory", "ParticipantCategory")
+                        .WithMany()
+                        .HasForeignKey("ParticipantCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.WearType", "WearType")
+                        .WithMany("Prices")
+                        .HasForeignKey("WearTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ParticipantCategory");
+
+                    b.Navigation("WearType");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearVariantAttribute", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.WearAttribute", "Attribute")
+                        .WithMany()
+                        .HasForeignKey("AttributeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.WearType", "WearType")
+                        .WithMany("VariantAttributes")
+                        .HasForeignKey("WearTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Attribute");
+
+                    b.Navigation("WearType");
+                });
+
             modelBuilder.Entity("FoodServingTypes", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.FoodServing", null)
@@ -3787,11 +4362,15 @@ namespace Fastasys.ApiService.Data.Migrations
                 {
                     b.Navigation("Foods");
 
+                    b.Navigation("HeroAvailability");
+
                     b.Navigation("Payments");
 
                     b.Navigation("Signups");
 
-                    b.Navigation("Wears");
+                    b.Navigation("Tickets");
+
+                    b.Navigation("WearOrders");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantFood", b =>
@@ -3799,6 +4378,11 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Handouts");
 
                     b.Navigation("Offers");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantWearOrder", b =>
+                {
+                    b.Navigation("Attributes");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Privilege", b =>
@@ -3835,11 +4419,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Signups");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupPage", b =>
-                {
-                    b.Navigation("Elements");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Ticket", b =>
                 {
                     b.Navigation("Messages");
@@ -3850,9 +4429,13 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("UserRoles");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearItem", b =>
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearType", b =>
                 {
-                    b.Navigation("ParticipantWearItems");
+                    b.Navigation("ImageLinks");
+
+                    b.Navigation("Prices");
+
+                    b.Navigation("VariantAttributes");
                 });
 #pragma warning restore 612, 618
         }

@@ -347,19 +347,20 @@ public class ParticipantsControllerTests
         Assert.Equal("Fra tilmeldingen", participant.Details.CommentNote);
         Assert.Null(participant.Details.SleepingNote);
         Assert.Equal("Brætspilsdesigner", participant.Details.OrganizerAreaName);
-        // Wear, entrance, food, sleeping places and prices are not ported yet; the participant page shows that while
-        // these are null
-        Assert.Null(participant.Details.WearOrders);
-        Assert.Null(participant.Details.Tickets);
-        Assert.Empty(participant.Details.Meals!);
+        // Sleeping places are not ported yet; the participant page shows that while they are null.
+        // The participant has no wear, tickets or meals, so nothing costs anything. Without a confirmed signup the
+        // original price is 0, as in Infosys.
+        Assert.Empty(participant.Details.WearOrders);
+        Assert.Empty(participant.Details.Tickets);
+        Assert.Empty(participant.Details.Meals);
         Assert.Null(participant.Details.SleepingPlaces);
-        Assert.Null(participant.Price);
+        Assert.Equal(new ParticipantPriceDto(0, 0, 0, 0, 0, 0, 0, 0), participant.Price);
         // No photo and no template yet
         Assert.Equal(new ParticipantIdCardDto(null, null, null, null), participant.Details.IdCard);
-        // The hero force is not ported yet either
+        // The hero force tasks are not ported yet either; the participant hasn't said when they can help
         Assert.NotNull(participant.Programme);
         Assert.Null(participant.Programme.HeroTasks);
-        Assert.Null(participant.Programme.HeroSignups);
+        Assert.Empty(participant.Programme.HeroSignups);
     }
 
     // Wednesday 24 March 2027 at the given UTC hour (Copenhagen is UTC+1 that week until Sunday)
@@ -558,7 +559,7 @@ public class ParticipantsControllerTests
     public async Task Get_HidesEverythingBelowThePersonalInfoFromViewers()
     {
         // Infosys visdeltager hides the rest of the page, notes included, from the Read-only roles. Only the Pris
-        // breakdown box (Price, null until prices are ported) is left for them.
+        // breakdown box (Price) is left for them.
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => { p.AdminNote = "Intern note"; p.Email = "x@example.invalid"; });
 
@@ -567,7 +568,7 @@ public class ParticipantsControllerTests
         Assert.False(participant.CanEdit);
         Assert.Null(participant.Details);
         Assert.Null(participant.Programme);
-        Assert.Null(participant.Price);
+        Assert.NotNull(participant.Price);
         Assert.Equal("x@example.invalid", participant.Email);
     }
 
@@ -592,7 +593,7 @@ public class ParticipantsControllerTests
         Assert.Empty(participant.Programme.Activities);
         Assert.Equal(10, Assert.Single(participant.Programme.ActivitySignups).ScheduleId);
         Assert.Null(participant.Programme.HeroTasks);
-        Assert.Null(participant.Programme.HeroSignups);
+        Assert.Empty(participant.Programme.HeroSignups);
     }
 
     [Fact]
@@ -896,6 +897,402 @@ public class ParticipantsControllerTests
         var options = Ok(await CreateController(db).GetOptions());
 
         Assert.Equal(["B", "A"], options.IdCardTemplates.Select(t => t.Name));
+    }
+
+    private static TicketType Ticket(int id, string name, TicketKind kind, int day = 24, bool partout = false, int price = 100) =>
+        new() { Id = id, Name = name, Price = price, Day = new DateOnly(2027, 3, day), Kind = kind, IsAllConvention = partout };
+
+    [Fact]
+    public async Task Get_PricesWhatTheParticipantHas()
+    {
+        // Infosys visdeltager's Pris breakdown box (Deltagere::calc*, see PriceRulesTests for the rules). The
+        // participant is a Brætspilsdesigner with Økonomisk støtte, whose confirmed signup cost 1200.
+        using var db = CreateDbContext();
+        await AddAsync(db, 1, p => { p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId; p.FinancialSupport = true; p.OriginalPrice = 1200; });
+        await AddAsync(db, 2);
+
+        db.TicketTypes.AddRange(
+            Ticket(1, "Indgang - Partout", TicketKind.Entrance, partout: true, price: 400),
+            Ticket(3, "Overnatning - Enkelt", TicketKind.Sleeping, price: 150),
+            Ticket(5, "Alea medlemskab", TicketKind.AleaMembership, price: 50),
+            Ticket(7, "Ottofest", TicketKind.Other, price: 75));
+        db.ParticipantTickets.AddRange(
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 1 },
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 3 },
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 5 },
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 7 },
+            new ParticipantTicket { ParticipantId = 2, TicketTypeId = 1 });
+
+        db.FoodTypes.AddRange(
+            new FoodType { Id = 1, Name = "Morgenmad", MealPeriod = MealPeriod.Breakfast, Price = 45.50m },
+            new FoodType { Id = 2, Name = "Aftensmad", MealPeriod = MealPeriod.Dinner, Price = 60m },
+            new FoodType { Id = 3, Name = "Frokost", MealPeriod = MealPeriod.Lunch, Price = 30m });
+        db.ParticipantFoods.AddRange(
+            // 3 breakfasts, of which 2 are free; the free dinner; a lunch, which is never free
+            new ParticipantFood { ParticipantId = 1, FoodTypeId = 1, Date = Wednesday(0), Quantity = 1 },
+            new ParticipantFood { ParticipantId = 1, FoodTypeId = 1, Date = Wednesday(0).AddDays(1), Quantity = 2 },
+            new ParticipantFood { ParticipantId = 1, FoodTypeId = 2, Date = Wednesday(0), Quantity = 1 },
+            new ParticipantFood { ParticipantId = 1, FoodTypeId = 3, Date = Wednesday(0), Quantity = 1 },
+            // Sold on the Madbørs: no portions left
+            new ParticipantFood { ParticipantId = 1, FoodTypeId = 3, Date = Wednesday(0).AddDays(1), Quantity = 0 },
+            new ParticipantFood { ParticipantId = 2, FoodTypeId = 2, Date = Wednesday(0), Quantity = 1 });
+
+        var shirt = new WearType { Id = 1, NameDanish = "T-shirt" };
+        shirt.Prices.Add(new WearPrice { Id = 1, ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 100 });
+        db.WearTypes.Add(shirt);
+        db.ParticipantWearOrders.AddRange(
+            new ParticipantWearOrder { ParticipantId = 1, WearPriceId = 1, Amount = 2 },
+            new ParticipantWearOrder { ParticipantId = 2, WearPriceId = 1, Amount = 5 });
+
+        var room = new Room { Id = 1, Name = "Lokale A1", Location = "Skolen" };
+        var paid = Game(1, "Betalt spil");
+        paid.Price = 30;
+        var free = Game(2, "Gratis spil");
+        var designerMeeting = Game(3, "Designermøde", AutoSignupCategory.Designer);
+        designerMeeting.Price = 20;
+        db.AddRange(room, paid, free, designerMeeting);
+        db.AddRange(
+            ScheduleOf(10, paid, Wednesday(9)),
+            ScheduleOf(11, paid, Wednesday(14)),
+            ScheduleOf(20, free, Wednesday(9)),
+            ScheduleOf(30, designerMeeting, Wednesday(18), room));
+        // Wishes: to play both runs of the paid game, to run it, and to play the free one
+        db.ScheduleSignups.AddRange(
+            new ScheduleSignup { ParticipantId = 1, ScheduleId = 10, Role = RunSeatRole.Player, Priority = 1 },
+            new ScheduleSignup { ParticipantId = 1, ScheduleId = 11, Role = RunSeatRole.Player, Priority = 2 },
+            new ScheduleSignup { ParticipantId = 1, ScheduleId = 11, Role = RunSeatRole.GameMaster, Priority = 1 },
+            new ScheduleSignup { ParticipantId = 1, ScheduleId = 20, Role = RunSeatRole.Player, Priority = 1 },
+            new ScheduleSignup { ParticipantId = 2, ScheduleId = 10, Role = RunSeatRole.Player, Priority = 1 });
+        // Seats: playing the paid game once and running it once; the designer meeting is an automatic spot
+        db.Runs.AddRange(
+            new Run { Id = 100, ScheduleId = 10, Number = 1, RoomId = 1 },
+            new Run { Id = 110, ScheduleId = 11, Number = 1, RoomId = 1 });
+        db.RunSeats.AddRange(
+            new RunSeat { RunId = 100, SeatNumber = 1, ParticipantId = 1, Role = RunSeatRole.Player },
+            new RunSeat { RunId = 110, SeatNumber = 1, ParticipantId = 1, Role = RunSeatRole.GameMaster },
+            new RunSeat { RunId = 100, SeatNumber = 2, ParticipantId = 2, Role = RunSeatRole.Player });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        var price = Ok(await CreateController(db).Get(1)).Price;
+
+        Assert.Equal(
+            new ParticipantPriceDto(
+                OriginalPrice: 1200,
+                Entry: 400 + 150,
+                Food: 45.50m + 30m,
+                Wear: 2 * 100,
+                SignedUpActivities: 30 + 30,
+                AssignedActivities: 30 + 20,
+                Other: 75,
+                Alea: 50),
+            price);
+        Assert.Equal(1010.50m, price.SignupTotal);
+        Assert.Equal(1000.50m, price.CheckInTotal);
+    }
+
+    [Fact]
+    public async Task Get_ShowsAnOriginalPriceOf0_WithoutAConfirmedSignup()
+    {
+        // Infosys's original_price defaults to 0 and the box shows it (the user, 2026-12-07)
+        using var db = CreateDbContext();
+        await AddAsync(db, 1);
+
+        var price = Ok(await CreateController(db).Get(1)).Price;
+
+        Assert.Equal(0, price.OriginalPrice);
+    }
+
+    [Fact]
+    public async Task Get_LeavesCancelledSchedulesOutOfThePrice()
+    {
+        // Infosys has no cancellation. The user decided (2026-12-05) that wishes and spots on a cancelled schedule
+        // cost nothing; the automatic spots of a Brætspilsdesigner included.
+        using var db = CreateDbContext();
+        await AddAsync(db, 1, p => p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId);
+        var room = new Room { Id = 1, Name = "Lokale A1", Location = "Skolen" };
+        var paid = Game(1, "Betalt spil");
+        paid.Price = 30;
+        var designerMeeting = Game(3, "Designermøde", AutoSignupCategory.Designer);
+        designerMeeting.Price = 20;
+        db.AddRange(room, paid, designerMeeting);
+        var cancelled = ScheduleOf(11, paid, Wednesday(14));
+        cancelled.CancelledAt = new DateTimeOffset(2027, 3, 1, 12, 0, 0, TimeSpan.Zero);
+        var cancelledMeeting = ScheduleOf(30, designerMeeting, Wednesday(18), room);
+        cancelledMeeting.CancelledAt = cancelled.CancelledAt;
+        db.AddRange(ScheduleOf(10, paid, Wednesday(9)), cancelled, ScheduleOf(31, designerMeeting, Wednesday(8), room), cancelledMeeting);
+        db.ScheduleSignups.AddRange(
+            new ScheduleSignup { ParticipantId = 1, ScheduleId = 10, Role = RunSeatRole.Player, Priority = 1 },
+            new ScheduleSignup { ParticipantId = 1, ScheduleId = 11, Role = RunSeatRole.Player, Priority = 2 });
+        db.Runs.AddRange(
+            new Run { Id = 100, ScheduleId = 10, Number = 1, RoomId = 1 },
+            new Run { Id = 110, ScheduleId = 11, Number = 1, RoomId = 1 });
+        db.RunSeats.AddRange(
+            new RunSeat { RunId = 100, SeatNumber = 1, ParticipantId = 1, Role = RunSeatRole.Player },
+            new RunSeat { RunId = 110, SeatNumber = 1, ParticipantId = 1, Role = RunSeatRole.Player });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        var participant = Ok(await CreateController(db).Get(1));
+
+        Assert.Equal(30m, participant.Price.SignedUpActivities);
+        // The seat on schedule 10 and the automatic spot on the meeting that is not cancelled
+        Assert.Equal(30m + 20m, participant.Price.AssignedActivities);
+        // The Aktiviteter box still lists every spot
+        Assert.Equal(4, participant.Programme!.Activities.Count);
+    }
+
+    [Fact]
+    public async Task Get_ShowsThePriceToEveryoneWhoCanOpenThePage()
+    {
+        // Infosys shows the Pris box to its Read-only roles too
+        using var db = CreateDbContext();
+        db.TicketTypes.Add(Ticket(1, "Indgang - Partout", TicketKind.Entrance, partout: true, price: 400));
+        db.ParticipantTickets.Add(new ParticipantTicket { ParticipantId = 1, TicketTypeId = 1 });
+        await AddAsync(db, 1);
+
+        var participant = Ok(await CreateController(db, canEdit: false).Get(1));
+
+        Assert.Null(participant.Details);
+        Assert.Equal(400m, participant.Price.Entry);
+    }
+
+    [Fact]
+    public async Task Get_FillsTheIndgangLinesFromTheTicketKinds_InTicketTypeIdOrder()
+    {
+        // Infosys visdeltager's Indgang/Mad box: deltagere_indgang in indgang id order. The kind decides the line
+        // (agreed 2026-11-24): entrance and sleeping have their own lines; Alea membership and the rest are "Andet".
+        using var db = CreateDbContext();
+        await AddAsync(db, 1);
+        await AddAsync(db, 2);
+        db.TicketTypes.AddRange(
+            Ticket(7, "Ottofest", TicketKind.Other),
+            Ticket(3, "Overnatning - Enkelt", TicketKind.Sleeping, day: 25),
+            Ticket(5, "Alea medlemskab", TicketKind.AleaMembership),
+            Ticket(1, "Indgang - Partout", TicketKind.Entrance, partout: true),
+            Ticket(9, "Indgang - Enkelt", TicketKind.Entrance, day: 26));
+        db.ParticipantTickets.AddRange(
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 7 },
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 3 },
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 5 },
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 1 },
+            new ParticipantTicket { ParticipantId = 2, TicketTypeId = 9 });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        var participant = Ok(await CreateController(db).Get(1));
+
+        Assert.Equal(
+            [
+                new ParticipantTicketDto(TicketLine.Entrance, true, new DateOnly(2027, 3, 24), "Indgang - Partout"),
+                new ParticipantTicketDto(TicketLine.Sleeping, false, new DateOnly(2027, 3, 25), "Overnatning - Enkelt"),
+                new ParticipantTicketDto(TicketLine.Other, false, new DateOnly(2027, 3, 24), "Alea medlemskab"),
+                // The name is shown as it is; Infosys showed "Fest" for "Ottofest"
+                new ParticipantTicketDto(TicketLine.Other, false, new DateOnly(2027, 3, 24), "Ottofest"),
+            ],
+            participant.Details!.Tickets);
+    }
+
+    [Theory]
+    [InlineData(TicketKind.Junior, TicketLine.Entrance)]
+    [InlineData(TicketKind.JuniorReserve, TicketLine.Entrance)]
+    [InlineData(TicketKind.Parent, TicketLine.Entrance)]
+    [InlineData(TicketKind.Mattress, TicketLine.Other)]
+    [InlineData(TicketKind.TicketFee, TicketLine.Other)]
+    [InlineData(TicketKind.Bus, TicketLine.Other)]
+    [InlineData(TicketKind.Party, TicketLine.Other)]
+    [InlineData(TicketKind.RichUncle, TicketLine.Other)]
+    [InlineData(TicketKind.SecretUncle, TicketLine.Other)]
+    [InlineData(TicketKind.BankFee, TicketLine.Other)]
+    public void TicketLineOf_PutsTheSignupKindsWhereTheirInfosysNamesDid(TicketKind kind, TicketLine line)
+    {
+        // Infosys's "Indgang" line held every ticket with "Indgang" in the name, including the junior and parent
+        // entrances (agreed 2026-12-06); the rest were "Andet"
+        Assert.Equal(line, ParticipantsController.TicketLineOf(kind));
+    }
+
+    [Fact]
+    public async Task Delete_RemovesTheParticipantsTickets()
+    {
+        // Infosys Deltagere::delete calls removeEntrance
+        using var db = CreateDbContext();
+        await AddAsync(db, 1, p => p.IsAnnulled = true);
+        await AddAsync(db, 2);
+        db.TicketTypes.Add(Ticket(4, "Indgang - Partout", TicketKind.Entrance, partout: true));
+        db.ParticipantTickets.AddRange(
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 4 },
+            new ParticipantTicket { ParticipantId = 2, TicketTypeId = 4 });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        Assert.IsType<OkObjectResult>(await CreateController(db).Delete(1));
+
+        Assert.Equal([2], db.ParticipantTickets.Select(t => t.ParticipantId));
+        Assert.Single(db.TicketTypes);
+    }
+
+    [Fact]
+    public async Task GetOptions_ListsTheTicketTypesInIdOrder()
+    {
+        // The search box's Indgang section (Infosys ParticipantModel::getAllIndgang)
+        using var db = CreateDbContext();
+        db.TicketTypes.AddRange(
+            Ticket(2, "Overnatning - Enkelt", TicketKind.Sleeping, day: 25),
+            Ticket(1, "Indgang - Partout", TicketKind.Entrance, partout: true));
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var options = Ok(await CreateController(db).GetOptions());
+
+        Assert.Equal(
+            [
+                new TicketTypeOptionDto(1, "Indgang - Partout", new DateOnly(2027, 3, 24), TicketKind.Entrance, true),
+                new TicketTypeOptionDto(2, "Overnatning - Enkelt", new DateOnly(2027, 3, 25), TicketKind.Sleeping, false),
+            ],
+            options.TicketTypes);
+    }
+
+    [Fact]
+    public async Task Search_FindsParticipantsByTheirTickets()
+    {
+        // Infosys search box, Indgang section: "ja" has the ticket, "nej" hasn't
+        using var db = CreateDbContext();
+        await AddAsync(db, 1);
+        await AddAsync(db, 2);
+        await AddAsync(db, 3);
+        db.TicketTypes.AddRange(Ticket(1, "Indgang - Partout", TicketKind.Entrance, partout: true), Ticket(2, "Ottofest", TicketKind.Other));
+        db.ParticipantTickets.AddRange(
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 1 },
+            new ParticipantTicket { ParticipantId = 1, TicketTypeId = 2 },
+            new ParticipantTicket { ParticipantId = 2, TicketTypeId = 1 });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+        async Task<IEnumerable<int>> Find(SearchLogic logic, params TicketChoice[] choices) =>
+            Ok(await CreateController(db).Search(Search(new ParticipantSearchStepDto(null, new ParticipantCriteria { Tickets = choices }, logic))))
+                .Rows.Select(r => r.Id);
+
+        Assert.Equal([1, 2], await Find(SearchLogic.And, new TicketChoice(1, true)));
+        Assert.Equal([2], await Find(SearchLogic.And, new TicketChoice(1, true), new TicketChoice(2, false)));
+        Assert.Equal([3], await Find(SearchLogic.And, new TicketChoice(1, false), new TicketChoice(2, false)));
+        // With "Or" each row is an alternative
+        Assert.Equal([1, 3], await Find(SearchLogic.Or, new TicketChoice(2, true), new TicketChoice(1, false)));
+        // A type that doesn't exist (any more) is had by nobody
+        Assert.Empty(await Find(SearchLogic.And, new TicketChoice(99, true)));
+        Assert.Equal([1, 2, 3], await Find(SearchLogic.And, new TicketChoice(99, false)));
+    }
+
+    // A T-shirt (wear type 1) with a Deltager price 100 (price 1) and the attribute 100 "Sort" (color); the seeded size
+    // 13 is "M"
+    private static async Task AddWearAsync(InfosysDbContext db)
+    {
+        var shirt = new WearType { Id = 1, NameDanish = "T-shirt" };
+        shirt.Prices.Add(new WearPrice { Id = 1, ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 100 });
+        db.WearTypes.Add(shirt);
+        db.WearAttributes.Add(new WearAttribute { Id = 100, Kind = WearAttributeKind.Color, NameDanish = "Sort", Position = 1 });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Get_FillsTheWearBoxInOrderIdOrder()
+    {
+        // Infosys visdeltager's Wear box: deltagere_wear_order without ORDER BY, the name with the non-size attributes
+        // (getWearName('da', false)), the size, the order's own price and "Udleveret"
+        using var db = CreateDbContext();
+        await AddAsync(db, 1);
+        await AddWearAsync(db);
+        var withAttributes = new ParticipantWearOrder { Id = 2, ParticipantId = 1, WearPriceId = 1, Amount = 2, IsReceived = true };
+        withAttributes.Attributes.Add(new ParticipantWearOrderAttribute { AttributeId = 100 });
+        withAttributes.Attributes.Add(new ParticipantWearOrderAttribute { AttributeId = 13 });
+        db.ParticipantWearOrders.AddRange(
+            withAttributes,
+            new ParticipantWearOrder { Id = 1, ParticipantId = 1, WearPriceId = 1, Amount = 1 });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        var participant = Ok(await CreateController(db).Get(1));
+
+        Assert.Equal(
+            [
+                new ParticipantWearOrderDto(1, "T-shirt", null, 100, false),
+                new ParticipantWearOrderDto(2, "T-shirt-Sort", "M", 100, true),
+            ],
+            participant.Details!.WearOrders);
+    }
+
+    [Fact]
+    public async Task Get_FillsTheHeltestyrkenTilmeldingerBoxByDayAndTime()
+    {
+        // Infosys visdeltager's .gdsbox: the category (none for "any", which the box shows as "Alle") and "Onsdag 7-12";
+        // by day and time instead of Infosys's text order (changed 2026-11-26)
+        using var db = CreateDbContext();
+        await AddAsync(db, 1);
+        db.ParticipantHeroAvailability.AddRange(
+            new ParticipantHeroAvailability { ParticipantId = 1, Date = new DateOnly(2027, 3, 24), Period = HeroPeriod.Afternoon, CategoryId = 5 },
+            new ParticipantHeroAvailability { ParticipantId = 1, Date = new DateOnly(2027, 3, 24), Period = HeroPeriod.Morning });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        var participant = Ok(await CreateController(db).Get(1));
+
+        Assert.Equal(
+            [
+                new ParticipantHeroSignupDto(null, new DateOnly(2027, 3, 24), "7-12"),
+                new ParticipantHeroSignupDto("Brandvagt", new DateOnly(2027, 3, 24), "12-17"),
+            ],
+            participant.Programme!.HeroSignups);
+    }
+
+    [Fact]
+    public async Task Delete_RemovesTheParticipantsHeroAvailability()
+    {
+        // Infosys Deltagere::delete calls removeDiySignup
+        using var db = CreateDbContext();
+        await AddAsync(db, 1, p => p.IsAnnulled = true);
+        await AddAsync(db, 2);
+        db.ParticipantHeroAvailability.AddRange(
+            new ParticipantHeroAvailability { ParticipantId = 1, Date = new DateOnly(2027, 3, 24), Period = HeroPeriod.Morning },
+            new ParticipantHeroAvailability { ParticipantId = 2, Date = new DateOnly(2027, 3, 24), Period = HeroPeriod.Morning });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        Assert.IsType<OkObjectResult>(await CreateController(db).Delete(1));
+
+        Assert.Equal([2], db.ParticipantHeroAvailability.Select(a => a.ParticipantId));
+    }
+
+    [Fact]
+    public async Task Search_TheHeltestyrkenTilmeldtColumnSaysWhetherTheParticipantCanHelp()
+    {
+        // Infosys has_hero_signup ("Heltestyrken, tilmeldt"): Ja when the participant has any period
+        using var db = CreateDbContext();
+        await AddAsync(db, 1);
+        await AddAsync(db, 2);
+        db.ParticipantHeroAvailability.Add(
+            new ParticipantHeroAvailability { ParticipantId = 2, Date = new DateOnly(2027, 3, 24), Period = HeroPeriod.Evening, CategoryId = 1 });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        var result = Ok(await CreateController(db).Search(new SearchParticipantsDto(null, ["hasHeroSignup"])));
+
+        Assert.Equal([false, true], result.Rows.Select(r => r.Values["hasHeroSignup"]));
+    }
+
+    [Fact]
+    public async Task Delete_RemovesTheParticipantsWearOrders()
+    {
+        // Infosys Deltagere::delete calls removeAllWear
+        using var db = CreateDbContext();
+        await AddAsync(db, 1, p => p.IsAnnulled = true);
+        await AddAsync(db, 2);
+        await AddWearAsync(db);
+        db.ParticipantWearOrders.AddRange(
+            new ParticipantWearOrder { ParticipantId = 1, WearPriceId = 1, Amount = 1 },
+            new ParticipantWearOrder { ParticipantId = 2, WearPriceId = 1, Amount = 1 });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        Assert.IsType<OkObjectResult>(await CreateController(db).Delete(1));
+
+        Assert.Equal([2], db.ParticipantWearOrders.Select(o => o.ParticipantId));
     }
 
     [Fact]

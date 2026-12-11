@@ -1,0 +1,101 @@
+<app-card class="signup-config" [title]="'signupConfig.title' | translate">
+  @if (loading()) {
+  <p role="status">{{ 'signupConfig.loading' | translate }}</p>
+  } @if (loadError(); as error) {
+  <p class="error load-error" role="alert">{{ 'signupConfig.' + error | translate }}</p>
+  @if (error !== 'forbidden') {
+  <app-button class="retry" appearance="quiet" (click)="load()">{{ 'signupConfig.retry' | translate }}</app-button>
+  } } @if (modules().length) {
+  <div class="form-field module-select">
+    <label for="signup-config-module">{{ 'signupConfig.module' | translate }}</label>
+    <nz-select
+      nzId="signup-config-module"
+      name="module"
+      [nzPlaceHolder]="'signupConfig.chooseModule' | translate"
+      [ngModel]="moduleKey()"
+      (ngModelChange)="moduleKey.set($event)"
+    >
+      @for (module of modules(); track module.key) {
+      <nz-option [nzValue]="module.key" [nzLabel]="module.key" />
+      }
+    </nz-select>
+  </div>
+  } @if (module()) {
+  <div class="settings">
+    <ng-container *ngTemplateOutlet="settings; context: { $implicit: tree() }" />
+  </div>
+  }
+</app-card>
+
+<ng-template #settings let-nodes>
+  @for (node of nodes; track node.name) { @switch (node.kind) { @case ('group') {
+  <fieldset class="group" [attr.data-path]="node.path.join('::')">
+    <legend>
+      @if (isLanguage(node.name)) {
+      <ng-container *ngTemplateOutlet="flag; context: { $implicit: node.name }" />
+      } @else { {{ node.name }} }
+    </legend>
+    <ng-container *ngTemplateOutlet="settings; context: { $implicit: node.children }" />
+  </fieldset>
+  } @case ('number') {
+  <div class="setting number" [attr.data-path]="node.path.join('::')" [class.changed]="isChanged(node)">
+    <label [for]="fieldId(node)">{{ node.name }}</label>
+    <input
+      appInput
+      type="number"
+      [id]="fieldId(node)"
+      [value]="shownValue(node)"
+      (input)="change(node, $event)"
+      (keydown)="keydown($event, node)"
+    />
+    <ng-container *ngTemplateOutlet="save; context: { $implicit: node }" />
+  </div>
+  } @case ('text') {
+  <div class="setting text" [attr.data-path]="node.path.join('::')" [class.changed]="isChanged(node)">
+    <label [for]="fieldId(node)">
+      @if (isLanguage(node.name)) {
+      <ng-container *ngTemplateOutlet="flag; context: { $implicit: node.name }" />
+      } @else { {{ node.name }} }
+    </label>
+    <textarea
+      appInput
+      [id]="fieldId(node)"
+      [rows]="rows(node)"
+      [value]="shownValue(node)"
+      (input)="change(node, $event)"
+      (keydown)="keydown($event, node)"
+    ></textarea>
+    <ng-container *ngTemplateOutlet="save; context: { $implicit: node }" />
+  </div>
+  } @case ('boolean') {
+  <div class="setting boolean" [attr.data-path]="node.path.join('::')">
+    <label nz-checkbox [ngModel]="node.value" [nzDisabled]="busy()" (ngModelChange)="updateBoolean(node, $event)">
+      {{ node.name }}
+    </label>
+    <ng-container *ngTemplateOutlet="save; context: { $implicit: node }" />
+  </div>
+  } @default {
+  <div class="setting empty" [attr.data-path]="node.path.join('::')">
+    <span class="name">{{ node.name }}</span>
+    <span class="hint">{{ 'signupConfig.empty' | translate }}</span>
+  </div>
+  } } }
+</ng-template>
+
+<ng-template #save let-node>
+  @if (isChanged(node)) {
+  <app-button class="text-submit" appearance="primary" size="small" [disabled]="busy()" (click)="updateValue(node)">
+    {{ 'signupConfig.save' | translate }}
+  </app-button>
+  } @if (error(node); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+  }
+</ng-template>
+
+<ng-template #flag let-lang>
+  <img
+    class="flag"
+    [src]="lang === 'en' ? '/assets/img/flag_en.svg' : '/assets/img/flag_dk.svg'"
+    [alt]="'signupConfig.languageNames.' + lang | translate"
+  />
+</ng-template>

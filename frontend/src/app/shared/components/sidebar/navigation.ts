@@ -1,3 +1,5 @@
+import { WEAR_LINKS, WEAR_PRIVILEGES } from '../../../features/wear/wear-links';
+
 export interface NavigationLink {
   label: string;
   path?: string;
@@ -18,13 +20,15 @@ const participantView = ['participant_view', 'participant_edit'] as const;
 const participantEdit = ['participant_edit'] as const;
 const activityView = ['activity_view', 'activity_edit'] as const;
 const activityEdit = ['activity_edit'] as const;
+const entranceView = ['entrance_view', 'entrance_edit'] as const;
+const entranceEdit = ['entrance_edit'] as const;
 
 export const navigation: readonly NavigationItem[] = [
   { label: 'infosysNav.overview', icon: 'dashboard', path: '/' },
   {
     label: 'nav.participants',
     icon: 'team',
-    activePaths: ['/participants', '/id-card-templates'],
+    activePaths: ['/participants', '/id-card-templates', '/check-in'],
     links: [
       { label: 'participants.allParticipants', path: '/participants', privileges: participantView },
       {
@@ -36,7 +40,8 @@ export const navigation: readonly NavigationItem[] = [
       { label: 'infosysNav.gameMasters' },
       { label: 'participants.createTitle', path: '/participants/new', privileges: participantEdit },
       { label: 'infosysNav.createAndCheckIn' },
-      { label: 'infosysNav.checkIn' },
+      // Infosys: Infonaut and Admin. Here participant editors and the check-in privilege (agreed 2026-12-08).
+      { label: 'infosysNav.checkIn', path: '/check-in', privileges: ['participant_edit', 'checkin_edit'] },
       { label: 'infosysNav.doubleBookings' },
       { label: 'infosysNav.refunds' },
       { label: 'infosysNav.outstandingPayments' },
@@ -87,17 +92,10 @@ export const navigation: readonly NavigationItem[] = [
   {
     label: 'infosysNav.wear',
     icon: 'skin',
-    activePaths: ['/resources/wear'],
+    activePaths: ['/wear'],
     links: [
-      { label: 'infosysNav.overview', path: '/resources/wear' },
-      { label: 'infosysNav.wearOrderOverview' },
-      { label: 'infosysNav.allWearOrders' },
-      { label: 'infosysNav.pendingWearOrders' },
-      { label: 'infosysNav.wearTypes', path: '/resources/wear' },
-      { label: 'infosysNav.createWearType' },
-      { label: 'infosysNav.editWearProperties' },
-      { label: 'infosysNav.uploadWearImage' },
-      { label: 'infosysNav.wearPickup' },
+      { label: 'wear.menu.overview', path: '/wear', privileges: WEAR_PRIVILEGES },
+      ...WEAR_LINKS.map(link => ({ label: 'wear.menu.' + link.key, path: link.path, privileges: link.privileges })),
     ],
   },
   {
@@ -138,10 +136,11 @@ export const navigation: readonly NavigationItem[] = [
   {
     label: 'infosysNav.admission',
     icon: 'barcode',
+    activePaths: ['/resources/tickets'],
     links: [
-      { label: 'infosysNav.admissionTypes' },
-      { label: 'infosysNav.createAdmissionType' },
-      { label: 'infosysNav.statistics' },
+      { label: 'infosysNav.admissionTypes', path: '/resources/tickets', privileges: entranceView },
+      { label: 'infosysNav.createAdmissionType', path: '/resources/tickets/new', privileges: entranceEdit },
+      { label: 'infosysNav.statistics', path: '/resources/tickets/stats', privileges: entranceView },
     ],
   },
   { label: 'infosysNav.shop', icon: 'shopping-cart', path: '/shop' },
@@ -158,13 +157,28 @@ export const navigation: readonly NavigationItem[] = [
       { label: 'infosysNav.privileges', path: '/user-management/roles', adminOnly: true },
       { label: 'infosysNav.generateNameBadges' },
       { label: 'infosysNav.evaluationEmail' },
-      { label: 'infosysNav.resetSignup' },
     ],
   },
   {
     label: 'nav.signup',
     icon: 'user-switch',
-    links: [{ label: 'infosysNav.customizeSignupPages' }, { label: 'infosysNav.signupSettings' }],
+    activePaths: [
+      '/management/signup-settings',
+      '/management/signup-pages',
+      '/management/signup-submissions',
+      '/management/signup-reset',
+    ],
+    links: [
+      { label: 'infosysNav.customizeSignupPages', path: '/management/signup-pages', privileges: ['signup_form_edit'] },
+      { label: 'infosysNav.signupSettings', path: '/management/signup-settings', privileges: ['signup_form_edit'] },
+      {
+        label: 'infosysNav.signupSubmissions',
+        path: '/management/signup-submissions',
+        privileges: ['signup_form_edit'],
+      },
+      // Infosys had it in the Admin menu; moved here on 2026-12-07, still only for the Admin role
+      { label: 'infosysNav.resetSignup', path: '/management/signup-reset', adminOnly: true },
+    ],
   },
   { label: 'infosysNav.tasks', icon: 'profile', path: '/communications' },
 ];

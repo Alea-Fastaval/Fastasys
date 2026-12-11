@@ -1,0 +1,81 @@
+<div class="page-container">
+  <header class="page-header">
+    <app-button appearance="quiet" route="/resources/tickets" icon="arrow-left">
+      {{ 'tickets.allTitle' | translate }}
+    </app-button>
+  </header>
+
+  @if (flash) {
+  <p class="flash" [class.error]="flash.type === 'error'">{{ 'tickets.messages.' + flash.key | translate }}</p>
+  } @if (notFound()) {
+  <p class="flash error">{{ 'tickets.messages.notFound' | translate }}</p>
+  } @if (type(); as t) {
+  <app-card [title]="('tickets.fields.name' | translate) + ': ' + t.name">
+    @if (mayEdit) {
+    <div class="card-actions">
+      <app-button [route]="['/resources/tickets', t.id, 'edit']" icon="edit">
+        {{ 'tickets.editDelete' | translate }}
+      </app-button>
+    </div>
+    }
+
+    <dl class="field-list">
+      <div>
+        <dt>{{ 'tickets.fields.id' | translate }}:</dt>
+        <dd class="id">{{ t.id }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'tickets.fields.name' | translate }}:</dt>
+        <dd class="name">{{ t.name }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'tickets.fields.price' | translate }}:</dt>
+        <dd class="price">{{ priceText(t.price) }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'tickets.fields.kind' | translate }}:</dt>
+        <dd class="kind">{{ 'tickets.kinds.' + t.kind | translate }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'tickets.fields.isAllConvention' | translate }}:</dt>
+        <dd class="all-convention">{{ (t.isAllConvention ? 'common.yes' : 'common.no') | translate }}</dd>
+      </div>
+      <!-- A partout type and an Alea membership have no day of their own, like in the form -->
+      @if (hasOwnDay(t)) {
+      <div>
+        <dt>{{ 'tickets.fields.day' | translate }}:</dt>
+        <dd class="day">{{ dayText(t.day) }}</dd>
+      </div>
+      }
+      <!-- Who the signup gives the type to, like in the form: only entrance and sleep tickets use it -->
+      @if (hasAudience(t)) {
+      <div>
+        <dt>{{ 'tickets.fields.ageGroup' | translate }}:</dt>
+        <dd class="age-group">{{ 'tickets.ageGroups.' + t.ageGroup | translate }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'tickets.fields.isForAleaMembers' | translate }}:</dt>
+        <dd class="alea">{{ (t.isForAleaMembers ? 'common.yes' : 'common.no') | translate }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'tickets.fields.isForOrganizers' | translate }}:</dt>
+        <dd class="organizers">{{ (t.isForOrganizers ? 'common.yes' : 'common.no') | translate }}</dd>
+      </div>
+      } @if (t.kind === 'Sleeping') {
+      <div>
+        <dt>{{ 'tickets.fields.isFastaFamily' | translate }}:</dt>
+        <dd class="fasta-family">{{ (t.isFastaFamily ? 'common.yes' : 'common.no') | translate }}</dd>
+      </div>
+      }
+      <div>
+        <dt>{{ 'tickets.fields.isOfferedInSignup' | translate }}:</dt>
+        <dd class="offered">{{ (t.isOfferedInSignup ? 'common.yes' : 'common.no') | translate }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'tickets.fields.soldCount' | translate }}:</dt>
+        <dd class="sold">{{ t.soldCount }}</dd>
+      </div>
+    </dl>
+  </app-card>
+  }
+</div>

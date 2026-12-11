@@ -4,13 +4,13 @@ using Fastasys.ApiService.Controllers;
 namespace Fastasys.Tests;
 
 // Pins the totals of the Infosys Pris breakdown box (Deltagere::calcSignupTotal / calcRealTotal in
-// entities/deltagere.php). The amounts behind them come when tickets, food, wear and activity signups are ported.
+// entities/deltagere.php). The lines behind them are pinned in PriceRulesTests.
 public class ParticipantPriceTests
 {
     private static readonly ParticipantPriceDto Price = new(
         OriginalPrice: 1000,
         Entry: 400,
-        Food: 150,
+        Food: 150.50m,
         Wear: 200,
         SignedUpActivities: 90,
         AssignedActivities: 30,
@@ -21,32 +21,32 @@ public class ParticipantPriceTests
     public void SignupTotal_CountsTheActivitiesSignedUpFor()
     {
         // calcTotal(true): entry + food + activities from signup wishes + wear + Alea + other
-        Assert.Equal(400 + 150 + 90 + 200 + 50 + 75, Price.SignupTotal);
+        Assert.Equal(400 + 150.50m + 90 + 200 + 50 + 75, Price.SignupTotal);
     }
 
     [Fact]
     public void CheckInTotal_CountsTheActivitiesAssigned()
     {
         // calcTotal(false): the same with activities from the participant's seats
-        Assert.Equal(400 + 150 + 30 + 200 + 50 + 75, Price.CheckInTotal);
+        Assert.Equal(400 + 150.50m + 30 + 200 + 50 + 75, Price.CheckInTotal);
     }
 
     [Fact]
     public void Totals_LeaveTheOriginalPriceOut()
     {
         // "Oprindelig pris fra tilmelding" is shown for comparison only
-        var cheaper = Price with { OriginalPrice = 0 };
+        var withoutOriginal = Price with { OriginalPrice = 0 };
 
-        Assert.Equal(Price.SignupTotal, cheaper.SignupTotal);
-        Assert.Equal(Price.CheckInTotal, cheaper.CheckInTotal);
+        Assert.Equal(Price.SignupTotal, withoutOriginal.SignupTotal);
+        Assert.Equal(Price.CheckInTotal, withoutOriginal.CheckInTotal);
     }
 
     [Fact]
-    public void Totals_AreSentToTheFrontend()
+    public void Totals_AreSentToTheFrontend_WithØre()
     {
-        var json = JsonSerializer.Serialize(Price, JsonSerializerOptions.Web);
+        var json = JsonSerializer.SerializeToElement(Price, JsonSerializerOptions.Web);
 
-        Assert.Contains("\"signupTotal\":965", json);
-        Assert.Contains("\"checkInTotal\":905", json);
+        Assert.Equal(965.50m, json.GetProperty("signupTotal").GetDecimal());
+        Assert.Equal(905.50m, json.GetProperty("checkInTotal").GetDecimal());
     }
 }

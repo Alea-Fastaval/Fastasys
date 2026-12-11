@@ -109,7 +109,7 @@
     "shop": "Kiosk & Salg",
     "resources": "Ressourcer",
     "food": "Mad & Forplejning",
-    "wear": "Wear & Merchandise",
+    "wear": "Wear",
     "rooms": "Lokaler & Rum",
     "boardgames": "Brætspiludlån",
     "communications": "Kommunikation",
@@ -155,14 +155,6 @@
     "createRoom": "Opret lokale",
     "sleepingStatistics": "Sovestatistik",
     "wear": "Wear",
-    "wearOrderOverview": "Bestillingsoversigt",
-    "allWearOrders": "Alle bestillinger",
-    "pendingWearOrders": "Ikke-udleverede",
-    "wearTypes": "Wear-typer",
-    "createWearType": "Opret wear-type",
-    "editWearProperties": "Redigér egenskaber",
-    "uploadWearImage": "Upload billede",
-    "wearPickup": "Wear-udlevering",
     "food": "Mad",
     "foodTypes": "Madtyper",
     "createFoodType": "Opret madtype",
@@ -193,6 +185,7 @@
     "resetSignup": "Nulstil tilmelding",
     "customizeSignupPages": "Tilpas sider",
     "signupSettings": "Indstillinger",
+    "signupSubmissions": "Ubekræftede tilmeldinger",
     "tasks": "Opgaver"
   },
   "common": {
@@ -420,6 +413,7 @@
       "maxRulesGuideGames": "Max Regelformidler",
       "pronouns": "Pronomen",
       "sleepingAreas": "Ønskede soveområder",
+      "hasHeroSignup": "Heltestyrken, tilmeldt",
       "adminNote": "Admin note",
       "messageToParticipant": "Besked fra FV",
       "paymentNote": "Betalingsnote",
@@ -483,7 +477,8 @@
         "Union": "Tilføj søgning til tidligere resultat",
         "Difference": "Træk tidligere resultat fra denne søgning"
       },
-      "submit": "Søg"
+      "submit": "Søg",
+      "tickets": "Indgang"
     },
     "fields": {
       "birthDate": "Fødselsdato",
@@ -546,13 +541,26 @@
       "paymentMode": "Betalings mode",
       "characterSheet": "Spillerseddel"
     },
+    "newPassword": {
+      "button": "Nyt kodeord",
+      "confirm": "Lav et nyt kodeord til deltageren? Det gamle kodeord holder op med at virke.",
+      "shown": "Deltagerens nye kodeord er {{password}}. Det vises kun her, så giv det videre til deltageren nu."
+    },
+    "checkIn": {
+      "outstanding": "Deltageren har et udestående med Fastaval.",
+      "pay": "Deltageren skal betale {{amount}} ekstra",
+      "refund": "Deltageren skal have {{amount}} tilbage",
+      "markPaid": "Marker betalt og fortsæt",
+      "cancel": "Fortryd",
+      "done": "Checkin gennemført",
+      "failed": "Kunne ikke tjekke deltageren ind."
+    },
     "wear": {
       "title": "Wear",
       "pieces": "stk.",
       "size": "str.",
       "received": "Udleveret",
-      "notReceived": "Ikke udleveret",
-      "notPorted": "Wear er ikke flyttet til Fastasys endnu."
+      "notReceived": "Ikke udleveret"
     },
     "entranceFood": {
       "title": "Indgang / Mad",
@@ -561,11 +569,8 @@
       "other": "Andet",
       "meals": "Mad",
       "partout": "Partout",
-      "digital": "(Digital)",
       "received": "Udleveret",
-      "notReceived": "Ikke udleveret",
-      "ticketsNotPorted": "Indgang er ikke flyttet til Fastasys endnu.",
-      "mealsNotPorted": "Mad er ikke flyttet til Fastasys endnu."
+      "notReceived": "Ikke udleveret"
     },
     "sleeping": {
       "title": "Soveplads",
@@ -582,13 +587,12 @@
       "activities": "Aktiviteter",
       "other": "Andet (fest, gebyrer, etc)",
       "alea": "Alea",
-      "signupTotal": "Pris for tilmelding (inklusiv ændringer fra infosys)",
+      "signupTotal": "Pris for tilmelding (inklusiv ændringer fra Fastasys)",
       "amountPaid": "Forudbetalt",
       "signupDifference": "Difference for tilmelding",
       "unassignedActivities": "Pris for ikke tildelte aktiviteter",
-      "checkInTotal": "Total pris ved chek-ind",
-      "checkInDifference": "Difference ved check-ind ({{total}} - {{paid}}):",
-      "notPorted": "Priser er ikke flyttet til Fastasys endnu."
+      "checkInTotal": "Total pris ved check-ind",
+      "checkInDifference": "Difference ved check-ind ({{total}} - {{paid}}):"
     },
     "idCard": {
       "title": "IDkort",
@@ -603,7 +607,16 @@
       "title": "Heltestyrke, Opgaver"
     },
     "heroSignups": {
-      "title": "Heltestyrken, Tilmeldinger"
+      "title": "Heltestyrken, Tilmeldinger",
+      "anyCategory": "Alle"
+    },
+    "heroAvailability": {
+      "title": "Opdater Heltestyrke Tilmeldinger",
+      "category": "Kategori",
+      "day": "Dag",
+      "period": "Tid",
+      "add": "Tilføj vagt",
+      "cancel": "Fortryd"
     },
     "heroForceNotPorted": "Heltestyrken er ikke flyttet til Fastasys endnu.",
     "activities": {
@@ -666,7 +679,11 @@
       "signupNotFound": "Kan ikke finde afvikling",
       "signupNoGameMasters": "Aktiviteten har ingen spilledere.",
       "signupUpdateFailed": "Kunne ikke opdatere deltageren.",
-      "signupDeleteFailed": "Kunne ikke slette tilmeldingen"
+      "signupDeleteFailed": "Kunne ikke slette tilmeldingen",
+      "entranceFoodWearUpdateFailed": "Kunne ikke opdatere deltageren.",
+      "heroAvailabilityUpdateFailed": "Kunne ikke opdatere deltageren.",
+      "heroAvailabilityNotUpdated": "Deltagerens Heltetjanser-tilmeldinger blev ikke opdateret.",
+      "passwordCreateFailed": "Kunne ikke lave et nyt kodeord."
     },
     "seats": {
       "title": "Opdater Aktiviteter",
@@ -690,6 +707,16 @@
       "delete": "Slet",
       "confirmDelete": "Er du sikker?",
       "sortTitle": "Sorter efter prioritet"
+    },
+    "entranceFoodWear": {
+      "editTitle": "Rediger indgang og wear",
+      "ticketType": "Indgangs-type",
+      "choose": "Vælg",
+      "add": "Tilføj",
+      "wear": "Wear",
+      "wearType": "Wear",
+      "price": "Pris",
+      "amount": "Antal"
     }
   },
   "activities": {
@@ -822,6 +849,29 @@
     "loading": "Henter ID-kortene ...",
     "none": "Ingen ID-kort at vise.",
     "failed": "ID-kortene kunne ikke hentes."
+  },
+  "checkIn": {
+    "title": "Check-in",
+    "scan": "Indtast/scan deltager id",
+    "submit": "Check-in",
+    "result": "Resultat",
+    "undo": "Undo",
+    "checkedIn": "{{name}} (ID: {{id}}) er nu tjekket ind - hvis det er en fejl, så tryk på Undo-knappen.",
+    "undone": "{{name}} (ID: {{id}}) er nu markeret ikke-tjekket-ind - hvis det er en fejl, så tryk på Undo-knappen.",
+    "owes": "Deltageren skylder at betale {{amount}}.",
+    "refund": "Deltageren skal have {{amount}} tilbage.",
+    "sleeps": "Deltageren sover på Fastaval.",
+    "under18": "Deltageren er under 18 år.",
+    "error": "Fejl:",
+    "errors": {
+      "noInput": "Intet id indtastet",
+      "noId": "bruger id mangler",
+      "notFound": "ingen bruger med det id",
+      "alreadyCheckedIn": "deltageren (ID: {{id}}) er allerede tjekket ind.",
+      "annulled": "deltageren (ID: {{id}}) er annulleret.",
+      "undoFailed": "Kunne ikke fjerne sidste registrering",
+      "unknown": "Der skete en ukendt fejl"
+    }
   },
   "idCardTemplates": {
     "title": "ID skabeloner",
@@ -976,18 +1026,230 @@
     "tabFood": "Mad & Forplejning",
     "tabWear": "Wear & Merchandise",
     "tabRooms": "Lokaler & Rum",
-    "foodTitle": "Mad & Forplejning",
-    "foodSubtitle": "Administrer forplejningsmuligheder, madbilletter og deltagernes kostbehov.",
-    "wearTitle": "Wear & Merchandise",
-    "wearSubtitle": "Administrer t-shirts, hættetrøjer og officielt Fastaval-merchandise.",
     "roomsTitle": "Lokaler & Rum",
     "roomsSubtitle": "Administrer konventionslokaler, sovesale og aktivitetsrum.",
-    "orderFood": "Bestil madbillet",
-    "orderWear": "Bestil merchandise",
     "capacity": "Kapacitet",
     "location": "Placering",
     "stock": "Lagerbeholdning",
     "size": "Størrelse"
+  },
+  "wear": {
+    "title": "Wear",
+    "youCan": "Du kan:",
+    "links": {
+      "breakdown": "se oversigt over bestilt wear",
+      "orders": "se alle wear-bestillinger",
+      "unfilled": "se alle ikke-udleverede wear-bestillinger",
+      "types": "se alle wear-typer",
+      "create": "oprette en wear-type",
+      "attributes": "Rediger wear egenskaber",
+      "uploadImage": "Upload billede til wear",
+      "handout": "åbne wearuddelings-interfacet"
+    },
+    "menu": {
+      "overview": "Oversigt",
+      "breakdown": "Bestillings-oversigt",
+      "orders": "Alle bestillinger",
+      "unfilled": "Alle ikke-udleverede",
+      "types": "Wear-typer",
+      "create": "Opret wear-type",
+      "attributes": "Rediger wear egenskaber",
+      "uploadImage": "Upload billede til wear",
+      "handout": "Wear-udlevering"
+    },
+    "typesTitle": "Wear-typer",
+    "create": "Opret wear-type",
+    "detailTitle": "Wear",
+    "editDelete": "ret/slet",
+    "createTitle": "Opret wear",
+    "editTitle": "Opdater wear",
+    "deleteConfirmTitle": "Slet wear typen {{name}}?",
+    "moveUp": "Flyt op",
+    "moveDown": "Flyt ned",
+    "orderedHint": "Kan ikke slettes: {{count}} bestillinger er lavet til prisen.",
+    "fields": {
+      "id": "Id",
+      "nameDanish": "Navn",
+      "descriptionDanish": "Beskrivelse",
+      "nameEnglish": "Engelsk titel",
+      "descriptionEnglish": "Engelsk beskrivelse",
+      "maxOrder": "Maks bestilling",
+      "isRequired": "Påkrævet",
+      "position": "Rækkefølge",
+      "category": "Brugerkategori",
+      "price": "Pris",
+      "variants": "Varianter",
+      "images": "Indstillinger for billeder",
+      "prices": "Wear priser",
+      "danish": "Dansk",
+      "english": "Engelsk",
+      "all": "Alle",
+      "chooseImage": "Vælg billede"
+    },
+    "kinds": {
+      "Model": "model",
+      "Design": "design",
+      "Color": "color",
+      "Size": "size"
+    },
+    "buttons": {
+      "create": "Opret",
+      "update": "Opdater",
+      "cancel": "Fortryd",
+      "delete": "Slet",
+      "addVariant": "Tilføj variant",
+      "addImage": "Tilføj billede",
+      "cancelImage": "Annulér",
+      "confirmImage": "Tilføj billede",
+      "addPrice": "Tilføj",
+      "removePrice": "Slet",
+      "addAttribute": "Tilføj egenskab",
+      "saveAttribute": "Gem",
+      "upload": "Upload"
+    },
+    "attributesTitle": "Rediger wear egenskaber",
+    "newAttributeDanish": "navn",
+    "newAttributeEnglish": "name",
+    "uploadTitle": "Upload billede til wear",
+    "breakdown": {
+      "title": "Bestillings-oversigt",
+      "ordered": "Bestilt wear",
+      "total": "I alt",
+      "noSize": "Ingen størrelse"
+    },
+    "orders": {
+      "title": "Alle bestillinger",
+      "unfilledTitle": "Alle ikke-udleverede",
+      "print": "Print version",
+      "id": "ID",
+      "name": "Navn",
+      "kind": "Kategori",
+      "amount": "Antal",
+      "size": "Str.",
+      "status": "Status",
+      "received": "Udleveret",
+      "notReceived": "Ikke udleveret",
+      "markReceived": "Marker udleveret",
+      "undoReceived": "Fortryd udlevering",
+      "miniTitle": "Liste over {{name}} bestillinger"
+    },
+    "handout": {
+      "title": "Wear udlevering",
+      "scan": "Indtast/scan deltager id",
+      "mark": "Marker udleveret",
+      "result": "Resultat",
+      "undo": "Undo",
+      "pieces": "stk.",
+      "inSize": "i str.",
+      "marked": "{{name}} (ID: {{id}}) markeret wear modtaget - hvis det er en fejl, så tryk på Undo-knappen. Wear, der skal udleveres:",
+      "undone": "{{name}} (ID: {{id}}) har fået slettet markeringen for udlevering af wear. Wear markeret ikke udleveret:",
+      "error": "Fejl:",
+      "errors": {
+        "noInput": "Intet id indtastet",
+        "noId": "bruger id mangler",
+        "notFound": "ingen bruger med det id",
+        "noShow": "deltageren er ikke tjekket ind endnu",
+        "annulled": "deltageren (ID: {{id}}) er annulleret.",
+        "notCheckedIn": "deltageren (ID: {{id}}) er ikke tjekket ind.",
+        "noWear": "deltageren (ID: {{id}}) har ikke bestilt wear.",
+        "alreadyReceived": "deltageren (ID: {{id}}) har allerede fået udleveret noget af sit wear.",
+        "undoFailed": "Kunne ikke fjerne sidste registrering",
+        "unknown": "Der skete en ukendt fejl"
+      }
+    },
+    "messages": {
+      "created": "Wear typen blev oprettet.",
+      "createFailed": "Wear typen kunne ikke oprettes.",
+      "notCreated": "Wear typen blev ikke oprettet.",
+      "updated": "Wear type blev opdateret.",
+      "updateFailed": "Kunne ikke opdatere wear typen.",
+      "notUpdated": "Wear-typen blev ikke opdateret.",
+      "deleted": "Wear typen blev slettet",
+      "deleteFailed": "Kunne ikke slette wear typen",
+      "inUse": "Denne wear type har allerede {{count}} bestillinger. For at slette wear typen skal du slette disse bestillinger. (Hvis tilmeldingen ikke er åbnet endnu kan du eventuelt nulstille hele tilmeldingen)",
+      "priceOrdered": "Prisen for {{category}} kunne ikke fjernes, fordi deltagere har bestilt til den.",
+      "notFound": "Ups! Kunne ikke finde nogen deltagere efter hvad du tastede.",
+      "loadFailed": "Kunne ikke hente wear.",
+      "moveFailed": "Kunne ikke flytte wear-typen.",
+      "attributeSaveFailed": "Kunne ikke gemme egenskaben.",
+      "uploaded": "Billedet {{name}} blev uploaded.",
+      "notImage": "Infosys kunne ikke genkende filen som et billede",
+      "nameTaken": "Der findes allerede en fil med samme navn",
+      "tooLarge": "Billedet er for stort. Det må højst fylde 10 MB.",
+      "uploadFailed": "Der skete en ukendt fejl under upload",
+      "markFailed": "Kunne ikke ændre markeringen"
+    }
+  },
+  "tickets": {
+    "allTitle": "Alle indgangs-typer",
+    "create": "Opret indgangs-type",
+    "createTitle": "Opret indgang",
+    "editTitle": "Opdater indgang",
+    "editDelete": "Ret/slet",
+    "partout": "Partout",
+    "deleteConfirmTitle": "Slet indgang?",
+    "fields": {
+      "id": "Id",
+      "name": "Type",
+      "price": "Pris",
+      "day": "Dag",
+      "kind": "Art",
+      "isAllConvention": "Hele Fastaval (partout)",
+      "ageGroup": "Aldersgruppe",
+      "isForAleaMembers": "Til Alea-medlemmer",
+      "isForOrganizers": "Til arrangører",
+      "isFastaFamily": "FastaFamily",
+      "isOfferedInSignup": "Kan vælges i tilmeldingen",
+      "soldCount": "Antal solgt"
+    },
+    "ageGroups": {
+      "All": "Alle",
+      "Child": "Barn",
+      "Young": "Ung",
+      "Adult": "Voksen"
+    },
+    "kinds": {
+      "Entrance": "Indgang",
+      "Sleeping": "Overnatning",
+      "AleaMembership": "Alea-medlemskab",
+      "Other": "Andet",
+      "Junior": "Indgang, junior",
+      "JuniorReserve": "Indgang, junior-reserve",
+      "Parent": "Indgang, forælder",
+      "Mattress": "Leje af madras",
+      "TicketFee": "Billetgebyr",
+      "Bus": "Fastavalbussen",
+      "Party": "Fest",
+      "RichUncle": "Rig onkel",
+      "SecretUncle": "Hemmelig onkel",
+      "BankFee": "Bankoverførselsgebyr"
+    },
+    "buttons": {
+      "create": "Opret",
+      "update": "Opdater",
+      "cancel": "Fortryd",
+      "delete": "Slet"
+    },
+    "stats": {
+      "title": "Statistik",
+      "heading": "Indgangs stats",
+      "entrancePartout": "Indgang, partout",
+      "sleepingPartout": "Overnatning, partout",
+      "entranceDay": "Indgang, enkelt dag",
+      "sleepingDay": "Overnatning, enkelt dag"
+    },
+    "messages": {
+      "created": "Indgangs-typen blev oprettet.",
+      "createFailed": "Indgangs-typen kunne ikke oprettes.",
+      "updated": "Indgangs-typen blev opdateret.",
+      "updateFailed": "Kunne ikke opdatere indgangs-typen.",
+      "notUpdated": "indgangs-typen blev ikke opdateret.",
+      "deleted": "Indgangs-typen blev slettet",
+      "deleteFailed": "Kunne ikke slette indgangs-typen",
+      "notFound": "Kunne ikke finde indgang ud fra kriteriet.",
+      "loadFailed": "Kunne ikke hente indgangs-typerne.",
+      "noConventionDays": "Fastavals datoer er ikke sat, så der kan ikke vælges en dag."
+    }
   },
   "boardgames": {
     "title": "Brætspiludlån (Brætspiludlån)",
@@ -1035,5 +1297,154 @@
     "saveFailed": "Kunne ikke gemme aktivitetsindstillingerne. Prøv igen.",
     "saved": "Aktivitetsindstillingerne er gemt.",
     "forbidden": "Du har ikke adgang til at ændre aktivitetsindstillinger."
+  },
+  "signupSettings": {
+    "title": "Tilmeldingsindstillinger",
+    "opening": "Åbning",
+    "description": "Tilmeldingen er kun åben, når den er slået til her, og åbningsdagen er begyndt. Efter sidste dag for almindelig tilmelding er der sen tilmelding, indtil tilmeldingen bliver slået fra.",
+    "switch": "Tilmeldingen er slået til",
+    "status": {
+      "open": "Tilmeldingen er åben.",
+      "openLate": "Tilmeldingen er åben. Det er sen tilmelding.",
+      "closedSwitchedOff": "Tilmeldingen er lukket, fordi den ikke er slået til.",
+      "closedNoStart": "Tilmeldingen er lukket, fordi åbningsdagen ikke er sat.",
+      "closedBeforeStart": "Tilmeldingen er lukket indtil {{date}} kl. 00:00.",
+      "juniorOpen": "Fastaval Junior-tilmeldingen er åben.",
+      "juniorClosed": "Fastaval Junior-tilmeldingen er lukket."
+    },
+    "dates": "Datoer",
+    "signupStart": "Tilmeldingen åbner",
+    "atMidnight": "{{date}} kl. 00:00",
+    "signupEnd": "Sidste dag for almindelig tilmelding",
+    "juniorSignupStart": "Fastaval Junior åbner",
+    "convention": "Fastaval",
+    "payByDay": "Sidste betalingsdag",
+    "notSet": "Ikke sat",
+    "datesHint": "Datoerne sættes i API'ets konfiguration (afsnittet Convention).",
+    "loading": "Henter indstillinger…",
+    "retry": "Prøv igen",
+    "loadFailed": "Tilmeldingsindstillingerne kunne ikke hentes.",
+    "updateFailed": "Kunne ikke gemme tilmeldingsindstillingerne. Prøv igen.",
+    "updated": "Tilmeldingsindstillingerne er gemt.",
+    "forbidden": "Du har ikke adgang til at ændre tilmeldingsindstillinger."
+  },
+  "signupReset": {
+    "title": "Nulstil tilmelding",
+    "question": "Er du sikker på du vil slette alle tilmeldinger?",
+    "description": "Alle deltagere slettes med alt, der hører til dem (billetter, mad, wear, aktivitetsønsker, pladser, heltetjanser, betalinger og ID-billeder), og alle tilmeldinger, også de ubekræftede. Aktiviteter, billettyper og indstillinger bevares, og tilmeldingen bliver ikke slået fra.",
+    "confirm": "Ja, jeg er med på det er en one-way street.",
+    "submit": "Slet alle tilmeldinger",
+    "reset": "Tilmeldingerne er slettet.",
+    "notConfirmed": "Intet slettet, da du ikke bekræftede.",
+    "resetFailed": "Kunne ikke nulstille tilmeldingen. Intet er slettet.",
+    "forbidden": "Kun administratorer kan nulstille tilmeldingen."
+  },
+  "signupSubmissions": {
+    "title": "Ubekræftede tilmeldinger",
+    "description": "Tilmeldinger, der er sendt, men aldrig bekræftet. Bekræftede tilmeldinger er deltagere og findes under Deltagere.",
+    "loading": "Henter ubekræftede tilmeldinger…",
+    "retry": "Prøv igen",
+    "empty": "Der er ingen ubekræftede tilmeldinger.",
+    "createdAt": "Oprettet",
+    "name": "Navn",
+    "email": "E-mail",
+    "language": "Sprog",
+    "participant": "Deltager",
+    "newParticipant": "Ny",
+    "languages": {
+      "da": "Dansk",
+      "en": "Engelsk"
+    },
+    "delete": "Slet",
+    "deleteAll": "Slet alle",
+    "confirmDelete": "Er du sikker på, at du vil slette tilmeldingen?",
+    "confirmDeleteAll": "Er du sikker på, at du vil slette alle ubekræftede tilmeldinger?",
+    "deleted": "Tilmeldingen er slettet.",
+    "allDeleted": "{{count}} ubekræftede tilmeldinger er slettet.",
+    "loadFailed": "De ubekræftede tilmeldinger kunne ikke hentes.",
+    "deleteFailed": "Kunne ikke slette. Prøv igen.",
+    "notFound": "Tilmeldingen findes ikke længere. Listen er opdateret.",
+    "forbidden": "Du har ikke adgang til at administrere tilmeldingen."
+  },
+  "signupPages": {
+    "title": "Administration af tilmeldingssider",
+    "loading": "Henter tilmeldingssider…",
+    "loadFailed": "Der skete en fejl i kommunikationen med Fastasys\nDette kan være en midlertidig fejl og du er velkommen til at prøve igen.\nHvis fejlen fortsætter må du meget gerne kontakte admin@fastaval.dk",
+    "forbidden": "Du har ikke adgang til at redigere tilmeldingssiderne.",
+    "unknownPage": "Der er ingen tilmeldingsside med den adresse.",
+    "retry": "Prøv igen",
+    "choosePage": "Vælg en side.",
+    "pages": "Tilmeldingssider",
+    "toolbar": "Redigering",
+    "language": "Sprog",
+    "showBoth": "Vis Begge",
+    "showDanish": "Vis Dansk",
+    "showEnglish": "Vis Engelsk",
+    "languageNames": {
+      "en": "Engelsk",
+      "da": "Dansk"
+    },
+    "bold": "Fed skrift om det markerede (Ctrl+B)",
+    "add": "Tilføj",
+    "addSection": "Tilføj Sektion",
+    "addItem": {
+      "paragraph": "Tilføj Tekstelement",
+      "text_input": "Tilføj Tekst input",
+      "text_area": "Tilføj Stort Tekstfelt",
+      "checkbox": "Tilføj Checkboks",
+      "date": "Tilføj Dato",
+      "telephone": "Tilføj Telefonnummer",
+      "email": "Tilføj Email",
+      "radio": "Tilføj Radioknapper",
+      "list": "Tilføj liste"
+    },
+    "addOption": "Tilføj Valgmulighed",
+    "moveUp": "Flyt op",
+    "moveDown": "Flyt ned",
+    "delete": "Slet",
+    "confirmDelete": "Vil du slette elementet med alt indhold?",
+    "actionsHint": "Tilføj, Flyt op, Flyt ned og Slet sidder på hvert element. Et nyt element kommer først i sektionen, når du tilføjer fra sektionen, og ellers efter elementet. En ny sektion kommer efter sektionen, og en ny valgmulighed efter valgmuligheden eller sidst.",
+    "required": "Påkrævet",
+    "mayBeRequired": "Kan være påkrævet",
+    "disabled": "Deaktiveret",
+    "save": "Gem",
+    "busy": "Gemmer…",
+    "fields": {
+      "slug": "Adresse",
+      "title": "Titel",
+      "headline": "Overskrift",
+      "module": "Modul",
+      "text": "Tekst",
+      "infosysId": "infosys_id",
+      "value": "Værdi",
+      "advanced": "Avanceret"
+    },
+    "advancedHint": "Elementets øvrige nøgler som JSON, f.eks. display_logic, required_if og excludes. Serveren tjekker dem, når du gemmer.",
+    "advancedErrors": {
+      "invalidJson": "Det er ikke gyldig JSON.",
+      "notAnObject": "Det skal være et JSON-objekt: { … }.",
+      "reserved": "\"{{key}}\" redigeres i felterne ovenfor og kan ikke stå her."
+    },
+    "communicationError": "Der skete en fejl i kommunikationen med Fastasys",
+    "refused": "Ændringen blev ikke gemt:\n{{message}}",
+    "conflict": "Siden er blevet gemt af en anden, siden du hentede den, så din ændring blev ikke gemt. Hent siden igen og lav ændringen igen. Ugemte tekster på siden går tabt.",
+    "reload": "Hent siden igen"
+  },
+  "signupConfig": {
+    "title": "Indstillinger for tilmeldingssider",
+    "module": "Modul",
+    "chooseModule": "Vælg modul",
+    "loading": "Henter indstillinger…",
+    "loadFailed": "Der skete en fejl i kommunikationen med Fastasys\nDette kan være en midlertidig fejl og du er velkommen til at prøve igen.\nHvis fejlen fortsætter må du meget gerne kontakte admin@fastaval.dk",
+    "forbidden": "Du har ikke adgang til at redigere indstillingerne for tilmeldingssiderne.",
+    "retry": "Prøv igen",
+    "save": "Gem",
+    "notANumber": "Skal være et tal.",
+    "refused": "Ændringen blev ikke gemt: {{message}}",
+    "empty": "(tom)",
+    "languageNames": {
+      "en": "Engelsk",
+      "da": "Dansk"
+    }
   }
 }

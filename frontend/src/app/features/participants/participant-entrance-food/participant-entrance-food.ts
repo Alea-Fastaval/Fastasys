@@ -1,21 +1,20 @@
 import { Component, Input, inject } from '@angular/core';
 import { ParticipantMeal, ParticipantTicket, TicketLine } from '@shared/types';
-import { Card } from '@shared/components';
+import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { Weekday, toConventionTime } from '@shared/utils';
+import { Weekday, toConventionTime, weekdayOfDate } from '@shared/utils';
 
 // The translated words a line of tickets is made of
 export interface TicketTexts {
   partout: string;
-  digital: string;
   // The short name of a day, e.g. "Ons"
   shortDay: (weekday: Weekday) => string;
 }
 
 // What Infosys shows on one line of the box: the line's tickets joined with ", ". On the Indgang and Overnatning
-// lines a ticket is "Partout" or the short name of its day ("Ons"), followed by " (Digital)" for a digital ticket
-// (Indgang::getShortDescription). On the Andet line it is the ticket's name (Indgang::getDescription).
+// lines a ticket is "Partout" or the short name of its day ("Ons") (Indgang::getShortDescription). On the Andet line
+// it is the ticket's name (Indgang::getDescription). Infosys's " (Digital)" was dropped (the user, 2026-11-25).
 export function ticketLineText(tickets: ParticipantTicket[], line: TicketLine, texts: TicketTexts): string {
   return tickets
     .filter(ticket => ticket.line === line)
@@ -24,8 +23,7 @@ export function ticketLineText(tickets: ParticipantTicket[], line: TicketLine, t
 }
 
 function ticketShortText(ticket: ParticipantTicket, texts: TicketTexts): string {
-  const day = ticket.isAllConvention ? texts.partout : texts.shortDay(toConventionTime(ticket.start).weekday);
-  return ticket.isDigital ? `${day} ${texts.digital}` : day;
+  return ticket.isAllConvention ? texts.partout : texts.shortDay(weekdayOfDate(ticket.day));
 }
 
 // What Infosys shows for a meal, without its "Udleveret"/"Ikke udleveret": the short name of the meal's day and
@@ -38,12 +36,13 @@ export function mealText(meal: ParticipantMeal, shortDay: (weekday: Weekday) => 
 // tickets on the lines Indgang, Overnatning and Andet, and a list of their meals with whether each has been handed
 // out. Each line is shown even when it is empty, like Infosys does.
 //
-// The API supplies food orders with their current handout counts. Tickets can be absent while entrance is being ported.
-// Infosys's "Ret/slet" link goes to its Indgang/Mad/Wear edit page (deltager/updatemadwear); add it when that page
-// is ported.
+// The meals are the participant's food orders with their current handout counts.
+// Infosys's "Ret/slet" link goes to its Indgang/Mad/Wear edit page (deltager/updatemadwear), here
+// /participants/:id/entrance-food-wear, shown to users who may change a participant's tickets. The meals are changed
+// on the food pages.
 @Component({
   selector: 'app-participant-entrance-food',
-  imports: [Card, TranslatePipe],
+  imports: [Button, Card, TranslatePipe],
   templateUrl: './participant-entrance-food.html',
   styleUrl: './participant-entrance-food.scss',
 })
@@ -51,13 +50,14 @@ export class ParticipantEntranceFoodComponent {
   private readonly translationService = inject(TranslationService);
 
   // Decorator inputs, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @Input({ required: true }) public tickets: ParticipantTicket[] | null = null;
-  @Input({ required: true }) public meals: ParticipantMeal[] | null = null;
+  @Input({ required: true }) public tickets: ParticipantTicket[] = [];
+  @Input({ required: true }) public meals: ParticipantMeal[] = [];
+  @Input({ required: true }) public participantId = 0;
+  @Input() public canEdit = false;
 
   public lineText(tickets: ParticipantTicket[], line: TicketLine): string {
     return ticketLineText(tickets, line, {
       partout: this.translate('participants.entranceFood.partout'),
-      digital: this.translate('participants.entranceFood.digital'),
       shortDay: weekday => this.shortDay(weekday),
     });
   }

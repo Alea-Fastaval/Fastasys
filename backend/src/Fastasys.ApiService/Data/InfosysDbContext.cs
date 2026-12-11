@@ -18,6 +18,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<ActivitySettings> ActivitySettings => Set<ActivitySettings>();
+    public DbSet<SignupSettings> SignupSettings => Set<SignupSettings>();
     public DbSet<Schedule> Schedules => Set<Schedule>();
     public DbSet<ScheduleSignup> ScheduleSignups => Set<ScheduleSignup>();
     public DbSet<Run> Runs => Set<Run>();
@@ -32,6 +33,8 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<HeroForceCategory> HeroForceCategories => Set<HeroForceCategory>();
     public DbSet<HeroForceShift> HeroForceShifts => Set<HeroForceShift>();
     public DbSet<HeroForceShiftParticipant> HeroForceShiftParticipants => Set<HeroForceShiftParticipant>();
+    public DbSet<HeroTaskCategory> HeroTaskCategories => Set<HeroTaskCategory>();
+    public DbSet<ParticipantHeroAvailability> ParticipantHeroAvailability => Set<ParticipantHeroAvailability>();
 
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<FoodType> FoodTypes => Set<FoodType>();
@@ -39,9 +42,16 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<FoodServing> FoodServings => Set<FoodServing>();
     public DbSet<FoodHandout> FoodHandouts => Set<FoodHandout>();
     public DbSet<FoodOffer> FoodOffers => Set<FoodOffer>();
-    public DbSet<WearItem> WearItems => Set<WearItem>();
-    public DbSet<ParticipantWear> ParticipantWears => Set<ParticipantWear>();
-    public DbSet<EntranceType> EntranceTypes => Set<EntranceType>();
+    public DbSet<WearType> WearTypes => Set<WearType>();
+    public DbSet<WearPrice> WearPrices => Set<WearPrice>();
+    public DbSet<WearAttribute> WearAttributes => Set<WearAttribute>();
+    public DbSet<WearVariantAttribute> WearVariantAttributes => Set<WearVariantAttribute>();
+    public DbSet<ParticipantWearOrder> ParticipantWearOrders => Set<ParticipantWearOrder>();
+    public DbSet<ParticipantWearOrderAttribute> ParticipantWearOrderAttributes => Set<ParticipantWearOrderAttribute>();
+    public DbSet<WearImage> WearImages => Set<WearImage>();
+    public DbSet<WearImageLink> WearImageLinks => Set<WearImageLink>();
+    public DbSet<TicketType> TicketTypes => Set<TicketType>();
+    public DbSet<ParticipantTicket> ParticipantTickets => Set<ParticipantTicket>();
 
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Sale> Sales => Set<Sale>();
@@ -55,9 +65,8 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
     public DbSet<SmsLog> SmsLogs => Set<SmsLog>();
 
-    public DbSet<SignupPage> SignupPages => Set<SignupPage>();
-    public DbSet<SignupPageElement> SignupPageElements => Set<SignupPageElement>();
-    public DbSet<SignupConfig> SignupConfigs => Set<SignupConfig>();
+    public DbSet<SignupFormPage> SignupFormPages => Set<SignupFormPage>();
+    public DbSet<SignupConfigModule> SignupConfigModules => Set<SignupConfigModule>();
     public DbSet<SignupSubmission> SignupSubmissions => Set<SignupSubmission>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -69,6 +78,13 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
         {
             settings.Property(s => s.Id).ValueGeneratedNever();
             settings.HasData(new ActivitySettings());
+        });
+
+        // A single row (SignupSettings.SingletonId), seeded closed
+        modelBuilder.Entity<SignupSettings>(settings =>
+        {
+            settings.Property(s => s.Id).ValueGeneratedNever();
+            settings.HasData(new SignupSettings());
         });
 
         // Composite Keys & Junction Tables (Provider agnostic)
@@ -195,7 +211,50 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             signup.Property(s => s.Role).HasConversion<string>();
         });
 
+        modelBuilder.Entity<TicketType>(type =>
+        {
+            type.Property(t => t.Kind).HasConversion<string>();
+            type.Property(t => t.AgeGroup).HasConversion<string>().HasDefaultValue(TicketAgeGroup.All);
+            // Existing types stay in the signup until someone unticks them. The sentinel makes EF send false: with the
+            // CLR default (false) as sentinel, EF would leave false out of the insert and the database would store true.
+            type.Property(t => t.IsOfferedInSignup).HasDefaultValue(true).HasSentinel(true);
+        });
+
+        // The token is what the client confirms with, so it must be unique. A participant's submissions go with the
+        // participant when it is deleted: they hold the same personal data.
+        modelBuilder.Entity<SignupSubmission>(submission =>
+        {
+            submission.HasIndex(s => s.Token).IsUnique();
+            submission.HasOne(s => s.Participant)
+                .WithMany()
+                .HasForeignKey(s => s.ParticipantId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Infosys deltagere_indgang has the primary key (deltager_id, indgang_id) and foreign keys without ON DELETE
+        // CASCADE. Deleting a participant removes their tickets (Infosys's code does that); a ticket type that
+        // participants have can't be deleted.
+        modelBuilder.Entity<ParticipantTicket>(ticket =>
+        {
+            ticket.HasKey(t => new { t.ParticipantId, t.TicketTypeId });
+            ticket.HasOne(t => t.Participant)
+                .WithMany(p => p.Tickets)
+                .HasForeignKey(t => t.ParticipantId)
+                .OnDelete(DeleteBehavior.Cascade);
+            ticket.HasOne(t => t.TicketType)
+                .WithMany()
+                .HasForeignKey(t => t.TicketTypeId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<HeroForceShiftParticipant>().HasKey(gsp => new { gsp.ShiftId, gsp.ParticipantId });
+
+        // The 7 Infosys categories are seeded with ids 1-7, so new categories start after them
+        modelBuilder.Entity<HeroTaskCategory>(category =>
+        {
+            category.Property(c => c.Id).HasIdentityOptions(startValue: HeroTaskCategory.FirstNewId);
+            category.HasData(HeroSeed.Categories);
+        });
 
         modelBuilder
             .Entity<ParticipantFood>()
@@ -216,6 +275,121 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
         modelBuilder.Entity<FoodOffer>().HasOne(offer => offer.Order).WithMany(order => order.Offers)
             .HasForeignKey(offer => new { offer.ParticipantId, offer.FoodTypeId, offer.OrderDate });
 
-        modelBuilder.Entity<ParticipantWear>().HasKey(pw => new { pw.ParticipantId, pw.WearItemId });
+        // Infosys deltagere_gdstilmeldinger: primary key (deltager_id, period, category_id), foreign keys without ON
+        // DELETE CASCADE. Deleting a participant removes their availability (Infosys's code does that,
+        // Deltagere::removeDiySignup); a category that is used can't be deleted. "Any category" (Infosys 0) is a missing
+        // category, unique like any other.
+        modelBuilder.Entity<ParticipantHeroAvailability>(availability =>
+        {
+            availability.Property(a => a.Period).HasConversion<string>();
+            availability
+                .HasOne(a => a.Participant)
+                .WithMany(p => p.HeroAvailability)
+                .HasForeignKey(a => a.ParticipantId)
+                .OnDelete(DeleteBehavior.Cascade);
+            availability
+                .HasOne(a => a.Category)
+                .WithMany()
+                .HasForeignKey(a => a.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+            availability
+                .HasIndex(a => new
+                {
+                    a.ParticipantId,
+                    a.Date,
+                    a.Period,
+                    a.CategoryId,
+                })
+                .IsUnique()
+                .AreNullsDistinct(false);
+        });
+
+        // Infosys wearpriser: unique (wear_id, brugerkategori_id), foreign keys without ON DELETE CASCADE; Infosys deleted
+        // a wear type's prices before the type. A price that participants have ordered can't be deleted.
+        modelBuilder.Entity<WearPrice>(price =>
+        {
+            price.HasOne(p => p.WearType)
+                .WithMany(w => w.Prices)
+                .HasForeignKey(p => p.WearTypeId)
+                .OnDelete(DeleteBehavior.Cascade);
+            price.HasOne(p => p.ParticipantCategory)
+                .WithMany()
+                .HasForeignKey(p => p.ParticipantCategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+            price.HasIndex(p => new { p.WearTypeId, p.ParticipantCategoryId }).IsUnique();
+        });
+
+        // The 19 Infosys sizes are seeded with ids 1-19, so new attributes start after them
+        modelBuilder.Entity<WearAttribute>(attribute =>
+        {
+            attribute.Property(a => a.Kind).HasConversion<string>();
+            attribute.Property(a => a.Id).HasIdentityOptions(startValue: WearAttribute.FirstNewId);
+            attribute.HasData(WearSeed.Sizes);
+        });
+
+        // Infosys wear_attribute_available: primary key (wear_id, attribute_id, variant), both foreign keys ON DELETE
+        // CASCADE. Infosys has no way to delete an attribute, so the attribute side is RESTRICT here.
+        modelBuilder.Entity<WearVariantAttribute>(variant =>
+        {
+            variant.HasKey(v => new { v.WearTypeId, v.Variant, v.AttributeId });
+            variant.HasOne(v => v.WearType)
+                .WithMany(w => w.VariantAttributes)
+                .HasForeignKey(v => v.WearTypeId)
+                .OnDelete(DeleteBehavior.Cascade);
+            variant.HasOne(v => v.Attribute)
+                .WithMany()
+                .HasForeignKey(v => v.AttributeId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Infosys deltagere_wear_order: foreign keys without ON DELETE CASCADE. Deleting a participant removes their
+        // orders (Infosys's code does that, Deltagere::removeAllWear); an ordered price can't be deleted.
+        modelBuilder.Entity<ParticipantWearOrder>(order =>
+        {
+            order.HasOne(o => o.Participant)
+                .WithMany(p => p.WearOrders)
+                .HasForeignKey(o => o.ParticipantId)
+                .OnDelete(DeleteBehavior.Cascade);
+            order.HasOne(o => o.WearPrice)
+                .WithMany()
+                .HasForeignKey(o => o.WearPriceId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Infosys deltagere_wear_order_attributes: primary key (order_id, attribute_id), cascades with the order
+        modelBuilder.Entity<ParticipantWearOrderAttribute>(attribute =>
+        {
+            attribute.HasKey(a => new { a.OrderId, a.AttributeId });
+            attribute.HasOne(a => a.Order)
+                .WithMany(o => o.Attributes)
+                .HasForeignKey(a => a.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+            attribute.HasOne(a => a.Attribute)
+                .WithMany()
+                .HasForeignKey(a => a.AttributeId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Infosys refused to upload a second file with the same name
+        modelBuilder.Entity<WearImage>().HasIndex(i => i.FileName).IsUnique();
+
+        // Infosys wear_image_connection: primary key (image_id, wear_id, attribute_id), cascades with the image and the
+        // wear type. "Alle" was a special attribute row; here it is a missing attribute, unique like any other.
+        modelBuilder.Entity<WearImageLink>(link =>
+        {
+            link.HasOne(l => l.WearImage)
+                .WithMany()
+                .HasForeignKey(l => l.WearImageId)
+                .OnDelete(DeleteBehavior.Cascade);
+            link.HasOne(l => l.WearType)
+                .WithMany(w => w.ImageLinks)
+                .HasForeignKey(l => l.WearTypeId)
+                .OnDelete(DeleteBehavior.Cascade);
+            link.HasOne(l => l.Attribute)
+                .WithMany()
+                .HasForeignKey(l => l.AttributeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            link.HasIndex(l => new { l.WearImageId, l.WearTypeId, l.AttributeId }).IsUnique().AreNullsDistinct(false);
+        });
     }
 }

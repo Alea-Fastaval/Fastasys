@@ -16,6 +16,7 @@ import { AuthService } from '@shared/services';
 import { ParticipantFlashService } from '../participant-flash.service';
 import { ParticipantDetailComponent, editorValue } from './participant-detail';
 import { ParticipantActivitySignupsComponent } from '../participant-activity-signups/participant-activity-signups';
+import { ParticipantPriceComponent } from '../participant-price/participant-price';
 
 const details: ParticipantDetails = {
   organizerAreaId: 2,
@@ -53,9 +54,9 @@ const details: ParticipantDetails = {
   juniorContact: null,
   juniorComment: null,
   sleepingNote: null,
-  wearOrders: null,
-  tickets: null,
-  meals: null,
+  wearOrders: [],
+  tickets: [],
+  meals: [],
   sleepingPlaces: null,
   idCard: { photoUrl: null, templateId: null, templateName: null, defaultTemplateName: null },
 };
@@ -87,7 +88,7 @@ const programme: ParticipantProgramme = {
     },
   ],
   heroTasks: null,
-  heroSignups: null,
+  heroSignups: [],
 };
 
 const participant: Participant = {
@@ -110,11 +111,24 @@ const participant: Participant = {
   categoryId: 1,
   categoryName: 'Deltager',
   amountPaid: 450,
+  checkInBalance: null,
   smsSignup: true,
   previousId: 3,
   nextId: 9,
   canEdit: true,
-  price: null,
+  // The participant has nothing that costs anything and never confirmed a signup (original price 0)
+  price: {
+    originalPrice: 0,
+    entry: 0,
+    food: 0,
+    wear: 0,
+    signedUpActivities: 0,
+    assignedActivities: 0,
+    other: 0,
+    alea: 0,
+    signupTotal: 0,
+    checkInTotal: 0,
+  },
   programme,
   details,
 };
@@ -134,6 +148,7 @@ const options: ParticipantOptions = {
   ],
   games: [],
   idCardTemplates: [],
+  ticketTypes: [],
 };
 
 describe('editorValue', () => {
@@ -249,23 +264,25 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
       'app-participant-wear',
       'app-participant-price',
     ]);
-    expect(element.querySelector('.info-boxes app-participant-entrance-food .tickets-not-ported')).not.toBeNull();
-    expect(element.querySelector('.info-boxes app-participant-entrance-food .meals-not-ported')).not.toBeNull();
+    // Tickets, food and wear are ported (the participant has none)
+    expect(element.querySelector('.info-boxes app-participant-entrance-food .line.entrance')).not.toBeNull();
+    expect(element.querySelector('.info-boxes app-participant-entrance-food .line.meals')).not.toBeNull();
+    expect(element.querySelector('.info-boxes app-participant-wear .wear-orders')).not.toBeNull();
     // The IDkort box works: photo upload, the card, and the template
     expect(
       element.querySelector('.info-boxes app-participant-id-card app-button.photo-upload a')?.getAttribute('href'),
     ).toBe('/participants/7/photo');
     expect(element.querySelector('.info-boxes app-participant-sleeping .not-ported')).not.toBeNull();
-    expect(element.querySelector('.info-boxes app-participant-wear .not-ported')).not.toBeNull();
-    expect(element.querySelector('.info-boxes app-participant-price .not-ported')).not.toBeNull();
+    // The Pris breakdown is ported too
+    expect(element.querySelector('.info-boxes app-participant-price .price-breakdown')).not.toBeNull();
     // Aktiviteter comes after the notes, as in Infosys
     expect(element.querySelector('.notes + .activity-boxes app-participant-activities')).not.toBeNull();
     expect(element.querySelector('app-participant-activities .activity-table tbody')?.textContent).toContain(
       'Andet spil',
     );
-    // The hero force boxes say that the hero force is not ported
+    // Heltestyrke, Opgaver says that the hero force is not ported; Heltestyrken, Tilmeldinger is real
     expect(element.querySelector('.activity-boxes app-participant-hero-tasks .not-ported')).not.toBeNull();
-    expect(element.querySelector('.activity-boxes app-participant-hero-signups .not-ported')).not.toBeNull();
+    expect(element.querySelector('.activity-boxes app-participant-hero-signups .hero-table')).not.toBeNull();
   });
 
   it("shows Infosys's buttons above the page, disabled until they are ported", async () => {
@@ -296,16 +313,48 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(actions).toContain('checkInAndPrint');
   });
 
-  it('shows "Med i Heltestyrken" and "Afregnet ved check-in" as not ported yet', async () => {
-    const { element } = await setup();
+  it('shows "Afregnet ved check-in" as "Ikke tjekket ind" before check-in', async () => {
+    const { fixture, element } = await setup();
 
-    expect(element.querySelector('.in-hero-force dd.not-ported')?.textContent).toContain('participants.notPortedShort');
-    expect(element.querySelector('.checkin-balance dd.not-ported')?.textContent).toContain(
-      'participants.notPortedShort',
-    );
+    expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('participants.notCheckedIn');
+    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid).toBe(450);
   });
 
-  it('shows "Med i Heltestyrken" from the hero force signups once they are ported', async () => {
+  // Infosys participant.js checkIn: the participant owes 150, so the page asks first, then checks in and reloads
+  it('checks the participant in after "Marker betalt og fortsæt" and shows the balance', async () => {
+    const owing: Participant = {
+      ...participant,
+      price: { ...participant.price, assignedActivities: 600, checkInTotal: 600 },
+      details: { ...details, isAnnulled: false },
+    };
+    const { fixture, element } = await setup(owing);
+
+    element.querySelector<HTMLButtonElement>('.action[data-action="checkIn"] button')?.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.check-in-prompt h2')?.textContent?.trim()).toBe('participants.checkIn.pay');
+
+    element.querySelector<HTMLButtonElement>('.check-in-prompt app-button.mark-paid button')?.click();
+    const request = httpMock.expectOne('/api/participants/7/check-in');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ addPaymentNote: true });
+    request.flush({ participantId: 7, name: 'Testa', balance: 150, sleepsOnPremises: false, isUnder18: false });
+    httpMock.expectOne('/api/participants/7').flush({
+      ...owing,
+      amountPaid: 600,
+      checkInBalance: 150,
+      details: { ...owing.details, checkedInAt: '2027-03-24T09:00:00Z' },
+    });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.check-in-message')?.textContent?.trim()).toBe('participants.checkIn.done');
+    expect(element.querySelector('.check-in-prompt')).toBeNull();
+    expect(element.querySelector('.action[data-action="checkIn"]')).toBeNull();
+    expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('150 DKK');
+    // "Forudbetalt" stays what was paid before check-in
+    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid).toBe(450);
+  });
+
+  it('shows "Med i Heltestyrken" from the hero force signups', async () => {
     const signup = { category: 'Forplejning', date: '2027-03-24', hours: '7-12' };
     const withSignups = await setup({ ...participant, programme: { ...programme, heroSignups: [signup] } });
     expect(withSignups.element.querySelector('.in-hero-force dd')?.textContent?.trim()).toBe('common.yes');
@@ -361,7 +410,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
 
   it('passes the price and the amount paid to the Pris breakdown box', async () => {
     const price: ParticipantPrice = {
-      originalPrice: 900,
+      originalPrice: 0,
       entry: 400,
       food: 150,
       wear: 200,
@@ -486,6 +535,51 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(actions).toEqual(['printCharacterSheet', 'paymentMode']);
     expect(element.querySelector('.card-actions app-button.character-sheet button')).not.toBeNull();
     expect(element.querySelector('.card-actions a')).toBeNull();
+    // Nor can they make a new password
+    expect(element.querySelector('.card-actions app-button.new-password')).toBeNull();
+  });
+
+  it('makes a new password after the user confirms, and shows it once', async () => {
+    // Agreed 2026-12-07: the API keeps only the password's hash, so the user passes the new one on
+    const { component, element, fixture, params } = await setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const button = () => element.querySelector<HTMLButtonElement>('.card-actions app-button.new-password button');
+
+    button()?.click();
+    httpMock.expectNone({ method: 'POST' });
+    button()?.click();
+    fixture.detectChanges();
+    expect(button()?.disabled).toBe(true);
+    httpMock.expectOne({ method: 'POST', url: '/api/participants/7/password' }).flush({ password: '482913' });
+    fixture.detectChanges();
+
+    expect(confirm).toHaveBeenCalledWith('participants.newPassword.confirm');
+    expect(component.newPassword()).toBe('482913');
+    expect(element.querySelector('.new-password-shown')).not.toBeNull();
+    expect(button()?.disabled).toBe(false);
+
+    // Gone when the next participant is shown
+    params.next(convertToParamMap({ id: '9' }));
+    httpMock.expectOne('/api/participants/9').flush({ ...participant, id: 9 });
+    fixture.detectChanges();
+    expect(component.newPassword()).toBeNull();
+    expect(element.querySelector('.new-password-shown')).toBeNull();
+  });
+
+  it('says so when no new password could be made', async () => {
+    const { component, element, fixture } = await setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    component.createPassword(shown(component));
+    httpMock
+      .expectOne({ method: 'POST', url: '/api/participants/7/password' })
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(component.errorKey()).toBe('passwordCreateFailed');
+    expect(component.newPassword()).toBeNull();
+    expect(element.querySelector('.new-password-shown')).toBeNull();
+    expect(component.passwordBusy()).toBe(false);
   });
 
   it('shows the boxes below the notes, read-only, to viewers who may view activities', async () => {

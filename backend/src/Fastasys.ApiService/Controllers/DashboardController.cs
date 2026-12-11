@@ -85,9 +85,15 @@ public class DashboardController(InfosysDbContext db, IOptions<ConventionOptions
             participants.Count(p => p.IsNoShow)
         );
 
-        var wear = await db.WearItems.AsNoTracking().OrderBy(item => item.Name).ThenBy(item => item.Size)
-            .Select(item => new DashboardOrderCount(item.Id, item.Name, null, item.Size,
-                item.ParticipantWearItems.Where(order => !order.Participant.IsAnnulled).Sum(order => order.Quantity)))
+        // One row per wear type, in the order of the wear pages; the sizes are on the wear breakdown page
+        var wear = await db.WearTypes.AsNoTracking().OrderBy(type => type.Position).ThenBy(type => type.Id)
+            .Select(type => new DashboardOrderCount(type.Id, type.NameDanish, type.NameEnglish, null,
+                db.ParticipantWearOrders
+                    .Where(order => order.WearPrice.WearTypeId == type.Id && !order.Participant.IsAnnulled)
+                    .Sum(order => order.Amount),
+                db.ParticipantWearOrders
+                    .Where(order => order.WearPrice.WearTypeId == type.Id && !order.Participant.IsAnnulled && order.IsReceived)
+                    .Sum(order => order.Amount)))
             .ToListAsync(cancellationToken);
         var food = await db.FoodTypes.AsNoTracking().OrderBy(type => type.Name)
             .Select(type => new DashboardOrderCount(type.Id, type.Name, type.NameEnglish, null,

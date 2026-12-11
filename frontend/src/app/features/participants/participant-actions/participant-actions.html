@@ -1,8 +1,34 @@
+<!-- Infosys puts "Checkin gennemført" or the error above the buttons -->
+@if (message(); as m) {
+<p class="check-in-message" [class.error]="m.type === 'error'" role="status">{{ m.text }}</p>
+}
 <!-- Disabled buttons don't show a tooltip, so the span around each one carries it -->
 <div class="participant-actions">
-  @for (action of actions(); track action) {
+  @for (action of actions(); track action) { @if (isPorted(action)) {
+  <span class="action ported" [attr.data-action]="action">
+    <app-button [disabled]="busy() || outstanding() !== null" (click)="run(action)">
+      {{ 'participants.actions.' + action | translate }}
+    </app-button>
+  </span>
+  } @else {
   <span class="action" [attr.data-action]="action" [title]="'participants.notPortedTitle' | translate">
     <app-button disabled>{{ 'participants.actions.' + action | translate }}</app-button>
   </span>
-  }
+  } }
 </div>
+
+<!-- Infosys's checkin-template dialog: the participant owes money or gets money back -->
+@if (outstanding(); as amount) {
+<div class="check-in-prompt" role="alertdialog" aria-labelledby="check-in-outstanding">
+  <p id="check-in-outstanding">{{ 'participants.checkIn.outstanding' | translate }}</p>
+  <h2>{{ outstandingText(amount) }}</h2>
+  <div class="prompt-buttons">
+    <app-button appearance="primary" class="mark-paid" (click)="markPaid()">
+      {{ 'participants.checkIn.markPaid' | translate }}
+    </app-button>
+    <app-button appearance="danger" class="cancel" (click)="cancelCheckIn()">
+      {{ 'participants.checkIn.cancel' | translate }}
+    </app-button>
+  </div>
+</div>
+}

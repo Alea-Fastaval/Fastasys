@@ -1,0 +1,41 @@
+.page-container {
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 2rem;
+  display: grid;
+  gap: 1rem;
+}
+.signup-status {
+  font-weight: 600;
+  color: var(--fs-danger);
+}
+.signup-status.open {
+  color: var(--fs-success);
+}
+.form-actions {
+  margin-top: 1rem;
+}
+.dates {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+.dates dt {
+  font-weight: 600;
+}
+.dates dd {
+  margin: 0;
+}
+.hint {
+  color: var(--fs-muted);
+  font-size: 0.875rem;
+}
+.error {
+  color: var(--fs-danger);
+}
+@media (max-width: 600px) {
+  .dates {
+    grid-template-columns: 1fr;
+  }
+}

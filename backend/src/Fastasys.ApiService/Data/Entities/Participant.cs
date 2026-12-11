@@ -6,8 +6,9 @@ namespace Fastasys.ApiService.Data.Entities;
 
 /// <summary>
 /// A participant (Infosys: deltagere). Only the columns Infosys still uses are ported; the column list was
-/// approved on 2026-11-11. Columns that belong to features not ported yet (login password, payment hash, app
-/// token, pricing, check-in balance, hero force contact, signup consent) are added with those features.
+/// approved on 2026-11-11. Columns that belong to features not ported yet (payment hash, app token, check-in balance,
+/// hero force contact) are added with those features. The signup's columns (password, consent, original price) came
+/// with the signup (approved 2026-12-06).
 /// </summary>
 [Table("participants")]
 public class Participant
@@ -134,6 +135,12 @@ public class Participant
     // with the old and the new amount, whichever code sets it.
     public int AmountPaid { get; set; }
 
+    // Infosys: checkin_balance ("Afregnet ved check-in"), whole DKK. Check-in settles the difference between the check-in
+    // total and AmountPaid: it stores the difference here (positive: the participant paid it; negative: they got it
+    // back; 0: nothing) and sets AmountPaid to the total, so AmountPaid - CheckInBalance is what was paid before.
+    // null until the participant is checked in. Infosys's money model, approved 2026-12-08.
+    public int? CheckInBalance { get; set; }
+
     // Infosys: admin_note, beskeder, paid_note
     public string AdminNote { get; set; } = string.Empty;
     public string MessageToParticipant { get; set; } = string.Empty;
@@ -147,10 +154,35 @@ public class Participant
     public string? JuniorComment { get; set; }
     public string? SleepingNote { get; set; }
 
+    // Infosys: password, the 6 digits the participant loads and edits their signup with (and logs into the Fastaval
+    // app with). Infosys stored it as plain text; only a BCrypt hash is kept (agreed 2026-12-06). null: no password yet
+    // (a participant created by staff). Never sent to the browser.
+    [JsonIgnore]
+    [MaxLength(60)]
+    public string? PasswordHash { get; set; }
+
+    // Wrong passwords in a row, and the time (UTC) until which the password can't be used after too many
+    // (ParticipantPasswords)
+    public int FailedPasswordAttempts { get; set; }
+    public DateTime? PasswordLockedUntil { get; set; }
+
+    // Infosys: gdpr_accept (ja/nej). When the participant last gave their consent in the signup (UTC); null: never.
+    public DateTime? GdprAcceptedAt { get; set; }
+
+    // Infosys: knows_fastaval_from, the number of the signup's option for how the participant heard of Fastaval; 0 is
+    // none (Infosys's default)
+    public int KnowsFastavalFrom { get; set; }
+
+    // Infosys: original_price, the signup's total when it was last confirmed. null: never signed up through the signup.
+    public decimal? OriginalPrice { get; set; }
+
     public virtual ICollection<ScheduleSignup> Signups { get; set; } = new List<ScheduleSignup>();
+    public virtual ICollection<ParticipantTicket> Tickets { get; set; } = new List<ParticipantTicket>();
     public virtual ICollection<Payment> Payments { get; set; } = new List<Payment>();
     public virtual ICollection<ParticipantFood> Foods { get; set; } = new List<ParticipantFood>();
-    public virtual ICollection<ParticipantWear> Wears { get; set; } = new List<ParticipantWear>();
+    public virtual ICollection<ParticipantWearOrder> WearOrders { get; set; } = new List<ParticipantWearOrder>();
+    public virtual ICollection<ParticipantHeroAvailability> HeroAvailability { get; set; } =
+        new List<ParticipantHeroAvailability>();
 
     // The participant's chosen name. Fastasys shows this name everywhere; the legal name is only shown on the
     // participant page.

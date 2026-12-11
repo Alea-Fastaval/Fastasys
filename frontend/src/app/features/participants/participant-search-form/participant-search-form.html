@@ -146,6 +146,35 @@
       }
     </div>
 
+    @if (ticketTypes.length > 0) {
+    <fieldset class="tickets">
+      <legend>{{ 'participants.search.tickets' | translate }}</legend>
+      <table>
+        <tbody>
+          @for (type of ticketTypes; track type.id) {
+          <tr>
+            <td class="ticket-name">{{ ticketText(type) }}</td>
+            <td>
+              <!-- Infosys lists ja before nej here -->
+              <nz-select
+                class="ticket-choice"
+                [nzId]="'participant-search-form-ticket-' + type.id"
+                [name]="'ticket' + type.id"
+                [attr.aria-label]="ticketText(type)"
+                [(ngModel)]="form().tickets[type.id]"
+              >
+                <nz-option nzValue="" [nzLabel]="''" />
+                <nz-option nzValue="ja" [nzLabel]="('participants.yes' | translate)" />
+                <nz-option nzValue="nej" [nzLabel]="('participants.no' | translate)" />
+              </nz-select>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </fieldset>
+    }
+
     <hr />
     <div class="logic">
       <div class="form-field">

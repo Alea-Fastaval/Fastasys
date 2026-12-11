@@ -49,15 +49,18 @@ public class DashboardTests(TestWebApplicationFactory factory) : IClassFixture<T
             new ParticipantCategory { Id = ParticipantCategory.OrganizerId, Name = "Arrangør" }
         );
         db.FoodTypes.Add(new FoodType { Id = 1, Name = "Aftensmad", NameEnglish = "Dinner" });
-        db.WearItems.Add(new WearItem { Id = 1, Name = "Hoodie", Size = "L" });
+        var hoodie = new WearType { Id = 1, NameDanish = "Hættetrøje", NameEnglish = "Hoodie" };
+        hoodie.Prices.Add(new WearPrice { Id = 1, ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 300 });
+        db.WearTypes.Add(hoodie);
         db.ParticipantFoods.AddRange(
             new ParticipantFood { ParticipantId = 1, FoodTypeId = 1, Date = now.Date, Quantity = 2 },
             new ParticipantFood { ParticipantId = 2, FoodTypeId = 1, Date = now.Date, Quantity = 3 },
             new ParticipantFood { ParticipantId = 4, FoodTypeId = 1, Date = now.Date, Quantity = 9 }
         );
-        db.ParticipantWears.AddRange(
-            new ParticipantWear { ParticipantId = 1, WearItemId = 1, Quantity = 3 },
-            new ParticipantWear { ParticipantId = 4, WearItemId = 1, Quantity = 9 }
+        db.ParticipantWearOrders.AddRange(
+            new ParticipantWearOrder { ParticipantId = 1, WearPriceId = 1, Amount = 2, IsReceived = true },
+            new ParticipantWearOrder { ParticipantId = 2, WearPriceId = 1, Amount = 1 },
+            new ParticipantWearOrder { ParticipantId = 4, WearPriceId = 1, Amount = 9, IsReceived = true }
         );
         await db.SaveChangesAsync(ct);
 
@@ -74,6 +77,8 @@ public class DashboardTests(TestWebApplicationFactory factory) : IClassFixture<T
         Assert.Equal(9.5, dashboard.Registrations.AverageAge);
         Assert.Equal(new DashboardCheckIns(2, 1, 2, 1), dashboard.CheckIns);
         Assert.Equal(5, Assert.Single(dashboard.Food).Ordered);
-        Assert.Equal(3, Assert.Single(dashboard.Wear).Ordered);
+        // The annulled participant's order is left out
+        var wear = Assert.Single(dashboard.Wear);
+        Assert.Equal(new DashboardOrderCount(1, "Hættetrøje", "Hoodie", null, 3, 2), wear);
     }
 }

@@ -44,6 +44,12 @@ builder.Services.AddDbContext<InfosysDbContext>((services, options) =>
 // The convention's dates (Infosys con.*)
 builder.Services.Configure<ConventionOptions>(builder.Configuration.GetSection(ConventionOptions.Section));
 
+// The clock, so tests can set the time (used by the signup's opening)
+builder.Services.AddSingleton(TimeProvider.System);
+
+// The public signup client: CORS, request limits and the client's address behind the proxy
+builder.Services.AddSignupClientAccess(builder.Configuration);
+
 // Register custom services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<KarmaService>();
@@ -80,8 +86,30 @@ builder.Services.AddAuthorizationBuilder()
     // roles with ParticipantController/* may also change them
     .AddPolicy("ParticipantView", "participant_view", "participant_edit")
     .AddPolicy("ParticipantManagement", "participant_edit")
+    // Infosys: Infonaut and Admin check participants in. Here participant editors and the check-in privilege, which the
+    // Infonaut role gets (agreed 2026-12-08).
+    .AddPolicy("CheckIn", "participant_edit", "checkin_edit")
     .AddPolicy("ActivityView", "activity_view", "activity_edit")
     .AddPolicy("ActivityManagement", "activity_edit")
+    // Opening the signup; later also editing the signup form (agreed 2026-11-24)
+    .AddPolicy("SignupManagement", "signup_form_edit")
+    // Infosys: the Indgang pages (EntranceController/*) are for superuser and Infonaut; any role with
+    // ParticipantController/* may change a participant's tickets. Fastasys uses its entrance privileges for them.
+    .AddPolicy("TicketTypeView", "entrance_view", "entrance_edit")
+    .AddPolicy("TicketTypeManagement", "entrance_edit")
+    .AddPolicy("ParticipantTicketManagement", "entrance_participant_edit")
+    // Infosys: the Read-only role may see the wear types, Bestillings-oversigt and the order lists; the roles with
+    // WearController/* do the rest, and only admin may create, change and delete wear types. Only Infonaut and admin
+    // may change a participant's wear. Fastasys uses its wear privileges; the order lists show participants, so they
+    // take the full wear list privilege (or the right to hand wear out, which marks orders on them).
+    .AddPolicy("WearView", "wear_view", "wear_edit")
+    .AddPolicy("WearManagement", "wear_edit")
+    .AddPolicy("WearListView", "wear_list_view", "wear_distribute_edit")
+    .AddPolicy("WearDistribution", "wear_distribute_edit")
+    .AddPolicy("ParticipantWearManagement", "wear_participant_edit")
+    // Infosys: any role with ParticipantController/* may change when a participant can help the hero force (its
+    // Read-only roles don't see the link). Fastasys uses its privilege for a participant's hero force.
+    .AddPolicy("ParticipantHeroForceManagement", "hero_force_participant_edit")
     .AddPolicy("HeroForceManagement", "hero_force_management")
     .AddPolicy("ShopManagement", "shop_management")
     .AddPolicy("FoodManagement", "food_edit")
@@ -130,7 +158,12 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 // Configure HTTP pipeline
+// The client's address from the proxy first, so the request limits use it
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
+
+app.UseCors();
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

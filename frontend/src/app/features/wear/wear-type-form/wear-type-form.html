@@ -1,0 +1,274 @@
+<div class="page-container">
+  <header class="page-header">
+    <app-button appearance="quiet" route="/wear/types" icon="arrow-left">
+      {{ 'wear.typesTitle' | translate }}
+    </app-button>
+  </header>
+
+  @if (notFound()) {
+  <p class="flash error">{{ 'wear.messages.notFound' | translate }}</p>
+  } @if (confirmingDelete()) {
+  <app-card [title]="'wear.deleteConfirmTitle' | translate: { name: form()?.nameDanish ?? '' }">
+    <div class="form-actions">
+      <app-button appearance="danger" [disabled]="busy()" (click)="confirmDelete()">
+        {{ 'wear.buttons.delete' | translate }}
+      </app-button>
+      <app-button appearance="quiet" (click)="cancelDelete()"> {{ 'wear.buttons.cancel' | translate }} </app-button>
+    </div>
+  </app-card>
+  } @else if (form(); as f) {
+  <app-card [title]="(wearId() === null ? 'wear.createTitle' : 'wear.editTitle') | translate">
+    @if (errorKey(); as key) {
+    <p class="flash error">{{ 'wear.messages.' + key | translate: errorParams() }}</p>
+    }
+
+    <form (ngSubmit)="submit()">
+      <div class="form-grid">
+        <div class="form-field wide">
+          <label for="wear-type-form-name-danish">{{ 'wear.fields.nameDanish' | translate }}</label>
+          <input
+            id="wear-type-form-name-danish"
+            appInput
+            name="nameDanish"
+            required
+            [maxlength]="maxNameLength"
+            [(ngModel)]="f.nameDanish"
+          />
+        </div>
+        <div class="form-field wide">
+          <label for="wear-type-form-description-danish">{{ 'wear.fields.descriptionDanish' | translate }}</label>
+          <textarea
+            id="wear-type-form-description-danish"
+            appInput
+            rows="3"
+            name="descriptionDanish"
+            [(ngModel)]="f.descriptionDanish"
+          ></textarea>
+        </div>
+        <div class="form-field wide">
+          <label for="wear-type-form-name-english">{{ 'wear.fields.nameEnglish' | translate }}</label>
+          <input
+            id="wear-type-form-name-english"
+            appInput
+            name="nameEnglish"
+            [maxlength]="maxNameLength"
+            [(ngModel)]="f.nameEnglish"
+          />
+        </div>
+        <div class="form-field wide">
+          <label for="wear-type-form-description-english">{{ 'wear.fields.descriptionEnglish' | translate }}</label>
+          <textarea
+            id="wear-type-form-description-english"
+            appInput
+            rows="3"
+            name="descriptionEnglish"
+            [(ngModel)]="f.descriptionEnglish"
+          ></textarea>
+        </div>
+        <div class="form-field">
+          <label for="wear-type-form-max-order">{{ 'wear.fields.maxOrder' | translate }}</label>
+          <input
+            id="wear-type-form-max-order"
+            appInput
+            type="number"
+            name="maxOrder"
+            min="0"
+            step="1"
+            [(ngModel)]="f.maxOrder"
+          />
+        </div>
+        <div class="checkboxes">
+          <label nz-checkbox name="isRequired" [(ngModel)]="f.isRequired">
+            {{ 'wear.fields.isRequired' | translate }}
+          </label>
+        </div>
+      </div>
+
+      <hr />
+      <h3>{{ 'wear.fields.variants' | translate }}</h3>
+      @for (variant of f.variants; track $index; let variantIndex = $index) {
+      <div class="variant">
+        @for (group of attributeGroups(); track group.kind) {
+        <div class="kind">
+          <h4>{{ kindKey(group.kind) | translate }}</h4>
+          @for (attribute of group.attributes; track attribute.id) {
+          <app-checkbox
+            class="attribute"
+            [checked]="isTicked(variant, attribute)"
+            (checkedChange)="toggleAttribute(f, variantIndex, attribute, $event)"
+            >{{ attribute.nameDanish }}</app-checkbox
+          >
+          }
+        </div>
+        }
+      </div>
+      }
+      <app-button class="add-variant" (click)="addVariant(f)" icon="plus">
+        {{ 'wear.buttons.addVariant' | translate }}
+      </app-button>
+
+      <hr />
+      <h3>{{ 'wear.fields.images' | translate }}</h3>
+      <app-button class="add-image" (click)="openImageDialog()" icon="picture">
+        {{ 'wear.buttons.addImage' | translate }}
+      </app-button>
+      @if (dialogOpen()) {
+      <div class="image-dialog">
+        <ul class="image-list">
+          @for (image of availableImages(); track image.id) {
+          <li [class.selected]="dialogImageId() === image.id" (click)="previewInDialog(image.id)">
+            {{ image.fileName }}
+          </li>
+          }
+        </ul>
+        <div class="image-preview">
+          @if (dialogImageId(); as id) { @if (previewUrls()[id]; as url) {
+          <img [src]="url" [alt]="imageName(id)" />
+          } }
+          <div class="image-dialog-buttons">
+            <app-button appearance="quiet" class="cancel-image" (click)="closeImageDialog(false)">
+              {{ 'wear.buttons.cancelImage' | translate }}
+            </app-button>
+            <app-button class="confirm-image" [disabled]="dialogImageId() === null" (click)="closeImageDialog(true)">
+              {{ 'wear.buttons.confirmImage' | translate }}
+            </app-button>
+          </div>
+        </div>
+      </div>
+      } @if (addedImageIds().length > 0) {
+      <div class="image-settings">
+        <div>
+          <h4>{{ 'wear.fields.chooseImage' | translate }}</h4>
+          <ul class="image-list added-images">
+            @for (id of addedImageIds(); track id) {
+            <li [class.selected]="selectedImageId() === id" (click)="selectImage(id)">{{ imageName(id) }}</li>
+            }
+          </ul>
+        </div>
+        @if (selectedImageId(); as imageId) {
+        <div class="image-preview">
+          @if (previewUrls()[imageId]; as url) {
+          <img [src]="url" [alt]="imageName(imageId)" />
+          }
+        </div>
+        <div class="image-attributes">
+          <app-checkbox
+            class="link-all"
+            [checked]="isLinked(f, imageId, null)"
+            (checkedChange)="toggleLink(f, imageId, null, $event)"
+            >{{ 'wear.fields.all' | translate }}</app-checkbox
+          >
+          @for (group of imageAttributeGroups(f, imageId); track group.kind) {
+          <div class="kind">
+            <h4>{{ kindKey(group.kind) | translate }}</h4>
+            @for (attribute of group.attributes; track attribute.id) {
+            <app-checkbox
+              class="link-attribute"
+              [checked]="isLinked(f, imageId, attribute.id)"
+              (checkedChange)="toggleLink(f, imageId, attribute.id, $event)"
+              >{{ attribute.nameDanish }}</app-checkbox
+            >
+            }
+          </div>
+          }
+        </div>
+        }
+      </div>
+      }
+
+      <hr />
+      <h3>{{ 'wear.fields.prices' | translate }}</h3>
+      <table class="prices">
+        <thead>
+          <tr>
+            <th>{{ 'wear.fields.category' | translate }}</th>
+            <th>{{ 'wear.fields.price' | translate }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of f.prices; track row.participantCategoryId) {
+          <tr class="price-row">
+            <td>{{ row.categoryName }}</td>
+            <td>
+              <div class="price">
+                <input
+                  appInput
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  [name]="'price' + row.participantCategoryId"
+                  [attr.aria-label]="('wear.fields.price' | translate) + ' ' + row.categoryName"
+                  [(ngModel)]="row.price"
+                />
+                <small class="form-hint">DKK</small>
+              </div>
+            </td>
+            <td>
+              <app-button
+                appearance="danger"
+                class="remove-price"
+                [disabled]="row.orderCount > 0"
+                [tooltip]="row.orderCount > 0 ? ('wear.orderedHint' | translate: { count: row.orderCount.toString() }) : ''"
+                (click)="removePrice(f, row)"
+              >
+                {{ 'wear.buttons.removePrice' | translate }}
+              </app-button>
+            </td>
+          </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>
+              <nz-select
+                class="new-category"
+                nzId="wear-type-form-new-category"
+                name="newCategoryId"
+                [nzPlaceHolder]="'wear.fields.category' | translate"
+                [attr.aria-label]="'wear.fields.category' | translate"
+                [(ngModel)]="newCategoryId"
+              >
+                @for (category of freeCategories(f); track category.id) {
+                <nz-option [nzValue]="category.id" [nzLabel]="category.name" />
+                }
+              </nz-select>
+            </td>
+            <td>
+              <div class="price">
+                <input
+                  appInput
+                  type="number"
+                  min="0"
+                  step="1"
+                  name="newPrice"
+                  [attr.aria-label]="'wear.fields.price' | translate"
+                  [(ngModel)]="newPrice"
+                />
+                <small class="form-hint">DKK</small>
+              </div>
+            </td>
+            <td>
+              <app-button class="add-price" [disabled]="newCategoryId === null" (click)="addPrice(f)">
+                {{ 'wear.buttons.addPrice' | translate }}
+              </app-button>
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <hr />
+      <div class="form-actions">
+        <app-button appearance="primary" type="submit" [disabled]="!canSubmit(f)">
+          {{ (wearId() === null ? 'wear.buttons.create' : 'wear.buttons.update') | translate }}
+        </app-button>
+        <app-button appearance="quiet" (click)="cancel()"> {{ 'wear.buttons.cancel' | translate }} </app-button>
+        @if (wearId() !== null) {
+        <app-button appearance="danger" (click)="askDelete()"> {{ 'wear.buttons.delete' | translate }} </app-button>
+        }
+      </div>
+    </form>
+  </app-card>
+  }
+</div>

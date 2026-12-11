@@ -1,0 +1,29 @@
+.page-container {
+  padding: 2rem;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.page-header {
+  margin-bottom: 1rem;
+}
+
+.flash {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: var(--fs-danger-bg);
+  color: var(--fs-danger);
+}
+
+.order {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--fs-canvas);
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: inherit;
+  }
+}
