@@ -29,6 +29,12 @@ public record SignupSubmitRequestDto
     public SignupInfoDto? Info { get; init; }
 }
 
+// A price-only estimate never returns a review token, validation details, or the participant's signup data.
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public record SignupQuoteRequestDto(JsonObject? Signup, string? Lang, string? QuoteAccess);
+
+public record SignupQuoteDto(decimal? Total, int? Paid, string? State = null);
+
 // A participant's number and password (Infosys: info {id, pass}). In a response the password is only there for a new
 // participant, the one time it is shown.
 public record SignupInfoDto
@@ -73,7 +79,13 @@ public record SignupLoadRequestDto
 // The participant's number (Infosys put it in the signup, as they may have used their e-mail address), their signup
 // as the form's values ({key: value}), what couldn't be loaded (B13: Infosys made those errors), and the errors that
 // refuse the load
-public record SignupLoadResponseDto(int? Id, JsonObject Signup, JsonArray Warnings, JsonArray Errors);
+public record SignupLoadResponseDto(
+    int? Id,
+    JsonObject Signup,
+    JsonArray Warnings,
+    JsonArray Errors,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? QuoteAccess = null
+);
 
 // A page in the signup's page list (Infosys api/signup/pagelist gave {name: {slug, order}})
 public record SignupPageListItemDto(string Key, SignupTexts? Slug, int Order);
@@ -158,7 +170,8 @@ public class SignupController(
     TimeProvider clock,
     SignupPasswordGuard passwordGuard,
     ILogger<SignupController> logger,
-    IOptions<SignupConfirmationMailOptions>? confirmationMail = null
+    IOptions<SignupConfirmationMailOptions>? confirmationMail = null,
+    SignupQuoteAccess? quoteAccess = null
 ) : ControllerBase
 {
     // Infosys api/signup/pagelist: the pages by their order
@@ -372,6 +385,51 @@ public class SignupController(
         return image == null ? NotFound(new { message = "Wear image not found" }) : File(image.Data, image.ContentType);
     }
 
+    [HttpPost("quote")]
+    [EnableRateLimiting(SignupClientOptions.QuoteRateLimit)]
+    [RequestSizeLimit(SubmitSizeLimit)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<SignupQuoteDto>> Quote(SignupQuoteRequestDto request, CancellationToken ct)
+    {
+        if (request.Signup == null || request.Lang is not ("da" or "en"))
+            return BadRequest(new SignupQuoteDto(null, null, "invalid"));
+
+        var status = await StatusAsync(ct);
+        if (!status.IsSignupOpen)
+            return StatusCode(StatusCodes.Status403Forbidden, new SignupQuoteDto(null, null, "signup_closed"));
+
+        Participant? participant = null;
+        if (request.QuoteAccess is { } access)
+        {
+            if (quoteAccess?.Read(access) is { } ticket)
+            {
+                participant = await SignupPrefill
+                    .WithSignup(db.Participants.AsNoTracking())
+                    .SingleOrDefaultAsync(p => p.Id == ticket.ParticipantId, ct);
+                if (participant != null && !quoteAccess.Matches(ticket, participant))
+                    participant = null;
+            }
+
+            // Do not distinguish a malformed token, an expired one, or a participant who no longer has access.
+            if (participant == null)
+                return Unauthorized(new SignupQuoteDto(null, null, "quote_access_expired"));
+        }
+
+        var outcome = await EvaluateSignupAsync(
+            request.Signup,
+            request.Lang,
+            status,
+            participant,
+            clock.GetUtcNow().UtcDateTime,
+            ct
+        );
+        return Ok(
+            outcome.HasErrors
+                ? new SignupQuoteDto(null, null, "incomplete")
+                : new SignupQuoteDto(outcome.Result.Total, outcome.Result.Paid)
+        );
+    }
+
     /// <summary>
     /// Infosys api/signup/submit: a dry run of the signup, for a new participant or (with info) one who edits their
     /// signup. It returns the errors and the price breakdown; without errors the signup is stored and its token returned,
@@ -400,8 +458,7 @@ public class SignupController(
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
-        Participant participant;
-        SignupEngine.Context context;
+        Participant? participant = null;
         if (request.Info != null)
         {
             var (refusal, refusalStatus, found) = await CheckPasswordAsync(request.Info, now, ct);
@@ -410,45 +467,21 @@ public class SignupController(
                 return Refused(refusalStatus, refusal!, token: null);
             }
 
-            // A copy that isn't tracked: the dry run changes it, and it is never saved
+            // An untracked copy: evaluating the form must not alter any stored participant.
             participant = await SignupPrefill
                 .WithSignup(db.Participants.AsNoTracking())
                 .SingleAsync(p => p.Id == found.Id, ct);
-            context = SignupPrefill.ForEdit(
-                await SignupEngineLoader.LoadAsync(
-                    db,
-                    convention.Value,
-                    status,
-                    request.Language,
-                    participant.Id,
-                    now,
-                    ct
-                ),
-                participant
-            );
-        }
-        else
-        {
-            participant = new Participant();
-            context = await SignupEngineLoader.LoadAsync(
-                db,
-                convention.Value,
-                status,
-                request.Language,
-                participantId: null,
-                now,
-                ct
-            );
         }
 
-        var outcome = SignupEngine.Apply(request.Signup, context, participant);
-        var result = new SignupSubmitResultDto(
-            outcome.Errors,
-            outcome.Categories,
-            outcome.Total,
-            participant.AmountPaid
+        var (result, hasErrors) = await EvaluateSignupAsync(
+            request.Signup,
+            request.Language,
+            status,
+            participant,
+            now,
+            ct
         );
-        if (outcome.HasErrors)
+        if (hasErrors)
         {
             return BadRequest(new SignupSubmitResponseDto(result, null));
         }
@@ -460,7 +493,7 @@ public class SignupController(
             ReviewedTotal = result.Total,
             ReviewedPaid = result.Paid,
             Language = request.Language,
-            ParticipantId = request.Info != null ? participant.Id : null,
+            ParticipantId = participant?.Id,
             CreatedAt = now,
         };
         db.SignupSubmissions.Add(submission);
@@ -571,11 +604,10 @@ public class SignupController(
             return BadRequest(new SignupConfirmResponseDto(result, null));
         }
 
-        var reviewError = submission.ReviewedTotal == null || submission.ReviewedPaid == null
-            ? "review_required"
-            : submission.ReviewedTotal != result.Total || submission.ReviewedPaid != result.Paid
-                ? "price_changed"
-                : null;
+        var reviewError =
+            submission.ReviewedTotal == null || submission.ReviewedPaid == null ? "review_required"
+            : submission.ReviewedTotal != result.Total || submission.ReviewedPaid != result.Paid ? "price_changed"
+            : null;
         if (reviewError != null)
         {
             // Do not consume the token, change the recorded quote, or write any participant data. The client
@@ -595,7 +627,15 @@ public class SignupController(
         SignupConfirmation.Apply(db, participant, outcome, context, now);
         submission.ConfirmedAt = now;
         submission.ParticipantId = participant.Id;
-        SignupConfirmationMail.Stage(db, confirmationMail?.Value, submission, participant, outcome.Plan, context, isEdit);
+        SignupConfirmationMail.Stage(
+            db,
+            confirmationMail?.Value,
+            submission,
+            participant,
+            outcome.Plan,
+            context,
+            isEdit
+        );
         await db.SaveChangesAsync(ct);
         if (transaction != null)
         {
@@ -620,6 +660,7 @@ public class SignupController(
     /// </summary>
     [HttpPost("load")]
     [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<SignupLoadResponseDto>> Load(SignupLoadRequestDto request, CancellationToken ct)
     {
         var id = SignupEngine.TextOf(request.Id)?.Trim();
@@ -678,7 +719,37 @@ public class SignupController(
         var prefill = SignupPrefill.Build(participant, context);
         logger.LogInformation("Signup of participant {ParticipantId} loaded", participant.Id);
 
-        return Ok(new SignupLoadResponseDto(participant.Id, prefill.Signup, prefill.Warnings, []));
+        return Ok(
+            new SignupLoadResponseDto(
+                participant.Id,
+                prefill.Signup,
+                prefill.Warnings,
+                [],
+                quoteAccess?.Issue(participant)
+            )
+        );
+    }
+
+    // Share submit's full form and price evaluation, without its password attempt or submission writes.
+    private async Task<(SignupSubmitResultDto Result, bool HasErrors)> EvaluateSignupAsync(
+        JsonObject signup,
+        string language,
+        SignupStatusDto status,
+        Participant? existing,
+        DateTime now,
+        CancellationToken ct
+    )
+    {
+        var context = await SignupEngineLoader.LoadAsync(db, convention.Value, status, language, existing?.Id, now, ct);
+        if (existing != null)
+            context = SignupPrefill.ForEdit(context, existing);
+
+        var participant = existing ?? new Participant();
+        var outcome = SignupEngine.Apply(signup, context, participant);
+        return (
+            new SignupSubmitResultDto(outcome.Errors, outcome.Categories, outcome.Total, participant.AmountPaid),
+            outcome.HasErrors
+        );
     }
 
     // A signup is a few kilobytes; the form's longest texts are notes

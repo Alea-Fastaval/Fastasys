@@ -2,9 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { Observable } from 'rxjs';
+import { vi } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ParticipantSignupApi, type SignupResult } from './participant-signup-api';
-import { ParticipantSignupSession } from './participant-signup-session';
+import { ParticipantSignupSession, signupQuoteDebounceMs } from './participant-signup-session';
 
 const draft = { practical: { first_name: 'Test' }, entry: { 'entry:1': 'on' } };
 const result: SignupResult = { errors: {}, categories: { entry: [{ price: 250 }] }, total: 250, paid: 0 };
@@ -22,6 +23,76 @@ describe('participant signup session', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('debounces live estimates and dismisses a formerly current total while new choices are pending', () => {
+    vi.useFakeTimers();
+    try {
+      session.quoteLater(draft, 'da');
+      vi.advanceTimersByTime(signupQuoteDebounceMs);
+      const old = http.expectOne('/api/signup/quote');
+      expect(old.request.body).toEqual({ signup: draft, lang: 'da' });
+
+      const changed = { ...draft, entry: { 'entry:2': 'on' } };
+      session.quoteLater(changed, 'en');
+      expect(old.cancelled).toBe(true);
+      expect(session.estimate()).toEqual({ kind: 'pending' });
+      vi.advanceTimersByTime(signupQuoteDebounceMs - 1);
+      http.expectNone('/api/signup/quote');
+      vi.advanceTimersByTime(1);
+      const next = http.expectOne('/api/signup/quote');
+      expect(next.request.body).toEqual({ signup: changed, lang: 'en' });
+      next.flush({ total: 400, paid: 20 });
+      expect(session.estimate()).toEqual({ kind: 'priced', total: 400, paid: 20 });
+
+      session.invalidateReview();
+      expect(session.estimate()).toEqual({ kind: 'hidden' });
+      http.expectNone('/api/signup/submit');
+      http.expectNone('/api/signup/confirm');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('uses a load-only capability without quoting another identity or re-sending the signup code', () => {
+    vi.useFakeTimers();
+    try {
+      session.load(42, '123456');
+      http.expectOne('/api/signup/load').flush({
+        id: 42,
+        signup: {},
+        warnings: [],
+        errors: [],
+        quoteAccess: 'quote-only-token',
+      });
+      expect(session.state()).toEqual({ kind: 'loaded', prefill: { id: 42, signup: {}, warnings: [], errors: [] } });
+      session.quoteLater(draft, 'en');
+      vi.advanceTimersByTime(signupQuoteDebounceMs);
+      const quote = http.expectOne('/api/signup/quote');
+      expect(quote.request.body).toEqual({ signup: draft, lang: 'en', quoteAccess: 'quote-only-token' });
+
+      session.load(43, '000000');
+      expect(quote.cancelled).toBe(true);
+      http
+        .expectOne('/api/signup/load')
+        .flush(
+          { id: null, signup: {}, warnings: [], errors: [{ type: 'wrong_info' }] },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      session.quoteLater(draft, 'en');
+      vi.advanceTimersByTime(signupQuoteDebounceMs);
+      http.expectNone('/api/signup/quote');
+      expect(session.estimate()).toEqual({ kind: 'hidden' });
+
+      session.load(42, '123456');
+      http.expectOne('/api/signup/load').flush({ id: 42, signup: {}, warnings: [], errors: [] });
+      session.quoteLater(draft, 'en');
+      vi.advanceTimersByTime(signupQuoteDebounceMs);
+      http.expectNone('/api/signup/quote');
+      expect(session.estimate()).toEqual({ kind: 'unavailable' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('uses the Fastasys read endpoints and safely encodes document keys', () => {
     const api = TestBed.inject(ParticipantSignupApi);

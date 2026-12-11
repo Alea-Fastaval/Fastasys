@@ -23,6 +23,12 @@ export interface SignupResult {
   paid: number;
 }
 
+export interface SignupQuote {
+  total: number | null;
+  paid: number | null;
+  state?: string | null;
+}
+
 export interface SignupSubmit {
   result: SignupResult;
   token: string | null;
@@ -38,6 +44,7 @@ export interface SignupPrefill {
   signup: JsonObject;
   warnings: SignupIssue[];
   errors: SignupIssue[];
+  quoteAccess?: string;
 }
 
 export interface SignupPageLink {
@@ -148,6 +155,12 @@ export class ParticipantSignupApi {
       .pipe(catchError((error: unknown) => this.readRejection(error, isPrefillRejection)));
   }
 
+  public quote(signup: SignupDraft, lang: SignupLanguage, quoteAccess?: string): Observable<SignupQuote> {
+    return this.http
+      .post<SignupQuote>(`${endpoint}/quote`, { signup, lang, ...(quoteAccess ? { quoteAccess } : {}) })
+      .pipe(catchError((error: unknown) => this.readRejection(error, isQuoteRejection)));
+  }
+
   public submit(signup: SignupDraft, lang: SignupLanguage, info?: SignupCredentials): Observable<SignupSubmit> {
     return this.http
       .post<SignupSubmit>(`${endpoint}/submit`, { signup, lang, ...(info ? { info } : {}) })
@@ -184,6 +197,10 @@ function hasResultRejection(value: unknown): value is Record<string, unknown> {
     typeof value['result']['total'] === 'number' &&
     typeof value['result']['paid'] === 'number'
   );
+}
+
+function isQuoteRejection(value: unknown): value is SignupQuote {
+  return isRecord(value) && value['total'] === null && value['paid'] === null && typeof value['state'] === 'string';
 }
 
 function isSubmitRejection(value: unknown): value is SignupSubmit {
