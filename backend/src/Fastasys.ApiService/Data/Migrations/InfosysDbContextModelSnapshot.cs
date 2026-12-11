@@ -3224,6 +3224,39 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("signup_config_modules");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupConfirmationMailIntent", b =>
+                {
+                    b.Property<int>("SignupSubmissionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("TemplateKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("SignupSubmissionId");
+
+                    b.ToTable("signup_confirmation_mail_intents", (string)null);
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupFormPage", b =>
                 {
                     b.Property<string>("Key")
@@ -4223,6 +4256,17 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Participant");
 
                     b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupConfirmationMailIntent", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.SignupSubmission", "SignupSubmission")
+                        .WithOne()
+                        .HasForeignKey("Fastasys.ApiService.Data.Entities.SignupConfirmationMailIntent", "SignupSubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SignupSubmission");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupSubmission", b =>
