@@ -4,6 +4,7 @@ using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
@@ -59,9 +60,21 @@ public record WearMiniListOrderDto(int ParticipantId, string ParticipantName, We
 // "Marker udleveret" / "Fortryd udlevering"
 public record UpdateWearOrderReceivedDto(bool? IsReceived);
 
+// Volunteer handout permits one looked-up participant and does not permit enumerating participant orders.
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class RequireWearParticipantListAttribute : Attribute, IAuthorizationFilter
+{
+    public void OnAuthorization(AuthorizationFilterContext context)
+    {
+        var user = context.HttpContext.User;
+        if (!user.IsInRole("Admin") && !user.HasClaim("privilege", "wear_list_view"))
+            context.Result = new ForbidResult();
+    }
+}
+
 // Infosys WearController's order pages. Annulled participants are left out of the counts and lists (agreed
 // 2026-11-26; Infosys counted them). Bestillings-oversigt takes wear_view (Infosys's Read-only role saw it); the lists
-// show participants and take wear_list_view or wear_distribute_edit; marking an order takes wear_distribute_edit
+// show participants and take wear_list_view; marking an order takes wear_distribute_edit
 // (WearController/* in Infosys).
 [ApiController]
 [Route("api/wear-orders")]
@@ -143,6 +156,7 @@ public class WearOrdersController(InfosysDbContext db, ILogger<WearOrdersControl
     // with one of them (changed 2026-11-26).
     [HttpGet]
     [Authorize(Policy = "WearListView")]
+    [RequireWearParticipantList]
     public async Task<ActionResult<IEnumerable<WearOrderListParticipantDto>>> GetAll([FromQuery] bool unfilled = false)
     {
         var participantOrders = db.ParticipantWearOrders.Where(o => !o.Participant.IsAnnulled);
@@ -187,6 +201,7 @@ public class WearOrdersController(InfosysDbContext db, ILogger<WearOrdersControl
     // size=none link showed every order of the type (fixed 2026-11-26).
     [HttpGet("by-type/{wearTypeId:int}")]
     [Authorize(Policy = "WearListView")]
+    [RequireWearParticipantList]
     public async Task<ActionResult<WearMiniListDto>> GetByType(
         int wearTypeId,
         [FromQuery] int[]? attributeIds,

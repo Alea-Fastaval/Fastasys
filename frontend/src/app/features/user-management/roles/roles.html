@@ -1,153 +1,227 @@
-<div class="page-container">
-  <header class="page-header">
+<div class="access-page">
+  <header class="access-header">
     <div>
+      <p class="sublabel">{{ 'infosysNav.admin' | translate }}</p>
       <h1>{{ 'roles.title' | translate }}</h1>
       <p>{{ 'roles.subtitle' | translate }}</p>
     </div>
-    <div class="header-actions">
-      <app-button appearance="primary" (click)="openCreateRoleModal()" icon="safety-certificate">
-        {{ 'roles.addRole' | translate }}
-      </app-button>
-    </div>
+    <a class="quiet-action" routerLink="/user-management/rights">{{ 'access.openCatalog' | translate }}</a>
   </header>
 
-  <!-- ROLE & ACCESS CONTROL PERMISSION MATRIX -->
-  <div class="roles-layout">
-    <!-- Sidebar list of roles -->
-    <div class="roles-sidebar">
-      <app-card [title]="'roles.systemRoles' | translate">
-        <div class="roles-list">
-          @for (role of availableRoles(); track role.id) {
-          <div class="role-item" [class.selected]="selectedRole()?.id === role.id" (click)="selectRole(role)">
-            <div class="role-item-header">
-              <strong>{{ role.name }}</strong>
-              @if (role.name === 'Admin') {
-              <app-badge variant="neutral">System</app-badge>
-              }
-            </div>
-            <span class="role-item-desc">{{ role.description }}</span>
-          </div>
-          }
-        </div>
-      </app-card>
-    </div>
-
-    <!-- Permission Matrix Table for Selected Role -->
-    <div class="matrix-main">
-      @if (selectedRole(); as role) {
-      <app-card [title]="('roles.permissionsMatrix' | translate) + ' ' + role.name" [subtitle]="role.description">
-        <div class="matrix-actions">
-          <p class="matrix-intro">{{ 'roles.matrixIntro' | translate }}</p>
-          @if (role.name !== 'Admin') {
-          <app-button appearance="danger" (click)="deleteRole(role)" icon="delete">
-            {{ 'roles.deleteRole' | translate }}
-          </app-button>
-          }
-        </div>
-
-        <table class="matrix-table">
-          <thead>
-            <tr>
-              <th>{{ 'roles.domainHeader' | translate }}</th>
-              <th class="text-center">{{ 'roles.viewRights' | translate }}</th>
-              <th class="text-center">{{ 'roles.editRights' | translate }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (domain of systemDomains; track domain.key) {
-            <tr>
-              <td>
-                <div class="domain-info">
-                  <span nz-icon [nzType]="getDomainIcon(domain.key)" aria-hidden="true" class="domain-icon"></span>
-                  <div>
-                    <strong class="domain-name">{{ domain.name }}</strong>
-                    <span class="domain-key">({{ domain.key }})</span>
-                  </div>
-                </div>
-              </td>
-              @if(existsPrivilege(domain.key + '_view')){
-              <td class="text-center">
-                <app-checkbox
-                  [checked]="hasPrivilege(role, domain.key + '_view')"
-                  [disabled]="role.name === 'Admin'"
-                  (checkedChange)="togglePrivilege(role, domain.key + '_view', $event)"
-                >
-                  View {{ domain.name }}
-                </app-checkbox>
-              </td>
-              }@else{
-              <td class="text-center">N/A</td>
-              } @if (existsPrivilege(domain.key + '_edit')) {
-              <td class="text-center">
-                <app-checkbox
-                  [checked]="hasPrivilege(role, domain.key + '_edit')"
-                  [disabled]="role.name === 'Admin'"
-                  (checkedChange)="togglePrivilege(role, domain.key + '_edit', $event)"
-                >
-                  Edit/Create {{ domain.name }}
-                </app-checkbox>
-              </td>
-              }@else {
-              <td class="text-center">N/A</td>
-              }
-            </tr>
+  @if (loading()) {
+  <p role="status">{{ 'access.loading' | translate }}</p>
+  } @else if (loadError(); as error) {
+  <section class="notice error" role="alert">
+    <p>{{ error | translate }}</p>
+    <button type="button" class="quiet-action" (click)="load()">{{ 'access.retry' | translate }}</button>
+  </section>
+  } @else {
+  <div class="role-layout">
+    <nav class="access-card role-nav" [attr.aria-label]="'roles.systemRoles' | translate">
+      <div class="card-title">
+        <h2>{{ 'roles.systemRoles' | translate }}</h2>
+        <span class="badge">{{ roles().length }}</span>
+      </div>
+      <button type="button" class="primary" [disabled]="busy()" (click)="select('new')">
+        {{ 'roles.addRole' | translate }}
+      </button>
+      <label for="access-role-search">{{ 'roles.search' | translate }}</label>
+      <input
+        id="access-role-search"
+        type="search"
+        [value]="roleQuery()"
+        (input)="roleQuery.set($any($event.target).value)"
+      />
+      <ul class="plain-list role-list">
+        @for (role of filteredRoles(); track role.id) {
+        <li>
+          <button
+            type="button"
+            class="role-link"
+            [disabled]="busy()"
+            [attr.aria-current]="!creating() && selected()?.id === role.id ? 'true' : null"
+            (click)="select(role.id)"
+          >
+            <strong>{{ role.name }}</strong>
+            @if (systemRole(role)) {
+            <small>{{ 'roles.systemRole' | translate }}</small>
+            } @else {
+            <small>{{ role.privileges.length }} {{ 'access.rightsCount' | translate }}</small>
             }
-          </tbody>
-        </table>
-        @if (role.name !== 'Admin') {
-        <div class="matrix-footer">
-          <app-button appearance="primary" (click)="saveRolePermissions(role)" icon="save">
-            {{ 'roles.savePermissions' | translate }}
-          </app-button>
-        </div>
+          </button>
+        </li>
+        } @empty {
+        <li class="muted">{{ 'access.noMatches' | translate }}</li>
         }
-      </app-card>
+      </ul>
+    </nav>
+
+    <div class="role-detail">
+      @if (pendingSwitch() !== null) {
+      <section class="notice warning" role="alert">
+        <p>{{ 'roles.discardWarning' | translate }}</p>
+        <div class="inline-actions">
+          <button type="button" class="quiet-action" (click)="pendingSwitch.set(null)">
+            {{ 'roles.keepEditing' | translate }}
+          </button>
+          <button type="button" class="danger-action" [disabled]="busy()" (click)="discardAndSwitch()">
+            {{ 'roles.discard' | translate }}
+          </button>
+        </div>
+      </section>
+      } @if (message(); as status) {
+      <p class="notice success" role="status">{{ status | translate }}</p>
+      } @if (saveError(); as error) {
+      <p class="notice error" role="alert">{{ error | translate }}</p>
+      } @if (creating() || (selected() && !systemRole(selected()!))) {
+      <form class="editor" (submit)="save($event)">
+        <section class="access-card access-form">
+          <header class="card-title">
+            <h2>{{ creating() ? ('roles.addRole' | translate) : selected()?.name }}</h2>
+            <span class="badge">{{ creating() ? ('roles.draft' | translate) : ('roles.customRole' | translate) }}</span>
+          </header>
+          @if (creating()) {
+          <p class="muted">{{ 'roles.newRoleHint' | translate }}</p>
+          }
+          <label for="access-role-name">{{ 'roles.roleName' | translate }}</label>
+          <input
+            id="access-role-name"
+            type="text"
+            required
+            [disabled]="busy()"
+            [value]="draft().name"
+            [attr.aria-invalid]="nameError() ? 'true' : null"
+            [attr.aria-describedby]="nameError() ? 'access-name-error' : null"
+            (input)="setMetadata('name', $any($event.target).value)"
+          />
+          @if (nameError(); as error) {
+          <p class="field-error" id="access-name-error">{{ error | translate }}</p>
+          }
+          <label for="access-role-description">{{ 'roles.description' | translate }}</label>
+          <textarea
+            id="access-role-description"
+            [disabled]="busy()"
+            [value]="draft().description"
+            (input)="setMetadata('description', $any($event.target).value)"
+          ></textarea>
+        </section>
+
+        @if (!creating()) {
+        <section class="access-card access-form">
+          <header class="card-title">
+            <h3>{{ 'infosysNav.privileges' | translate }}</h3>
+            <span class="badge">{{ draft().privilegeIds.length }} {{ 'roles.assigned' | translate }}</span>
+          </header>
+          <p class="muted">{{ 'roles.editRightsHint' | translate }}</p>
+          <label for="access-role-rights-search">{{ 'access.search' | translate }}</label>
+          <input
+            id="access-role-rights-search"
+            type="search"
+            [value]="rightsQuery()"
+            (input)="rightsQuery.set($any($event.target).value)"
+          />
+          <div class="access-groups">
+            @for (group of groups(); track group.title) {
+            <fieldset class="right-group" [disabled]="busy()">
+              <legend>{{ group.title | translate }}</legend>
+              @for (right of group.privileges; track right.id) {
+              <label class="right-option" [for]="'access-right-' + right.id">
+                <input
+                  type="checkbox"
+                  [id]="'access-right-' + right.id"
+                  [checked]="draft().privilegeIds.includes(right.id)"
+                  (change)="toggleRight(right.id, $any($event.target).checked)"
+                />
+                <span><strong>{{ label(right) }}</strong><code>{{ right.key }}</code></span>
+              </label>
+              }
+            </fieldset>
+            } @empty {
+            <p class="muted">{{ (catalog().length ? 'access.noMatches' : 'access.empty') | translate }}</p>
+            }
+          </div>
+        </section>
+        }
+
+        <div class="inline-actions save-bar">
+          <button
+            type="button"
+            class="quiet-action"
+            [disabled]="busy() || (!creating() && !dirty())"
+            (click)="cancelEdits()"
+          >
+            {{ 'roles.cancelEdits' | translate }}
+          </button>
+          <button
+            type="submit"
+            class="primary"
+            [disabled]="busy() || !draft().name.trim() || !!nameError() || (!creating() && !dirty())"
+          >
+            {{ (busy() ? 'roles.saving' : (creating() ? 'roles.create' : 'roles.save')) | translate }}
+          </button>
+        </div>
+      </form>
+      } @else if (selected(); as role) {
+      <section class="access-card system-card">
+        <header class="card-title">
+          <h2>{{ role.name }}</h2>
+          <span class="badge accent">{{ 'roles.systemRole' | translate }} · {{ 'roles.fullAccess' | translate }}</span>
+        </header>
+        <p>{{ 'roles.systemRoleHint' | translate }}</p>
+        <p>{{ role.description }}</p>
+      </section>
       } @else {
-      <app-card [title]="'roles.selectRole' | translate">
-        <p>{{ 'roles.selectRolePrompt' | translate }}</p>
-      </app-card>
-      }
-    </div>
-  </div>
+      <p class="access-card">{{ 'roles.selectRolePrompt' | translate }}</p>
+      } @if (creating() ? null : selected(); as role) {
+      <section class="access-card">
+        <header class="card-title">
+          <h3>{{ 'roles.members' | translate }}</h3>
+          @if (membersState() === 'loaded') { <span class="badge">{{ members().length }}</span> }
+        </header>
+        @switch (membersState()) { @case ('loading') {
+        <p role="status">{{ 'access.loading' | translate }}</p>
+        } @case ('error') {
+        <p role="alert">{{ 'roles.membersError' | translate }}</p>
+        <button type="button" class="quiet-action" (click)="loadMembers(role.id)">
+          {{ 'access.retry' | translate }}
+        </button>
+        } @case ('loaded') {
+        <ul class="plain-list members-list">
+          @for (member of members(); track member.id) {
+          <li>
+            <span>{{ (member.firstName + ' ' + member.lastName).trim() || member.username }}</span>
+            @if (!member.isActive) { <span class="badge">{{ 'common.inactive' | translate }}</span> }
+          </li>
+          } @empty {
+          <li>{{ 'roles.emptyMembers' | translate }}</li>
+          }
+        </ul>
+        } }
+        <a class="quiet-action" routerLink="/user-management/users" [queryParams]="{ roleId: role.id }">
+          {{ 'roles.manageMembership' | translate }}
+        </a>
+      </section>
 
-  <!-- Modal Form (Role Create) -->
-  @if (showRoleModal()) {
-  <div class="modal-backdrop" (click)="closeRoleModal()">
-    <div class="modal-card" (click)="$event.stopPropagation()">
-      <app-card [title]="'roles.addRole' | translate">
-        <form (ngSubmit)="saveNewRole()" #roleForm="ngForm">
-          <div class="form-field full-width">
-            <label for="roles-roleName">{{ 'roles.roleName' | translate }}</label>
-            <input
-              id="roles-roleName"
-              appInput
-              [(ngModel)]="formRole.name"
-              name="roleName"
-              required
-              placeholder="e.g. GM Coordinator"
-            />
-          </div>
-
-          <div class="form-field full-width">
-            <label for="roles-roleDesc">{{ 'common.description' | translate }}</label>
-            <input
-              id="roles-roleDesc"
-              appInput
-              [(ngModel)]="formRole.description"
-              name="roleDesc"
-              required
-              placeholder="e.g. Manages game activities and GMs"
-            />
-          </div>
-
-          <div class="modal-actions">
-            <app-button appearance="quiet" (click)="closeRoleModal()"> {{ 'common.cancel' | translate }} </app-button>
-            <app-button appearance="primary" type="submit" [disabled]="!roleForm.form.valid">
-              {{ 'common.create' | translate }}
-            </app-button>
-          </div>
-        </form>
-      </app-card>
+      @if (!systemRole(role)) {
+      <section class="access-card">
+        <h3>{{ 'roles.deleteRole' | translate }}</h3>
+        @if (confirmingDelete()) {
+        <p class="notice warning">{{ 'roles.deletePrompt' | translate }} <strong>{{ role.name }}</strong></p>
+        <div class="inline-actions">
+          <button type="button" class="quiet-action" [disabled]="busy()" (click)="confirmingDelete.set(false)">
+            {{ 'roles.keepRole' | translate }}
+          </button>
+          <button type="button" class="danger-action" [disabled]="busy()" (click)="deleteRole()">
+            {{ 'roles.confirmDelete' | translate }}
+          </button>
+        </div>
+        } @else {
+        <button type="button" class="danger-action" [disabled]="busy() || dirty()" (click)="confirmingDelete.set(true)">
+          {{ 'roles.deleteRole' | translate }}
+        </button>
+        }
+      </section>
+      } }
     </div>
   </div>
   }

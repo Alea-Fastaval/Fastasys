@@ -25,6 +25,8 @@ describe('Sidebar', () => {
           { path: 'boardgames', children: [] },
           { path: 'shop', children: [] },
           { path: 'wear/types/:id', children: [] },
+          { path: 'user-management/roles', children: [] },
+          { path: 'user-management/rights', children: [] },
         ]),
       ],
     });
@@ -76,6 +78,17 @@ describe('Sidebar', () => {
     expect(activities?.getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('opens Roles and Rights as different Admin destinations with the matching active item', async () => {
+    await click('button[data-menu-key="infosysNav.admin"]');
+    await click('a[href="/user-management/roles"]');
+    expect(router.url).toBe('/user-management/roles');
+    expect(sidebar.querySelector('a[href="/user-management/roles"][aria-current="page"]')).not.toBeNull();
+    await click('a[href="/user-management/rights"]');
+    expect(router.url).toBe('/user-management/rights');
+    expect(sidebar.querySelector('a[href="/user-management/rights"][aria-current="page"]')).not.toBeNull();
+    expect(sidebar.querySelector('a[href="/user-management/roles"][aria-current="page"]')).toBeNull();
+  });
+
   it('uses the inline submenu and retains disabled entries', async () => {
     const participants = 'button[data-menu-key="nav.participants"]';
     const activities = 'button[data-menu-key="nav.activities"]';
@@ -116,7 +129,7 @@ describe('Sidebar', () => {
     expect(links('infosysNav.wear')).toEqual(['/wear', '/wear/breakdown', '/wear/types']);
     expect(sidebar.querySelector('a[href="/resources/tickets"]')).toBeNull();
     signIn(['wear_distribute_edit']);
-    expect(links('infosysNav.wear')).toEqual(['/wear', '/wear/orders', '/wear/orders/unfilled', '/wear/handout']);
+    expect(links('infosysNav.wear')).toEqual(['/wear/handout']);
 
     signIn(['entrance_view']);
     expect(links('infosysNav.wear')).toEqual([]);
