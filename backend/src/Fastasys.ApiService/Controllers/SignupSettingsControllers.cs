@@ -11,9 +11,7 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Controllers;
 
-// Whether the signup is open, with the dates behind it. Dates are Danish calendar days; JuniorSignupStart is a UTC
-// instant. Infosys sent the same dates as live values in api/signup/config/main (signup_end, paybyday, con_start,
-// junior_signup_open); the open/closed state is new, because it used to be a setting in the WordPress plugin.
+// Calendar dates are Danish dates. SignupOpensAt and JuniorSignupStart are UTC instants.
 public record SignupStatusDto(
     bool IsSignupOpen,
     bool IsLateSignup,
@@ -23,21 +21,22 @@ public record SignupStatusDto(
     DateTime? JuniorSignupStart,
     DateOnly? ConventionStart,
     DateOnly? ConventionEnd,
-    DateOnly? PayByDay
+    DateOnly? PayByDay,
+    DateTime? SignupOpensAt = null,
+    bool IsSignupFinished = false
 );
 
-// IsOpen is the manual switch; Status is the result of the switch and the dates
 public record SignupSettingsDto(
-    bool IsOpen,
     SignupStatusDto Status,
-    int DatesRevision = 0,
-    DateTime? JuniorSignupStartLocal = null
+    int DatesRevision,
+    DateTime? SignupStartLocal,
+    DateTime? JuniorSignupStartLocal
 );
 
 public record UpdateSignupDatesDto
 {
     public required int Revision { get; init; }
-    public required DateOnly? SignupStart { get; init; }
+    public required DateTime? SignupStartLocal { get; init; }
     public required DateOnly? SignupEnd { get; init; }
     public required DateTime? JuniorSignupStartLocal { get; init; }
     public required DateOnly? ConventionStart { get; init; }
@@ -45,14 +44,7 @@ public record UpdateSignupDatesDto
     public required DateOnly? PayByDay { get; init; }
 }
 
-public record UpdateSignupSettingsDto
-{
-    public required bool IsOpen { get; init; }
-}
-
-/// <summary>
-/// The signup's manual switch (agreed on 2026-11-24: a person makes the final decision to open the signup).
-/// </summary>
+/// <summary>The Copenhagen signup calendar managed by signup editors.</summary>
 [ApiController]
 [Route("api/management/signup-settings")]
 [Authorize(Policy = "SignupManagement")]
@@ -69,66 +61,45 @@ public class SignupSettingsController(
         return Ok(ToDto(await ConventionOptions.ReadSettingsAsync(db, ct)));
     }
 
-    [HttpPut]
-    public async Task<ActionResult<SignupSettingsDto>> Update(UpdateSignupSettingsDto values, CancellationToken ct)
-    {
-        var settings = await db.SignupSettings.SingleOrDefaultAsync(
-            settings => settings.Id == SignupSettings.SingletonId,
-            ct
-        );
-        if (settings == null)
-        {
-            settings = new SignupSettings();
-            db.SignupSettings.Add(settings);
-        }
-        settings.IsOpen = values.IsOpen;
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Conflict(new { code = "stale_dates" });
-        }
-
-        logger.LogInformation(
-            "Signup switch set to {IsOpen} by user {UserId}",
-            settings.IsOpen,
-            User.FindFirstValue(ClaimTypes.NameIdentifier)
-        );
-        return Ok(ToDto(settings));
-    }
-
     [HttpPut("dates")]
     public async Task<ActionResult<SignupSettingsDto>> UpdateDates(UpdateSignupDatesDto values, CancellationToken ct)
     {
-        if (values.SignupStart > values.SignupEnd || values.ConventionStart > values.ConventionEnd)
+        var openingDay = values.SignupStartLocal is { } opening ? DateOnly.FromDateTime(opening) : (DateOnly?)null;
+        if (
+            openingDay > values.SignupEnd
+            || openingDay > values.ConventionEnd
+            || values.SignupEnd > values.ConventionEnd
+            || values.ConventionStart > values.ConventionEnd
+        )
             return BadRequest(new { code = "date_order" });
-        if (values.JuniorSignupStartLocal is { Kind: not DateTimeKind.Unspecified })
+        if (
+            values.SignupStartLocal is { Kind: not DateTimeKind.Unspecified }
+            || values.JuniorSignupStartLocal is { Kind: not DateTimeKind.Unspecified }
+        )
             return BadRequest(new { code = "local_time_required" });
+        if (values.SignupStartLocal is { } localStart && !SignupOpeningRules.ExistsInCopenhagen(localStart))
+            return BadRequest(new { code = "nonexistent_local_time" });
 
         var settings = await db.SignupSettings.SingleOrDefaultAsync(s => s.Id == SignupSettings.SingletonId, ct);
         if ((settings?.DatesRevision ?? 0) != values.Revision)
             return Conflict(new { code = "stale_dates" });
 
-        var before = ToDto(settings).Status;
         if (settings == null)
         {
             settings = new SignupSettings();
             db.SignupSettings.Add(settings);
         }
 
-        settings.SignupStart = values.SignupStart;
+        settings.SignupStartLocal = values.SignupStartLocal;
+        settings.SignupStart = openingDay;
+        // An intentional schedule edit supersedes the legacy switch, including clearing the opening time.
+        settings.IsOpen = false;
         settings.SignupEnd = values.SignupEnd;
         settings.JuniorSignupStart = values.JuniorSignupStartLocal;
         settings.ConventionStart = values.ConventionStart;
         settings.ConventionEnd = values.ConventionEnd;
         settings.PayByDay = values.PayByDay;
         settings.DatesRevision++;
-        var after = ToDto(settings).Status;
-        if ((!before.IsSignupOpen && after.IsSignupOpen) || (!before.IsJuniorSignupOpen && after.IsJuniorSignupOpen))
-            return Conflict(new { code = "would_open" });
-
         try
         {
             await db.SaveChangesAsync(ct);
@@ -145,28 +116,31 @@ public class SignupSettingsController(
     private SignupSettingsDto ToDto(SignupSettings? settings)
     {
         var dates = ConventionOptions.Resolve(convention.Value, settings);
-        var isOpen = settings?.IsOpen ?? false;
         return new SignupSettingsDto(
-            isOpen,
-            ToStatusDto(isOpen, dates, clock.GetUtcNow().UtcDateTime),
+            ToStatusDto(settings, convention.Value, clock.GetUtcNow().UtcDateTime),
             settings?.DatesRevision ?? 0,
+            dates.SignupStartLocal,
             dates.JuniorSignupStart is { } junior ? DateTime.SpecifyKind(junior, DateTimeKind.Unspecified) : null
         );
     }
 
-    public static SignupStatusDto ToStatusDto(bool isSwitchedOn, ConventionOptions convention, DateTime nowUtc)
+    public static SignupStatusDto ToStatusDto(SignupSettings? settings, ConventionOptions defaults, DateTime nowUtc)
     {
-        var isOpen = SignupOpeningRules.IsOpen(isSwitchedOn, convention.SignupStart, nowUtc);
+        var convention = ConventionOptions.Resolve(defaults, settings);
+        var finalDay = convention.End ?? convention.SignupEnd;
+        var isOpen = SignupOpeningRules.IsOpen(convention.SignupStartLocal, finalDay, nowUtc);
         return new SignupStatusDto(
             isOpen,
-            SignupOpeningRules.IsLate(convention.SignupEnd, nowUtc),
+            isOpen && SignupOpeningRules.IsLate(convention.SignupEnd, nowUtc),
             SignupOpeningRules.IsJuniorOpen(isOpen, convention.JuniorSignupStart, nowUtc),
-            convention.SignupStart,
+            convention.SignupStartLocal is { } localStart ? DateOnly.FromDateTime(localStart) : null,
             convention.SignupEnd,
             convention.JuniorSignupStart is DateTime junior ? SignupOpeningRules.CopenhagenToUtc(junior) : null,
             convention.Start,
             convention.End,
-            convention.PayByDay
+            convention.PayByDay,
+            convention.SignupStartLocal is DateTime start ? SignupOpeningRules.CopenhagenToUtc(start) : null,
+            SignupOpeningRules.HasEnded(finalDay, nowUtc)
         );
     }
 }
@@ -187,8 +161,8 @@ public class SignupStatusController(InfosysDbContext db, IOptions<ConventionOpti
     {
         var settings = await ConventionOptions.ReadSettingsAsync(db, ct);
         return Ok(SignupSettingsController.ToStatusDto(
-            settings?.IsOpen ?? false,
-            ConventionOptions.Resolve(convention.Value, settings),
+            settings,
+            convention.Value,
             clock.GetUtcNow().UtcDateTime
         ));
     }

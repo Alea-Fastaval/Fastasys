@@ -1,28 +1,32 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { Button, Card, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { SignupSettings, UpdateSignupDates, UpdateSignupSettings } from '@shared/types';
+import { SignupSettings, UpdateSignupDates } from '@shared/types';
 import { SignupConfigComponent } from '../signup-config/signup-config';
 
 type DateField = Exclude<keyof UpdateSignupDates, 'revision'>;
 type DatesForm = Record<DateField, string>;
 
-export type SignupStatusKey = 'open' | 'openLate' | 'closedSwitchedOff' | 'closedNoStart' | 'closedBeforeStart';
+export type SignupStatusKey =
+  'open' | 'openLate' | 'closedNoStart' | 'closedNoEnd' | 'closedBeforeStart' | 'closedAfterEnd';
 
-// Why the signup is open or closed (agreed 2026-11-24: open only when switched on AND the opening day has begun).
-// When it's switched on but closed, the opening day hasn't begun yet, or it isn't set.
 export function signupStatusKey(settings: SignupSettings): SignupStatusKey {
-  if (settings.status.isSignupOpen) return settings.status.isLateSignup ? 'openLate' : 'open';
-  if (!settings.isOpen) return 'closedSwitchedOff';
-  return settings.status.signupStart ? 'closedBeforeStart' : 'closedNoStart';
+  const status = settings.status;
+  if (status.isSignupOpen) return status.isLateSignup ? 'openLate' : 'open';
+  if (!settings.signupStartLocal) return 'closedNoStart';
+  if (!status.signupEnd && !status.conventionEnd) return 'closedNoEnd';
+  return status.isSignupFinished ? 'closedAfterEnd' : 'closedBeforeStart';
 }
+
+// A Copenhagen wall-clock value is already in the right time zone. Do not send it through browser-local Date.
+export const signupLocalInput = (value: string | null): string =>
+  value?.slice(0, 19).replace(/(T\d{2}:\d{2}):00$/, '$1') ?? '';
 
 @Component({
   selector: 'app-signup-settings',
-  imports: [Button, FormsModule, NzCheckboxModule, Card, Input, SignupConfigComponent, TranslatePipe],
+  imports: [Button, FormsModule, Card, Input, SignupConfigComponent, TranslatePipe],
   templateUrl: './signup-settings.html',
   styleUrl: './signup-settings.scss',
 })
@@ -33,10 +37,9 @@ export class SignupSettingsComponent implements OnInit {
   public readonly loading = signal(false);
   public readonly busy = signal(false);
   public readonly error = signal<string | null>(null);
-  public readonly updated = signal(false);
   public readonly datesUpdated = signal(false);
   public readonly dateFields: { key: DateField; label: string; type: 'date' | 'datetime-local' }[] = [
-    { key: 'signupStart', label: 'signupStart', type: 'date' },
+    { key: 'signupStartLocal', label: 'signupStart', type: 'datetime-local' },
     { key: 'signupEnd', label: 'signupEnd', type: 'date' },
     { key: 'juniorSignupStartLocal', label: 'juniorSignupStart', type: 'datetime-local' },
     { key: 'conventionStart', label: 'conventionStart', type: 'date' },
@@ -44,7 +47,7 @@ export class SignupSettingsComponent implements OnInit {
     { key: 'payByDay', label: 'payByDay', type: 'date' },
   ];
   public dates: DatesForm = {
-    signupStart: '',
+    signupStartLocal: '',
     signupEnd: '',
     juniorSignupStartLocal: '',
     conventionStart: '',
@@ -53,10 +56,8 @@ export class SignupSettingsComponent implements OnInit {
   };
 
   public readonly settings = signal<SignupSettings | null>(null);
-  // The switch in the form; sent with update()
-  public isOpen = false;
-
   public readonly statusKey = signupStatusKey;
+  public readonly displayOpening = (value: string | null): string => signupLocalInput(value).replace('T', ' ');
 
   public ngOnInit(): void {
     this.load();
@@ -78,45 +79,6 @@ export class SignupSettingsComponent implements OnInit {
     });
   }
 
-  // Only a change can be sent
-  public canSubmit(): boolean {
-    return this.loaded() && !this.loading() && !this.busy() && this.isOpen !== this.settings()?.isOpen;
-  }
-
-  public submit(): void {
-    if (!this.canSubmit()) return;
-    this.update();
-  }
-
-  public update(): void {
-    const values: UpdateSignupSettings = { isOpen: this.isOpen };
-    this.busy.set(true);
-    this.error.set(null);
-    this.updated.set(false);
-    this.http.put<SignupSettings>(this.url, values).subscribe({
-      next: settings => {
-        const previous = this.settings();
-        const hadDateEdits =
-          previous && this.dateFields.some(({ key }) => this.dates[key] !== this.dateValues(previous)[key]);
-        if (previous?.datesRevision !== settings.datesRevision && hadDateEdits) {
-          this.error.set('staleDates');
-          this.isOpen = settings.isOpen;
-          this.settings.set({ ...previous, isOpen: settings.isOpen });
-        } else {
-          this.settings.set(settings);
-          this.isOpen = settings.isOpen;
-          if (!hadDateEdits) this.dates = this.dateValues(settings);
-        }
-        this.busy.set(false);
-        this.updated.set(true);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.error.set(this.saveError(error));
-        this.busy.set(false);
-      },
-    });
-  }
-
   public canSaveDates(): boolean {
     const saved = this.settings();
     if (!saved || this.busy() || this.loading() || this.error() === 'staleDates') return false;
@@ -130,7 +92,7 @@ export class SignupSettingsComponent implements OnInit {
     const date = this.dates;
     const request: UpdateSignupDates = {
       revision: saved.datesRevision,
-      signupStart: date.signupStart || null,
+      signupStartLocal: date.signupStartLocal || null,
       signupEnd: date.signupEnd || null,
       juniorSignupStartLocal: date.juniorSignupStartLocal || null,
       conventionStart: date.conventionStart || null,
@@ -142,10 +104,8 @@ export class SignupSettingsComponent implements OnInit {
     this.datesUpdated.set(false);
     this.http.put<SignupSettings>(this.url + '/dates', request).subscribe({
       next: settings => {
-        const unsavedSwitch = this.isOpen !== saved.isOpen;
         this.settings.set(settings);
         this.dates = this.dateValues(settings);
-        if (!unsavedSwitch) this.isOpen = settings.isOpen;
         this.busy.set(false);
         this.datesUpdated.set(true);
       },
@@ -158,7 +118,7 @@ export class SignupSettingsComponent implements OnInit {
 
   private saveError(error: HttpErrorResponse): string {
     if (error.status === 403) return 'forbidden';
-    if (error.error?.code === 'would_open') return 'wouldOpen';
+    if (error.error?.code === 'nonexistent_local_time') return 'nonexistentLocalTime';
     if (error.status === 409) return 'staleDates';
     if (error.error?.code === 'date_order') return 'invalidDateOrder';
     if (error.status === 400) return 'invalidDates';
@@ -167,9 +127,9 @@ export class SignupSettingsComponent implements OnInit {
 
   private dateValues(settings: SignupSettings): DatesForm {
     return {
-      signupStart: settings.status.signupStart ?? '',
+      signupStartLocal: signupLocalInput(settings.signupStartLocal),
       signupEnd: settings.status.signupEnd ?? '',
-      juniorSignupStartLocal: settings.juniorSignupStartLocal?.slice(0, 16) ?? '',
+      juniorSignupStartLocal: signupLocalInput(settings.juniorSignupStartLocal),
       conventionStart: settings.status.conventionStart ?? '',
       conventionEnd: settings.status.conventionEnd ?? '',
       payByDay: settings.status.payByDay ?? '',
@@ -178,9 +138,7 @@ export class SignupSettingsComponent implements OnInit {
 
   private show(settings: SignupSettings): void {
     this.settings.set(settings);
-    this.isOpen = settings.isOpen;
     this.dates = this.dateValues(settings);
-    this.updated.set(false);
     this.datesUpdated.set(false);
   }
 }

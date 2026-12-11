@@ -1,19 +1,23 @@
 namespace Fastasys.ApiService.Services;
 
-/// <summary>
-/// When the public signup is open. Infosys had no such check: the WordPress plugin (fv-tilmelding) had an "åben"
-/// setting per signup page. Fastasys replaces it with a switch in signup_settings plus the convention dates
-/// (ConventionOptions), as agreed on 2026-11-24.
-/// </summary>
+/// <summary>Evaluates the public signup calendar in Europe/Copenhagen.</summary>
 public static class SignupOpeningRules
 {
     private static readonly TimeZoneInfo Copenhagen = TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
 
-    // Open only when a person has switched it on AND the opening day has begun (00:00 Danish time); both must be true.
-    // Closed while the opening day isn't set. There is no automatic end: after the signup end it stays open as a late
-    // signup until it is switched off.
-    public static bool IsOpen(bool isSwitchedOn, DateOnly? signupStart, DateTime nowUtc) =>
-        isSwitchedOn && signupStart is DateOnly start && DanishDate(nowUtc) >= start;
+    // Ordinary signup ends on its deadline (inclusive). When the convention end is configured, late signup can
+    // continue through that day; never open indefinitely if no ending date is known.
+    public static bool IsOpen(DateTime? signupStartLocal, DateOnly? lastDay, DateTime nowUtc) =>
+        signupStartLocal is DateTime starts
+        && lastDay is DateOnly ends
+        && nowUtc >= CopenhagenToUtc(starts)
+        && !HasEnded(ends, nowUtc);
+
+    public static bool HasEnded(DateOnly? lastDay, DateTime nowUtc) =>
+        lastDay is DateOnly ends && DanishDate(nowUtc) > ends;
+
+    public static bool ExistsInCopenhagen(DateTime wallClock) =>
+        !Copenhagen.IsInvalidTime(DateTime.SpecifyKind(wallClock, DateTimeKind.Unspecified));
 
     // Infosys left the junior page out before con.juniorsignup. The junior signup is part of the signup, so it also
     // needs the signup to be open. Closed while its start isn't set (the 2027 date isn't known yet).

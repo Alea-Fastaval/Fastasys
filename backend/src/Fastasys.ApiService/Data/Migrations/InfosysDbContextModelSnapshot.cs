@@ -3307,6 +3307,9 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<DateOnly?>("SignupStart")
                         .HasColumnType("date");
 
+                    b.Property<DateTime?>("SignupStartLocal")
+                        .HasColumnType("timestamp without time zone");
+
                     b.HasKey("Id");
 
                     b.ToTable("signup_settings");
