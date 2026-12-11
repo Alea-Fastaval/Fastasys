@@ -1,51 +1,246 @@
 <div class="page-container">
   <header class="page-header">
-    <h1>{{ 'tickets.allTitle' | translate }}</h1>
-    <div class="header-actions">
-      <app-button route="/resources/tickets/stats" icon="bar-chart">
-        {{ 'tickets.stats.title' | translate }}
-      </app-button>
-      @if (mayEdit) {
-      <app-button appearance="primary" route="/resources/tickets/new" icon="plus">
-        {{ 'tickets.create' | translate }}
-      </app-button>
-      }
+    <div>
+      <p class="eyebrow">{{ 'infosysNav.admission' | translate }}</p>
+      <h1 #pageTitle tabindex="-1">{{ 'tickets.workspace.title' | translate }}</h1>
+      <p>{{ 'tickets.workspace.description' | translate }}</p>
     </div>
+    @if (mayEdit()) {
+    <app-button class="new-ticket" appearance="primary" icon="plus" (click)="open({ mode: 'new' })">
+      {{ 'tickets.create' | translate }}
+    </app-button>
+    }
   </header>
 
-  @if (flash) {
-  <p class="flash" [class.error]="flash.type === 'error'">{{ 'tickets.messages.' + flash.key | translate }}</p>
-  } @if (failed()) {
-  <p class="flash error">{{ 'tickets.messages.loadFailed' | translate }}</p>
-  } @if (types(); as list) { @if (list.length === 0) {
-  <!-- Infosys's noResults page -->
-  <p class="flash error">{{ 'tickets.messages.notFound' | translate }}</p>
-  } @else {
-  <app-card>
-    <table class="ticket-table">
-      <thead>
-        <tr>
-          <th class="id">{{ 'tickets.fields.id' | translate }}</th>
-          <th>{{ 'tickets.fields.name' | translate }}</th>
-          <th class="count">{{ 'tickets.fields.price' | translate }}</th>
-          <th class="count">{{ 'tickets.fields.soldCount' | translate }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (type of list; track type.id) {
-        <tr>
-          <td class="id">
-            <a [routerLink]="['/resources/tickets', type.id]">{{ type.id }}</a>
-          </td>
-          <td>
-            <a [routerLink]="['/resources/tickets', type.id]">{{ typeText(type) }}</a>
-          </td>
-          <td class="count">{{ priceText(type.price) }}</td>
-          <td class="count">{{ type.soldCount }}</td>
-        </tr>
+  @if (flash(); as message) {
+  <p class="notice" [class.error]="message.type === 'error'" role="status">
+    {{ 'tickets.messages.' + message.key | translate }}
+  </p>
+  } @if (failed(); as error) {
+  <div class="notice error" role="alert">
+    <p>{{ 'tickets.messages.' + error | translate }}</p>
+    @if (error === 'loadFailed') {
+    <app-button (click)="load()">{{ 'tickets.workspace.retry' | translate }}</app-button>
+    }
+  </div>
+  } @if (loading()) {
+  <p class="load-status" role="status">{{ 'tickets.workspace.loading' | translate }}</p>
+  } @if (types(); as list) {
+  <section class="summary" aria-labelledby="ticket-sales">
+    <div class="section-header">
+      <h2 id="ticket-sales">{{ 'tickets.stats.title' | translate }}</h2>
+      <p>{{ 'tickets.workspace.statsHelp' | translate }}</p>
+    </div>
+    <dl class="stats">
+      <div class="total">
+        <dt>{{ 'tickets.workspace.totalSold' | translate }}</dt>
+        <dd data-stat="total">{{ stats().total }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'tickets.workspace.admissionSold' | translate }}</dt>
+        <dd data-stat="entrance">{{ stats().entrance }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'tickets.workspace.sleepingSold' | translate }}</dt>
+        <dd data-stat="sleeping">{{ stats().sleeping }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'tickets.workspace.otherSold' | translate }}</dt>
+        <dd data-stat="other">{{ stats().other }}</dd>
+      </div>
+    </dl>
+  </section>
+  <section class="inventory" aria-labelledby="ticket-inventory">
+    <h2 id="ticket-inventory">{{ 'tickets.workspace.variants' | translate }}</h2>
+    @if (list.length) {
+    <div class="filters">
+      <label>
+        {{ 'tickets.workspace.search' | translate }}
+        <input appInput type="search" [value]="query()" (input)="filter($event, 'query')" />
+      </label>
+      <label>
+        {{ 'tickets.fields.kind' | translate }}
+        <select [value]="kindFilter()" (change)="filter($event, 'kind')">
+          <option value="">{{ 'tickets.workspace.allKinds' | translate }}</option>
+          @for (kind of kinds; track kind) {
+          <option [value]="kind">{{ 'tickets.kinds.' + kind | translate }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        {{ 'nav.signup' | translate }}
+        <select [value]="signupFilter()" (change)="filter($event, 'signup')">
+          <option value="">{{ 'tickets.workspace.anySignup' | translate }}</option>
+          <option value="offered">{{ 'tickets.workspace.offered' | translate }}</option>
+          <option value="not-offered">{{ 'tickets.workspace.notOffered' | translate }}</option>
+        </select>
+      </label>
+      @if (query() || kindFilter() || signupFilter()) {
+      <app-button appearance="quiet" (click)="resetFilters()">{{ 'tickets.workspace.reset' | translate }}</app-button>
+      }
+    </div>
+    @if (groups().length) { @for (group of groups(); track group.name) {
+    <section class="ticket-group" [attr.aria-labelledby]="'ticket-group-' + group.tickets[0].id">
+      <h3 [id]="'ticket-group-' + group.tickets[0].id">{{ group.name }}</h3>
+      <ul class="variants">
+        @for (type of group.tickets; track type.id) {
+        <li class="ticket-row" [attr.data-id]="type.id">
+          <div class="variant-identity">
+            <strong>{{ dayText(type) }}</strong>
+            <span>{{ 'tickets.kinds.' + type.kind | translate }} · #{{ type.id }}</span>
+          </div>
+          <dl class="row-values">
+            <div class="variant-price">
+              <dt>{{ 'tickets.fields.price' | translate }}</dt>
+              <dd>{{ priceText(type.price) }}</dd>
+            </div>
+            <div class="variant-sold">
+              <dt>{{ 'tickets.fields.soldCount' | translate }}</dt>
+              <dd>{{ type.soldCount }}</dd>
+            </div>
+          </dl>
+          <span class="signup-badge" [class.offered]="type.isOfferedInSignup">
+            {{ (type.isOfferedInSignup ? 'tickets.workspace.offered' : 'tickets.workspace.notOffered') | translate }}
+          </span>
+          <div class="row-actions">
+            <app-button
+              class="view-ticket"
+              appearance="quiet"
+              [ariaLabel]="'tickets.workspace.viewNamed' | translate: { name: type.name, id: '' + type.id }"
+              (click)="open({ mode: 'view', id: type.id })"
+            >
+              {{ 'tickets.workspace.view' | translate }}
+            </app-button>
+            @if (mayEdit()) {
+            <app-button
+              class="edit-ticket"
+              [ariaLabel]="'tickets.workspace.editNamed' | translate: { name: type.name, id: '' + type.id }"
+              (click)="open({ mode: 'edit', id: type.id })"
+            >
+              {{ 'tickets.workspace.edit' | translate }}
+            </app-button>
+            <app-button
+              class="delete-ticket"
+              appearance="danger"
+              [ariaLabel]="'tickets.workspace.deleteNamed' | translate: { name: type.name, id: '' + type.id }"
+              (click)="open({ mode: 'delete', id: type.id })"
+            >
+              {{ 'tickets.buttons.delete' | translate }}
+            </app-button>
+            }
+          </div>
+        </li>
         }
-      </tbody>
-    </table>
-  </app-card>
-  } }
+      </ul>
+    </section>
+    } } @else {
+    <p class="empty" role="status">{{ 'tickets.workspace.noMatches' | translate }}</p>
+    } } @else {
+    <p class="empty">{{ 'tickets.workspace.empty' | translate }}</p>
+    }
+  </section>
+  }
 </div>
+
+<dialog #panelDialog class="ticket-panel" aria-labelledby="ticket-panel-title" (cancel)="escapePanel($event)">
+  @if (panel(); as current) { @let ticket = selectedTicket();
+  <header class="panel-header">
+    <h2 id="ticket-panel-title" tabindex="-1">
+      @switch (current.mode) { @case ('new') { {{ 'tickets.createTitle' | translate }} } @case ('edit') { {{
+      'tickets.editTitle' | translate }} } @case ('delete') { {{ 'tickets.deleteConfirmTitle' | translate }} } @case
+      ('view') { {{ ticket?.name ?? ('tickets.workspace.view' | translate) }} } }
+    </h2>
+    <app-button class="close-panel" appearance="quiet" [disabled]="saving()" (click)="closePanel()">
+      {{ 'tickets.workspace.close' | translate }}
+    </app-button>
+  </header>
+  @if (panelError(); as error) {
+  <p class="notice error" role="alert">{{ 'tickets.messages.' + error | translate }}</p>
+  } @if (current.mode === 'new') {
+  <app-ticket-type-form
+    [inlineType]="null"
+    (completed)="saved($event)"
+    (canceled)="closePanel()"
+    (saving)="saving.set($event)"
+  />
+  } @else if (ticket) { @if (current.mode === 'edit') { @for (selected of [ticket]; track selected.id) {
+  <app-ticket-type-form
+    [inlineType]="selected"
+    (completed)="saved($event)"
+    (canceled)="closePanel()"
+    (saving)="saving.set($event)"
+  />
+  } } @else if (current.mode === 'delete') {
+  <p>
+    {{ 'tickets.workspace.confirmDelete' | translate: { name: ticket.name, id: '' + ticket.id, variant: dayText(ticket)
+    } }}
+  </p>
+  <div class="panel-actions">
+    <app-button (click)="closePanel()" [disabled]="saving()">{{ 'tickets.buttons.cancel' | translate }}</app-button>
+    <app-button class="confirm-delete" appearance="danger" [disabled]="saving()" (click)="deleteSelected()">
+      {{ 'tickets.buttons.delete' | translate }}
+    </app-button>
+  </div>
+  } @else {
+  <dl class="ticket-detail">
+    <div>
+      <dt>{{ 'tickets.fields.id' | translate }}</dt>
+      <dd>{{ ticket.id }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'tickets.fields.kind' | translate }}</dt>
+      <dd>{{ 'tickets.kinds.' + ticket.kind | translate }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'tickets.fields.day' | translate }}</dt>
+      <dd>{{ dayText(ticket) }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'tickets.fields.isAllConvention' | translate }}</dt>
+      <dd>{{ (ticket.isAllConvention ? 'common.yes' : 'common.no') | translate }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'tickets.fields.price' | translate }}</dt>
+      <dd>{{ priceText(ticket.price) }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'tickets.fields.soldCount' | translate }}</dt>
+      <dd>{{ ticket.soldCount }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'tickets.fields.isOfferedInSignup' | translate }}</dt>
+      <dd>{{ (ticket.isOfferedInSignup ? 'common.yes' : 'common.no') | translate }}</dd>
+    </div>
+    @if (hasAudience(ticket.kind)) {
+    <div>
+      <dt>{{ 'tickets.fields.ageGroup' | translate }}</dt>
+      <dd>{{ 'tickets.ageGroups.' + ticket.ageGroup | translate }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'tickets.fields.isForAleaMembers' | translate }}</dt>
+      <dd>{{ (ticket.isForAleaMembers ? 'common.yes' : 'common.no') | translate }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'tickets.fields.isForOrganizers' | translate }}</dt>
+      <dd>{{ (ticket.isForOrganizers ? 'common.yes' : 'common.no') | translate }}</dd>
+    </div>
+    } @if (ticket.kind === 'Sleeping') {
+    <div>
+      <dt>{{ 'tickets.fields.isFastaFamily' | translate }}</dt>
+      <dd>{{ (ticket.isFastaFamily ? 'common.yes' : 'common.no') | translate }}</dd>
+    </div>
+    }
+  </dl>
+  @if (mayEdit()) {
+  <div class="panel-actions">
+    <app-button (click)="open({ mode: 'edit', id: ticket.id })">{{ 'tickets.workspace.edit' | translate }}</app-button>
+    <app-button appearance="danger" (click)="open({ mode: 'delete', id: ticket.id })"
+      >{{ 'tickets.buttons.delete' | translate }}</app-button
+    >
+  </div>
+  } } } @else if (loading()) {
+  <p role="status">{{ 'tickets.workspace.loading' | translate }}</p>
+  } @else {
+  <p role="alert">{{ (failed() ? 'tickets.messages.' + failed() : 'tickets.messages.notFound') | translate }}</p>
+  } }
+</dialog>
