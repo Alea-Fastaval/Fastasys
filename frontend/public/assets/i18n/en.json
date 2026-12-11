@@ -320,6 +320,36 @@
     "selectRole": "Select a Role",
     "selectRolePrompt": "Please select a role from the sidebar to inspect or modify its permission matrix."
   },
+  "participantSheet": {
+    "show": "Preview participant sheet",
+    "hide": "Hide participant sheet",
+    "title": "Participant sheet",
+    "previewOnly": "Staff preview only. Sleeping-room assignments and extra activity blocks are not shown. Hero shifts are shown only when already assigned in Fastasys.",
+    "message": "Message to the participant",
+    "activities": "Assigned activities",
+    "heroShifts": "Assigned hero shifts",
+    "run": "Run",
+    "meetingRoom": "Meeting room",
+    "runRoom": "Run room",
+    "roles": {
+      "Player": "Player",
+      "GameMaster": "Game master"
+    },
+    "ticketGroups": {
+      "entrance": "Entrance tickets",
+      "sleeping": "Sleeping tickets",
+      "other": "Other tickets"
+    },
+    "wholeConvention": "Whole convention",
+    "meals": "Meal orders",
+    "served": "Serving window",
+    "wear": "Merchandise orders",
+    "none": "None",
+    "loading": "Loading participant sheet…",
+    "retry": "Try again",
+    "unavailable": "A preview is only available for confirmed, non-cancelled signups.",
+    "failed": "Could not load the participant sheet. Please try again."
+  },
   "participants": {
     "allParticipants": "All participants",
     "createTitle": "Create participant",
@@ -1442,6 +1472,12 @@
     "forbidden": "You do not have permission to manage the signup."
   },
   "signupPages": {
+    "questionType": "Question type",
+    "dragToAdd": "Drag to add",
+    "dragToMove": "Drag to move the question",
+    "dragKeyboardHint": "Drag questions within their section. You can also use Add, Move up and Move down without dragging.",
+    "dropInSection": "Drop a question here",
+    "digitsOnly": "Digits only (0–9)",
     "createPage": "Create page",
     "createPageHint": "Use a short, permanent key such as practical-info. The page is added to the signup form immediately.",
     "pageKey": "Permanent key",

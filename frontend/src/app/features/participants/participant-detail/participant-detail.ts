@@ -20,6 +20,7 @@ import { ParticipantIdCardComponent } from '../participant-id-card/participant-i
 import { ParticipantHeroTasksComponent } from '../participant-hero-tasks/participant-hero-tasks';
 import { ParticipantHeroSignupsComponent } from '../participant-hero-signups/participant-hero-signups';
 import { ParticipantActionsComponent } from '../participant-actions/participant-actions';
+import { ParticipantSheetPreviewComponent } from '../participant-sheet-preview/participant-sheet-preview';
 import {
   PRONOUN_CODES,
   PRONOUN_FIRST_CHOICES,
@@ -114,6 +115,7 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
     ParticipantHeroTasksComponent,
     ParticipantHeroSignupsComponent,
     ParticipantActionsComponent,
+    ParticipantSheetPreviewComponent,
   ],
   templateUrl: './participant-detail.html',
   styleUrl: './participant-detail.scss',
