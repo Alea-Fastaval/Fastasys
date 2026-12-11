@@ -544,6 +544,12 @@ public class ParticipantsControllerTests
         Assert.True(Ok(await controller.Get(1)).Details!.IsLateSignup);
         Assert.False(Ok(await controller.Get(2)).Details!.IsLateSignup);
         Assert.False(Ok(await CreateController(db, signupEnd: null).Get(1)).Details!.IsLateSignup);
+
+        var savedDates = await db.SignupSettings.SingleAsync(TestContext.Current.CancellationToken);
+        savedDates.DatesRevision = 1;
+        savedDates.SignupEnd = new DateOnly(2027, 2, 10);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.False(Ok(await controller.Get(1)).Details!.IsLateSignup);
     }
 
     [Fact]

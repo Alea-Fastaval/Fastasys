@@ -73,7 +73,8 @@ public class ParticipantHeroAvailabilityController(
         var current = await db.ParticipantHeroAvailability.Where(a => a.ParticipantId == participantId).ToListAsync();
         var categoryIds = (await db.HeroTaskCategories.Select(c => c.Id).ToListAsync()).ToHashSet();
         var posted = dto.Availability ?? [];
-        var (isValid, error) = Validate(posted, categoryIds, convention.Value, current.Select(a => a.Date).ToHashSet());
+        var dates = await ConventionOptions.ReadEffectiveAsync(db, convention.Value, HttpContext?.RequestAborted ?? default);
+        var (isValid, error) = Validate(posted, categoryIds, dates, current.Select(a => a.Date).ToHashSet());
         if (!isValid)
             return BadRequest(new { message = error });
 

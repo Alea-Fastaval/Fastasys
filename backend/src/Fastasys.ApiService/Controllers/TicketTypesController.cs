@@ -128,12 +128,13 @@ public class TicketTypesController(
     [Authorize(Policy = "TicketTypeManagement")]
     public async Task<ActionResult<TicketTypeDto>> Create([FromBody] CreateTicketTypeDto dto)
     {
-        var (isValid, error) = Validate(dto, convention.Value);
+        var dates = await ConventionOptions.ReadEffectiveAsync(db, convention.Value, HttpContext?.RequestAborted ?? default);
+        var (isValid, error) = Validate(dto, dates);
         if (!isValid)
             return BadRequest(new { message = error });
 
         var type = new TicketType();
-        Apply(type, dto, DayToStore(dto, convention.Value)!.Value);
+        Apply(type, dto, DayToStore(dto, dates)!.Value);
 
         db.TicketTypes.Add(type);
         await db.SaveChangesAsync();
@@ -152,11 +153,12 @@ public class TicketTypesController(
         if (type == null)
             return NotFound(new { message = NotFoundMessage });
 
-        var (isValid, error) = Validate(dto, convention.Value, type.Day);
+        var dates = await ConventionOptions.ReadEffectiveAsync(db, convention.Value, HttpContext?.RequestAborted ?? default);
+        var (isValid, error) = Validate(dto, dates, type.Day);
         if (!isValid)
             return BadRequest(new { message = error });
 
-        Apply(type, dto, DayToStore(dto, convention.Value, type.Day)!.Value);
+        Apply(type, dto, DayToStore(dto, dates, type.Day)!.Value);
         await db.SaveChangesAsync();
 
         logger.LogInformation("Ticket type {TicketTypeId} updated by user {UserId}", id, CurrentUserId());

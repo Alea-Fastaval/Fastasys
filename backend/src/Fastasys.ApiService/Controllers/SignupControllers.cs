@@ -579,7 +579,6 @@ public class SignupController(
             : new Participant();
         var context = await SignupEngineLoader.LoadAsync(
             db,
-            convention.Value,
             status,
             submission.Language,
             isEdit ? participant.Id : null,
@@ -709,7 +708,6 @@ public class SignupController(
         // Infosys counted the priorities of the English texts
         var context = await SignupEngineLoader.LoadAsync(
             db,
-            convention.Value,
             await StatusAsync(ct),
             "en",
             participant.Id,
@@ -740,7 +738,7 @@ public class SignupController(
         CancellationToken ct
     )
     {
-        var context = await SignupEngineLoader.LoadAsync(db, convention.Value, status, language, existing?.Id, now, ct);
+        var context = await SignupEngineLoader.LoadAsync(db, status, language, existing?.Id, now, ct);
         if (existing != null)
             context = SignupPrefill.ForEdit(context, existing);
 
@@ -893,12 +891,15 @@ public class SignupController(
         return (status.IsLateSignup, status.IsJuniorSignupOpen);
     }
 
-    private async Task<SignupStatusDto> StatusAsync(CancellationToken ct) =>
-        SignupSettingsController.ToStatusDto(
-            await SignupSettingsController.IsSwitchedOnAsync(db, ct),
-            convention.Value,
+    private async Task<SignupStatusDto> StatusAsync(CancellationToken ct)
+    {
+        var settings = await ConventionOptions.ReadSettingsAsync(db, ct);
+        return SignupSettingsController.ToStatusDto(
+            settings?.IsOpen ?? false,
+            ConventionOptions.Resolve(convention.Value, settings),
             clock.GetUtcNow().UtcDateTime
         );
+    }
 
     private async Task<JsonObject?> StoredConfigAsync(string key, CancellationToken ct)
     {
@@ -911,7 +912,7 @@ public class SignupController(
     }
 
     private async Task<SignupPublicContent.MainConfigValues> MainConfigValuesAsync(CancellationToken ct) =>
-        await SignupEngineLoader.MainConfigValuesAsync(db, convention.Value, await StatusAsync(ct), ct);
+        await SignupEngineLoader.MainConfigValuesAsync(db, await StatusAsync(ct), ct);
 
     private static SignupTexts Texts(string? english, string? danish) => new() { English = english, Danish = danish };
 }

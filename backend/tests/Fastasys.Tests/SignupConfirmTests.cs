@@ -64,12 +64,15 @@ public class SignupConfirmTests
             ],
         };
 
-    private static async Task<InfosysDbContext> FormAsync()
+    private static async Task<InfosysDbContext> FormAsync(DbContextOptions<InfosysDbContext>? options = null)
     {
         var db = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+            options ?? new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
-        await db.Database.EnsureCreatedAsync(Ct);
+        if (db.Database.IsNpgsql())
+            await db.Database.MigrateAsync(Ct);
+        else
+            await db.Database.EnsureCreatedAsync(Ct);
         (await db.SignupSettings.SingleAsync(Ct)).IsOpen = true;
         db.SignupConfigModules.AddRange(
             new SignupConfigModule
@@ -331,6 +334,66 @@ public class SignupConfirmTests
         Assert.Equal(403, status);
         Assert.Equal(new SignupQuoteDto(null, null, "signup_closed"), response);
         Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+    }
+
+    [PostgresFact]
+    public async Task StoredDatesDriveStatusConfigQuoteAndConfirmationAcrossCopenhagenMidnight()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var settings = await db.SignupSettings.SingleAsync(Ct);
+        settings.DatesRevision = 1;
+        settings.SignupStart = new DateOnly(2027, 2, 16);
+        settings.SignupEnd = new DateOnly(2027, 2, 16);
+        settings.ConventionStart = Convention.Start;
+        settings.ConventionEnd = Convention.End;
+        settings.PayByDay = new DateOnly(2027, 3, 19);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var controller = Signup(db);
+        var status = new SignupStatusController(db, Options.Create(Convention), clock);
+        var quote = new SignupQuoteRequestDto(NewSignup(), "da", null);
+        var submit = new SignupSubmitRequestDto { Signup = NewSignup(), Language = "da" };
+
+        // One second before the stored opening day. The environment default would already be open.
+        clock.Now = new DateTimeOffset(2027, 2, 15, 22, 59, 59, TimeSpan.Zero);
+        Assert.False(Result(await status.Get(Ct)).Value.IsSignupOpen);
+        Assert.Equal(403, Result(await controller.Quote(quote, Ct)).Status);
+        Assert.Equal(403, Result(await controller.Submit(submit, Ct)).Status);
+        var (_, config) = Result(await controller.GetConfig("main", Ct));
+        Assert.Equal("2027-02-16", (string?)config["signup_end"]);
+        Assert.Equal("2027-03-19", (string?)config["paybyday"]);
+
+        clock.Now = clock.Now.AddSeconds(1);
+        var (_, opening) = Result(await status.Get(Ct));
+        Assert.True(opening.IsSignupOpen);
+        Assert.False(opening.IsLateSignup);
+        Assert.Equal(new SignupQuoteDto(430, 0), Result(await controller.Quote(quote, Ct)).Value);
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+        var (reviewStatus, review) = Result(await controller.Submit(submit, Ct));
+        Assert.Equal(200, reviewStatus);
+        Assert.Equal(430, review.Result.Total);
+
+        // At the next Copenhagen midnight ordinary registration ends; the fixture's activity is no longer offered.
+        clock.Now = clock.Now.AddDays(1);
+        var (_, late) = Result(await status.Get(Ct));
+        Assert.True(late.IsSignupOpen);
+        Assert.True(late.IsLateSignup);
+        var (changedStatus, changed) = await ConfirmAsync(db, review.Token!);
+        Assert.Equal(409, changedStatus);
+        Assert.Equal("price_changed", ErrorType(changed.Result.Errors));
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+
+        var lateSignup = NewSignup();
+        lateSignup.Remove("activity");
+        var lateEstimate = Result(await controller.Quote(new SignupQuoteRequestDto(lateSignup, "da", null), Ct));
+        Assert.Equal(new SignupQuoteDto(400, 0), lateEstimate.Value);
+        var lateToken = await SubmitAsync(db, lateSignup);
+        var (confirmedStatus, confirmed) = await ConfirmAsync(db, lateToken);
+        Assert.Equal(200, confirmedStatus);
+        Assert.Equal(400, confirmed.Result.Total);
+        Assert.Single(await db.Participants.ToListAsync(Ct));
     }
 
     // --- Confirm ---

@@ -14,4 +14,13 @@ public class SignupSettings
 
     // Closed until someone switches it on
     public bool IsOpen { get; set; }
+
+    // Zero retains the deployment defaults. Once edited, null is an explicit unset value.
+    public int DatesRevision { get; set; }
+    public DateOnly? SignupStart { get; set; }
+    public DateOnly? SignupEnd { get; set; }
+    public DateTime? JuniorSignupStart { get; set; }
+    public DateOnly? ConventionStart { get; set; }
+    public DateOnly? ConventionEnd { get; set; }
+    public DateOnly? PayByDay { get; set; }
 }

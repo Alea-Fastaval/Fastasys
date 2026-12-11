@@ -8,6 +8,8 @@ using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -89,6 +91,7 @@ public class SignupSettingsTests(TestWebApplicationFactory factory) : IClassFixt
         {
             var values = new UpdateSignupSettingsDto { IsOpen = true };
             Assert.Equal(expected, (await client.PutAsJsonAsync(Url, values, Ct)).StatusCode);
+            Assert.Equal(expected, (await client.PutAsJsonAsync(Url + "/dates", Dates(), Ct)).StatusCode);
         }
     }
 
@@ -188,6 +191,81 @@ public class SignupSettingsTests(TestWebApplicationFactory factory) : IClassFixt
         Assert.False((await Status()).IsSignupOpen);
         Assert.Equal("Signup switch set to False by user 42", logger.Messages[^1]);
     }
+
+    [PostgresFact]
+    public async Task UpgradeAndDateWritesPreserveTheSwitchAndFeedPublicStatus()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var db = new InfosysDbContext(database.Options);
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261211193716_AddSignupConfirmationMailIntent", Ct);
+        await db.Database.ExecuteSqlRawAsync("""UPDATE signup_settings SET "IsOpen" = TRUE""", Ct);
+        await migrator.MigrateAsync(cancellationToken: Ct);
+        var defaults = Options.Create(new ConventionOptions { SignupStart = new DateOnly(2027, 3, 5) });
+        var clock = new TestClock(new DateTimeOffset(2027, 2, 20, 12, 0, 0, TimeSpan.Zero));
+        var settings = new SignupSettingsController(db, defaults, clock, new ListLogger())
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+        var original = Value(await settings.Get(Ct));
+        Assert.True(original.IsOpen);
+        Assert.False(original.Status.IsSignupOpen);
+        Assert.Equal(0, original.DatesRevision);
+        Assert.Equal(defaults.Value.SignupStart, original.Status.SignupStart);
+
+        // A scheduled switch must not be implicitly activated by moving the date backward.
+        var refusal = await settings.UpdateDates(Dates(), Ct);
+        Assert.IsType<ConflictObjectResult>(refusal.Result);
+        db.ChangeTracker.Clear();
+        Assert.Equal(0, (await ConventionOptions.ReadSettingsAsync(db, Ct))!.DatesRevision);
+
+        Value(await settings.Update(new UpdateSignupSettingsDto { IsOpen = false }, Ct));
+        var saved = Value(await settings.UpdateDates(Dates(), Ct));
+        Assert.False(saved.IsOpen);
+        Assert.Equal(1, saved.DatesRevision);
+        Assert.Equal(DateTimeKind.Unspecified, saved.JuniorSignupStartLocal!.Value.Kind);
+        Assert.Equal(new DateTime(2027, 2, 22, 9, 0, 0, DateTimeKind.Utc), saved.Status.JuniorSignupStart);
+        Assert.IsType<ConflictObjectResult>((await settings.UpdateDates(Dates(), Ct)).Result);
+
+        // A new DbContext (the next HTTP request) reads the saved settings, not the environment defaults.
+        await using var fresh = new InfosysDbContext(database.Options);
+        var status = Value(await new SignupStatusController(fresh, defaults, clock).Get(Ct));
+        Assert.Equal(new DateOnly(2027, 2, 18), status.SignupStart);
+        Assert.False(status.IsSignupOpen);
+        Assert.Equal(new DateOnly(2027, 4, 1), status.ConventionStart);
+        Assert.Equal(new DateOnly(2027, 4, 5), status.ConventionEnd);
+        Assert.Null(status.PayByDay);
+
+        Value(await settings.Update(new UpdateSignupSettingsDto { IsOpen = true }, Ct));
+        Assert.True(Value(await new SignupStatusController(fresh, defaults, clock).Get(Ct)).IsSignupOpen);
+    }
+
+    [Fact]
+    public async Task InvalidDateRangeAndNonLocalJuniorTimeAreRejectedBeforeSaving()
+    {
+        using var db = new InfosysDbContext(
+            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        );
+        var controller = new SignupSettingsController(db, Options.Create(new ConventionOptions()), TimeProvider.System, new ListLogger());
+        Assert.IsType<BadRequestObjectResult>(
+            (await controller.UpdateDates(Dates() with { SignupEnd = new DateOnly(2027, 2, 1) }, Ct)).Result
+        );
+        Assert.IsType<BadRequestObjectResult>(
+            (await controller.UpdateDates(Dates() with { JuniorSignupStartLocal = DateTime.UtcNow }, Ct)).Result
+        );
+        Assert.Empty(db.SignupSettings);
+    }
+
+    private static UpdateSignupDatesDto Dates() => new()
+    {
+        Revision = 0,
+        SignupStart = new DateOnly(2027, 2, 18),
+        SignupEnd = new DateOnly(2027, 2, 28),
+        JuniorSignupStartLocal = new DateTime(2027, 2, 22, 10, 0, 0),
+        ConventionStart = new DateOnly(2027, 4, 1),
+        ConventionEnd = new DateOnly(2027, 4, 5),
+        PayByDay = null,
+    };
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsType<T>(Assert.IsType<OkObjectResult>(result.Result).Value);

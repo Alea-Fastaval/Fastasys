@@ -16,10 +16,22 @@ export interface SignupStatus {
 export interface SignupSettings {
   isOpen: boolean;
   status: SignupStatus;
+  datesRevision: number;
+  juniorSignupStartLocal: string | null;
 }
 
 export interface UpdateSignupSettings {
   isOpen: boolean;
+}
+
+export interface UpdateSignupDates {
+  revision: number;
+  signupStart: string | null;
+  signupEnd: string | null;
+  juniorSignupStartLocal: string | null;
+  conventionStart: string | null;
+  conventionEnd: string | null;
+  payByDay: string | null;
 }
 
 // A signup that was sent but never confirmed (GET /api/management/signup-submissions). Name and email are what the

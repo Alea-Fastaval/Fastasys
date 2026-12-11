@@ -971,6 +971,7 @@ public class ParticipantsController : ControllerBase
 
     private async Task<ParticipantDto> ToDtoAsync(Participant p)
     {
+        var dates = await ConventionOptions.ReadEffectiveAsync(_db, _convention, HttpContext?.RequestAborted ?? default);
         var canEdit = (await _authorization.AuthorizeAsync(User, "ParticipantManagement")).Succeeded;
         var previousId = await _db.Participants.Where(o => o.Id < p.Id).OrderByDescending(o => o.Id).Select(o => (int?)o.Id).FirstOrDefaultAsync();
         var nextId = await _db.Participants.Where(o => o.Id > p.Id).OrderBy(o => o.Id).Select(o => (int?)o.Id).FirstOrDefaultAsync();
@@ -1000,7 +1001,7 @@ public class ParticipantsController : ControllerBase
                 p.IsAnnulled,
                 p.IsActivityLocked,
                 p.SignedUpAt,
-                ParticipantRules.IsLateSignup(p.SignedUpAt, _convention.SignupEnd),
+                ParticipantRules.IsLateSignup(p.SignedUpAt, dates.SignupEnd),
                 p.CheckedInAt,
                 p.YouthClub,
                 p.PhotoConsent,
@@ -1048,7 +1049,7 @@ public class ParticipantsController : ControllerBase
             p.CountryCode,
             p.Country?.NameDanish ?? string.Empty,
             p.BirthDate,
-            ParticipantRules.IsUnder18(p.BirthDate, _convention.Start),
+            ParticipantRules.IsUnder18(p.BirthDate, dates.Start),
             p.Pronouns,
             p.PreferredLanguage,
             p.CategoryId,

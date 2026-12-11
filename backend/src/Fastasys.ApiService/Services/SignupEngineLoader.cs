@@ -15,7 +15,6 @@ public static class SignupEngineLoader
     // participantId: the participant who edits their signup, whose own wishes don't fill a run; null for a new one
     public static async Task<SignupEngine.Context> LoadAsync(
         InfosysDbContext db,
-        ConventionOptions convention,
         SignupStatusDto status,
         string language,
         int? participantId,
@@ -34,7 +33,7 @@ public static class SignupEngineLoader
             .ToDictionaryAsync(module => module.Key, module => module.Definition, ct);
 
         // The main module as the signup reads it, since the form's config rules compare its computed values
-        var mainValues = await MainConfigValuesAsync(db, convention, status, ct);
+        var mainValues = await MainConfigValuesAsync(db, status, ct);
         var main = modules.TryGetValue(SignupPublicContent.MainConfigKey, out var mainDefinition)
             ? SignupPublicContent.MainConfig(mainDefinition, mainValues)
             : [];
@@ -115,8 +114,8 @@ public static class SignupEngineLoader
             Hero = hero == null ? null : HeroGridOf(hero),
             IsLate = status.IsLateSignup,
             IsJuniorOpen = status.IsJuniorSignupOpen,
-            ConventionStart = convention.Start,
-            ConventionEnd = convention.End,
+            ConventionStart = status.ConventionStart,
+            ConventionEnd = status.ConventionEnd,
             Today = ParticipantRules.DanishDate(nowUtc),
             JuniorParticipantCount = mainValues.JuniorParticipantCount,
             Tickets = tickets,
@@ -203,7 +202,6 @@ public static class SignupEngineLoader
     /// </summary>
     public static async Task<SignupPublicContent.MainConfigValues> MainConfigValuesAsync(
         InfosysDbContext db,
-        ConventionOptions options,
         SignupStatusDto status,
         CancellationToken ct
     )
@@ -248,12 +246,14 @@ public static class SignupEngineLoader
 
         return new SignupPublicContent.MainConfigValues
         {
-            SignupEnd = options.SignupEnd,
-            PayByDay = options.PayByDay,
-            ConventionStart = options.Start,
+            SignupEnd = status.SignupEnd,
+            PayByDay = status.PayByDay,
+            ConventionStart = status.ConventionStart,
             // Infosys: open from con.juniorsignup; Fastasys's junior signup also needs the signup to be open
             IsJuniorSignupOpen = status.IsJuniorSignupOpen,
-            JuniorSignupStart = options.JuniorSignupStart,
+            JuniorSignupStart = status.JuniorSignupStart is { } instant
+                ? SignupOpeningRules.UtcToCopenhagen(instant)
+                : null,
             OrganizerAreas = [.. organizerAreas.Select(area => (area.Id, area.NameDanish, area.NameEnglish))],
             Countries =
             [
