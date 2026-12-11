@@ -34,6 +34,9 @@ public static class SignupOpeningRules
         return TimeZoneInfo.ConvertTimeToUtc(local, Copenhagen);
     }
 
+    public static DateTime UtcToCopenhagen(DateTime instant) =>
+        TimeZoneInfo.ConvertTimeFromUtc(instant, Copenhagen);
+
     private static DateOnly DanishDate(DateTime utc) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Copenhagen));
 }

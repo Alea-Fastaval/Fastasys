@@ -3281,8 +3281,31 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("integer");
 
+                    b.Property<DateOnly?>("ConventionEnd")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ConventionStart")
+                        .HasColumnType("date");
+
+                    b.Property<int>("DatesRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsOpen")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("JuniorSignupStart")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateOnly?>("PayByDay")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("SignupEnd")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("SignupStart")
+                        .HasColumnType("date");
 
                     b.HasKey("Id");
 
@@ -3292,6 +3315,7 @@ namespace Fastasys.ApiService.Data.Migrations
                         new
                         {
                             Id = 1,
+                            DatesRevision = 0,
                             IsOpen = false
                         });
                 });

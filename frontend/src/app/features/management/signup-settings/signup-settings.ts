@@ -2,11 +2,13 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
-import { Button, Card } from '@shared/components';
+import { Button, Card, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { SignupSettings, UpdateSignupSettings } from '@shared/types';
-import { formatConventionDateTime } from '../../participants/participant-format';
+import { SignupSettings, UpdateSignupDates, UpdateSignupSettings } from '@shared/types';
 import { SignupConfigComponent } from '../signup-config/signup-config';
+
+type DateField = Exclude<keyof UpdateSignupDates, 'revision'>;
+type DatesForm = Record<DateField, string>;
 
 export type SignupStatusKey = 'open' | 'openLate' | 'closedSwitchedOff' | 'closedNoStart' | 'closedBeforeStart';
 
@@ -20,7 +22,7 @@ export function signupStatusKey(settings: SignupSettings): SignupStatusKey {
 
 @Component({
   selector: 'app-signup-settings',
-  imports: [Button, FormsModule, NzCheckboxModule, Card, SignupConfigComponent, TranslatePipe],
+  imports: [Button, FormsModule, NzCheckboxModule, Card, Input, SignupConfigComponent, TranslatePipe],
   templateUrl: './signup-settings.html',
   styleUrl: './signup-settings.scss',
 })
@@ -32,6 +34,24 @@ export class SignupSettingsComponent implements OnInit {
   public readonly busy = signal(false);
   public readonly error = signal<string | null>(null);
   public readonly updated = signal(false);
+  public readonly datesUpdated = signal(false);
+  public readonly dateFields: { key: DateField; label: string; type: 'date' | 'datetime-local' }[] = [
+    { key: 'signupStart', label: 'signupStart', type: 'date' },
+    { key: 'signupEnd', label: 'signupEnd', type: 'date' },
+    { key: 'juniorSignupStartLocal', label: 'juniorSignupStart', type: 'datetime-local' },
+    { key: 'conventionStart', label: 'conventionStart', type: 'date' },
+    { key: 'conventionEnd', label: 'conventionEnd', type: 'date' },
+    { key: 'payByDay', label: 'payByDay', type: 'date' },
+  ];
+  public dates: DatesForm = {
+    signupStart: '',
+    signupEnd: '',
+    juniorSignupStartLocal: '',
+    conventionStart: '',
+    conventionEnd: '',
+    payByDay: '',
+  };
+
   public readonly settings = signal<SignupSettings | null>(null);
   // The switch in the form; sent with update()
   public isOpen = false;
@@ -75,25 +95,92 @@ export class SignupSettingsComponent implements OnInit {
     this.updated.set(false);
     this.http.put<SignupSettings>(this.url, values).subscribe({
       next: settings => {
-        this.show(settings);
+        const previous = this.settings();
+        const hadDateEdits =
+          previous && this.dateFields.some(({ key }) => this.dates[key] !== this.dateValues(previous)[key]);
+        if (previous?.datesRevision !== settings.datesRevision && hadDateEdits) {
+          this.error.set('staleDates');
+          this.isOpen = settings.isOpen;
+          this.settings.set({ ...previous, isOpen: settings.isOpen });
+        } else {
+          this.settings.set(settings);
+          this.isOpen = settings.isOpen;
+          if (!hadDateEdits) this.dates = this.dateValues(settings);
+        }
         this.busy.set(false);
         this.updated.set(true);
       },
       error: (error: HttpErrorResponse) => {
-        this.error.set(error.status === 403 ? 'forbidden' : 'updateFailed');
+        this.error.set(this.saveError(error));
         this.busy.set(false);
       },
     });
   }
 
-  // The junior opening in Danish time, e.g. "2027-01-15 10:00"; null while it isn't set
-  public juniorStartText(settings: SignupSettings): string | null {
-    const start = settings.status.juniorSignupStart;
-    return start ? formatConventionDateTime(start) : null;
+  public canSaveDates(): boolean {
+    const saved = this.settings();
+    if (!saved || this.busy() || this.loading() || this.error() === 'staleDates') return false;
+    const original = this.dateValues(saved);
+    return this.dateFields.some(({ key }) => this.dates[key] !== original[key]);
+  }
+
+  public saveDates(): void {
+    const saved = this.settings();
+    if (!saved || !this.canSaveDates()) return;
+    const date = this.dates;
+    const request: UpdateSignupDates = {
+      revision: saved.datesRevision,
+      signupStart: date.signupStart || null,
+      signupEnd: date.signupEnd || null,
+      juniorSignupStartLocal: date.juniorSignupStartLocal || null,
+      conventionStart: date.conventionStart || null,
+      conventionEnd: date.conventionEnd || null,
+      payByDay: date.payByDay || null,
+    };
+    this.busy.set(true);
+    this.error.set(null);
+    this.datesUpdated.set(false);
+    this.http.put<SignupSettings>(this.url + '/dates', request).subscribe({
+      next: settings => {
+        const unsavedSwitch = this.isOpen !== saved.isOpen;
+        this.settings.set(settings);
+        this.dates = this.dateValues(settings);
+        if (!unsavedSwitch) this.isOpen = settings.isOpen;
+        this.busy.set(false);
+        this.datesUpdated.set(true);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.error.set(this.saveError(error));
+        this.busy.set(false);
+      },
+    });
+  }
+
+  private saveError(error: HttpErrorResponse): string {
+    if (error.status === 403) return 'forbidden';
+    if (error.error?.code === 'would_open') return 'wouldOpen';
+    if (error.status === 409) return 'staleDates';
+    if (error.error?.code === 'date_order') return 'invalidDateOrder';
+    if (error.status === 400) return 'invalidDates';
+    return 'updateFailed';
+  }
+
+  private dateValues(settings: SignupSettings): DatesForm {
+    return {
+      signupStart: settings.status.signupStart ?? '',
+      signupEnd: settings.status.signupEnd ?? '',
+      juniorSignupStartLocal: settings.juniorSignupStartLocal?.slice(0, 16) ?? '',
+      conventionStart: settings.status.conventionStart ?? '',
+      conventionEnd: settings.status.conventionEnd ?? '',
+      payByDay: settings.status.payByDay ?? '',
+    };
   }
 
   private show(settings: SignupSettings): void {
     this.settings.set(settings);
     this.isOpen = settings.isOpen;
+    this.dates = this.dateValues(settings);
+    this.updated.set(false);
+    this.datesUpdated.set(false);
   }
 }

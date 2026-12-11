@@ -15,17 +15,22 @@
 .form-actions {
   margin-top: 1rem;
 }
-.dates {
+.dates-form fieldset {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.5rem 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0;
   margin: 0;
+  border: 0;
+  min-inline-size: 0;
 }
-.dates dt {
+.dates-form label {
   font-weight: 600;
 }
-.dates dd {
-  margin: 0;
+.dates-form input {
+  inline-size: 100%;
+  min-inline-size: 0;
 }
 .hint {
   color: var(--fs-muted);
@@ -35,7 +40,7 @@
   color: var(--fs-danger);
 }
 @media (max-width: 600px) {
-  .dates {
+  .dates-form fieldset {
     grid-template-columns: 1fr;
   }
 }

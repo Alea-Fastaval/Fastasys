@@ -10,6 +10,8 @@ const url = '/api/management/signup-settings';
 const settings = (overrides: Partial<SignupSettings> = {}, status: Partial<SignupSettings['status']> = {}) =>
   ({
     isOpen: false,
+    datesRevision: 0,
+    juniorSignupStartLocal: null,
     ...overrides,
     status: {
       isSignupOpen: false,
@@ -64,27 +66,65 @@ describe('SignupSettingsComponent', () => {
 
   const text = (element: HTMLElement, selector: string) => element.querySelector(selector)?.textContent?.trim();
 
-  it('shows the switch, the status and the dates', () => {
-    const fixture = render(settings({}, { juniorSignupStart: '2027-01-15T09:00:00Z' }));
+  it('shows the switch, the status and the dates', async () => {
+    const fixture = render(settings({ juniorSignupStartLocal: '2027-01-15T10:00:00' }));
+    await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
     expect(fixture.componentInstance.isOpen).toBe(false);
     expect(text(element, '.signup-status')).toBe('signupSettings.status.closedSwitchedOff');
     expect(text(element, '.junior-status')).toBe('signupSettings.status.juniorClosed');
-    expect(text(element, '.signup-end')).toBe('2027-02-28');
-    // The junior opening is shown in Danish time
-    expect(text(element, '.junior-start')).toBe('2027-01-15 10:00');
-    expect(text(element, '.convention')).toBe('2027-03-24 – 2027-03-29');
-    expect(text(element, '.pay-by-day')).toBe('2027-03-30');
+    const value = (id: string) => element.querySelector<HTMLInputElement>(`#${id}`)?.value;
+    expect(value('signupEnd')).toBe('2027-02-28');
+    expect(value('juniorSignupStartLocal')).toBe('2027-01-15T10:00');
+    expect(value('conventionStart')).toBe('2027-03-24');
+    expect(value('conventionEnd')).toBe('2027-03-29');
+    expect(value('payByDay')).toBe('2027-03-30');
   });
 
-  it('says "not set" for missing dates', () => {
-    const element = render(settings({}, { signupStart: null, juniorSignupStart: null, payByDay: null }))
-      .nativeElement as HTMLElement;
+  it('saves date values separately without changing a pending switch choice', () => {
+    const fixture = render();
+    const component = fixture.componentInstance;
+    expect(component.canSaveDates()).toBe(false);
+    component.dates.signupStart = '2027-02-03';
+    component.dates.juniorSignupStartLocal = '2027-02-08T14:00';
+    component.dates.payByDay = '';
+    component.isOpen = true;
+    component.saveDates();
 
-    expect(text(element, '.signup-start')).toBe('signupSettings.notSet');
-    expect(text(element, '.junior-start')).toBe('signupSettings.notSet');
-    expect(text(element, '.pay-by-day')).toBe('signupSettings.notSet');
+    const request = http.expectOne(url + '/dates');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({
+      revision: 0,
+      signupStart: '2027-02-03',
+      signupEnd: '2027-02-28',
+      juniorSignupStartLocal: '2027-02-08T14:00',
+      conventionStart: '2027-03-24',
+      conventionEnd: '2027-03-29',
+      payByDay: null,
+    });
+    http.expectNone(url);
+    request.flush(
+      settings(
+        { datesRevision: 1, juniorSignupStartLocal: '2027-02-08T14:00:00' },
+        { signupStart: '2027-02-03', payByDay: null },
+      ),
+    );
+    expect(component.isOpen).toBe(true);
+    expect(component.settings()?.isOpen).toBe(false);
+    expect(component.canSaveDates()).toBe(false);
+    expect(component.datesUpdated()).toBe(true);
+  });
+
+  it('keeps unsaved dates and requires reload when the date revision is stale', () => {
+    const component = render().componentInstance;
+    component.dates.payByDay = '2027-03-31';
+    component.saveDates();
+    http.expectOne(url + '/dates').flush({ code: 'stale_dates' }, { status: 409, statusText: 'Conflict' });
+
+    expect(component.error()).toBe('staleDates');
+    expect(component.dates.payByDay).toBe('2027-03-31');
+    expect(component.canSaveDates()).toBe(false);
   });
 
   it('sends only a change of the switch, and shows the new status', () => {

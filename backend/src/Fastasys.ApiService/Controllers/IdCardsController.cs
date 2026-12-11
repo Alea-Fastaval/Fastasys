@@ -83,7 +83,8 @@ public class IdCardsController : ControllerBase
         var drawable = templates.Select(t => t.Id).ToHashSet();
 
         // Infosys Deltagere::getEan8Number with the convention's year (getConYear)
-        var year = _convention.Start?.Year ?? TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen").Year;
+        var dates = await ConventionOptions.ReadEffectiveAsync(_db, _convention, HttpContext?.RequestAborted ?? default);
+        var year = dates.Start?.Year ?? TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen").Year;
 
         var cards = wanted
             .Where(id => participants.TryGetValue(id, out var p) && p.TemplateId is int templateId && drawable.Contains(templateId))

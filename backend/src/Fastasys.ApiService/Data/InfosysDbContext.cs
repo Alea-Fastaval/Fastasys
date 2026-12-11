@@ -86,6 +86,9 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
         modelBuilder.Entity<SignupSettings>(settings =>
         {
             settings.Property(s => s.Id).ValueGeneratedNever();
+            settings.Property(s => s.IsOpen).IsConcurrencyToken();
+            settings.Property(s => s.DatesRevision).IsConcurrencyToken();
+            settings.Property(s => s.JuniorSignupStart).HasColumnType("timestamp without time zone");
             settings.HasData(new SignupSettings());
         });
 

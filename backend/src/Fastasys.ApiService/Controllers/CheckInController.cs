@@ -142,6 +142,7 @@ public class CheckInController(
             t => t.ParticipantId == participant.Id && t.TicketType.Kind == TicketKind.Sleeping,
             ct
         );
+        var dates = await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct);
         await db.SaveChangesAsync(ct);
 
         logger.LogInformation(
@@ -155,7 +156,7 @@ public class CheckInController(
                 participant.DisplayName(),
                 balance,
                 sleepsOnPremises,
-                ParticipantRules.IsUnder18(participant.BirthDate, convention.Value.Start)
+                ParticipantRules.IsUnder18(participant.BirthDate, dates.Start)
             )
         );
     }

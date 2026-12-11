@@ -45,7 +45,7 @@ public class DashboardController(InfosysDbContext db, IOptions<ConventionOptions
     public async Task<DashboardDto> Get(CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
-        var start = convention.Value.Start;
+        var start = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, cancellationToken)).Start;
         // The current deployment stores a single convention's records. Ordinary signup closing dates do not exclude late or door signups.
         var participants = await db.Participants
             .AsNoTracking()

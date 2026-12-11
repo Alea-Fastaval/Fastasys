@@ -27,7 +27,23 @@ public record SignupStatusDto(
 );
 
 // IsOpen is the manual switch; Status is the result of the switch and the dates
-public record SignupSettingsDto(bool IsOpen, SignupStatusDto Status);
+public record SignupSettingsDto(
+    bool IsOpen,
+    SignupStatusDto Status,
+    int DatesRevision = 0,
+    DateTime? JuniorSignupStartLocal = null
+);
+
+public record UpdateSignupDatesDto
+{
+    public required int Revision { get; init; }
+    public required DateOnly? SignupStart { get; init; }
+    public required DateOnly? SignupEnd { get; init; }
+    public required DateTime? JuniorSignupStartLocal { get; init; }
+    public required DateOnly? ConventionStart { get; init; }
+    public required DateOnly? ConventionEnd { get; init; }
+    public required DateOnly? PayByDay { get; init; }
+}
 
 public record UpdateSignupSettingsDto
 {
@@ -50,8 +66,7 @@ public class SignupSettingsController(
     [HttpGet]
     public async Task<ActionResult<SignupSettingsDto>> Get(CancellationToken ct)
     {
-        var isOpen = await IsSwitchedOnAsync(db, ct);
-        return Ok(ToDto(isOpen));
+        return Ok(ToDto(await ConventionOptions.ReadSettingsAsync(db, ct)));
     }
 
     [HttpPut]
@@ -67,26 +82,77 @@ public class SignupSettingsController(
             db.SignupSettings.Add(settings);
         }
         settings.IsOpen = values.IsOpen;
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { code = "stale_dates" });
+        }
 
         logger.LogInformation(
             "Signup switch set to {IsOpen} by user {UserId}",
             settings.IsOpen,
             User.FindFirstValue(ClaimTypes.NameIdentifier)
         );
-        return Ok(ToDto(settings.IsOpen));
+        return Ok(ToDto(settings));
     }
 
-    private SignupSettingsDto ToDto(bool isOpen) =>
-        new(isOpen, ToStatusDto(isOpen, convention.Value, clock.GetUtcNow().UtcDateTime));
+    [HttpPut("dates")]
+    public async Task<ActionResult<SignupSettingsDto>> UpdateDates(UpdateSignupDatesDto values, CancellationToken ct)
+    {
+        if (values.SignupStart > values.SignupEnd || values.ConventionStart > values.ConventionEnd)
+            return BadRequest(new { code = "date_order" });
+        if (values.JuniorSignupStartLocal is { Kind: not DateTimeKind.Unspecified })
+            return BadRequest(new { code = "local_time_required" });
 
-    // The switch; off while the row is missing
-    public static Task<bool> IsSwitchedOnAsync(InfosysDbContext db, CancellationToken ct) =>
-        db
-            .SignupSettings.AsNoTracking()
-            .Where(settings => settings.Id == SignupSettings.SingletonId)
-            .Select(settings => settings.IsOpen)
-            .SingleOrDefaultAsync(ct);
+        var settings = await db.SignupSettings.SingleOrDefaultAsync(s => s.Id == SignupSettings.SingletonId, ct);
+        if ((settings?.DatesRevision ?? 0) != values.Revision)
+            return Conflict(new { code = "stale_dates" });
+
+        var before = ToDto(settings).Status;
+        if (settings == null)
+        {
+            settings = new SignupSettings();
+            db.SignupSettings.Add(settings);
+        }
+
+        settings.SignupStart = values.SignupStart;
+        settings.SignupEnd = values.SignupEnd;
+        settings.JuniorSignupStart = values.JuniorSignupStartLocal;
+        settings.ConventionStart = values.ConventionStart;
+        settings.ConventionEnd = values.ConventionEnd;
+        settings.PayByDay = values.PayByDay;
+        settings.DatesRevision++;
+        var after = ToDto(settings).Status;
+        if ((!before.IsSignupOpen && after.IsSignupOpen) || (!before.IsJuniorSignupOpen && after.IsJuniorSignupOpen))
+            return Conflict(new { code = "would_open" });
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { code = "stale_dates" });
+        }
+
+        logger.LogInformation("Signup dates updated by user {UserId}", User.FindFirstValue(ClaimTypes.NameIdentifier));
+        return Ok(ToDto(settings));
+    }
+
+    private SignupSettingsDto ToDto(SignupSettings? settings)
+    {
+        var dates = ConventionOptions.Resolve(convention.Value, settings);
+        var isOpen = settings?.IsOpen ?? false;
+        return new SignupSettingsDto(
+            isOpen,
+            ToStatusDto(isOpen, dates, clock.GetUtcNow().UtcDateTime),
+            settings?.DatesRevision ?? 0,
+            dates.JuniorSignupStart is { } junior ? DateTime.SpecifyKind(junior, DateTimeKind.Unspecified) : null
+        );
+    }
 
     public static SignupStatusDto ToStatusDto(bool isSwitchedOn, ConventionOptions convention, DateTime nowUtc)
     {
@@ -119,7 +185,11 @@ public class SignupStatusController(InfosysDbContext db, IOptions<ConventionOpti
     [HttpGet]
     public async Task<ActionResult<SignupStatusDto>> Get(CancellationToken ct)
     {
-        var isSwitchedOn = await SignupSettingsController.IsSwitchedOnAsync(db, ct);
-        return Ok(SignupSettingsController.ToStatusDto(isSwitchedOn, convention.Value, clock.GetUtcNow().UtcDateTime));
+        var settings = await ConventionOptions.ReadSettingsAsync(db, ct);
+        return Ok(SignupSettingsController.ToStatusDto(
+            settings?.IsOpen ?? false,
+            ConventionOptions.Resolve(convention.Value, settings),
+            clock.GetUtcNow().UtcDateTime
+        ));
     }
 }
