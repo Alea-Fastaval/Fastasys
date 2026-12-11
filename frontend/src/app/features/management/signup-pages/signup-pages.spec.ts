@@ -94,6 +94,12 @@ describe('SignupPagesComponent', () => {
   const key = (field: HTMLElement, key: string, init: KeyboardEventInit = {}) =>
     field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
 
+  const view = (fixture: ReturnType<typeof render>, mode: 'da' | 'en' | 'both') => {
+    const selector = mode === 'both' ? '.compare-languages' : '.locale-' + mode;
+    (element(fixture).querySelector(selector + ' button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  };
+
   it('creates a page with a permanent key and both languages, then navigates to it', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = render();
@@ -126,6 +132,7 @@ describe('SignupPagesComponent', () => {
     const fixture = render();
     const ui = element(fixture);
     const component = fixture.componentInstance;
+    view(fixture, 'en');
     type(fixture, input(fixture, '#signup-page-title-en'), 'Unsaved title');
     ui.querySelector<HTMLButtonElement>('.edit-page-order button')?.click();
     fixture.detectChanges();
@@ -261,31 +268,25 @@ describe('SignupPagesComponent', () => {
 
   const itemTypes = ['paragraph', 'text_input', 'text_area', 'checkbox', 'date', 'telephone', 'email', 'radio', 'list'];
 
-  it("shows the pages and the page in Infosys's layout", async () => {
+  it('shows numbered pages, human-readable sections, and the Danish editor without duplicated fields', async () => {
     const fixture = render();
     await fixture.whenStable();
     fixture.detectChanges();
     const page = element(fixture);
 
-    expect(
-      Array.from(page.querySelectorAll('.nav-page')).map(nav => nav.textContent?.replace(/\s+/g, ' ').trim()),
-    ).toEqual(['Welcome Velkommen', 'Practical Praktisk']);
-    expect(page.querySelector('.nav-page.selected')?.textContent).toContain('Praktisk');
-    expect(
-      Array.from(page.querySelectorAll('legend')).map(legend => legend.textContent?.replace(/\s+/g, ' ').trim()),
-    ).toEqual([
-      'Page : practical',
-      'Section : 0',
-      'email : email signupPages.required signupPages.disabled',
-      'select : size',
-      'option : S',
-      'Module : food',
-    ]);
-    expect(page.querySelector<HTMLInputElement>('.signup-page > .field-title-da input')?.value).toBe('Praktisk info');
+    expect(Array.from(page.querySelectorAll('.page-number')).map(node => node.textContent?.trim())).toEqual(['1', '2']);
+    expect(page.querySelector('.nav-page[aria-current="page"]')?.textContent).toContain('Praktisk');
+    expect(page.querySelector('.page-header h2')?.textContent?.trim()).toBe('Praktisk info');
+    expect(page.querySelector('.signup-page-section legend')?.textContent).toContain('Kontakt');
+    expect(page.querySelector('.question-label')?.textContent?.trim()).toBe('E-mail');
+    expect(page.querySelector<HTMLInputElement>('.field-title-da input')?.value).toBe('Praktisk info');
+    expect(page.querySelector('.field-title-en')).toBeNull();
     expect(page.querySelector<HTMLInputElement>('.field-module input')?.value).toBe('food');
-    // The email is required; a select has no ticks in Infosys
     expect(page.querySelector<HTMLInputElement>('.tick.required input')?.checked).toBe(true);
     expect(page.querySelectorAll('.tick')).toHaveLength(2);
+    expect(page.querySelector('.field-settings')?.hasAttribute('open')).toBe(false);
+    expect(page.querySelector('.open-preview a')?.getAttribute('href')).toBe('/management/signup-preview');
+    expect(page.querySelector('.open-preview a')?.getAttribute('target')).toBe('_blank');
   });
 
   it('shows "Kan være påkrævet" when a rule decides it', () => {
@@ -298,19 +299,74 @@ describe('SignupPagesComponent', () => {
     expect(element(fixture).querySelector('.tick.required')).toBeNull();
   });
 
-  it('shows one language at a time when asked', () => {
+  it('keeps unsaved text across language views and compares only when asked', () => {
     const fixture = render();
-    fixture.componentInstance.language.set('da');
-    fixture.detectChanges();
-
+    type(fixture, input(fixture, '#signup-page-title-da'), 'Dansk kladde');
+    view(fixture, 'en');
+    expect(element(fixture).querySelector('.field-title-da')).toBeNull();
+    type(fixture, input(fixture, '#signup-page-title-en'), 'English draft');
+    view(fixture, 'both');
+    expect(input(fixture, '#signup-page-title-da').value).toBe('Dansk kladde');
+    expect(input(fixture, '#signup-page-title-en').value).toBe('English draft');
+    expect(element(fixture).querySelector('.comparison')).not.toBeNull();
+    view(fixture, 'da');
     expect(element(fixture).querySelector('.field-title-en')).toBeNull();
-    expect(element(fixture).querySelector('.field-title-da')).not.toBeNull();
-    expect(element(fixture).querySelector('.nav-page')?.textContent?.trim()).toBe('Velkommen');
+    expect(input(fixture, '#signup-page-title-da').value).toBe('Dansk kladde');
+    http.expectNone(`${url}/practical`);
+  });
+
+  it('lists missing text and moves focus to the requested language and field', () => {
+    const seed = practical();
+    const email = sectionItems(seed.definition['sections'] as JsonObject[])[0];
+    email['text'] = { da: 'Kontaktmail', en: '' };
+    const fixture = render(seed);
+
+    expect(element(fixture).querySelector('.page-translation-status')?.textContent).toContain(
+      'signupPages.missingCount',
+    );
+    view(fixture, 'both');
+    expect(element(fixture).querySelector('.translation-source')?.textContent).toContain('Kontaktmail');
+    expect(element(fixture).querySelector('.field-text-en .missing-field')).not.toBeNull();
+    (element(fixture).querySelector('.translation-checklist button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const target = input(fixture, '.signup-page-item[data-type="email"] .field-text-en textarea');
+    expect(document.activeElement).toBe(target);
+    expect(fixture.componentInstance.language()).toBe('en');
+    type(fixture, target, 'Email address');
+    expect(fixture.componentInstance.missingTranslations()).toHaveLength(0);
+    expect(fixture.componentInstance.draftCount()).toBe(1);
+    http.expectNone(`${url}/practical`);
+  });
+
+  it('saves both language drafts explicitly with one revision and keeps edits made while saving', () => {
+    const fixture = render();
+    type(fixture, input(fixture, '#signup-page-title-da'), 'Dansk kladde');
+    view(fixture, 'en');
+    const english = input(fixture, '#signup-page-title-en');
+    type(fixture, english, 'English draft');
+    const save = () => (element(fixture).querySelector('.save-drafts button') as HTMLButtonElement).click();
+    save();
+    const failed = expectPut();
+    failed.request.flush({}, { status: 500, statusText: 'Server error' });
+    fixture.detectChanges();
+    expect(english.value).toBe('English draft');
+    expect(element(fixture).querySelector('.save-drafts')?.textContent).toContain('signupPages.retrySave');
+
+    save();
+    const { request, body } = expectPut();
+    expect(body.definition['title']).toEqual({ da: 'Dansk kladde', en: 'English draft' });
+    type(fixture, english, 'Later English edit');
+    request.flush({ key: 'practical', revision: 4, definition: body.definition });
+    fixture.detectChanges();
+    expect(english.value).toBe('Later English edit');
+    expect(fixture.componentInstance.draftCount()).toBe(1);
+    expect(loaded(fixture.componentInstance).revision).toBe(4);
   });
 
   it('saves a changed text trimmed with the whole page, and keeps other unsaved texts', () => {
     const fixture = render();
-    const title = input(fixture, '.signup-page > .field-title-da input');
+    view(fixture, 'both');
+    const title = input(fixture, '.signup-page .field-title-da input');
     const headline = input(fixture, '.field-headline-en input');
     expect(element(fixture).querySelector('.text-submit')).toBeNull();
 
@@ -344,7 +400,7 @@ describe('SignupPagesComponent', () => {
 
   it('saves a text area with Ctrl+Enter or Ctrl+S, not Enter, and Esc undoes the change', () => {
     const fixture = render();
-    const text = input(fixture, '.signup-page-item[data-type="email"] > .field-text-da textarea');
+    const text = input(fixture, '.signup-page-item[data-type="email"] .field-text-da textarea');
 
     type(fixture, text, 'Din e-mail');
     key(text, 'Enter');
@@ -440,7 +496,7 @@ describe('SignupPagesComponent', () => {
     expect(added.type).toBe('checkbox');
     const fieldset = element(fixture).querySelector(`[data-uid="${added.uid}"]`);
     expect(scrollIntoView.mock.contexts).toContain(fieldset);
-    expect(document.activeElement?.id).toBe(`signup-${added.uid}-infosys_id`);
+    expect(document.activeElement?.id).toBe(`signup-${added.uid}-text-da`);
   });
 
   it('offers options on radio and select items, also from an option', () => {
@@ -552,7 +608,7 @@ describe('SignupPagesComponent', () => {
 
   it('checks Avanceret before sending it, and shows what the server refuses', () => {
     const fixture = render();
-    const advanced = input(fixture, '.signup-page-item[data-type="select"] > .advanced textarea');
+    const advanced = input(fixture, '.signup-page-item[data-type="select"] .advanced textarea');
     expect(JSON.parse(advanced.value)).toEqual({ required_if: { type: 'checkbox', input: 'wear' } });
 
     type(fixture, advanced, '{"required_if": ');
@@ -588,7 +644,8 @@ describe('SignupPagesComponent', () => {
 
   it('refuses to overwrite a page someone else saved, and reloads it on request', () => {
     const fixture = render();
-    const title = input(fixture, '.signup-page > .field-title-en input');
+    view(fixture, 'en');
+    const title = input(fixture, '.signup-page .field-title-en input');
     type(fixture, title, 'Practical stuff');
     key(title, 'Enter');
     expectPut().request.flush({ message: 'changed' }, { status: 409, statusText: 'Conflict' });
@@ -601,25 +658,39 @@ describe('SignupPagesComponent', () => {
 
     expect(element(fixture).querySelector('.conflict')).toBeNull();
     expect(fixture.componentInstance.current()?.revision).toBe(9);
-    expect(input(fixture, '.signup-page > .field-title-en input').value).toBe('Practical info');
+    expect(input(fixture, '.signup-page .field-title-en input').value).toBe('Practical info');
   });
 
-  it('wraps the selected text in [b]…[/b]', () => {
+  it('formats the selected field only, through its named action or field shortcut', () => {
     const fixture = render();
-    const text = input(fixture, '.signup-page-item[data-type="email"] > .field-text-en textarea');
+    view(fixture, 'en');
+    const text = input(fixture, '.signup-page-item[data-type="email"] .field-text-en textarea');
     text.focus();
     text.setSelectionRange(0, 5);
-
     key(document.body, 'b', { ctrlKey: true });
+    expect(text.value).toBe('Email');
+
+    const action = element(fixture).querySelector(
+      '.signup-page-item[data-type="email"] .format-tools button',
+    ) as HTMLButtonElement;
+    action.click();
+    fixture.detectChanges();
+    expect(text.value).toBe('[b]Email[/b]');
+    key(text, 'Escape');
     fixture.detectChanges();
 
+    text.focus();
+    text.setSelectionRange(0, 5);
+    key(text, 'b', { ctrlKey: true });
+    fixture.detectChanges();
     expect(text.value).toBe('[b]Email[/b]');
     expect(fixture.componentInstance.isChanged(firstItems(fixture.componentInstance)[0].uid, 'text.en')).toBe(true);
   });
 
   it('keeps each page while switching, and says when a page is unknown', () => {
     const fixture = render();
-    const title = input(fixture, '.signup-page > .field-title-en input');
+    view(fixture, 'en');
+    const title = input(fixture, '.signup-page .field-title-en input');
     type(fixture, title, 'Changed');
 
     params.next(convertToParamMap({ key: 'welcome' }));
@@ -627,12 +698,14 @@ describe('SignupPagesComponent', () => {
       .expectOne(`${url}/welcome`)
       .flush({ key: 'welcome', revision: 0, definition: { ...definition(), sections: [] } } satisfies SignupFormPage);
     fixture.detectChanges();
-    expect(element(fixture).querySelector('legend')?.textContent).toContain('Page : welcome');
+    expect(element(fixture).querySelector('.nav-page[aria-current="page"]')?.getAttribute('href')).toBe(
+      '/management/signup-pages/welcome',
+    );
 
     // Back again: not fetched again, and the unsaved title is still there
     params.next(convertToParamMap({ key: 'practical' }));
     fixture.detectChanges();
-    expect(input(fixture, '.signup-page > .field-title-en input').value).toBe('Changed');
+    expect(input(fixture, '.signup-page .field-title-en input').value).toBe('Changed');
 
     params.next(convertToParamMap({ key: 'nothing' }));
     http.expectOne(`${url}/nothing`).flush({}, { status: 404, statusText: 'Not found' });

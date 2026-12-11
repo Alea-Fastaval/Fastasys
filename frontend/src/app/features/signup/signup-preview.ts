@@ -1,6 +1,18 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { JsonObject, JsonValue } from '@shared/types/signup.types';
@@ -30,7 +42,10 @@ import {
   updateDraft,
   type PreviewDraft,
   type PreviewField,
+  type PreviewPage,
 } from './signup-preview-form';
+
+const reachable = (status: JsonValue): boolean => status !== 'hidden' && status !== 'disabled';
 
 interface PreviewConfig {
   status: SignupStatus;
@@ -51,6 +66,9 @@ interface PreviewConfig {
 export class SignupPreviewComponent {
   private readonly api = inject(ParticipantSignupApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly visited = signal(new Set<string>());
   protected readonly staffPreview = inject(ActivatedRoute, { optional: true })?.snapshot.data['staffPreview'] === true;
   protected readonly session = inject(ParticipantSignupSession);
   protected readonly lang = signal<SignupLanguage>('da');
@@ -73,11 +91,26 @@ export class SignupPreviewComponent {
       makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang(), data.main),
     );
   });
+  protected readonly activePages = computed(() => this.pages().filter(page => reachable(this.visibility(page.data))));
+  private readonly selectedKey = linkedSignal<PreviewPage[], string | null>({
+    source: this.activePages,
+    computation: (pages, previous) => pages.find(page => page.key === previous?.value)?.key ?? pages[0]?.key ?? null,
+  });
+  protected readonly currentPage = computed(
+    () => this.activePages().find(page => page.key === this.selectedKey()) ?? this.activePages()[0],
+  );
+  protected readonly stepIndex = computed(() => this.activePages().indexOf(this.currentPage()));
+  protected readonly previousPage = computed(() => this.activePages()[this.stepIndex() - 1]);
+  protected readonly nextPage = computed(() => this.activePages()[this.stepIndex() + 1]);
+  protected readonly visitedCount = computed(
+    () =>
+      this.activePages().filter(page => page.key !== this.currentPage()?.key && this.visited().has(page.key)).length,
+  );
   protected readonly canWrite = computed(
     () =>
       !this.staffPreview &&
       this.fetched()?.status.isSignupOpen === true &&
-      this.pages().length > 0 &&
+      this.activePages().length > 0 &&
       !this.hasUnsupported(),
   );
   protected readonly hasUnsupported = computed(() =>
@@ -118,6 +151,11 @@ export class SignupPreviewComponent {
     this.fetchConfig();
     effect(() => {
       const current = this.state();
+      if (current.kind === 'reviewed') this.focusAfterRender('preview-price');
+      if (current.kind === 'review-rejected' || current.kind === 'confirm-rejected') {
+        this.focusAfterRender('signup-review-errors');
+      }
+      if (current.kind === 'confirmed') this.focusAfterRender('signup-confirmed');
       if (current.kind === 'loaded') {
         untracked(() => {
           this.prior.set(current.prefill.signup);
@@ -139,6 +177,7 @@ export class SignupPreviewComponent {
   protected fetchConfig(): void {
     this.failed.set(false);
     this.fetched.set(null);
+    this.resetProgress();
     const pages = this.staffPreview
       ? this.api.staffPreviewPages()
       : this.api.pages().pipe(
@@ -185,6 +224,7 @@ export class SignupPreviewComponent {
     this.prior.set({});
     this.draft.set(draftFrom(this.pages()));
     this.editId.set(null);
+    this.resetProgress();
     const value = code.value;
     code.value = '';
     this.session.load(id.value.trim(), value);
@@ -195,6 +235,7 @@ export class SignupPreviewComponent {
     this.prior.set({});
     this.draft.set(draftFrom(this.pages()));
     this.editId.set(null);
+    this.resetProgress();
   }
 
   protected update(page: string, field: string, value: string): void {
@@ -202,10 +243,95 @@ export class SignupPreviewComponent {
     this.draft.update(draft => updateDraft(this.pages(), draft, page, field, value));
   }
 
-  protected review(event: Event): void {
+  protected advance(event: Event): void {
     event.preventDefault();
+    if (this.busy()) return;
+    const next = this.nextPage();
+    if (next) {
+      this.goToStep(next.key);
+      return;
+    }
     if (!this.canWrite() || this.identityFailed()) return;
     this.session.review(payload(this.pages(), this.context()), this.lang());
+  }
+
+  protected goToStep(key: string, issueId?: string): void {
+    if (this.busy() || !this.activePages().some(page => page.key === key)) return;
+    const leaving = this.currentPage();
+    if (leaving?.key !== key) this.rememberStep(leaving);
+    if (this.state().kind === 'reviewed') this.session.invalidateReview();
+    this.selectedKey.set(key);
+    this.element.nativeElement.querySelector('details.step-menu')?.removeAttribute('open');
+    this.focusAfterRender(issueId ? (this.controlId(key, issueId) ?? 'signup-step-title') : 'signup-step-title');
+  }
+
+  protected hasStep(key: string): boolean {
+    return this.activePages().some(page => page.key === key);
+  }
+
+  protected pageTitle(page: PreviewPage): string {
+    return this.label(page.data['title']) || this.label(page.data['slug']) || page.key;
+  }
+
+  protected stepStatus(page: PreviewPage): string {
+    if (page.key === this.currentPage()?.key) return this.copy('Aktuelt trin', 'Current step');
+    if (this.visited().has(page.key)) return this.copy('Besøgt', 'Visited');
+    return this.copy('Kommende', 'Upcoming');
+  }
+
+  protected controlId(page: string, issueId: string): string | undefined {
+    if (!issueId) return undefined;
+    const definition = this.activePages().find(item => item.key === page);
+    for (const [sectionIndex, section] of definition?.sections.entries() ?? []) {
+      if (!reachable(this.visibility(section.data))) continue;
+      const fieldIndex = section.fields.findIndex(
+        item => item.id === issueId && isInput(item) && reachable(this.visibility(item.data, item.id)),
+      );
+      if (fieldIndex >= 0) return `preview-${page}-${sectionIndex}-${fieldIndex}`;
+    }
+    return undefined;
+  }
+
+  protected answersForReview(page: PreviewPage): { title: string; value: string }[] {
+    const submitted = payload([page], this.context())[page.key] ?? {};
+    return page.sections.flatMap(section =>
+      section.fields.flatMap(field => {
+        const value = submitted[field.id];
+        if (!value || (field.type === 'checkbox' && !checked(value))) return [];
+        const choice = field.options.find(option => option.value === value);
+        return [
+          {
+            title: this.label(field.text) || field.id,
+            value: field.type === 'checkbox' ? this.copy('Valgt', 'Selected') : this.label(choice?.text) || value,
+          },
+        ];
+      }),
+    );
+  }
+
+  protected fieldIssues(page: string, id: string): SignupIssue[] {
+    return this.messageRows()
+      .filter(row => row.page === page && row.issue['id'] === id)
+      .map(row => row.issue);
+  }
+
+  private focusAfterRender(id: string): void {
+    afterNextRender(
+      () => {
+        const match = this.element.nativeElement.ownerDocument.getElementById(id);
+        if (match instanceof HTMLElement && this.element.nativeElement.contains(match)) match.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private rememberStep(page: PreviewPage | undefined): void {
+    if (page) this.visited.update(previous => new Set([...previous, page.key]));
+  }
+
+  private resetProgress(): void {
+    this.selectedKey.set(null);
+    this.visited.set(new Set());
   }
 
   protected confirm(): void {

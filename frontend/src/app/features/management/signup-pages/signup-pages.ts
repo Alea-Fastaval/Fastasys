@@ -6,7 +6,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  HostListener,
   Injector,
   OnInit,
   afterNextRender,
@@ -16,7 +15,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { Button, Input } from '@shared/components';
@@ -29,6 +28,7 @@ import {
   EditorNode,
   EditorPage,
   EditorSection,
+  EditorOption,
   Lang,
   TextField,
   addableItemTypes,
@@ -60,7 +60,15 @@ import {
 } from './signup-page-editing';
 
 export type EditableField = TextField | 'advanced';
-type LanguageFilter = 'both' | Lang;
+type LanguageView = 'both' | Lang;
+type LocalizedProperty = 'slug' | 'title' | 'headline' | 'text';
+interface MissingTranslation {
+  node: EditorNode;
+  property: LocalizedProperty;
+  language: Lang;
+  sourceLanguage: Lang;
+  source: string;
+}
 type QuestionDrag = { type: AddableItemType } | { uid: string };
 type LoadError = 'loadFailed' | 'forbidden' | 'unknownPage';
 interface NewPage {
@@ -78,20 +86,10 @@ interface LoadedPage {
   revision: number;
 }
 
-// The text field that had focus last, for the B button (Infosys: SignupAdminTools.bold_click)
-interface FocusedField {
-  uid: string;
-  field: EditableField;
-  element: HTMLInputElement | HTMLTextAreaElement;
-}
-
 /**
- * Infosys's "Tilpas sider" (Tilmelding → Tilpas sider, signup_admin_controller signupPages): the signup's pages with
- * their sections, items and options. As in Infosys every text has its own "Gem" (Enter, Ctrl+Enter or Ctrl+S; Esc
- * undoes) and the ticks save at once. New: moving and deleting elements, and "Avanceret" with the element's other keys
- * as JSON (agreed 2026-12-05). Infosys added elements from a context menu on the selected element; here every element
- * has its own Tilføj, Flyt op, Flyt ned and Slet under its texts, so nothing needs scrolling to a toolbar (asked for
- * 2026-12-06). Each change saves the whole page, and a page someone else has saved in the meantime is refused.
+ * Signup editor. The language and layout controls never modify the saved page.
+ * Field edits and keyboard/drag actions retain the Infosys-shaped document and
+ * its revision check; a stale editor cannot replace somebody else's work.
  */
 @Component({
   selector: 'app-signup-pages',
@@ -107,6 +105,7 @@ interface FocusedField {
     NgTemplateOutlet,
     NzCheckboxModule,
     NzSelectModule,
+    RouterLink,
     TranslatePipe,
   ],
   templateUrl: './signup-pages.html',
@@ -121,7 +120,6 @@ export class SignupPagesComponent implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly url = '/api/management/signup-form/pages';
-  private focus: FocusedField | null = null;
 
   public readonly itemTypes = addableItemTypes;
   public readonly paletteType = signal<AddableItemType>('text_input');
@@ -139,7 +137,18 @@ export class SignupPagesComponent implements OnInit {
   // Unsaved texts by page, element and field
   public readonly drafts = signal<Record<string, string>>({});
   public readonly advancedErrors = signal<Record<string, string>>({});
-  public readonly language = signal<LanguageFilter>('both');
+  public readonly language = signal<LanguageView>('da');
+  public readonly editorLanguages: readonly Lang[] = ['da', 'en'];
+  public readonly lastSavedPage = signal<string | null>(null);
+  public readonly draftCount = computed(() => {
+    const key = this.currentKey();
+    return key ? Object.keys(this.drafts()).filter(field => field.startsWith(key + '|')).length : 0;
+  });
+  public readonly currentPosition = computed(() => this.pages().findIndex(page => page.key === this.currentKey()) + 1);
+  public readonly missingTranslations = computed(() => {
+    const page = this.current()?.page;
+    return page ? this.findMissing(page, true) : [];
+  });
   public readonly loading = signal(false);
   public readonly busy = signal(false);
   public readonly loadError = signal<LoadError | null>(null);
@@ -162,7 +171,7 @@ export class SignupPagesComponent implements OnInit {
 
   public readonly shownLanguages = computed(() => {
     const language = this.language();
-    return language === 'both' ? languages : [language];
+    return language === 'both' ? this.editorLanguages : [language];
   });
 
   public ngOnInit(): void {
@@ -313,8 +322,7 @@ export class SignupPagesComponent implements OnInit {
   }
 
   public pageLabel(page: SignupFormPageSummary): string {
-    const lang = this.language() === 'en' ? 'en' : 'da';
-    return page.title?.[lang] || page.slug?.[lang] || page.key;
+    return this.label(page.slug) || this.label(page.title) || page.key;
   }
 
   private structureFailure(error: HttpErrorResponse): string {
@@ -345,8 +353,82 @@ export class SignupPagesComponent implements OnInit {
     this.loadPage(key);
   }
 
-  public showsLanguage(lang: Lang): boolean {
-    return this.language() === 'both' || this.language() === lang;
+  public pageTranslationCount(summary: SignupFormPageSummary): number | null {
+    if (summary.key === this.currentKey() && this.current()) return this.missingTranslations().length;
+    const cached = this.loaded()[summary.key];
+    // Reports for pages that have been read include every item, not just titles.
+    if (cached) return this.findMissing(cached.page, false).length;
+    return null;
+  }
+
+  public sectionLabel(section: EditorSection): string {
+    return this.label(section.headline) || section.module || this.translation.translate('signupPages.untitledSection');
+  }
+
+  public itemLabel(item: EditorItem): string {
+    return this.label(item.text) || this.itemTypeLabel(item);
+  }
+
+  public itemTypeLabel(item: EditorItem): string {
+    const key = 'signupPages.itemTypes.' + item.type;
+    const value = this.translation.translate(key);
+    return value === key ? item.type : value;
+  }
+
+  public optionLabel(option: EditorOption): string {
+    return this.label(option.text) || option.value;
+  }
+
+  public savedPageLabel(page: EditorPage): string {
+    return this.label(page.title) || this.label(page.slug) || (this.currentKey() ?? '');
+  }
+
+  public goToTranslation({ node, property, language }: MissingTranslation): void {
+    this.language.set(language);
+    this.afterRender(() => {
+      const field = this.host.nativeElement.querySelector<HTMLElement>(
+        '#' + this.fieldId(node.uid, `${property}.${language}`),
+      );
+      field?.scrollIntoView({ block: 'center' });
+      field?.focus({ preventScroll: true });
+    });
+  }
+
+  public translationMissing(node: EditorNode, name: LocalizedProperty, lang: Lang): boolean {
+    return (
+      !this.shownText(node, `${name}.${lang}`).trim() &&
+      !!this.shownText(node, `${name}.${lang === 'da' ? 'en' : 'da'}`).trim()
+    );
+  }
+
+  private label(value: SignupTexts | null): string {
+    const locale = this.language() === 'en' ? 'en' : 'da';
+    return value?.[locale]?.trim() || value?.[locale === 'da' ? 'en' : 'da']?.trim() || '';
+  }
+
+  private findMissing(page: EditorPage, includeDrafts: boolean): MissingTranslation[] {
+    const values: MissingTranslation[] = [];
+    const collect = (node: EditorNode, property: LocalizedProperty) => {
+      const get = (lang: Lang) => {
+        const field: EditableField = `${property}.${lang}`;
+        return (includeDrafts ? this.shownText(node, field) : this.savedText(node, field)).trim();
+      };
+      for (const language of this.editorLanguages) {
+        const sourceLanguage = language === 'da' ? 'en' : 'da';
+        const source = get(sourceLanguage);
+        if (!get(language) && source) values.push({ node, property, language, sourceLanguage, source });
+      }
+    };
+    collect(page, 'title');
+    collect(page, 'slug');
+    for (const section of page.sections) {
+      if (section.headline) collect(section, 'headline');
+      for (const item of section.items ?? []) {
+        collect(item, 'text');
+        for (const option of item.options ?? []) collect(option, 'text');
+      }
+    }
+    return values;
   }
 
   public hasTicks(item: EditorItem): boolean {
@@ -376,14 +458,13 @@ export class SignupPagesComponent implements OnInit {
     this.setDraft(node, field, (event.target as HTMLInputElement | HTMLTextAreaElement).value);
   }
 
-  public focused(node: EditorNode, field: EditableField, event: FocusEvent): void {
-    this.focus = { uid: node.uid, field, element: event.target as HTMLInputElement | HTMLTextAreaElement };
-  }
-
   // Enter saves a one-line text, Ctrl+Enter and Ctrl+S any text, and Esc undoes the change (Infosys: initEditables)
   public keydown(event: KeyboardEvent, node: EditorNode, field: EditableField, multiline: boolean): void {
     const ctrl = event.ctrlKey || event.metaKey;
-    if ((event.key === 'Enter' && (ctrl || !multiline)) || (event.key === 's' && ctrl)) {
+    if (multiline && field.startsWith('text.') && ctrl && event.key.toLowerCase() === 'b') {
+      event.preventDefault();
+      this.bold(node, field);
+    } else if ((event.key === 'Enter' && (ctrl || !multiline)) || (event.key === 's' && ctrl)) {
       event.preventDefault();
       this.updateText(node.uid, field);
     } else if (event.key === 'Escape') {
@@ -393,29 +474,19 @@ export class SignupPagesComponent implements OnInit {
     }
   }
 
-  // Ctrl+B anywhere on the page, as in Infosys
-  @HostListener('document:keydown', ['$event'])
-  public shortcut(event: KeyboardEvent): void {
-    if (event.key === 'b' && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      this.bold();
-    }
-  }
-
-  // Wraps the selected text of the focused field in [b]…[/b]
-  public bold(): void {
-    const focus = this.focus;
-    const current = this.current();
-    if (!focus || !current || document.activeElement !== focus.element) return;
-    const node = findNode(current.page, focus.uid);
-    if (!node) return;
-    const element = focus.element;
-    const start = element.selectionStart ?? element.value.length;
-    const end = element.selectionEnd ?? start;
-    const value = `${element.value.slice(0, start)}[b]${element.value.slice(start, end)}[/b]${element.value.slice(end)}`;
-    element.value = value;
-    element.setSelectionRange(start + 3, end + 3);
-    this.setDraft(node, focus.field, value);
+  // Legacy markup still renders on the participant form; no HTML is inserted.
+  public bold(node: EditorNode, field: EditableField): void {
+    if (!field.startsWith('text.')) return;
+    const input = this.host.nativeElement.querySelector<HTMLTextAreaElement>('#' + this.fieldId(node.uid, field));
+    if (!input) return;
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    input.focus({ preventScroll: true });
+    if (start === end) return;
+    const value = `${input.value.slice(0, start)}[b]${input.value.slice(start, end)}[/b]${input.value.slice(end)}`;
+    input.value = value;
+    input.setSelectionRange(start + 3, end + 3);
+    this.setDraft(node, field, value);
   }
 
   // "Gem": the text is trimmed as Infosys's server did; "Avanceret" must be a JSON object without the edited keys
@@ -444,8 +515,51 @@ export class SignupPagesComponent implements OnInit {
       page = withText(current.page, uid, field, draft.trim());
     }
     this.commit(key, page, () => {
-      this.dropDraft(draftKey);
+      if (this.drafts()[draftKey] === draft) this.dropDraft(draftKey);
       this.clearAdvancedError(uid);
+    });
+  }
+
+  public savePageDrafts(): void {
+    const key = this.currentKey();
+    const current = this.current();
+    if (!key || !current || this.busy() || this.conflict()) return;
+
+    const pending = Object.entries(this.drafts()).filter(([draftKey]) => draftKey.startsWith(key + '|'));
+    let page = current.page;
+    const submitted: [string, string][] = [];
+    let invalid = false;
+    for (const [draftKey, value] of pending) {
+      const [, uid, field] = draftKey.split('|') as [string, string, EditableField];
+      const node = findNode(page, uid);
+      if (!node) continue;
+      if (field === 'advanced') {
+        const result = parseAdvanced(value, levelOf(node));
+        if (!('advanced' in result)) {
+          invalid = true;
+          const message =
+            'reserved' in result
+              ? this.translation.translate('signupPages.advancedErrors.reserved', { key: result.reserved })
+              : this.translation.translate(`signupPages.advancedErrors.${result.error}`);
+          this.advancedErrors.update(errors => ({ ...errors, [uid]: message }));
+          continue;
+        }
+        page = withAdvanced(page, uid, result.advanced);
+      } else {
+        page = withText(page, uid, field, value.trim());
+      }
+      submitted.push([draftKey, value]);
+    }
+    if (invalid) {
+      this.saveError.set(this.translation.translate('signupPages.fixInvalidDraft'));
+      return;
+    }
+    if (!submitted.length) return;
+    this.commit(key, page, () => {
+      const sent = new Map(submitted);
+      this.drafts.update(drafts =>
+        Object.fromEntries(Object.entries(drafts).filter(([draftKey, value]) => sent.get(draftKey) !== value)),
+      );
     });
   }
 
@@ -562,7 +676,17 @@ export class SignupPagesComponent implements OnInit {
     const current = this.current();
     if (!current || this.busy()) return;
     if (!confirm(this.translation.translate('signupPages.confirmDelete'))) return;
-    this.commitCurrent(removeNode(current.page, uid));
+    const key = this.currentKey();
+    const updated = removeNode(current.page, uid);
+    this.commitCurrent(updated, () =>
+      this.drafts.update(drafts =>
+        Object.fromEntries(
+          Object.entries(drafts).filter(
+            ([draftKey]) => !draftKey.startsWith(key + '|') || !!findNode(updated, draftKey.split('|')[1]),
+          ),
+        ),
+      ),
+    );
   }
 
   // A new element is scrolled into view with its first text field focused
@@ -571,7 +695,11 @@ export class SignupPagesComponent implements OnInit {
       const element = this.elementOf(uid);
       if (!element) return;
       element.scrollIntoView({ block: 'nearest' });
-      element.querySelector<HTMLElement>('.field input, .field textarea')?.focus({ preventScroll: true });
+      element
+        .querySelector<HTMLElement>(
+          ':scope > .localized-fields input, :scope > .localized-fields textarea, :scope > .field input, :scope > .field textarea',
+        )
+        ?.focus({ preventScroll: true });
     });
   }
 
@@ -613,6 +741,7 @@ export class SignupPagesComponent implements OnInit {
           ),
         );
         this.busy.set(false);
+        this.lastSavedPage.set(key);
         saved?.();
       },
       error: (error: HttpErrorResponse) => {
