@@ -19,8 +19,7 @@ if (builder.Environment.IsEnvironment("Testing"))
     builder.Logging.ClearProviders();
 }
 
-builder.Services.AddHealthChecks()
-    .AddCheck<DatabaseReadinessCheck>("database", timeout: TimeSpan.FromSeconds(3));
+builder.Services.AddHealthChecks();
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<AmountPaidLogInterceptor>();

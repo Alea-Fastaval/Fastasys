@@ -20,10 +20,6 @@ FROM build AS migrations
 ENTRYPOINT ["dotnet", "tool", "run", "dotnet-ef", "database", "update", "--project", "backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj", "--startup-project", "backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj", "--configuration", "Release", "--no-build"]
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
-# The Coolify readiness check runs inside this image.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080

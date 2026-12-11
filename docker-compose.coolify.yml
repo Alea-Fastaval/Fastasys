@@ -16,6 +16,7 @@ services:
       retries: 10
 
   migrations:
+    exclude_from_hc: true
     build:
       context: .
       dockerfile: backend/src/Fastasys.ApiService/Dockerfile
@@ -42,7 +43,16 @@ services:
       migrations:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "5", "http://127.0.0.1:8080/health"]
+      # The ASP.NET runtime includes Bash, but not an HTTP client.
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          read -r protocol status _ <&3
+          [[ "$$protocol" == HTTP/* && "$$status" == 200 ]]
       interval: 15s
       timeout: 6s
       retries: 3

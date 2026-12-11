@@ -82,19 +82,6 @@ dotnet tool run dotnet-ef migrations add DescriptiveChangeName --project backend
 
 Compose applies migrations for local development. For an actual deployment pipeline, generate a reviewed idempotent SQL artifact or a migration bundle and run it as a dedicated job with a schema-deployment identity; do not grant the runtime API schema-changing permissions.
 
-## Health checks in Coolify
-
-Point the Coolify Docker Compose application at `docker-compose.coolify.yml` and redeploy after changing it.
-Health checks for a Compose application are defined in the file, not in Coolify’s standalone Healthcheck page.
-
-- `postgres` checks whether PostgreSQL accepts connections over TCP.
-- `api` calls its own `/health`: HTTP 200 means it can connect to PostgreSQL using its configured credentials; HTTP 503 means it is not ready. The check does not write or return database details.
-- `frontend` checks that nginx can serve the Angular entry page. API and frontend health are shown independently.
-- `migrations` is a one-shot job. Exit code 0 is expected; it is not meant to stay running.
-
-These checks do not require new environment variables, ports, or domains. For a deployed stack, use
-`docker compose -f docker-compose.coolify.yml ps --all` in the matching Compose project to inspect the statuses.
-
 ## Initialize signup definitions in staging or production
 
 The signup editor needs its form pages and configuration modules even while public registration is closed. Review the
