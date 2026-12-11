@@ -17,7 +17,7 @@
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 0 1rem;
 
   .wide {
@@ -34,6 +34,30 @@
 
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 1rem;
+}
+
+.page-container.embedded {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+
+// Native select menus also work when hosted in a modal dialog's top layer.
+.embedded select {
+  max-width: 100%;
+  width: 100%;
+  min-height: var(--fs-control-height);
+  padding: 0 var(--fs-space-2);
+  background: var(--fs-surface);
+  color: var(--fs-text);
+  border: 1px solid var(--fs-control-border);
+  border-radius: var(--fs-radius);
+}
+
+.embedded select:focus-visible {
+  outline: 2px solid var(--fs-focus);
+  outline-offset: 2px;
 }

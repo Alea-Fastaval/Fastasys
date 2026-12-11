@@ -1224,7 +1224,7 @@
   },
   "tickets": {
     "allTitle": "Alle indgangs-typer",
-    "create": "Opret indgangs-type",
+    "create": "Opret billettype",
     "createTitle": "Opret indgang",
     "editTitle": "Opdater indgang",
     "editDelete": "Ret/slet",
@@ -1290,7 +1290,38 @@
       "deleteFailed": "Kunne ikke slette indgangs-typen",
       "notFound": "Kunne ikke finde indgang ud fra kriteriet.",
       "loadFailed": "Kunne ikke hente indgangs-typerne.",
-      "noConventionDays": "Fastavals datoer er ikke sat, så der kan ikke vælges en dag."
+      "noConventionDays": "Fastavals datoer er ikke sat, så der kan ikke vælges en dag.",
+      "deleteInUse": "Billettypen kan ikke slettes, fordi den er tildelt deltagere, også hvis de er annulleret.",
+      "forbidden": "Du har ikke adgang til den handling."
+    },
+    "workspace": {
+      "choose": "Vælg en mulighed",
+      "title": "Indgangstyper",
+      "description": "Få overblik over salg, adgang og overnatning, og administrér billettyper på ét sted.",
+      "statsHelp": "Antal solgte billetter, ikke unikke deltagere. Annullerede deltagere er ikke medregnet.",
+      "totalSold": "Solgt i alt",
+      "admissionSold": "Indgang",
+      "sleepingSold": "Overnatning",
+      "otherSold": "Øvrige typer",
+      "variants": "Billettyper og varianter",
+      "search": "Søg på navn, nummer eller dag",
+      "allKinds": "Alle typer",
+      "anySignup": "Alle tilmeldingsstatusser",
+      "offered": "Tilbydes i tilmeldingen",
+      "notOffered": "Tilbydes ikke",
+      "reset": "Nulstil filtre",
+      "noMatches": "Ingen billettyper matcher dine filtre.",
+      "empty": "Der er endnu ingen billettyper.",
+      "noDay": "Ingen særskilt dag",
+      "view": "Detaljer",
+      "edit": "Redigér",
+      "viewNamed": "Se detaljer for {{name}} (#{{id}})",
+      "editNamed": "Redigér {{name}} (#{{id}})",
+      "deleteNamed": "Slet {{name}} (#{{id}})",
+      "close": "Luk",
+      "retry": "Prøv igen",
+      "loading": "Henter billettyper…",
+      "confirmDelete": "Vil du slette {{name}} (#{{id}}, {{variant}})? Handlingen kan ikke fortrydes."
     }
   },
   "boardgames": {
