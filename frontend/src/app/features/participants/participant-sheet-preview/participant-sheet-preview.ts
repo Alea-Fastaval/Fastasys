@@ -33,6 +33,7 @@ interface LocalizedName {
 interface ParticipantSheet {
   displayName: string;
   messageToParticipant: string;
+  isBasedOnStaffCheckIn: boolean;
   activities: SheetActivity[];
   heroShifts: { title: string; startsAt: string; endsAt: string }[];
   tickets: SheetTicket[];
