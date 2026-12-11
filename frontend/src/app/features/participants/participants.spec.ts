@@ -108,6 +108,21 @@ describe('ParticipantsComponent (Infosys deltager/visalle and search_result)', (
     expect(element.querySelectorAll('tbody tr').length).toBe(1);
   });
 
+  it('shows the active results filter next to the command controls and clears it independently', async () => {
+    const { harness, element } = await open('/participants?filter=anna');
+    await answer(harness, search());
+
+    expect(element.querySelector('.participant-command .filter-chip')?.textContent).toContain('anna');
+    const clear = element.querySelector<HTMLButtonElement>('[aria-label="participants.list.resetFilter"]');
+    expect(clear).not.toBeNull();
+    clear?.click();
+    await settle(harness);
+
+    expect(TestBed.inject(Router).url).toBe('/participants');
+    expect(element.querySelector('.participant-command .filter-chip')).toBeNull();
+    expect(element.querySelectorAll('tbody tr')).toHaveLength(25);
+  });
+
   it('adds and removes columns through the URL', async () => {
     const { harness, component } = await open('/participants');
     await answer(harness, search());

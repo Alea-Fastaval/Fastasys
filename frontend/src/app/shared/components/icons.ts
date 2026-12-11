@@ -65,6 +65,7 @@ import {
   UsergroupAddOutline,
 } from '@ant-design/icons-angular/icons';
 import forkKnifeFill from '@phosphor-icons/core/fill/fork-knife-fill.svg' with { loader: 'text' };
+import ticketFill from '@phosphor-icons/core/fill/ticket-fill.svg' with { loader: 'text' };
 import { provideNzConfig } from 'ng-zorro-antd/core/config';
 import { NzIconService, provideNzIcons } from 'ng-zorro-antd/icon';
 
@@ -82,6 +83,7 @@ class FastasysIconService extends NzIconService {
 
 const icons = provideNzIcons([
   { name: 'phosphor:fork-knife-fill', icon: forkKnifeFill },
+  { name: 'phosphor:ticket-fill', icon: ticketFill },
   AppstoreFill,
   ArrowDownOutline,
   ArrowLeftOutline,

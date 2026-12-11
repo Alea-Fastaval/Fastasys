@@ -45,7 +45,7 @@
   padding: var(--fs-space-1);
   border: 1px solid var(--fs-divider);
   border-radius: var(--fs-radius);
-  background: var(--fs-surface);
+  background: var(--fs-raised);
   color: var(--fs-text);
   box-shadow: var(--fs-shadow);
 }
@@ -83,11 +83,11 @@
   }
 
   .fs-menu-group-active > .ant-menu-submenu-title {
-    background: light-dark(var(--fs-selected), var(--fs-canvas));
+    background: var(--fs-selected);
   }
 
   .fs-menu-group-active:not(.ant-menu-submenu-open) > .ant-menu-submenu-title {
-    box-shadow: inset 2px 0 light-dark(var(--fs-link), transparent);
+    box-shadow: inset 2px 0 var(--fs-link);
   }
 
   .fs-menu-links {

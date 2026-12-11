@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { AppearanceService } from '@shared/services/appearance.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Toolbar } from './toolbar';
 
@@ -27,6 +28,7 @@ describe('Toolbar Component', () => {
     httpMock.verify();
     vi.unstubAllGlobals();
     localStorage.removeItem('fastasys.appearance');
+    localStorage.removeItem('fastasys_lang');
     delete document.documentElement.dataset['appearance'];
   });
 
@@ -35,6 +37,7 @@ describe('Toolbar Component', () => {
     httpMock.expectOne('/assets/i18n/en.json').flush({});
   };
 
+  const english = { nav: { english: 'English', danish: 'Danish', switchToDanish: 'Switch to Danish' } };
   const menus = () => TestBed.inject(OverlayContainer).getContainerElement();
   const menuItem = (label: string) =>
     Array.from(menus().querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')).find(
@@ -54,29 +57,69 @@ describe('Toolbar Component', () => {
     expect(toolbar.querySelector('.lang-switcher-btn')).not.toBeNull();
     expect(toolbar.querySelector('.account-trigger')).toBeNull();
     expect(toolbar.querySelector('.toolbar-search')).toBeNull();
-    expect(toolbar.querySelector('.fastival-badge')?.textContent?.trim()).toBe('nav.fastival2026');
+    expect(toolbar.querySelector('.fastival-badge')?.textContent?.trim()).toBe('2026');
   });
 
-  it('switches appearance from the toolbar and saves the choice across app loads', async () => {
-    handleInit();
+  it('toggles the language directly and ignores a late dictionary for the previous language', async () => {
+    fixture.detectChanges();
+    httpMock.expectOne('/assets/i18n/en.json').flush(english);
+    fixture.detectChanges();
+    const toolbar: HTMLElement = fixture.nativeElement;
+    const trigger = toolbar.querySelector<HTMLButtonElement>('.lang-switcher-btn button');
+    expect(trigger?.textContent?.trim()).toBe('');
+    expect(trigger?.getAttribute('aria-label')).toBe('English: Switch to Danish');
+    expect(trigger?.querySelector('img')?.getAttribute('src')).toBe('/assets/img/flag_en.svg');
+    expect(trigger?.querySelector('img')?.getAttribute('alt')).toBe('');
+    expect(trigger?.hasAttribute('aria-haspopup')).toBe(false);
+
+    await click(trigger);
+    const lateDanish = httpMock.expectOne('/assets/i18n/da.json');
+    expect(trigger?.querySelector('img')?.getAttribute('src')).toBe('/assets/img/flag_dk.svg');
+    expect(document.documentElement.lang).toBe('da');
+    expect(localStorage.getItem('fastasys_lang')).toBe('da');
+    expect(menus().querySelector('[role="menu"]')).toBeNull();
+
+    await click(trigger);
+    httpMock.expectOne('/assets/i18n/en.json').flush(english);
+    lateDanish.flush({ nav: { switchToDanish: 'Skift til dansk' } });
+    fixture.detectChanges();
+    expect(trigger?.querySelector('img')?.getAttribute('src')).toBe('/assets/img/flag_en.svg');
+    expect(trigger?.getAttribute('aria-label')).toBe('English: Switch to Danish');
+    expect(document.documentElement.lang).toBe('en');
+    expect(localStorage.getItem('fastasys_lang')).toBe('en');
+  });
+
+  it('shows the current theme with an icon and directly switches between light and dark', async () => {
+    fixture.detectChanges();
+    httpMock.expectOne('/assets/i18n/en.json').flush({
+      appearance: { light: 'Light', dark: 'Dark', switchToDark: 'Switch to dark', switchToLight: 'Switch to light' },
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
     const toolbar: HTMLElement = fixture.nativeElement;
     const trigger = toolbar.querySelector<HTMLButtonElement>('.appearance-trigger button');
+    const icon = () => trigger?.querySelector('svg')?.getAttribute('data-icon');
+    expect(icon()).toBe('sun');
+    expect(trigger?.getAttribute('aria-label')).toBe('Light: Switch to dark');
+    expect(trigger?.textContent?.trim()).toBe('');
+    expect(trigger?.hasAttribute('aria-haspopup')).toBe(false);
+    expect(document.documentElement.dataset['appearance']).toBe('light');
+    expect(localStorage.getItem('fastasys.appearance')).toBeNull();
+
     await click(trigger);
-    expect(menuItem('appearance.system')?.getAttribute('aria-checked')).toBe('true');
-    await click(menuItem('appearance.dark'));
     expect(document.documentElement.dataset['appearance']).toBe('dark');
     expect(localStorage.getItem('fastasys.appearance')).toBe('dark');
+    expect(icon()).toBe('moon');
+    expect(trigger?.getAttribute('aria-label')).toBe('Dark: Switch to light');
+    expect(menus().querySelector('[role="menu"]')).toBeNull();
+    const reloaded = TestBed.runInInjectionContext(() => new AppearanceService());
+    expect(reloaded.appearance()).toBe('dark');
 
     await click(trigger);
-    expect(menuItem('appearance.dark')?.getAttribute('aria-checked')).toBe('true');
-    await click(menuItem('appearance.light'));
     expect(document.documentElement.dataset['appearance']).toBe('light');
     expect(localStorage.getItem('fastasys.appearance')).toBe('light');
-
-    await click(trigger);
-    await click(menuItem('appearance.system'));
-    expect(document.documentElement.dataset['appearance']).toBeUndefined();
-    expect(localStorage.getItem('fastasys.appearance')).toBeNull();
+    expect(icon()).toBe('sun');
   });
 
   describe('participant quick search', () => {
@@ -175,13 +218,10 @@ describe('Toolbar Component', () => {
       expect(panel.querySelector('a')?.getAttribute('href')).toBe('/profile');
 
       await click(toolbar.querySelector('.lang-switcher-btn button'));
-      const danish = menuItem('nav.danish');
-      if (!danish) throw new Error('Expected the Danish language option');
-      danish.click();
       httpMock.expectOne('/assets/i18n/da.json').flush({});
       await fixture.whenStable();
       expect(component.translationService.currentLang()).toBe('da');
-      expect(toolbar.querySelector('.lang-switcher-btn button')?.textContent?.trim()).toBe('DA');
+      expect(toolbar.querySelector('.lang-switcher-btn img')?.getAttribute('src')).toBe('/assets/img/flag_dk.svg');
 
       await click(trigger);
       await click(menuItem('nav.logout'));

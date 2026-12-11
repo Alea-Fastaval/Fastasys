@@ -4,7 +4,7 @@
       <span class="brand-logo" aria-hidden="true"></span>
       {{ 'nav.brand' | translate }}
     </a>
-    <span class="fastival-badge">{{ 'nav.fastival2026' | translate }}</span>
+    <span class="fastival-badge">2026</span>
   </div>
 
   <div class="page-context">
@@ -52,27 +52,35 @@
   }
 
   <div class="toolbar-actions">
+    @let isDanish = translationService.currentLang() === 'da'; @let languageAction = languageActionKey() | translate;
+    @let language = (isDanish ? 'nav.danish' : 'nav.english') | translate;
     <app-button
       appearance="quiet"
       class="lang-switcher-btn"
-      icon="global"
-      [menu]="langMenu"
-      [menuPositions]="trailingMenuPositions"
-      [ariaLabel]="'nav.language' | translate"
-      [tooltip]="'nav.language' | translate"
+      iconOnly
+      [ariaLabel]="language + ': ' + languageAction"
+      [tooltip]="languageAction"
+      (click)="toggleLanguage()"
     >
-      {{ translationService.currentLang().toUpperCase() }}
+      <img
+        class="language-flag"
+        [src]="isDanish ? '/assets/img/flag_dk.svg' : '/assets/img/flag_en.svg'"
+        width="24"
+        height="16"
+        alt=""
+      />
     </app-button>
 
+    @let activeTheme = ('appearance.' + appearance.appearance()) | translate; @let themeAction = themeActionKey() |
+    translate;
     <app-button
       appearance="quiet"
       class="appearance-trigger"
       iconOnly
-      [menu]="appearanceMenu"
-      [menuPositions]="trailingMenuPositions"
-      [ariaLabel]="'appearance.title' | translate"
-      [tooltip]="'appearance.title' | translate"
-      [icon]="appearanceIcon()"
+      [icon]="appearance.appearance() === 'light' ? 'sun' : 'moon'"
+      [ariaLabel]="activeTheme + ': ' + themeAction"
+      [tooltip]="themeAction"
+      (click)="toggleAppearance()"
     />
 
     @if (authService.isAuthenticated()) { @let user = account();
@@ -93,40 +101,6 @@
     }
   </div>
 </header>
-
-<ng-template #langMenu>
-  <div cdkMenu class="toolbar-menu" [attr.aria-label]="'nav.language' | translate">
-    @for (language of languages; track language.code) {
-    <button
-      type="button"
-      cdkMenuItemRadio
-      [cdkMenuItemChecked]="translationService.currentLang() === language.code"
-      (cdkMenuItemTriggered)="setLang(language.code)"
-    >
-      <img [src]="language.flag" alt="" class="flag-img" />
-      {{ language.label | translate }}
-    </button>
-    }
-  </div>
-</ng-template>
-
-<ng-template #appearanceMenu>
-  <div cdkMenu class="toolbar-menu appearance-menu" [attr.aria-label]="'appearance.title' | translate">
-    @for (option of appearances; track option.value) {
-    <button
-      type="button"
-      cdkMenuItemRadio
-      [cdkMenuItemChecked]="appearance.appearance() === option.value"
-      (cdkMenuItemTriggered)="appearance.setAppearance(option.value)"
-    >
-      <span nz-icon [nzType]="option.icon" aria-hidden="true"></span>
-      {{ 'appearance.' + option.value | translate }} @if (appearance.appearance() === option.value) {
-      <span nz-icon nzType="check" class="selected-icon" aria-hidden="true"></span>
-      }
-    </button>
-    }
-  </div>
-</ng-template>
 
 <ng-template #accountMenu>
   <div cdkMenu class="toolbar-menu">

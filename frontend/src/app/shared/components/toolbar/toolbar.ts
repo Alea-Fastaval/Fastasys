@@ -15,8 +15,8 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { serializeSearch, toApiSteps } from '@features/participants/participant-list';
 import { TranslatePipe } from '@shared/pipes';
-import { AuthService, SupportedLang, TranslationService } from '@shared/services';
-import { Appearance, AppearanceService } from '@shared/services/appearance.service';
+import { AuthService, TranslationService } from '@shared/services';
+import { AppearanceService } from '@shared/services/appearance.service';
 import { ParticipantSearchResult, ParticipantSearchStep } from '@shared/types';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { Button } from '../button/button';
@@ -40,25 +40,18 @@ export class Toolbar {
     { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
     { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
   ];
-  readonly appearances = [
-    { value: 'light', icon: 'sun' },
-    { value: 'dark', icon: 'moon' },
-    { value: 'system', icon: 'desktop' },
-  ] as const;
-  readonly appearanceIcon = computed(() => {
-    const appearance: Appearance = this.appearance.appearance();
-    return appearance === 'light' ? 'sun' : appearance === 'dark' ? 'moon' : 'desktop';
-  });
   readonly authService = inject(AuthService);
   readonly translationService = inject(TranslationService);
   readonly searchTerm = signal('');
   readonly canSearchParticipants = computed(
     () => this.authService.isAuthenticated() && this.authService.hasPrivilege('participant_view', 'participant_edit'),
   );
-  readonly languages: { code: SupportedLang; label: string; flag: string }[] = [
-    { code: 'en', label: 'nav.english', flag: '/assets/img/flag_en.svg' },
-    { code: 'da', label: 'nav.danish', flag: '/assets/img/flag_dk.svg' },
-  ];
+  readonly languageActionKey = computed(() =>
+    this.translationService.currentLang() === 'da' ? 'nav.switchToEnglish' : 'nav.switchToDanish',
+  );
+  readonly themeActionKey = computed(() =>
+    this.appearance.appearance() === 'light' ? 'appearance.switchToDark' : 'appearance.switchToLight',
+  );
   readonly account = computed(() => {
     const user = this.authService.currentUser();
     if (!user) return null;
@@ -78,8 +71,12 @@ export class Toolbar {
     });
   }
 
-  public setLang(lang: SupportedLang): void {
-    this.translationService.setLanguage(lang);
+  public toggleLanguage(): void {
+    this.translationService.setLanguage(this.translationService.currentLang() === 'da' ? 'en' : 'da');
+  }
+
+  public toggleAppearance(): void {
+    this.appearance.setAppearance(this.appearance.appearance() === 'light' ? 'dark' : 'light');
   }
 
   public searchParticipants(): void {
