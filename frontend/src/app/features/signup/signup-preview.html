@@ -112,7 +112,7 @@
               } @case ('radio') {
               <fieldset [disabled]="disabled">
                 <legend>{{ caption }}</legend>
-                @for (option of field.options; track $index) { @if (visibility(option.data, field.id) !== 'hidden') {
+                @for (option of field.options; track $index) { @if (choiceVisibility(option, field) !== 'hidden') {
                 <label class="inline-choice">
                   <input
                     type="radio"
@@ -120,7 +120,7 @@
                     [value]="option.value"
                     [checked]="fieldValue(page.key, field.id) === option.value"
                     [required]="required(field)"
-                    [disabled]="visibility(option.data, field.id) === 'disabled'"
+                    [disabled]="choiceVisibility(option, field) === 'disabled'"
                     (change)="update(page.key, field.id, option.value)"
                   />
                   <span>{{ label(option.text) }}</span>
@@ -140,11 +140,11 @@
                 <option value="" [selected]="fieldValue(page.key, field.id) === ''">
                   {{ copy('Ingen valgt', 'No selection') }}
                 </option>
-                } @for (option of field.options; track $index) { @if (visibility(option.data, field.id) !== 'hidden') {
+                } @for (option of field.options; track $index) { @if (choiceVisibility(option, field) !== 'hidden') {
                 <option
                   [value]="option.value"
                   [selected]="fieldValue(page.key, field.id) === option.value"
-                  [disabled]="visibility(option.data, field.id) === 'disabled'"
+                  [disabled]="choiceVisibility(option, field) === 'disabled'"
                 >
                   {{ label(option.text) }}
                 </option>
