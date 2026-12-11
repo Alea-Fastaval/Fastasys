@@ -46,6 +46,7 @@ builder.Services.AddDbContext<InfosysDbContext>((services, options) =>
 
 // The convention's dates (Infosys con.*)
 builder.Services.Configure<ConventionOptions>(builder.Configuration.GetSection(ConventionOptions.Section));
+builder.Services.Configure<SignupConfirmationMailOptions>(builder.Configuration.GetSection(SignupConfirmationMailOptions.Section));
 
 // The clock, so tests can set the time (used by the signup's opening)
 builder.Services.AddSingleton(TimeProvider.System);

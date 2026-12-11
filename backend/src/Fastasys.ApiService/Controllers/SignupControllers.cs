@@ -157,7 +157,8 @@ public class SignupController(
     IOptions<ConventionOptions> convention,
     TimeProvider clock,
     SignupPasswordGuard passwordGuard,
-    ILogger<SignupController> logger
+    ILogger<SignupController> logger,
+    IOptions<SignupConfirmationMailOptions>? confirmationMail = null
 ) : ControllerBase
 {
     // Infosys api/signup/pagelist: the pages by their order
@@ -476,7 +477,7 @@ public class SignupController(
     /// submitted their edit, and returns the participant's number and a new participant's password. It runs the signup
     /// again, since things may have changed since the submit, and writes everything in one transaction or nothing (B1:
     /// Infosys wrote as it went and left an empty participant behind on errors). A token is confirmed once (agreed
-    /// 2026-12-07; Infosys made a second participant). The confirmation e-mail comes with step 10.
+    /// 2026-12-07; Infosys made a second participant). Can optionally record a held, non-sendable mail intent.
     /// </summary>
     [HttpPost("confirm")]
     [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
@@ -579,6 +580,7 @@ public class SignupController(
         SignupConfirmation.Apply(db, participant, outcome, context, now);
         submission.ConfirmedAt = now;
         submission.ParticipantId = participant.Id;
+        SignupConfirmationMail.Stage(db, confirmationMail?.Value, submission, participant, outcome.Plan, context, isEdit);
         await db.SaveChangesAsync(ct);
         if (transaction != null)
         {
