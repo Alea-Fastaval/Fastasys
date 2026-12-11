@@ -3,19 +3,6 @@
     <h1>
       {{ (searchLabel() === null ? 'participants.allParticipants' : 'participants.list.searchTitle') | translate }}
     </h1>
-    <div class="actions">
-      <app-button class="open-search" (click)="toggleSearch()" icon="search">
-        {{ 'participants.list.search' | translate }}
-      </app-button>
-      <app-button appearance="primary" route="/participants/new" icon="user-add">
-        {{ 'participants.createTitle' | translate }}</app-button
-      >
-      @if (mayEditIdCards) {
-      <app-button class="id-card-templates" route="/id-card-templates" icon="idcard">
-        {{ 'idCardTemplates.title' | translate }}</app-button
-      >
-      }
-    </div>
   </header>
 
   @if (flash) {
@@ -24,7 +11,67 @@
   <p class="flash error unknown-query">{{ 'common.unknownQueryValues' | translate: { values } }}</p>
   } @if (failed()) {
   <p class="flash error">{{ 'participants.messages.listFailed' | translate }}</p>
-  } @if (showSearch()) {
+  }
+
+  <app-card class="participant-command">
+    <div class="command-band">
+      <label class="result-filter">
+        <span>{{ 'participants.list.filterResults' | translate }}</span>
+        <input appInput type="search" name="filter" [ngModel]="filter() ?? ''" (ngModelChange)="setFilter($event)" />
+      </label>
+      <div class="command-actions">
+        <app-button class="open-search" (click)="toggleSearch()" icon="search" [expanded]="showSearch()">
+          {{ 'participants.list.advancedSearch' | translate }}
+        </app-button>
+        @if (mayEditIdCards) {
+        <app-button class="id-card-templates" route="/id-card-templates" icon="idcard">
+          {{ 'idCardTemplates.title' | translate }}
+        </app-button>
+        }
+        <app-button appearance="primary" route="/participants/new" icon="user-add">
+          {{ 'participants.createTitle' | translate }}
+        </app-button>
+      </div>
+    </div>
+    @if (rows() !== null || searchLabel() !== null || filter()) {
+    <div class="result-summary">
+      @if (rows() !== null) {
+      <span class="result-count"
+        >{{ 'participants.list.resultsCount' | translate: { count: '' + filtered().length } }}</span
+      >
+      } @if (searchLabel() !== null) {
+      <span class="filter-chip reset-search">
+        <span
+          >{{ 'participants.list.searchLabel' | translate }}@if (searchLabel()) {:
+          <strong>{{ searchLabel() }}</strong>}</span
+        >
+        <button
+          type="button"
+          class="link"
+          [attr.aria-label]="'participants.list.resetSearch' | translate"
+          (click)="resetSearch()"
+        >
+          <span nz-icon nzType="close" aria-hidden="true"></span>
+        </button>
+      </span>
+      } @if (filter(); as term) {
+      <span class="filter-chip">
+        <span>{{ 'participants.list.filterResults' | translate }}: <strong>{{ term }}</strong></span>
+        <button
+          type="button"
+          class="link"
+          [attr.aria-label]="'participants.list.resetFilter' | translate"
+          (click)="setFilter('')"
+        >
+          <span nz-icon nzType="close" aria-hidden="true"></span>
+        </button>
+      </span>
+      }
+    </div>
+    }
+  </app-card>
+
+  @if (showSearch()) {
   <app-participant-search-form
     [categories]="categories()"
     [organizerAreas]="organizerAreas()"
@@ -34,33 +81,30 @@
   }
 
   <app-card class="participant-results">
-    <p class="list-helpers">
-      <button type="button" class="link more-columns" (click)="showColumns.set(!showColumns())">
+    <div class="list-helpers">
+      <button
+        type="button"
+        class="link more-columns"
+        (click)="showColumns.set(!showColumns())"
+        [attr.aria-expanded]="showColumns()"
+      >
         <span nz-icon nzType="plus" aria-hidden="true"></span> {{ 'participants.list.moreColumns' | translate }}
       </button>
       <button type="button" class="link reset-columns" (click)="resetColumns()">
         <span nz-icon nzType="close" aria-hidden="true"></span> {{ 'participants.list.resetColumns' | translate }}
       </button>
-      @if (searchLabel() !== null) {
-      <span class="reset-search">
-        {{ 'participants.list.searchLabel' | translate }}@if (searchLabel()) {: <strong>{{ searchLabel() }}</strong>}
-        <button
-          type="button"
-          class="link"
-          [attr.aria-label]="'participants.list.resetSearch' | translate"
-          [title]="'participants.list.resetSearch' | translate"
-          (click)="resetSearch()"
-        >
-          <span nz-icon nzType="close" aria-hidden="true"></span>
-        </button>
-      </span>
-      }
-    </p>
+    </div>
 
     @if (showColumns()) {
     <div class="available-columns">
       @for (c of availableColumns(); track c.column) {
-      <button type="button" class="addable-column" [class.active]="isShown(c.column)" (click)="toggleColumn(c.column)">
+      <button
+        type="button"
+        class="addable-column"
+        [class.active]="isShown(c.column)"
+        [attr.aria-pressed]="isShown(c.column)"
+        (click)="toggleColumn(c.column)"
+      >
         {{ c.label }}
       </button>
       }
@@ -77,10 +121,6 @@
           (valueChange)="$event !== null && setPageSize($event)"
         />
         {{ 'participants.list.entries' | translate }}
-      </label>
-      <label>
-        {{ 'participants.list.filter' | translate }}
-        <input appInput type="text" name="filter" [ngModel]="filter() ?? ''" (ngModelChange)="setFilter($event)" />
       </label>
     </div>
 

@@ -344,6 +344,33 @@ export function insertItem(
   });
 }
 
+// Drag works within the same section: changing a question's section would change section rules.
+export function placeQuestion(
+  page: EditorPage,
+  sectionUid: string,
+  item: EditorItem,
+  insertionIndex: number,
+): EditorPage {
+  return updateNode(page, sectionUid, node => {
+    const section = node as EditorSection;
+    const items = section.items ?? [];
+    const others = items.filter(candidate => candidate.uid !== item.uid);
+    return { ...section, items: insertAt(others, Math.max(0, Math.min(insertionIndex, others.length)), item) };
+  });
+}
+
+// Keep every other rule, including display_logic, maxlength and required_if.
+export function withDigitsOnly(page: EditorPage, uid: string, enabled: boolean): EditorPage {
+  return updateNode(page, uid, node => {
+    const item = node as EditorItem;
+    if (item.type !== 'text_input') return node;
+    const advanced = { ...item.advanced };
+    if (enabled) advanced['digits_only'] = true;
+    else delete advanced['digits_only'];
+    return { ...item, advanced };
+  });
+}
+
 // A new option goes after the selected option, or last
 export function insertOption(
   page: EditorPage,

@@ -1,3 +1,4 @@
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
@@ -27,6 +28,7 @@ import {
   EditorItem,
   EditorNode,
   EditorPage,
+  EditorSection,
   Lang,
   TextField,
   addableItemTypes,
@@ -46,17 +48,20 @@ import {
   newSection,
   optionItemTypes,
   parseAdvanced,
+  placeQuestion,
   removeNode,
   selectionContext,
   tickItemTypes,
   toDocument,
   withAdvanced,
+  withDigitsOnly,
   withFlag,
   withText,
 } from './signup-page-editing';
 
 export type EditableField = TextField | 'advanced';
 type LanguageFilter = 'both' | Lang;
+type QuestionDrag = { type: AddableItemType } | { uid: string };
 type LoadError = 'loadFailed' | 'forbidden' | 'unknownPage';
 interface NewPage {
   key: string;
@@ -92,6 +97,9 @@ interface FocusedField {
   selector: 'app-signup-pages',
   imports: [
     Button,
+    CdkDrag,
+    CdkDragHandle,
+    CdkDropList,
     CdkMenu,
     CdkMenuItem,
     FormsModule,
@@ -116,6 +124,10 @@ export class SignupPagesComponent implements OnInit {
   private focus: FocusedField | null = null;
 
   public readonly itemTypes = addableItemTypes;
+  public readonly paletteType = signal<AddableItemType>('text_input');
+  public readonly questionDropLists = computed(
+    () => this.current()?.page.sections.map(section => this.questionDropListId(section.uid)) ?? [],
+  );
   public readonly pages = signal<SignupFormPageSummary[]>([]);
   public readonly currentKey = signal<string | null>(null);
   // The pages opened so far, kept like Infosys kept every page in the browser, so unsaved texts survive a page switch
@@ -450,6 +462,41 @@ export class SignupPagesComponent implements OnInit {
       const latest = this.loaded()[key];
       if (latest?.page === page) this.setPage(key, current.page, latest.revision);
     });
+  }
+
+  public updateDigitsOnly(item: EditorItem, on: boolean): void {
+    const key = this.currentKey();
+    const current = this.current();
+    if (!key || !current || item.type !== 'text_input' || on === (item.advanced['digits_only'] === true) || this.busy())
+      return;
+    const page = withDigitsOnly(current.page, item.uid, on);
+    this.setPage(key, page, current.revision);
+    this.commit(key, page, undefined, () => {
+      const latest = this.loaded()[key];
+      if (latest?.page === page) this.setPage(key, current.page, latest.revision);
+    });
+  }
+
+  public questionDropListId(sectionUid: string): string {
+    return 'signup-question-list-' + sectionUid;
+  }
+
+  // The keyboard Add and Move controls use the same whole-page, revision-checked save.
+  public dropQuestion(event: CdkDragDrop<EditorSection, EditorSection | null, QuestionDrag>): void {
+    const current = this.current();
+    if (!current || !event.isPointerOverContainer || this.busy()) return;
+    const section = event.container.data;
+    const data = event.item.data;
+    if ('type' in data) {
+      const added = newItem(data.type);
+      this.commitCurrent(placeQuestion(current.page, section.uid, added, event.currentIndex), () =>
+        this.reveal(added.uid),
+      );
+      return;
+    }
+    const question = section.items?.find(item => item.uid === data.uid);
+    if (!question || event.previousContainer !== event.container || event.previousIndex === event.currentIndex) return;
+    this.commitCurrent(placeQuestion(current.page, section.uid, question, event.currentIndex));
   }
 
   // ---- Adding, moving and deleting ----

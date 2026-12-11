@@ -1,7 +1,10 @@
+import { DOCUMENT } from '@angular/common';
 import { Injectable, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 
 export type SupportedLang = 'en' | 'da';
+
+const languageStorageKey = 'fastasys_lang';
 
 @Injectable({
   providedIn: 'root',
@@ -9,25 +12,38 @@ export type SupportedLang = 'en' | 'da';
 export class TranslationService {
   private readonly http = inject(HttpClient);
 
-  public readonly currentLang = signal<SupportedLang>('en');
+  private readonly document = inject(DOCUMENT);
+
+  public readonly currentLang = signal<SupportedLang>('da');
   public readonly translations = signal<Record<string, any>>({});
 
   constructor() {
-    const saved =
-      typeof localStorage !== 'undefined' && localStorage.getItem
-        ? (localStorage.getItem('fastasys_lang') as SupportedLang) || 'en'
-        : 'en';
-    this.setLanguage(saved);
+    let initial: SupportedLang = 'da';
+    try {
+      const saved = this.document.defaultView?.localStorage.getItem(languageStorageKey);
+      if (saved === 'en' || saved === 'da') initial = saved;
+    } catch {
+      // Translation still works when browser storage is unavailable.
+    }
+    this.applyLanguage(initial);
   }
 
   public setLanguage(lang: SupportedLang): void {
-    this.currentLang.set(lang);
-    if (typeof localStorage !== 'undefined' && localStorage.setItem) {
-      localStorage.setItem('fastasys_lang', lang);
+    this.applyLanguage(lang);
+    try {
+      this.document.defaultView?.localStorage.setItem(languageStorageKey, lang);
+    } catch {
+      // This page keeps the selected language even when it cannot be saved.
     }
+  }
 
+  private applyLanguage(lang: SupportedLang): void {
+    this.currentLang.set(lang);
+    this.document.documentElement.lang = lang;
     this.http.get<Record<string, any>>(`/assets/i18n/${lang}.json`).subscribe({
-      next: dictionary => this.translations.set(dictionary),
+      next: dictionary => {
+        if (this.currentLang() === lang) this.translations.set(dictionary);
+      },
       error: err => console.error(`Failed to load translation file for ${lang}`, err),
     });
   }

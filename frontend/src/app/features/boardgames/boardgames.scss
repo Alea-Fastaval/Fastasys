@@ -57,19 +57,19 @@
   width: 100%;
 }
 .btn-primary {
-  background: #10b981;
-  color: white;
+  background: var(--fs-primary);
+  color: var(--fs-on-primary);
 
   &:hover {
-    background: #059669;
+    background: var(--fs-primary-hover);
   }
 }
 .btn-secondary {
-  background: var(--fs-muted);
-  color: white;
+  background: var(--fs-secondary);
+  color: var(--fs-on-secondary);
 
   &:hover {
-    background: var(--fs-muted);
+    background: var(--fs-secondary-hover);
   }
 }
 .loans-list {

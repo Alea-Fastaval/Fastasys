@@ -16,7 +16,7 @@
   position: sticky;
   top: var(--fs-header-height);
   min-height: calc(100dvh - var(--fs-header-height));
-  background: var(--fs-surface);
+  background: var(--fs-sidebar);
   border-inline-end: 1px solid var(--fs-divider);
 }
 
