@@ -1,0 +1,270 @@
+import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { JsonObject, JsonValue } from '@shared/types/signup.types';
+import type { SignupStatus } from '@shared/types/signup-settings.types';
+import { catchError, forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs';
+import {
+  ParticipantSignupApi,
+  type SignupActivity,
+  type SignupIssue,
+  type SignupLanguage,
+  type SignupRun,
+} from './participant-signup-api';
+import { ParticipantSignupSession } from './participant-signup-session';
+import {
+  checked,
+  conventionDays,
+  display,
+  draftFrom,
+  flag,
+  isInput,
+  makePage,
+  payload,
+  required,
+  translated,
+  unsupported,
+  type PreviewDraft,
+  type PreviewField,
+} from './signup-preview-form';
+
+interface PreviewConfig {
+  status: SignupStatus;
+  pages: { key: string; data: JsonObject }[];
+  activities: SignupActivity[];
+  runs: SignupRun[];
+  hero: JsonObject;
+  main: JsonObject;
+}
+
+@Component({
+  selector: 'app-signup-preview',
+  imports: [CommonModule],
+  providers: [ParticipantSignupSession],
+  templateUrl: './signup-preview.html',
+  styleUrl: './signup-preview.scss',
+})
+export class SignupPreviewComponent {
+  private readonly api = inject(ParticipantSignupApi);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly session = inject(ParticipantSignupSession);
+  protected readonly lang = signal<SignupLanguage>('da');
+  protected readonly draft = signal<PreviewDraft>({});
+  protected readonly prior = signal<JsonObject>({});
+  protected readonly fetched = signal<PreviewConfig | null>(null);
+  protected readonly failed = signal(false);
+  protected readonly editId = signal<number | null>(null);
+  protected readonly context = computed(() => ({
+    draft: this.draft(),
+    previous: this.prior(),
+    config: this.fetched()?.main ?? {},
+    start: this.fetched()?.status.conventionStart ?? null,
+  }));
+  protected readonly pages = computed(() => {
+    const data = this.fetched();
+    if (!data) return [];
+    const dates = conventionDays(data.status.conventionStart, data.status.conventionEnd);
+    return data.pages.map(page =>
+      makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang()),
+    );
+  });
+  protected readonly canWrite = computed(
+    () => this.fetched()?.status.isSignupOpen === true && this.pages().length > 0 && !this.hasUnsupported(),
+  );
+  protected readonly hasUnsupported = computed(() =>
+    this.pages().some(
+      page =>
+        this.visibility(page.data) === 'normal' &&
+        page.sections.some(section => this.visibility(section.data) === 'normal' && unsupported(section.module)),
+    ),
+  );
+  protected readonly state = this.session.state;
+  protected readonly busy = computed(() => ['loading', 'reviewing', 'confirming'].includes(this.state().kind));
+  protected readonly finished = computed(() =>
+    ['confirmed', 'confirmation-unknown', 'already-confirmed'].includes(this.state().kind),
+  );
+  protected readonly identityFailed = computed(() => {
+    const state = this.state();
+    return state.kind === 'load-rejected' || (state.kind === 'request-failed' && state.operation === 'load');
+  });
+  protected readonly messageRows = computed(() => {
+    const state = this.state();
+    if (state.kind === 'loaded' || state.kind === 'load-rejected') {
+      return (state.kind === 'loaded' ? state.prefill.warnings : state.prefill.errors).map(issue => ({
+        page: '',
+        issue,
+      }));
+    }
+    if (state.kind === 'review-rejected' || state.kind === 'confirm-rejected') {
+      return Object.entries(state.result.errors).flatMap(([page, list]) => list.map(issue => ({ page, issue })));
+    }
+    return [];
+  });
+  protected readonly isInput = isInput;
+  protected readonly checked = checked;
+
+  constructor() {
+    this.fetchConfig();
+    effect(() => {
+      const current = this.state();
+      if (current.kind === 'loaded') {
+        untracked(() => {
+          this.prior.set(current.prefill.signup);
+          this.draft.set(draftFrom(this.pages(), current.prefill.signup));
+          this.editId.set(current.prefill.id);
+        });
+      }
+    });
+  }
+
+  protected fetchConfig(): void {
+    this.failed.set(false);
+    this.api
+      .pages()
+      .pipe(
+        switchMap(links => {
+          const sorted = [...links].sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
+          const pages = sorted.length
+            ? forkJoin(sorted.map(link => this.api.page(link.key).pipe(map(data => ({ key: link.key, data })))))
+            : of([]);
+          return forkJoin({
+            status: this.api.status(),
+            pages,
+            activities: this.api.activities(),
+            hero: this.optionalConfig('hero'),
+            main: this.optionalConfig('main'),
+          });
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: ({ status, pages, activities, hero, main }) => {
+          this.fetched.set({ status, pages, activities: activities.activities, runs: activities.runs, hero, main });
+          this.draft.set(draftFrom(this.pages()));
+        },
+        error: () => this.failed.set(true),
+      });
+  }
+
+  protected loadFrom(event: Event, id: HTMLInputElement, code: HTMLInputElement): void {
+    event.preventDefault();
+    if (this.busy() || this.finished()) return;
+    this.prior.set({});
+    this.draft.set(draftFrom(this.pages()));
+    this.editId.set(null);
+    const value = code.value;
+    code.value = '';
+    this.session.load(id.value.trim(), value);
+  }
+
+  protected reset(): void {
+    this.session.startNew();
+    this.prior.set({});
+    this.draft.set(draftFrom(this.pages()));
+    this.editId.set(null);
+  }
+
+  protected update(page: string, field: string, value: string): void {
+    this.session.invalidateReview();
+    this.draft.update(draft => ({ ...draft, [page]: { ...draft[page], [field]: value } }));
+  }
+
+  protected review(event: Event): void {
+    event.preventDefault();
+    if (!this.canWrite() || this.identityFailed()) return;
+    this.session.review(payload(this.pages(), this.context()), this.lang());
+  }
+
+  protected confirm(): void {
+    if (this.canWrite()) this.session.confirm();
+  }
+
+  protected changeLanguage(lang: SignupLanguage): void {
+    this.session.invalidateReview();
+    this.lang.set(lang);
+  }
+
+  protected label(value: JsonValue | undefined): string {
+    return translated(value, this.lang());
+  }
+
+  protected copy(da: string, en: string): string {
+    return this.lang() === 'da' ? da : en;
+  }
+
+  protected visibility(data: JsonObject, ownId?: string): JsonValue {
+    return display(data, this.context(), ownId);
+  }
+
+  protected required(field: PreviewField): boolean {
+    return required(field, this.context());
+  }
+
+  protected digits(field: PreviewField): boolean {
+    return flag(field.data['digits_only']);
+  }
+
+  protected fieldValue(page: string, field: string): string {
+    return this.draft()[page]?.[field] ?? '';
+  }
+
+  protected inputType(type: string): string {
+    return { date: 'date', email: 'email', telephone: 'tel' }[type] ?? 'text';
+  }
+
+  protected warning(page: string, issue: SignupIssue): string {
+    const id = typeof issue['id'] === 'string' ? issue['id'] : '';
+    const field = this.pages()
+      .find(item => item.key === page)
+      ?.sections.flatMap(section => section.fields)
+      .find(item => item.id === id);
+    const local = field?.data['errors'];
+    const explanation =
+      local && typeof local === 'object' && !Array.isArray(local) ? this.label(local[issue.type]) : '';
+    if (explanation) return [this.label(field?.text), explanation].filter(Boolean).join(': ');
+    const messages: Record<string, [string, string]> = {
+      price_changed: [
+        'Prisen har ændret sig. Gennemgå tilmeldingen igen før du bekræfter.',
+        'The price changed. Review the signup again before confirming.',
+      ],
+      review_required: [
+        'Gennemgå tilmeldingen igen, før du kan bekræfte.',
+        'Review the signup again before confirming.',
+      ],
+      signup_closed: ['Tilmeldingen er lukket.', 'Signup is closed.'],
+      wrong_info: ['Nummer/e-mail og kode passer ikke sammen.', 'The number/email and code do not match.'],
+      required: ['Feltet skal udfyldes.', 'This field is required.'],
+      digits_only: ['Brug kun cifre.', 'Use digits only.'],
+      too_many_attempts: [
+        'For mange forsøg. Vent, før du prøver igen.',
+        'Too many attempts. Wait before trying again.',
+      ],
+      password_locked: ['Koden er midlertidigt låst.', 'The code is temporarily locked.'],
+    };
+    const translated = messages[issue.type];
+    return [this.label(field?.text) || id || page, translated ? this.copy(...translated) : issue.type]
+      .filter(Boolean)
+      .join(': ');
+  }
+
+  protected priceLabel(group: string, line: JsonObject): string {
+    const page = this.pages().find(item => item.key === group);
+    const field = page?.sections.flatMap(section => section.fields).find(item => item.id === line['key']);
+    return this.label(field?.text) || this.label(line['value']) || this.label(page?.data['title']) || group;
+  }
+
+  protected priceAmount(line: JsonObject): number | null {
+    return typeof line['price'] === 'number' ? line['price'] : null;
+  }
+
+  private optionalConfig(key: string): Observable<JsonObject> {
+    return this.api
+      .config(key)
+      .pipe(
+        catchError((error: unknown) =>
+          error instanceof HttpErrorResponse && error.status === 404 ? of({}) : throwError(() => error),
+        ),
+      );
+  }
+}

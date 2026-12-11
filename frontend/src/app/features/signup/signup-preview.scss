@@ -1,0 +1,110 @@
+:host {
+  display: block;
+}
+
+.preview {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: clamp(0.75rem, 3vw, 2rem);
+  overflow-wrap: anywhere;
+}
+
+.top,
+.form-row,
+.field,
+.page,
+.summary {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.load,
+.page,
+.summary,
+.messages {
+  background: var(--app-surface, transparent);
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  margin: 1rem 0;
+  padding: 1rem;
+}
+
+fieldset {
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+legend {
+  font-weight: 600;
+  margin-top: 0.6rem;
+}
+
+.field,
+.section-copy {
+  margin: 0.6rem 0;
+}
+
+.section-copy {
+  white-space: pre-line;
+}
+
+input:not([type='checkbox'], [type='radio']),
+select,
+textarea,
+button {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  max-width: 100%;
+  border-radius: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  font: inherit;
+}
+
+textarea {
+  min-height: 5rem;
+}
+
+.inline-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+.inline-choice input {
+  flex-shrink: 0;
+  margin-top: 0.3rem;
+}
+
+button {
+  width: fit-content;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.primary {
+  font-weight: 600;
+}
+
+.messages li + li {
+  margin-top: 0.4rem;
+}
+
+.breakdown {
+  margin: 0;
+}
+
+.breakdown div {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.breakdown dd {
+  min-width: max-content;
+  margin: 0;
+}

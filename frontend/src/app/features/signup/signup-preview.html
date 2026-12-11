@@ -1,0 +1,216 @@
+<main class="preview" [attr.lang]="lang()">
+  <header>
+    <div class="top">
+      <h1>{{ copy('Intern tilmeldingsprøve', 'Internal signup preview') }}</h1>
+      <label for="preview-language">{{ copy('Sprog', 'Language') }}</label>
+      <select
+        id="preview-language"
+        [value]="lang()"
+        [disabled]="busy()"
+        (change)="changeLanguage($any($event.target).value)"
+      >
+        <option value="da">Dansk</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+    <p>
+      {{ copy('Brug kun fiktive oplysninger og en isoleret testdatabase. Dette er ikke Fastavals offentlige
+      tilmelding.', 'Use only fictional details and an isolated test database. This is not Fastaval’s public signup.')
+      }}
+    </p>
+  </header>
+
+  @if (failed()) {
+  <p role="alert">{{ copy('Formularen kunne ikke hentes.', 'The form could not be loaded.') }}</p>
+  <button type="button" (click)="fetchConfig()">{{ copy('Prøv igen', 'Try again') }}</button>
+  } @else if (fetched(); as content) { @let current = state(); @if (!content.status.isSignupOpen) {
+  <p role="status">
+    {{ copy('Tilmeldingen er lukket i denne database. Du kan stadig hente en eksisterende tilmelding.', 'Signup is
+    closed in this database. You can still load an existing signup.') }}
+  </p>
+  } @else if (hasUnsupported()) {
+  <p role="status">
+    {{ copy('Formularen bruger moduler, som ikke er klar i dette preview. Den kan ses, men ikke sendes.', 'The form uses
+    modules that are not ready in this preview. It can be viewed but not submitted.') }}
+  </p>
+  } @else if (!pages().length) {
+  <p role="status">{{ copy('Testdatabasen har ingen formularsider.', 'This test database has no form pages.') }}</p>
+  } @if (!finished()) {
+  <form class="load form-row" autocomplete="off" (submit)="loadFrom($event, id, code)">
+    <label for="preview-id">{{ copy('Deltagernummer eller e-mail', 'Participant number or email') }}</label>
+    <input id="preview-id" #id required />
+    <label for="preview-code">{{ copy('Tilmeldingskode', 'Signup code') }}</label>
+    <input id="preview-code" #code type="password" inputmode="numeric" autocomplete="off" required />
+    <button type="submit" [disabled]="busy()">
+      {{ copy('Hent eksisterende tilmelding', 'Load existing signup') }}
+    </button>
+  </form>
+  } @if (messageRows().length) {
+  <ul class="messages" role="status">
+    @for (message of messageRows(); track $index) {
+    <li>{{ warning(message.page, message.issue) }}</li>
+    }
+  </ul>
+  } @if (current.kind === 'request-failed') {
+  <p role="alert">
+    {{ copy('Vi kunne ikke få svar fra serveren. Prøv igen.', 'We could not get a response from the server. Try again.')
+    }}
+  </p>
+  } @if (identityFailed()) {
+  <p>
+    {{ copy('Ingen tilmelding er indlæst til redigering. Ret koden og prøv igen, eller start bevidst en ny kladde.', 'No
+    existing signup is active. Check your code and try again, or deliberately start a new draft.') }}
+  </p>
+  <button type="button" (click)="reset()">{{ copy('Start ny kladde', 'Start new draft') }}</button>
+  } @else if (current.kind === 'confirmed') {
+  <section class="summary" aria-live="polite">
+    <h2>{{ copy('Tilmeldingen er bekræftet', 'Signup confirmed') }}</h2>
+    <p>{{ copy('Deltagernummer:', 'Participant number:') }} <strong>{{ current.receipt.info?.id }}</strong></p>
+    @if (current.receipt.info?.password; as password) {
+    <p>{{ copy('Tilmeldingskode, som vises én gang:', 'Signup code, shown once:') }} <strong>{{ password }}</strong></p>
+    }
+    <p>{{ copy('I alt:', 'Total:') }} {{ current.receipt.result.total | currency: 'DKK' : 'code' : '1.0-2' }}</p>
+    <button type="button" (click)="reset()">{{ copy('Tilbage til hent tilmelding', 'Back to load signup') }}</button>
+  </section>
+  } @else if (current.kind === 'confirmation-unknown' || current.kind === 'already-confirmed') {
+  <p class="messages" role="alert">
+    {{ copy('Et bekræftelsessvar med en kode er ikke modtaget. Lav ikke en ny tilmelding på den baggrund; kontrollér
+    status med en arrangør i testmiljøet.', 'No confirmation response with a code was received. Do not start a new
+    signup based on this; ask an organizer in the test environment to check the status.') }}
+  </p>
+  } @else { @if (editId(); as participant) {
+  <p role="status">{{ copy('Redigerer deltager', 'Editing participant') }} {{ participant }}</p>
+  }
+  <form class="form-row" autocomplete="off" (submit)="review($event)">
+    <fieldset [disabled]="busy() || !canWrite()">
+      @for (page of pages(); track page.key) { @if (visibility(page.data) !== 'hidden') {
+      <section class="page">
+        <h2>{{ label(page.data['title']) || label(page.data['slug']) || page.key }}</h2>
+        <fieldset [disabled]="visibility(page.data) === 'disabled'">
+          @for (section of page.sections; track $index; let sectionIndex = $index) { @if (visibility(section.data) !==
+          'hidden') {
+          <fieldset [disabled]="visibility(section.data) === 'disabled'">
+            @if (label(section.data['headline']); as headline) {
+            <legend>{{ headline }}</legend>
+            } @for (field of section.fields; track $index; let fieldIndex = $index) { @if (visibility(field.data,
+            field.id) !== 'hidden') { @let inputId = 'preview-' + page.key + '-' + sectionIndex + '-' + fieldIndex; @let
+            disabled = visibility(field.data, field.id) === 'disabled'; @let caption = label(field.text) || field.id;
+            @if (isInput(field)) {
+            <div class="field">
+              @switch (field.type) { @case ('checkbox') {
+              <label class="inline-choice" [for]="inputId">
+                <input
+                  [id]="inputId"
+                  type="checkbox"
+                  [checked]="checked(fieldValue(page.key, field.id))"
+                  [required]="required(field)"
+                  [disabled]="disabled"
+                  (change)="update(page.key, field.id, $any($event.target).checked ? 'on' : 'off')"
+                />
+                <span>{{ caption }} @if (field.detail) { ({{ field.detail }}) }</span>
+              </label>
+              } @case ('radio') {
+              <fieldset [disabled]="disabled">
+                <legend>{{ caption }}</legend>
+                @for (option of field.options; track $index) { @if (visibility(option.data, field.id) !== 'hidden') {
+                <label class="inline-choice">
+                  <input
+                    type="radio"
+                    [name]="inputId"
+                    [value]="option.value"
+                    [checked]="fieldValue(page.key, field.id) === option.value"
+                    [required]="required(field)"
+                    [disabled]="visibility(option.data, field.id) === 'disabled'"
+                    (change)="update(page.key, field.id, option.value)"
+                  />
+                  <span>{{ label(option.text) }}</span>
+                </label>
+                } }
+              </fieldset>
+              } @case ('select') {
+              <label [for]="inputId">{{ caption }} @if (field.detail) { ({{ field.detail }}) }</label>
+              <select
+                [id]="inputId"
+                [value]="fieldValue(page.key, field.id)"
+                [required]="required(field)"
+                [disabled]="disabled"
+                (change)="update(page.key, field.id, $any($event.target).value)"
+              >
+                @if (!field.options.length || field.options[0].value !== '') {
+                <option value="" [selected]="fieldValue(page.key, field.id) === ''">
+                  {{ copy('Ingen valgt', 'No selection') }}
+                </option>
+                } @for (option of field.options; track $index) { @if (visibility(option.data, field.id) !== 'hidden') {
+                <option
+                  [value]="option.value"
+                  [selected]="fieldValue(page.key, field.id) === option.value"
+                  [disabled]="visibility(option.data, field.id) === 'disabled'"
+                >
+                  {{ label(option.text) }}
+                </option>
+                } }
+              </select>
+              } @case ('text_area') {
+              <label [for]="inputId">{{ caption }}</label>
+              <textarea
+                [id]="inputId"
+                [value]="fieldValue(page.key, field.id)"
+                [required]="required(field)"
+                [disabled]="disabled"
+                (input)="update(page.key, field.id, $any($event.target).value)"
+              ></textarea>
+              } @default {
+              <label [for]="inputId">{{ caption }}</label>
+              <input
+                [id]="inputId"
+                [type]="inputType(field.type)"
+                [attr.inputmode]="digits(field) ? 'numeric' : null"
+                [attr.pattern]="digits(field) ? '[0-9]+' : null"
+                [value]="fieldValue(page.key, field.id)"
+                [required]="required(field)"
+                [disabled]="disabled"
+                (input)="update(page.key, field.id, $any($event.target).value)"
+              />
+              } }
+            </div>
+            } @else if (field.type === 'paragraph' || field.type === 'list') {
+            <p class="section-copy">{{ caption }}</p>
+            } } }
+          </fieldset>
+          } }
+        </fieldset>
+      </section>
+      } }
+    </fieldset>
+    <button class="primary" type="submit" [disabled]="busy() || !canWrite()">
+      {{ copy('Gennemgå prisen', 'Review signup price') }}
+    </button>
+  </form>
+  @if (busy()) {
+  <p role="status">{{ copy('Venter på serveren…', 'Waiting for the server…') }}</p>
+  } @if (current.kind === 'reviewed') {
+  <section class="summary" aria-live="polite" aria-labelledby="preview-price">
+    <h2 id="preview-price">{{ copy('Gennemgå tilmeldingen', 'Review your signup') }}</h2>
+    <dl class="breakdown">
+      @for (group of current.result.categories | keyvalue; track group.key) { @for (line of group.value; track $index) {
+      @if (line['price'] !== null && line['price'] !== undefined) {
+      <div>
+        <dt>{{ priceLabel(group.key, line) }}</dt>
+        <dd>{{ priceAmount(line) | currency: 'DKK' : 'code' : '1.0-2' }}</dd>
+      </div>
+      } } }
+    </dl>
+    <p>
+      {{ copy('I alt:', 'Total:') }} <strong>{{ current.result.total | currency: 'DKK' : 'code' : '1.0-2' }}</strong>
+    </p>
+    <p>
+      {{ copy('Allerede betalt:', 'Already paid:') }} {{ current.result.paid | currency: 'DKK' : 'code' : '1.0-2' }}
+    </p>
+    <button class="primary" type="button" [disabled]="!canWrite()" (click)="confirm()">
+      {{ copy('Bekræft tilmeldingen', 'Confirm signup') }}
+    </button>
+  </section>
+  } } } @else {
+  <p role="status">{{ copy('Henter testformularen…', 'Loading the test form…') }}</p>
+  }
+</main>
