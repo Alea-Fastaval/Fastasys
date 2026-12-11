@@ -124,6 +124,9 @@
     "danish": "Dansk",
     "management": "Management"
   },
+  "publicSignupUnavailable": {
+    "message": "Registration through Fastasys is not open. Check the Fastaval website for information on how to register."
+  },
   "infosysNav": {
     "overview": "Overview",
     "participantSearch": "Participant search",
