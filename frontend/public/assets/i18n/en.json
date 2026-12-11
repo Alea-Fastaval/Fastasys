@@ -347,7 +347,8 @@
     "none": "None",
     "loading": "Loading participant sheet…",
     "retry": "Try again",
-    "unavailable": "A preview is only available for confirmed, non-cancelled signups.",
+    "staffCheckedIn": "Checked in by staff. There is no confirmed Fastasys signup.",
+    "unavailable": "A participant sheet is only available for a non-cancelled participant with a confirmed signup or an active check-in with no Fastasys signup on record.",
     "failed": "Could not load the participant sheet. Please try again."
   },
   "participants": {

@@ -33,7 +33,7 @@ describe('internal participant signup preview', () => {
 
   afterEach(() => http.verify());
 
-  function init(isSignupOpen = true): void {
+  function init(isSignupOpen = true, includeDigits = false): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
     http.expectOne('/api/signup/pages').flush([
@@ -57,6 +57,16 @@ describe('internal participant signup preview', () => {
             { infosys_id: 'birthdate', type: 'date', text: labels('Fødselsdato', 'Birth date') },
             { infosys_id: 'email', type: 'email', text: labels('E-mail', 'Email') },
             { infosys_id: 'gdpr_accept', type: 'checkbox', required: true, text: labels('Samtykke', 'Consent') },
+            ...(includeDigits
+              ? [
+                  {
+                    infosys_id: 'numeric_ref',
+                    type: 'text_input',
+                    digits_only: true,
+                    text: labels('Reference', 'Reference'),
+                  },
+                ]
+              : []),
           ],
         },
         { module: 'pronouns' },
@@ -196,6 +206,28 @@ describe('internal participant signup preview', () => {
     expect(host.textContent).toContain('Editing participant');
     expect(host.querySelector<HTMLInputElement>('#preview-practical-0-1')?.value).toBe('Test');
     expect(host.querySelector<HTMLInputElement>('#preview-practical-0-4')?.checked).toBe(false);
+  });
+
+  it.each([
+    ['da', 'Brug kun cifre.'],
+    ['en', 'Use digits only.'],
+  ])('keeps leading zeroes and renders a server digits-only error in %s', (lang, message) => {
+    init(true, true);
+    fill('#preview-language', lang);
+    const input = query<HTMLInputElement>('#preview-practical-0-5');
+    expect(input.type).toBe('text');
+    expect(input.inputMode).toBe('numeric');
+    fill('#preview-practical-0-5', '0042');
+    prepareReview();
+    const submit = http.expectOne('/api/signup/submit');
+    expect(submit.request.body.signup.practical.numeric_ref).toBe('0042');
+    submit.flush(
+      { token: null, result: { ...result, errors: { practical: [{ type: 'digits_only', id: 'numeric_ref' }] } } },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    fixture.detectChanges();
+    expect(query('.messages').textContent).toContain(message);
+    expect(input.value).toBe('0042');
   });
 
   it('does not resubmit if the server refuses a changed price', () => {

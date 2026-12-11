@@ -347,7 +347,8 @@
     "none": "Ingen",
     "loading": "Henter spillerseddel…",
     "retry": "Prøv igen",
-    "unavailable": "Spillersedlen kan kun vises for bekræftede, ikke-annullerede tilmeldinger.",
+    "staffCheckedIn": "Tjekket ind af personalet. Der er ingen bekræftet Fastasys-tilmelding.",
+    "unavailable": "Spillersedlen kan kun vises for en ikke-annulleret deltager med en bekræftet tilmelding eller et aktivt check-in uden en registreret Fastasys-tilmelding.",
     "failed": "Kunne ikke hente spillersedlen. Prøv igen."
   },
   "participants": {

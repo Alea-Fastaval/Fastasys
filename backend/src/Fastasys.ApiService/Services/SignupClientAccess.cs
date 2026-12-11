@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -24,6 +25,8 @@ public static class SignupClientAccess
     {
         services.Configure<SignupClientOptions>(configuration.GetSection(SignupClientOptions.Section));
         services.AddSingleton<SignupPasswordGuard>();
+        services.AddDataProtection();
+        services.AddSingleton<SignupQuoteAccess>();
 
         services.AddCors();
         services
@@ -46,6 +49,9 @@ public static class SignupClientAccess
             );
             options.AddPolicy(SignupClientOptions.SubmitRateLimit, context =>
                 PerMinute(context, signup => signup.SubmitRequestsPerMinute)
+            );
+            options.AddPolicy(SignupClientOptions.QuoteRateLimit, context =>
+                PerMinute(context, signup => signup.QuoteRequestsPerMinute)
             );
         });
 

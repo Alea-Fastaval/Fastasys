@@ -9,7 +9,9 @@
   @if (sheet(); as data) {
   <p class="preview-help">{{ 'participantSheet.previewOnly' | translate }}</p>
   <h3>{{ data.displayName }}</h3>
-  @if (data.messageToParticipant) {
+  @if (data.isBasedOnStaffCheckIn) {
+  <p>{{ 'participantSheet.staffCheckedIn' | translate }}</p>
+  } @if (data.messageToParticipant) {
   <h4>{{ 'participantSheet.message' | translate }}</h4>
   <p class="participant-message">{{ data.messageToParticipant }}</p>
   }

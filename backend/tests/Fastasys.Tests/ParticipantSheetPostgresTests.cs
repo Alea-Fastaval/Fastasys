@@ -1,8 +1,11 @@
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Fastasys.Tests;
 
@@ -94,6 +97,7 @@ public class ParticipantSheetPostgresTests
         var controller = new ParticipantSheetController(db);
         var sheet = Assert.IsType<ParticipantSheetDto>((await controller.Get(participant.Id, ct)).Value);
         Assert.Equal("Preview guest", sheet.DisplayName);
+        Assert.False(sheet.IsBasedOnStaffCheckIn);
         Assert.Equal("Meet at the information desk.", sheet.MessageToParticipant);
         Assert.Collection(sheet.Activities,
             activity =>
@@ -128,6 +132,52 @@ public class ParticipantSheetPostgresTests
         await db.SaveChangesAsync(ct);
         var updated = Assert.IsType<ParticipantSheetDto>((await controller.Get(participant.Id, ct)).Value);
         Assert.Equal("Earlier assigned game", Assert.Single(updated.Activities).Title);
+    }
+
+    [PostgresFact]
+    public async Task StaffCheckInCanUnlockThePreviewWithoutARecordButNotForDraftsOrAfterUndo()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var db = new InfosysDbContext(database.Options);
+        await db.Database.MigrateAsync(ct);
+        var time = new DateTime(2027, 3, 25, 10, 0, 0, DateTimeKind.Utc);
+        var attendee = new Participant { FirstName = "Staff-created guest", Email = "synthetic@example.invalid" };
+        var incomplete = new Participant { FirstName = "Draft guest" };
+        var noShow = new Participant { FirstName = "No-show guest", CheckedInAt = time, IsNoShow = true };
+        var annulled = new Participant { FirstName = "Cancelled guest", CheckedInAt = time, IsAnnulled = true };
+        var unlinkedDraft = new SignupSubmission
+        {
+            Token = Guid.NewGuid().ToString("N"),
+            Data = """{"personal":{"email":"synthetic@example.invalid"}}""",
+        };
+        var linkedDraft = new SignupSubmission { Token = Guid.NewGuid().ToString("N"), Participant = incomplete };
+        var allocatedRun = MakeRun("Actual allocation", time, new Room { Name = "Synthetic room" });
+        db.AddRange(attendee, noShow, annulled, unlinkedDraft, linkedDraft,
+            new RunSeat { Run = allocatedRun, Participant = attendee, Role = RunSeatRole.Player, SeatNumber = 1 });
+        await db.SaveChangesAsync(ct);
+
+        var sheet = new ParticipantSheetController(db);
+        var checkIn = new CheckInController(db, Options.Create(new ConventionOptions()),
+            TimeProvider.System, NullLogger<CheckInController>.Instance);
+        Assert.IsType<NotFoundResult>((await sheet.Get(attendee.Id, ct)).Result);
+        Assert.IsType<NotFoundResult>((await sheet.Get(noShow.Id, ct)).Result);
+        Assert.IsType<NotFoundResult>((await sheet.Get(annulled.Id, ct)).Result);
+
+        Assert.IsType<OkObjectResult>((await checkIn.CheckInParticipant(attendee.Id, new(), ct)).Result);
+        var preview = Assert.IsType<ParticipantSheetDto>((await sheet.Get(attendee.Id, ct)).Value);
+        Assert.True(preview.IsBasedOnStaffCheckIn);
+        Assert.Equal("Actual allocation", Assert.Single(preview.Activities).Title);
+        Assert.Null(unlinkedDraft.ParticipantId);
+        Assert.Null(unlinkedDraft.ConfirmedAt);
+        Assert.False(await db.SignupSubmissions.AnyAsync(s => s.ParticipantId == attendee.Id, ct));
+
+        Assert.IsType<OkObjectResult>((await checkIn.CheckInParticipant(incomplete.Id, new(), ct)).Result);
+        Assert.IsType<NotFoundResult>((await sheet.Get(incomplete.Id, ct)).Result);
+        Assert.Null(linkedDraft.ConfirmedAt);
+
+        Assert.IsType<OkObjectResult>((await checkIn.Undo(new(attendee.Id.ToString()), ct)).Result);
+        Assert.IsType<NotFoundResult>((await sheet.Get(attendee.Id, ct)).Result);
     }
 
     private static Run MakeRun(string title, DateTime start, Room runRoom, Room? meetingRoom = null) =>

@@ -1,5 +1,6 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { type Subscription, switchMap, timer } from 'rxjs';
 import {
   ParticipantSignupApi,
   type SignupCredentials,
@@ -9,6 +10,12 @@ import {
   type SignupReceipt,
   type SignupResult,
 } from './participant-signup-api';
+
+export const signupQuoteDebounceMs = 650;
+
+export type SignupEstimate =
+  | { kind: 'hidden' | 'pending' | 'incomplete' | 'unavailable' | 'expired' }
+  | { kind: 'priced'; total: number; paid: number };
 
 export type SignupSessionState =
   | { kind: 'draft' }
@@ -34,15 +41,21 @@ export class ParticipantSignupSession {
   private readonly api = inject(ParticipantSignupApi);
   private readonly stateSignal = signal<SignupSessionState>({ kind: 'draft' });
   readonly state = this.stateSignal.asReadonly();
+  private readonly estimateSignal = signal<SignupEstimate>({ kind: 'hidden' });
+  readonly estimate = this.estimateSignal.asReadonly();
 
   private credentials?: SignupCredentials;
   private token?: string;
+  private quoteAccess?: string;
+  private quoteRequest?: Subscription;
   private revision = 0;
   private readonly destroyRef = inject(DestroyRef);
 
   public load(id: number | string, password: string): void {
     if (this.busy() || this.isTerminal()) return;
     this.credentials = undefined;
+    this.quoteAccess = undefined;
+    this.clearQuote();
     this.token = undefined;
     const revision = ++this.revision;
     this.stateSignal.set({ kind: 'loading' });
@@ -57,7 +70,9 @@ export class ParticipantSignupSession {
             return;
           }
           this.credentials = { id: prefill.id, password };
-          this.stateSignal.set({ kind: 'loaded', prefill });
+          const { quoteAccess, ...payload } = prefill;
+          this.quoteAccess = quoteAccess;
+          this.stateSignal.set({ kind: 'loaded', prefill: payload });
         },
         error: () => {
           if (revision === this.revision) this.stateSignal.set({ kind: 'request-failed', operation: 'load' });
@@ -65,9 +80,51 @@ export class ParticipantSignupSession {
       });
   }
 
+  public quoteLater(signup: SignupDraft, language: SignupLanguage): void {
+    this.clearQuote();
+    if (this.busy() || this.isTerminal() || this.failedIdentityChange()) return;
+    if (this.credentials && !this.quoteAccess) {
+      this.estimateSignal.set({ kind: 'unavailable' });
+      return;
+    }
+
+    const draft = structuredClone(signup);
+    const quoteAccess = this.quoteAccess;
+    this.estimateSignal.set({ kind: 'pending' });
+    // Cancel both the debounce and any in-flight quote when a newer form revision arrives.
+    this.quoteRequest = timer(signupQuoteDebounceMs)
+      .pipe(
+        switchMap(() => this.api.quote(draft, language, quoteAccess)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: quote => {
+          if (!quote.state && typeof quote.total === 'number' && typeof quote.paid === 'number') {
+            this.estimateSignal.set({ kind: 'priced', total: quote.total, paid: quote.paid });
+          } else {
+            const kind =
+              quote.state === 'incomplete'
+                ? 'incomplete'
+                : quote.state === 'quote_access_expired'
+                  ? 'expired'
+                  : 'unavailable';
+            this.estimateSignal.set({ kind });
+          }
+        },
+        error: () => this.estimateSignal.set({ kind: 'unavailable' }),
+      });
+  }
+
+  public clearQuote(): void {
+    this.quoteRequest?.unsubscribe();
+    this.quoteRequest = undefined;
+    this.estimateSignal.set({ kind: 'hidden' });
+  }
+
   public review(signup: SignupDraft, language: SignupLanguage): void {
     if (this.busy() || this.isTerminal() || this.failedIdentityChange()) return;
     this.token = undefined;
+    this.clearQuote();
     const revision = ++this.revision;
     this.stateSignal.set({ kind: 'reviewing' });
     this.api
@@ -97,6 +154,7 @@ export class ParticipantSignupSession {
       this.failedIdentityChange()
     )
       return;
+    this.clearQuote();
     this.token = undefined;
     this.revision++;
     this.stateSignal.set({ kind: 'draft' });
@@ -114,6 +172,7 @@ export class ParticipantSignupSession {
         next: receipt => {
           if (receipt.info && Object.keys(receipt.result.errors).length === 0) {
             this.credentials = undefined;
+            this.quoteAccess = undefined;
             this.stateSignal.set({ kind: 'confirmed', receipt });
           } else {
             const wasConfirmed = receipt.result.errors['confirm']?.some(issue => issue.type === 'already_confirmed');
@@ -132,6 +191,8 @@ export class ParticipantSignupSession {
   public startNew(): void {
     if (this.state().kind === 'confirming') return;
     this.credentials = undefined;
+    this.quoteAccess = undefined;
+    this.clearQuote();
     this.token = undefined;
     this.revision++;
     this.stateSignal.set({ kind: 'draft' });
