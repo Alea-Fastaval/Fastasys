@@ -10,6 +10,7 @@ import {
   TICKET_AGE_GROUPS,
   TICKET_KINDS,
   TicketAgeGroup,
+  TicketCategory,
   TicketKind,
   TicketType,
   TicketTypeFieldsDto,
@@ -30,6 +31,7 @@ export interface TicketTypeForm {
   // "yyyy-mm-dd", or '' while not chosen
   day: string;
   kind: TicketKind | null;
+  ticketCategoryId?: number | null;
   isAllConvention: boolean;
   ageGroup: TicketAgeGroup;
   isForAleaMembers: boolean;
@@ -60,6 +62,7 @@ export function toForm(type: TicketType): TicketTypeForm {
     price: type.price,
     day: type.day,
     kind: type.kind,
+    ...(type.ticketCategoryId != null ? { ticketCategoryId: type.ticketCategoryId } : {}),
     isAllConvention: type.isAllConvention,
     ageGroup: type.ageGroup,
     isForAleaMembers: type.isForAleaMembers,
@@ -78,12 +81,13 @@ export function toDto(form: TicketTypeForm): TicketTypeFieldsDto {
     price: form.price,
     day: !hasOwnDay(form) || form.day === '' ? null : form.day,
     kind: form.kind,
+    ...(form.ticketCategoryId !== undefined ? { ticketCategoryId: form.ticketCategoryId } : {}),
     isAllConvention: form.isAllConvention,
     ageGroup: audience ? form.ageGroup : 'All',
     isForAleaMembers: audience && form.isForAleaMembers,
     isForOrganizers: audience && form.isForOrganizers,
     isFastaFamily: form.kind === 'Sleeping' && form.isFastaFamily,
-    isOfferedInSignup: form.isOfferedInSignup,
+    isOfferedInSignup: form.ticketCategoryId == null && form.isOfferedInSignup,
   };
 }
 
@@ -122,6 +126,7 @@ export class TicketTypeFormComponent implements OnInit {
 
   // Undefined keeps the standalone form compatible; null starts a new type inside the drawer.
   @NgInput() public inlineType?: TicketType | null;
+  @NgInput() public categories: TicketCategory[] | null = null;
   @Output() public readonly completed = new EventEmitter<TicketType>();
   @Output() public readonly canceled = new EventEmitter<void>();
   @Output() public readonly saving = new EventEmitter<boolean>();
@@ -144,7 +149,19 @@ export class TicketTypeFormComponent implements OnInit {
   public readonly days = computed(() =>
     ticketDayOptions(this.conventionStart(), this.conventionEnd(), this.originalDay()),
   );
-  private readonly longDay = translatedLongDay(inject(TranslationService));
+  private readonly translation = inject(TranslationService);
+  private readonly longDay = translatedLongDay(this.translation);
+
+  public categoryName(category: TicketCategory): string {
+    return this.translation.currentLang() === 'da' ? category.nameDa : category.nameEn;
+  }
+
+  public chooseKind(form: TicketTypeForm, value: string): void {
+    const custom = value.startsWith('category:');
+    form.kind = custom ? 'Other' : (value as TicketKind);
+    form.ticketCategoryId = custom ? Number(value.slice(9)) : null;
+    if (custom) form.isOfferedInSignup = false;
+  }
 
   public ngOnInit(): void {
     this.http.get<SignupStatus>('/api/signup/status').subscribe({
@@ -262,7 +279,7 @@ export class TicketTypeFormComponent implements OnInit {
         this.flash.set('success', 'created');
         void this.router.navigate(['/resources/tickets', created.id]);
       },
-      error: () => this.fail('createFailed'),
+      error: error => this.fail(error.error?.reason === 'categoryUnavailable' ? 'categoryUnavailable' : 'createFailed'),
     });
   }
 
@@ -276,7 +293,7 @@ export class TicketTypeFormComponent implements OnInit {
         this.flash.set('success', 'updated');
         void this.router.navigate(['/resources/tickets', id]);
       },
-      error: () => this.fail('updateFailed'),
+      error: error => this.fail(error.error?.reason === 'categoryUnavailable' ? 'categoryUnavailable' : 'updateFailed'),
     });
   }
 

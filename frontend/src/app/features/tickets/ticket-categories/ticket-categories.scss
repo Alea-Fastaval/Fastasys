@@ -1,0 +1,58 @@
+section,
+form,
+label {
+  display: grid;
+  gap: var(--fs-space-3);
+}
+
+header,
+.actions,
+.inline {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+}
+
+header {
+  justify-content: space-between;
+}
+
+h2,
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+th {
+  overflow-wrap: anywhere;
+}
+
+details summary {
+  min-height: var(--fs-control-height);
+  cursor: pointer;
+}
+
+dialog {
+  inset: 0 0 0 auto;
+  margin: 0 0 0 auto;
+  width: min(100%, 32rem);
+  max-height: 100dvh;
+  min-height: 100dvh;
+  padding: var(--fs-space-4);
+  border: 1px solid var(--fs-divider);
+  background: var(--fs-canvas);
+  color: var(--fs-text);
+}
+
+dialog::backdrop {
+  background: rgb(16 29 42 / 62%);
+}
+
+dialog > * + * {
+  margin-top: var(--fs-space-3);
+}
+
+[role='alert'] {
+  color: var(--fs-danger);
+}

@@ -3494,6 +3494,32 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("Tickets");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketCategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("NameDa")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ticket_categories");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketMessage", b =>
                 {
                     b.Property<int>("Id")
@@ -3570,7 +3596,12 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<int>("Price")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("TicketCategoryId")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("TicketCategoryId");
 
                     b.ToTable("ticket_types");
                 });
@@ -4423,6 +4454,16 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Ticket");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketType", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.TicketCategory", "TicketCategory")
+                        .WithMany()
+                        .HasForeignKey("TicketCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("TicketCategory");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.UserRole", b =>

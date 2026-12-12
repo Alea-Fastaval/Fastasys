@@ -12,6 +12,7 @@ import { TicketTypeFormComponent } from '../ticket-type-form/ticket-type-form';
 import { TicketTypesComponent } from './ticket-types';
 
 const api = '/api/ticket-types';
+const categoriesApi = '/api/ticket-categories';
 const type = (overrides: Partial<TicketType> = {}): TicketType => ({
   id: 1,
   name: 'Festival',
@@ -59,7 +60,7 @@ describe('TicketTypesComponent', () => {
 
   afterEach(() => http.verify());
 
-  const render = (privileges: string[], rows: TicketType[] | null) => {
+  const render = (privileges: string[], rows: TicketType[] | null, categories: unknown[] = []) => {
     TestBed.inject(AuthService).currentUser.set({
       id: 1,
       username: 'info',
@@ -72,6 +73,7 @@ describe('TicketTypesComponent', () => {
     const fixture = TestBed.createComponent(TicketTypesComponent);
     fixture.detectChanges();
     http.match(req => /\/assets\/i18n\/(da|en)\.json$/.test(req.url)).forEach(request => request.flush({}));
+    http.expectOne(categoriesApi).flush(categories);
     const request = http.expectOne(api);
     if (rows) request.flush(rows);
     else request.flush({}, { status: 500, statusText: 'Server error' });
@@ -113,14 +115,16 @@ describe('TicketTypesComponent', () => {
       ],
     );
     const ui = el(fixture);
-    expect(ui.querySelectorAll('.ticket-group')).toHaveLength(3);
-    expect(ui.querySelectorAll('.ticket-group:first-of-type .ticket-row')).toHaveLength(3);
+    expect(ui.querySelectorAll('.ticket-catalog thead')).toHaveLength(1);
+    expect(ui.querySelectorAll('.group-heading')).toHaveLength(3);
+    expect(ui.querySelectorAll('.ticket-catalog tbody:first-of-type .ticket-row')).toHaveLength(3);
+    expect(row(fixture, 5)?.querySelector('.variant-identity')?.textContent?.trim()).toBe('Festival');
     expect(row(fixture, 5)?.querySelector('.variant-price')?.textContent?.trim()).toContain('80 DKK');
     expect(row(fixture, 5)?.querySelector('.variant-sold')?.textContent?.trim()).toMatch(/0$/);
     expect(row(fixture, 1)?.textContent).toContain('tickets.partout');
     expect(row(fixture, 9)?.textContent).toContain('tickets.workspace.noDay');
     expect(fixture.componentInstance.stats()).toEqual({ total: 26, entrance: 16, sleeping: 7, donations: 0, other: 3 });
-    expect(ui.querySelector('.new-ticket, .edit-ticket, .delete-ticket')).toBeNull();
+    expect(ui.querySelector('.new-ticket, .edit-ticket, .delete-ticket, .category-tab')).toBeNull();
     http.expectNone(api + '/stats');
   });
 
@@ -280,6 +284,34 @@ describe('TicketTypesComponent', () => {
     fixture.detectChanges();
     expect(row(fixture, 2)).toBeNull();
     expect(el(fixture).querySelector('dialog')?.open).toBe(false);
+  });
+
+  it('has a separate management tab and archives a category in use without sending a delete', () => {
+    const category = { id: 8, nameDa: 'Velkomstpakke', nameEn: 'Welcome pack', isArchived: false, ticketCount: 1 };
+    const fixture = render(['entrance_edit'], [type({ kind: 'Other', ticketCategoryId: 8 })], [category]);
+    click(fixture, '.category-tab button');
+    expect(el(fixture).querySelector('.ticket-catalog')).toBeNull();
+    const dialog = el(fixture).querySelector<HTMLDialogElement>('app-ticket-categories dialog');
+    if (!dialog) throw Error('Category confirmation dialog missing');
+    // jsdom does not implement native modal visibility.
+    dialog.showModal = () => dialog.setAttribute('open', '');
+    dialog.close = () => dialog.removeAttribute('open');
+    fixture.debugElement.query(By.css('.delete-category')).triggerEventHandler('click');
+    fixture.detectChanges();
+    expect(dialog.textContent).toContain('tickets.categories.inUse');
+    expect(dialog?.textContent).not.toContain('tickets.buttons.delete');
+    const archive = [...(dialog?.querySelectorAll('button') ?? [])].find(button =>
+      button.textContent?.includes('tickets.categories.archive'),
+    );
+    expect(archive).toBeDefined();
+    archive?.click();
+    http.expectNone({ method: 'DELETE', url: categoriesApi + '/8' });
+    const updated = { ...category, isArchived: true };
+    http.expectOne({ method: 'PATCH', url: categoriesApi + '/8/archive' }).flush(updated);
+    http.expectOne(categoriesApi).flush([updated]);
+    fixture.detectChanges();
+    expect(el(fixture).querySelector('[data-category-id="8"]')?.textContent).toContain('tickets.categories.archived');
+    expect(dialog?.open).toBe(false);
   });
 
   it('shows distinct empty, load failure and success states', () => {

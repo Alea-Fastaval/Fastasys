@@ -30,6 +30,10 @@ public class TicketType
 
     public TicketKind Kind { get; set; }
 
+    public int? TicketCategoryId { get; set; }
+
+    public TicketCategory? TicketCategory { get; set; }
+
     // "Partout": the ticket is for the whole convention, not only for Day. Infosys: "partout", "fastafamily", "alle"
     // or "leje" in the name (Indgang::spansAllConvention).
     public bool IsAllConvention { get; set; }
