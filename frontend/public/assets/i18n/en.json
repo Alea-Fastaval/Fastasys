@@ -1198,6 +1198,14 @@
   },
   "wear": {
     "title": "Wear",
+    "workspace": {
+      "catalog": { "title": "Catalog", "description": "View and manage products, variants and images." },
+      "orders": {
+        "title": "Orders",
+        "description": "See order quantities, individual orders and items awaiting handout."
+      },
+      "handout": { "title": "Handout", "description": "Find a participant’s order and confirm handout." }
+    },
     "youCan": "You can:",
     "links": {
       "breakdown": "see an overview of the wear ordered",

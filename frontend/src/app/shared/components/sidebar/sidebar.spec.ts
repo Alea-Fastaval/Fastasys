@@ -107,8 +107,8 @@ describe('Sidebar', () => {
     expect(sidebar.querySelector('a[href="/activities/new"]')).not.toBeNull();
   });
 
-  // Wear and Tilmelding groups and the unified Indgang link retain separate privileges
-  it('links the Wear and Tilmelding groups and the direct Indgang route by privilege', () => {
+  // Wear, Tilmelding and Indgang retain separate privileges
+  it('shows one Wear entry and retains the Tilmelding and Indgang privileges', () => {
     const links = (group: string) => {
       const submenu = sidebar.querySelector(`button[data-menu-key="${group}"]`)?.closest('li');
       return Array.from(submenu?.querySelectorAll('.fs-menu-links a') ?? []).map(link => link.getAttribute('href'));
@@ -127,13 +127,15 @@ describe('Sidebar', () => {
     };
 
     signIn(['wear_view']);
-    expect(links('infosysNav.wear')).toEqual(['/wear', '/wear/breakdown', '/wear/types']);
+    expect(sidebar.querySelectorAll('a[href="/wear"]')).toHaveLength(1);
+    expect(sidebar.querySelector('button[data-menu-key="infosysNav.wear"]')).toBeNull();
     expect(sidebar.querySelector('a[href="/resources/tickets"]')).toBeNull();
     signIn(['wear_distribute_edit']);
-    expect(links('infosysNav.wear')).toEqual(['/wear/handout']);
+    expect(sidebar.querySelectorAll('a[href="/wear"]')).toHaveLength(1);
+    expect(sidebar.querySelector('a[href="/wear/handout"]')).toBeNull();
 
     signIn(['entrance_view']);
-    expect(links('infosysNav.wear')).toEqual([]);
+    expect(sidebar.querySelector('a[href="/wear"]')).toBeNull();
     expect(sidebar.querySelectorAll('a[href="/resources/tickets"]')).toHaveLength(1);
     expect(links('nav.signup')).toEqual([]);
     signIn(['entrance_edit', 'signup_form_edit']);
@@ -191,10 +193,10 @@ describe('Sidebar', () => {
     expect(links()).toContain('/check-in');
   });
 
-  it('marks the Wear group active on the wear pages', async () => {
+  it('marks the single Wear entry active on nested Wear pages', async () => {
     await router.navigateByUrl('/wear/types/3');
     await fixture.whenStable();
-    expect(sidebar.querySelector('.fs-menu-group-active button[data-menu-key="infosysNav.wear"]')).not.toBeNull();
+    expect(sidebar.querySelector('a[href="/wear"][aria-current="page"]')).not.toBeNull();
     expect(sidebar.querySelector('.fs-menu-group-active button[data-menu-key="infosysNav.admission"]')).toBeNull();
   });
 

@@ -30,25 +30,34 @@ export class Sidebar {
 
   readonly items = computed<readonly (MenuLink | MenuGroup)[]>(() => {
     const current = this.router.lastSuccessfulNavigation()?.finalUrl;
-    return navigation.map(item => {
-      if ('links' in item) {
-        const children = item.links.map(link => this.menuLink(link));
-        const active =
-          children.find(link => !!link.queryParams && this.matches(current, link)) ??
-          children.find(link => this.matches(current, link));
+    return navigation
+      .filter(item => 'links' in item || !item.hideWhenUnavailable || !!this.menuLink(item).route)
+      .map(item => {
+        if ('links' in item) {
+          const children = item.links.map(link => this.menuLink(link));
+          const active =
+            children.find(link => !!link.queryParams && this.matches(current, link)) ??
+            children.find(link => this.matches(current, link));
+          return {
+            key: item.label,
+            label: this.translation.translate(item.label),
+            icon: item.icon,
+            selected: item.activePaths?.some(
+              path => !!current && containsTree(current, this.router.parseUrl(path), { queryParams: 'ignored' }),
+            ),
+            children: children.map(link => ({ ...link, selected: link === active })),
+          };
+        }
+        const link = this.menuLink(item);
+        const activeChild = item.activePaths?.some(
+          path => !!current && containsTree(current, this.router.parseUrl(path), { queryParams: 'ignored' }),
+        );
         return {
-          key: item.label,
-          label: this.translation.translate(item.label),
+          ...link,
           icon: item.icon,
-          selected: item.activePaths?.some(
-            path => !!current && containsTree(current, this.router.parseUrl(path), { queryParams: 'ignored' }),
-          ),
-          children: children.map(link => ({ ...link, selected: link === active })),
+          selected: !!link.route && link.route !== '/' && (!!activeChild || this.matches(current, link)),
         };
-      }
-      const link = this.menuLink(item);
-      return { ...link, icon: item.icon, selected: link.route !== '/' && this.matches(current, link) };
-    });
+      });
   });
 
   private matches(current: UrlTree | undefined, link: MenuLink): boolean {

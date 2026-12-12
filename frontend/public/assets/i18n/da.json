@@ -1261,6 +1261,14 @@
   },
   "wear": {
     "title": "Wear",
+    "workspace": {
+      "catalog": { "title": "Katalog", "description": "Se og administrér varer, varianter og billeder." },
+      "orders": {
+        "title": "Bestillinger",
+        "description": "Se bestilte antal, enkeltbestillinger og det, der mangler at blive udleveret."
+      },
+      "handout": { "title": "Udlevering", "description": "Find en deltagers bestilling og bekræft udleveringen." }
+    },
     "youCan": "Du kan:",
     "links": {
       "breakdown": "se oversigt over bestilt wear",

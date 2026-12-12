@@ -1,25 +1,34 @@
-// A wear page: its translation key (wear.links.{key} on the Oversigt page, wear.menu.{key} in the Wear menu), its
-// address, and the privileges that may open it
+// Existing Wear bookmarks and their independent permissions, grouped by the work they support.
 export interface WearLink {
   key: string;
   path: string;
-  privileges: string[];
+  privileges: readonly string[];
 }
 
-// Handout-only volunteers get a single Wear destination, not the administrative overview.
-export const WEAR_PRIVILEGES = ['wear_view', 'wear_edit', 'wear_list_view'];
+export const WEAR_PRIVILEGES = ['wear_view', 'wear_edit', 'wear_list_view'] as const;
+export const WEAR_HANDOUT_PRIVILEGE = 'wear_distribute_edit';
+export const WEAR_ENTRY_PRIVILEGES = [...WEAR_PRIVILEGES, WEAR_HANDOUT_PRIVILEGE];
 
-// The pages of Infosys's Wear menu after "Oversigt", in its order. Infosys's Oversigt page (wear/, main.phtml) lists
-// six of them after "Du kan:"; "Rediger wear egenskaber" and "Upload billede til wear" are listed there too. Infosys's
-// Oversigt link to the orders not handed out went to all orders; it goes to the right list here. Each link is shown to
-// the users who may open the page.
-export const WEAR_LINKS: WearLink[] = [
-  { key: 'breakdown', path: '/wear/breakdown', privileges: ['wear_view', 'wear_edit'] },
-  { key: 'orders', path: '/wear/orders', privileges: ['wear_list_view'] },
-  { key: 'unfilled', path: '/wear/orders/unfilled', privileges: ['wear_list_view'] },
-  { key: 'types', path: '/wear/types', privileges: ['wear_view', 'wear_edit'] },
-  { key: 'create', path: '/wear/types/new', privileges: ['wear_edit'] },
-  { key: 'attributes', path: '/wear/attributes', privileges: ['wear_edit'] },
-  { key: 'uploadImage', path: '/wear/images/upload', privileges: ['wear_edit'] },
-  { key: 'handout', path: '/wear/handout', privileges: ['wear_distribute_edit'] },
+export const WEAR_SECTIONS: readonly { key: string; links: readonly WearLink[] }[] = [
+  {
+    key: 'catalog',
+    links: [
+      { key: 'types', path: '/wear/types', privileges: ['wear_view', 'wear_edit'] },
+      { key: 'create', path: '/wear/types/new', privileges: ['wear_edit'] },
+      { key: 'attributes', path: '/wear/attributes', privileges: ['wear_edit'] },
+      { key: 'uploadImage', path: '/wear/images/upload', privileges: ['wear_edit'] },
+    ],
+  },
+  {
+    key: 'orders',
+    links: [
+      { key: 'breakdown', path: '/wear/breakdown', privileges: ['wear_view', 'wear_edit'] },
+      { key: 'orders', path: '/wear/orders', privileges: ['wear_list_view'] },
+      { key: 'unfilled', path: '/wear/orders/unfilled', privileges: ['wear_list_view'] },
+    ],
+  },
+  {
+    key: 'handout',
+    links: [{ key: 'handout', path: '/wear/handout', privileges: [WEAR_HANDOUT_PRIVILEGE] }],
+  },
 ];
