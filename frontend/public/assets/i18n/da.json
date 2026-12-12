@@ -8,7 +8,7 @@
     "no": "Nej",
     "submit": "Afgiv stemme",
     "back": "Tilbage",
-    "help": "Indtast koden, du fik efter at have spillet. Hver kode kan bruges én gang.",
+    "help": "Indtast Fastasys-koden, du fik efter at have spillet. Hver kode kan bruges én gang. Gamle Infosys-koder virker ikke her.",
     "code": "Stemmekode",
     "review": "Find scenariet",
     "cannotInspect": "Koden kunne ikke bruges. Den kan være udløbet, brugt, forkert eller endnu ikke åben.",
