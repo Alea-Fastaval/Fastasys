@@ -1,4 +1,26 @@
 {
+  "organizerDirectory": {
+    "title": "Arrangøroversigt",
+    "subtitle": "Find arrangører efter område, funktion eller ansvarslinje.",
+    "search": "Søg efter arrangører",
+    "noArea": "Intet område",
+    "edit": "Rediger",
+    "role": "Titel",
+    "reportsTo": "Refererer til",
+    "notSet": "Ikke angivet",
+    "save": "Gem",
+    "cancel": "Annuller",
+    "loading": "Henter arrangører…",
+    "loadFailed": "Arrangørerne kunne ikke hentes.",
+    "retry": "Prøv igen",
+    "empty": "Ingen arrangører fundet.",
+    "name": "Navn",
+    "actions": "Handlinger",
+    "reportingCycle": "Den valgte ansvarslinje ville danne en cirkel.",
+    "unknownOrganizer": "Den valgte arrangør er ikke længere tilgængelig.",
+    "directoryChanged": "Oversigten blev ændret, mens du redigerede. Genindlæs siden, og prøv igen.",
+    "saveFailed": "Arrangøren kunne ikke gemmes."
+  },
   "outstandingPayments": {
     "description": "Viser aktive deltagere, hvor den nuværende tilmeldingspris overstiger det registrerede betalte beløb. Afregningen ved check-in kan afvige.",
     "refresh": "Opdater",
@@ -665,6 +687,7 @@
       "organizerArea": "Arrangørområde",
       "game": "Scenarie",
       "checkedInAt": "Checkin-time",
+      "isCheckedIn": "Tjekket ind",
       "notes": "Noter",
       "logic": "Søgelogik",
       "logics": {
@@ -678,6 +701,10 @@
         "Difference": "Træk tidligere resultat fra denne søgning"
       },
       "submit": "Søg",
+      "ticketType": "Billettype",
+      "chooseTicket": "Vælg en billettype",
+      "addTicketFilter": "Tilføj filter",
+      "removeTicketFilter": "Fjern filter",
       "tickets": "Indgang"
     },
     "fields": {

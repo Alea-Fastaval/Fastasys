@@ -56,6 +56,7 @@ export interface SearchForm {
   organizerAreaId: number | null;
   game: string;
   checkedInAt: string;
+  isCheckedIn: YesNoChoice;
   notes: string;
   // The Indgang section, by ticket type id; a type that isn't here is not used
   tickets: Record<number, YesNoChoice>;
@@ -96,6 +97,7 @@ export function newSearchForm(): SearchForm {
     organizerAreaId: null,
     game: '',
     checkedInAt: '',
+    isCheckedIn: '',
     notes: '',
     tickets: {},
     logic: 'And',
@@ -131,6 +133,7 @@ const YES_NO_FIELDS = [
   'financialSupport',
   'isNoShow',
   'isAnnulled',
+  'isCheckedIn',
 ] as const;
 const NUMBER_FIELDS = ['categoryId', 'desiredHeroTasks', 'desiredActivities', 'organizerAreaId'] as const;
 
@@ -171,6 +174,32 @@ export class ParticipantSearchFormComponent {
   private readonly shortDay = translatedShortDay(inject(TranslationService));
 
   public readonly form = signal<SearchForm>(newSearchForm());
+  public nextTicketId: number | null = null;
+
+  public availableTickets(): TicketTypeOption[] {
+    const tickets = this.form().tickets;
+    return this.ticketTypes.filter(ticket => !Object.hasOwn(tickets, ticket.id));
+  }
+
+  public selectedTickets(): TicketTypeOption[] {
+    const tickets = this.form().tickets;
+    return this.ticketTypes.filter(ticket => Object.hasOwn(tickets, ticket.id));
+  }
+
+  public addTicket(): void {
+    const id = this.nextTicketId;
+    if (id === null || !this.availableTickets().some(ticket => ticket.id === id)) return;
+    this.form.update(form => ({ ...form, tickets: { ...form.tickets, [id]: 'ja' } }));
+    this.nextTicketId = null;
+  }
+
+  public removeTicket(id: number): void {
+    this.form.update(form => ({
+      ...form,
+      tickets: Object.fromEntries(Object.entries(form.tickets).filter(([key]) => Number(key) !== id)),
+    }));
+  }
+
   public readonly birthDateRanges = BIRTH_DATE_RANGES;
   public readonly languages = PARTICIPANT_LANGUAGES;
   public readonly logics = SEARCH_LOGICS;
@@ -199,6 +228,7 @@ export class ParticipantSearchFormComponent {
     { name: 'financialSupport', label: 'participants.search.financialSupport' },
     { name: 'isNoShow', label: 'participants.search.isNoShow' },
     { name: 'isAnnulled', label: 'participants.search.isAnnulled' },
+    { name: 'isCheckedIn', label: 'participants.search.isCheckedIn' },
   ];
 
   public hasLanguage(language: ParticipantLanguage): boolean {
