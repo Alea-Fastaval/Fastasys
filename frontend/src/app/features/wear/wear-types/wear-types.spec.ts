@@ -38,7 +38,7 @@ describe('WearTypesComponent (Infosys wear/showwear)', () => {
     });
     const fixture = TestBed.createComponent(WearTypesComponent);
     fixture.detectChanges();
-    http.match('/assets/i18n/en.json').forEach(request => request.flush({}));
+    http.match(req => /\/assets\/i18n\/(da|en)\.json$/.test(req.url)).forEach(request => request.flush({}));
     const request = http.expectOne('/api/wear-types');
     if (list) request.flush(list);
     else request.flush({}, { status: 500, statusText: 'Server error' });
@@ -46,19 +46,16 @@ describe('WearTypesComponent (Infosys wear/showwear)', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   };
 
-  it('lists Id, Navn and Beskrivelse by position, without the order buttons for wear_view', () => {
+  it('lists wear names and descriptions by position with view-only actions for wear_view', () => {
     const { element } = render(['wear_view'], types);
 
-    const rows = [...element.querySelectorAll('tbody tr')].map(row =>
-      [...row.querySelectorAll('td')].map(cell => cell.textContent?.trim()),
-    );
-    expect(rows).toEqual([
-      ['2', 'Kasket', 'Sort kasket'],
-      ['1', 'T-shirt', ''],
+    expect([...element.querySelectorAll('tbody th')].map(name => name.textContent?.trim())).toEqual([
+      'Kasket',
+      'T-shirt',
     ]);
-    expect(element.querySelector('tbody a')?.getAttribute('href')).toBe('/wear/types/2');
-    expect(element.querySelector('app-button.move-up button')).toBeNull();
-    expect(element.querySelector('a[href="/wear/types/new"]')).toBeNull();
+    expect(element.querySelector('td.description')?.textContent).toContain('Sort kasket');
+    expect(element.querySelectorAll('.view-wear button')).toHaveLength(2);
+    expect(element.querySelector('.move-up, .create-wear, .edit-wear, .delete-wear')).toBeNull();
   });
 
   it('moves a type with the arrows and reloads the list (wearlist.js switch_row)', () => {
@@ -78,7 +75,7 @@ describe('WearTypesComponent (Infosys wear/showwear)', () => {
     http.expectOne('/api/wear-types').flush([types[1], types[0]]);
     fixture.detectChanges();
 
-    expect(element.querySelector('tbody td')?.textContent?.trim()).toBe('1');
+    expect(element.querySelector('tbody tr')?.getAttribute('data-id')).toBe('1');
   });
 
   it('says when a move fails', () => {
@@ -99,10 +96,46 @@ describe('WearTypesComponent (Infosys wear/showwear)', () => {
     expect(element.textContent).toContain('wear.messages.loadFailed');
   });
 
+  it('requires confirmation, keeps a used type on conflict and refreshes after a successful delete', () => {
+    const { fixture, element } = render(['wear_edit'], types);
+    const dialog = element.querySelector('dialog');
+    if (!dialog) throw Error('Missing Wear drawer');
+    dialog.showModal = () => dialog.setAttribute('open', '');
+    dialog.close = () => dialog.removeAttribute('open');
+    const chooseDelete = (id: number) => {
+      element.querySelector<HTMLButtonElement>(`[data-id="${id}"] .delete-wear button`)?.click();
+      fixture.detectChanges();
+    };
+    const confirm = () => {
+      dialog.querySelector<HTMLButtonElement>('.confirm-delete button')?.click();
+      fixture.detectChanges();
+    };
+
+    chooseDelete(2);
+    http.expectNone({ method: 'DELETE', url: '/api/wear-types/2' });
+    confirm();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/wear-types/2' })
+      .flush({ reason: 'inUse', orderCount: 1 }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(dialog.textContent).toContain('wear.workspace.catalog.deleteInUse');
+    expect(element.querySelector('[data-id="2"]')).not.toBeNull();
+    expect(dialog.querySelector('.confirm-delete')).toBeNull();
+
+    fixture.componentInstance.close();
+    fixture.detectChanges();
+    chooseDelete(1);
+    confirm();
+    http.expectOne({ method: 'DELETE', url: '/api/wear-types/1' }).flush({});
+    http.expectOne('/api/wear-types').flush([types[0]]);
+    fixture.detectChanges();
+    expect(element.querySelector('[data-id="1"]')).toBeNull();
+  });
+
   it("shows Infosys's noResults page when there are no types", () => {
     const { element } = render(['wear_edit'], []);
 
     expect(element.textContent).toContain('wear.messages.notFound');
-    expect(element.querySelector('a[href="/wear/types/new"]')).not.toBeNull();
+    expect(element.querySelector('.create-wear button')).not.toBeNull();
   });
 });

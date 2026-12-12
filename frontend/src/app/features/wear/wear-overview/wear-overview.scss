@@ -2,29 +2,20 @@
   max-width: 76rem;
   margin-inline: auto;
   padding: clamp(0.75rem, 3vw, 2rem);
-}
-
-.wear-sections {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: 1rem;
+  gap: var(--fs-space-3);
 }
 
-.wear-section {
-  min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--fs-control-border);
-  border-radius: 0.75rem;
-  background: var(--fs-surface);
-  overflow-wrap: anywhere;
+h1,
+h2 {
+  margin: 0;
+}
 
-  h2 {
-    margin: 0 0 0.25rem;
-  }
-
-  p {
-    color: var(--fs-muted);
-  }
+.wear-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+  border-bottom: 1px solid var(--fs-divider);
 }
 
 .wear-links {

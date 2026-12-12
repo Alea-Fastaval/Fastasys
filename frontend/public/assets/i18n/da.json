@@ -1262,7 +1262,14 @@
   "wear": {
     "title": "Wear",
     "workspace": {
-      "catalog": { "title": "Katalog", "description": "Se og administrér varer, varianter og billeder." },
+      "catalog": {
+        "title": "Katalog",
+        "description": "Se og administrér varer, varianter og billeder.",
+        "details": "Detaljer",
+        "loading": "Henter Wear-typer …",
+        "deleteHelp": "Wear-typen og dens tilhørende varianter og priser slettes.",
+        "deleteInUse": "Wear-typen kan ikke slettes, fordi der er bestillinger på den. Bestillingerne er ikke ændret."
+      },
       "orders": {
         "title": "Bestillinger",
         "description": "Se bestilte antal, enkeltbestillinger og det, der mangler at blive udleveret."

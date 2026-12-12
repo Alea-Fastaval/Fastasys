@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Input, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { WearAttribute, WearTypeDetail } from '@shared/types';
@@ -21,6 +22,9 @@ import { KindGroup, byKind, kindKey } from '../wear-texts';
 export class WearTypeDetailComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroy = inject(DestroyRef);
+
+  @Input() public inlineId?: number;
 
   public readonly flash = inject(WearFlashService).take();
   public readonly mayEdit = inject(AuthService).hasPrivilege('wear_edit');
@@ -30,11 +34,14 @@ export class WearTypeDetailComponent implements OnInit {
   public readonly kindKey = kindKey;
 
   public ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    this.http.get<WearTypeDetail>(`/api/wear-types/${id}`).subscribe({
-      next: wear => this.wear.set(wear),
-      error: () => this.notFound.set(true),
-    });
+    const id = this.inlineId ?? this.route.snapshot.paramMap.get('id');
+    this.http
+      .get<WearTypeDetail>(`/api/wear-types/${id}`)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: wear => this.wear.set(wear),
+        error: () => this.notFound.set(true),
+      });
   }
 
   public groups(variant: WearAttribute[]): KindGroup[] {
