@@ -46,7 +46,12 @@ export const navigation: readonly NavigationItem[] = [
       { label: 'infosysNav.checkIn', path: '/check-in', privileges: ['participant_edit', 'checkin_edit'] },
       { label: 'infosysNav.doubleBookings' },
       { label: 'infosysNav.refunds' },
-      { label: 'infosysNav.outstandingPayments' },
+      {
+        label: 'infosysNav.outstandingPayments',
+        path: '/participants/outstanding-payments',
+        privileges: ['accounting_view', 'accounting_edit'],
+        hideWhenUnavailable: true,
+      },
       { label: 'idCardTemplates.title', path: '/id-card-templates', privileges: participantEdit },
       { label: 'infosysNav.missingIdPhotos' },
       { label: 'infosysNav.downloadIdPhotos' },
@@ -74,7 +79,12 @@ export const navigation: readonly NavigationItem[] = [
         queryParams: { type: 'BoardGame' },
         privileges: activityView,
       },
-      { label: 'infosysNav.roleplayingVoting' },
+      {
+        label: 'scenarioVoting.juryTitle',
+        path: '/activities/scenario-voting',
+        privileges: ['scenario_vote_jury'],
+        hideWhenUnavailable: true,
+      },
       { label: 'infosysNav.boardgameVoting' },
       { label: 'infosysNav.downloadBallots' },
       { label: 'activitySettings.title', path: '/management/activity-settings', privileges: activityEdit },
@@ -123,7 +133,12 @@ export const navigation: readonly NavigationItem[] = [
     icon: 'dollar',
     links: [
       { label: 'infosysNav.budgetOverview' },
-      { label: 'infosysNav.accountingOverview' },
+      {
+        label: 'infosysNav.accountingOverview',
+        path: '/economy/accounting-overview',
+        privileges: ['accounting_view', 'accounting_edit'],
+        hideWhenUnavailable: true,
+      },
       { label: 'infosysNav.participantOverview' },
       { label: 'infosysNav.onlinePayments' },
     ],
@@ -132,7 +147,15 @@ export const navigation: readonly NavigationItem[] = [
     label: 'infosysNav.heroForce',
     icon: 'calendar',
     activePaths: ['/hero-force'],
-    links: [{ label: 'infosysNav.shiftOverview', path: '/hero-force' }, { label: 'infosysNav.shiftCategories' }],
+    links: [
+      { label: 'infosysNav.shiftOverview', path: '/hero-force' },
+      {
+        label: 'heroCoordination.title',
+        path: '/hero-force/coordination',
+        privileges: ['hero_force_management'],
+        hideWhenUnavailable: true,
+      },
+    ],
   },
   {
     label: 'infosysNav.admission',

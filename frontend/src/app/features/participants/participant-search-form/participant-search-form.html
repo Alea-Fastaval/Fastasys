@@ -149,29 +149,48 @@
     @if (ticketTypes.length > 0) {
     <fieldset class="tickets">
       <legend>{{ 'participants.search.tickets' | translate }}</legend>
-      <table>
-        <tbody>
-          @for (type of ticketTypes; track type.id) {
-          <tr>
-            <td class="ticket-name">{{ ticketText(type) }}</td>
-            <td>
-              <!-- Infosys lists ja before nej here -->
-              <nz-select
-                class="ticket-choice"
-                [nzId]="'participant-search-form-ticket-' + type.id"
-                [name]="'ticket' + type.id"
-                [attr.aria-label]="ticketText(type)"
-                [(ngModel)]="form().tickets[type.id]"
-              >
-                <nz-option nzValue="" [nzLabel]="''" />
-                <nz-option nzValue="ja" [nzLabel]="('participants.yes' | translate)" />
-                <nz-option nzValue="nej" [nzLabel]="('participants.no' | translate)" />
-              </nz-select>
-            </td>
-          </tr>
+      <div class="ticket-picker">
+        <label for="participant-search-ticket-type">{{ 'participants.search.ticketType' | translate }}</label>
+        <select
+          id="participant-search-ticket-type"
+          name="nextTicketId"
+          [(ngModel)]="nextTicketId"
+          [disabled]="!availableTickets().length"
+        >
+          <option [ngValue]="null">{{ 'participants.search.chooseTicket' | translate }}</option>
+          @for (type of availableTickets(); track type.id) {
+          <option [ngValue]="type.id">{{ ticketText(type) }}</option>
           }
-        </tbody>
-      </table>
+        </select>
+        <app-button class="add-ticket-filter" [disabled]="nextTicketId === null" (click)="addTicket()">
+          {{ 'participants.search.addTicketFilter' | translate }}
+        </app-button>
+      </div>
+      @if (selectedTickets().length) {
+      <ul class="ticket-filters">
+        @for (type of selectedTickets(); track type.id) {
+        <li>
+          <label class="ticket-name" [for]="'participant-search-form-ticket-' + type.id">{{ ticketText(type) }}</label>
+          <select
+            class="ticket-choice"
+            [id]="'participant-search-form-ticket-' + type.id"
+            [name]="'ticket' + type.id"
+            [(ngModel)]="form().tickets[type.id]"
+          >
+            <option [ngValue]="'ja'">{{ 'participants.yes' | translate }}</option>
+            <option [ngValue]="'nej'">{{ 'participants.no' | translate }}</option>
+          </select>
+          <app-button
+            appearance="quiet"
+            class="remove-ticket-filter"
+            [ariaLabel]="('participants.search.removeTicketFilter' | translate) + ': ' + ticketText(type)"
+            (click)="removeTicket(type.id)"
+            >{{ 'participants.search.removeTicketFilter' | translate }}</app-button
+          >
+        </li>
+        }
+      </ul>
+      }
     </fieldset>
     }
 

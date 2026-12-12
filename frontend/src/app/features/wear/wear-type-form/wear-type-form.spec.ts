@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, describe, expect, it, vi } from 'vitest';
 import { ParticipantCategory, WearAttribute, WearImage, WearTypeDetail } from '@shared/types';
 import { WearFlashService } from '../wear-flash.service';
 import {
@@ -147,9 +147,17 @@ describe('WearTypeFormComponent', () => {
     component.toggleAttribute(form(component), 0, m, true);
     component.toggleAttribute(form(component), 0, s, false);
     component.addVariant(form(component));
-    component.newCategoryId = 2;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const category = element.querySelector<HTMLSelectElement>('select.new-category');
+    assert(category);
+    const organizer = [...category.options].find(option => option.textContent?.trim() === 'Arrangør');
+    assert(organizer);
+    category.value = organizer.value;
+    category.dispatchEvent(new Event('change'));
     component.newPrice = 90;
-    component.addPrice(form(component));
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.add-price button')?.click();
     component.form.set({ ...form(component), nameDanish: 'Hoodie' });
 
     component.submit();

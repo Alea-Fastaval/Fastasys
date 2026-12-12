@@ -208,12 +208,14 @@ const CRITERIA_COLUMNS: Partial<Record<keyof ParticipantCriteria, ListColumn>> =
   youthClub: 'youthClub',
   organizerAreaId: 'organizerArea',
   checkedInAt: 'checkedInAt',
+  isCheckedIn: 'checkedInAt',
 };
 
 export function columnsUsedBy(criteria: ParticipantCriteria): ListColumn[] {
-  return (Object.keys(criteria) as (keyof ParticipantCriteria)[])
+  const columns = (Object.keys(criteria) as (keyof ParticipantCriteria)[])
     .map(field => CRITERIA_COLUMNS[field])
     .filter((column): column is ListColumn => column !== undefined);
+  return [...new Set(columns)];
 }
 
 // The searches are kept in the URL as JSON (?search=[...]); the session kept them in Infosys
@@ -259,6 +261,7 @@ const BOOLEAN_CRITERIA = [
   'financialSupport',
   'isNoShow',
   'isAnnulled',
+  'isCheckedIn',
 ];
 
 // Reads ?search=; a value that isn't a list of searches the page knows throws an UnknownQueryParamError

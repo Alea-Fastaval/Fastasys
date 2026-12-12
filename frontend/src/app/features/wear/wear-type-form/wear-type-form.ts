@@ -15,7 +15,6 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
-import { NzSelectModule } from 'ng-zorro-antd/select';
 import {
   ParticipantCategory,
   WearAttribute,
@@ -139,7 +138,7 @@ export function linkedImageIds(links: WearImageLink[]): number[] {
 // until "Fold ud" was clicked; here they are always shown.
 @Component({
   selector: 'app-wear-type-form',
-  imports: [Button, Checkbox, Input, NzCheckboxModule, NzSelectModule, FormsModule, Card, TranslatePipe],
+  imports: [Button, Checkbox, Input, NzCheckboxModule, FormsModule, Card, TranslatePipe],
   templateUrl: './wear-type-form.html',
   styleUrl: './wear-type-form.scss',
 })

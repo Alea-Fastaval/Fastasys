@@ -1,0 +1,175 @@
+<div class="page-container">
+  <header class="page-header">
+    <div>
+      <h1>{{ 'heroCoordination.title' | translate }}</h1>
+      <p>{{ 'heroCoordination.intro' | translate }}</p>
+    </div>
+    <app-button [disabled]="loading()" (click)="load()">{{ 'heroCoordination.refresh' | translate }}</app-button>
+  </header>
+  @if (loading()) {
+  <p role="status">{{ 'heroCoordination.loading' | translate }}</p>
+  } @if (failed()) {
+  <p role="alert">{{ 'heroCoordination.loadFailed' | translate }}</p>
+  } @if (error()) {
+  <p role="alert">{{ 'heroCoordination.' + error() | translate }}</p>
+  } @if (data(); as overview) {
+  <app-card [title]="'heroCoordination.shifts' | translate">
+    <label class="inline"
+      ><input type="checkbox" [ngModel]="vacanciesOnly()" (ngModelChange)="vacanciesOnly.set($event)" /> {{
+      'heroCoordination.vacanciesOnly' | translate }}</label
+    >
+    <nz-table #shiftTable [nzData]="shifts()" nzSize="small">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'heroCoordination.shift' | translate }}</th>
+          <th scope="col">{{ 'heroCoordination.period' | translate }}</th>
+          <th scope="col">{{ 'heroCoordination.coverage' | translate }}</th>
+          <th scope="col">{{ 'heroCoordination.vacancies' | translate }}</th>
+          <th scope="col">{{ 'heroCoordination.people' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of shiftTable.data; track row.id) {
+        <tr>
+          <td>{{ row.title }}<br />{{ categoryName(row.availabilityCategoryId, row.categoryName) }}</td>
+          <td>{{ time(row.startTime).replace('T', ' ') }} – {{ time(row.endTime).replace('T', ' ') }}</td>
+          <td>{{ assigned().get(row.id)?.length || 0 }} / {{ row.maxParticipants }}</td>
+          <td>{{ remaining(row) }}</td>
+          <td>
+            <app-button
+              size="small"
+              [ariaLabel]="('heroCoordination.people' | translate) + ': ' + row.title"
+              (click)="selected.set(row.id); participantId = null"
+              >{{ 'heroCoordination.people' | translate }}</app-button
+            >
+          </td>
+        </tr>
+        }
+      </tbody>
+    </nz-table>
+    @if (shift(); as row) {
+    <section>
+      <h3>{{ row.title }}</h3>
+      @if (assigned().get(row.id); as people) {
+      <ul>
+        @for (person of people; track person.participantId) {
+        <li>
+          {{ person.name }} (#{{ person.participantId }})
+          <app-button size="small" [disabled]="saving()" (click)="unassign(row.id, person.participantId)"
+            >{{ 'heroCoordination.remove' | translate }}</app-button
+          >
+        </li>
+        }
+      </ul>
+      }
+      <form (ngSubmit)="assign()">
+        <label class="field"
+          >{{ 'heroCoordination.chooseVolunteer' | translate }}
+          <select name="volunteer" [(ngModel)]="participantId">
+            <option [ngValue]="null">{{ 'heroCoordination.choose' | translate }}</option>
+            @for (person of volunteers(); track person.participantId) {
+            <option [ngValue]="person.participantId">{{ person.name }} (#{{ person.participantId }})</option>
+            }
+          </select>
+        </label>
+        <label class="field"
+          >{{ 'heroCoordination.participantId' | translate }}
+          <input name="participantId" type="number" min="1" [(ngModel)]="participantId" />
+        </label>
+        <app-button type="submit" appearance="primary" [disabled]="saving() || !participantId || remaining(row) === 0">
+          {{ 'heroCoordination.assign' | translate }}
+        </app-button>
+      </form>
+    </section>
+    }
+  </app-card>
+
+  <app-card [title]="'heroCoordination.availability' | translate">
+    <label class="field"
+      >{{ 'heroCoordination.dateFilter' | translate }}
+      <input type="date" [ngModel]="day()" (ngModelChange)="day.set($event)" />
+    </label>
+    <nz-table #availabilityTable [nzData]="availability()" nzSize="small">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'heroCoordination.volunteer' | translate }}</th>
+          <th scope="col">{{ 'heroCoordination.period' | translate }}</th>
+          <th scope="col">{{ 'heroCoordination.category' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (entry of availabilityTable.data; track $index) {
+        <tr>
+          <td>{{ entry.name }} (#{{ entry.participantId }})</td>
+          <td>{{ entry.date }} · {{ 'heroCoordination.' + entry.period | translate }}</td>
+          <td>{{ categoryName(entry.categoryId) }}</td>
+        </tr>
+        }
+      </tbody>
+    </nz-table>
+  </app-card>
+
+  <div class="form-grid">
+    <app-card [title]="'heroCoordination.newCategory' | translate">
+      <form (ngSubmit)="createCategory()">
+        <label class="field"
+          >{{ 'heroCoordination.nameDanish' | translate }}
+          <input name="nameDanish" maxlength="64" [(ngModel)]="nameDanish" required />
+        </label>
+        <label class="field"
+          >{{ 'heroCoordination.nameEnglish' | translate }}
+          <input name="nameEnglish" maxlength="64" [(ngModel)]="nameEnglish" />
+        </label>
+        <app-button type="submit" appearance="primary" [disabled]="saving() || !nameDanish.trim()"
+          >{{ 'heroCoordination.save' | translate }}</app-button
+        >
+      </form>
+    </app-card>
+    <app-card [title]="'heroCoordination.newShift' | translate">
+      <form (ngSubmit)="createShift()">
+        <label class="field"
+          >{{ 'heroCoordination.category' | translate }}
+          <select name="category" [(ngModel)]="categoryId" required>
+            <option [ngValue]="null">{{ 'heroCoordination.choose' | translate }}</option>
+            @for (category of overview.categories; track category.id) {
+            <option [ngValue]="category.id">{{ categoryName(category.id) }}</option>
+            }
+          </select>
+        </label>
+        <label class="field"
+          >{{ 'heroCoordination.shift' | translate }}<input name="title" maxlength="120" [(ngModel)]="title" required
+        /></label>
+        <label class="field"
+          >{{ 'heroCoordination.starts' | translate }}<input
+            name="starts"
+            type="datetime-local"
+            [(ngModel)]="starts"
+            required
+        /></label>
+        <label class="field"
+          >{{ 'heroCoordination.ends' | translate }}<input
+            name="ends"
+            type="datetime-local"
+            [(ngModel)]="ends"
+            required
+        /></label>
+        <label class="field"
+          >{{ 'heroCoordination.capacity' | translate }}<input
+            name="capacity"
+            type="number"
+            min="1"
+            max="200"
+            [(ngModel)]="capacity"
+            required
+        /></label>
+        <app-button
+          type="submit"
+          appearance="primary"
+          [disabled]="saving() || !title.trim() || categoryId === null || !starts || !ends || capacity < 1 || capacity > 200"
+          >{{ 'heroCoordination.save' | translate }}</app-button
+        >
+      </form>
+    </app-card>
+  </div>
+  }
+</div>

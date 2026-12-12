@@ -1,0 +1,80 @@
+:host {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  :host {
+    display: block;
+    font:
+      10pt/1.35 Arial,
+      sans-serif;
+    color: #000;
+  }
+
+  .sheet {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3mm;
+    break-after: page;
+  }
+
+  .sheet:last-child {
+    break-after: auto;
+  }
+
+  .ballot {
+    box-sizing: border-box;
+    padding: 3.5mm;
+    border: 0.25mm dashed #555;
+    background: #fff;
+    break-inside: avoid;
+    overflow-wrap: anywhere;
+  }
+
+  .label {
+    font-weight: 700;
+    font-size: 9pt;
+  }
+
+  h2 {
+    margin: 1mm 0;
+    font-size: 13pt;
+  }
+
+  p {
+    margin: 0 0 1mm;
+  }
+
+  .alternate {
+    font-size: 10pt;
+  }
+
+  .credentials {
+    margin-top: 2mm;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 25mm;
+    align-items: end;
+    gap: 1mm;
+  }
+
+  .code {
+    display: block;
+    margin-bottom: 1mm;
+    font: 700 11pt/1.2 monospace;
+  }
+
+  .url {
+    font-size: 9pt;
+  }
+
+  .qr {
+    width: 25mm;
+    height: 25mm;
+    image-rendering: pixelated;
+  }
+}

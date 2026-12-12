@@ -37,6 +37,14 @@ describe('toSearchStep (the Infosys search box)', () => {
     });
   });
 
+  it('sends the check-in status separately from the legacy check-in time', () => {
+    expect(toSearchStep({ ...newSearchForm(), isCheckedIn: 'ja' }).criteria).toEqual({ isCheckedIn: true });
+    expect(toSearchStep({ ...newSearchForm(), isCheckedIn: 'nej', checkedInAt: '2027-03-24' }).criteria).toEqual({
+      isCheckedIn: false,
+      checkedInAt: '2027-03-24',
+    });
+  });
+
   it('sends the Indgang rows set to ja or nej, in ticket type id order', () => {
     const form = { ...newSearchForm(), tickets: { 9: 'nej' as const, 2: 'ja' as const, 5: '' as const } };
 
@@ -91,7 +99,7 @@ describe('ParticipantSearchFormComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('fieldset.meals')).toBeNull();
   });
 
-  it('lists the ticket types in the Indgang section, without a day for a ticket for the whole convention', async () => {
+  it('adds only selected ticket filters, supports no, and makes removed tickets available again', async () => {
     await TestBed.configureTestingModule({
       imports: [ParticipantSearchFormComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -103,18 +111,43 @@ describe('ParticipantSearchFormComponent', () => {
       { id: 4, name: 'Alea medlemskab', day: '2027-03-24', kind: 'AleaMembership', isAllConvention: false },
     ]);
     fixture.detectChanges();
-    TestBed.inject(HttpTestingController)
-      .match('/assets/i18n/en.json')
-      .forEach(req => req.flush({}));
-    fixture.detectChanges();
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const names = () =>
+      [...page.querySelectorAll('#participant-search-ticket-type option')]
+        .slice(1)
+        .map(option => option.textContent?.trim());
+    expect(names()).toEqual(['Indgang - Partout', 'Indgang - Enkelt common.weekdaysShort.Thursday', 'Alea medlemskab']);
+    expect(page.querySelectorAll('select.ticket-choice')).toHaveLength(0);
 
-    const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('fieldset.tickets .ticket-name')].map(
-      cell => cell.textContent?.trim(),
-    );
-    expect(rows).toEqual(['Indgang - Partout', 'Indgang - Enkelt common.weekdaysShort.Thursday', 'Alea medlemskab']);
-    // A ja/nej select per row
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('fieldset.tickets nz-select.ticket-choice').length,
-    ).toBe(3);
+    const add = async (label: string) => {
+      const picker = page.querySelector<HTMLSelectElement>('#participant-search-ticket-type');
+      assert(picker);
+      const option = [...picker.options].find(row => row.textContent?.trim() === label);
+      assert(option);
+      picker.value = option.value;
+      picker.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      page.querySelector<HTMLButtonElement>('.add-ticket-filter button')?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    await add('Indgang - Partout');
+    await add('Alea medlemskab');
+    expect(names()).toEqual(['Indgang - Enkelt common.weekdaysShort.Thursday']);
+
+    const choices = page.querySelectorAll<HTMLSelectElement>('select.ticket-choice');
+    expect(choices).toHaveLength(2);
+    choices[1].selectedIndex = 1;
+    choices[1].dispatchEvent(new Event('change'));
+    expect(toSearchStep(fixture.componentInstance.form()).criteria.tickets).toEqual([
+      { ticketTypeId: 1, has: true },
+      { ticketTypeId: 4, has: false },
+    ]);
+
+    page.querySelector<HTMLButtonElement>('.remove-ticket-filter button')?.click();
+    fixture.detectChanges();
+    expect(names()).toContain('Indgang - Partout');
+    expect(toSearchStep(fixture.componentInstance.form()).criteria.tickets).toEqual([{ ticketTypeId: 4, has: false }]);
   });
 });

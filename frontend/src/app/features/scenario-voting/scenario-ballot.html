@@ -1,0 +1,52 @@
+<div class="page-container vote-page">
+  <h1>{{ 'scenarioVoting.ballotTitle' | translate }}</h1>
+  <app-card>
+    @if (confirmed()) {
+    <p role="status">{{ 'scenarioVoting.confirmed' | translate }}</p>
+    <app-button (click)="reset()">{{ 'scenarioVoting.another' | translate }}</app-button>
+    } @else if (scenario(); as target) {
+    <form (ngSubmit)="vote()">
+      <h2>{{ i18n.currentLang() === 'en' ? target.titleEnglish || target.title : target.title }}</h2>
+      <fieldset>
+        <legend>{{ 'scenarioVoting.prompt' | translate }}</legend>
+        <label
+          ><input type="radio" name="choice" [value]="true" [(ngModel)]="choice" /> {{ 'scenarioVoting.yes' | translate
+          }}</label
+        >
+        <label
+          ><input type="radio" name="choice" [value]="false" [(ngModel)]="choice" /> {{ 'scenarioVoting.no' | translate
+          }}</label
+        >
+      </fieldset>
+      <div class="actions">
+        <app-button type="submit" appearance="primary" [disabled]="pending() || choice === null"
+          >{{ 'scenarioVoting.submit' | translate }}</app-button
+        >
+        <app-button [disabled]="pending()" (click)="reset()">{{ 'scenarioVoting.back' | translate }}</app-button>
+      </div>
+    </form>
+    } @else {
+    <form (ngSubmit)="inspect()">
+      <p>{{ 'scenarioVoting.help' | translate }}</p>
+      <label class="field" for="scenario-vote-code"
+        >{{ 'scenarioVoting.code' | translate }}
+        <input
+          id="scenario-vote-code"
+          name="code"
+          maxlength="40"
+          autocapitalize="characters"
+          autocomplete="off"
+          spellcheck="false"
+          [(ngModel)]="code"
+          [readOnly]="pending()"
+        />
+      </label>
+      <app-button type="submit" appearance="primary" [disabled]="pending() || !code.trim()"
+        >{{ 'scenarioVoting.review' | translate }}</app-button
+      >
+    </form>
+    } @if (error()) {
+    <p role="alert">{{ 'scenarioVoting.' + error() | translate }}</p>
+    }
+  </app-card>
+</div>
