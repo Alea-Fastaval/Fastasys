@@ -38,3 +38,9 @@ nz-table {
   display: block;
   overflow-x: auto;
 }
+
+@media print {
+  .jury-screen {
+    display: none !important;
+  }
+}
