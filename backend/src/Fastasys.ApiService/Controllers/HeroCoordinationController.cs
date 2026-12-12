@@ -242,9 +242,9 @@ public sealed class HeroCoordinationController(InfosysDbContext db, TimeProvider
         catch (Exception ex)
             when (ex.GetBaseException()
                     is PostgresException
-                    {
-                        SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation,
-                    }
+            {
+                SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation,
+            }
             )
         {
             return Conflict(new { code = "retry" });
