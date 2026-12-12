@@ -51,6 +51,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<WearImage> WearImages => Set<WearImage>();
     public DbSet<WearImageLink> WearImageLinks => Set<WearImageLink>();
     public DbSet<TicketType> TicketTypes => Set<TicketType>();
+    public DbSet<TicketCategory> TicketCategories => Set<TicketCategory>();
     public DbSet<ParticipantTicket> ParticipantTickets => Set<ParticipantTicket>();
 
     public DbSet<SalesOutlet> SalesOutlets => Set<SalesOutlet>();
@@ -250,6 +251,10 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
         modelBuilder.Entity<TicketType>(type =>
         {
             type.Property(t => t.Kind).HasConversion<string>();
+            type.HasOne(t => t.TicketCategory)
+                .WithMany()
+                .HasForeignKey(t => t.TicketCategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
             type.Property(t => t.AgeGroup).HasConversion<string>().HasDefaultValue(TicketAgeGroup.All);
             // Existing types stay in the signup until someone unticks them. The sentinel makes EF send false: with the
             // CLR default (false) as sentinel, EF would leave false out of the insert and the database would store true.

@@ -19,6 +19,14 @@ export const TICKET_KINDS = [
 ] as const;
 export type TicketKind = (typeof TICKET_KINDS)[number];
 
+export interface TicketCategory {
+  id: number;
+  nameDa: string;
+  nameEn: string;
+  isArchived: boolean;
+  ticketCount: number;
+}
+
 // The kinds Infosys counted as entrances ("Indgang" in the name): Indgang line, Indgang headings in the statistics
 export const ENTRANCE_KINDS: readonly TicketKind[] = ['Entrance', 'Junior', 'JuniorReserve', 'Parent'];
 
@@ -48,6 +56,7 @@ export interface TicketType {
   // "Kan vælges i tilmeldingen"
   isOfferedInSignup: boolean;
   soldCount: number;
+  ticketCategoryId?: number | null;
 }
 
 // The fields of the create and edit form
@@ -57,6 +66,7 @@ export interface TicketTypeFieldsDto {
   // null for a partout type: the API gives it the convention's first day
   day: string | null;
   kind: TicketKind | null;
+  ticketCategoryId?: number | null;
   isAllConvention: boolean;
   ageGroup: TicketAgeGroup;
   isForAleaMembers: boolean;

@@ -58,11 +58,23 @@
         <div class="form-field">
           <label for="ticket-type-form-kind">{{ 'tickets.fields.kind' | translate }}</label>
           @if (inlineType !== undefined) {
-          <select id="ticket-type-form-kind" name="kind" required [(ngModel)]="f.kind">
-            <option [ngValue]="null" disabled>{{ 'tickets.workspace.choose' | translate }}</option>
+          <select
+            id="ticket-type-form-kind"
+            name="kind"
+            required
+            [ngModel]="!f.ticketCategoryId ? (f.kind ?? '') : 'category:' + f.ticketCategoryId"
+            (ngModelChange)="chooseKind(f, $event)"
+          >
+            <option [ngValue]="''" disabled>{{ 'tickets.workspace.choose' | translate }}</option>
             @for (kind of kinds; track kind) {
             <option [ngValue]="kind">{{ 'tickets.kinds.' + kind | translate }}</option>
-            }
+            } @for (category of categories; track category.id) { @if (!category.isArchived || category.id ===
+            f.ticketCategoryId) {
+            <option [ngValue]="'category:' + category.id">
+              {{ categoryName(category) }}{{ category.isArchived ? ' (' + ('tickets.categories.archived' | translate) +
+              ')' : '' }}
+            </option>
+            } }
           </select>
           } @else {
           <nz-select nzId="ticket-type-form-kind" name="kind" required [(ngModel)]="f.kind">
@@ -77,9 +89,13 @@
           <label nz-checkbox name="isAllConvention" [(ngModel)]="f.isAllConvention">
             {{ 'tickets.fields.isAllConvention' | translate }}
           </label>
+          @if (!f.ticketCategoryId) {
           <label nz-checkbox name="isOfferedInSignup" [(ngModel)]="f.isOfferedInSignup">
             {{ 'tickets.fields.isOfferedInSignup' | translate }}
           </label>
+          } @else {
+          <small>{{ 'tickets.categories.staffOnly' | translate }}</small>
+          }
         </div>
 
         <!-- Who the signup gives the type to (agreed 2026-12-06); only entrance and sleep tickets use it -->

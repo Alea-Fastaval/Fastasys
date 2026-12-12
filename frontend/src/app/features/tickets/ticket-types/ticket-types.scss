@@ -112,15 +112,24 @@ h3 {
   outline-offset: 2px;
 }
 
-.ticket-group {
+.ticket-catalog {
   min-width: 0;
   border: 1px solid var(--fs-divider);
   background: var(--fs-surface);
   border-radius: var(--fs-card-radius);
 }
 
-.ticket-group h3 {
-  padding: var(--fs-space-2) var(--fs-space-3);
+.group-heading th {
+  background: var(--fs-selected);
+  color: var(--fs-text);
+  font-weight: 700;
+}
+
+.workspace-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+  border-bottom: 1px solid var(--fs-divider);
 }
 
 .section-count,
@@ -130,25 +139,26 @@ h3 {
   font-weight: normal;
 }
 
-.ticket-group table {
+.ticket-catalog table {
   width: 100%;
   border-collapse: collapse;
   text-align: start;
 }
 
-.ticket-group th,
-.ticket-group td {
+.ticket-catalog th,
+.ticket-catalog td {
   padding: var(--fs-space-1) var(--fs-space-3);
   border-top: 1px solid var(--fs-divider);
   text-align: start;
   overflow-wrap: anywhere;
 }
 
-.ticket-group thead {
+.ticket-catalog thead {
   color: var(--fs-muted);
 }
 
-.ticket-group .numeric {
+.ticket-catalog th.numeric,
+.ticket-catalog td.numeric {
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
@@ -229,12 +239,11 @@ h3 {
 }
 
 @container (max-width: 50rem) {
-  .ticket-group table,
-  .ticket-group tbody {
+  .ticket-catalog tbody {
     display: block;
   }
 
-  .ticket-group thead {
+  .ticket-catalog thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -244,7 +253,7 @@ h3 {
     white-space: nowrap;
   }
 
-  .ticket-group tr {
+  .ticket-catalog tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
@@ -253,21 +262,22 @@ h3 {
     border-top: 1px solid var(--fs-divider);
   }
 
-  .ticket-group th,
-  .ticket-group td {
+  .ticket-catalog th,
+  .ticket-catalog td {
     min-width: 0;
     border: 0;
     padding: 0;
   }
 
-  .ticket-group .variant-identity,
-  .ticket-group .variant-day,
-  .ticket-group .signup-cell,
-  .ticket-group .row-actions {
+  .ticket-catalog .group-heading th,
+  .ticket-catalog .variant-identity,
+  .ticket-catalog .variant-day,
+  .ticket-catalog .signup-cell,
+  .ticket-catalog .row-actions {
     grid-column: 1 / -1;
   }
 
-  .ticket-group .numeric {
+  .ticket-catalog .numeric {
     text-align: start;
   }
 

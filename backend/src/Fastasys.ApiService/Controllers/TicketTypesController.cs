@@ -23,7 +23,8 @@ public record TicketTypeDto(
     bool IsForOrganizers,
     bool IsFastaFamily,
     bool IsOfferedInSignup,
-    int SoldCount
+    int SoldCount,
+    int? TicketCategoryId = null
 );
 
 // The fields of the Infosys create/edit form (indgang/createentry, indgang/editentry): Type, Pris and Start ("Dag"
@@ -35,6 +36,18 @@ public abstract record TicketTypeFieldsDto
     public int? Price { get; init; }
     public DateOnly? Day { get; init; }
     public TicketKind? Kind { get; init; }
+    private readonly int? ticketCategoryId;
+    public int? TicketCategoryId
+    {
+        get => ticketCategoryId;
+        init
+        {
+            ticketCategoryId = value;
+            CategorySpecified = true;
+        }
+    }
+
+    internal bool CategorySpecified { get; private init; }
     public bool IsAllConvention { get; init; }
 
     // Not sent: All
@@ -133,11 +146,20 @@ public class TicketTypesController(
         if (!isValid)
             return BadRequest(new { message = error });
 
+        await using var tx = db.Database.IsNpgsql() && dto.TicketCategoryId.HasValue
+            ? await db.Database.BeginTransactionAsync(HttpContext?.RequestAborted ?? default)
+            : null;
+        if (!await CanAssignAsync(dto.TicketCategoryId, null))
+            return Conflict(new { reason = "categoryUnavailable" });
+
         var type = new TicketType();
         Apply(type, dto, DayToStore(dto, dates)!.Value);
 
         db.TicketTypes.Add(type);
         await db.SaveChangesAsync();
+
+        if (tx is not null)
+            await tx.CommitAsync();
 
         logger.LogInformation("Ticket type {TicketTypeId} created by user {UserId}", type.Id, CurrentUserId());
 
@@ -153,13 +175,26 @@ public class TicketTypesController(
         if (type == null)
             return NotFound(new { message = NotFoundMessage });
 
+        // A pre-category client updating other fields should not detach the existing category.
+        if (!dto.CategorySpecified && dto.Kind == TicketKind.Other && type.TicketCategoryId is int existingCategory)
+            dto = dto with { TicketCategoryId = existingCategory };
+
         var dates = await ConventionOptions.ReadEffectiveAsync(db, convention.Value, HttpContext?.RequestAborted ?? default);
         var (isValid, error) = Validate(dto, dates, type.Day);
         if (!isValid)
             return BadRequest(new { message = error });
 
+        await using var tx = db.Database.IsNpgsql() && dto.TicketCategoryId.HasValue
+            ? await db.Database.BeginTransactionAsync(HttpContext?.RequestAborted ?? default)
+            : null;
+        if (!await CanAssignAsync(dto.TicketCategoryId, type.TicketCategoryId))
+            return Conflict(new { reason = "categoryUnavailable" });
+
         Apply(type, dto, DayToStore(dto, dates, type.Day)!.Value);
         await db.SaveChangesAsync();
+
+        if (tx is not null)
+            await tx.CommitAsync();
 
         logger.LogInformation("Ticket type {TicketTypeId} updated by user {UserId}", id, CurrentUserId());
 
@@ -194,6 +229,22 @@ public class TicketTypesController(
         logger.LogInformation("Ticket type {TicketTypeId} deleted by user {UserId}", id, CurrentUserId());
 
         return Ok(new { message = "Ticket type deleted successfully" });
+    }
+
+    private async Task<bool> CanAssignAsync(int? requested, int? current)
+    {
+        if (requested is not int id || requested == current)
+            return true;
+
+        var ct = HttpContext?.RequestAborted ?? default;
+        if (!db.Database.IsNpgsql())
+            return await db.TicketCategories.AnyAsync(x => x.Id == id && !x.IsArchived, ct);
+
+        // Hold a share lock until the ticket is saved so archive/delete and assignment cannot cross.
+        var categories = await db.TicketCategories.FromSql(
+            $"SELECT * FROM ticket_categories WHERE \"Id\" = {id} AND NOT \"IsArchived\" FOR SHARE"
+        ).AsNoTracking().ToListAsync(ct);
+        return categories.Count == 1;
     }
 
     // Infosys EntranceModel::getEntryStats and entrystats.phtml: the types grouped by name, the headings in the order
@@ -253,6 +304,9 @@ public class TicketTypesController(
         if (dto.Kind is not { } kind || !Enum.IsDefined(kind))
             return (false, "Unknown kind");
 
+        if (dto.TicketCategoryId is { } categoryId && (categoryId <= 0 || kind != TicketKind.Other))
+            return (false, "Custom categories are only available for other tickets");
+
         if (dto.AgeGroup is { } ageGroup && !Enum.IsDefined(ageGroup))
             return (false, "Unknown age group");
 
@@ -305,12 +359,13 @@ public class TicketTypesController(
         type.Price = dto.Price!.Value;
         type.Day = day;
         type.Kind = kind;
+        type.TicketCategoryId = dto.TicketCategoryId;
         type.IsAllConvention = dto.IsAllConvention;
         type.AgeGroup = hasAudience ? dto.AgeGroup ?? TicketAgeGroup.All : TicketAgeGroup.All;
         type.IsForAleaMembers = hasAudience && dto.IsForAleaMembers;
         type.IsForOrganizers = hasAudience && dto.IsForOrganizers;
         type.IsFastaFamily = kind == TicketKind.Sleeping && dto.IsFastaFamily;
-        type.IsOfferedInSignup = dto.IsOfferedInSignup;
+        type.IsOfferedInSignup = dto.TicketCategoryId is null && dto.IsOfferedInSignup;
     }
 
     // The tickets "Antal solgt" and the statistics count (Infosys EntranceModel::getNumbersSold,
@@ -338,7 +393,8 @@ public class TicketTypesController(
             t.IsForOrganizers,
             t.IsFastaFamily,
             t.IsOfferedInSignup,
-            soldCounts.GetValueOrDefault(t.Id)
+            soldCounts.GetValueOrDefault(t.Id),
+            t.TicketCategoryId
         );
 
     private string? CurrentUserId() => User?.FindFirstValue(ClaimTypes.NameIdentifier);

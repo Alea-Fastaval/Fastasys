@@ -12,14 +12,16 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { NzTableModule } from 'ng-zorro-antd/table';
 import { ActivatedRoute, RedirectFunction, Router } from '@angular/router';
-import { ENTRANCE_KINDS, TICKET_KINDS, TicketKind, TicketType } from '@shared/types';
+import { ENTRANCE_KINDS, TICKET_KINDS, TicketCategory, TicketKind, TicketType } from '@shared/types';
 import { Button, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { priceText } from '../../participants/participant-price/participant-price';
 import { TicketFlashService } from '../ticket-flash.service';
 import { dayWithDate, hasAudience, hasOwnDay, translatedShortDay } from '../ticket-texts';
+import { TicketCategoriesComponent } from '../ticket-categories/ticket-categories';
 import { TicketTypeFormComponent } from '../ticket-type-form/ticket-type-form';
 
 const donationKinds = ['RichUncle', 'SecretUncle'] as const;
@@ -50,7 +52,15 @@ const api = '/api/ticket-types';
 
 @Component({
   selector: 'app-ticket-types',
-  imports: [Button, Input, NgTemplateOutlet, TicketTypeFormComponent, TranslatePipe],
+  imports: [
+    Button,
+    Input,
+    NgTemplateOutlet,
+    NzTableModule,
+    TicketCategoriesComponent,
+    TicketTypeFormComponent,
+    TranslatePipe,
+  ],
   templateUrl: './ticket-types.html',
   styleUrl: './ticket-types.scss',
 })
@@ -77,6 +87,9 @@ export class TicketTypesComponent implements OnInit {
   public readonly kindFilter = signal('');
   public readonly signupFilter = signal('');
   public readonly kinds = TICKET_KINDS;
+  public readonly tab = signal<'tickets' | 'categories'>('tickets');
+  public readonly categories = signal<TicketCategory[] | null>(null);
+  public readonly categoryError = signal(false);
   public readonly sort = signal<TicketSort>('name');
   private readonly expandedDonations = signal<ReadonlySet<DonationKind>>(new Set());
   public readonly panel = signal<TicketPanel | null>(null);
@@ -102,10 +115,12 @@ export class TicketTypesComponent implements OnInit {
     this.translation.translations();
 
     return (this.types() ?? []).filter(ticket => {
-      if (kind && ticket.kind !== kind) return false;
+      if (kind.startsWith('category:')) {
+        if (ticket.ticketCategoryId !== Number(kind.slice(9))) return false;
+      } else if (kind && ticket.kind !== kind) return false;
       if (signup && ticket.isOfferedInSignup !== (signup === 'offered')) return false;
       if (!query) return true;
-      const label = [ticket.name, this.dayText(ticket), this.kindText(ticket.kind)].join(' ').toLocaleLowerCase();
+      const label = [ticket.name, this.dayText(ticket), this.kindText(ticket)].join(' ').toLocaleLowerCase();
       // A lookup for 500 should not also return the 1,500 kr tier.
       if (/^\d+$/.test(query) && isDonation(ticket.kind)) {
         return String(ticket.price) === query || String(ticket.id) === query;
@@ -198,6 +213,7 @@ export class TicketTypesComponent implements OnInit {
 
   public ngOnInit(): void {
     this.load();
+    this.loadCategories();
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {
       const mode = params.get('ticketAction');
       const id = Number(params.get('ticket'));
@@ -248,6 +264,7 @@ export class TicketTypesComponent implements OnInit {
   public open(action: TicketPanel): void {
     if (action.mode !== 'view' && !this.mayEdit()) return;
     if (this.saving()) return;
+    this.tab.set('tickets');
     this.panelError.set(null);
     this.panel.set(action);
   }
@@ -320,7 +337,38 @@ export class TicketTypesComponent implements OnInit {
       : this.translation.translate('tickets.partout');
   }
 
-  private kindText(kind: TicketKind): string {
-    return this.translation.translate('tickets.kinds.' + kind);
+  public loadCategories(): void {
+    this.categoryError.set(false);
+    this.http
+      .get<TicketCategory[]>('/api/ticket-categories')
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: rows => this.categories.set(rows),
+        error: () => this.categoryError.set(true),
+      });
+  }
+
+  public categoryChanged(value: TicketCategory | number): void {
+    this.categories.update(rows => {
+      const remaining = (rows ?? []).filter(row => row.id !== (typeof value === 'number' ? value : value.id));
+      return typeof value === 'number'
+        ? remaining
+        : [...remaining, value].sort((a, b) => a.nameDa.localeCompare(b.nameDa));
+    });
+    if (typeof value === 'number' && this.kindFilter() === 'category:' + value) this.kindFilter.set('');
+    this.loadCategories();
+  }
+
+  public selectedCategory(ticket: TicketType): TicketCategory | undefined {
+    return this.categories()?.find(category => category.id === ticket.ticketCategoryId);
+  }
+
+  public categoryName(category: TicketCategory): string {
+    return this.translation.currentLang() === 'da' ? category.nameDa : category.nameEn;
+  }
+
+  private kindText(ticket: TicketType): string {
+    const category = this.categories()?.find(item => item.id === ticket.ticketCategoryId);
+    return category ? this.categoryName(category) : this.translation.translate('tickets.kinds.' + ticket.kind);
   }
 }
