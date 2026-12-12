@@ -177,7 +177,12 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
             new Sale
             {
                 Id = 50,
-                Product = new Product { Id = 50, Name = "Kaffe" },
+                Product = new Product
+                {
+                    Id = 50,
+                    Name = "Kaffe",
+                    Outlet = new SalesOutlet { Name = "Kiosk", NormalizedName = "KIOSK" },
+                },
                 ParticipantId = 2,
                 TotalAmount = 10,
             }

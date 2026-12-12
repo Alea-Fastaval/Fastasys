@@ -138,7 +138,7 @@ export const navigation: readonly NavigationItem[] = [
     path: '/resources/tickets',
     privileges: entranceView,
   },
-  { label: 'infosysNav.shop', icon: 'shopping-cart', path: '/shop' },
+  { label: 'salesOutlets.title', icon: 'shopping-cart', path: '/sales-outlets' },
   { label: 'infosysNav.boardgames', icon: 'code', path: '/boardgames' },
   { label: 'infosysNav.loans', icon: 'rollback' },
   { label: 'infosysNav.log', icon: 'file-text' },

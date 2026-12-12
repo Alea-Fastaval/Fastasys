@@ -23,7 +23,7 @@ describe('Sidebar', () => {
           { path: 'activities', children: [] },
           { path: 'activities/:id', children: [] },
           { path: 'boardgames', children: [] },
-          { path: 'shop', children: [] },
+          { path: 'sales-outlets', children: [] },
           { path: 'wear/types/:id', children: [] },
           { path: 'user-management/roles', children: [] },
           { path: 'user-management/rights', children: [] },
@@ -69,8 +69,9 @@ describe('Sidebar', () => {
     await click('a[href="/boardgames"]');
     expect(selected()).toBe('/boardgames');
 
-    await click('a[href="/shop"]');
-    expect(selected()).toBe('/shop');
+    await click('a[href="/sales-outlets"]');
+    expect(selected()).toBe('/sales-outlets');
+    expect(sidebar.querySelector('a[href="/shop"]')).toBeNull();
 
     await router.navigateByUrl('/activities/24?tab=schedule#details');
     await fixture.whenStable();

@@ -36,7 +36,6 @@ import { WearImageUploadComponent } from './features/wear/wear-image-upload/wear
 import { WearBreakdownComponent } from './features/wear/wear-breakdown/wear-breakdown';
 import { WearOrdersComponent } from './features/wear/wear-orders/wear-orders';
 import { WearHandoutComponent, wearHandoutAccessGuard } from './features/wear/wear-handout/wear-handout';
-import { ShopComponent } from './features/shop/shop';
 import { TicketTypesComponent, ticketWorkspaceRedirect } from './features/tickets/ticket-types/ticket-types';
 import { ParticipantEntranceFoodWearComponent } from './features/participants/participant-entrance-food-wear/participant-entrance-food-wear';
 import { ParticipantHeroAvailabilityComponent } from './features/participants/participant-hero-availability/participant-hero-availability';
@@ -184,7 +183,13 @@ export const routes: Routes = [
     data: { page: ['infosysNav.runs', 'runs.editTitle'] },
   },
   { path: 'hero-force', component: HeroForceComponent, canActivate: [authGuard], data: { page: ['nav.heroForce'] } },
-  { path: 'shop', component: ShopComponent, canActivate: [authGuard], data: { page: ['nav.shop'] } },
+  { path: 'shop', redirectTo: 'sales-outlets', pathMatch: 'full' },
+  {
+    path: 'sales-outlets',
+    loadComponent: () => import('./features/shop/shop').then(module => module.SalesOutletsComponent),
+    canActivate: [authGuard],
+    data: { page: ['salesOutlets.title'] },
+  },
   { path: 'resources/food', redirectTo: 'resources/food/admin', pathMatch: 'full' },
   {
     path: 'resources/food/admin',

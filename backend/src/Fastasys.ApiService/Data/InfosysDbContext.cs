@@ -53,6 +53,8 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<TicketType> TicketTypes => Set<TicketType>();
     public DbSet<ParticipantTicket> ParticipantTickets => Set<ParticipantTicket>();
 
+    public DbSet<SalesOutlet> SalesOutlets => Set<SalesOutlet>();
+    public DbSet<SalesOutletMember> SalesOutletMembers => Set<SalesOutletMember>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Sale> Sales => Set<Sale>();
 
@@ -132,6 +134,23 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 .WithMany()
                 .HasForeignKey(p => p.GameActivityId)
                 .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<SalesOutlet>().HasIndex(outlet => outlet.NormalizedName).IsUnique();
+            modelBuilder.Entity<SalesOutletMember>(member =>
+            {
+                member.HasKey(link => new { link.OutletId, link.UserId });
+                member.HasOne(link => link.Outlet).WithMany(outlet => outlet.Members)
+                    .HasForeignKey(link => link.OutletId).OnDelete(DeleteBehavior.Restrict);
+                member.HasOne(link => link.User).WithMany()
+                    .HasForeignKey(link => link.UserId).OnDelete(DeleteBehavior.Cascade);
+                member.Property(link => link.Role).HasConversion<string>();
+            });
+            modelBuilder.Entity<Product>(product =>
+            {
+                product.HasOne(item => item.Outlet).WithMany()
+                    .HasForeignKey(item => item.OutletId).OnDelete(DeleteBehavior.Restrict);
+                product.HasIndex(item => new { item.OutletId, item.Sku }).IsUnique();
+            });
+
             // Infosys participantidtemplates cascades on template delete: the participant gets the category's template
             participant.HasOne(p => p.IdCardTemplate)
                 .WithMany()

@@ -248,13 +248,6 @@ public static class DbSeeder
                 new Boardgame { Title = "Codenames", Author = "Vlaada Chvátil", Publisher = "CGE", MinPlayers = 2, MaxPlayers = 8, PlayingTimeMinutes = 15, Barcode = "BG003", IsPresent = true }
             );
 
-            // Demo Shop Products
-            db.Products.AddRange(
-                new Product { Name = "Fastaval 2026 T-Shirt", Description = "Official Fastaval 2026 cotton t-shirt", Price = 150.00m, Stock = 50, Category = "Wear", IsActive = true },
-                new Product { Name = "Dice Set (7 pcs)", Description = "Polyhedral dice set with Fastaval logo", Price = 60.00m, Stock = 100, Category = "Merchandise", IsActive = true },
-                new Product { Name = "Soda / Soft Drink", Description = "Cold 33cl soft drink", Price = 20.00m, Stock = 200, Category = "Kiosk", IsActive = true }
-            );
-
             // Demo Food Types
             db.FoodTypes.AddRange(
                 new FoodType { Name = "Morgenmad", NameEnglish = "Breakfast", Price = 45.00m, IsActive = true, MealPeriod = MealPeriod.Breakfast, Diet = FoodDiet.Standard },
