@@ -79,7 +79,6 @@ h3 {
 }
 
 .stats dt,
-.row-values dt,
 .ticket-detail dt {
   color: var(--fs-muted);
 }
@@ -114,56 +113,99 @@ h3 {
 }
 
 .ticket-group {
+  min-width: 0;
   border: 1px solid var(--fs-divider);
   background: var(--fs-surface);
   border-radius: var(--fs-card-radius);
-  padding: var(--fs-space-3) var(--fs-space-4);
 }
 
-.variants {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.ticket-group h3 {
+  padding: var(--fs-space-2) var(--fs-space-3);
 }
 
-.ticket-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  gap: var(--fs-space-2);
-  padding: var(--fs-space-3) 0;
+.section-count,
+.variant-identity small {
+  color: var(--fs-muted);
+  font-size: 0.875rem;
+  font-weight: normal;
+}
+
+.ticket-group table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.ticket-group th,
+.ticket-group td {
+  padding: var(--fs-space-1) var(--fs-space-3);
   border-top: 1px solid var(--fs-divider);
-}
-
-.variant-identity {
-  min-width: 0;
-  display: grid;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 
-.variant-identity span {
+.ticket-group thead {
   color: var(--fs-muted);
-  font-size: 0.875rem;
 }
 
-.row-values,
-.ticket-detail {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--fs-space-2);
-  margin: 0;
-}
-
-.row-values dd,
-.ticket-detail dd {
-  margin: 0;
-  font-weight: 650;
+.ticket-group .numeric {
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
+.variant-identity small {
+  display: block;
+}
+
+.donation-summary {
+  background: var(--fs-canvas);
+}
+
+.donation-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--fs-space-2);
+  min-height: 2rem;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fs-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.donation-toggle:focus-visible {
+  outline: 2px solid var(--fs-focus);
+  outline-offset: 2px;
+}
+
+.chevron {
+  display: inline-block;
+  flex: 0 0 0.45em;
+  width: 0.45em;
+  height: 0.45em;
+  border-block-start: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.donation-toggle[aria-expanded='true'] .chevron {
+  transform: rotate(135deg) translateY(0.1em);
+}
+
+.donation-variant .variant-identity {
+  padding-inline-start: var(--fs-space-6);
+}
+
+.mobile-label {
+  display: none;
+}
+
 .signup-badge {
-  justify-self: start;
-  padding: 0.15rem 0.5rem;
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
   color: var(--fs-text);
   background: var(--fs-canvas);
   border: 1px solid var(--fs-divider);
@@ -175,7 +217,10 @@ h3 {
   background: var(--fs-success-bg);
 }
 
-.row-actions,
+.row-actions app-button + app-button {
+  margin-inline-start: var(--fs-space-1);
+}
+
 .panel-actions {
   display: flex;
   flex-wrap: wrap;
@@ -183,10 +228,64 @@ h3 {
   gap: var(--fs-space-2);
 }
 
-@container (min-width: 58rem) {
-  .ticket-row {
-    grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 0.8fr) minmax(7rem, 0.7fr) auto;
-    gap: var(--fs-space-4);
+@container (max-width: 50rem) {
+  .ticket-group table,
+  .ticket-group tbody {
+    display: block;
+  }
+
+  .ticket-group thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .ticket-group tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--fs-space-1) var(--fs-space-2);
+    padding: var(--fs-space-2) var(--fs-space-3);
+    border-top: 1px solid var(--fs-divider);
+  }
+
+  .ticket-group th,
+  .ticket-group td {
+    min-width: 0;
+    border: 0;
+    padding: 0;
+  }
+
+  .ticket-group .variant-identity,
+  .ticket-group .variant-day,
+  .ticket-group .signup-cell,
+  .ticket-group .row-actions {
+    grid-column: 1 / -1;
+  }
+
+  .ticket-group .numeric {
+    text-align: start;
+  }
+
+  .mobile-label {
+    display: block;
+    color: var(--fs-muted);
+    font-size: 0.875rem;
+  }
+
+  .donation-summary .variant-day,
+  .donation-summary .row-actions,
+  .donation-variant .no-day {
+    /* Keep all six cells available to assistive technology. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
   }
 }
 
@@ -216,6 +315,18 @@ h3 {
 
 .panel-actions {
   margin-top: var(--fs-space-4);
+}
+
+.ticket-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--fs-space-2);
+  margin: 0;
+}
+
+.ticket-detail dd {
+  margin: 0;
+  font-weight: 650;
 }
 
 .ticket-detail > div {
