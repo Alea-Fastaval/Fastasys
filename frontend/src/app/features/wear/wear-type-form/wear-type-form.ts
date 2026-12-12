@@ -1,4 +1,15 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  EventEmitter,
+  Input as NgInput,
+  OnDestroy,
+  OnInit,
+  Output,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -138,6 +149,13 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly flash = inject(WearFlashService);
   private readonly objectUrls: string[] = [];
+  private readonly destroy = inject(DestroyRef);
+
+  // undefined keeps the bookmarked standalone form; null opens a new type in the catalog.
+  @NgInput() public inlineId?: number | null;
+  @Output() public readonly completed = new EventEmitter<WearTypeDetail>();
+  @Output() public readonly canceled = new EventEmitter<void>();
+  @Output() public readonly saving = new EventEmitter<boolean>();
 
   public readonly maxNameLength = MAX_WEAR_NAME_LENGTH;
   public readonly kindKey = kindKey;
@@ -164,32 +182,37 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   public readonly previewUrls = signal<Record<number, string>>({});
 
   public ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
+    const id = this.inlineId === undefined ? this.route.snapshot.paramMap.get('id') : this.inlineId;
     if (id) this.wearId.set(Number(id));
 
     forkJoin({
       attributes: this.http.get<WearAttribute[]>('/api/wear-attributes'),
       categories: this.http.get<ParticipantCategory[]>('/api/wear-types/categories'),
       images: this.http.get<WearImage[]>('/api/wear-images'),
-    }).subscribe({
-      next: ({ attributes, categories, images }) => {
-        this.attributes.set(attributes);
-        this.categories.set(categories);
-        this.images.set(images);
-        if (!id) this.form.set(newWearTypeForm());
-      },
-      error: () => this.notFound.set(true),
-    });
+    })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: ({ attributes, categories, images }) => {
+          this.attributes.set(attributes);
+          this.categories.set(categories);
+          this.images.set(images);
+          if (!id) this.form.set(newWearTypeForm());
+        },
+        error: () => this.notFound.set(true),
+      });
 
     if (!id) return;
-    this.http.get<WearTypeDetail>(`/api/wear-types/${id}`).subscribe({
-      next: wear => {
-        const form = toForm(wear);
-        this.form.set(form);
-        this.addedImageIds.set(linkedImageIds(form.imageLinks));
-      },
-      error: () => this.notFound.set(true),
-    });
+    this.http
+      .get<WearTypeDetail>(`/api/wear-types/${id}`)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: wear => {
+          const form = toForm(wear);
+          this.form.set(form);
+          this.addedImageIds.set(linkedImageIds(form.imageLinks));
+        },
+        error: () => this.notFound.set(true),
+      });
   }
 
   public ngOnDestroy(): void {
@@ -306,6 +329,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
     const id = this.wearId();
     this.busy.set(true);
     this.errorKey.set(null);
+    this.saving.emit(true);
 
     if (id === null) {
       this.create(toDto(form));
@@ -317,6 +341,12 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   // Infosys "Fortryd": "Wear typen blev ikke oprettet." on the Wear page, or "Wear-typen blev ikke opdateret." on
   // the type's page
   public cancel(): void {
+    if (this.busy()) return;
+    if (this.inlineId !== undefined) {
+      this.canceled.emit();
+      return;
+    }
+
     const id = this.wearId();
     if (id === null) {
       this.flash.set('error', 'notCreated');
@@ -361,6 +391,10 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   private create(dto: WearTypeFieldsDto): void {
     this.http.post<WearTypeDetail>('/api/wear-types', dto).subscribe({
       next: created => {
+        if (this.inlineId !== undefined) {
+          this.savedInCatalog(created);
+          return;
+        }
         this.flash.set('success', 'created');
         void this.router.navigate(['/wear/types', created.id]);
       },
@@ -370,7 +404,11 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
 
   private update(id: number, dto: WearTypeFieldsDto): void {
     this.http.put<WearTypeDetail>(`/api/wear-types/${id}`, dto).subscribe({
-      next: () => {
+      next: updated => {
+        if (this.inlineId !== undefined) {
+          this.savedInCatalog(updated);
+          return;
+        }
         this.flash.set('success', 'updated');
         void this.router.navigate(['/wear/types', id]);
       },
@@ -384,9 +422,16 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
     });
   }
 
+  private savedInCatalog(type: WearTypeDetail): void {
+    this.busy.set(false);
+    this.saving.emit(false);
+    this.completed.emit(type);
+  }
+
   // The form keeps what was typed, like the other forms (Infosys went to another page)
   private fail(key: string, params?: Record<string, string>): void {
     this.busy.set(false);
+    this.saving.emit(false);
     this.errorKey.set(key);
     this.errorParams.set(params);
   }
@@ -394,13 +439,16 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   // The images are behind login, so they are fetched and shown as object URLs
   private loadPreview(id: number): void {
     if (this.previewUrls()[id]) return;
-    this.http.get(`/api/wear-images/${id}/file`, { responseType: 'blob' }).subscribe({
-      next: blob => {
-        const url = URL.createObjectURL(blob);
-        this.objectUrls.push(url);
-        this.previewUrls.update(urls => ({ ...urls, [id]: url }));
-      },
-      error: () => undefined,
-    });
+    this.http
+      .get(`/api/wear-images/${id}/file`, { responseType: 'blob' })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: blob => {
+          const url = URL.createObjectURL(blob);
+          this.objectUrls.push(url);
+          this.previewUrls.update(urls => ({ ...urls, [id]: url }));
+        },
+        error: () => undefined,
+      });
   }
 }

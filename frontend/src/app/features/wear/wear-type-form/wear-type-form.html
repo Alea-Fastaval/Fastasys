@@ -1,11 +1,11 @@
-<div class="page-container">
+<div class="page-container" [class.embedded]="inlineId !== undefined">
+  @if (inlineId === undefined) {
   <header class="page-header">
     <app-button appearance="quiet" route="/wear/types" icon="arrow-left">
       {{ 'wear.typesTitle' | translate }}
     </app-button>
   </header>
-
-  @if (notFound()) {
+  } @if (notFound()) {
   <p class="flash error">{{ 'wear.messages.notFound' | translate }}</p>
   } @if (confirmingDelete()) {
   <app-card [title]="'wear.deleteConfirmTitle' | translate: { name: form()?.nameDanish ?? '' }">
@@ -17,7 +17,9 @@
     </div>
   </app-card>
   } @else if (form(); as f) {
-  <app-card [title]="(wearId() === null ? 'wear.createTitle' : 'wear.editTitle') | translate">
+  <app-card
+    [title]="inlineId === undefined ? ((wearId() === null ? 'wear.createTitle' : 'wear.editTitle') | translate) : undefined"
+  >
     @if (errorKey(); as key) {
     <p class="flash error">{{ 'wear.messages.' + key | translate: errorParams() }}</p>
     }
@@ -264,7 +266,7 @@
           {{ (wearId() === null ? 'wear.buttons.create' : 'wear.buttons.update') | translate }}
         </app-button>
         <app-button appearance="quiet" (click)="cancel()"> {{ 'wear.buttons.cancel' | translate }} </app-button>
-        @if (wearId() !== null) {
+        @if (wearId() !== null && inlineId === undefined) {
         <app-button appearance="danger" (click)="askDelete()"> {{ 'wear.buttons.delete' | translate }} </app-button>
         }
       </div>

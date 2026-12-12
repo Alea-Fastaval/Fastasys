@@ -83,3 +83,32 @@ hr {
     border-bottom: 1px solid var(--fs-divider);
   }
 }
+
+.page-container.embedded {
+  padding: 0;
+  max-width: none;
+}
+
+.embedded {
+  .field-list div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
+
+  .field-list dt,
+  .field-list dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .prices {
+    width: 100%;
+    table-layout: fixed;
+    overflow-wrap: anywhere;
+  }
+
+  .variant .kind {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

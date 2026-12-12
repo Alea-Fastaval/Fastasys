@@ -1199,7 +1199,14 @@
   "wear": {
     "title": "Wear",
     "workspace": {
-      "catalog": { "title": "Catalog", "description": "View and manage products, variants and images." },
+      "catalog": {
+        "title": "Catalog",
+        "description": "View and manage products, variants and images.",
+        "details": "Details",
+        "loading": "Loading wear types…",
+        "deleteHelp": "This deletes the wear type and its associated variants and prices.",
+        "deleteInUse": "This wear type cannot be deleted because it has orders. No orders have been changed."
+      },
       "orders": {
         "title": "Orders",
         "description": "See order quantities, individual orders and items awaiting handout."

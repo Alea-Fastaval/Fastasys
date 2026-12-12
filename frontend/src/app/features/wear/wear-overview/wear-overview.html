@@ -1,16 +1,29 @@
 <div class="page-container">
   <h1>{{ 'wear.title' | translate }}</h1>
-  <div class="wear-sections">
-    @for (section of sections(); track section.key) {
-    <section class="wear-section" [attr.aria-labelledby]="'wear-section-' + section.key">
-      <h2 [id]="'wear-section-' + section.key">{{ 'wear.workspace.' + section.key + '.title' | translate }}</h2>
-      <p>{{ 'wear.workspace.' + section.key + '.description' | translate }}</p>
-      <ul class="wear-links">
-        @for (link of section.links; track link.key) {
-        <li><a [routerLink]="link.path">{{ 'wear.menu.' + link.key | translate }}</a></li>
-        }
-      </ul>
-    </section>
+  <nav class="wear-tabs" [attr.aria-label]="'wear.title' | translate">
+    @if (maySeeCatalog()) {
+    <app-button class="catalog-tab" appearance="quiet" [pressed]="section() === 'catalog'" (click)="show('catalog')">
+      {{ 'wear.workspace.catalog.title' | translate }}
+    </app-button>
+    } @if (orderLinks().length) {
+    <app-button class="orders-tab" appearance="quiet" [pressed]="section() === 'orders'" (click)="show('orders')">
+      {{ 'wear.workspace.orders.title' | translate }}
+    </app-button>
+    } @if (mayHandOut()) {
+    <app-button appearance="quiet" route="/wear/handout">{{ 'wear.workspace.handout.title' | translate }}</app-button>
     }
-  </div>
+  </nav>
+
+  @if (section() === 'catalog' && maySeeCatalog()) {
+  <app-wear-types [embedded]="true" />
+  } @else if (orderLinks().length) {
+  <section aria-labelledby="wear-section-orders">
+    <h2 id="wear-section-orders">{{ 'wear.workspace.orders.title' | translate }}</h2>
+    <ul class="wear-links">
+      @for (link of orderLinks(); track link.key) {
+      <li><a [routerLink]="link.path">{{ 'wear.menu.' + link.key | translate }}</a></li>
+      }
+    </ul>
+  </section>
+  }
 </div>

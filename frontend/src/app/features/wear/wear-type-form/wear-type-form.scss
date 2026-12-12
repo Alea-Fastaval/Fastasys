@@ -17,7 +17,7 @@
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 0 1rem;
 
   .wide {
@@ -144,4 +144,62 @@ h4 {
   display: flex;
   gap: 0.75rem;
   margin-top: 1rem;
+}
+
+.page-container.embedded {
+  padding: 0;
+  max-width: none;
+}
+
+.page-container.embedded {
+  container-type: inline-size;
+}
+
+@container (max-width: 38rem) {
+  .embedded {
+    .prices,
+    .prices tbody,
+    .prices tfoot {
+      display: block;
+      width: 100%;
+    }
+
+    .prices thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+
+    .prices tr {
+      display: grid;
+      gap: var(--fs-space-1);
+      padding-block: var(--fs-space-2);
+      border-bottom: 1px solid var(--fs-divider);
+    }
+
+    .prices td {
+      padding: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .prices .price {
+      width: 100%;
+    }
+
+    .prices .price input {
+      min-width: 0;
+    }
+
+    .prices .new-category {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .form-actions {
+      flex-wrap: wrap;
+    }
+  }
 }

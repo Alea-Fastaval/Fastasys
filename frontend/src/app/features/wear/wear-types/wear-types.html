@@ -1,51 +1,62 @@
-<div class="page-container">
+<div class="page-container" [class.embedded]="embedded">
   <header class="page-header">
-    <h1>{{ 'wear.typesTitle' | translate }}</h1>
-    @if (mayEdit) {
-    <app-button appearance="primary" route="/wear/types/new" icon="plus"> {{ 'wear.create' | translate }} </app-button>
+    @if (embedded) {
+    <h2 #catalogTitle tabindex="-1">{{ 'wear.typesTitle' | translate }}</h2>
+    } @else {
+    <h1 #catalogTitle tabindex="-1">{{ 'wear.typesTitle' | translate }}</h1>
+    } @if (mayEdit) {
+    <div class="page-actions">
+      <app-button appearance="quiet" route="/wear/attributes">{{ 'wear.menu.attributes' | translate }}</app-button>
+      <app-button appearance="quiet" route="/wear/images/upload">{{ 'wear.menu.uploadImage' | translate }}</app-button>
+      <app-button
+        #createButton
+        class="create-wear"
+        appearance="primary"
+        icon="plus"
+        [disabled]="busy()"
+        (click)="show({ mode: 'new' })"
+      >
+        {{ 'wear.create' | translate }}
+      </app-button>
+    </div>
     }
   </header>
 
-  @if (flash) {
-  <p class="flash" [class.error]="flash.type === 'error'">
-    {{ 'wear.messages.' + flash.key | translate: flash.params }}
+  @if (flash(); as message) {
+  <p class="flash" [class.error]="message.type === 'error'" role="status">
+    {{ 'wear.messages.' + message.key | translate: message.params }}
   </p>
   } @if (failed()) {
-  <p class="flash error">{{ 'wear.messages.loadFailed' | translate }}</p>
+  <p class="flash error" role="alert">{{ 'wear.messages.loadFailed' | translate }}</p>
+  <app-button (click)="load()">{{ 'tickets.workspace.retry' | translate }}</app-button>
   } @if (moveFailed()) {
-  <p class="flash error move-failed">{{ 'wear.messages.moveFailed' | translate }}</p>
-  } @if (types(); as list) { @if (list.length === 0) {
-  <!-- Infosys's noResults page -->
-  <p class="flash error">{{ 'wear.messages.notFound' | translate }}</p>
-  } @else {
-  <app-card>
-    <table class="wear-table">
-      <thead>
-        <tr>
-          <th class="id">{{ 'wear.fields.id' | translate }}</th>
-          <th>{{ 'wear.fields.nameDanish' | translate }}</th>
-          <th>{{ 'wear.fields.descriptionDanish' | translate }}</th>
-          @if (mayEdit) {
-          <th class="buttons">{{ 'wear.fields.position' | translate }}</th>
-          }
-        </tr>
-      </thead>
-      <tbody>
-        @for (type of list; track type.id; let first = $first, last = $last) {
-        <tr>
-          <td class="id">{{ type.id }}</td>
-          <td>
-            <a [routerLink]="['/wear/types', type.id]">{{ type.nameDanish }}</a>
-          </td>
-          <td class="description">{{ type.descriptionDanish }}</td>
-          @if (mayEdit) {
-          <td class="buttons">
+  <p class="flash error move-failed" role="alert">{{ 'wear.messages.moveFailed' | translate }}</p>
+  } @if (types(); as list) { @if (list.length) {
+  <nz-table class="wear-table" nzTemplateMode nzSize="small" nzTableLayout="fixed" [nzShowPagination]="false">
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">{{ 'wear.fields.nameDanish' | translate }}</th>
+        <th scope="col" role="columnheader">{{ 'wear.fields.descriptionDanish' | translate }}</th>
+        @if (mayEdit) {
+        <th scope="col" role="columnheader">{{ 'wear.fields.position' | translate }}</th>
+        }
+        <th scope="col" role="columnheader">{{ 'common.actions' | translate }}</th>
+      </tr>
+    </thead>
+    <tbody role="rowgroup">
+      @for (type of list; track type.id; let first = $first, last = $last) {
+      <tr role="row" [attr.data-id]="type.id">
+        <th scope="row" role="rowheader" class="name">{{ type.nameDanish }}</th>
+        <td role="cell" class="description">{{ type.descriptionDanish }}</td>
+        @if (mayEdit) {
+        <td role="cell" class="position">
+          <div class="row-actions">
             <app-button
               appearance="quiet"
               iconOnly
               class="move-up"
               [disabled]="first || busy()"
-              [tooltip]="'wear.moveUp' | translate"
+              [tooltip]="('wear.moveUp' | translate) + ': ' + type.nameDanish"
               (click)="move(type, 'Up')"
               icon="arrow-up"
             />
@@ -54,16 +65,92 @@
               iconOnly
               class="move-down"
               [disabled]="last || busy()"
-              [tooltip]="'wear.moveDown' | translate"
+              [tooltip]="('wear.moveDown' | translate) + ': ' + type.nameDanish"
               (click)="move(type, 'Down')"
               icon="arrow-down"
             />
-          </td>
-          }
-        </tr>
+          </div>
+        </td>
         }
-      </tbody>
-    </table>
-  </app-card>
-  } }
+        <td role="cell" class="actions">
+          <div class="row-actions">
+            <app-button
+              class="view-wear"
+              icon="eye-fill"
+              iconOnly
+              appearance="quiet"
+              [tooltip]="('wear.workspace.catalog.details' | translate) + ': ' + type.nameDanish"
+              (click)="show({ mode: 'details', type })"
+            />
+            @if (mayEdit) {
+            <app-button
+              class="edit-wear"
+              icon="edit-fill"
+              iconOnly
+              appearance="quiet"
+              [tooltip]="('wear.editTitle' | translate) + ': ' + type.nameDanish"
+              (click)="show({ mode: 'edit', type })"
+            />
+            <app-button
+              class="delete-wear"
+              icon="delete-fill"
+              iconOnly
+              appearance="danger"
+              [tooltip]="('wear.buttons.delete' | translate) + ': ' + type.nameDanish"
+              (click)="show({ mode: 'delete', type })"
+            />
+            }
+          </div>
+        </td>
+      </tr>
+      }
+    </tbody>
+  </nz-table>
+  } @else {
+  <p role="status">{{ 'wear.messages.notFound' | translate }}</p>
+  } } @else if (!failed()) {
+  <p role="status">{{ 'wear.workspace.catalog.loading' | translate }}</p>
+  }
 </div>
+
+<dialog #catalogDialog class="wear-drawer" aria-labelledby="wear-catalog-dialog-title" (cancel)="close($event)">
+  @if (panel(); as current) {
+  <header class="page-header">
+    <h2 #dialogTitle tabindex="-1" id="wear-catalog-dialog-title">
+      @switch (current.mode) { @case ('new') { {{ 'wear.createTitle' | translate }} } @case ('details') { {{
+      current.type.nameDanish }} } @case ('edit') { {{ 'wear.editTitle' | translate }}: {{ current.type.nameDanish }} }
+      @case ('delete') { {{ 'wear.deleteConfirmTitle' | translate: { name: current.type.nameDanish } }} } }
+    </h2>
+    <app-button appearance="quiet" [disabled]="saving()" (click)="close()"
+      >{{ 'tickets.workspace.close' | translate }}</app-button
+    >
+  </header>
+  @if (deleteError(); as error) {
+  <p role="alert" class="flash error">{{ error | translate }}</p>
+  } @switch (current.mode) { @case ('new') {
+  <app-wear-type-form [inlineId]="null" (completed)="saved()" (canceled)="close()" (saving)="saving.set($event)" />
+  } @case ('edit') {
+  <app-wear-type-form
+    [inlineId]="current.type.id"
+    (completed)="saved()"
+    (canceled)="close()"
+    (saving)="saving.set($event)"
+  />
+  } @case ('details') {
+  <app-wear-type-detail [inlineId]="current.type.id" />
+  @if (mayEdit) {
+  <div class="page-actions">
+    <app-button (click)="show({ mode: 'edit', type: current.type })">{{ 'wear.editTitle' | translate }}</app-button>
+  </div>
+  } } @case ('delete') { @if (!deleteBlocked()) {
+  <p>{{ 'wear.workspace.catalog.deleteHelp' | translate }}</p>
+  <div class="page-actions">
+    <app-button appearance="quiet" [disabled]="saving()" (click)="close()"
+      >{{ 'wear.buttons.cancel' | translate }}</app-button
+    >
+    <app-button class="confirm-delete" appearance="danger" [disabled]="saving()" (click)="deleteType()"
+      >{{ 'wear.buttons.delete' | translate }}</app-button
+    >
+  </div>
+  } } } }
+</dialog>
