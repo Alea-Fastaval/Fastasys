@@ -368,6 +368,11 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
             return Conflict(new { message = "Schedule has signups and cannot be deleted", reason = "signups" });
         }
 
+        if (await db.ScenarioBallots.AnyAsync(ballot => ballot.ScheduleId == scheduleId))
+        {
+            return Conflict(new { message = "Schedule has scenario ballots and cannot be deleted", reason = "ballots" });
+        }
+
         db.Schedules.Remove(schedule);
         try
         {
