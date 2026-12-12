@@ -1901,6 +1901,9 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AvailabilityCategoryId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ColorHex")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1914,6 +1917,9 @@ namespace Fastasys.ApiService.Data.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AvailabilityCategoryId")
+                        .IsUnique();
 
                     b.ToTable("HeroForceCategories");
                 });
@@ -2611,6 +2617,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<int?>("OrganizerAreaId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("OrganizerTitle")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<decimal?>("OriginalPrice")
                         .HasColumnType("numeric");
 
@@ -2641,6 +2651,9 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(4)
                         .HasColumnType("character varying(4)");
+
+                    b.Property<int?>("ReportsToOrganizerId")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("SetupHelpMonday")
                         .HasColumnType("boolean");
@@ -2694,6 +2707,8 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("IdCardTemplateId");
 
                     b.HasIndex("OrganizerAreaId");
+
+                    b.HasIndex("ReportsToOrganizerId");
 
                     b.ToTable("participants");
                 });
@@ -4091,6 +4106,16 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Serving");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroForceCategory", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.HeroTaskCategory", "AvailabilityCategory")
+                        .WithMany()
+                        .HasForeignKey("AvailabilityCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AvailabilityCategory");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroForceShift", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.HeroForceCategory", "Category")
@@ -4153,6 +4178,11 @@ namespace Fastasys.ApiService.Data.Migrations
                         .HasForeignKey("OrganizerAreaId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "ReportsToOrganizer")
+                        .WithMany()
+                        .HasForeignKey("ReportsToOrganizerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Category");
 
                     b.Navigation("Country");
@@ -4162,6 +4192,8 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("IdCardTemplate");
 
                     b.Navigation("OrganizerArea");
+
+                    b.Navigation("ReportsToOrganizer");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantCategory", b =>

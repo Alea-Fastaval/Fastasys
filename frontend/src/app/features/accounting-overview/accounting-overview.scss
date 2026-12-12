@@ -1,0 +1,30 @@
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  margin-block: 1rem 2rem;
+
+  strong {
+    font-size: 1.4rem;
+  }
+}
+
+section {
+  margin-block-end: 1.4rem;
+}
+
+nz-table {
+  display: block;
+  overflow-x: auto;
+
+  th,
+  td {
+    overflow-wrap: anywhere;
+  }
+
+  th:not(:first-child),
+  td:not(:first-child) {
+    text-align: end;
+    width: 7rem;
+  }
+}

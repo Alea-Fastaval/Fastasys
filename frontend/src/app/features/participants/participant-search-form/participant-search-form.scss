@@ -31,19 +31,48 @@ app-card {
   gap: 0 1rem;
 }
 
-// Infosys's Indgang fieldset: one row per ticket type with a ja/nej select
 .tickets {
   border: 1px solid var(--fs-divider);
   border-radius: 4px;
   margin: 0 0 1.25rem;
+  min-inline-size: 0;
 
-  td {
-    padding: 0.15rem 0.5rem 0.15rem 0;
-    vertical-align: middle;
+  select {
+    min-block-size: 2rem;
+    max-inline-size: 100%;
+    padding: 0.25rem 0.5rem;
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid var(--fs-divider);
+    border-radius: 4px;
+  }
+}
+
+.ticket-picker,
+.ticket-filters li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+}
+
+.ticket-picker select {
+  min-inline-size: 0;
+  inline-size: min(100%, 22rem);
+}
+
+.ticket-filters {
+  list-style: none;
+  padding-inline-start: 0;
+  margin-block-end: 0;
+
+  li + li {
+    margin-block-start: 0.4rem;
   }
 
-  .ticket-choice {
-    width: 6rem;
+  .ticket-name {
+    flex: 1 1 12rem;
+    overflow-wrap: anywhere;
   }
 }
 
