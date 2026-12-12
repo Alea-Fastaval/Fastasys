@@ -137,6 +137,13 @@ h4 {
 
   .new-category {
     min-width: 12rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--fs-border, currentColor);
+    border-radius: 0.25rem;
+    background: Canvas;
+    color: CanvasText;
+    font: inherit;
   }
 }
 

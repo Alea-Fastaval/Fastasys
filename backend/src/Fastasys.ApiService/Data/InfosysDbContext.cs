@@ -20,6 +20,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<ActivitySettings> ActivitySettings => Set<ActivitySettings>();
     public DbSet<SignupSettings> SignupSettings => Set<SignupSettings>();
     public DbSet<Schedule> Schedules => Set<Schedule>();
+    public DbSet<ScenarioBallot> ScenarioBallots => Set<ScenarioBallot>();
     public DbSet<ScheduleSignup> ScheduleSignups => Set<ScheduleSignup>();
     public DbSet<Run> Runs => Set<Run>();
     public DbSet<RunSeat> RunSeats => Set<RunSeat>();
@@ -78,6 +79,16 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     {
         base.OnModelCreating(modelBuilder);
 
+        modelBuilder.Entity<ScenarioBallot>(ballot =>
+        {
+            ballot.HasKey(b => b.CodeHash);
+            ballot.HasOne(b => b.Schedule)
+                .WithMany()
+                .HasForeignKey(b => b.ScheduleId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+
         // A single row (ActivitySettings.SingletonId), seeded with the default karma points
         modelBuilder.Entity<ActivitySettings>(settings =>
         {
@@ -131,6 +142,10 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 .WithMany()
                 .HasForeignKey(p => p.OrganizerAreaId)
                 .OnDelete(DeleteBehavior.Restrict);
+            participant.HasOne(p => p.ReportsToOrganizer)
+                .WithMany()
+                .HasForeignKey(p => p.ReportsToOrganizerId)
+                .OnDelete(DeleteBehavior.SetNull);
             participant.HasOne(p => p.GameActivity)
                 .WithMany()
                 .HasForeignKey(p => p.GameActivityId)

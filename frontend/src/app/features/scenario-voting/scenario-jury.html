@@ -1,0 +1,76 @@
+<div class="page-container">
+  <h1>{{ 'scenarioVoting.juryTitle' | translate }}</h1>
+  <app-card [title]="'scenarioVoting.results' | translate">
+    <app-button (click)="refresh()">{{ 'scenarioVoting.refresh' | translate }}</app-button>
+    @if (loadError()) {
+    <p role="alert">{{ 'scenarioVoting.' + loadError() | translate }}</p>
+    } @else {
+    <nz-table #table [nzData]="results()" nzSize="small">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'scenarioVoting.scenario' | translate }}</th>
+          <th scope="col">{{ 'scenarioVoting.issued' | translate }}</th>
+          <th scope="col">{{ 'scenarioVoting.yes' | translate }}</th>
+          <th scope="col">{{ 'scenarioVoting.no' | translate }}</th>
+          <th scope="col">{{ 'scenarioVoting.uncast' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of table.data; track row.id) {
+        <tr>
+          <td>{{ i18n.currentLang() === 'en' ? row.titleEnglish || row.title : row.title }}</td>
+          <td>{{ row.issued }}</td>
+          <td>{{ row.yes }}</td>
+          <td>{{ row.no }}</td>
+          <td>{{ row.issued - row.yes - row.no }}</td>
+        </tr>
+        }
+      </tbody>
+    </nz-table>
+    }
+  </app-card>
+  @if (mayIssue) {
+  <app-card [title]="'scenarioVoting.issueTitle' | translate">
+    <p>{{ 'scenarioVoting.issueHelp' | translate }}</p>
+    @if (codes().length) {
+    <label class="field" for="scenario-generated">
+      {{ 'scenarioVoting.saveCodes' | translate }}
+      <textarea id="scenario-generated" rows="8" [value]="codes().join('\n')" readonly></textarea>
+    </label>
+    <app-button (click)="codes.set([])">{{ 'scenarioVoting.done' | translate }}</app-button>
+    } @else {
+    <form (ngSubmit)="issue()">
+      <label class="field" for="scenario-schedule"
+        >{{ 'scenarioVoting.session' | translate }}
+        <select id="scenario-schedule" name="session" [(ngModel)]="scheduleId" required>
+          <option [ngValue]="null">{{ 'scenarioVoting.selectSession' | translate }}</option>
+          @for (session of sessions(); track session.id) {
+          <option [ngValue]="session.id">
+            {{ i18n.currentLang() === 'en' ? session.titleEnglish || session.title : session.title }} ({{
+            formatSessionTime(session.startTime).replace('T', ' ') }}, #{{ session.id }})
+          </option>
+          }
+        </select>
+      </label>
+      <label class="field" for="scenario-count"
+        >{{ 'scenarioVoting.count' | translate }}
+        <input id="scenario-count" name="count" type="number" min="1" max="200" [(ngModel)]="count" required />
+      </label>
+      <label class="field" for="scenario-expires"
+        >{{ 'scenarioVoting.expires' | translate }}
+        <input id="scenario-expires" name="expires" type="datetime-local" [(ngModel)]="expires" required />
+      </label>
+      <app-button
+        type="submit"
+        appearance="primary"
+        [disabled]="issuing() || scheduleId === null || !expires || count < 1 || count > 200"
+      >
+        {{ 'scenarioVoting.issueTitle' | translate }}
+      </app-button>
+    </form>
+    } @if (issueError()) {
+    <p role="alert">{{ 'scenarioVoting.' + issueError() | translate }}</p>
+    }
+  </app-card>
+  }
+</div>

@@ -2617,6 +2617,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<int?>("OrganizerAreaId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("OrganizerTitle")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<decimal?>("OriginalPrice")
                         .HasColumnType("numeric");
 
@@ -2647,6 +2651,9 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(4)
                         .HasColumnType("character varying(4)");
+
+                    b.Property<int?>("ReportsToOrganizerId")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("SetupHelpMonday")
                         .HasColumnType("boolean");
@@ -2700,6 +2707,8 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("IdCardTemplateId");
 
                     b.HasIndex("OrganizerAreaId");
+
+                    b.HasIndex("ReportsToOrganizerId");
 
                     b.ToTable("participants");
                 });
@@ -3215,6 +3224,31 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("SalesOutletMembers");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ScenarioBallot", b =>
+                {
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("CastAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool?>("Choice")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("CodeHash");
+
+                    b.HasIndex("ScheduleId");
+
+                    b.ToTable("scenario_ballots");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Schedule", b =>
@@ -4144,6 +4178,11 @@ namespace Fastasys.ApiService.Data.Migrations
                         .HasForeignKey("OrganizerAreaId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "ReportsToOrganizer")
+                        .WithMany()
+                        .HasForeignKey("ReportsToOrganizerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Category");
 
                     b.Navigation("Country");
@@ -4153,6 +4192,8 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("IdCardTemplate");
 
                     b.Navigation("OrganizerArea");
+
+                    b.Navigation("ReportsToOrganizer");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantCategory", b =>
@@ -4383,6 +4424,17 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Outlet");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ScenarioBallot", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Schedule", "Schedule")
+                        .WithMany()
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Schedule");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Schedule", b =>
