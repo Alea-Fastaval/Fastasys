@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from '@shared/guards';
 import { AccountingOverviewComponent, accountingViewGuard } from './features/accounting-overview/accounting-overview';
+import { OutstandingPaymentsComponent } from './features/outstanding-payments/outstanding-payments';
 import { ActivitiesComponent } from './features/activities/activities';
 import { ActivityDetailComponent } from './features/activities/activity-detail/activity-detail';
 import { ActivityFormComponent } from './features/activities/activity-form/activity-form';
@@ -86,6 +87,12 @@ export const routes: Routes = [
     component: ParticipantFormComponent,
     canActivate: [authGuard],
     data: { page: ['nav.participants', 'participants.createTitle'] },
+  },
+  {
+    path: 'participants/outstanding-payments',
+    component: OutstandingPaymentsComponent,
+    canActivate: [authGuard, accountingViewGuard],
+    data: { page: ['nav.participants', 'infosysNav.outstandingPayments'] },
   },
   {
     path: 'participants/:id',

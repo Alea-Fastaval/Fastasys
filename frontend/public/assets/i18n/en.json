@@ -1,4 +1,20 @@
 {
+  "outstandingPayments": {
+    "description": "Shows active participants whose current signup price exceeds the recorded amount paid. The check-in settlement may differ.",
+    "refresh": "Refresh",
+    "loading": "Loading outstanding payments…",
+    "failed": "Could not load outstanding payments.",
+    "total": "Total outstanding",
+    "totalHelp": "Participants with an outstanding balance",
+    "search": "Search by name or participant ID",
+    "id": "Participant ID",
+    "name": "Name",
+    "signupPrice": "Signup price",
+    "paid": "Amount paid",
+    "difference": "Difference",
+    "noMatch": "No participants match your search.",
+    "none": "No outstanding signup payments."
+  },
   "accountingOverview": {
     "intro": "View signup charges, recorded participant payments and recorded outlet sales separately.",
     "refresh": "Refresh",
