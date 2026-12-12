@@ -15,5 +15,13 @@ role that should read them; the migration does not grant it automatically.
 Issued ballots prevent deleting the associated session. A cancelled
 session cannot accept more votes; recorded choices remain in the tally.
 
-PDF generation and legacy `/vote` URLs are separate work (#198, #199).
-The new flow does not accept existing Infosys codes or copy historical votes.
+Before dismissing the issued codes, select **Print or save as PDF**. In the
+browser print dialog, select A4 or **Save as PDF** and disable headers and
+footers for cut sheets. The QR opens the public vote page; the voter types
+the individual code printed on the slip. Do not share the combined PDF
+outside the issuing team. No codes are sent to a QR service or recovered
+from the database. This supports scenario ballots; printable board-game
+ballots still need the authorized issuance workflow from #196.
+
+The legacy `/vote` URL is separate work (#199). The new flow does not
+accept existing Infosys codes or copy historical votes.

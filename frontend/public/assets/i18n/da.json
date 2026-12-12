@@ -21,6 +21,7 @@
     "uncast": "Ikke afgivet",
     "issueTitle": "Udsted stemmekoder",
     "issueHelp": "Giv én kode til hver berettiget spiller efter afviklingen. Koderne vises kun én gang.",
+    "printBallots": "Udskriv eller gem som PDF",
     "saveCodes": "Gem koderne, før du lukker listen.",
     "done": "Færdig",
     "session": "Afvikling",

@@ -1,4 +1,4 @@
-<div class="page-container">
+<div class="page-container jury-screen">
   <h1>{{ 'scenarioVoting.juryTitle' | translate }}</h1>
   <app-card [title]="'scenarioVoting.results' | translate">
     <app-button (click)="refresh()">{{ 'scenarioVoting.refresh' | translate }}</app-button>
@@ -37,7 +37,12 @@
       {{ 'scenarioVoting.saveCodes' | translate }}
       <textarea id="scenario-generated" rows="8" [value]="codes().join('\n')" readonly></textarea>
     </label>
-    <app-button (click)="codes.set([])">{{ 'scenarioVoting.done' | translate }}</app-button>
+    <div class="actions">
+      <app-button appearance="primary" icon="printer" (click)="printBallots()">
+        {{ 'scenarioVoting.printBallots' | translate }}
+      </app-button>
+      <app-button (click)="clearBatch()">{{ 'scenarioVoting.done' | translate }}</app-button>
+    </div>
     } @else {
     <form (ngSubmit)="issue()">
       <label class="field" for="scenario-schedule"
@@ -74,3 +79,6 @@
   </app-card>
   }
 </div>
+@if (batch(); as printBatch) {
+<app-scenario-ballot-print [batch]="printBatch" />
+}
