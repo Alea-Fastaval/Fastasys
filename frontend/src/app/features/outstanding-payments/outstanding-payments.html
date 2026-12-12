@@ -1,0 +1,51 @@
+<div class="page-container">
+  <header class="page-header">
+    <div>
+      <h1>{{ 'infosysNav.outstandingPayments' | translate }}</h1>
+      <p>{{ 'outstandingPayments.description' | translate }}</p>
+    </div>
+    <app-button [disabled]="loading()" (click)="load()">{{ 'outstandingPayments.refresh' | translate }}</app-button>
+  </header>
+  @if (loading()) {
+  <p role="status">{{ 'outstandingPayments.loading' | translate }}</p>
+  } @else if (failed()) {
+  <p role="alert">{{ 'outstandingPayments.failed' | translate }}</p>
+  } @else if (report(); as data) {
+  <app-card [title]="'outstandingPayments.total' | translate">
+    <strong class="balance">{{ money(data.totalDifference) }}</strong>
+    <p>{{ 'outstandingPayments.totalHelp' | translate }}: {{ data.rows.length }}</p>
+  </app-card>
+  <label class="search" for="outstanding-search">
+    {{ 'outstandingPayments.search' | translate }}
+    <input id="outstanding-search" type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+  </label>
+  @if (rows().length) {
+  <nz-table #table [nzData]="rows()" nzSize="small" [nzPageSize]="25">
+    <thead>
+      <tr>
+        <th scope="col">{{ 'outstandingPayments.id' | translate }}</th>
+        <th scope="col">{{ 'outstandingPayments.name' | translate }}</th>
+        <th scope="col">{{ 'outstandingPayments.signupPrice' | translate }}</th>
+        <th scope="col">{{ 'outstandingPayments.paid' | translate }}</th>
+        <th scope="col">{{ 'outstandingPayments.difference' | translate }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of table.data; track row.id) {
+      <tr>
+        <td>{{ row.id }}</td>
+        <td>
+          @if (mayViewParticipant) { <a [routerLink]="['/participants', row.id]">{{ row.name }}</a> } @else { {{
+          row.name }} }
+        </td>
+        <td>{{ money(row.signupPrice) }}</td>
+        <td>{{ money(row.amountPaid) }}</td>
+        <td><strong>{{ money(row.difference) }}</strong></td>
+      </tr>
+      }
+    </tbody>
+  </nz-table>
+  } @else {
+  <p role="status">{{ (query().trim() ? 'outstandingPayments.noMatch' : 'outstandingPayments.none') | translate }}</p>
+  } }
+</div>

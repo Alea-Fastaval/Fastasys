@@ -7,6 +7,10 @@ public class HeroForceCategory
     public string Description { get; set; } = string.Empty;
     public string ColorHex { get; set; } = string.Empty;
 
+    // Explicit link to real signup categories. Old scaffold categories remain usable without guessing a match.
+    public int? AvailabilityCategoryId { get; set; }
+    public HeroTaskCategory? AvailabilityCategory { get; set; }
+
     public virtual ICollection<HeroForceShift> Shifts { get; set; } = new List<HeroForceShift>();
 }
 

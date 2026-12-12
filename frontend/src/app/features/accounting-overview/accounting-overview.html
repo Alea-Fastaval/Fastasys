@@ -1,0 +1,85 @@
+<div class="page-container">
+  <header class="page-header">
+    <div>
+      <h1>{{ 'infosysNav.accountingOverview' | translate }}</h1>
+      <p>{{ 'accountingOverview.intro' | translate }}</p>
+    </div>
+    <app-button icon="reload" [disabled]="loading()" (click)="load()"
+      >{{ 'accountingOverview.refresh' | translate }}</app-button
+    >
+  </header>
+
+  @if (loading()) {
+  <p role="status">{{ 'accountingOverview.loading' | translate }}</p>
+  } @else if (failed()) {
+  <p role="alert">{{ 'accountingOverview.failed' | translate }}</p>
+  } @else if (report(); as data) {
+  <div class="summary">
+    <app-card [title]="'accountingOverview.charged' | translate">
+      <strong>{{ amount(data.chargeTotal) }}</strong>
+      <p>{{ 'accountingOverview.chargedHelp' | translate }}</p>
+    </app-card>
+    <app-card [title]="'accountingOverview.paid' | translate">
+      <strong>{{ amount(data.recordedParticipantPayments) }}</strong>
+      <p>{{ 'accountingOverview.paidHelp' | translate }}</p>
+    </app-card>
+    <app-card [title]="'accountingOverview.sales' | translate">
+      <strong>{{ amount(data.recordedSalesTotal) }}</strong>
+      <p>{{ 'accountingOverview.salesHelp' | translate }}</p>
+    </app-card>
+  </div>
+
+  <h2>{{ 'accountingOverview.charged' | translate }}</h2>
+  @for (group of charges(); track group.category) {
+  <section>
+    <h3>{{ 'accountingOverview.group.' + group.category | translate }} · {{ amount(group.sum) }}</h3>
+    <nz-table #chargeTable [nzData]="group.rows" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="small">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'accountingOverview.name' | translate }}</th>
+          <th scope="col">{{ 'accountingOverview.quantity' | translate }}</th>
+          <th scope="col">{{ 'accountingOverview.amount' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of chargeTable.data; track $index) {
+        <tr>
+          <td>{{ i18n.currentLang() === 'en' ? row.nameEnglish || row.name : row.name }}</td>
+          <td>{{ row.quantity }}</td>
+          <td>{{ amount(row.amount) }}</td>
+        </tr>
+        }
+      </tbody>
+    </nz-table>
+  </section>
+  } @empty {
+  <p>{{ 'accountingOverview.empty' | translate }}</p>
+  }
+
+  <h2>{{ 'accountingOverview.sales' | translate }}</h2>
+  @for (group of sales(); track group.category) {
+  <section>
+    <h3>{{ group.category }} · {{ amount(group.sum) }}</h3>
+    <nz-table #salesTable [nzData]="group.rows" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="small">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'accountingOverview.name' | translate }}</th>
+          <th scope="col">{{ 'accountingOverview.quantity' | translate }}</th>
+          <th scope="col">{{ 'accountingOverview.amount' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of salesTable.data; track $index) {
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>{{ row.quantity }}</td>
+          <td>{{ amount(row.amount) }}</td>
+        </tr>
+        }
+      </tbody>
+    </nz-table>
+  </section>
+  } @empty {
+  <p>{{ 'accountingOverview.empty' | translate }}</p>
+  } }
+</div>
