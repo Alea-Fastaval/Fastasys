@@ -644,6 +644,7 @@
       "organizerArea": "Arrangørområde",
       "game": "Scenarie",
       "checkedInAt": "Checkin-time",
+      "isCheckedIn": "Tjekket ind",
       "notes": "Noter",
       "logic": "Søgelogik",
       "logics": {

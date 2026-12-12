@@ -37,6 +37,14 @@ describe('toSearchStep (the Infosys search box)', () => {
     });
   });
 
+  it('sends the check-in status separately from the legacy check-in time', () => {
+    expect(toSearchStep({ ...newSearchForm(), isCheckedIn: 'ja' }).criteria).toEqual({ isCheckedIn: true });
+    expect(toSearchStep({ ...newSearchForm(), isCheckedIn: 'nej', checkedInAt: '2027-03-24' }).criteria).toEqual({
+      isCheckedIn: false,
+      checkedInAt: '2027-03-24',
+    });
+  });
+
   it('sends the Indgang rows set to ja or nej, in ticket type id order', () => {
     const form = { ...newSearchForm(), tickets: { 9: 'nej' as const, 2: 'ja' as const, 5: '' as const } };
 

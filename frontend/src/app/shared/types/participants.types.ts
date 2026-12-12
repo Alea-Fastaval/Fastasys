@@ -59,6 +59,7 @@ export interface ParticipantCriteria {
   organizerAreaId?: number;
   game?: string;
   checkedInAt?: string;
+  isCheckedIn?: boolean;
   notes?: string;
   // The Indgang section: only the rows set to "ja" or "nej"
   tickets?: TicketChoice[];

@@ -76,6 +76,10 @@ describe('sortRows', () => {
 });
 
 describe('columnsUsedBy (Infosys activateUsedFields)', () => {
+  it('shows the check-in column once when both check-in filters are used', () => {
+    expect(columnsUsedBy({ isCheckedIn: true, checkedInAt: '2027-03-24' })).toEqual(['checkedInAt']);
+  });
+
   it('adds the column of each searched field that has one', () => {
     expect(
       columnsUsedBy({ firstName: 'a', categoryId: 2, organizerAreaId: 3, address: 'x', country: 'y', notes: 'z' }),
@@ -91,6 +95,7 @@ describe('the searches in the URL', () => {
         criteria: {
           city: 'Aarhus',
           isNoShow: false,
+          isCheckedIn: false,
           categoryId: 2,
           activityLanguages: ['Danish' as const],
           tickets: [{ ticketTypeId: 4, has: false }],
