@@ -1,4 +1,31 @@
 {
+  "accountingOverview": {
+    "intro": "Se tilmeldingsbeløb, registrerede deltagerbetalinger og registreret salg hver for sig.",
+    "refresh": "Opdater",
+    "loading": "Henter regnskabsoversigten…",
+    "failed": "Regnskabsoversigten kunne ikke hentes.",
+    "charged": "Tilmeldingsbeløb",
+    "chargedHelp": "Aktive deltageres poster til gældende priser. Dette er ikke indbetalinger.",
+    "paid": "Registreret betalt",
+    "paidHelp": "Deltagernes registrerede betalinger, inklusive afregning ved check-in, samlet uden fordeling på poster.",
+    "sales": "Registreret salg",
+    "salesHelp": "Salg i Fastasys’ salgssteder til beløbet registreret ved salget. Rapporten er ikke en bankafstemning.",
+    "name": "Navn",
+    "quantity": "Antal",
+    "amount": "Beløb",
+    "empty": "Ingen registrerede poster.",
+    "group": {
+      "Entrance": "Entré",
+      "Sleeping": "Overnatning",
+      "Membership": "Alea-medlemskab",
+      "Donations": "Donationer",
+      "Other": "Andre billetter og gebyrer",
+      "Food": "Mad",
+      "FoodSupport": "Madstøtte",
+      "Wear": "Wear",
+      "Activities": "Aktiviteter"
+    }
+  },
   "foodManagement": {
     "admin": "Madadministration",
     "pickup": "Madudlevering",
