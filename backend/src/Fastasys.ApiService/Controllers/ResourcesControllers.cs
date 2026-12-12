@@ -8,8 +8,6 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Controllers;
 
-public record OrderFoodDto(int ParticipantId, int FoodTypeId, DateTime Date, int Quantity = 1);
-
 public record OrderWearDto(int ParticipantId, int WearItemId, int Quantity = 1);
 
 public record CreateRoomDto(
@@ -29,73 +27,6 @@ public record UpdateRoomDto(
     bool? CanBook,
     string? Description
 );
-
-[ApiController]
-[Route("api/[controller]")]
-public class FoodController(InfosysDbContext db) : ControllerBase
-{
-    [HttpGet("types")]
-    public async Task<IActionResult> GetTypes()
-    {
-        var types = await db.FoodTypes.AsNoTracking().Where(f => f.IsActive).ToListAsync();
-        return Ok(types);
-    }
-
-    [HttpPost("order")]
-    public async Task<IActionResult> OrderFood([FromBody] OrderFoodDto dto)
-    {
-        var food = await db.FoodTypes.FindAsync(dto.FoodTypeId);
-        if (food == null)
-            return NotFound(new { message = "Food type not found" });
-
-        var participantFood = new ParticipantFood
-        {
-            ParticipantId = dto.ParticipantId,
-            FoodTypeId = dto.FoodTypeId,
-            Date = dto.Date.Date,
-            Quantity = dto.Quantity,
-        };
-
-        db.ParticipantFoods.Add(participantFood);
-        await db.SaveChangesAsync();
-        return Ok(new { message = "Food ordered successfully" });
-    }
-}
-
-[ApiController]
-[Route("api/[controller]")]
-public class WearController(InfosysDbContext db) : ControllerBase
-{
-    [HttpGet("items")]
-    public async Task<IActionResult> GetItems()
-    {
-        var items = await db.WearItems.AsNoTracking().ToListAsync();
-        return Ok(items);
-    }
-
-    [HttpPost("order")]
-    public async Task<IActionResult> OrderWear([FromBody] OrderWearDto dto)
-    {
-        var wear = await db.WearItems.FindAsync(dto.WearItemId);
-        if (wear == null)
-            return NotFound(new { message = "Wear item not found" });
-
-        if (wear.Stock < dto.Quantity)
-            return BadRequest(new { message = "Insufficient wear stock" });
-
-        wear.Stock -= dto.Quantity;
-        var participantWear = new ParticipantWear
-        {
-            ParticipantId = dto.ParticipantId,
-            WearItemId = dto.WearItemId,
-            Quantity = dto.Quantity,
-        };
-
-        db.ParticipantWears.Add(participantWear);
-        await db.SaveChangesAsync();
-        return Ok(new { message = "Wear ordered successfully" });
-    }
-}
 
 [ApiController]
 [Route("api/[controller]")]

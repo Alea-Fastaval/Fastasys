@@ -1,18 +1,64 @@
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Data.Entities;
+using Microsoft.EntityFrameworkCore;
+
 namespace Fastasys.ApiService.Services;
 
 /// <summary>
 /// The convention's dates (Infosys config.ini con.*), from the "Convention" section of the configuration: appsettings.json,
-/// or for example the environment variable <c>Convention__Start=2027-03-24</c>. A date that isn't set is null, and the
-/// rules that need it don't apply.
+/// or for example <c>Convention__Start</c>. These are defaults until the first date edit in Signup Settings.
 /// </summary>
 public class ConventionOptions
 {
     public const string Section = "Convention";
 
+    public static Task<SignupSettings?> ReadSettingsAsync(InfosysDbContext db, CancellationToken ct = default) =>
+        db.SignupSettings.AsNoTracking().SingleOrDefaultAsync(s => s.Id == SignupSettings.SingletonId, ct);
+
+    public static async Task<ConventionOptions> ReadEffectiveAsync(
+        InfosysDbContext db,
+        ConventionOptions defaults,
+        CancellationToken ct = default
+    ) => Resolve(defaults, await ReadSettingsAsync(db, ct));
+
+    public static ConventionOptions Resolve(ConventionOptions defaults, SignupSettings? settings)
+    {
+        var edited = settings is { DatesRevision: > 0 };
+        var legacyStart = edited ? settings!.SignupStart : defaults.SignupStart;
+        return new ConventionOptions
+        {
+            Start = edited ? settings!.ConventionStart : defaults.Start,
+            End = edited ? settings!.ConventionEnd : defaults.End,
+            SignupStart = legacyStart,
+            // A previously closed schedule did not authorize opening. Keep it closed until an editor saves an opening.
+            SignupStartLocal = settings?.SignupStartLocal
+                ?? (settings is { IsOpen: true } ? legacyStart?.ToDateTime(TimeOnly.MinValue) : null),
+            SignupEnd = edited ? settings!.SignupEnd : defaults.SignupEnd,
+            JuniorSignupStart = edited ? settings!.JuniorSignupStart : defaults.JuniorSignupStart,
+            PayByDay = edited ? settings!.PayByDay : defaults.PayByDay,
+        };
+    }
+
     // Infosys con.start: the convention's first day. Ages are measured on this day, as in Infosys.
     public DateOnly? Start { get; set; }
+
+    // Infosys con.end: the convention's last day
+    public DateOnly? End { get; set; }
+
+    // Legacy deployment date, applied at midnight only if the previous schedule was armed.
+    public DateOnly? SignupStart { get; set; }
+
+    // Effective opening time, represented as an unspecified Copenhagen wall-clock value.
+    public DateTime? SignupStartLocal { get; private set; }
 
     // Infosys con.signupend: the last day of the ordinary signup. A signup later than this day (Danish time) is a late
     // signup. Infosys already counted the day itself as late; agreed on 2026-11-18 that it is still on time.
     public DateOnly? SignupEnd { get; set; }
+
+    // Infosys con.juniorsignup: when Fastaval Junior's signup opens, as Danish wall-clock time, e.g.
+    // "2027-01-15T10:00". It opens separately from the main signup (the user, 2026-11-24).
+    public DateTime? JuniorSignupStart { get; set; }
+
+    // Infosys con.paybyday: the last day of payment
+    public DateOnly? PayByDay { get; set; }
 }

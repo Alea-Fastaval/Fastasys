@@ -1,0 +1,479 @@
+{
+    "order": 5,
+    "slug": {
+        "en": "Entry & sleeping",
+        "da": "Entre & overnatning"
+    },
+    "title": {
+        "en": "Entry and accomodation",
+        "da": "Entre og overnatning"
+    },
+    "display_logic": [
+        {
+            "type": "field_compare",
+            "status": "disabled",
+            "input": "participant",
+            "compare": "equals",
+            "value": "For\u00e6lder"
+        },
+        {
+            "type": "field_compare",
+            "status": "disabled",
+            "input": "participant",
+            "compare": "equals",
+            "value": "Juniordeltager"
+        },
+        {
+            "type": "checkbox",
+            "status": "normal",
+            "input": "junior:plus"
+        }
+    ],
+    "sections": [
+        {
+            "headline": {
+                "en": "Entry (which days will you participate at Fastaval)",
+                "da": "Entr\u00e9 (hvilke dage deltager du p\u00e5 Fastaval)"
+            },
+            "items": [
+                {
+                    "type": "hidden",
+                    "text": {
+                        "en": "Ticket fee",
+                        "da": "Billetgebyr"
+                    },
+                    "infosys_id": "misc:ticket_fee",
+                    "no_load": "true"
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "At Fastaval, you can either buy a ticket for all days (partout) or to the individual days separately.  Note that a ticket fee of 15 kr. is placed on all sign-ups.",
+                        "da": "Til Fastaval kan du enten k\u00f8be billet til alle dage (partout) eller til de enkelte dage hver for sig. V\u00e6r opm\u00e6rksom p\u00e5, at der p\u00e5l\u00e6gges et billetgebyr p\u00e5 15 kr. p\u00e5 alle tilmeldinger."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "A partout ticket for Fastaval costs 450 kr, but organizers, participants younger than 21 and members of Alea receive a discount. The discounts can be combined. Kids under the age of 15 can attend Fastaval for free provided they are accompanied by an adult who has payed for admission.",
+                        "da": "En partout-billet til Fastaval koster 450 kr, men arrang\u00f8rer, deltagere under 21 og medlemmer af Alea f\u00e5r rabat. Rabatterne kan kombineres.\u00a0B\u00f8rn under 15 \u00e5r kan komme gratis med p\u00e5 Fastaval, s\u00e5 l\u00e6nge de er ledsaget af en betalende voksen."
+                    }
+                },
+                {
+                    "type": "list",
+                    "text": {
+                        "en": "Organizer discount: 125 kr\nYouth discount (U21): 125 kr\nAlea discount: 125 kr",
+                        "da": "Arrang\u00f8rrabat: 125 kr\nUngdomsrabat (U21): 125 kr\nAlea rabat: 125 kr"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Which days will you attend Fastaval?",
+                        "da": "Hvilke dage vil du deltage p\u00e5 Fastaval?"
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Partout - All days\u00a0",
+                        "da": "Partout - Alle dage"
+                    },
+                    "infosys_id": "entry:partout",
+                    "excludes": [
+                        "entry:1",
+                        "entry:2",
+                        "entry:3",
+                        "entry:4",
+                        "entry:5"
+                    ]
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "One-day tickets are 150 kr. per day (Kids under 15, free)",
+                        "da": "Endagsbilletter koster 150 kr. per dag (B\u00f8rn under 15 gratis)"
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Entry Wednesday\n",
+                        "da": "Indgang Onsdag\n"
+                    },
+                    "infosys_id": "entry:1",
+                    "excludes": [
+                        "entry:partout"
+                    ]
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Entry Thursday",
+                        "da": "Indgang Torsdag\n"
+                    },
+                    "infosys_id": "entry:2",
+                    "excludes": [
+                        "entry:partout"
+                    ]
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Entry Friday",
+                        "da": "Indgang Fredag"
+                    },
+                    "infosys_id": "entry:3",
+                    "excludes": [
+                        "entry:partout"
+                    ]
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Entry Saturday",
+                        "da": "Indgang L\u00f8rdag"
+                    },
+                    "infosys_id": "entry:4",
+                    "excludes": [
+                        "entry:partout"
+                    ]
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Entry Sunday",
+                        "da": "Indgang S\u00f8ndag"
+                    },
+                    "infosys_id": "entry:5",
+                    "excludes": [
+                        "entry:partout"
+                    ]
+                }
+            ],
+            "require_one": [
+                "entry:partout",
+                "entry:1",
+                "entry:2",
+                "entry:3",
+                "entry:4",
+                "entry:5"
+            ],
+            "special_require_error": "one_day",
+            "section_id": "entry"
+        },
+        {
+            "headline": {
+                "en": "Accomodation",
+                "da": "Overnatning"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "At Fastaval, we have a number of different sleeping areas. You can find a detailed description of each area at [url=https:\/\/www.fastaval.dk\/en\/praktiske-informationer\/#overnatning]website[\/url].",
+                        "da": "P\u00e5 Fastaval har du nogle forskellige overnatningsmuligheder. Du kan l\u00e6se mere detaljeret om dem p\u00e5\u00a0[url=https:\/\/www.fastaval.dk\/praktiske-informationer\/#overnatning]hjemmesiden[\/url]."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Accomodation at Fastaval for the whole event costs 250 kr. for participants and 50 kr. for organizers. FastaFamily costs 500 kr. for adult, but for children under the age of 15 it's free",
+                        "da": "Overnatning p\u00e5 hele Fastaval koster 250 kr. for deltagere og 50 kr. for arrang\u00f8rer. Familie p\u00e5 Fastaval koster 500 kr. for voksne, men er gratis for b\u00f8rn under 15 \u00e5r."
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "I will be sleeping at Fastaval all days.",
+                        "da": "Jeg overnatter alle dage p\u00e5 Fastaval."
+                    },
+                    "infosys_id": "sleeping:partout",
+                    "excludes": [
+                        "sleeping:1",
+                        "sleeping:2",
+                        "sleeping:3",
+                        "sleeping:4",
+                        "sleeping:5"
+                    ]
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Single night sleeping costs 100 kr. per night.",
+                        "da": "Enkelt overnatning koster 100 kr. per nat."
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Sleeping Wednesday to Thursday\n",
+                        "da": "Overnatning onsdag til torsdag\n"
+                    },
+                    "infosys_id": "sleeping:1",
+                    "excludes": [
+                        "sleeping:partout"
+                    ]
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Sleeping Thursday to Friday\n",
+                        "da": "Overnatning torsdag til fredag\n"
+                    },
+                    "infosys_id": "sleeping:2",
+                    "excludes": [
+                        "sleeping:partout"
+                    ]
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Sleeping Friday to Saturday\n",
+                        "da": "Overnatning fredag til l\u00f8rdag\n"
+                    },
+                    "infosys_id": "sleeping:3",
+                    "excludes": [
+                        "sleeping:partout"
+                    ]
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Sleeping Saturday to Sunday\n",
+                        "da": "Overnatning l\u00f8rdag til s\u00f8ndag\n"
+                    },
+                    "infosys_id": "sleeping:4",
+                    "excludes": [
+                        "sleeping:partout"
+                    ]
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Sleeping Sunday to Monday\n",
+                        "da": "Overnatning s\u00f8ndag til mandag\n"
+                    },
+                    "infosys_id": "sleeping:5",
+                    "excludes": [
+                        "sleeping:partout"
+                    ]
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "Where do you want to sleep",
+                "da": "Hvor vil du overnatte"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Standard Dormitory[\/b]\nIf you have bought a ticket that includes a standard overnight stay you will get a space in our standard dormitory at Hobro Idr\u00e6tscenter.\u00a0",
+                        "da": "[b]Almindelig Sovesal[\/b]\nDen almindelige sovesal p\u00e5 Hobro Idr\u00e6tscenter er standardl\u00f8sningen, som de fleste af vores deltagere benytter.\u00a0"
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "I want to sleep in the standard dormitory.",
+                        "da": "Jeg vil gerne sove i den almindelige sovesal."
+                    },
+                    "infosys_id": "sleeping_area:regular",
+                    "display_logic": [
+                        {
+                            "type": "age",
+                            "status": "disabled",
+                            "compare": "less",
+                            "value": "config.age_kid"
+                        }
+                    ]
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "If you sleep in the standard dormitory, you can rent a mattress for use during Fastaval. The mattress may not be moved to other dormitories. The mattresses are not especially good, but they are better than the floor. Rent at your own risk.",
+                        "da": "Hvis du sover i den almindelige sovesal, kan du leje en madras til brug under Fastaval. Madrassen m\u00e5 ikke flyttes til andre sovesale. Madrasserne er ikke specielt gode, men de er bedre end et gulv. Leje p\u00e5 eget ansvar."
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Yes, I would like to rent a mattress for 200 kr.",
+                        "da": "Ja tak, jeg vil gerne leje en madras for 200 kr."
+                    },
+                    "infosys_id": "misc:mattres",
+                    "display_logic": [
+                        {
+                            "type": "default",
+                            "status": "disabled"
+                        },
+                        {
+                            "type": "checkbox",
+                            "input": "sleeping_area:regular",
+                            "status": "normal"
+                        }
+                    ]
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]quiet and sober dormitory[\/b]\nThis year there will be a sober dormitory for people who want to stay sober, quiet, and prefer others to do the same. The quiet\/sober dormitories are located at Mariagerfjord Gymnasium, where you will share a classroom with up to 19 other people.\u00a0",
+                        "da": "[b]Stille- og \u00e6drusovesal[\/b]\nI \u00e5r vil der v\u00e6re en s\u00e6rlig sovesal for folk, der \u00f8nsker at holde sig \u00e6dru og stille og \u00f8nsker, at andre g\u00f8r det samme. Stille\/\u00e6dru sovesalene ligger p\u00e5 Mariagerfjord Gymnasium, hvor du vil dele et klassev\u00e6relse med op til 19 andre deltagere."
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "I want to sleep in the quiet and sober dormitory.",
+                        "da": "Jeg vil gerne sove i stille- og \u00e6drusovesalen."
+                    },
+                    "infosys_id": "sleeping_area:sober",
+                    "display_logic": [
+                        {
+                            "type": "age",
+                            "status": "disabled",
+                            "compare": "less",
+                            "value": "config.age_kid"
+                        }
+                    ]
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Youth dormitory[\/b]\nIf you are under 18 years, you will be able to sleep in the youth dormitory at Mariagerfjord Gymnasium.",
+                        "da": "[b]Ungdomssovesal[\/b]\nHvis du er under 18 \u00e5r, har du mulighed for at overnatte i en ungdomssovesal p\u00e5 Mariagerfjord Gymnasium."
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "I would like to sleep in the youth dormitory.",
+                        "da": "Jeg vil gerne sove i ungdomssovesalen."
+                    },
+                    "infosys_id": "sleeping_area:youth",
+                    "display_logic": [
+                        {
+                            "type": "age",
+                            "status": "disabled",
+                            "compare": "greater_equal",
+                            "value": 18
+                        },
+                        {
+                            "type": "age",
+                            "status": "disabled",
+                            "compare": "less",
+                            "value": "config.age_kid"
+                        }
+                    ]
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Organizer Dormitory[\/b]\nIf you are an organizer, you can sleep in the organizer dormitory at the high school. Organizers with shifts during Fastaval will be prioritized, in case there is a lack of spots.",
+                        "da": "[b]Arrang\u00f8rsovesalen[\/b]\nHvis du er arrang\u00f8r, kan du sove i arrang\u00f8rsovesalen p\u00e5 Mariagerfjord Gymnasium. Arrang\u00f8rer med j\u00e6vnlige vagter under Fastaval prioriteres, hvis der er mangel p\u00e5 pladser."
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "I would like a spot in the organizer dormitory.",
+                        "da": "Jeg vil gerne have en plads i arrang\u00f8rsovesalen."
+                    },
+                    "infosys_id": "sleeping_area:organizer",
+                    "display_logic": [
+                        {
+                            "type": "default",
+                            "status": "disabled"
+                        },
+                        {
+                            "type": "field_compare",
+                            "status": "normal",
+                            "input": "participant",
+                            "compare": "equals",
+                            "value": "Arrang\u00f8r"
+                        }
+                    ]
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Fastaval Family[\/b]\nIf you are attending Fastaval with children under the age of 15, you can stay together at \u00d8sterskov Efterskole. \u00d8sterskov Efterskole is [b]not[\/b] a children's dormitory, and all children must be accompanied by an adult. Children sleeping at \u00d8sterskov Efterskole must be old enough to be quiet throughout the night and to be considerate of other sleeping participants, especially with regard to noise and light.\n\nThere are 4-person rooms, with each family getting one room. There are 18 rooms in total, one of which is for those responsible for the location.\n\nThere is also the option of participating in communal breakfast and dinner for families with children.\n\n\n\u00a0The final room allocation will take place immediately after February 21, when the families who have been allocated rooms will receive an email.\n\n\n\u00a0Please write in the Comments section the names of the parents and children who will be sharing a room at Fastaval Family.",
+                        "da": "[b]Fastaval Family[\/b]\nHvis du er p\u00e5 Fastaval med b\u00f8rn under 15 \u00e5r, kan I sove sammen p\u00e5 \u00d8sterskov Efterskole. \u00d8sterskov Efterskole er [b]ikke[\/b] en b\u00f8rnesovesal, og det er et krav, at alle b\u00f8rn har en ledsagende voksen med dem. B\u00f8rn, der sover p\u00e5 \u00d8sterskov Efterskole, skal v\u00e6re gamle nok til at v\u00e6re rolige natten igennem, og tage hensyn til andre sovende deltagere, is\u00e6r hvad ang\u00e5r larm og lys.\nDet er 4 personers v\u00e6relser hvor hver familen f\u00e5r et v\u00e6relser. Der er 18 v\u00e6relser i alt, hvor af det ene er til dem, der har ansvaret for den lokation.\nDer er ogs\u00e5 muligheden for at deltage i f\u00e6lles morgen mad + aftensmad for b\u00f8rnefamilier\n\nDen endelige v\u00e6relses tildeling sker umiddelbart efter d. 21\/2, hvor de familier som har f\u00e5et tildelt v\u00e6relser vil modtage en besk\u00e6ftigelses mail.\n\nSkriv gerne i Bem\u00e6rkninger, navne for for\u00e6ldre og b\u00f8rn som skal dele v\u00e6relse p\u00e5 Fastaval Family"
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "I would like a spot in the family dormitory",
+                        "da": "Jeg vil gerne have en plads p\u00e5 Fastaval Family"
+                    },
+                    "infosys_id": "sleeping_area:family",
+                    "display_logic": [
+                        {
+                            "type": "default",
+                            "status": "disabled"
+                        },
+                        {
+                            "type": "checkbox",
+                            "input": "sleeping:partout",
+                            "status": "normal"
+                        }
+                    ]
+                },
+                {
+                    "type": "text_area",
+                    "text": {
+                        "en": "[b]Comments[\/b]\nIf you have any remarks about your sleeping arrangements, for instance if you would rather sleep in a certain place compared to another, or have special sleeping needs, let us know here",
+                        "da": "[b]Bem\u00e6rkninger[\/b]\nHvis du har nogle bem\u00e6rkninger til, hvor du skal sove, f.eks hvis du hellere vil sove et sted frem for et andet eller har s\u00e6rlige sovebehov, s\u00e5 skriv det her"
+                    },
+                    "infosys_id": "note:sleeping"
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "If you have marked more than one dormitory, your assigned dormitory will be noted on your participant sheet, which will be send out a couple of days before Fastaval. \u00a0",
+                        "da": "Hvis du har valgt flere sovemuligheder, vil din tildelte sovemulighed blive noteret p\u00e5 din deltagerseddel, der sendes ud et par dage f\u00f8r Fastaval.\u00a0"
+                    }
+                }
+            ],
+            "display_logic": [
+                {
+                    "type": "default",
+                    "status": "hidden"
+                },
+                {
+                    "type": "checkbox",
+                    "status": "normal",
+                    "input": "sleeping:1"
+                },
+                {
+                    "type": "checkbox",
+                    "status": "normal",
+                    "input": "sleeping:2"
+                },
+                {
+                    "type": "checkbox",
+                    "status": "normal",
+                    "input": "sleeping:3"
+                },
+                {
+                    "type": "checkbox",
+                    "status": "normal",
+                    "input": "sleeping:4"
+                },
+                {
+                    "type": "checkbox",
+                    "status": "normal",
+                    "input": "sleeping:5"
+                },
+                {
+                    "type": "checkbox",
+                    "status": "normal",
+                    "input": "sleeping:partout"
+                }
+            ]
+        }
+    ]
+}

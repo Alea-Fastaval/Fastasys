@@ -1,11 +1,8 @@
-<mat-toolbar color="primary" class="main-toolbar">
-  <span class="brand">{{ 'nav.brand' | translate }}</span>
-  <span class="spacer"></span>
-
-  @if (authService.isAuthenticated()) {
-  <nav class="nav-links">
-    <a mat-button routerLink="/participants" routerLinkActive="active-link">
-      <mat-icon>people</mat-icon> {{ 'nav.participants' | translate }}
+<header class="main-toolbar">
+  <div class="brand-group">
+    <a class="brand" routerLink="/">
+      <span class="brand-logo" aria-hidden="true"></span>
+      {{ 'nav.brand' | translate }}
     </a>
     <a mat-button routerLink="/activities" routerLinkActive="active-link">
       <mat-icon>casino</mat-icon> {{ 'nav.activities' | translate }}
@@ -99,86 +96,156 @@
         </div>
       </mat-menu>
     </div>
-  </nav>
-  <span class="spacer"></span>
+    <span class="spacer"></span>
 
-  @if (authService.hasPrivilege('participant_view', 'participant_edit')) {
-  <app-participant-quick-search />
-  }
+    @if (authService.hasPrivilege('participant_view', 'participant_edit')) {
+    <app-participant-quick-search />
+    }
 
-  <!-- Language Switcher Dropdown next to Logout -->
-  <div class="menu-hover-wrapper" (mouseenter)="openMenu(langTrigger)" (mouseleave)="closeMenu(langTrigger)">
-    <button
-      mat-button
-      [matMenuTriggerFor]="langMenu"
-      class="lang-switcher-btn"
-      title="Change Language"
-      #langTrigger="matMenuTrigger"
-    >
-      <span class="flag-icon">
-        @if (translationService.currentLang() === 'da') {
-        <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img" />
-        } @else {
-        <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img" />
+    <!-- Language Switcher Dropdown next to Logout -->
+    <div class="menu-hover-wrapper" (mouseenter)="openMenu(langTrigger)" (mouseleave)="closeMenu(langTrigger)">
+      <button
+        mat-button
+        [matMenuTriggerFor]="langMenu"
+        class="lang-switcher-btn"
+        title="Change Language"
+        #langTrigger="matMenuTrigger"
+      >
+        <span class="flag-icon">
+          @if (translationService.currentLang() === 'da') {
+          <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img" />
+          } @else {
+          <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img" />
+          }
+        </span>
+        <mat-icon>arrow_drop_down</mat-icon>
+      </button>
+      <mat-menu #langMenu="matMenu" class="lang-dropdown-menu" [hasBackdrop]="false">
+        <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(langTrigger)">
+          <button mat-menu-item (click)="setLang('en')">
+            <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img flag-option" />
+            <span>{{ 'nav.english' | translate }}</span>
+          </button>
+          <button mat-menu-item (click)="setLang('da')">
+            <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img flag-option" />
+            <span>{{ 'nav.danish' | translate }}</span>
+          </button>
+        </div>
+      </mat-menu>
+      <span class="fastival-badge">2026</span>
+    </div>
+
+    <div class="page-context">
+      @if (authService.isAuthenticated()) {
+      <app-button
+        class="sidebar-toggle"
+        appearance="quiet"
+        iconOnly
+        [icon]="mobileNavigation ? 'menu' : navigationExpanded ? 'menu-fold' : 'menu-unfold'"
+        [expanded]="navigationExpanded"
+        [ariaLabel]="(navigationExpanded ? 'nav.collapseMenu' : 'nav.expandMenu') | translate"
+        [tooltip]="(navigationExpanded ? 'nav.collapseMenu' : 'nav.expandMenu') | translate"
+        (click)="navigationToggled.emit()"
+      />
+      } @if (page[0]; as title) {
+      <div class="page-heading">
+        @if (page[1]; as subpage) {
+        <p class="page-breadcrumb">{{ title | translate }} / {{ subpage | translate }}</p>
         }
-      </span>
-      <mat-icon>arrow_drop_down</mat-icon>
-    </button>
-    <mat-menu #langMenu="matMenu" class="lang-dropdown-menu" [hasBackdrop]="false">
-      <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(langTrigger)">
-        <button mat-menu-item (click)="setLang('en')">
-          <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img flag-option" />
-          <span>{{ 'nav.english' | translate }}</span>
-        </button>
-        <button mat-menu-item (click)="setLang('da')">
-          <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img flag-option" />
-          <span>{{ 'nav.danish' | translate }}</span>
+        <p class="page-title">{{ title | translate }}</p>
+      </div>
+      }
+    </div>
+
+    @if (canSearchParticipants()) {
+    <form class="toolbar-search" role="search" (ngSubmit)="searchParticipants()">
+      <span nz-icon nzType="search" aria-hidden="true"></span>
+      <input
+        appInput
+        type="search"
+        enterkeyhint="search"
+        name="term"
+        autocomplete="off"
+        [attr.aria-label]="'participants.quickSearch.label' | translate"
+        [placeholder]="'participants.quickSearch.placeholder' | translate"
+        [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)"
+      />
+    </form>
+    } @else if (!authService.isAuthenticated()) {
+    <div class="public-links">
+      <app-button appearance="quiet" route="/signup">{{ 'nav.signup' | translate }}</app-button>
+      <app-button appearance="quiet" route="/login">{{ 'nav.login' | translate }}</app-button>
+    </div>
+    }
+
+    <div class="toolbar-actions">
+      @let isDanish = translationService.currentLang() === 'da'; @let languageAction = languageActionKey() | translate;
+      @let language = (isDanish ? 'nav.danish' : 'nav.english') | translate;
+      <app-button
+        appearance="quiet"
+        class="lang-switcher-btn"
+        iconOnly
+        [ariaLabel]="language + ': ' + languageAction"
+        [tooltip]="languageAction"
+        (click)="toggleLanguage()"
+      >
+        <img
+          class="language-flag"
+          [src]="isDanish ? '/assets/img/flag_dk.svg' : '/assets/img/flag_en.svg'"
+          width="24"
+          height="16"
+          alt=""
+        />
+      </app-button>
+
+      @let activeTheme = ('appearance.' + appearance.appearance()) | translate; @let themeAction = themeActionKey() |
+      translate;
+      <app-button
+        appearance="quiet"
+        class="appearance-trigger"
+        iconOnly
+        [icon]="appearance.appearance() === 'light' ? 'sun' : 'moon'"
+        [ariaLabel]="activeTheme + ': ' + themeAction"
+        [tooltip]="themeAction"
+        (click)="toggleAppearance()"
+      />
+
+      @if (authService.isAuthenticated()) { @let user = account();
+      <app-button
+        appearance="quiet"
+        class="account-trigger"
+        iconOnly
+        [menu]="accountMenu"
+        [menuPositions]="trailingMenuPositions"
+        [ariaLabel]="('profile.accountMenu' | translate) + (user ? ' – ' + user.name : '')"
+      >
+        @if (user?.initials; as initials) {
+        <span aria-hidden="true">{{ initials }}</span>
+        } @else {
+        <span nz-icon aria-hidden="true" nzType="user"></span>
+        }
+      </app-button>
+      }
+    </div>
+
+    <ng-template #accountMenu>
+      <div cdkMenu class="toolbar-menu">
+        @if (account(); as user) {
+        <div class="account-details">
+          <strong>{{ user.name }}</strong>
+          @if (user.email) {
+          <span>{{ user.email }}</span>
+          }
+        </div>
+        }
+        <a cdkMenuItem routerLink="/profile">{{ 'profile.edit' | translate }}</a>
+        <app-divider [compact]="true" />
+        <button type="button" cdkMenuItem (cdkMenuItemTriggered)="logout()">
+          <span nz-icon aria-hidden="true" nzType="logout"></span>
+          <span>{{ 'nav.logout' | translate }}</span>
         </button>
       </div>
-    </mat-menu>
+    </ng-template>
   </div>
-
-  <button mat-icon-button (click)="logout()" [title]="'nav.logout' | translate">
-    <mat-icon>logout</mat-icon>
-  </button>
-  } @else {
-  <!-- Language Switcher for Unauthenticated Users -->
-  <div
-    class="menu-hover-wrapper"
-    (mouseenter)="openMenu(langUnauthTrigger)"
-    (mouseleave)="closeMenu(langUnauthTrigger)"
-  >
-    <button
-      mat-button
-      [matMenuTriggerFor]="langUnauthMenu"
-      class="lang-switcher-btn"
-      title="Change Language"
-      #langUnauthTrigger="matMenuTrigger"
-    >
-      <span class="flag-icon">
-        @if (translationService.currentLang() === 'da') {
-        <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img" />
-        } @else {
-        <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img" />
-        }
-      </span>
-      <mat-icon>arrow_drop_down</mat-icon>
-    </button>
-    <mat-menu #langUnauthMenu="matMenu" class="lang-dropdown-menu" [hasBackdrop]="false">
-      <div (mouseenter)="cancelClose()" (mouseleave)="closeMenu(langUnauthTrigger)">
-        <button mat-menu-item (click)="setLang('en')">
-          <img src="/assets/img/flag_en.svg" alt="English Flag" class="flag-img flag-option" />
-          <span>{{ 'nav.english' | translate }}</span>
-        </button>
-        <button mat-menu-item (click)="setLang('da')">
-          <img src="/assets/img/flag_dk.svg" alt="Danish Flag" class="flag-img flag-option" />
-          <span>{{ 'nav.danish' | translate }}</span>
-        </button>
-      </div>
-    </mat-menu>
-  </div>
-
-  <a mat-button routerLink="/signup">{{ 'nav.signup' | translate }}</a>
-  <a mat-button routerLink="/login">{{ 'nav.login' | translate }}</a>
-  }
-</mat-toolbar>
+</header>

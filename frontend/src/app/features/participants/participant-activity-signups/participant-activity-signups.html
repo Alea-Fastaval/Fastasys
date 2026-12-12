@@ -1,9 +1,9 @@
 <app-card [title]="'participants.signups.title' | translate">
   @if (canEdit) {
   <div class="card-actions">
-    <a mat-stroked-button class="edit-signups" [routerLink]="['/participants', participantId, 'signups']">
-      <mat-icon>edit</mat-icon> {{ 'participants.activities.editDelete' | translate }}
-    </a>
+    <app-button class="edit-signups" [route]="['/participants', participantId, 'signups']" icon="edit">
+      {{ 'participants.activities.editDelete' | translate }}
+    </app-button>
   </div>
   } @if (errorKey(); as key) {
   <p class="error">{{ 'participants.messages.' + key | translate }}</p>
@@ -55,13 +55,13 @@
       </tr>
       <tr class="editor-actions">
         <td colspan="4">
-          <button mat-flat-button color="primary" type="button" [disabled]="busy()" (click)="update()">
+          <app-button appearance="primary" [disabled]="busy()" (click)="update()">
             {{ 'participants.signups.update' | translate }}
-          </button>
-          <button mat-button color="warn" type="button" [disabled]="busy()" (click)="remove()">
+          </app-button>
+          <app-button appearance="danger" [disabled]="busy()" (click)="remove()">
             {{ 'participants.signups.delete' | translate }}
-          </button>
-          <button mat-button type="button" (click)="cancel()">{{ 'participants.cancel' | translate }}</button>
+          </app-button>
+          <app-button appearance="quiet" (click)="cancel()">{{ 'participants.cancel' | translate }}</app-button>
         </td>
       </tr>
       } @else {
@@ -99,14 +99,14 @@
     <ol cdkDropList (cdkDropListDropped)="drop($event)">
       @for (conflict of list; track conflict.scheduleId) {
       <li cdkDrag>
-        <mat-icon cdkDragHandle class="handle">drag_indicator</mat-icon>
+        <span nz-icon nzType="holder" aria-hidden="true" cdkDragHandle class="handle"></span>
         <span>{{ conflict.title }}</span>
       </li>
       }
     </ol>
-    <button mat-flat-button color="primary" type="button" [disabled]="busy()" (click)="savePriorities()">
+    <app-button appearance="primary" [disabled]="busy()" (click)="savePriorities()">
       {{ 'participants.signups.update' | translate }}
-    </button>
+    </app-button>
   </div>
   }
 </app-card>

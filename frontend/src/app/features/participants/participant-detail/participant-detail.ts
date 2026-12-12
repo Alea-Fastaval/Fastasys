@@ -2,26 +2,25 @@ import { Component, HostListener, WritableSignal, computed, inject, signal } fro
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { Participant, ParticipantDetails, ParticipantOptions } from '@shared/types';
-import { Card } from '@shared/components';
+import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { AuthService } from '@shared/services';
+import { AuthService, TranslationService } from '@shared/services';
 import { ParticipantFlashService } from '../participant-flash.service';
 import { FocusOnShowDirective } from './focus-on-show.directive';
 import { ParticipantWearComponent } from '../participant-wear/participant-wear';
 import { ParticipantEntranceFoodComponent } from '../participant-entrance-food/participant-entrance-food';
 import { ParticipantSleepingComponent } from '../participant-sleeping/participant-sleeping';
-import { ParticipantPriceComponent } from '../participant-price/participant-price';
+import { ParticipantPriceComponent, priceText } from '../participant-price/participant-price';
 import { ParticipantActivitiesComponent } from '../participant-activities/participant-activities';
 import { ParticipantActivitySignupsComponent } from '../participant-activity-signups/participant-activity-signups';
 import { ParticipantIdCardComponent } from '../participant-id-card/participant-id-card';
 import { ParticipantHeroTasksComponent } from '../participant-hero-tasks/participant-hero-tasks';
 import { ParticipantHeroSignupsComponent } from '../participant-hero-signups/participant-hero-signups';
 import { ParticipantActionsComponent } from '../participant-actions/participant-actions';
+import { ParticipantSheetPreviewComponent } from '../participant-sheet-preview/participant-sheet-preview';
 import {
   PRONOUN_CODES,
   PRONOUN_FIRST_CHOICES,
@@ -100,11 +99,9 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
 @Component({
   selector: 'app-participant-detail',
   imports: [
+    Button,
     FormsModule,
     NgTemplateOutlet,
-    RouterLink,
-    MatButtonModule,
-    MatIconModule,
     Card,
     TranslatePipe,
     FocusOnShowDirective,
@@ -118,6 +115,7 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
     ParticipantHeroTasksComponent,
     ParticipantHeroSignupsComponent,
     ParticipantActionsComponent,
+    ParticipantSheetPreviewComponent,
   ],
   templateUrl: './participant-detail.html',
   styleUrl: './participant-detail.scss',
@@ -127,9 +125,17 @@ export class ParticipantDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly flashService = inject(ParticipantFlashService);
+  private readonly translation = inject(TranslationService);
   // The seat editor (Aktiviteter "Ret/slet") also needs the right to edit activities. Infosys: Activity-admin,
   // Infonaut or admin.
   private readonly mayEditSeats = inject(AuthService).hasPrivilege('activity_edit');
+  // The Indgang/Mad box's "Ret/slet" link to the participant's tickets. The meals are main's food orders, which are
+  // changed on the food pages.
+  public readonly mayEditEntranceFood = inject(AuthService).hasPrivilege('entrance_participant_edit');
+  // The Wear box's "Ret/slet" link to the same page, for the participant's wear
+  public readonly mayEditWear = inject(AuthService).hasPrivilege('wear_participant_edit');
+  // The Heltestyrken, Tilmeldinger box's "Ret/slet" link
+  public readonly mayEditHeroSignups = inject(AuthService).hasPrivilege('hero_force_participant_edit');
 
   public readonly flash = signal(this.flashService.take());
   public readonly participant = signal<Participant | null>(null);
@@ -141,6 +147,9 @@ export class ParticipantDetailComponent {
   public readonly saved = signal<string | null>(null);
   public readonly failed = signal<string | null>(null);
   public readonly errorKey = signal<string | null>(null);
+  // "Nyt kodeord": the participant's new password, shown once (the API keeps only its hash)
+  public readonly newPassword = signal<string | null>(null);
+  public readonly passwordBusy = signal(false);
 
   public readonly pronounFirstChoices = PRONOUN_FIRST_CHOICES;
   public readonly pronounCodes = PRONOUN_CODES;
@@ -437,6 +446,17 @@ export class ParticipantDetailComponent {
     return p.details !== null && !p.details.isActivityLocked;
   }
 
+  // "Afregnet ved check-in": what the participant paid (or got back) at check-in, e.g. "150 DKK"
+  public checkInBalanceText(balance: number): string {
+    return priceText(balance, this.translation.currentLang());
+  }
+
+  // The Pris box's "Forudbetalt": what was paid before check-in, so the differences stay what they were at check-in
+  // (agreed 2026-12-08). Infosys showed betalt_beloeb, which check-in sets to the check-in total.
+  public prepaid(p: Participant): number {
+    return p.amountPaid - (p.checkInBalance ?? 0);
+  }
+
   public selectedLabel(def: EditableField, p: Participant): string {
     if (def.text) return def.text(p);
     const option = def.options?.().find(o => o.value === def.value(p));
@@ -498,12 +518,32 @@ export class ParticipantDetailComponent {
       });
   }
 
+  // "Nyt kodeord" (agreed 2026-12-07): a new 6-digit password for the participant's signup and the Fastaval app. The old
+  // one stops working, so the user confirms first.
+  public createPassword(p: Participant): void {
+    if (this.passwordBusy() || !confirm(this.translation.translate('participants.newPassword.confirm'))) return;
+
+    this.passwordBusy.set(true);
+    this.newPassword.set(null);
+    this.http.post<{ password: string }>(`/api/participants/${p.id}/password`, null).subscribe({
+      next: response => {
+        this.passwordBusy.set(false);
+        this.errorKey.set(null);
+        this.newPassword.set(response.password);
+      },
+      error: () => {
+        this.passwordBusy.set(false);
+        this.errorKey.set('passwordCreateFailed');
+      },
+    });
+  }
+
   // Infosys: the left and right arrow keys show the previous and next participant, unless the user is typing
   @HostListener('document:keyup', ['$event'])
   public onKeyUp(event: KeyboardEvent): void {
     if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.altKey || event.ctrlKey) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest('textarea, input, select, mat-select') || this.editor()) return;
+    if (target?.closest('textarea, input, select, nz-select') || this.editor()) return;
 
     const participant = this.participant();
     const id = event.key === 'ArrowLeft' ? participant?.previousId : participant?.nextId;
@@ -524,6 +564,7 @@ export class ParticipantDetailComponent {
     this.participant.set(null);
     this.notFound.set(false);
     this.editor.set(null);
+    this.newPassword.set(null);
     this.http.get<Participant>(`/api/participants/${id}`).subscribe({
       next: participant => {
         this.participant.set(participant);

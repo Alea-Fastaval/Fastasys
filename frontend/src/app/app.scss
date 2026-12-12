@@ -1,4 +1,45 @@
+:host {
+  --fs-header-height: 64px;
+
+  display: block;
+  min-height: 100dvh;
+}
+
+.app-layout {
+  flex-direction: row;
+  align-items: flex-start;
+  min-height: calc(100dvh - var(--fs-header-height));
+  background: var(--fs-canvas);
+}
+
+.app-sider {
+  position: sticky;
+  top: var(--fs-header-height);
+  min-height: calc(100dvh - var(--fs-header-height));
+  background: var(--fs-sidebar);
+  border-inline-end: 1px solid var(--fs-divider);
+}
+
 .content {
-  min-height: calc(100vh - 64px);
-  background-color: #f8fafc;
+  flex: 1;
+  min-width: 0;
+  min-height: calc(100dvh - var(--fs-header-height));
+  background: var(--fs-canvas);
+}
+
+@media (max-width: 900px) {
+  :host {
+    --fs-header-height: 104px;
+  }
+}
+
+@media print {
+  .app-sider {
+    display: none;
+  }
+
+  .app-layout {
+    display: block;
+    min-height: 0;
+  }
 }

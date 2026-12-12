@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { describe, it, expect } from 'vitest';
+import { describe, afterEach, it, expect } from 'vitest';
 import { ParticipantPrice } from '@shared/types';
-import { ParticipantPriceComponent, priceDifferences, priceText } from './participant-price';
+import { TranslationService } from '@shared/services';
+import { ParticipantPriceComponent, amountText, priceDifferences, priceText } from './participant-price';
 
 // Totals as the API works them out (ParticipantPriceDto): 400 + 150 + 90 + 200 + 75 + 50 and the same with 30
 const price: ParticipantPrice = {
@@ -19,6 +20,9 @@ const price: ParticipantPrice = {
   checkInTotal: 905,
 };
 
+// Food prices with øre: 45.50 + 30 for food
+const withØre: ParticipantPrice = { ...price, food: 75.5, signupTotal: 890.5, checkInTotal: 830.5 };
+
 describe('priceText (an amount in the Infosys Pris breakdown)', () => {
   it('shows whole kroner followed by DKK (Infosys: ",-"; changed 2026-11-21)', () => {
     expect(priceText(450)).toBe('450 DKK');
@@ -29,6 +33,27 @@ describe('priceText (an amount in the Infosys Pris breakdown)', () => {
 
   it('keeps the minus of a negative amount', () => {
     expect(priceText(-150)).toBe('-150 DKK');
+    expect(priceText(-0.5)).toBe('-0,50 DKK');
+  });
+
+  it('shows øre only when there are any, after the Danish or English decimal separator (agreed 2026-12-05)', () => {
+    expect(priceText(45.5)).toBe('45,50 DKK');
+    expect(priceText(45.05, 'da')).toBe('45,05 DKK');
+    expect(priceText(45.5, 'en')).toBe('45.50 DKK');
+    expect(priceText(450, 'en')).toBe('450 DKK');
+  });
+
+  it('rounds to øre, so sums show no floating-point noise', () => {
+    expect(priceText(0.1 + 0.2)).toBe('0,30 DKK');
+    expect(priceText(1010.5 - 1010.5 + 1e-9)).toBe('0 DKK');
+  });
+});
+
+describe('amountText (an amount without DKK)', () => {
+  it('is the amount of priceText', () => {
+    expect(amountText(905)).toBe('905');
+    expect(amountText(830.5)).toBe('830,50');
+    expect(amountText(830.5, 'en')).toBe('830.50');
   });
 });
 
@@ -55,7 +80,7 @@ describe('ParticipantPriceComponent', () => {
     if (!current) throw new Error('Nothing rendered');
     return current;
   };
-  const render = async (value: ParticipantPrice | null, amountPaid: number, dictionary: object = {}) => {
+  const render = async (value: ParticipantPrice, amountPaid: number, dictionary: object = {}) => {
     await TestBed.configureTestingModule({
       imports: [ParticipantPriceComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -65,7 +90,7 @@ describe('ParticipantPriceComponent', () => {
     current.componentRef.setInput('amountPaid', amountPaid);
     current.detectChanges();
     TestBed.inject(HttpTestingController)
-      .match('/assets/i18n/en.json')
+      .match(req => req.url.startsWith('/assets/i18n/'))
       .forEach(req => req.flush(dictionary));
     current.detectChanges();
     return current.nativeElement as HTMLElement;
@@ -73,12 +98,8 @@ describe('ParticipantPriceComponent', () => {
   const rowText = (row: Element) =>
     [...row.querySelectorAll('td')].map(td => td.textContent?.replace(/\s+/g, ' ').trim()).filter(text => text);
 
-  it('says that prices are not ported yet while there is no data', async () => {
-    const element = await render(null, 450);
-
-    expect(element.querySelector('.not-ported')?.textContent).toContain('participants.price.notPorted');
-    expect(element.querySelector('.price-breakdown')).toBeNull();
-  });
+  // TranslationService keeps the chosen language in localStorage
+  afterEach(() => globalThis.localStorage?.removeItem('fastasys_lang'));
 
   it('shows the lines in the Infosys order with the totals and differences', async () => {
     const element = await render(price, 450);
@@ -101,7 +122,27 @@ describe('ParticipantPriceComponent', () => {
       ['participants.price.checkInTotal', '905 DKK'],
       ['participants.price.checkInDifference', '455 DKK'],
     ]);
-    expect(element.querySelector('.not-ported')).toBeNull();
+  });
+
+  it('shows an original price of 0 without a confirmed signup, like Infosys', async () => {
+    const element = await render({ ...price, originalPrice: 0 }, 450);
+
+    const rows = [...element.querySelectorAll('.price-breakdown tr')].map(rowText);
+    expect(rows[0]).toEqual(['participants.price.originalPrice', '0 DKK']);
+    expect(rows.filter(row => row.length === 0).length).toBe(2);
+  });
+
+  it('shows øre in the language of the page', async () => {
+    const element = await render(withØre, 450);
+    // The tests start in English
+    expect(element.querySelector('.food .amount')?.textContent?.trim()).toBe('75.50 DKK');
+    expect(element.querySelector('.signup-difference .amount')?.textContent?.trim()).toBe('440.50 DKK');
+
+    TestBed.inject(TranslationService).setLanguage('da');
+    fixture().detectChanges();
+
+    expect(element.querySelector('.food .amount')?.textContent?.trim()).toBe('75,50 DKK');
+    expect(element.querySelector('.check-in-total .amount')?.textContent?.trim()).toBe('830,50 DKK');
   });
 
   it('underlines Alea and the differences, and highlights the differences, like Infosys', async () => {
@@ -116,12 +157,12 @@ describe('ParticipantPriceComponent', () => {
   });
 
   it('puts the check-in total and the amount paid into the label of the last line', async () => {
-    const element = await render(price, 450, {
+    const element = await render(withØre, 450, {
       participants: { price: { checkInDifference: 'Difference ved check-ind ({{total}} - {{paid}}):' } },
     });
 
     expect(element.querySelector('.check-in-difference td')?.textContent?.trim()).toBe(
-      'Difference ved check-ind (905 - 450):',
+      'Difference ved check-ind (830.50 - 450):',
     );
   });
 

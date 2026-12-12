@@ -1,0 +1,87 @@
+<ul
+  nz-menu
+  nzMode="inline"
+  [nzInlineCollapsed]="collapsed"
+  [nzInlineIndent]="12"
+  [nzSelectable]="false"
+  class="fs-menu"
+  (nzClick)="navigated.emit()"
+>
+  @for (item of items; track item.key) { @if ('children' in item) {
+  <li
+    nz-submenu
+    nzMenuClassName="fs-menu-popup"
+    nzTriggerSubMenuAction="click"
+    [class.fs-menu-group-active]="item.selected"
+    [nzTitle]="title"
+    [nzOpen]="openGroup() === item.key"
+    (nzOpenChange)="onGroupOpen(item.key, $event)"
+  >
+    <ng-template #title>
+      <button
+        type="button"
+        class="fs-menu-entry fs-menu-trigger"
+        [attr.data-menu-key]="item.key"
+        [attr.aria-label]="item.label"
+        [attr.title]="collapsed ? item.label : null"
+        [attr.aria-expanded]="openGroup() === item.key"
+        (keydown.arrowdown)="showGroup($event, item.key, links)"
+        (keydown.escape)="closeGroup($event, item.key)"
+      >
+        <ng-container *ngTemplateOutlet="entry; context: { $implicit: item }" />
+      </button>
+    </ng-template>
+    <ul
+      #links
+      class="fs-menu-links"
+      (keydown.arrowdown)="moveWithinGroup($event, links, 1)"
+      (keydown.arrowup)="moveWithinGroup($event, links, -1)"
+      (keydown.escape)="closeGroup($event, item.key)"
+    >
+      @for (link of item.children; track link.key) {
+      <li nz-menu-item [nzSelected]="!!link.selected" [nzDisabled]="!link.route">
+        <ng-container *ngTemplateOutlet="destination; context: { $implicit: link }" />
+      </li>
+      }
+    </ul>
+  </li>
+  } @else {
+  <li nz-menu-item [nzSelected]="!!item.selected" [nzDisabled]="!item.route">
+    <ng-container *ngTemplateOutlet="destination; context: { $implicit: item }" />
+  </li>
+  } }
+</ul>
+
+<ng-template #destination let-item>
+  @if (item.route) {
+  <a
+    class="fs-menu-entry"
+    [class.is-active]="item.selected"
+    [attr.aria-current]="item.selected ? 'page' : null"
+    [attr.aria-label]="collapsed && item.icon ? item.label : null"
+    [attr.title]="collapsed && item.icon ? item.label : null"
+    [routerLink]="item.route"
+    [queryParams]="item.queryParams"
+  >
+    <ng-container *ngTemplateOutlet="entry; context: { $implicit: item }" />
+  </a>
+  } @else {
+  <button
+    class="fs-menu-entry"
+    type="button"
+    [attr.aria-label]="collapsed && item.icon ? item.label : null"
+    [attr.title]="collapsed && item.icon ? item.label : null"
+    disabled
+  >
+    <ng-container *ngTemplateOutlet="entry; context: { $implicit: item }" />
+  </button>
+  }
+</ng-template>
+
+<ng-template #entry let-item>
+  @if (item.icon) {
+  <span nz-icon [nzType]="item.icon" aria-hidden="true"></span>
+  } @if (!collapsed || !item.icon) {
+  <span>{{ item.label }}</span>
+  }
+</ng-template>

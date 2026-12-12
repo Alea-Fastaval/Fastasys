@@ -1,5 +1,5 @@
 .page-container {
-  padding: 2rem;
+  padding: clamp(var(--fs-space-4), 3vw, 2rem);
   max-width: 1000px;
   margin: 0 auto;
 }
@@ -18,13 +18,13 @@
 
 .flash {
   padding: 0.75rem 1rem;
-  border-radius: 8px;
-  background: #ecfdf5;
-  color: #065f46;
+  border-radius: var(--fs-radius);
+  background: var(--fs-success-bg);
+  color: var(--fs-success);
 
   &.error {
-    background: #fef2f2;
-    color: #991b1b;
+    background: var(--fs-danger-bg);
+    color: var(--fs-danger);
   }
 }
 
@@ -64,7 +64,7 @@
 
 // A field whose feature is not ported yet
 dd.not-ported {
-  color: #6b7280;
+  color: var(--fs-muted);
   font-style: italic;
 }
 
@@ -74,7 +74,7 @@ dd.not-ported {
   justify-content: flex-end;
   gap: 0.5rem;
   padding-top: 1rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--fs-divider);
 }
 
 app-card {
@@ -84,7 +84,7 @@ app-card {
 
 hr {
   border: none;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--fs-divider);
   margin: 1rem 0;
 }
 
@@ -119,23 +119,23 @@ hr {
 
   // Infosys flashes a field green when it was saved and red when it failed
   &.saved {
-    background-color: #bbf7d0;
+    background-color: var(--fs-success-bg);
     transition: none;
   }
 
   &.failed {
-    background-color: #fecaca;
+    background-color: var(--fs-danger-bg);
     transition: none;
   }
 }
 
 .editable {
   cursor: pointer;
-  border-bottom: 1px dashed #9ca3af;
+  border-bottom: 1px dashed var(--fs-control-border);
 
   &:hover,
   &:focus {
-    background: #f3f4f6;
+    background: var(--fs-canvas);
     outline: none;
   }
 }
@@ -205,9 +205,9 @@ hr {
   width: 100%;
   min-height: 7rem;
   padding: 0.6rem 0.75rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--fs-control-border);
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--fs-surface);
   font: inherit;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -218,13 +218,13 @@ hr {
     background-color 2s;
 
   &:hover {
-    border-color: #6b7280;
+    border-color: var(--fs-muted);
   }
 
   &:focus,
   &:focus-visible {
     outline: none;
-    border-color: #3f51b5;
+    border-color: var(--fs-focus);
     box-shadow: 0 0 0 2px rgba(63, 81, 181, 0.25);
   }
 
@@ -234,7 +234,7 @@ hr {
   }
 
   .placeholder {
-    color: #9ca3af;
+    color: var(--fs-control-border);
     font-style: italic;
   }
 }
@@ -251,12 +251,12 @@ textarea.note-box {
 
 // Infosys flashes a saved note green and a failed one red
 .note.saved .note-box {
-  background-color: #bbf7d0;
+  background-color: var(--fs-success-bg);
   transition: none;
 }
 
 .note.failed .note-box {
-  background-color: #fecaca;
+  background-color: var(--fs-danger-bg);
   transition: none;
 }
 

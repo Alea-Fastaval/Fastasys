@@ -1,0 +1,182 @@
+<div class="page-container">
+  <header>
+    <h1>{{ 'emailTemplates.title' | translate }}</h1>
+    <p>{{ 'emailTemplates.description' | translate }}</p>
+  </header>
+
+  @if (error(); as currentError) {
+  <p class="feedback" role="alert">{{ 'emailTemplates.' + currentError | translate }}</p>
+  @if (currentError === 'loadFailed' && !catalogLoading()) { @if (selected()) {
+  <app-button appearance="quiet" (click)="retryDetail()">{{ 'emailTemplates.retry' | translate }}</app-button>
+  } @else {
+  <app-button appearance="quiet" (click)="loadCatalog()">{{ 'emailTemplates.retry' | translate }}</app-button>
+  } } } @if (catalogLoading() || detailLoading()) {
+  <p role="status">{{ 'emailTemplates.loading' | translate }}</p>
+  } @if (!catalogLoading() && !error() && !catalog().length) {
+  <p role="status">{{ 'emailTemplates.empty' | translate }}</p>
+  } @if (catalog().length) {
+  <div class="workspace">
+    <nav class="catalog" aria-labelledby="email-template-library">
+      <h2 id="email-template-library">{{ 'emailTemplates.library' | translate }}</h2>
+      @for (group of groups(); track group.category) {
+      <h3>{{ translatedOr('emailTemplates.categories.' + group.category, group.category) }}</h3>
+      <ul>
+        @for (item of group.entries; track item.key) {
+        <li>
+          <app-button
+            size="small"
+            [appearance]="selected()?.key === item.key ? 'secondary' : 'quiet'"
+            [pressed]="selected()?.key === item.key"
+            [disabled]="selectionLocked()"
+            [attr.data-template]="item.key"
+            (click)="selectTemplate(item)"
+          >
+            {{ translatedOr('emailTemplates.names.' + item.key, item.name) }}
+          </app-button>
+        </li>
+        }
+      </ul>
+      }
+    </nav>
+
+    @if (selected(); as entry) {
+    <section class="main-panel" aria-labelledby="email-template-heading" [attr.aria-busy]="detailLoading() || saving()">
+      <div class="template-heading">
+        <h2 id="email-template-heading">{{ translatedOr('emailTemplates.names.' + entry.key, entry.name) }}</h2>
+        <app-badge [variant]="entry.sourceStatus === 'reference' ? 'warning' : 'neutral'">
+          {{ translatedOr('emailTemplates.sourceStatus.' + entry.sourceStatus, entry.sourceStatus) }}
+        </app-badge>
+      </div>
+      <fieldset class="languages">
+        <legend>{{ 'emailTemplates.language' | translate }}</legend>
+        @for (locale of entry.languages; track locale) {
+        <app-button
+          size="small"
+          [appearance]="language() === locale ? 'secondary' : 'quiet'"
+          [pressed]="language() === locale"
+          [disabled]="selectionLocked()"
+          [attr.data-language]="locale"
+          (click)="selectLanguage(locale)"
+        >
+          {{ translatedOr('emailTemplates.locales.' + locale, locale) }}
+        </app-button>
+        }
+      </fieldset>
+
+      @if (template(); as currentTemplate) { @if (dirty()) {
+      <p class="hint" role="status">{{ 'emailTemplates.unsaved' | translate }}</p>
+      } @if (saved()) {
+      <p class="hint" role="status">{{ 'emailTemplates.saved' | translate }}</p>
+      }
+      <div class="edit-grid">
+        <app-card>
+          <form aria-labelledby="email-editor-heading" (submit)="$event.preventDefault(); save()">
+            <h3 id="email-editor-heading">{{ 'emailTemplates.editor' | translate }}</h3>
+            <label for="email-template-subject">{{ 'emailTemplates.subject' | translate }}</label>
+            <input
+              #subjectInput
+              appInput
+              id="email-template-subject"
+              name="subject"
+              [attr.maxlength]="maxSubject"
+              [value]="subject()"
+              (input)="edit('subject', subjectInput.value)"
+              (focusin)="focusedField.set('subject')"
+              [readonly]="saving()"
+              required
+            />
+            <label for="email-template-body">{{ 'emailTemplates.body' | translate }}</label>
+            <textarea
+              #bodyInput
+              appInput
+              id="email-template-body"
+              name="body"
+              rows="14"
+              [attr.maxlength]="maxBody"
+              [value]="body()"
+              (input)="edit('body', bodyInput.value)"
+              (focusin)="focusedField.set('body')"
+              [readonly]="saving()"
+              aria-describedby="email-template-body-help"
+              required
+            ></textarea>
+            <p class="hint" id="email-template-body-help">{{ 'emailTemplates.bodyHelp' | translate }}</p>
+
+            @if (currentTemplate.placeholders.length) {
+            <fieldset class="placeholders">
+              <legend>{{ 'emailTemplates.placeholders' | translate }}</legend>
+              <p class="hint">
+                {{ (focusedField() === 'subject' ? 'emailTemplates.insertSubjectHelp' : 'emailTemplates.insertHelp') |
+                translate }}
+              </p>
+              <ul>
+                @for (item of currentTemplate.placeholders; track item.key) {
+                <li>
+                  <app-button
+                    size="small"
+                    [disabled]="saving() || !canInsertPlaceholder(item.key)"
+                    [attr.data-placeholder]="item.key"
+                    [ariaLabel]="'emailTemplates.insert' | translate: { name: item.label }"
+                    (click)="insertPlaceholder(item.key)"
+                  >
+                    {{ item.label }}
+                  </app-button>
+                  @if (item.required) {
+                  <span class="hint">{{ 'emailTemplates.required' | translate }}</span>
+                  }
+                </li>
+                }
+              </ul>
+            </fieldset>
+            }
+
+            <div class="actions">
+              <app-button
+                type="submit"
+                appearance="primary"
+                data-action="save"
+                [disabled]="!dirty() || !valid() || saving() || error() === 'conflict'"
+              >
+                {{ (saving() ? 'emailTemplates.saving' : 'common.save') | translate }}
+              </app-button>
+              <app-button data-action="preview" [disabled]="!valid() || saving() || previewing()" (click)="preview()">
+                {{ 'emailTemplates.preview' | translate }}
+              </app-button>
+              @if (dirty()) {
+              <app-button appearance="quiet" data-action="discard" [disabled]="saving()" (click)="discard()">
+                {{ (error() === 'conflict' ? 'emailTemplates.reload' : 'emailTemplates.discard') | translate }}
+              </app-button>
+              }
+            </div>
+          </form>
+        </app-card>
+
+        <app-card>
+          <h3>{{ 'emailTemplates.preview' | translate }}</h3>
+          <p class="hint">{{ 'emailTemplates.previewHelp' | translate }}</p>
+          @if (previewing()) {
+          <p role="status">{{ 'emailTemplates.previewing' | translate }}</p>
+          } @if (previewResult(); as rendered) {
+          <div aria-live="polite">
+            <p class="preview-subject"><strong>{{ rendered.subject }}</strong></p>
+            <div class="preview-body">{{ rendered.body }}</div>
+          </div>
+          }
+        </app-card>
+      </div>
+
+      @if (currentTemplate.sourcePaths.length) {
+      <details class="sources">
+        <summary>{{ 'emailTemplates.source' | translate }}</summary>
+        <ul>
+          @for (path of currentTemplate.sourcePaths; track path) {
+          <li><code>{{ path }}</code></li>
+          }
+        </ul>
+      </details>
+      } }
+    </section>
+    }
+  </div>
+  }
+</div>

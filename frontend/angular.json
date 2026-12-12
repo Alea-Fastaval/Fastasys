@@ -23,19 +23,36 @@
             },
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
+            "stylePreprocessorOptions": {
+              "includePaths": ["node_modules"]
+            },
             "assets": [
               {
                 "glob": "**/*",
                 "input": "public"
               }
             ],
-            "styles": [
-              "src/styles.scss"
-            ]
+            "styles": ["src/fastasys-theme.less", "src/styles.scss"]
           },
           "configurations": {
+            "signup-preview": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.signup-preview.ts"
+                },
+                {
+                  "replace": "src/app/features/signup/signup-preview.routes.ts",
+                  "with": "src/app/features/signup/signup-preview.dev-routes.ts"
+                }
+              ]
+            },
             "production": {
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "optimization": { "fonts": false }
             },
             "development": {
               "optimization": false,
@@ -48,9 +65,13 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "proxyConfig": "proxy.conf.json"
+            "proxyConfig": "proxy.conf.json",
+            "prebundle": { "exclude": ["@phosphor-icons/core"] }
           },
           "configurations": {
+            "signup-preview": {
+              "buildTarget": "fastasys:build:signup-preview"
+            },
             "production": {
               "buildTarget": "fastasys:build:production"
             },
@@ -71,19 +92,14 @@
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
-            "lintFilePatterns": [
-              "src/**/*.ts",
-              "src/**/*.html"
-            ]
+            "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"]
           }
         }
       }
     }
   },
   "cli": {
-    "schematicCollections": [
-      "angular-eslint"
-    ],
+    "schematicCollections": ["angular-eslint"],
     "analytics": false
   }
 }

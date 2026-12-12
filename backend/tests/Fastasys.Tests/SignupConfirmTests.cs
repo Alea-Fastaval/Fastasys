@@ -1,0 +1,1044 @@
+using System.Text.Json.Nodes;
+using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace Fastasys.Tests;
+
+// Pins api/signup/confirm, api/signup/load and an edit's api/signup/submit (Infosys SignupApiController
+// confirmSignup/loadSignup), ported on 2026-12-07 as step 9d: one transaction (B1), a token confirmed once, the
+// participant's password (6 digits, hashed, shown once, 10 wrong tries lock it for 15 minutes, a limit per address),
+// what an edit keeps, and the load with warnings (B13).
+public class SignupConfirmTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private sealed class TestClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private static readonly ConventionOptions Convention = new()
+    {
+        Start = new DateOnly(2027, 3, 24),
+        End = new DateOnly(2027, 3, 29),
+        SignupStart = new DateOnly(2027, 2, 1),
+        SignupEnd = new DateOnly(2027, 2, 28),
+        PayByDay = new DateOnly(2027, 3, 30),
+    };
+
+    private static readonly DateTimeOffset OnTime = new(2027, 2, 15, 12, 0, 0, TimeSpan.Zero);
+
+    private const int Partout = 1;
+    private const int DayTicket = 2;
+    private const int StaffPartout = 3;
+    private const int BankFee = 4;
+    private const int Schedule = 10;
+
+    private readonly TestClock clock = new(OnTime);
+
+    private SignupPasswordGuard guard = new(Options.Create(new SignupClientOptions()));
+
+    private static SignupItemDefinition Item(string id, bool required = false) =>
+        new() { InfosysId = id, Required = required };
+
+    private static SignupPageDefinition Page(int order, string? module, params SignupItemDefinition[] items) =>
+        new()
+        {
+            Order = order,
+            Sections =
+            [
+                new SignupSectionDefinition { Items = items },
+                .. module == null
+                    ? Array.Empty<SignupSectionDefinition>()
+                    : [new SignupSectionDefinition { Module = module }],
+            ],
+        };
+
+    private static async Task<InfosysDbContext> FormAsync(DbContextOptions<InfosysDbContext>? options = null)
+    {
+        var db = new InfosysDbContext(
+            options ?? new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        );
+        if (db.Database.IsNpgsql())
+            await db.Database.MigrateAsync(Ct);
+        else
+            await db.Database.EnsureCreatedAsync(Ct);
+        (await db.SignupSettings.SingleAsync(Ct)).IsOpen = true;
+        db.SignupConfigModules.AddRange(
+            new SignupConfigModule
+            {
+                Key = "main",
+                Definition = """{"age_kid":15,"age_young":21,"main_signup_only":{"pages":["activity"]}}""",
+            },
+            new SignupConfigModule
+            {
+                Key = "activities",
+                Definition = """{"choices":{"prio":{"da":["1","2","3","4"],"en":["1","2","3","4"]}}}""",
+            }
+        );
+        db.SignupFormPages.AddRange(
+            Form(
+                "practical",
+                Page(
+                    1,
+                    "pronouns",
+                    Item("participant", required: true),
+                    Item("fornavn", required: true),
+                    Item("birthdate"),
+                    Item("email"),
+                    Item("gdpr_accept")
+                )
+            ),
+            Form("entry", Page(2, null, Item("entry:partout"), Item("entry:1"))),
+            Form("activity", Page(3, "activities", Item("activity_language:dansk"), Item("activity_language:engelsk"))),
+            Form("together", Page(4, "hero"))
+        );
+        // The participant categories, countries and hero task categories are the seeded ones
+        db.TicketTypes.AddRange(
+            Ticket(Partout, "Indgang - Partout", 400, TicketKind.Entrance, partout: true),
+            Ticket(DayTicket, "Indgang - Enkelt", 120, TicketKind.Entrance, partout: false),
+            Ticket(StaffPartout, "GRATIST Partout", 0, TicketKind.Entrance, partout: true, offered: false),
+            Ticket(BankFee, "Bankoverførselsgebyr", 20, TicketKind.BankFee, partout: false)
+        );
+        db.Activities.Add(
+            new Activity
+            {
+                Id = 1,
+                Title = "Scenarie",
+                Type = ActivityType.Scenario,
+                GameMastersPerTeam = 1,
+                MaxPlayersPerTeam = 5,
+                Price = 30,
+            }
+        );
+        db.Schedules.Add(
+            new Schedule
+            {
+                Id = Schedule,
+                ActivityId = 1,
+                StartTime = new DateTime(2027, 3, 25, 10, 0, 0, DateTimeKind.Utc),
+                EndTime = new DateTime(2027, 3, 25, 14, 0, 0, DateTimeKind.Utc),
+            }
+        );
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        return db;
+    }
+
+    private static SignupFormPage Form(string key, SignupPageDefinition page) =>
+        new() { Key = key, Definition = SignupFormJson.Serialize(page) };
+
+    private static TicketType Ticket(
+        int id,
+        string name,
+        int price,
+        TicketKind kind,
+        bool partout,
+        bool offered = true
+    ) =>
+        new()
+        {
+            Id = id,
+            Name = name,
+            Price = price,
+            Day = Convention.Start!.Value,
+            Kind = kind,
+            IsAllConvention = partout,
+            IsOfferedInSignup = offered,
+        };
+
+    private SignupController Signup(InfosysDbContext db, SignupQuoteAccess? quoteAccess = null) =>
+        new(
+            db,
+            Options.Create(Convention),
+            clock,
+            guard,
+            NullLogger<SignupController>.Instance,
+            quoteAccess: quoteAccess
+        );
+
+    private static JsonObject NewSignup() =>
+        JsonNode
+            .Parse(
+                """
+                {
+                  "practical": {
+                    "participant": "Deltager", "fornavn": "Test", "birthdate": "1990-05-01",
+                    "email": "test@example.invalid", "gdpr_accept": "on", "pronouns": "ask"
+                  },
+                  "entry": { "entry:partout": "on" },
+                  "activity": { "activity_language:dansk": "on", "activity:10": "1" },
+                  "together": { "hero:2027-03-25-morning": "on" }
+                }
+                """
+            )!
+            .AsObject();
+
+    private static (int Status, T Value) Result<T>(ActionResult<T> result)
+    {
+        var objectResult = Assert.IsAssignableFrom<ObjectResult>(result.Result);
+        return (objectResult.StatusCode ?? 200, Assert.IsAssignableFrom<T>(objectResult.Value));
+    }
+
+    private async Task<string> SubmitAsync(InfosysDbContext db, JsonObject signup, SignupInfoDto? info = null)
+    {
+        var (status, response) = Result(
+            await Signup(db)
+                .Submit(
+                    new SignupSubmitRequestDto
+                    {
+                        Signup = signup,
+                        Language = "da",
+                        Info = info,
+                    },
+                    Ct
+                )
+        );
+        Assert.True(status == 200, response.Result.Errors.ToJsonString());
+        return response.Token!;
+    }
+
+    private async Task<(int Status, SignupConfirmResponseDto Response)> ConfirmAsync(
+        InfosysDbContext db,
+        string token,
+        SignupInfoDto? info = null
+    ) => Result(await Signup(db).Confirm(new SignupConfirmRequestDto { Token = token, Info = info }, Ct));
+
+    private async Task<(int Status, SignupLoadResponseDto Response)> LoadAsync(
+        InfosysDbContext db,
+        string id,
+        string password
+    ) => Result(await Signup(db).Load(new SignupLoadRequestDto { Id = id, Password = password }, Ct));
+
+    private static string ErrorType(JsonObject errors) => (string)errors["confirm"]![0]!["type"]!;
+
+    // A participant who signed up before, with the given password
+    private static async Task<Participant> ExistingAsync(InfosysDbContext db, int id, string password = "123456")
+    {
+        var participant = new Participant
+        {
+            Id = id,
+            FirstName = "Før",
+            Email = $"p{id}@example.invalid",
+            BirthDate = new DateOnly(1990, 5, 1),
+            Pronouns = "ask",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+            AmountPaid = 100,
+        };
+        db.Participants.Add(participant);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        return participant;
+    }
+
+    private static SignupInfoDto Info(int id, string password = "123456") => new() { Id = id, Password = password };
+
+    [Fact]
+    public async Task RepeatedPriceEstimates_DoNotStoreADraft_AndUseTheReviewedPriceRules()
+    {
+        using var db = await FormAsync();
+        var controller = Signup(db);
+        var quoteRequest = new SignupQuoteRequestDto(NewSignup(), "da", null);
+        var (status, quote) = Result(await controller.Quote(quoteRequest, Ct));
+        Assert.Equal(200, status);
+        Assert.Equal(new SignupQuoteDto(430, 0), quote);
+
+        var activity = await db.Activities.SingleAsync(Ct);
+        activity.Price = 80;
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var (_, newQuote) = Result(await controller.Quote(quoteRequest, Ct));
+        Assert.Equal(new SignupQuoteDto(480, 0), newQuote);
+
+        var incomplete = NewSignup();
+        incomplete["practical"]!["fornavn"] = "";
+        var (_, noQuote) = Result(await controller.Quote(new SignupQuoteRequestDto(incomplete, "da", null), Ct));
+        Assert.Equal(new SignupQuoteDto(null, null, "incomplete"), noQuote);
+        Assert.Empty(db.ChangeTracker.Entries<Participant>());
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+        Assert.Empty(await db.SignupConfirmationMailIntents.ToListAsync(Ct));
+        var review = Result(
+            await controller.Submit(new SignupSubmitRequestDto { Signup = NewSignup(), Language = "da" }, Ct)
+        ).Value;
+        Assert.Equal(newQuote.Total, review.Result.Total);
+        Assert.NotNull(review.Token);
+    }
+
+    [Fact]
+    public async Task EditingEstimate_UsesOnlyAuthenticatedParticipant_AndDoesNotMutateTheAccount()
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 1);
+        await ExistingAsync(db, 2);
+        var quoteAccess = new SignupQuoteAccess(new EphemeralDataProtectionProvider(), clock);
+        var controller = Signup(db, quoteAccess);
+
+        var (_, refused) = Result(await controller.Load(new SignupLoadRequestDto { Id = "1", Password = "bad" }, Ct));
+        Assert.Null(refused.QuoteAccess);
+
+        var (_, loaded) = Result(await controller.Load(new SignupLoadRequestDto { Id = "1", Password = "123456" }, Ct));
+        Assert.NotNull(loaded.QuoteAccess);
+        var existing = await db.Participants.SingleAsync(p => p.Id == 1, Ct);
+        existing.FailedPasswordAttempts = 2;
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var quoteRequest = new SignupQuoteRequestDto(NewSignup(), "da", loaded.QuoteAccess);
+        var (status, quote) = Result(await controller.Quote(quoteRequest, Ct));
+        Assert.Equal(200, status);
+        Assert.Equal(new SignupQuoteDto(430, 100), quote);
+        Assert.Empty(db.ChangeTracker.Entries<Participant>());
+        var after = await db.Participants.AsNoTracking().SingleAsync(p => p.Id == 1, Ct);
+        Assert.Equal(("Før", 100, 2), (after.FirstName, after.AmountPaid, after.FailedPasswordAttempts));
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+
+        // A differently keyed issuer (restart or another environment) fails closed.
+        var otherIssuer = new SignupQuoteAccess(new EphemeralDataProtectionProvider(), clock);
+        Assert.Equal(401, Result(await Signup(db, otherIssuer).Quote(quoteRequest, Ct)).Status);
+        Assert.Equal(401, Result(await controller.Quote(quoteRequest with { QuoteAccess = "not-a-token" }, Ct)).Status);
+
+        // A lock or code renewal revokes access immediately, without trying a password.
+        existing = await db.Participants.SingleAsync(p => p.Id == 1, Ct);
+        existing.PasswordLockedUntil = clock.Now.UtcDateTime.AddMinutes(15);
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal(401, Result(await controller.Quote(quoteRequest, Ct)).Status);
+        ParticipantPasswords.Renew(existing);
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal(401, Result(await controller.Quote(quoteRequest, Ct)).Status);
+
+        var renewedAccess = quoteAccess.Issue(existing);
+        Assert.NotNull(renewedAccess);
+        clock.Now += TimeSpan.FromMinutes(31);
+        Assert.Equal(401, Result(await controller.Quote(quoteRequest with { QuoteAccess = renewedAccess }, Ct)).Status);
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Quotes_WhenClosed_DontReturnATotal()
+    {
+        using var db = await FormAsync();
+        (await db.SignupSettings.SingleAsync(Ct)).IsOpen = false;
+        await db.SaveChangesAsync(Ct);
+        var (status, response) = Result(await Signup(db).Quote(new SignupQuoteRequestDto(NewSignup(), "da", null), Ct));
+        Assert.Equal(403, status);
+        Assert.Equal(new SignupQuoteDto(null, null, "signup_closed"), response);
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+    }
+
+    [PostgresFact]
+    public async Task StoredDatesDriveStatusConfigQuoteAndConfirmationAcrossCopenhagenMidnight()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var settings = await db.SignupSettings.SingleAsync(Ct);
+        settings.DatesRevision = 1;
+        settings.SignupStart = new DateOnly(2027, 2, 16);
+        settings.SignupEnd = new DateOnly(2027, 2, 16);
+        settings.ConventionStart = Convention.Start;
+        settings.ConventionEnd = Convention.End;
+        settings.PayByDay = new DateOnly(2027, 3, 19);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var controller = Signup(db);
+        var status = new SignupStatusController(db, Options.Create(Convention), clock);
+        var quote = new SignupQuoteRequestDto(NewSignup(), "da", null);
+        var submit = new SignupSubmitRequestDto { Signup = NewSignup(), Language = "da" };
+
+        // One second before the stored opening day. The environment default would already be open.
+        clock.Now = new DateTimeOffset(2027, 2, 15, 22, 59, 59, TimeSpan.Zero);
+        Assert.False(Result(await status.Get(Ct)).Value.IsSignupOpen);
+        Assert.Equal(403, Result(await controller.Quote(quote, Ct)).Status);
+        Assert.Equal(403, Result(await controller.Submit(submit, Ct)).Status);
+        var (_, config) = Result(await controller.GetConfig("main", Ct));
+        Assert.Equal("2027-02-16", (string?)config["signup_end"]);
+        Assert.Equal("2027-03-19", (string?)config["paybyday"]);
+
+        clock.Now = clock.Now.AddSeconds(1);
+        var (_, opening) = Result(await status.Get(Ct));
+        Assert.True(opening.IsSignupOpen);
+        Assert.False(opening.IsLateSignup);
+        Assert.Equal(new SignupQuoteDto(430, 0), Result(await controller.Quote(quote, Ct)).Value);
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+        var (reviewStatus, review) = Result(await controller.Submit(submit, Ct));
+        Assert.Equal(200, reviewStatus);
+        Assert.Equal(430, review.Result.Total);
+
+        // At the next Copenhagen midnight ordinary registration ends; the fixture's activity is no longer offered.
+        clock.Now = clock.Now.AddDays(1);
+        var (_, late) = Result(await status.Get(Ct));
+        Assert.True(late.IsSignupOpen);
+        Assert.True(late.IsLateSignup);
+        var (changedStatus, changed) = await ConfirmAsync(db, review.Token!);
+        Assert.Equal(409, changedStatus);
+        Assert.Equal("price_changed", ErrorType(changed.Result.Errors));
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+
+        var lateSignup = NewSignup();
+        lateSignup.Remove("activity");
+        var lateEstimate = Result(await controller.Quote(new SignupQuoteRequestDto(lateSignup, "da", null), Ct));
+        Assert.Equal(new SignupQuoteDto(400, 0), lateEstimate.Value);
+        var lateToken = await SubmitAsync(db, lateSignup);
+        var (confirmedStatus, confirmed) = await ConfirmAsync(db, lateToken);
+        Assert.Equal(200, confirmedStatus);
+        Assert.Equal(400, confirmed.Result.Total);
+        Assert.Single(await db.Participants.ToListAsync(Ct));
+    }
+
+    [PostgresFact]
+    public async Task ConfiguredTicketFeeAppliesThroughQuoteReviewConfirmAndPrefill()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var page = await db.SignupFormPages.SingleAsync(entry => entry.Key == "entry", Ct);
+        page.Definition = SignupFormJson.Serialize(
+            Page(
+                2,
+                null,
+                Item("entry:partout"),
+                Item("entry:1"),
+                Item("sleeping:1"),
+                Item("misc:ticket_fee") with { Type = "hidden" }
+            )
+        );
+        const int sleeping = 5;
+        const int fee = 6;
+        db.TicketTypes.AddRange(
+            Ticket(sleeping, "Overnatning - Enkelt", 85, TicketKind.Sleeping, partout: false),
+            Ticket(fee, "Billetgebyr", 15, TicketKind.TicketFee, partout: false)
+        );
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var signup = NewSignup();
+        signup["entry"] = new JsonObject { ["entry:1"] = "on", ["sleeping:1"] = "on" };
+        signup["activity"]!.AsObject().Remove("activity:10");
+        var controller = Signup(db);
+        var (quoteStatus, quote) = Result(await controller.Quote(new SignupQuoteRequestDto(signup, "da", null), Ct));
+        Assert.Equal(200, quoteStatus);
+        Assert.Equal(new SignupQuoteDto(220, 0), quote);
+        Assert.Null(signup["entry"]!["misc:ticket_fee"]);
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+
+        var token = await SubmitAsync(db, signup);
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+        var (confirmStatus, receipt) = await ConfirmAsync(db, token);
+        Assert.Equal(200, confirmStatus);
+        Assert.Equal(220, receipt.Result.Total);
+        Assert.Equal(0, receipt.Result.Paid);
+        var participant = await SignupPrefill.WithSignup(db.Participants.AsNoTracking()).SingleAsync(Ct);
+        Assert.Equal([DayTicket, sleeping, fee], participant.Tickets.Select(ticket => ticket.TicketTypeId).Order());
+
+        var (loadStatus, loaded) = await LoadAsync(
+            db,
+            participant.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            receipt.Info!.Password!
+        );
+        Assert.Equal(200, loadStatus);
+        Assert.Equal("on", (string?)loaded.Signup["entry:1"]);
+        Assert.Equal("on", (string?)loaded.Signup["sleeping:1"]);
+    }
+
+    // --- Confirm ---
+
+    [Fact]
+    public async Task ConfirmingANewSignup_CreatesTheParticipant_AndShowsTheirPasswordOnce()
+    {
+        // S1: Infosys stored the password in plain text; only a BCrypt hash is kept
+        using var db = await FormAsync();
+        var token = await SubmitAsync(db, NewSignup());
+
+        var (status, response) = await ConfirmAsync(db, token);
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+        Assert.Equal(1, response.Info!.Id);
+        Assert.Matches("^[1-9][0-9]{5}$", response.Info.Password);
+        Assert.Equal(430, response.Result.Total);
+
+        var participant = await SignupPrefill.WithSignup(db.Participants.AsNoTracking()).SingleAsync(Ct);
+        Assert.Equal("Test", participant.FirstName);
+        Assert.NotEqual(response.Info.Password, participant.PasswordHash);
+        Assert.True(BCrypt.Net.BCrypt.Verify(response.Info.Password, participant.PasswordHash));
+        Assert.Equal(OnTime.UtcDateTime, participant.CreatedAt);
+        Assert.Equal(OnTime.UtcDateTime, participant.SignedUpAt);
+        Assert.Equal(OnTime.UtcDateTime, participant.GdprAcceptedAt);
+        Assert.Equal(430, participant.OriginalPrice);
+        Assert.Equal([Partout], participant.Tickets.Select(ticket => ticket.TicketTypeId));
+        var wish = Assert.Single(participant.Signups);
+        Assert.Equal((Schedule, RunSeatRole.Player, 1), (wish.ScheduleId, wish.Role, wish.Priority));
+        var hero = Assert.Single(participant.HeroAvailability);
+        Assert.Equal(
+            (new DateOnly(2027, 3, 25), HeroPeriod.Morning, (int?)null),
+            (hero.Date, hero.Period, hero.CategoryId)
+        );
+        Assert.Equal([ParticipantLanguage.Danish], participant.ActivityLanguages);
+
+        var submission = await db.SignupSubmissions.SingleAsync(Ct);
+        Assert.Equal(OnTime.UtcDateTime, submission.ConfirmedAt);
+        Assert.Equal(1, submission.ParticipantId);
+    }
+
+    [Fact]
+    public async Task ANewParticipant_GetsTheLowestFreeNumber()
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 1);
+        await ExistingAsync(db, 3);
+
+        var (_, response) = await ConfirmAsync(db, await SubmitAsync(db, NewSignup()));
+
+        Assert.Equal(2, response.Info!.Id);
+    }
+
+    [Fact]
+    public async Task AToken_IsConfirmedOnce()
+    {
+        // Agreed 2026-12-07; Infosys made a second participant
+        using var db = await FormAsync();
+        var token = await SubmitAsync(db, NewSignup());
+        await ConfirmAsync(db, token);
+
+        var (status, response) = await ConfirmAsync(db, token);
+
+        Assert.Equal(StatusCodes.Status409Conflict, status);
+        Assert.Equal("already_confirmed", ErrorType(response.Result.Errors));
+        Assert.Null(response.Info);
+        Assert.Equal(1, await db.Participants.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task AnUnknownToken_IsNotFound()
+    {
+        using var db = await FormAsync();
+
+        var (status, response) = await ConfirmAsync(db, new string('a', 64));
+
+        Assert.Equal(StatusCodes.Status404NotFound, status);
+        Assert.Equal("unknown_token", ErrorType(response.Result.Errors));
+    }
+
+    [Fact]
+    public async Task NobodyCanConfirm_WhileTheSignupIsClosed()
+    {
+        using var db = await FormAsync();
+        var token = await SubmitAsync(db, NewSignup());
+        (await db.SignupSettings.SingleAsync(Ct)).IsOpen = false;
+        await db.SaveChangesAsync(Ct);
+
+        var (status, response) = await ConfirmAsync(db, token);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, status);
+        Assert.Equal("signup_closed", ErrorType(response.Result.Errors));
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task AConfirmWithErrors_WritesNothing()
+    {
+        // B1: Infosys wrote as it went and left an empty participant behind. The signup is run again, since things may
+        // have changed since the submit (here the activity's signup closed).
+        using var db = await FormAsync();
+        var token = await SubmitAsync(db, NewSignup());
+        (await db.Activities.SingleAsync(Ct)).CanSignUp = false;
+        await db.SaveChangesAsync(Ct);
+
+        var (status, response) = await ConfirmAsync(db, token);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, status);
+        Assert.Equal("input_disabled", (string?)response.Result.Errors["activity"]![0]!["type"]);
+        Assert.Null(response.Info);
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+        Assert.Null((await db.SignupSubmissions.SingleAsync(Ct)).ConfirmedAt);
+    }
+
+    [Fact]
+    public async Task ChangedTotalRequiresAnotherReviewBeforeCreatingParticipant()
+    {
+        using var db = await FormAsync();
+        var token = await SubmitAsync(db, NewSignup());
+        var reviewed = await db.SignupSubmissions.SingleAsync(Ct);
+        Assert.Equal(430m, reviewed.ReviewedTotal);
+        var ticket = await db.TicketTypes.SingleAsync(ticket => ticket.Id == Partout, Ct);
+        ticket.Price = 450;
+        await db.SaveChangesAsync(Ct);
+
+        var (status, response) = await ConfirmAsync(db, token);
+
+        Assert.Equal(StatusCodes.Status409Conflict, status);
+        Assert.Equal("price_changed", ErrorType(response.Result.Errors));
+        Assert.Equal(480m, response.Result.Total);
+        Assert.Null(response.Info);
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+        var stored = await db.SignupSubmissions.AsNoTracking().SingleAsync(Ct);
+        Assert.Null(stored.ConfirmedAt);
+        Assert.Equal(430m, stored.ReviewedTotal);
+
+        var freshToken = await SubmitAsync(db, NewSignup());
+        Assert.NotEqual(token, freshToken);
+        var (confirmed, confirmedResponse) = await ConfirmAsync(db, freshToken);
+        Assert.Equal(StatusCodes.Status200OK, confirmed);
+        Assert.Equal(480m, confirmedResponse.Result.Total);
+        Assert.Equal(1, await db.Participants.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task LegacyUnquotedSubmissionRequiresReview()
+    {
+        using var db = await FormAsync();
+        var token = await SubmitAsync(db, NewSignup());
+        var legacy = await db.SignupSubmissions.SingleAsync(Ct);
+        legacy.ReviewedTotal = null;
+        legacy.ReviewedPaid = null;
+        await db.SaveChangesAsync(Ct);
+
+        var (status, response) = await ConfirmAsync(db, token);
+
+        Assert.Equal(StatusCodes.Status409Conflict, status);
+        Assert.Equal("review_required", ErrorType(response.Result.Errors));
+        Assert.Null(response.Info);
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+        Assert.Null((await db.SignupSubmissions.AsNoTracking().SingleAsync(Ct)).ConfirmedAt);
+    }
+
+    [Fact]
+    public async Task ChangedPaidBalanceRequiresAnotherReviewBeforeEditingParticipant()
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+        var token = await SubmitAsync(db, NewSignup(), Info(5));
+        var participant = await db.Participants.SingleAsync(Ct);
+        participant.AmountPaid = 150;
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var (status, response) = await ConfirmAsync(db, token, Info(5));
+
+        Assert.Equal(StatusCodes.Status409Conflict, status);
+        Assert.Equal("price_changed", ErrorType(response.Result.Errors));
+        Assert.Equal(150, response.Result.Paid);
+        Assert.Null(response.Info);
+        Assert.Equal("Før", (await db.Participants.AsNoTracking().SingleAsync(Ct)).FirstName);
+        var stored = await db.SignupSubmissions.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(100, stored.ReviewedPaid);
+        Assert.Null(stored.ConfirmedAt);
+    }
+
+    // --- An edit ---
+
+    [Fact]
+    public async Task AnEdit_NeedsTheParticipantsPassword()
+    {
+        // Infosys's submit took the participant's number without the password
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+
+        var (status, response) = Result(
+            await Signup(db)
+                .Submit(
+                    new SignupSubmitRequestDto
+                    {
+                        Signup = NewSignup(),
+                        Language = "da",
+                        Info = Info(5, "654321"),
+                    },
+                    Ct
+                )
+        );
+
+        Assert.Equal(StatusCodes.Status400BadRequest, status);
+        Assert.Equal("wrong_info", ErrorType(response.Result.Errors));
+        Assert.Null(response.Token);
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+        Assert.Equal(1, (await db.Participants.SingleAsync(Ct)).FailedPasswordAttempts);
+    }
+
+    [Fact]
+    public async Task AnEditsDryRun_ChangesNothing_AndShowsWhatTheParticipantPaid()
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+
+        var (status, response) = Result(
+            await Signup(db)
+                .Submit(
+                    new SignupSubmitRequestDto
+                    {
+                        Signup = NewSignup(),
+                        Language = "da",
+                        Info = Info(5),
+                    },
+                    Ct
+                )
+        );
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+        Assert.Equal(100, response.Result.Paid);
+        Assert.Equal("Før", (await db.Participants.SingleAsync(Ct)).FirstName);
+        Assert.Equal(5, (await db.SignupSubmissions.SingleAsync(Ct)).ParticipantId);
+    }
+
+    [Fact]
+    public async Task ConfirmingAnEdit_ReplacesTheSignup_AndKeepsWhatTheFormCantSend()
+    {
+        // Agreed 2026-12-07: GRATIST Partout is the participant's entrance for entry:partout and isn't sold again; the
+        // bank fee stays (Infosys: id 37); the day ticket goes. Hero availability for a category (staff's) stays.
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+        db.ParticipantTickets.AddRange(
+            new ParticipantTicket { ParticipantId = 5, TicketTypeId = DayTicket },
+            new ParticipantTicket { ParticipantId = 5, TicketTypeId = StaffPartout },
+            new ParticipantTicket { ParticipantId = 5, TicketTypeId = BankFee }
+        );
+        db.ScheduleSignups.Add(
+            new ScheduleSignup
+            {
+                ParticipantId = 5,
+                ScheduleId = Schedule,
+                Role = RunSeatRole.GameMaster,
+                Priority = 1,
+            }
+        );
+        db.ParticipantHeroAvailability.AddRange(
+            new ParticipantHeroAvailability
+            {
+                ParticipantId = 5,
+                Date = new DateOnly(2027, 3, 26),
+                Period = HeroPeriod.Evening,
+            },
+            new ParticipantHeroAvailability
+            {
+                ParticipantId = 5,
+                Date = new DateOnly(2027, 3, 27),
+                Period = HeroPeriod.Morning,
+                CategoryId = 1,
+            }
+        );
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var token = await SubmitAsync(db, NewSignup(), Info(5));
+
+        var (status, response) = await ConfirmAsync(db, token, Info(5));
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+        Assert.Equal(5, response.Info!.Id);
+        Assert.Null(response.Info.Password);
+        Assert.Equal(30, response.Result.Total);
+        var participant = await SignupPrefill.WithSignup(db.Participants.AsNoTracking()).SingleAsync(Ct);
+        Assert.Equal("Test", participant.FirstName);
+        Assert.Equal(30, participant.OriginalPrice);
+        Assert.True(BCrypt.Net.BCrypt.Verify("123456", participant.PasswordHash));
+        Assert.Equal([StaffPartout, BankFee], participant.Tickets.Select(ticket => ticket.TicketTypeId).Order());
+        var wish = Assert.Single(participant.Signups);
+        Assert.Equal((RunSeatRole.Player, 1), (wish.Role, wish.Priority));
+        Assert.Equal(
+            [
+                (new DateOnly(2027, 3, 25), HeroPeriod.Morning, (int?)null),
+                (new DateOnly(2027, 3, 27), HeroPeriod.Morning, 1),
+            ],
+            participant
+                .HeroAvailability.Select(hero => (hero.Date, hero.Period, hero.CategoryId))
+                .OrderBy(hero => hero.Date)
+        );
+    }
+
+    [Fact]
+    public async Task AFreeloadersEdit_KeepsTheirCategory_AndChargesTheirStaffGivenTicket()
+    {
+        // The user, 2026-12-07: a category staff gave stays through an edit (Infosys made the Freeloader a Deltager),
+        // and a kept staff-given ticket is in the breakdown, the total and the original price
+        const int freeloader = 5;
+        const int staffExtra = 6;
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+        (await db.Participants.SingleAsync(Ct)).CategoryId = freeloader;
+        db.TicketTypes.Add(
+            Ticket(staffExtra, "Ekstra (personale)", 50, TicketKind.Other, partout: false, offered: false)
+        );
+        db.ParticipantTickets.Add(new ParticipantTicket { ParticipantId = 5, TicketTypeId = staffExtra });
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var (_, loaded) = await LoadAsync(db, "5", "123456");
+        var asDeltager = await Signup(db)
+            .Submit(
+                new SignupSubmitRequestDto
+                {
+                    Signup = NewSignup(),
+                    Language = "da",
+                    Info = Info(5),
+                },
+                Ct
+            );
+        var signup = NewSignup();
+        signup["practical"]!["participant"] = "Freeloader";
+        var (status, response) = await ConfirmAsync(db, await SubmitAsync(db, signup, Info(5)), Info(5));
+
+        Assert.Equal("Freeloader", (string?)loaded.Signup["participant"]);
+        Assert.Equal(
+            """{"practical":[{"type":"option_disabled","id":"participant","value":"Deltager"}]}""",
+            Result(asDeltager).Value.Result.Errors.ToJsonString()
+        );
+        Assert.Equal(StatusCodes.Status200OK, status);
+        Assert.Equal(400 + 30 + 50, response.Result.Total);
+        Assert.Contains(
+            """{"key":"staff_ticket","value":"Ekstra (personale)","id":6,"price":50}""",
+            response.Result.Categories["entry"]!.AsArray().Select(line => line!.ToJsonString())
+        );
+        var participant = await SignupPrefill.WithSignup(db.Participants.AsNoTracking()).SingleAsync(Ct);
+        Assert.Equal(freeloader, participant.CategoryId);
+        Assert.Equal(400 + 30 + 50, participant.OriginalPrice);
+        Assert.Equal([Partout, staffExtra], participant.Tickets.Select(ticket => ticket.TicketTypeId).Order());
+    }
+
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, 6)]
+    public async Task AnEditsToken_IsConfirmedOnlyByItsParticipant(bool withInfo, int? otherId)
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+        await ExistingAsync(db, 6);
+        var token = await SubmitAsync(db, NewSignup(), Info(5));
+
+        var (status, response) = await ConfirmAsync(db, token, withInfo ? Info(otherId!.Value) : null);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, status);
+        Assert.Equal("wrong_info", ErrorType(response.Result.Errors));
+        Assert.Null((await db.SignupSubmissions.SingleAsync(Ct)).ConfirmedAt);
+    }
+
+    [Fact]
+    public async Task ANewSignupsToken_IsntConfirmedForAnExistingParticipant()
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+        var token = await SubmitAsync(db, NewSignup());
+
+        var (status, response) = await ConfirmAsync(db, token, Info(5));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, status);
+        Assert.Equal("wrong_info", ErrorType(response.Result.Errors));
+        Assert.Equal("Før", (await db.Participants.SingleAsync(Ct)).FirstName);
+    }
+
+    // --- Load ---
+
+    [Theory]
+    [InlineData("5")]
+    [InlineData("P5@Example.Invalid")]
+    [InlineData(" p5@example.invalid ")]
+    public async Task Load_FindsTheParticipant_ByNumberOrEmail(string id)
+    {
+        // Infosys: by number, else by e-mail address (MySQL compared it without case)
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+
+        var (status, response) = await LoadAsync(db, id, "123456");
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+        Assert.Equal(5, response.Id);
+        Assert.Equal("Før", (string?)response.Signup["fornavn"]);
+        Assert.Equal("1990-05-01", (string?)response.Signup["birthdate"]);
+        Assert.Empty(response.Errors);
+    }
+
+    [Fact]
+    public async Task Load_WorksWhileTheSignupIsClosed()
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+        (await db.SignupSettings.SingleAsync(Ct)).IsOpen = false;
+        await db.SaveChangesAsync(Ct);
+
+        var (status, _) = await LoadAsync(db, "5", "123456");
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+    }
+
+    [Theory]
+    [InlineData("5", "654321")]
+    [InlineData("9", "123456")]
+    [InlineData("nobody@example.invalid", "123456")]
+    public async Task Load_RefusesAWrongNumberOrPassword_Alike(string id, string password)
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+
+        var (status, response) = await LoadAsync(db, id, password);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, status);
+        Assert.Null(response.Id);
+        Assert.Empty(response.Signup);
+        Assert.Equal("""[{"type":"wrong_info"}]""", response.Errors.ToJsonString());
+    }
+
+    [Fact]
+    public async Task AParticipantWithoutAPassword_CantBeLoaded()
+    {
+        // A participant created by staff has none until "Nyt kodeord"
+        using var db = await FormAsync();
+        db.Participants.Add(new Participant { Id = 7, Email = "p7@example.invalid" });
+        await db.SaveChangesAsync(Ct);
+
+        var (status, _) = await LoadAsync(db, "7", "123456");
+
+        Assert.Equal(StatusCodes.Status400BadRequest, status);
+    }
+
+    [Fact]
+    public async Task OfTwoParticipantsWithOneEmail_ThePasswordsOwnerIsLoaded()
+    {
+        // Infosys looked the e-mail address up together with the password. The other participant's password isn't
+        // counted as tried.
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5, "111111");
+        var second = await ExistingAsync(db, 6, "222222");
+        second.Email = "p5@example.invalid";
+        db.Participants.Update(second);
+        await db.SaveChangesAsync(Ct);
+
+        var (_, response) = await LoadAsync(db, "p5@example.invalid", "222222");
+
+        Assert.Equal(6, response.Id);
+        Assert.All(await db.Participants.ToListAsync(Ct), p => Assert.Equal(0, p.FailedPasswordAttempts));
+    }
+
+    [Fact]
+    public async Task TenWrongPasswords_LockTheParticipantsPassword_For15Minutes()
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+        for (var i = 0; i < ParticipantPasswords.MaxFailedAttempts; i++)
+        {
+            await LoadAsync(db, "5", "654321");
+        }
+
+        var (lockedStatus, locked) = await LoadAsync(db, "5", "123456");
+        clock.Now = OnTime.AddMinutes(15).AddSeconds(1);
+        var (openStatus, _) = await LoadAsync(db, "5", "123456");
+
+        Assert.Equal(StatusCodes.Status400BadRequest, lockedStatus);
+        Assert.Equal("""[{"type":"password_locked"}]""", locked.Errors.ToJsonString());
+        Assert.Equal(StatusCodes.Status200OK, openStatus);
+        Assert.Equal(0, (await db.Participants.SingleAsync(Ct)).FailedPasswordAttempts);
+    }
+
+    [Fact]
+    public async Task ARightPassword_StartsTheCountAgain()
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+        for (var i = 0; i < ParticipantPasswords.MaxFailedAttempts - 1; i++)
+        {
+            await LoadAsync(db, "5", "654321");
+        }
+
+        await LoadAsync(db, "5", "123456");
+        var (status, _) = await LoadAsync(db, "5", "654321");
+
+        Assert.Equal(StatusCodes.Status400BadRequest, status);
+        var participant = await db.Participants.SingleAsync(Ct);
+        Assert.Equal(1, participant.FailedPasswordAttempts);
+        Assert.Null(participant.PasswordLockedUntil);
+    }
+
+    [Fact]
+    public async Task AnAddress_IsStopped_AfterItsWrongPasswords()
+    {
+        // S1/S2: Infosys had no limit. Only wrong passwords count, and then no password is tried, not even the right one.
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+        await ExistingAsync(db, 6);
+        guard = new SignupPasswordGuard(Options.Create(new SignupClientOptions { WrongPasswordsPerHour = 2 }));
+
+        await LoadAsync(db, "5", "123456");
+        await LoadAsync(db, "5", "654321");
+        await LoadAsync(db, "6", "654321");
+        var (status, response) = await LoadAsync(db, "5", "123456");
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, status);
+        Assert.Equal("""[{"type":"too_many_attempts"}]""", response.Errors.ToJsonString());
+    }
+
+    [Fact]
+    public async Task Load_NeedsTheNumberOrEmail_AndThePassword()
+    {
+        using var db = await FormAsync();
+
+        var result = await Signup(db).Load(new SignupLoadRequestDto { Id = 5 }, Ct);
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
+
+    [Fact]
+    public async Task Load_TakesTheNumberAsANumberToo()
+    {
+        using var db = await FormAsync();
+        await ExistingAsync(db, 5);
+
+        var (status, _) = Result(await Signup(db).Load(new SignupLoadRequestDto { Id = 5, Password = "123456" }, Ct));
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+    }
+
+    // --- The staff's "Nyt kodeord" ---
+
+    [Fact]
+    public async Task ANewPassword_ReplacesTheOldOne_AndLiftsALock()
+    {
+        using var db = await FormAsync();
+        var participant = await ExistingAsync(db, 5);
+        participant.PasswordLockedUntil = OnTime.UtcDateTime.AddMinutes(10);
+        participant.FailedPasswordAttempts = 3;
+        db.Participants.Update(participant);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var result = await new ParticipantPasswordController(
+            db,
+            NullLogger<ParticipantPasswordController>.Instance
+        ).Create(5, Ct);
+
+        var password = Assert
+            .IsType<ParticipantPasswordDto>(Assert.IsType<OkObjectResult>(result.Result).Value)
+            .Password;
+        Assert.Matches("^[1-9][0-9]{5}$", password);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await LoadAsync(db, "5", "123456")).Status);
+        Assert.Equal(StatusCodes.Status200OK, (await LoadAsync(db, "5", password)).Status);
+    }
+
+    [Fact]
+    public async Task ANewPassword_ForAnUnknownParticipant_IsNotFound()
+    {
+        using var db = await FormAsync();
+
+        var result = await new ParticipantPasswordController(
+            db,
+            NullLogger<ParticipantPasswordController>.Instance
+        ).Create(5, Ct);
+
+        Assert.IsType<NotFoundObjectResult>(result.Result);
+    }
+
+    [Fact]
+    public void Passwords_AreSixDigits_ThatDontStartWithZero()
+    {
+        // Infosys: sprintf('%06d', mt_rand(100000, 999999)); the Fastaval app needs 6 digits
+        var passwords = Enumerable.Range(0, 200).Select(_ => ParticipantPasswords.Generate()).ToList();
+
+        Assert.All(passwords, password => Assert.Matches("^[1-9][0-9]{5}$", password));
+        Assert.True(passwords.Distinct().Count() > 150);
+    }
+}

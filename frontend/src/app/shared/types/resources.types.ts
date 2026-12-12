@@ -1,4 +1,6 @@
 import { ActivitySchedule } from './activities.types';
+export type MealPeriod = 'Breakfast' | 'Lunch' | 'Dinner';
+export type FoodDiet = 'Standard' | 'Vegetarian' | 'Vegan';
 
 export interface FoodType {
   id: number;
@@ -6,15 +8,8 @@ export interface FoodType {
   nameEnglish: string;
   price: number;
   isActive: boolean;
-}
-
-export interface WearItem {
-  id: number;
-  name: string;
-  description: string;
-  price: number;
-  size: string;
-  stock: number;
+  mealPeriod: MealPeriod | null;
+  diet: FoodDiet | null;
 }
 
 export interface Room {
@@ -45,17 +40,4 @@ export interface UpdateRoomDto {
   isSleepingRoom: boolean | undefined;
   canBook: boolean | undefined;
   description: string | undefined;
-}
-
-export interface OrderFoodDto {
-  participantId: number;
-  foodTypeId: number;
-  date: string;
-  quantity?: number;
-}
-
-export interface OrderWearDto {
-  participantId: number;
-  wearItemId: number;
-  quantity?: number;
 }

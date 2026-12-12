@@ -1,4 +1,5 @@
 import { RunSeatRole } from './runs.types';
+import { TicketChoice, TicketTypeOption } from './tickets.types';
 
 // Infosys deltagere.main_lang (da, en)
 export const PREFERRED_LANGUAGES = ['Danish', 'English'] as const;
@@ -59,6 +60,8 @@ export interface ParticipantCriteria {
   game?: string;
   checkedInAt?: string;
   notes?: string;
+  // The Indgang section: only the rows set to "ja" or "nej"
+  tickets?: TicketChoice[];
 }
 
 export interface QuickSearchStep {
@@ -111,20 +114,25 @@ export interface Participant {
   categoryId: number;
   categoryName: string;
   amountPaid: number;
+  // "Afregnet ved check-in": the difference check-in settled (positive paid, negative paid back); null until checked
+  // in. Check-in sets amountPaid to the check-in total, so amountPaid - checkInBalance was paid before.
+  checkInBalance: number | null;
   smsSignup: boolean;
   previousId: number | null;
   nextId: number | null;
   canEdit: boolean;
-  // The Pris breakdown box, shown to everyone who can open the page: null until prices are ported
-  price: ParticipantPrice | null;
+  // The Pris breakdown box, shown to everyone who can open the page
+  price: ParticipantPrice;
   // The activity and hero force boxes below the notes; also shown, read-only, to viewers who may view activities
   programme: ParticipantProgramme | null;
   details: ParticipantDetails | null;
 }
 
-// The amounts of the Pris breakdown box in whole DKK (see ParticipantPriceDto in the API)
+// The amounts of the Pris breakdown box in DKK, with øre when food prices have them (see ParticipantPriceDto in the
+// API)
 export interface ParticipantPrice {
-  // "Oprindelig pris fra tilmelding": the price the signup calculated; not part of the totals
+  // "Oprindelig pris fra tilmelding": the price the signup calculated when it was confirmed; not part of the totals.
+  // 0 for a participant who never confirmed a signup (Infosys's default).
   originalPrice: number;
   // "Indgang + overnatning"
   entry: number;
@@ -139,7 +147,7 @@ export interface ParticipantPrice {
   alea: number;
   // "Pris for tilmelding": calculated by the API from the lines above with signedUpActivities
   signupTotal: number;
-  // "Total pris ved chek-ind": the same with assignedActivities
+  // "Total pris ved check-ind": the same with assignedActivities
   checkInTotal: number;
 }
 
@@ -182,11 +190,11 @@ export interface ParticipantDetails {
   juniorContact: string | null;
   juniorComment: string | null;
   sleepingNote: string | null;
-  // The Wear box: null until wear is ported, then the participant's orders
-  wearOrders: ParticipantWearOrder[] | null;
-  // The Indgang/Mad box: null until entrance and food are ported, then the participant's tickets and meals
-  tickets: ParticipantTicket[] | null;
-  meals: ParticipantMeal[] | null;
+  // The Wear box: the participant's orders
+  wearOrders: ParticipantWearOrder[];
+  // The Indgang/Mad box: the participant's tickets and meals
+  tickets: ParticipantTicket[];
+  meals: ParticipantMeal[];
   // The Soveplads box: null until sleeping places are ported, then where the participant sleeps
   sleepingPlaces: ParticipantSleepingPlace[] | null;
   // The IDkort box
@@ -213,8 +221,8 @@ export interface ParticipantProgramme {
   activitySignups: ParticipantActivitySignup[];
   // The Heltestyrke, Opgaver box: null until the hero force is ported
   heroTasks: ParticipantHeroTask[] | null;
-  // The Heltestyrken, Tilmeldinger box: null until the hero force is ported
-  heroSignups: ParticipantHeroSignup[] | null;
+  // The Heltestyrken, Tilmeldinger box: when the participant can help the hero force
+  heroSignups: ParticipantHeroSignup[];
 }
 
 // A hero force shift the participant was put on (see ParticipantHeroTaskDto in the API)
@@ -230,8 +238,8 @@ export interface ParticipantHeroTask {
 
 // When the participant said they can help the hero force (see ParticipantHeroSignupDto in the API)
 export interface ParticipantHeroSignup {
-  // The category's Danish name, e.g. "Forplejning"
-  category: string;
+  // The category's Danish name, e.g. "Forplejning", or null for any category ("Alle")
+  category: string | null;
   // yyyy-MM-dd, a day in Denmark
   date: string;
   // e.g. "7-12"
@@ -279,10 +287,9 @@ export interface ParticipantTicket {
   line: TicketLine;
   // Shown as "Partout" instead of a day
   isAllConvention: boolean;
-  // UTC instant; the box shows its day in Copenhagen
-  start: string;
-  isDigital: boolean;
-  // What the Andet line shows, e.g. "Fest"
+  // "yyyy-mm-dd"; the box shows its short day name
+  day: string;
+  // What the Andet line shows
   name: string;
 }
 
@@ -293,6 +300,9 @@ export interface ParticipantMeal {
   // The food's name, e.g. "Aftensmad"
   category: string;
   isReceived: boolean;
+  quantity?: number;
+  handedOut?: number;
+  categoryEnglish?: string;
 }
 
 // One row of the Soveplads box
@@ -346,10 +356,36 @@ export interface ParticipantOptions {
   games: GameOption[];
   // The ID card templates for "Skabelon:", in id order
   idCardTemplates: IdCardTemplateOption[];
+  // The ticket types for the search box's Indgang section, in id order
+  ticketTypes: TicketTypeOption[];
 }
 
 export interface IdCardTemplateOption {
   id: number;
+  name: string;
+}
+
+// Check-in (CheckInController). The desk sends what was typed or scanned: an id or a badge's barcode.
+export interface CheckInInputDto {
+  input: string;
+}
+
+// The participant page's "Check in"; addPaymentNote after "Marker betalt og fortsæt"
+export interface ParticipantCheckInDto {
+  addPaymentNote: boolean;
+}
+
+// A check-in. balance is what was settled: positive the participant pays it, negative they get it back, 0 nothing.
+export interface CheckInResult {
+  participantId: number;
+  name: string;
+  balance: number;
+  sleepsOnPremises: boolean;
+  isUnder18: boolean;
+}
+
+export interface CheckInUndoResult {
+  participantId: number;
   name: string;
 }
 

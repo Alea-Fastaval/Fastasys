@@ -1,22 +1,24 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/participants"><mat-icon>arrow_back</mat-icon> {{ 'nav.participants' | translate }}</a>
+    <app-button appearance="quiet" route="/participants" icon="arrow-left">
+      {{ 'nav.participants' | translate }}</app-button
+    >
     @if (participant(); as p) {
     <span class="spacer"></span>
     @if (p.previousId) {
-    <a mat-stroked-button [routerLink]="['/participants', p.previousId]"
-      >{{ 'participants.showPrevious' | translate }}</a
-    >
+    <app-button [route]="['/participants', p.previousId]">{{ 'participants.showPrevious' | translate }}</app-button>
     } @if (p.nextId) {
-    <a mat-stroked-button [routerLink]="['/participants', p.nextId]">{{ 'participants.showNext' | translate }}</a>
+    <app-button [route]="['/participants', p.nextId]">{{ 'participants.showNext' | translate }}</app-button>
     } }
   </header>
 
-  <!-- Infosys's buttons above the page: Print spillerseddel, Check in, Send tilmeldings email and the payment mode. Not
-       ported yet; see ParticipantActionsComponent for how. -->
+  <!-- Infosys's buttons above the page: Print spillerseddel, Check in, Send tilmeldings email and the payment mode. Only
+       Check in is ported; see ParticipantActionsComponent for the others. -->
   @if (participant(); as p) {
-  <app-participant-actions [participant]="p" />
-  } @if (flash(); as f) {
+  <app-participant-actions [participant]="p" (checkedIn)="refresh()" />
+  @if (p.canEdit && !p.details?.isAnnulled) {
+  <app-participant-sheet-preview [participantId]="p.id" />
+  } } @if (flash(); as f) {
   <p class="flash" [class.error]="f.type === 'error'">{{ 'participants.messages.' + f.key | translate }}</p>
   } @if (errorKey(); as key) {
   <p class="flash error">{{ 'participants.messages.' + key | translate }}</p>
@@ -70,10 +72,8 @@
           } } @default {
           <input type="text" name="value" [(ngModel)]="e.value" />
           } }
-          <button mat-stroked-button type="submit" [disabled]="!canSubmit(def, e)">
-            {{ 'participants.ok' | translate }}
-          </button>
-          <button mat-button type="button" (click)="cancelEdit()">{{ 'participants.cancel' | translate }}</button>
+          <app-button type="submit" [disabled]="!canSubmit(def, e)">{{ 'participants.ok' | translate }}</app-button>
+          <app-button appearance="quiet" (click)="cancelEdit()"> {{ 'participants.cancel' | translate }} </app-button>
         </form>
       </dd>
       } @else {
@@ -105,19 +105,25 @@
   <app-card [title]="'participants.personalInfo' | translate">
     <div class="card-actions">
       @if (p.canEdit) {
-      <a mat-stroked-button [routerLink]="['/participants', p.id, 'edit']">
-        <mat-icon>edit</mat-icon> {{ (p.details?.isAnnulled ? 'participants.editDelete' : 'participants.edit') |
-        translate }}
-      </a>
+      <app-button [route]="['/participants', p.id, 'edit']" icon="edit">
+        {{ (p.details?.isAnnulled ? 'participants.editDelete' : 'participants.edit') | translate }}
+      </app-button>
+      <!-- Not in Infosys, whose staff read the password on the character sheet (agreed 2026-12-07) -->
+      <app-button class="new-password" icon="key" [disabled]="passwordBusy()" (click)="createPassword(p)">
+        {{ 'participants.newPassword.button' | translate }}
+      </app-button>
       }
       <!-- Infosys's "Spillerseddel" link opens the same printable sheet as "Print spillerseddel" (see
            ParticipantActionsComponent). Not ported yet. -->
       <span class="not-ported-action" [title]="'participants.notPortedTitle' | translate">
-        <button mat-stroked-button type="button" class="character-sheet" disabled>
-          <mat-icon>print</mat-icon> {{ 'participants.actions.characterSheet' | translate }}
-        </button>
+        <app-button class="character-sheet" disabled icon="printer">
+          {{ 'participants.actions.characterSheet' | translate }}
+        </app-button>
       </span>
     </div>
+    @if (newPassword(); as password) {
+    <p class="flash new-password-shown">{{ 'participants.newPassword.shown' | translate: { password } }}</p>
+    }
 
     <dl class="field-list">
       <div class="field">
@@ -148,14 +154,10 @@
     <hr />
     <dl class="field-list">
       <!-- Infosys: Ja when the participant has hero force signups (Heltestyrken, Tilmeldinger), otherwise Nej. Not the
-           Super Heltetjanser setting. It comes with the hero force. -->
+           Super Heltetjanser setting. Editors always get the signups with the boxes below the notes. -->
       <div class="field in-hero-force">
         <dt>{{ 'participants.fields.inHeroForce' | translate }}:</dt>
-        @if (p.programme?.heroSignups; as signups) {
-        <dd>{{ (signups.length ? 'common.yes' : 'common.no') | translate }}</dd>
-        } @else {
-        <dd class="not-ported">{{ 'participants.notPortedShort' | translate }}</dd>
-        }
+        <dd>{{ (p.programme?.heroSignups?.length ? 'common.yes' : 'common.no') | translate }}</dd>
       </div>
       @for (def of preferenceFields; track def.field) {
       <ng-container *ngTemplateOutlet="cell; context: { $implicit: def, participant: p }" />
@@ -180,11 +182,13 @@
         </dd>
       </div>
       <!-- Infosys checkin_balance: what the participant paid (or got back) at check-in, CheckInTotal - AmountPaid at
-           that time, 0 when nothing was owed, and "Ikke tjekket ind" before check-in. It needs a new column, which
-           comes with check-in (a schema change to approve then). -->
+           that time, 0 when nothing was owed, and "Ikke tjekket ind" before check-in -->
       <div class="field checkin-balance">
         <dt>{{ 'participants.fields.checkInBalance' | translate }}:</dt>
-        <dd class="not-ported">{{ 'participants.notPortedShort' | translate }}</dd>
+        <dd>
+          {{ p.checkInBalance === null ? ('participants.notCheckedIn' | translate) :
+          checkInBalanceText(p.checkInBalance) }}
+        </dd>
       </div>
     </dl>
     <hr />
@@ -197,11 +201,16 @@
   </app-card>
 
   <!-- Infosys shows these boxes next to the personal info: Indgang/Mad, IDkort, Soveplads, Wear and Pris breakdown.
-       They come with the features they show: their data comes when entrance, food, ID cards, sleeping places, wear and
-       prices are ported. Infosys hides all but the Pris breakdown from its Read-only roles. -->
+       Soveplads says it is not ported until sleeping places are. Infosys hides all but the Pris breakdown from its
+       Read-only roles. -->
   <div class="info-boxes">
     @if (p.details; as d) {
-    <app-participant-entrance-food [tickets]="d.tickets" [meals]="d.meals" />
+    <app-participant-entrance-food
+      [tickets]="d.tickets"
+      [meals]="d.meals"
+      [participantId]="p.id"
+      [canEdit]="mayEditEntranceFood"
+    />
     <app-participant-id-card
       [idCard]="d.idCard"
       [participantId]="p.id"
@@ -209,9 +218,9 @@
       (changed)="refresh()"
     />
     <app-participant-sleeping [places]="d.sleepingPlaces" />
-    <app-participant-wear [orders]="d.wearOrders" />
+    <app-participant-wear [orders]="d.wearOrders" [participantId]="p.id" [canEdit]="mayEditWear" />
     }
-    <app-participant-price [price]="p.price" [amountPaid]="p.amountPaid" />
+    <app-participant-price [price]="p.price" [amountPaid]="prepaid(p)" />
   </div>
 
   @if (p.details; as d) {
@@ -231,10 +240,10 @@
             [(ngModel)]="e.value"
           ></textarea>
           <div class="note-actions">
-            <button mat-flat-button color="primary" type="submit" [disabled]="busy()">
-              {{ 'participants.ok' | translate }}
-            </button>
-            <button mat-button type="button" (click)="cancelEdit()">{{ 'participants.cancel' | translate }}</button>
+            <app-button appearance="primary" type="submit" [disabled]="busy()"
+              >{{ 'participants.ok' | translate }}</app-button
+            >
+            <app-button appearance="quiet" (click)="cancelEdit()"> {{ 'participants.cancel' | translate }} </app-button>
           </div>
         </form>
         } @else {
@@ -263,7 +272,8 @@
   <!-- Infosys shows two rows of boxes after the notes: Aktiviteter with Heltestyrke, Opgaver next to it, and
        Aktivitetstilmeldinger with Heltestyrken, Tilmeldinger. They are also shown, read-only, to users who may view
        participants and activities (Infosys's "Read-only activity" role). Changes need the right to edit participants
-       and are refused for an activity-locked participant. The hero force boxes get their data when it is ported. -->
+       and are refused for an activity-locked participant. Heltestyrke, Opgaver gets its data when the hero force is
+       ported; Heltestyrken, Tilmeldinger is real. -->
   @if (p.programme; as g) {
   <div class="activity-boxes">
     <app-participant-activities [activities]="g.activities" [participantId]="p.id" [canEdit]="canEditSeats(p)" />
@@ -274,18 +284,16 @@
       [canEdit]="canEditSignups(p)"
       (changed)="refresh()"
     />
-    <app-participant-hero-signups [signups]="g.heroSignups" />
+    <app-participant-hero-signups [signups]="g.heroSignups" [participantId]="p.id" [canEdit]="mayEditHeroSignups" />
   </div>
   }
 
   <!-- Infosys repeats "Vis forrige" and "Vis næste" at the bottom of the page -->
   <footer class="page-footer">
     @if (p.previousId) {
-    <a mat-stroked-button [routerLink]="['/participants', p.previousId]"
-      >{{ 'participants.showPrevious' | translate }}</a
-    >
+    <app-button [route]="['/participants', p.previousId]">{{ 'participants.showPrevious' | translate }}</app-button>
     } @if (p.nextId) {
-    <a mat-stroked-button [routerLink]="['/participants', p.nextId]">{{ 'participants.showNext' | translate }}</a>
+    <app-button [route]="['/participants', p.nextId]">{{ 'participants.showNext' | translate }}</app-button>
     }
   </footer>
   }

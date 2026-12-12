@@ -1,0 +1,278 @@
+{
+    "order": 6,
+    "slug": {
+        "en": "Food",
+        "da": "Mad"
+    },
+    "title": {
+        "en": "Food",
+        "da": "Mad"
+    },
+    "display_logic": [
+        {
+            "type": "field_compare",
+            "status": "disabled",
+            "input": "participant",
+            "compare": "equals",
+            "value": "For\u00e6lder"
+        },
+        {
+            "type": "field_compare",
+            "status": "disabled",
+            "input": "participant",
+            "compare": "equals",
+            "value": "Juniordeltager"
+        },
+        {
+            "type": "checkbox",
+            "status": "normal",
+            "input": "junior:plus"
+        }
+    ],
+    "sections": [
+        {
+            "headline": {
+                "en": "\n",
+                "da": "\n"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Fastaval gets lunch and dinner delivered from Spisebordet. Lunch is served at the kiosk. Breakfast and dinner are served in the common area during the following times:",
+                        "da": "Fastaval f\u00e5r frokost og aftensmad leveret fra Spisebordet. Frokost udleveres i kiosken. Morgen- og aftensmad serveres i f\u00e6llesomr\u00e5det i f\u00f8lgende tidsrum:"
+                    }
+                },
+                {
+                    "type": "list",
+                    "text": {
+                        "en": "Breakfast: 08.30-10.30\nLunch (Sandwich): 11:00-13:00\nDinner: 17.30-19.30 (Sunday 17:00 - 19:00)",
+                        "da": "Morgenmad: kl. 08:30-10:30\nFrokost (Sandwich): 11:00-13:00\nAftensmad: kl. 17:30-19:30 (s\u00f8ndag kl. 17:00-19:00)"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Breakfast and dinner are served in rounds. You will find your time slot on your participant card as Fastaval approaches.",
+                        "da": "Morgenmad og aftensmad udleveres i runder. Du f\u00e5r dit tidsrum p\u00e5 din deltagerseddel, n\u00e5r vi n\u00e6rmer os Fastaval."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "If you have an allergy not mentioned in the detailed description bellow, and worry that it will be present in the food, please contact our food coordinator at [email]maj@fastaval.dk[\/email]",
+                        "da": "Har du en allergi, som ikke er n\u00e6vnt, og er du bange for, at den findes i maden, s\u00e5 kontakt vores madansvarlige p\u00e5 [email]maj@fastaval.dk[\/email]"
+                    }
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "Financial support",
+                "da": "\u00d8konomisk st\u00f8tte\n"
+            }
+        },
+        {
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]All available support has been assigned[\/b]",
+                        "da": "[b]Al tilg\u00e6ngelig st\u00f8tte er blevet tildelt[\/b]"
+                    }
+                }
+            ],
+            "display_logic": [
+                {
+                    "type": "config",
+                    "config": "current_financial_support",
+                    "status": "hidden",
+                    "compare": "less",
+                    "value": "config.max_financial_support"
+                }
+            ]
+        },
+        {
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "This year, the funds provided by the rich aunts and uncles (people who choose to contribute to Fastaval with additional funds) will be used to give financial aid to those who may need it. In practice, it will be possible to get 2 days of food (breakfast + dinner) paid for by Fastaval.",
+                        "da": "I \u00e5r g\u00e5r st\u00f8tten fra rige onkler og tanter (personer der v\u00e6lger at donere ekstra penge til Fastaval) til at give et \u00f8konomisk bidrag til dem, der m\u00e5tte have behov for det. Konkret vil det v\u00e6re muligt at f\u00e5 betalt to dages mad (morgenmad + aftensmad) under Fastaval."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "It is up to you to decide if you are eligible for financial aid. The program is designed for, but not limited to, students, the unemployed, pensioners, single family providers and people on government assistance, or with otherwise limited funds. We do not require documentation of your economic situation.",
+                        "da": "Om du har behov for st\u00f8tte, er op til dig selv at vurdere. Ordningen er tilt\u00e6nkt, men ikke begr\u00e6nset til studerende, enlige fors\u00f8rgere, ledige, pensionister, f\u00f8rtidspensionister og andre personer p\u00e5 offentlige ydelser eller med en p\u00e5 anden m\u00e5de trang \u00f8konomi. Vi kr\u00e6ver ikke dokumentation for din \u00f8konomiske situation."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "The only thing you need to do to receive financial aid, is to select the \"I wish to receive financial aid\" checkbox below, and add at least two morning and evening meals to your sign-up. The cost will automatically be deducted from the total price.\u00a0If you wish to purchase more food, please add it below.",
+                        "da": "Det eneste, du skal g\u00f8re for at f\u00e5 \u00f8konomisk st\u00f8tte, er at klikke: \u201cJeg \u00f8nsker at f\u00e5 \u00f8konomisk st\u00f8tte\u201d, samt tilf\u00f8je mindst to morgenmad og to aftenm\u00e5ltider til din tilmelding nedenfor i madtabellen. Derefter vil bel\u00f8bet automatisk blive modregnet i din tilmelding. \u00d8nsker du at tilk\u00f8be mere mad, skal det ogs\u00e5 tilf\u00f8jes nedenfor."
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "I wish to receive financial support\t\t\t",
+                        "da": "Jeg \u00f8nsker at f\u00e5 \u00f8konomisk st\u00f8tte\t\t\t"
+                    },
+                    "infosys_id": "financial_struggle",
+                    "display_logic": [
+                        {
+                            "type": "config",
+                            "config": "current_financial_support",
+                            "status": "disabled",
+                            "compare": "greater_equal",
+                            "value": "config.max_financial_support"
+                        },
+                        {
+                            "type": "checkbox",
+                            "status": "normal",
+                            "input": "financial_struggle"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "Order food",
+                "da": "Bestil mad"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "You can read more about the individual meals at the bottom of the page.",
+                        "da": "Du kan l\u00e6se yderligere detaljer om de enkelte m\u00e5ltider i bunden af siden."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Thursday is vegetarian day and therefore only has the vegetarian option.",
+                        "da": "Torsdag er vegetardag og har derfor kun mulighed for at v\u00e6lge vegetarmad."
+                    }
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "",
+                "da": ""
+            },
+            "module": "food"
+        },
+        {
+            "headline": {
+                "en": "Meal details",
+                "da": "Detaljer om maden"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Breakfast (all days)[\/b]",
+                        "da": "[b] Morgenmad (alle dage)[\/b]"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Breakfast will be a buffet with -\u00a0Wholegrain bread, cold cuts, boiled eggs, fruit and vegetables, as well as breakfast products with yogurt, milk, or skyr.",
+                        "da": "Morgenmad er en buffet med -\u00a0Groft br\u00f8d, p\u00e5l\u00e6g, kogte \u00e6g, frugt og gr\u00f8nt, samt morgenmadsprodukter med yoghurt, m\u00e6lk eller skyr."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Lunch  (all days)[\/b] - Gluten-free option. Write as comment",
+                        "da": "[b]Frokost (alle dage)[\/b]\u00a0- Glutenfri mulighed. Skriv kommentar"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "The pre-ordered lunch, in the form of a sandwich, can be picked up at the kiosk.",
+                        "da": "Den forudbestilte frokost, i form af sandwich, kan du afhente i kiosken."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Dinner Wednesday[\/b]\u00a0- Gluten-free option. Write as comment",
+                        "da": "[b]Aftensmad onsdag[\/b] - Glutenfri mulighed. Skriv kommentar"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Lasagna Pollo\nVegan: Vegan Lasagna Pollo\nSide course: 2 lovely salads, bread, and butter.\u00a0\nAllergens:\u00a0Celery, lactose, nutmeg, gluten (can be omitted). May contain traces of soy, mustard, celery, sesame, and lactose.",
+                        "da": "Lasagne Pollo\nVegansk:\u00a0Vegansk Lasagne\nTilbeh\u00f8r: 2 dejlige salater, br\u00f8d og sm\u00f8r\nAllergener:\u00a0Selleri, Laktose, Muskatn\u00f8dder, Gluten (kan frasorteres). Kan indeholde spor af\u00a0 Soja, Sennep, Selleri, Sesam, Laktose"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Dinner Thursday [\/b]\u00a0- Gluten-free option. Write as comment",
+                        "da": "[b]Aftensmad torsdag[\/b]\u00a0- Glutenfri mulighed. Skriv kommentar"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Daal with warm spices\nSide course:\u00a02 lovely salads, bread, and butter.\nAllergens:\u00a0Gluten. May contain traces of soy, mustard, celery, sesame, and lactose.",
+                        "da": "Daal med varme krydderier\nTilbeh\u00f8r: 2 dejlige salater, br\u00f8d og sm\u00f8r\nAllergener:\u00a0Gluten. Kan indeholde spor af\u00a0 Soja, Sennep, Selleri, Sesam, Laktose"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Dinner Friday [\/b]\u00a0- Gluten-free option. Write as comment",
+                        "da": "[b]Aftensmad fredag [\/b]\u00a0- Glutenfri mulighed. Skriv kommentar"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Chicken in curry with rice\nVegan: Vegan Curry\u00a0\nSide course:\u00a02 lovely salads, bread, and butter.\nAllergens:\u00a0Celery. May contain traces of soy, mustard, celery, sesame, and lactose.",
+                        "da": "Kylling i karry med ris\nVegansk:\u00a0Vegansk Karryret\nTilbeh\u00f8r: 2 dejlige salater, br\u00f8d og sm\u00f8r\nAllergener:\u00a0Selleri. Kan indeholde spor af\u00a0 Soja, Sennep, Selleri, Sesam, Laktose."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Dinner Saturday [\/b]\u00a0- Gluten-free option. Write as comment",
+                        "da": "[b]Aftensmad l\u00f8rdag [\/b]\u00a0- Glutenfri mulighed. Skriv kommentar"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Slow-roasted beef roast with oven-baked potatoes, root vegetables, and pan gravy\nVegan:\u00a0Braised beetroot with citrus on grilled cabbage\nSide course:\u00a02 lovely salads, bread, and butter.\u00a0\nAllergens:\u00a0Gluten, lactose. May contain traces of soy, mustard, celery, sesame, and lactose.",
+                        "da": "Langtidsstegt okseroast med ovnbagte kartofler, rodfrugter og skysovs\nVegansk:\u00a0Brasiseret r\u00f8dbede med citrus p\u00e5 grillet k\u00e5l\nTilbeh\u00f8r: 2 dejlige salater, br\u00f8d og sm\u00f8r\nAllergener:\u00a0Gluten, Laktose. Kan indeholde spor af\u00a0 Soja, Sennep, Selleri, Sesam, Laktose"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Dinner Sunday [\/b] - Gluten-free option. Write as comment",
+                        "da": "[b]Aftensmad s\u00f8ndag [\/b]\u00a0- Glutenfri mulighed. Skriv kommentar"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Build-your-own-burger\nVegan:\u00a0Build-your-own-burger\n\u00a0Side course:\u00a02 lovely salads, bread, and butter.\nAllergens:\u00a0Gluten, lactose. May contain traces of soy, mustard, celery, sesame, and lactose.",
+                        "da": "Byg-selv-burger\nVegansk:\u00a0Byg-selv-burger\nTilbeh\u00f8r: 2 dejlige salater, br\u00f8d og sm\u00f8r\u00a0\nAllergener:\u00a0Gluten, Laktose. Kan indeholde spor af\u00a0 Soja, Sennep, Selleri, Sesam, Laktose"
+                    }
+                }
+            ]
+        }
+    ]
+}

@@ -16,6 +16,7 @@ const options: ParticipantOptions = {
   countries: [],
   games: [],
   idCardTemplates: [],
+  ticketTypes: [],
 };
 
 const existing: Participant = {
@@ -38,12 +39,24 @@ const existing: Participant = {
   categoryId: 2,
   categoryName: 'Arrangør',
   amountPaid: 100,
+  checkInBalance: null,
   smsSignup: false,
   previousId: null,
   nextId: null,
   canEdit: true,
-  price: null,
-  programme: { activities: [], activitySignups: [], heroTasks: null, heroSignups: null },
+  price: {
+    originalPrice: 0,
+    entry: 0,
+    food: 0,
+    wear: 0,
+    signedUpActivities: 0,
+    assignedActivities: 0,
+    other: 0,
+    alea: 0,
+    signupTotal: 0,
+    checkInTotal: 0,
+  },
+  programme: { activities: [], activitySignups: [], heroTasks: null, heroSignups: [] },
   details: {
     organizerAreaId: null,
     organizerAreaName: null,
@@ -80,9 +93,9 @@ const existing: Participant = {
     juniorContact: null,
     juniorComment: null,
     sleepingNote: null,
-    wearOrders: null,
-    tickets: null,
-    meals: null,
+    wearOrders: [],
+    tickets: [],
+    meals: [],
     sleepingPlaces: null,
     idCard: { photoUrl: null, templateId: null, templateName: null, defaultTemplateName: null },
   },
@@ -210,9 +223,9 @@ describe('ParticipantFormComponent', () => {
   it('shows the activity languages, Land, Arrangørområde and Scenarie on the create form', async () => {
     const { element } = await setup(null);
     expect(element.querySelector('.languages')).not.toBeNull();
-    expect(element.querySelector('mat-select[name=countryCode]')).not.toBeNull();
-    expect(element.querySelector('mat-select[name=organizerAreaId]')).not.toBeNull();
-    expect(element.querySelector('mat-select[name=gameActivityId]')).not.toBeNull();
+    expect(element.querySelector('nz-select[name=countryCode]')).not.toBeNull();
+    expect(element.querySelector('nz-select[name=organizerAreaId]')).not.toBeNull();
+    expect(element.querySelector('nz-select[name=gameActivityId]')).not.toBeNull();
   });
 
   it('sorts the countries, areas and games in Danish order', async () => {

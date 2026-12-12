@@ -1,29 +1,27 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
+import { Component, DestroyRef, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import type { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 
-import { MatTableModule } from '@angular/material/table';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatCheckboxModule } from '@angular/material/checkbox';
+import { NzTableModule } from 'ng-zorro-antd/table';
 import { User, Role, CreateUserDto, UpdateUserDto } from '@shared/types';
-import { Badge, Card } from '@shared/components';
+import { Badge, Card, Button, Input, Checkbox } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 
 @Component({
   selector: 'app-users',
   imports: [
+    Button,
+    Input,
+    Checkbox,
+    NzCheckboxModule,
     CommonModule,
     FormsModule,
-    MatTableModule,
-    MatButtonModule,
-    MatIconModule,
-    MatInputModule,
-    MatFormFieldModule,
-    MatCheckboxModule,
+    NzTableModule,
     Badge,
     Card,
     TranslatePipe,
@@ -34,13 +32,17 @@ import { TranslatePipe } from '@shared/pipes';
 export class UsersComponent implements OnInit {
   private readonly http = inject(HttpClient);
 
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private usersRequest?: Subscription;
+  public readonly roleFilter = signal<number | null>(null);
   public readonly users = signal<User[]>([]);
   public readonly availableRoles = signal<Role[]>([]);
   public readonly showUserModal = signal<boolean>(false);
   public readonly editingUserId = signal<number | null>(null);
 
   public searchQuery = '';
-  public userColumns = ['id', 'username', 'fullName', 'email', 'roles', 'status', 'actions'];
 
   public formUser: CreateUserDto = {
     username: '',
@@ -53,16 +55,36 @@ export class UsersComponent implements OnInit {
   };
 
   ngOnInit(): void {
-    this.loadUsers();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const current = params.get('roleId');
+      const id = current && /^[0-9]+$/.test(current) ? Number(current) : null;
+      this.roleFilter.set(id !== null && Number.isSafeInteger(id) && id > 0 ? id : null);
+      this.loadUsers();
+    });
     this.loadRoles();
   }
 
-  public loadUsers(): void {
-    const url = this.searchQuery ? `/api/users?search=${encodeURIComponent(this.searchQuery)}` : '/api/users';
-    this.http.get<User[]>(url).subscribe({
-      next: data => this.users.set(data),
-      error: err => console.error('Failed to load users:', err),
+  public setRoleFilter(role: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { roleId: role || null },
+      queryParamsHandling: 'merge',
     });
+  }
+
+  public loadUsers(): void {
+    this.usersRequest?.unsubscribe();
+    let params = new HttpParams();
+    if (this.searchQuery.trim()) params = params.set('search', this.searchQuery.trim());
+    const role = this.roleFilter();
+    if (role !== null) params = params.set('roleId', role);
+    this.usersRequest = this.http
+      .get<User[]>('/api/users', { params })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: data => this.users.set(data),
+        error: err => console.error('Failed to load users:', err),
+      });
   }
 
   public loadRoles(): void {
@@ -81,7 +103,7 @@ export class UsersComponent implements OnInit {
       firstName: '',
       lastName: '',
       isActive: true,
-      roleIds: this.availableRoles().map(r => r.id),
+      roleIds: [],
     };
     this.showUserModal.set(true);
   }

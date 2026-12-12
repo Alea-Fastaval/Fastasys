@@ -1,0 +1,52 @@
+<div class="page-container">
+  <h1>{{ 'signupSettings.title' | translate }}</h1>
+  @if (loading()) {
+  <p role="status">{{ 'signupSettings.loading' | translate }}</p>
+  } @if (error(); as error) {
+  <p class="error" role="alert">{{ 'signupSettings.' + error | translate }}</p>
+  @if ((!loaded() && error !== 'forbidden') || error === 'staleDates') {
+  <app-button appearance="quiet" (click)="load()" [disabled]="loading()">
+    {{ (error === 'staleDates' ? 'signupSettings.reload' : 'signupSettings.retry') | translate }}
+  </app-button>
+  } } @if (settings(); as s) {
+  <app-card [title]="'signupSettings.opening' | translate">
+    <p class="signup-status" [class.open]="s.status.isSignupOpen">
+      {{ 'signupSettings.status.' + statusKey(s) | translate: { date: displayOpening(s.signupStartLocal) } }}
+    </p>
+    <p class="junior-status">
+      {{ 'signupSettings.status.' + (s.status.isJuniorSignupOpen ? 'juniorOpen' : 'juniorClosed') | translate }}
+    </p>
+    <p>{{ 'signupSettings.description' | translate }}</p>
+  </app-card>
+  <app-card [title]="'signupSettings.dates' | translate">
+    <p class="hint">{{ 'signupSettings.datesHint' | translate }}</p>
+    <form (ngSubmit)="saveDates()" class="dates-form">
+      <fieldset [disabled]="busy() || loading()">
+        <legend class="hint">{{ 'signupSettings.danishTime' | translate }}</legend>
+        @for (field of dateFields; track field.key) {
+        <label [for]="field.key">{{ 'signupSettings.' + field.label | translate }}</label>
+        <input
+          appInput
+          [id]="field.key"
+          [name]="field.key"
+          [type]="field.type"
+          [attr.step]="field.type === 'datetime-local' ? 1 : null"
+          [(ngModel)]="dates[field.key]"
+          (ngModelChange)="datesUpdated.set(false)"
+        />
+        }
+      </fieldset>
+      <div class="form-actions">
+        <app-button appearance="primary" type="submit" [disabled]="!canSaveDates()">
+          {{ 'signupSettings.saveDates' | translate }}
+        </app-button>
+      </div>
+      @if (datesUpdated()) {
+      <p role="status">{{ 'signupSettings.datesUpdated' | translate }}</p>
+      }
+    </form>
+  </app-card>
+  }
+  <!-- Infosys's "Indstillinger": the signup's texts and settings -->
+  <app-signup-config />
+</div>

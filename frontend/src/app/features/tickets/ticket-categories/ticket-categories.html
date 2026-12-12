@@ -1,0 +1,128 @@
+<section aria-labelledby="ticket-categories-title">
+  <header>
+    <div>
+      <h2 id="ticket-categories-title">{{ 'tickets.categories.title' | translate }}</h2>
+      <p>{{ 'tickets.categories.help' | translate }}</p>
+    </div>
+    <app-button appearance="primary" icon="plus" class="new-category" (click)="edit()">
+      {{ 'tickets.categories.create' | translate }}
+    </app-button>
+  </header>
+  @if (notice(); as message) {
+  <p role="status">{{ 'tickets.categories.' + message | translate }}</p>
+  } @if (failed) {
+  <p role="alert">{{ 'tickets.categories.loadFailed' | translate }}</p>
+  <app-button (click)="refresh.emit()">{{ 'tickets.workspace.retry' | translate }}</app-button>
+  } @else if (categories; as list) { @if (list.length) {
+  <nz-table nzTemplateMode nzSize="small" [nzShowPagination]="false">
+    <thead>
+      <tr>
+        <th scope="col">{{ 'tickets.fields.name' | translate }}</th>
+        <th scope="col">{{ 'tickets.categories.usage' | translate }}</th>
+        <th scope="col">{{ 'tickets.categories.status' | translate }}</th>
+        <th scope="col">{{ 'tickets.workspace.actions' | translate }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (category of list; track category.id) {
+      <tr [attr.data-category-id]="category.id">
+        <th scope="row">{{ name(category) }}</th>
+        <td>{{ category.ticketCount }}</td>
+        <td>{{ (category.isArchived ? 'tickets.categories.archived' : 'tickets.categories.active') | translate }}</td>
+        <td>
+          <div class="actions">
+            <app-button
+              icon="edit-fill"
+              iconOnly
+              appearance="quiet"
+              class="edit-category"
+              [tooltip]="('tickets.workspace.edit' | translate) + ': ' + name(category)"
+              (click)="edit(category)"
+            />
+            <app-button
+              icon="delete-fill"
+              iconOnly
+              appearance="danger"
+              class="delete-category"
+              [tooltip]="('tickets.buttons.delete' | translate) + ': ' + name(category)"
+              (click)="remove(category)"
+            />
+          </div>
+        </td>
+      </tr>
+      }
+    </tbody>
+  </nz-table>
+  } @else {
+  <p>{{ 'tickets.categories.empty' | translate }}</p>
+  } } @else {
+  <p role="status">{{ 'tickets.workspace.loading' | translate }}</p>
+  }
+
+  <details>
+    <summary>{{ 'tickets.categories.system' | translate }}</summary>
+    <p>{{ 'tickets.categories.systemHelp' | translate }}</p>
+    <ul>
+      @for (kind of kinds; track kind) {
+      <li>{{ 'tickets.kinds.' + kind | translate }}</li>
+      }
+    </ul>
+  </details>
+</section>
+<dialog #dialog aria-labelledby="ticket-category-dialog-title" (cancel)="close($event)">
+  <h2 #title tabindex="-1" id="ticket-category-dialog-title">
+    @if (editing(); as form) { {{ (form.id === null ? 'tickets.categories.create' : 'tickets.categories.edit') |
+    translate }} } @else { {{ 'tickets.categories.deleteTitle' | translate }} }
+  </h2>
+  @if (error(); as message) {
+  <p role="alert">{{ 'tickets.categories.' + message | translate }}</p>
+  } @if (editing(); as form) {
+  <form (ngSubmit)="save()">
+    <label>
+      {{ 'tickets.categories.nameDa' | translate }}
+      <input appInput name="nameDa" [(ngModel)]="form.fields.nameDa" required [maxlength]="maxLength" />
+    </label>
+    <label>
+      {{ 'tickets.categories.nameEn' | translate }}
+      <input appInput name="nameEn" [(ngModel)]="form.fields.nameEn" required [maxlength]="maxLength" />
+    </label>
+    @if (form.id !== null) {
+    <label class="inline">
+      <input type="checkbox" name="archived" [(ngModel)]="form.fields.isArchived" />
+      {{ 'tickets.categories.archived' | translate }}
+    </label>
+    <p>{{ 'tickets.categories.archiveHelp' | translate }}</p>
+    }
+    <div class="actions">
+      <app-button appearance="quiet" [disabled]="busy()" (click)="close()"
+        >{{ 'tickets.buttons.cancel' | translate }}</app-button
+      >
+      <app-button appearance="primary" type="submit" [disabled]="busy()"
+        >{{ 'tickets.categories.save' | translate }}</app-button
+      >
+    </div>
+  </form>
+  } @else if (removing(); as category) {
+  <p><strong>{{ name(category) }}</strong></p>
+  @if (category.ticketCount) {
+  <p>{{ 'tickets.categories.inUse' | translate: { count: '' + category.ticketCount } }}</p>
+  <p>{{ 'tickets.categories.archiveHelp' | translate }}</p>
+  } @else {
+  <p>{{ 'tickets.categories.confirmDelete' | translate }}</p>
+  }
+  <div class="actions">
+    <app-button appearance="quiet" [disabled]="busy()" (click)="close()"
+      >{{ 'tickets.buttons.cancel' | translate }}</app-button
+    >
+    @if (!category.ticketCount) {
+    <app-button appearance="danger" [disabled]="busy()" (click)="confirmRemove()"
+      >{{ 'tickets.buttons.delete' | translate }}</app-button
+    >
+    } @else if (!category.isArchived) {
+    <app-button [disabled]="busy()" (click)="archiveInstead()"
+      >{{ 'tickets.categories.archive' | translate }}</app-button
+    >
+    }
+  </div>
+  }
+</dialog>

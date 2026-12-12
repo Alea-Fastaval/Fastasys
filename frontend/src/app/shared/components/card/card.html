@@ -1,4 +1,4 @@
-<div class="atom-card" [class.hoverable]="hoverable">
+<nz-card class="atom-card" [class.hoverable]="hoverable" [nzHoverable]="hoverable">
   @if (title) {
   <div class="atom-card-header">
     <h3 class="atom-card-title">{{ title }}</h3>
@@ -10,4 +10,4 @@
   <div class="atom-card-content">
     <ng-content />
   </div>
-</div>
+</nz-card>

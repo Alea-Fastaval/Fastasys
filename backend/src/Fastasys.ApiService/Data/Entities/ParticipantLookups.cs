@@ -14,6 +14,12 @@ public class ParticipantCategory
     public const int ParticipantId = 1;
     public const int OrganizerId = 2;
 
+    // Junior. Infosys's signup counted its junior participants by category id 10; the seed gives Junior id 3.
+    public const int JuniorId = 3;
+
+    // Forældre. Infosys's signup gave its parent category (id 11) the parent ticket.
+    public const int ParentId = 4;
+
     public int Id { get; set; }
 
     [MaxLength(256)]

@@ -1,57 +1,430 @@
-<div class="page-container">
-  <header class="page-header">
-    <h1>Shop & Economy Management (Kiosk & Merchandise)</h1>
-    <p>Browse products, manage inventory stock, and process sales.</p>
+<div class="sales-hub">
+  <header class="hub-heading">
+    <div>
+      <h1>{{ 'salesOutlets.title' | translate }}</h1>
+      <p>{{ 'salesOutlets.intro' | translate }}</p>
+    </div>
+    @if (canCreateOutlet()) {
+    <app-button appearance="primary" icon="plus" (click)="editOutlet()">
+      {{ 'salesOutlets.newOutlet' | translate }}
+    </app-button>
+    }
   </header>
 
-  <div class="shop-grid">
-    <div class="products-section">
-      <h2>Products</h2>
-      <div class="product-cards">
-        @for (product of products(); track product.id) {
-        <app-card [title]="product.name" [hoverable]="true">
-          <div class="card-badge">
-            <app-badge variant="neutral">{{ product.category }}</app-badge>
-          </div>
-          <p>{{ product.description }}</p>
-          <div class="card-footer">
-            <span class="price">{{ product.price | currency: 'DKK ' }}</span>
-            <span class="stock" [class.low]="product.stock < 10">Stock: {{ product.stock }}</span>
-            <button class="btn btn-primary" (click)="buyProduct(product)" [disabled]="product.stock <= 0">
-              {{ product.stock > 0 ? 'Buy' : 'Out of Stock' }}
-            </button>
-          </div>
-        </app-card>
-        }
-      </div>
-    </div>
-
-    <div class="sales-section">
-      <h2>Recent Sales</h2>
-      <app-card title="Sales Activity">
-        <table class="sales-table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Product</th>
-              <th>Qty</th>
-              <th>Total</th>
-              <th>Customer</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (sale of sales(); track sale.id) {
-            <tr>
-              <td>{{ sale.saleDate | date: 'short' }}</td>
-              <td>{{ sale.productName }}</td>
-              <td>{{ sale.quantity }}</td>
-              <td>{{ sale.totalAmount | currency: 'DKK ' }}</td>
-              <td>{{ sale.participantName }}</td>
-            </tr>
-            }
-          </tbody>
-        </table>
-      </app-card>
-    </div>
+  @if (actionStatus(); as status) {
+  <p class="notice success" role="status">{{ 'salesOutlets.' + status | translate }}</p>
+  } @if (outletLoading()) {
+  <p class="notice" role="status">{{ 'salesOutlets.loading' | translate }}</p>
+  } @else if (outletError(); as error) {
+  <div class="notice error" role="alert">
+    <p>{{ 'salesOutlets.' + error | translate }}</p>
+    <app-button (click)="loadOutlets()">{{ 'salesOutlets.retry' | translate }}</app-button>
   </div>
+  } @else if (!selected()) {
+  <section class="work-surface empty">
+    <h2>{{ 'salesOutlets.noOutletsTitle' | translate }}</h2>
+    <p>{{ (canCreateOutlet() ? 'salesOutlets.createOutletHint' : 'salesOutlets.noAccessHint') | translate }}</p>
+  </section>
+  } @else if (selected(); as outlet) {
+  <section class="outlet-context" aria-labelledby="outlet-context-heading">
+    <div class="identity">
+      <span class="overline">{{ 'salesOutlets.activeContext' | translate }}</span>
+      <h2 id="outlet-context-heading">{{ outlet.name }}</h2>
+      @if (outlet.description) {
+      <p>{{ outlet.description }}</p>
+      }
+      <app-badge [variant]="outlet.isActive ? 'success' : 'neutral'">
+        {{ (outlet.isActive ? 'common.active' : 'common.inactive') | translate }}
+      </app-badge>
+    </div>
+    <label class="form-field outlet-picker">
+      <span>{{ 'salesOutlets.chooseOutlet' | translate }}</span>
+      <select [ngModel]="outlet.id" (ngModelChange)="selectOutlet($event)">
+        @for (choice of outlets(); track choice.id) {
+        <option [ngValue]="choice.id">{{ choice.name }}</option>
+        }
+      </select>
+    </label>
+    @if (canCreateOutlet()) {
+    <app-button (click)="editOutlet(outlet)">{{ 'salesOutlets.editOutlet' | translate }}</app-button>
+    }
+  </section>
+
+  <nav class="tabs" [attr.aria-label]="'salesOutlets.views' | translate">
+    <a
+      [routerLink]="[]"
+      [queryParams]="{ outlet: outlet.id, view: 'products' }"
+      [attr.aria-current]="view() === 'products' ? 'page' : null"
+      >{{ 'salesOutlets.catalogue' | translate }}</a
+    >
+    @if (outlet.canManageMembers) {
+    <a
+      [routerLink]="[]"
+      [queryParams]="{ outlet: outlet.id, view: 'members' }"
+      [attr.aria-current]="view() === 'members' ? 'page' : null"
+      >{{ 'salesOutlets.members' | translate }}</a
+    >
+    }
+  </nav>
+
+  @if (view() === 'products') {
+  <section class="work-surface" aria-labelledby="catalogue-heading">
+    <header class="section-header">
+      <div>
+        <h3 id="catalogue-heading">{{ 'salesOutlets.catalogue' | translate }}</h3>
+        <p>{{ 'salesOutlets.catalogueHint' | translate }}</p>
+      </div>
+      @if (canWriteProducts()) {
+      <app-button appearance="primary" icon="plus" (click)="editProduct()">
+        {{ 'salesOutlets.newProduct' | translate }}
+      </app-button>
+      }
+    </header>
+    <div class="table-tools">
+      <label class="form-field">
+        <span>{{ 'salesOutlets.search' | translate }}</span>
+        <input appInput type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+      </label>
+      @if (outlet.canManageProducts) {
+      <app-checkbox [checked]="showArchived()" (checkedChange)="includeArchived($event)">
+        {{ 'salesOutlets.showArchived' | translate }}
+      </app-checkbox>
+      }
+    </div>
+    @if (dataLoading()) {
+    <p class="notice" role="status">{{ 'salesOutlets.loading' | translate }}</p>
+    } @else if (dataError(); as error) {
+    <div class="notice error" role="alert">
+      <p>{{ 'salesOutlets.' + error | translate }}</p>
+      <app-button (click)="loadData()">{{ 'salesOutlets.retry' | translate }}</app-button>
+    </div>
+    } @else if (visibleProducts().length === 0) {
+    <div class="empty-note">
+      <p>{{ (search().trim() ? 'salesOutlets.noMatchingProducts' : 'salesOutlets.noProducts') | translate }}</p>
+    </div>
+    } @else {
+    <div class="catalogue-table">
+      <table>
+        <caption class="sr-only">
+          {{ 'salesOutlets.catalogue' | translate }}: {{ outlet.name }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ 'salesOutlets.product' | translate }}</th>
+            <th scope="col">{{ 'salesOutlets.sku' | translate }}</th>
+            <th scope="col">{{ 'salesOutlets.price' | translate }}</th>
+            <th scope="col">{{ 'salesOutlets.stock' | translate }}</th>
+            @if (canWriteProducts()) {
+            <th scope="col">{{ 'common.actions' | translate }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (product of visibleProducts(); track product.id) {
+          <tr>
+            <th scope="row">
+              <strong>{{ product.name }}</strong>
+              @if (product.category) { <span class="row-subtext">{{ product.category }}</span> } @if
+              (product.description) { <span class="row-subtext">{{ product.description }}</span> } @if
+              (!product.isActive) {
+              <app-badge variant="neutral">{{ 'salesOutlets.archived' | translate }}</app-badge>
+              }
+            </th>
+            <td><span class="compact-label">{{ 'salesOutlets.sku' | translate }}</span>{{ product.sku || '–' }}</td>
+            <td>
+              <span class="compact-label">{{ 'salesOutlets.price' | translate }}</span>{{ amount(product.price) }}
+            </td>
+            <td>
+              <span class="compact-label">{{ 'salesOutlets.stock' | translate }}</span>
+              {{ product.stock ?? ('salesOutlets.stockUnknown' | translate) }}
+            </td>
+            @if (canWriteProducts()) {
+            <td class="action-cell">
+              <app-button
+                appearance="quiet"
+                [ariaLabel]="('common.edit' | translate) + ': ' + product.name"
+                (click)="editProduct(product)"
+                >{{ 'common.edit' | translate }}</app-button
+              >
+              @if (product.isActive) {
+              <app-button
+                appearance="quiet"
+                [ariaLabel]="('salesOutlets.archive' | translate) + ': ' + product.name"
+                (click)="archiveProduct(product)"
+                >{{ 'salesOutlets.archive' | translate }}</app-button
+              >
+              }
+            </td>
+            }
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    }
+  </section>
+  } @else if (outlet.canManageMembers) {
+  <section class="work-surface" aria-labelledby="members-heading">
+    <header class="section-header">
+      <div>
+        <h3 id="members-heading">{{ 'salesOutlets.members' | translate }}</h3>
+        <p>{{ 'salesOutlets.membersHint' | translate }}</p>
+      </div>
+      <app-button
+        appearance="primary"
+        icon="plus"
+        [disabled]="dataLoading() || !!dataError() || !availableUsers().length"
+        (click)="editMember()"
+        >{{ 'salesOutlets.newMember' | translate }}</app-button
+      >
+    </header>
+    @if (dataLoading()) {
+    <p class="notice" role="status">{{ 'salesOutlets.loading' | translate }}</p>
+    } @else if (dataError(); as error) {
+    <div class="notice error" role="alert">
+      <p>{{ 'salesOutlets.' + error | translate }}</p>
+      <app-button (click)="loadData()">{{ 'salesOutlets.retry' | translate }}</app-button>
+    </div>
+    } @else { @if (!members().length) {
+    <p class="empty-note">{{ 'salesOutlets.noMembers' | translate }}</p>
+    } @else {
+    <ul class="member-list">
+      @for (member of members(); track member.userId) {
+      <li>
+        <div>
+          <strong>{{ member.displayName || member.username }}</strong>
+          <span class="row-subtext">{{ member.username }}</span>
+        </div>
+        <app-badge variant="neutral">{{ 'salesOutlets.role.' + member.role | translate }}</app-badge>
+        <div class="member-actions">
+          <app-button
+            appearance="quiet"
+            [ariaLabel]="('common.edit' | translate) + ': ' + member.username"
+            (click)="editMember(member)"
+            >{{ 'common.edit' | translate }}</app-button
+          >
+          <app-button
+            appearance="quiet"
+            [ariaLabel]="('salesOutlets.removeMember' | translate) + ': ' + member.username"
+            (click)="removeMember(member)"
+            >{{ 'salesOutlets.removeMember' | translate }}</app-button
+          >
+        </div>
+      </li>
+      }
+    </ul>
+    } @if (availableUsers().length === 0) {
+    <p class="empty-note">{{ 'salesOutlets.noCandidates' | translate }}</p>
+    } }
+  </section>
+  }
+
+  <p class="scope-note">{{ 'salesOutlets.future' | translate }}</p>
+  }
+
+  <dialog
+    #editor
+    class="drawer"
+    aria-labelledby="sales-editor-title"
+    (close)="acceptClose()"
+    (cancel)="cancelEvent($event)"
+  >
+    @if (panel(); as current) {
+    <header class="drawer-heading">
+      <h2 id="sales-editor-title">
+        @switch (current.kind) { @case ('outlet') { {{ (current.outlet ? 'salesOutlets.editOutlet' :
+        'salesOutlets.newOutlet') | translate }} } @case ('product') { {{ (current.product ? 'salesOutlets.editProduct'
+        : 'salesOutlets.newProduct') | translate }} } @case ('archive') { {{ 'salesOutlets.archiveProduct' | translate
+        }} } @case ('member') { {{ (current.member ? 'salesOutlets.editMember' : 'salesOutlets.newMember') | translate
+        }} } @case ('removeMember') { {{ 'salesOutlets.removeMember' | translate }} } }
+      </h2>
+      @if (current.outlet) {
+      <p>{{ 'salesOutlets.activeContext' | translate }}: <strong>{{ current.outlet.name }}</strong></p>
+      }
+    </header>
+    @if (actionError(); as error) {
+    <p class="notice error" role="alert">{{ 'salesOutlets.' + error | translate }}</p>
+    }
+    <form (ngSubmit)="save()" #editorForm="ngForm">
+      <fieldset [disabled]="working()">
+        @switch (current.kind) { @case ('outlet') {
+        <label class="form-field">
+          <span>{{ 'common.name' | translate }}</span>
+          <input
+            appInput
+            autofocus
+            type="text"
+            name="outletName"
+            maxlength="160"
+            required
+            [ngModel]="outletDraft().name"
+            (ngModelChange)="patchOutlet('name', $event)"
+          />
+        </label>
+        <label class="form-field">
+          <span>{{ 'common.description' | translate }}</span>
+          <textarea
+            appInput
+            rows="4"
+            name="outletDescription"
+            maxlength="4000"
+            [ngModel]="outletDraft().description"
+            (ngModelChange)="patchOutlet('description', $event)"
+          ></textarea>
+        </label>
+        @if (current.outlet) {
+        <app-checkbox
+          [checked]="outletDraft().isActive"
+          [disabled]="working()"
+          (checkedChange)="patchOutlet('isActive', $event)"
+        >
+          {{ 'salesOutlets.outletActive' | translate }}
+        </app-checkbox>
+        } } @case ('product') {
+        <label class="form-field">
+          <span>{{ 'common.name' | translate }}</span>
+          <input
+            appInput
+            autofocus
+            type="text"
+            name="productName"
+            maxlength="160"
+            required
+            [ngModel]="productDraft().name"
+            (ngModelChange)="patchProduct('name', $event)"
+          />
+        </label>
+        <div class="form-grid">
+          <label class="form-field">
+            <span>{{ 'salesOutlets.sku' | translate }}</span>
+            <input
+              appInput
+              type="text"
+              name="sku"
+              maxlength="64"
+              [ngModel]="productDraft().sku"
+              (ngModelChange)="patchProduct('sku', $event)"
+            />
+          </label>
+          <label class="form-field">
+            <span>{{ 'salesOutlets.category' | translate }}</span>
+            <input
+              appInput
+              type="text"
+              name="category"
+              maxlength="160"
+              [ngModel]="productDraft().category"
+              (ngModelChange)="patchProduct('category', $event)"
+            />
+          </label>
+        </div>
+        <label class="form-field">
+          <span>{{ 'salesOutlets.priceDkk' | translate }}</span>
+          <input
+            appInput
+            type="number"
+            inputmode="decimal"
+            name="price"
+            min="0"
+            max="1000000000"
+            step="0.01"
+            required
+            [ngModel]="productDraft().price"
+            (ngModelChange)="patchProduct('price', $event)"
+          />
+          <small>{{ 'salesOutlets.priceHint' | translate }}</small>
+        </label>
+        @if (!current.product) {
+        <label class="form-field">
+          <span>{{ 'salesOutlets.openingStock' | translate }}</span>
+          <input
+            appInput
+            type="number"
+            inputmode="numeric"
+            name="stock"
+            min="0"
+            max="2147483647"
+            step="1"
+            [ngModel]="productDraft().stock"
+            (ngModelChange)="patchProduct('stock', $event)"
+          />
+          <small>{{ 'salesOutlets.openingStockHint' | translate }}</small>
+        </label>
+        }
+        <label class="form-field">
+          <span>{{ 'common.description' | translate }}</span>
+          <textarea
+            appInput
+            rows="4"
+            maxlength="4000"
+            name="productDescription"
+            [ngModel]="productDraft().description"
+            (ngModelChange)="patchProduct('description', $event)"
+          ></textarea>
+        </label>
+        @if (current.product && !current.product.isActive) {
+        <app-checkbox
+          [checked]="productDraft().isActive"
+          [disabled]="working()"
+          (checkedChange)="patchProduct('isActive', $event)"
+        >
+          {{ 'salesOutlets.restoreProduct' | translate }}
+        </app-checkbox>
+        } } @case ('archive') {
+        <p>{{ 'salesOutlets.archiveHint' | translate }} <strong>{{ current.product.name }}</strong></p>
+        } @case ('member') { @if (!current.member) {
+        <label class="form-field">
+          <span>{{ 'salesOutlets.memberUser' | translate }}</span>
+          <select
+            autofocus
+            name="userId"
+            required
+            [ngModel]="memberUserId()"
+            (ngModelChange)="memberUserId.set($event)"
+          >
+            <option [ngValue]="null">{{ 'salesOutlets.chooseUser' | translate }}</option>
+            @for (user of availableUsers(); track user.userId) {
+            <option [ngValue]="user.userId">
+              {{ user.displayName ? user.displayName + ' (' + user.username + ')' : user.username }}
+            </option>
+            }
+          </select>
+        </label>
+        } @else {
+        <p>{{ current.member.displayName || current.member.username }}</p>
+        }
+        <label class="form-field">
+          <span>{{ 'salesOutlets.memberRole' | translate }}</span>
+          <select name="role" required [ngModel]="memberRole()" (ngModelChange)="memberRole.set($event)">
+            <option value="Viewer">{{ 'salesOutlets.role.Viewer' | translate }}</option>
+            <option value="Manager">{{ 'salesOutlets.role.Manager' | translate }}</option>
+          </select>
+        </label>
+        } @case ('removeMember') {
+        <p>
+          {{ 'salesOutlets.removeHint' | translate }}
+          <strong>{{ current.member.displayName || current.member.username }}</strong>
+        </p>
+        } }
+      </fieldset>
+      @if (working()) {
+      <p role="status">{{ 'salesOutlets.saving' | translate }}</p>
+      }
+      <div class="drawer-actions">
+        <app-button (click)="closePanel()" [disabled]="working()">{{ 'common.cancel' | translate }}</app-button>
+        <app-button
+          type="submit"
+          [appearance]="current.kind === 'archive' || current.kind === 'removeMember' ? 'danger' : 'primary'"
+          [disabled]="working() || editorForm.invalid === true ||
+            (current.kind === 'outlet' && !outletDraft().name.trim()) ||
+            (current.kind === 'product' && !productDraftValid()) ||
+            (current.kind === 'member' && !memberUserId())"
+        >
+          @switch (current.kind) { @case ('archive') { {{ 'salesOutlets.archive' | translate }} } @case ('removeMember')
+          { {{ 'salesOutlets.removeMember' | translate }} } @default { {{ 'common.save' | translate }} } }
+        </app-button>
+      </div>
+    </form>
+    }
+  </dialog>
 </div>

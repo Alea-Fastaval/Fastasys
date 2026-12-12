@@ -24,6 +24,7 @@ public static class DbSeeder
             ("Assign Payment to Participant", "payment_participant_edit"),
             ("Assign Sleeping to participant", "sleeping_participant_edit"),
             ("Assign Wear to Participant", "wear_participant_edit"),
+            ("Check in Participant", "checkin_edit"),
             ("Distribute Boardgame", "boardgame_distribute_edit"),
             ("Distribute Food", "food_distribute_edit"),
             ("Distribute Wear", "wear_distribute_edit"),
@@ -41,6 +42,7 @@ public static class DbSeeder
             ("Edit Room", "room_edit"),
             ("Edit Run", "run_edit"),
             ("Edit Signup Form", "signup_form_edit"),
+            ("Edit Email Templates", "email_template_edit"),
             ("Edit User", "user_edit"),
             ("Edit Wear", "wear_edit"),
             ("Reset Entrance Assignments", "entrance_assignment_reset_edit"),
@@ -97,7 +99,8 @@ public static class DbSeeder
 
         // Default Roles with default privileges
 
-        SeedRole(db, "Infonaut", "Member of the Info", []);
+        // Infosys's Infonaut role checks participants in (agreed 2026-12-08)
+        SeedRole(db, "Infonaut", "Member of the Info", ["checkin_edit"]);
         SeedRole(db, "Infoboss", "Manager of the Info", []);
         SeedRole(db, "Food distribution", "Food distribution role", []);
         SeedRole(db, "Activity planner", "Activity planner, Scenario responsible, boardgame responsible", []);
@@ -114,6 +117,8 @@ public static class DbSeeder
             [.. requiredPrivileges.Select(x => x.Item2).Where(x => x.EndsWith("_view"))]
         );
         SeedRole(db, "Accounting", "Accounting and budget", []);
+
+        SignupFormSeed.Seed(db);
 
         // Default Admin User with the special admin role
         var adminUser = db.Users.FirstOrDefault(u => u.Username == "admin");
@@ -290,37 +295,6 @@ public static class DbSeeder
                 }
             );
 
-            // Demo Shop Products
-            db.Products.AddRange(
-                new Product
-                {
-                    Name = "Fastaval 2026 T-Shirt",
-                    Description = "Official Fastaval 2026 cotton t-shirt",
-                    Price = 150.00m,
-                    Stock = 50,
-                    Category = "Wear",
-                    IsActive = true,
-                },
-                new Product
-                {
-                    Name = "Dice Set (7 pcs)",
-                    Description = "Polyhedral dice set with Fastaval logo",
-                    Price = 60.00m,
-                    Stock = 100,
-                    Category = "Merchandise",
-                    IsActive = true,
-                },
-                new Product
-                {
-                    Name = "Soda / Soft Drink",
-                    Description = "Cold 33cl soft drink",
-                    Price = 20.00m,
-                    Stock = 200,
-                    Category = "Kiosk",
-                    IsActive = true,
-                }
-            );
-
             // Demo Food Types
             db.FoodTypes.AddRange(
                 new FoodType
@@ -329,6 +303,8 @@ public static class DbSeeder
                     NameEnglish = "Breakfast",
                     Price = 45.00m,
                     IsActive = true,
+                    MealPeriod = MealPeriod.Breakfast,
+                    Diet = FoodDiet.Standard,
                 },
                 new FoodType
                 {
@@ -336,6 +312,8 @@ public static class DbSeeder
                     NameEnglish = "Dinner (Meat)",
                     Price = 85.00m,
                     IsActive = true,
+                    MealPeriod = MealPeriod.Dinner,
+                    Diet = FoodDiet.Standard,
                 },
                 new FoodType
                 {
@@ -343,28 +321,37 @@ public static class DbSeeder
                     NameEnglish = "Dinner (Vegan)",
                     Price = 85.00m,
                     IsActive = true,
+                    MealPeriod = MealPeriod.Dinner,
+                    Diet = FoodDiet.Vegan,
                 }
             );
 
-            // Demo Wear Items
-            db.WearItems.AddRange(
-                new WearItem
-                {
-                    Name = "Fastaval Hoodie",
-                    Description = "Warm hoodie with embroidered logo",
-                    Price = 350.00m,
-                    Size = "L",
-                    Stock = 25,
-                },
-                new WearItem
-                {
-                    Name = "Fastaval Cap",
-                    Description = "Adjustable snapback cap",
-                    Price = 120.00m,
-                    Size = "One Size",
-                    Stock = 40,
-                }
-            );
+            // Demo Wear Types: a hoodie in the seeded sizes S-XL (attributes 12-15) and a cap without variants
+            var hoodie = new WearType
+            {
+                NameDanish = "Fastaval Hoodie",
+                NameEnglish = "Fastaval Hoodie",
+                DescriptionDanish = "Varm hoodie med broderet logo",
+                DescriptionEnglish = "Warm hoodie with embroidered logo",
+                Position = 1,
+            };
+            hoodie.Prices.Add(new WearPrice { ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 350 });
+            hoodie.Prices.Add(new WearPrice { ParticipantCategoryId = ParticipantCategory.OrganizerId, Price = 300 });
+            foreach (var sizeId in new[] { 12, 13, 14, 15 })
+            {
+                hoodie.VariantAttributes.Add(new WearVariantAttribute { Variant = 0, AttributeId = sizeId });
+            }
+
+            var cap = new WearType
+            {
+                NameDanish = "Fastaval Kasket",
+                NameEnglish = "Fastaval Cap",
+                DescriptionDanish = "Justerbar kasket",
+                DescriptionEnglish = "Adjustable snapback cap",
+                Position = 2,
+            };
+            cap.Prices.Add(new WearPrice { ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 120 });
+            db.WearTypes.AddRange(hoodie, cap);
 
             // Demo Rooms
             db.Rooms.AddRange(

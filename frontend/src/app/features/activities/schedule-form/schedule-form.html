@@ -7,39 +7,41 @@
   <app-card [title]="'activities.scheduleDeleteConfirmTitle' | translate">
     <p>{{ 'activities.scheduleDeleteConfirm' | translate }}</p>
     <div class="form-actions">
-      <button mat-raised-button color="warn" type="button" [disabled]="busy()" (click)="confirmDelete()">
+      <app-button appearance="danger" [disabled]="busy()" (click)="confirmDelete()">
         {{ 'activities.buttons.delete' | translate }}
-      </button>
-      <button mat-button type="button" (click)="cancelDelete()">{{ 'activities.buttons.cancel' | translate }}</button>
+      </app-button>
+      <app-button appearance="quiet" (click)="cancelDelete()">
+        {{ 'activities.buttons.cancel' | translate }}
+      </app-button>
     </div>
   </app-card>
   } @else if (form(); as f) {
   <app-card [title]="'activities.scheduleEditTitle' | translate: { title: activityTitle(), id: scheduleId }">
     <form class="schedule-form" #editScheduleForm="ngForm" (ngSubmit)="submit()">
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'activities.scheduleFields.start' | translate }}</mat-label>
-        <input matInput type="datetime-local" name="start" required [(ngModel)]="f.start" />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'activities.scheduleFields.end' | translate }}</mat-label>
-        <input matInput type="datetime-local" name="end" required [(ngModel)]="f.end" />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'activities.scheduleFields.meetingRoom' | translate }}</mat-label>
-        <mat-select name="roomId" [(ngModel)]="f.roomId">
+      <div class="form-field">
+        <label for="schedule-form-start">{{ 'activities.scheduleFields.start' | translate }}</label>
+        <input id="schedule-form-start" appInput type="datetime-local" name="start" required [(ngModel)]="f.start" />
+      </div>
+      <div class="form-field">
+        <label for="schedule-form-end">{{ 'activities.scheduleFields.end' | translate }}</label>
+        <input id="schedule-form-end" appInput type="datetime-local" name="end" required [(ngModel)]="f.end" />
+      </div>
+      <div class="form-field">
+        <label for="schedule-form-roomId">{{ 'activities.scheduleFields.meetingRoom' | translate }}</label>
+        <nz-select nzId="schedule-form-roomId" name="roomId" [(ngModel)]="f.roomId">
           @for (room of rooms(); track room.id) {
-          <mat-option [value]="room.id">{{ room.name }}</mat-option>
+          <nz-option [nzValue]="room.id" [nzLabel]="(room.name)" />
           }
-        </mat-select>
-      </mat-form-field>
+        </nz-select>
+      </div>
       <div class="form-actions">
-        <button mat-raised-button color="primary" type="submit" [disabled]="busy() || editScheduleForm.invalid">
+        <app-button appearance="primary" type="submit" [disabled]="busy() || editScheduleForm.invalid">
           {{ 'activities.buttons.update' | translate }}
-        </button>
-        <button mat-button type="button" (click)="cancel()">{{ 'activities.buttons.cancel' | translate }}</button>
-        <button mat-button color="warn" type="button" (click)="askDelete()">
+        </app-button>
+        <app-button appearance="quiet" (click)="cancel()"> {{ 'activities.buttons.cancel' | translate }} </app-button>
+        <app-button appearance="danger" (click)="askDelete()">
           {{ 'activities.buttons.delete' | translate }}
-        </button>
+        </app-button>
       </div>
     </form>
   </app-card>

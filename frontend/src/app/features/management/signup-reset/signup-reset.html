@@ -1,0 +1,22 @@
+<div class="page-container">
+  <h1>{{ 'signupReset.title' | translate }}</h1>
+  @if (message(); as message) {
+  <p class="flash" [class.error]="isError(message)" [attr.role]="isError(message) ? 'alert' : 'status'">
+    {{ 'signupReset.' + message | translate }}
+  </p>
+  }
+  <app-card>
+    <h2 class="question">{{ 'signupReset.question' | translate }}</h2>
+    <p class="hint">{{ 'signupReset.description' | translate }}</p>
+    <form (ngSubmit)="submit()">
+      <label nz-checkbox name="confirmReset" [(ngModel)]="confirmed" [nzDisabled]="busy()">
+        {{ 'signupReset.confirm' | translate }}
+      </label>
+      <div class="form-actions">
+        <app-button appearance="danger" type="submit" [disabled]="busy()">
+          {{ 'signupReset.submit' | translate }}
+        </app-button>
+      </div>
+    </form>
+  </app-card>
+</div>

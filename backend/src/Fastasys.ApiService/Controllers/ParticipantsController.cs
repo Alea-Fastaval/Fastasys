@@ -41,13 +41,16 @@ public record ParticipantDto(
     int CategoryId,
     string CategoryName,
     int AmountPaid,
+    // "Afregnet ved check-in" (Participant.CheckInBalance): null until checked in. The Pris box shows "Forudbetalt" as
+    // AmountPaid - CheckInBalance, what was paid before check-in (agreed 2026-12-08).
+    int? CheckInBalance,
     bool SmsSignup,
     // Infosys "Vis forrige" / "Vis næste": the participant with the nearest lower / higher id
     int? PreviousId,
     int? NextId,
     bool CanEdit,
-    // The Pris breakdown box. null until the ticket and payment system is ported (see ParticipantPriceDto).
-    ParticipantPriceDto? Price,
+    // The Pris breakdown box (see ParticipantPriceDto)
+    ParticipantPriceDto Price,
     // The boxes below the notes. null for users who may neither edit participants nor view activities.
     ParticipantProgrammeDto? Programme,
     ParticipantDetailsDto? Details
@@ -63,8 +66,8 @@ public record ParticipantProgrammeDto(
     IReadOnlyList<ParticipantActivitySignupDto> ActivitySignups,
     // The Heltestyrke, Opgaver box. null until the hero force is ported (see ParticipantHeroTaskDto).
     IReadOnlyList<ParticipantHeroTaskDto>? HeroTasks,
-    // The Heltestyrken, Tilmeldinger box. null until the hero force is ported (see ParticipantHeroSignupDto).
-    IReadOnlyList<ParticipantHeroSignupDto>? HeroSignups
+    // The Heltestyrken, Tilmeldinger box: when the participant can help the hero force (see ParticipantHeroSignupDto)
+    IReadOnlyList<ParticipantHeroSignupDto> HeroSignups
 );
 
 // One row of the Heltestyrke, Opgaver box (visdeltager.phtml, .gdsbox): the hero force shifts the participant was put
@@ -80,64 +83,62 @@ public record ParticipantProgrammeDto(
 public record ParticipantHeroTaskDto(string Name, int ParticipantCount, int Capacity, DateTime Start, DateTime End);
 
 // One row of the Heltestyrken, Tilmeldinger box (visdeltager.phtml, .gdsbox): when the participant said they can help,
-// the category in bold (gdscategories.name_da) and the period, e.g. "Onsdag 7-12".
-// To fill it when the hero force is ported (Deltagere::getGDSTilmeldinger):
-// - The rows are the participant's deltagere_gdstilmeldinger rows. Infosys has no ORDER BY, so MySQL returns them in
-//   primary key order: by the period as text ("2027-03-24 12-17" before "2027-03-24 7-12"), then by category. Decide
-//   the order with the user then.
-// - The period is stored as "YYYY-MM-DD H-H" in Danish time. Infosys shows the day's Danish name and the hours
-//   (DeltagereGDSTilmeldinger::getMeaningfulPeriod with danishDayNames): Date is the date and Hours is "7-12".
-// Infosys's "Ret/slet" link (deltager/updategdstilmeldinger) is hidden from its Read-only roles.
-public record ParticipantHeroSignupDto(string Category, DateOnly Date, string Hours);
+// the category in bold (gdscategories.name_da) and the period, e.g. "Onsdag 7-12" (Deltagere::getGDSTilmeldinger).
+// - The rows are the participant's availability by day and time (HeroAvailabilityRules.Order); Infosys listed them in
+//   its primary key's text order, "12-17" before "7-12" (changed 2026-11-26).
+// - Category is null for any category (Infosys category 0, which the signup saves); the box shows "Alle". Infosys
+//   showed no name for it (fixed 2026-11-26).
+// - Infosys shows the day's Danish name and the hours (DeltagereGDSTilmeldinger::getMeaningfulPeriod with
+//   danishDayNames): Date is the day and Hours is "7-12".
+// The box's "Ret/slet" link (deltager/updategdstilmeldinger) goes to the edit page, for hero_force_participant_edit.
+public record ParticipantHeroSignupDto(string? Category, DateOnly Date, string Hours);
 
-// The Pris breakdown box of the Infosys participant page (visdeltager.phtml, #prisbreakdown), in whole DKK like
-// Infosys. Infosys shows it to its Read-only roles and in "Betalings mode" too, unlike the other boxes.
+// The Pris breakdown box of the Infosys participant page (visdeltager.phtml, #prisbreakdown), in DKK. Infosys
+// counted whole kroner; Fastasys food prices may have øre, so the amounts do too (agreed 2026-12-05). Infosys shows
+// the box to its Read-only roles and in "Betalings mode" too, unlike the other boxes.
 // The box shows each field below on its own line, then:
-// - "Pris for tilmelding (inklusiv ændringer fra infosys)" = SignupTotal
-// - "Forudbetalt" = AmountPaid
-// - "Difference for tilmelding" = SignupTotal - AmountPaid
+// - "Pris for tilmelding (inklusiv ændringer fra Fastasys)" = SignupTotal (Infosys: "fra infosys")
+// - "Forudbetalt" = AmountPaid - CheckInBalance (what was paid before check-in; agreed 2026-12-08). Infosys showed
+//   betalt_beloeb, which check-in sets to the check-in total.
+// - "Difference for tilmelding" = SignupTotal - Forudbetalt
 // - "Pris for ikke tildelte aktiviteter" = SignedUpActivities - AssignedActivities
-// - "Total pris ved chek-ind" = CheckInTotal
-// - "Difference ved check-ind (CheckInTotal - AmountPaid):" = CheckInTotal - AmountPaid
+// - "Total pris ved check-ind" = CheckInTotal (Infosys: "chek-ind")
+// - "Difference ved check-ind (CheckInTotal - Forudbetalt):" = CheckInTotal - Forudbetalt
 //
-// To fill it when tickets, food, wear, activity signups and the signup's price are ported (Deltagere::calc*):
+// The fields are Deltagere::calc*, ported in PriceRules and loaded by ParticipantPrices:
 // - OriginalPrice, "Oprindelig pris fra tilmelding": deltagere.original_price, the total the signup calculated and
-//   stored. It is not part of the totals. Fastasys has no column for it yet; it comes with the signup.
-// - Entry, "Indgang + overnatning" (calcEntry): the sum of indgang.pris over the participant's entrance tickets plus
-//   the sum over their sleep tickets (see ParticipantTicketDto.Line). Infosys counts a ticket type that is both twice.
-// - Food, "Mad" (calcFood): the sum of mad.pris over the participant's meals in madtider.dato order, skipping meals
-//   with a price of 0 or less. With Økonomisk støtte (FinancialSupport) the first 2 breakfasts (Copenhagen hour
-//   before 10) and the first 2 dinners (hour 16 or later) that have a price are free (Madtider::isBreakfast/isDinner).
-// - Wear, "Wear" (calcWear): the sum of UnitPrice × Amount over the wear orders (see ParticipantWearOrderDto).
-// - SignedUpActivities, "Aktiviteter" (calcActivities(true)): the sum of aktiviteter.pris over the participant's
-//   signup wishes (deltagere_tilmeldinger) with tilmeldingstype 'spiller'. Every wish counts, so wishing two runs
-//   of a paid activity counts its price twice.
-// - AssignedActivities (calcActivities(false)): the sum of Activity.Price over the participant's seats with Role
-//   Player. For participants with work_area 2 (Brætspilsdesigner), Infosys also counts the runs of activities with
-//   auto_signup_category 'designer' (Deltagere::getPladser and getAutoSpots). Seats and activity prices are ported
-//   already; the auto spots are not.
-// - Other, "Andet (fest, gebyrer, etc)" (calcOtherStuff): the sum of indgang.pris over the tickets that are neither
-//   entrance, sleep nor Alea membership: party, fees, "Rig onkel", mattress and the like.
-// - Alea, "Alea" (calcAlea): the sum of indgang.pris over the tickets whose type contains "medlemskab".
+//   stored when it was confirmed (step 9d). It is not part of the totals. It is 0 for a participant who never
+//   confirmed a signup, as Infosys showed it (the user, 2026-12-07).
+// - Entry, "Indgang + overnatning" (calcEntry): the entrance and sleeping tickets.
+// - Food, "Mad" (calcFood): the food orders' portions, with free meals for Økonomisk støtte (PriceRules.Food).
+// - Wear, "Wear" (calcWear): UnitPrice × Amount over the wear orders (see ParticipantWearOrderDto).
+// - SignedUpActivities, "Aktiviteter" (calcActivities(true)): Activity.Price over the participant's signup wishes
+//   to play. Every wish counts, so wishing two runs of a paid activity counts its price twice.
+// - AssignedActivities (calcActivities(false)): Activity.Price over the spots of the Aktiviteter box with Role
+//   Player, a Brætspilsdesigner's automatic spots included (Deltagere::getPladser, see ParticipantSpots).
+// - Neither counts wishes or spots on a cancelled schedule (the user, 2026-12-05; Infosys has no cancellation).
+// - Other, "Andet (fest, gebyrer, etc)" (calcOtherStuff): the tickets of kind Other: party, fees, "Rig onkel",
+//   mattress and the like.
+// - Alea, "Alea" (calcAlea): the Alea membership tickets.
 // Infosys's totals also add 300 for each of rig_onkel and hemmelig_onkel (calcRichBastard), with no line in the box.
 // Those admin-only columns are not ported; new signups buy "Rig onkel" tickets instead, which are in Other.
 public record ParticipantPriceDto(
-    int OriginalPrice,
-    int Entry,
-    int Food,
-    int Wear,
-    int SignedUpActivities,
-    int AssignedActivities,
-    int Other,
-    int Alea)
+    decimal OriginalPrice,
+    decimal Entry,
+    decimal Food,
+    decimal Wear,
+    decimal SignedUpActivities,
+    decimal AssignedActivities,
+    decimal Other,
+    decimal Alea)
 {
     // Deltagere::calcSignupTotal: the price of what the participant signed up for, with activities from their signup
     // wishes. Infosys's online payment and debtor list use it.
-    public int SignupTotal => Entry + Food + SignedUpActivities + Wear + Alea + Other;
+    public decimal SignupTotal => Entry + Food + SignedUpActivities + Wear + Alea + Other;
 
     // Deltagere::calcRealTotal: the same with activities from the seats they were given. Infosys's check-in settles
     // the participant's balance against it.
-    public int CheckInTotal => Entry + Food + AssignedActivities + Wear + Alea + Other;
+    public decimal CheckInTotal => Entry + Food + AssignedActivities + Wear + Alea + Other;
 }
 
 public record ParticipantDetailsDto(
@@ -178,12 +179,11 @@ public record ParticipantDetailsDto(
     string? JuniorContact,
     string? JuniorComment,
     string? SleepingNote,
-    // The Wear box. null until wear is ported (see ParticipantWearOrderDto); then the participant's orders.
-    IReadOnlyList<ParticipantWearOrderDto>? WearOrders,
-    // The Indgang/Mad box: the tickets (null until entrance is ported, see ParticipantTicketDto) and the meals
-    // (null until food is ported, see ParticipantMealDto)
-    IReadOnlyList<ParticipantTicketDto>? Tickets,
-    IReadOnlyList<ParticipantMealDto>? Meals,
+    // The Wear box: the participant's orders (see ParticipantWearOrderDto)
+    IReadOnlyList<ParticipantWearOrderDto> WearOrders,
+    // The Indgang/Mad box: the tickets (see ParticipantTicketDto) and ordered portions for each meal
+    IReadOnlyList<ParticipantTicketDto> Tickets,
+    IReadOnlyList<ParticipantMealDto> Meals,
     // The Soveplads box. null until sleeping places are ported (see ParticipantSleepingPlaceDto).
     IReadOnlyList<ParticipantSleepingPlaceDto>? SleepingPlaces,
     // The IDkort box
@@ -256,21 +256,16 @@ public enum TicketLine
 }
 
 // One ticket (Infosys indgang) in the Indgang/Mad box of the Infosys participant page (visdeltager.phtml,
-// #indgang_mad_info). The Indgang and Overnatning lines show "Partout", or else the short Danish name of Start's day
-// ("Ons"), followed by " (Digital)" for a digital ticket (Indgang::getShortDescription). The Andet line shows Name.
-// Each line joins its tickets with ", ".
-// To fill it when entrance is ported:
-// - The tickets are the participant's deltagere_indgang rows, in indgang id order (DeltagereIndgang::getDeltagerIndgang).
-// - Line: Entrance when the type contains "indgang" or "Dagsbillet" (Indgang::isEntrance), Sleeping when it
-//   contains "overnatning" (Indgang::isSleepTicket), otherwise Other; case-insensitive. Infosys shows a type with
-//   both words on both lines, which one Line can't express. Give the Fastasys ticket types explicit flags instead
-//   of matching on their names, and decide that case then.
-// - IsAllConvention: the type contains "partout", "fastafamily", "alle" or "leje" (Indgang::spansAllConvention).
-// - Start: indgang.start (a UTC instant; the box shows its Copenhagen day).
-// - IsDigital: the type contains "digital".
-// - Name, for the Andet line (Indgang::getDescription in Danish): "Fest" for the type "Ottofest", "Champagne" for
-//   "Ottofest - Champagne", otherwise the type itself.
-public record ParticipantTicketDto(TicketLine Line, bool IsAllConvention, DateTime Start, bool IsDigital, string Name);
+// #indgang_mad_info). The Indgang and Overnatning lines show "Partout", or else the short Danish name of Day
+// ("Ons") (Indgang::getShortDescription). The Andet line shows Name. Each line joins its tickets with ", ".
+// Infosys added " (Digital)" for a type with "digital" in its name; that was dropped (the user, 2026-11-25).
+// - The tickets are the participant's tickets, in ticket type id order (DeltagereIndgang::getDeltagerIndgang).
+// - Line comes from the ticket type's Kind (see TicketLineOf): Entrance and Sleeping have their own lines, Alea
+//   membership and the other kinds are on the Andet line. Infosys matched words in the name, so a type with both
+//   "indgang" and "overnatning" was on both lines; a Fastasys type has one kind (agreed 2026-11-24).
+// - Name is the ticket type's name. Infosys showed "Fest" for its type "Ottofest" and "Champagne" for
+//   "Ottofest - Champagne"; the name is now only a label, shown as it is.
+public record ParticipantTicketDto(TicketLine Line, bool IsAllConvention, DateOnly Day, string Name);
 
 // One meal on the Mad list of the Indgang/Mad box:
 // "{short Danish name of Time's day} {Category} — (Udleveret|Ikke udleveret)".
@@ -280,7 +275,7 @@ public record ParticipantTicketDto(TicketLine Line, bool IsAllConvention, DateTi
 // - Time is madtider.dato (a UTC instant; the box shows its Copenhagen day). Category is mad.kategori of the meal's
 //   mad_id.
 // - IsReceived is deltagere_madtider.received = 1.
-public record ParticipantMealDto(DateTime Time, string Category, bool IsReceived);
+public record ParticipantMealDto(DateTime Time, string Category, bool IsReceived, int Quantity, int HandedOut, string CategoryEnglish);
 
 // One row of the Soveplads box (visdeltager.phtml, #sleeping): Tidsrum "{Starts} -> {Ends}" and Sted (Room).
 // Infosys writes each day with PHP date('l, j/n'), e.g. "Wednesday, 24/3", with English day names on a Danish page.
@@ -294,8 +289,7 @@ public record ParticipantSleepingPlaceDto(DateTime Starts, DateTime Ends, string
 
 // One line of the Wear box on the Infosys participant page (visdeltager.phtml, #wear_info):
 // "{Amount} stk. {Name}, str. {Size} — {UnitPrice × Amount},- ({UnitPrice},-) — (Udleveret|Ikke udleveret)".
-// To fill it when wear is ported:
-// - The orders are deltagere_wear_order for the participant, in id order (Infosys has no ORDER BY).
+// - The orders are the participant's wear orders, in id order (Infosys has no ORDER BY).
 // - Name is DeltagereWear::getWearName('da', false): the wear's navn, then "-" + desc_da of each non-size
 //   attribute (deltagere_wear_order_attributes → wear_attributes) in the order model, design, color.
 // - Size is desc_da of the order's attribute of type "size", or null when it has none.
@@ -320,7 +314,9 @@ public record ParticipantOptionsDto(
     IReadOnlyList<CountryDto> Countries,
     IReadOnlyList<GameOptionDto> Games,
     // The ID card templates, in id order (Infosys ParticipantModel::fetchTemplateSelectData)
-    IReadOnlyList<IdCardTemplateOptionDto> IdCardTemplates
+    IReadOnlyList<IdCardTemplateOptionDto> IdCardTemplates,
+    // The ticket types for the search box's Indgang section, in id order (Infosys ParticipantModel::getAllIndgang)
+    IReadOnlyList<TicketTypeOptionDto> TicketTypes
 );
 
 // The fields of the Infosys create form (deltager/opret)
@@ -475,6 +471,8 @@ public class ParticipantsController : ControllerBase
             .Include(p => p.Country)
             .Include(p => p.OrganizerArea)
             .Include(p => p.GameActivity)
+            .Include(p => p.Tickets)
+            .Include(p => p.HeroAvailability)
             .OrderBy(p => p.Id)
             .ToListAsync();
         var year = CopenhagenNow().Year;
@@ -524,8 +522,10 @@ public class ParticipantsController : ControllerBase
             .Select(a => new GameOptionDto(a.Id, a.Title, a.TitleEnglish)).ToListAsync();
         var idCardTemplates = await _db.IdCardTemplates.AsNoTracking().OrderBy(t => t.Id)
             .Select(t => new IdCardTemplateOptionDto(t.Id, t.Name)).ToListAsync();
+        var ticketTypes = await _db.TicketTypes.AsNoTracking().OrderBy(t => t.Id)
+            .Select(t => new TicketTypeOptionDto(t.Id, t.Name, t.Day, t.Kind, t.IsAllConvention)).ToListAsync();
 
-        return Ok(new ParticipantOptionsDto(categories, areas, countries, games, idCardTemplates));
+        return Ok(new ParticipantOptionsDto(categories, areas, countries, games, idCardTemplates, ticketTypes));
     }
 
     // Infosys deltager/opret ("Opret deltager")
@@ -609,7 +609,8 @@ public class ParticipantsController : ControllerBase
     }
 
     // Infosys deltager/delete/:id: ("Slet for pokker"). Infosys only offers it for annulled participants; that is
-    // now checked here too. Their seats on runs and their signup wishes are removed with them, as in Infosys.
+    // now checked here too. Their seats on runs, their signup wishes, their tickets, their meals, their wear and their
+    // hero force availability are removed with them, as in Infosys.
     [HttpDelete("{id:int}")]
     [Authorize(Policy = "ParticipantManagement")]
     public async Task<IActionResult> Delete(int id)
@@ -625,6 +626,11 @@ public class ParticipantsController : ControllerBase
         _db.RunSeats.RemoveRange(_db.RunSeats.Where(s => s.ParticipantId == id));
         _db.ScheduleSignups.RemoveRange(_db.ScheduleSignups.Where(s => s.ParticipantId == id));
         _db.ParticipantPhotos.RemoveRange(_db.ParticipantPhotos.Where(s => s.ParticipantId == id));
+        _db.ParticipantTickets.RemoveRange(_db.ParticipantTickets.Where(t => t.ParticipantId == id));
+        // The meals (ParticipantFoods) go with the participant through the database's cascade delete
+        // Deltagere::removeAllWear and removeDiySignup
+        _db.ParticipantWearOrders.RemoveRange(_db.ParticipantWearOrders.Where(o => o.ParticipantId == id));
+        _db.ParticipantHeroAvailability.RemoveRange(_db.ParticipantHeroAvailability.Where(a => a.ParticipantId == id));
         _db.Participants.Remove(participant);
         try
         {
@@ -934,8 +940,38 @@ public class ParticipantsController : ControllerBase
             .Include(p => p.GameActivity)
             .FirstOrDefaultAsync(p => p.Id == id);
 
+    // The Indgang/Mad box's tickets: the participant's tickets in ticket type id order
+    // (DeltagereIndgang::getDeltagerIndgang)
+    private async Task<IReadOnlyList<ParticipantTicketDto>> LoadTicketsAsync(int participantId)
+    {
+        var types = await _db.ParticipantTickets
+            .AsNoTracking()
+            .Where(t => t.ParticipantId == participantId)
+            .OrderBy(t => t.TicketTypeId)
+            .Select(t => t.TicketType)
+            .ToListAsync();
+
+        return types
+            .Select(t => new ParticipantTicketDto(TicketLineOf(t.Kind), t.IsAllConvention, t.Day, t.Name))
+            .ToList();
+    }
+
+    // The Wear box: the participant's orders in id order (see ParticipantWearOrderDto)
+    private async Task<IReadOnlyList<ParticipantWearOrderDto>> LoadWearOrdersAsync(int participantId) =>
+        (await WearOrderLoader.LoadAsync(_db.ParticipantWearOrders.Where(o => o.ParticipantId == participantId)))
+            .Select(o => new ParticipantWearOrderDto(o.Amount, o.Name, o.Size, o.UnitPrice, o.IsReceived))
+            .ToList();
+
+    public static TicketLine TicketLineOf(TicketKind kind) => kind switch
+    {
+        _ when TicketKinds.IsEntrance(kind) => TicketLine.Entrance,
+        TicketKind.Sleeping => TicketLine.Sleeping,
+        _ => TicketLine.Other,
+    };
+
     private async Task<ParticipantDto> ToDtoAsync(Participant p)
     {
+        var dates = await ConventionOptions.ReadEffectiveAsync(_db, _convention, HttpContext?.RequestAborted ?? default);
         var canEdit = (await _authorization.AuthorizeAsync(User, "ParticipantManagement")).Succeeded;
         var previousId = await _db.Participants.Where(o => o.Id < p.Id).OrderByDescending(o => o.Id).Select(o => (int?)o.Id).FirstOrDefaultAsync();
         var nextId = await _db.Participants.Where(o => o.Id > p.Id).OrderBy(o => o.Id).Select(o => (int?)o.Id).FirstOrDefaultAsync();
@@ -965,7 +1001,7 @@ public class ParticipantsController : ControllerBase
                 p.IsAnnulled,
                 p.IsActivityLocked,
                 p.SignedUpAt,
-                ParticipantRules.IsLateSignup(p.SignedUpAt, _convention.SignupEnd),
+                ParticipantRules.IsLateSignup(p.SignedUpAt, dates.SignupEnd),
                 p.CheckedInAt,
                 p.YouthClub,
                 p.PhotoConsent,
@@ -977,12 +1013,9 @@ public class ParticipantsController : ControllerBase
                 p.JuniorContact,
                 p.JuniorComment,
                 p.SleepingNote,
-                // TODO when wear is ported: load the participant's orders here (see ParticipantWearOrderDto)
-                WearOrders: null,
-                // TODO when entrance is ported: load the participant's tickets here (see ParticipantTicketDto)
-                Tickets: null,
-                // TODO when food is ported: load the participant's meals here (see ParticipantMealDto)
-                Meals: null,
+                WearOrders: await LoadWearOrdersAsync(p.Id),
+                Tickets: await LoadTicketsAsync(p.Id),
+                Meals: await LoadMealsAsync(p.Id),
                 // TODO when sleeping places are ported: load them here (see ParticipantSleepingPlaceDto)
                 SleepingPlaces: null,
                 IdCard: await LoadIdCardAsync(p))
@@ -997,8 +1030,9 @@ public class ParticipantsController : ControllerBase
                 (await ParticipantSignupRows.LoadAsync(_db, p.Id)).Select(s => s.ToDto()).ToList(),
                 // TODO when the hero force is ported: load the participant's shifts here (see ParticipantHeroTaskDto)
                 HeroTasks: null,
-                // TODO when the hero force is ported: load the participant's signups here (see ParticipantHeroSignupDto)
-                HeroSignups: null)
+                HeroSignups: (await ParticipantHeroAvailabilityController.LoadAsync(_db, p.Id))
+                    .Select(a => new ParticipantHeroSignupDto(a.CategoryName, a.Date, HeroAvailabilityRules.HoursText(a.Period)))
+                    .ToList())
             : null;
 
         return new ParticipantDto(
@@ -1015,21 +1049,38 @@ public class ParticipantsController : ControllerBase
             p.CountryCode,
             p.Country?.NameDanish ?? string.Empty,
             p.BirthDate,
-            ParticipantRules.IsUnder18(p.BirthDate, _convention.Start),
+            ParticipantRules.IsUnder18(p.BirthDate, dates.Start),
             p.Pronouns,
             p.PreferredLanguage,
             p.CategoryId,
             p.Category?.Name ?? string.Empty,
             p.AmountPaid,
+            p.CheckInBalance,
             p.SmsSignup,
             previousId,
             nextId,
             canEdit,
-            // TODO when tickets, food, wear, activity signups and the signup's price are ported: calculate it here
-            // (see ParticipantPriceDto)
-            Price: null,
+            Price: await ParticipantPrices.LoadAsync(_db, p),
             programme,
             details);
+    }
+
+    private async Task<IReadOnlyList<ParticipantMealDto>> LoadMealsAsync(int participantId)
+    {
+        var orders = await _db.ParticipantFoods.AsNoTracking()
+            .Where(order => order.ParticipantId == participantId && order.Quantity > 0)
+            .OrderBy(order => order.Date).ThenBy(order => order.FoodType.Name)
+            .Select(order => new
+            {
+                order.Date,
+                order.FoodType.Name,
+                order.FoodType.NameEnglish,
+                order.Quantity,
+                HandedOut = order.Handouts.Count(handout => handout.UndoneAt == null)
+            })
+            .ToListAsync();
+        return orders.Select(order => new ParticipantMealDto(order.Date, order.Name, order.Quantity == order.HandedOut,
+            order.Quantity, order.HandedOut, order.NameEnglish)).ToArray();
     }
 
     // The IDkort box (Infosys ParticipantController::visDeltager: fetchCroppedPhoto, getParticipantIdTemplate and

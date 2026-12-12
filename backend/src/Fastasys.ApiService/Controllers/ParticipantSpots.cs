@@ -17,7 +17,9 @@ internal sealed record ParticipantSpot(
     int? RunId,
     int? RunNumber,
     string? RoomName,
-    string? RoomLocation);
+    string? RoomLocation,
+    // The schedule was cancelled (a Fastasys addition; Infosys has no cancellation). Only the price uses it.
+    bool IsCancelled);
 
 // Infosys Deltagere::getPladser, used by the Aktiviteter box, the seat editor and isBusyBetween
 internal static class ParticipantSpots
@@ -59,7 +61,8 @@ internal static class ParticipantSpots
                     s.RunId,
                     s.Run.Number,
                     s.Run.Room.Name,
-                    s.Run.Room.Location)
+                    s.Run.Room.Location,
+                    s.Run.Schedule.CancelledAt != null)
             })
             .ToListAsync();
 
@@ -110,6 +113,7 @@ internal static class ParticipantSpots
                 null,
                 null,
                 s.Room != null ? s.Room.Name : null,
-                s.Room != null ? s.Room.Location : null))
+                s.Room != null ? s.Room.Location : null,
+                s.CancelledAt != null))
             .ToListAsync();
 }

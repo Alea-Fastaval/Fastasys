@@ -70,6 +70,70 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         return client;
     }
 
+    [Fact]
+    public async Task ParticipantSheetRequiresEditingRightsAndConfirmationOrStaffCheckIn()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var editor = await CreateClientWithPrivilegeAsync("participant_edit");
+        using var viewer = await CreateClientWithPrivilegesAsync("participant_view", "activity_edit");
+        using var checkInOnly = await CreateClientWithPrivilegeAsync("checkin_edit");
+        using var anonymous = _factory.CreateClient();
+        var participant = new Participant
+        {
+            FirstName = "Synthetic",
+            LastName = "Sheet",
+            Email = "not-on-sheet@example.invalid",
+            AdminNote = "private-admin-note",
+            PaymentNote = "private-payment-note",
+            MessageToParticipant = "participant-facing-note",
+        };
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        db.Participants.Add(participant);
+        await db.SaveChangesAsync(ct);
+        var url = $"/api/participants/{participant.Id}/sheet";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(url, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(url, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync(url, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync("/api/participants/0/sheet", ct)).StatusCode);
+
+        var input = new CheckInInputDto(participant.Id.ToString());
+        Assert.Equal(HttpStatusCode.OK, (await checkInOnly.PostAsJsonAsync("/api/check-in", input, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await checkInOnly.GetAsync(url, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(url, ct)).StatusCode);
+        using var checkInPreview = await editor.GetAsync(url, ct);
+        Assert.Equal(HttpStatusCode.OK, checkInPreview.StatusCode);
+        Assert.True(checkInPreview.Headers.CacheControl?.NoStore);
+        Assert.True((await checkInPreview.Content.ReadFromJsonAsync<ParticipantSheetDto>(ct))?.IsBasedOnStaffCheckIn);
+        Assert.Equal(HttpStatusCode.OK, (await checkInOnly.PostAsJsonAsync("/api/check-in/undo", input, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync(url, ct)).StatusCode);
+
+        var draft = new SignupSubmission { Token = Guid.NewGuid().ToString("N"), Participant = participant };
+        db.Add(draft);
+        await db.SaveChangesAsync(ct);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync(url, ct)).StatusCode);
+
+        draft.ConfirmedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(url, ct)).StatusCode);
+        using var response = await editor.GetAsync(url, ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var payload = await response.Content.ReadAsStringAsync(ct);
+        Assert.Contains("participant-facing-note", payload);
+        Assert.DoesNotContain("not-on-sheet@example.invalid", payload);
+        Assert.DoesNotContain("private-admin-note", payload);
+        Assert.DoesNotContain("private-payment-note", payload);
+        Assert.False(JsonDocument.Parse(payload).RootElement.GetProperty("isBasedOnStaffCheckIn").GetBoolean());
+
+        participant.IsAnnulled = true;
+        await db.SaveChangesAsync(ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync(url, ct)).StatusCode);
+    }
+
     private static CreateParticipantDto NewParticipant() => new()
     {
         CategoryId = ParticipantCategory.ParticipantId,
@@ -168,7 +232,7 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         Assert.Equal(JsonValueKind.Array, programme.GetProperty("activities").ValueKind);
         Assert.Equal(JsonValueKind.Array, programme.GetProperty("activitySignups").ValueKind);
         Assert.Equal(JsonValueKind.Null, programme.GetProperty("heroTasks").ValueKind);
-        Assert.Equal(JsonValueKind.Null, programme.GetProperty("heroSignups").ValueKind);
+        Assert.Equal(JsonValueKind.Array, programme.GetProperty("heroSignups").ValueKind);
     }
 
     [Fact]
@@ -292,6 +356,32 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsJsonAsync($"{url}/1/Player", new UpdateSignupDto(1, RunSeatRole.Player, 1), ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsJsonAsync($"{url}/priorities", new SignupPrioritiesDto([1]), ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.DeleteAsync($"{url}/1/Player", ct)).StatusCode);
+    }
+
+    // "Nyt kodeord" (agreed 2026-12-07): the password logs into the participant's signup and the Fastaval app, so only
+    // users who may edit participants may make one
+    [Fact]
+    public async Task NewPassword_NeedsTheRightToEditParticipants()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var editor = await CreateClientWithPrivilegeAsync("participant_edit");
+        var viewer = await CreateClientWithPrivilegesAsync("participant_view", "activity_edit");
+        var created = await (await editor.PostAsJsonAsync("/api/participants", NewParticipant(), ct)).Content.ReadFromJsonAsync<ParticipantDto>(ct);
+        Assert.NotNull(created);
+        var url = $"/api/participants/{created.Id}/password";
+
+        var anonymous = await _factory.CreateClient().PostAsync(url, null, ct);
+        var refused = await viewer.PostAsync(url, null, ct);
+        var made = await editor.PostAsync(url, null, ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, made.StatusCode);
+        var password = await made.Content.ReadFromJsonAsync<ParticipantPasswordDto>(ct);
+        Assert.Matches("^[1-9][0-9]{5}$", password?.Password);
+        // The participant page never shows the password or its hash
+        var page = await (await editor.GetAsync($"/api/participants/{created.Id}", ct)).Content.ReadAsStringAsync(ct);
+        Assert.DoesNotContain("password", page, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

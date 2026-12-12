@@ -89,7 +89,7 @@ describe('IdCardTemplatesComponent (Infosys id-templates)', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('.no-background')).not.toBeNull();
-    expect(element.querySelector<HTMLButtonElement>('.add-photo')?.disabled).toBe(true);
+    expect(element.querySelector<HTMLButtonElement>('.add-photo button')?.disabled).toBe(true);
     component.addItem('Photo');
     expect(component.active()?.items).toEqual([]);
   });

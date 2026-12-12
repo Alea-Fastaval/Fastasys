@@ -1,9 +1,9 @@
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { Button } from '@shared/components';
 import { Component, ElementRef, HostListener, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@shared/pipes';
 import { blobToDataUrl, loadImage } from '../../id-cards/auth-images';
 import {
@@ -28,7 +28,7 @@ type Status = 'success' | 'failure' | null;
 // later. The texts are Infosys's, which speak to the participant.
 @Component({
   selector: 'app-participant-photo',
-  imports: [RouterLink, MatButtonModule, MatIconModule, TranslatePipe],
+  imports: [Button, NzIconModule, TranslatePipe],
   templateUrl: './participant-photo.html',
   styleUrl: './participant-photo.scss',
 })

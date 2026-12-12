@@ -1,0 +1,47 @@
+<div class="access-page">
+  <header class="access-header">
+    <div>
+      <p class="sublabel">{{ 'infosysNav.admin' | translate }}</p>
+      <h1>{{ 'access.title' | translate }}</h1>
+      <p>{{ 'access.subtitle' | translate }}</p>
+    </div>
+    <a class="quiet-action" routerLink="/user-management/roles">{{ 'access.openRoles' | translate }}</a>
+  </header>
+
+  <aside class="notice read-only">
+    <strong>{{ 'access.readOnly' | translate }}</strong>
+    <p>{{ 'access.readOnlyHint' | translate }}</p>
+  </aside>
+
+  @if (loading()) {
+  <p role="status">{{ 'access.loading' | translate }}</p>
+  } @else if (error(); as errorKey) {
+  <section class="notice error" role="alert">
+    <p>{{ errorKey | translate }}</p>
+    <button type="button" class="quiet-action" (click)="load()">{{ 'access.retry' | translate }}</button>
+  </section>
+  } @else {
+  <section class="access-card access-form">
+    <label for="access-catalog-search">{{ 'access.search' | translate }}</label>
+    <input id="access-catalog-search" type="search" [value]="query()" (input)="query.set($any($event.target).value)" />
+    <p class="muted" role="status">{{ count() }} / {{ catalog().length }} {{ 'access.rightsCount' | translate }}</p>
+  </section>
+  <div class="catalog-groups">
+    @for (group of groups(); track group.title) {
+    <section class="access-card">
+      <header class="card-title">
+        <h2>{{ group.title | translate }}</h2>
+        <span class="badge">{{ group.privileges.length }}</span>
+      </header>
+      <ul class="plain-list">
+        @for (right of group.privileges; track right.id) {
+        <li class="catalog-right"><strong>{{ label(right) }}</strong><code>{{ right.key }}</code></li>
+        }
+      </ul>
+    </section>
+    } @empty {
+    <p>{{ (catalog().length ? 'access.noMatches' : 'access.empty') | translate }}</p>
+    }
+  </div>
+  }
+</div>

@@ -1,0 +1,124 @@
+<div class="page-container">
+  <header class="page-header">
+    <h1>{{ 'foodManagement.pickup' | translate }}</h1>
+  </header>
+
+  @if (!allowed) {
+  <p role="alert">{{ 'foodManagement.errors.forbidden' | translate }}</p>
+  } @else { @if (actionError(); as error) {
+  <app-alert variant="error" role="alert" [message]="error | translate" />
+  }
+  <app-card>
+    <div class="pickup-heading">
+      <h2 id="pickup-heading">{{ 'foodManagement.lookupParticipant' | translate }}</h2>
+      @if (selectedServing()?.isCurrent) {
+      <span class="current-serving">{{ 'foodManagement.currentServing' | translate }}</span>
+      }
+    </div>
+
+    <form class="field-form pickup-lookup" aria-labelledby="pickup-heading" (ngSubmit)="search()">
+      <label>
+        {{ 'foodManagement.serving' | translate }}
+        <select name="serving" [ngModel]="servingId()" (ngModelChange)="changeServing($event)" [disabled]="busy()">
+          <option [ngValue]="null">{{ 'foodManagement.chooseServing' | translate }}</option>
+          @for (group of servingsByDay(); track group[0]) {
+          <optgroup [label]="servingDate(group[0])">
+            @for (serving of group[1]; track serving.id) {
+            <option [ngValue]="serving.id">
+              {{ serving.date | date: 'dd/MM' }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{
+              serving.startsAt.slice(0, 5) }}-{{ serving.endsAt.slice(0, 5) }}
+            </option>
+            }
+          </optgroup>
+          }
+        </select>
+      </label>
+      @if (servings().length === 0 && !busy()) {
+      <p>{{ 'foodManagement.noServings' | translate }}</p>
+      }
+      <label>
+        {{ 'foodManagement.participantNumber' | translate }}
+        <input
+          appInput
+          #lookupInput
+          name="lookup"
+          inputmode="numeric"
+          autocomplete="off"
+          [ngModel]="lookup()"
+          (ngModelChange)="changeLookup($event)"
+          [readonly]="busy()"
+          [disabled]="!servingId()"
+        />
+      </label>
+      <app-button appearance="primary" type="submit" [disabled]="busy() || !servingId() || !lookup().trim()">
+        {{ 'foodManagement.lookUp' | translate }}
+      </app-button>
+    </form>
+  </app-card>
+
+  <div class="pickup-workspace" [class.has-sidebar]="participant() && (receipt() || undone())">
+    @if (participant(); as person) {
+    <app-card class="pickup-order">
+      <h2>{{ 'foodManagement.participantOrder' | translate }}</h2>
+      <p class="participant-name">#{{ person.id }} {{ person.name }}</p>
+      @if (person.orders.length > 0) {
+      <div class="table-scroll">
+        <table class="order-summary">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'foodManagement.dish' | translate }}</th>
+              <th scope="col">{{ 'foodManagement.ordered' | translate }}</th>
+              <th scope="col">{{ 'foodManagement.handedOut' | translate }}</th>
+              <th scope="col">{{ 'foodManagement.remaining' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (order of person.orders; track order.foodTypeId) {
+            <tr>
+              <th scope="row">{{ dishName(order.foodTypeId) }}</th>
+              <td>{{ order.ordered }}</td>
+              <td>{{ order.handedOut }}</td>
+              <td class="remaining">{{ order.remaining }}</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      } @if (available().length > 0) {
+      <form class="field-form handout-form" (ngSubmit)="handOut()">
+        @if (available().length > 1) {
+        <label>
+          {{ 'foodManagement.chooseDish' | translate }}
+          <select name="dish" [ngModel]="selectedDish()" (ngModelChange)="chooseDish($event)" [disabled]="busy()">
+            <option [ngValue]="null">{{ 'foodManagement.chooseDish' | translate }}</option>
+            @for (order of available(); track order.foodTypeId) {
+            <option [ngValue]="order.foodTypeId">{{ dishName(order.foodTypeId, true) }} · {{ order.remaining }}</option>
+            }
+          </select>
+        </label>
+        } @else {
+        <p><strong>{{ dishName(available()[0].foodTypeId) }}</strong></p>
+        }
+        <app-button appearance="primary" type="submit" [disabled]="busy() || !dish()">
+          {{ 'foodManagement.handOutOne' | translate }}
+        </app-button>
+      </form>
+      } @else {
+      <p class="no-remaining" role="status">{{ 'foodManagement.noRemaining' | translate }}</p>
+      }
+    </app-card>
+    } @if (receipt(); as last) {
+    <aside class="pickup-receipt" aria-labelledby="latest-handout-heading">
+      <h2 id="latest-handout-heading">{{ 'foodManagement.latestHandout' | translate }}</h2>
+      <div role="status">
+        <p>{{ 'foodManagement.handedOut' | translate }}: <strong>{{ dishName(last.foodTypeId) }}</strong></p>
+        <p>#{{ last.participant.id }} {{ last.participant.name }}</p>
+      </div>
+      <app-button (click)="undo()" [disabled]="busy()"> {{ 'foodManagement.undoHandout' | translate }} </app-button>
+    </aside>
+    } @else if (undone()) {
+    <p class="pickup-receipt" role="status">{{ 'foodManagement.handoutUndone' | translate }}</p>
+    }
+  </div>
+  }
+</div>

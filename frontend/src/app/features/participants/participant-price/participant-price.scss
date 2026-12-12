@@ -22,12 +22,12 @@
 
   // Infosys underlines the last line before a sum and the two differences
   .underline td {
-    border-bottom: 1px solid #374151;
+    border-bottom: 1px solid var(--fs-control-border);
   }
 
   // Infosys highlights the two differences with a grey background
   .difference .amount {
-    background-color: #e0e0e0;
+    background-color: var(--fs-selected);
   }
 
   .divider td {
@@ -37,12 +37,6 @@
   hr {
     margin: 0;
     border: 0;
-    border-top: 1px solid #e5e7eb;
+    border-top: 1px solid var(--fs-divider);
   }
-}
-
-.not-ported {
-  margin: 0;
-  color: #6b7280;
-  font-style: italic;
 }

@@ -1,16 +1,13 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { Card } from '@shared/components';
+import { Card, Button, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { ActivitySettings } from '@shared/types';
 
 @Component({
   selector: 'app-activity-settings',
-  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, Card, TranslatePipe],
+  imports: [Button, Input, FormsModule, Card, TranslatePipe],
   templateUrl: './activity-settings.html',
   styleUrl: './activity-settings.scss',
 })

@@ -1,6 +1,8 @@
 <div class="page-container">
   <header class="page-header">
-    <a mat-button routerLink="/participants"><mat-icon>arrow_back</mat-icon> {{ 'nav.participants' | translate }}</a>
+    <app-button appearance="quiet" route="/participants" icon="arrow-left">
+      {{ 'nav.participants' | translate }}</app-button
+    >
     <h1>{{ 'idCardTemplates.title' | translate }}</h1>
   </header>
 
@@ -103,41 +105,38 @@
               }
             </select>
             }
-            <button mat-button type="button" class="remove-item" (click)="removeSelected()">
-              <mat-icon>remove_circle</mat-icon> {{ 'idCardTemplates.removeItem' | translate }}
-            </button>
+            <app-button appearance="quiet" class="remove-item" (click)="removeSelected()" icon="minus-circle">
+              {{ 'idCardTemplates.removeItem' | translate }}
+            </app-button>
             }
           </div>
         </div>
 
         <div class="add-row">
-          <button
-            mat-stroked-button
-            type="button"
+          <app-button
             class="add-photo"
             [disabled]="!template.hasBackground"
             (click)="addItem('Photo')"
+            icon="plus-circle"
           >
-            <mat-icon>add_circle</mat-icon> {{ 'idCardTemplates.addPhoto' | translate }}
-          </button>
-          <button
-            mat-stroked-button
-            type="button"
+            {{ 'idCardTemplates.addPhoto' | translate }}
+          </app-button>
+          <app-button
             class="add-barcode"
             [disabled]="!template.hasBackground"
             (click)="addItem('Barcode')"
+            icon="plus-circle"
           >
-            <mat-icon>add_circle</mat-icon> {{ 'idCardTemplates.addBarcode' | translate }}
-          </button>
-          <button
-            mat-stroked-button
-            type="button"
+            {{ 'idCardTemplates.addBarcode' | translate }}
+          </app-button>
+          <app-button
             class="add-text"
             [disabled]="!template.hasBackground"
             (click)="addItem('Text')"
+            icon="plus-circle"
           >
-            <mat-icon>add_circle</mat-icon> {{ 'idCardTemplates.addText' | translate }}
-          </button>
+            {{ 'idCardTemplates.addText' | translate }}
+          </app-button>
           <label class="background-input"
             >{{ 'idCardTemplates.background' | translate }}:
             <input type="file" accept="image/png,image/jpeg,image/gif" (change)="setBackground($event)"
@@ -152,25 +151,23 @@
         <ul class="templates">
           @for (template of templates(); track template.id) {
           <li [class.active]="activeId() === template.id">
-            <button
-              mat-icon-button
-              type="button"
+            <app-button
+              appearance="quiet"
               class="remove-template"
-              [title]="'idCardTemplates.removeTemplate' | translate"
+              iconOnly
+              [tooltip]="'idCardTemplates.removeTemplate' | translate"
               (click)="remove(template)"
-            >
-              <mat-icon>remove_circle</mat-icon>
-            </button>
+              icon="minus-circle"
+            />
             <button type="button" class="template-name-button" (click)="activate(template)">{{ template.name }}</button>
-            <button
-              mat-icon-button
-              type="button"
+            <app-button
+              appearance="quiet"
               class="copy-template"
-              [title]="'idCardTemplates.copyTemplate' | translate"
+              iconOnly
+              [tooltip]="'idCardTemplates.copyTemplate' | translate"
               (click)="copy(template)"
-            >
-              <mat-icon>content_copy</mat-icon>
-            </button>
+              icon="copy"
+            />
           </li>
           }
           <li class="add-template">
@@ -181,15 +178,14 @@
               [(ngModel)]="newName"
               (keyup.enter)="add()"
             />
-            <button
-              mat-icon-button
-              type="button"
+            <app-button
+              appearance="quiet"
               class="add-template-button"
-              [title]="'idCardTemplates.newTemplate' | translate"
+              iconOnly
+              [tooltip]="'idCardTemplates.newTemplate' | translate"
               (click)="add()"
-            >
-              <mat-icon>add_circle</mat-icon>
-            </button>
+              icon="plus-circle"
+            />
           </li>
         </ul>
       </app-card>

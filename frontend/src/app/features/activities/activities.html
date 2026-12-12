@@ -2,10 +2,10 @@
   <header class="page-header">
     <h1>{{ 'activities.title' | translate }}</h1>
     <div class="header-actions">
-      <a mat-stroked-button routerLink="/runs"> <mat-icon>groups</mat-icon> {{ 'runs.allRuns' | translate }} </a>
-      <a mat-raised-button color="primary" routerLink="/activities/new">
-        <mat-icon>add</mat-icon> {{ 'activities.create' | translate }}
-      </a>
+      <app-button route="/runs" icon="team"> {{ 'runs.allRuns' | translate }} </app-button>
+      <app-button appearance="primary" route="/activities/new" icon="plus">
+        {{ 'activities.create' | translate }}
+      </app-button>
     </div>
   </header>
 
@@ -21,7 +21,8 @@
         @for (activity of group.activities; track activity.id) {
         <li>
           <a [routerLink]="['/activities', activity.id]">
-            <strong>{{ activity.title }} / {{ activity.titleEnglish }}</strong> - <em>ID {{ activity.id }}</em>
+            <strong>{{ activity.title }} / {{ activity.titleEnglish }}</strong>
+            <span class="activity-id">{{ 'activities.fields.id' | translate }} {{ activity.id }}</span>
           </a>
         </li>
         }

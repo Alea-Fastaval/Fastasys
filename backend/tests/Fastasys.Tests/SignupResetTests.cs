@@ -1,0 +1,330 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Fastasys.Tests;
+
+// Infosys "Nulstil tilmelding" (AdminController::resetSignups), ported 2026-12-08: only the Admin role, only when
+// confirmed, deletes every participant with what belongs to them and every signup submission; the switch and the
+// convention's setup are kept.
+public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
+{
+    private const string Url = "/api/management/signup-reset";
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private sealed class ListLogger : ILogger<SignupResetController>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        ) => Messages.Add(formatter(state, exception));
+    }
+
+    private async Task<HttpClient> ClientAsync(string? privilege, bool admin = false)
+    {
+        if (privilege == null)
+            return factory.CreateClient();
+        var username = $"signup-reset-{Guid.NewGuid():N}";
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var role = new Role { Name = admin ? "Admin" : username };
+        role.RolePrivileges.Add(
+            new RolePrivilege
+            {
+                Privilege = new Privilege { Key = privilege, Name = privilege },
+            }
+        );
+        var user = new User
+        {
+            Username = username,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("password"),
+            IsActive = true,
+        };
+        user.UserRoles.Add(new UserRole { Role = role });
+        db.Users.Add(user);
+        await db.SaveChangesAsync(Ct);
+        var auth = await scope.ServiceProvider.GetRequiredService<IAuthService>().LoginAsync(new(username, "password"));
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
+        return client;
+    }
+
+    // Infosys showed the page only to admin. The admin's request here isn't confirmed, so nothing in the shared
+    // database is deleted.
+    [Theory]
+    [InlineData(null, false, HttpStatusCode.Unauthorized)]
+    [InlineData("signup_form_edit", false, HttpStatusCode.Forbidden)]
+    [InlineData("participant_edit", false, HttpStatusCode.Forbidden)]
+    [InlineData("unrelated", true, HttpStatusCode.BadRequest)]
+    public async Task OnlyTheAdminRoleMayReset(string? privilege, bool admin, HttpStatusCode expected)
+    {
+        using var client = await ClientAsync(privilege, admin);
+        var response = await client.PostAsJsonAsync(Url, new ResetSignupDto { Confirm = false }, Ct);
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    private static SignupResetController Controller(InfosysDbContext db, ListLogger logger) =>
+        new(db, logger)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "42")])),
+                },
+            },
+        };
+
+    // Two participants with seats, hero force shifts, a confirmed signup and a shop sale, plus a signup from a new
+    // participant, and the signup switched on
+    private static async Task SeedAsync(InfosysDbContext db)
+    {
+        await db.Database.EnsureCreatedAsync(Ct);
+        db.Participants.AddRange(
+            new Participant
+            {
+                Id = 1,
+                FirstName = "Alma",
+                LastName = "Eksempel",
+            },
+            new Participant
+            {
+                Id = 2,
+                FirstName = "Bo",
+                LastName = "Prøve",
+            }
+        );
+        var schedule = new Schedule
+        {
+            Id = 10,
+            Activity = new Activity { Id = 10, Title = "Scenarie" },
+            StartTime = new DateTime(2027, 3, 24, 10, 0, 0, DateTimeKind.Utc),
+            EndTime = new DateTime(2027, 3, 24, 14, 0, 0, DateTimeKind.Utc),
+        };
+        var run = new Run
+        {
+            Id = 20,
+            Schedule = schedule,
+            Number = 1,
+            Room = new Room { Id = 30, Name = "Lokale" },
+        };
+        db.RunSeats.AddRange(
+            new RunSeat
+            {
+                Run = run,
+                SeatNumber = 1,
+                ParticipantId = 1,
+            },
+            new RunSeat
+            {
+                Run = run,
+                SeatNumber = 2,
+                ParticipantId = 2,
+            }
+        );
+        var at = new DateTime(2027, 2, 1, 9, 0, 0, DateTimeKind.Utc);
+        var shift = new HeroForceShift
+        {
+            Id = 40,
+            Title = "Opvask",
+            Category = new HeroForceCategory { Id = 40, Name = "Køkken" },
+            StartTime = schedule.StartTime,
+            EndTime = schedule.EndTime,
+        };
+        db.HeroForceShiftParticipants.AddRange(
+            new HeroForceShiftParticipant
+            {
+                Shift = shift,
+                ParticipantId = 1,
+                SignedUpAt = at,
+            },
+            new HeroForceShiftParticipant
+            {
+                Shift = shift,
+                ParticipantId = 2,
+                SignedUpAt = at,
+            }
+        );
+        db.SignupSubmissions.AddRange(
+            new SignupSubmission
+            {
+                Token = new string('a', SignupSubmission.TokenLength),
+                ParticipantId = 1,
+                CreatedAt = at,
+                ConfirmedAt = at,
+            },
+            new SignupSubmission { Token = new string('b', SignupSubmission.TokenLength), CreatedAt = at }
+        );
+        db.Sales.Add(
+            new Sale
+            {
+                Id = 50,
+                Product = new Product
+                {
+                    Id = 50,
+                    Name = "Kaffe",
+                    Outlet = new SalesOutlet { Name = "Kiosk", NormalizedName = "KIOSK" },
+                },
+                ParticipantId = 2,
+                TotalAmount = 10,
+            }
+        );
+        (await db.SignupSettings.SingleAsync(Ct)).IsOpen = true;
+        await db.SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task NothingIsDeletedWithoutTheConfirmation()
+    {
+        using var db = new InfosysDbContext(
+            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        );
+        await SeedAsync(db);
+        var logger = new ListLogger();
+
+        var result = await Controller(db, logger).Reset(new ResetSignupDto { Confirm = false }, Ct);
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+        Assert.Equal(2, await db.Participants.CountAsync(Ct));
+        Assert.Equal(2, await db.SignupSubmissions.CountAsync(Ct));
+        Assert.Empty(logger.Messages);
+    }
+
+    [Fact]
+    public async Task DeletesEveryParticipantAndSubmission_AndKeepsTheSetupAndTheSales()
+    {
+        using var db = new InfosysDbContext(
+            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        );
+        await SeedAsync(db);
+        var logger = new ListLogger();
+
+        var result = await Controller(db, logger).Reset(new ResetSignupDto { Confirm = true }, Ct);
+
+        var deleted = Assert.IsType<ResetSignupResultDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(new ResetSignupResultDto(2, 2), deleted);
+        Assert.Equal(
+            "Signup reset by user 42: 2 participants and 2 signup submissions deleted",
+            Assert.Single(logger.Messages)
+        );
+
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+        Assert.Empty(await db.RunSeats.ToListAsync(Ct));
+        Assert.Empty(await db.HeroForceShiftParticipants.ToListAsync(Ct));
+        // Also the signup that never became a participant
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+        // The sale stays, without the participant
+        var sale = await db.Sales.SingleAsync(Ct);
+        Assert.Null(sale.ParticipantId);
+
+        // The convention's setup and the switch are kept (R3: the switch isn't touched)
+        Assert.True(await db.Runs.AnyAsync(r => r.Id == 20, Ct));
+        Assert.True(await db.Schedules.AnyAsync(s => s.Id == 10, Ct));
+        Assert.True(await db.HeroForceShifts.AnyAsync(s => s.Id == 40, Ct));
+        Assert.True((await db.SignupSettings.SingleAsync(Ct)).IsOpen);
+
+        // Infosys "AUTO_INCREMENT = 1": the next participant is number 1
+        Assert.Equal(1, ParticipantRules.LowestFreeId(await db.Participants.Select(p => p.Id).ToListAsync(Ct)));
+    }
+
+    // The in-memory database has no cascade delete, so the tables the database empties with the participants are
+    // checked on PostgreSQL
+    [PostgresFact]
+    public async Task OnPostgres_TheCascadeRemovesEverythingThatBelongsToTheParticipants()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using (var db = new InfosysDbContext(database.Options))
+        {
+            await db.Database.MigrateAsync(Ct);
+            await SeedAsync(db);
+            var ticketType = new TicketType { Name = "Indgang - Partout", Kind = TicketKind.Entrance };
+            var foodType = new FoodType { Name = "Aftensmad" };
+            var serving = new FoodServing
+            {
+                Date = new DateOnly(2027, 3, 24),
+                StartsAt = new TimeOnly(17, 0),
+                EndsAt = new TimeOnly(19, 0),
+            };
+            var meal = new ParticipantFood
+            {
+                ParticipantId = 1,
+                FoodType = foodType,
+                Date = new DateTime(2027, 3, 24, 0, 0, 0, DateTimeKind.Utc),
+            };
+            db.AddRange(
+                new ParticipantTicket { ParticipantId = 1, TicketType = ticketType },
+                meal,
+                new FoodHandout
+                {
+                    Serving = serving,
+                    Order = meal,
+                    HandedOutAt = new DateTime(2027, 3, 24, 18, 0, 0, DateTimeKind.Utc),
+                },
+                new ScheduleSignup
+                {
+                    ParticipantId = 2,
+                    ScheduleId = 10,
+                    Role = RunSeatRole.Player,
+                    Priority = 1,
+                },
+                new Payment { ParticipantId = 2, Amount = 100 },
+                new ParticipantPhoto
+                {
+                    ParticipantId = 1,
+                    UpdatedAt = new DateTime(2027, 2, 1, 0, 0, 0, DateTimeKind.Utc),
+                },
+                new BoardgameLoan
+                {
+                    ParticipantId = 2,
+                    Boardgame = new Boardgame { Title = "Brætspil" },
+                }
+            );
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using (var db = new InfosysDbContext(database.Options))
+        {
+            var result = await Controller(db, new ListLogger()).Reset(new ResetSignupDto { Confirm = true }, Ct);
+            Assert.IsType<OkObjectResult>(result.Result);
+        }
+
+        await using (var db = new InfosysDbContext(database.Options))
+        {
+            Assert.False(await db.Participants.AnyAsync(Ct));
+            Assert.False(await db.RunSeats.AnyAsync(Ct));
+            Assert.False(await db.HeroForceShiftParticipants.AnyAsync(Ct));
+            Assert.False(await db.SignupSubmissions.AnyAsync(Ct));
+            Assert.False(await db.ParticipantTickets.AnyAsync(Ct));
+            Assert.False(await db.ParticipantFoods.AnyAsync(Ct));
+            Assert.False(await db.FoodHandouts.AnyAsync(Ct));
+            Assert.False(await db.ScheduleSignups.AnyAsync(Ct));
+            Assert.False(await db.Payments.AnyAsync(Ct));
+            Assert.False(await db.ParticipantPhotos.AnyAsync(Ct));
+            Assert.False(await db.BoardgameLoans.AnyAsync(Ct));
+            Assert.Null((await db.Sales.SingleAsync(Ct)).ParticipantId);
+            // The setup stays
+            Assert.True(await db.TicketTypes.AnyAsync(Ct));
+            Assert.True(await db.FoodServings.AnyAsync(Ct));
+            Assert.True(await db.Boardgames.AnyAsync(Ct));
+            Assert.True(await db.Runs.AnyAsync(Ct));
+        }
+    }
+}

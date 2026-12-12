@@ -1,16 +1,13 @@
+import { NzIconModule } from 'ng-zorro-antd/icon';
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { MatCardModule } from '@angular/material/card';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { HeroForceShift } from '@shared/types';
-import { Badge, Card } from '@shared/components';
+import { Badge, Card, Button } from '@shared/components';
 
 @Component({
   selector: 'app-hero-force',
-  imports: [CommonModule, MatCardModule, MatChipsModule, MatButtonModule, MatIconModule, Card, Badge],
+  imports: [Button, NzIconModule, CommonModule, Card, Badge],
   templateUrl: './hero-force.html',
   styleUrl: './hero-force.scss',
 })

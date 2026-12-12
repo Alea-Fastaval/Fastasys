@@ -1,0 +1,46 @@
+.page-container {
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 2rem;
+  display: grid;
+  gap: 1rem;
+}
+.signup-status {
+  font-weight: 600;
+  color: var(--fs-danger);
+}
+.signup-status.open {
+  color: var(--fs-success);
+}
+.form-actions {
+  margin-top: 1rem;
+}
+.dates-form fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.dates-form label {
+  font-weight: 600;
+}
+.dates-form input {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.hint {
+  color: var(--fs-muted);
+  font-size: 0.875rem;
+}
+.error {
+  color: var(--fs-danger);
+}
+@media (max-width: 600px) {
+  .dates-form fieldset {
+    grid-template-columns: 1fr;
+  }
+}

@@ -9,14 +9,14 @@ describe('TimeSpanPipe', () => {
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
-    globalThis.localStorage?.removeItem('fastasys_lang');
+    globalThis.localStorage?.setItem('fastasys_lang', 'da');
     TestBed.configureTestingModule({
       providers: [TimeSpanPipe, provideHttpClient(), provideHttpClientTesting()],
     });
 
     pipe = TestBed.inject(TimeSpanPipe);
     httpMock = TestBed.inject(HttpTestingController);
-    httpMock.expectOne('/assets/i18n/en.json').flush({
+    httpMock.expectOne('/assets/i18n/da.json').flush({
       common: { weekdays: { Wednesday: 'Onsdag', Thursday: 'Torsdag', Saturday: 'Lørdag', Sunday: 'Søndag' } },
     });
   });

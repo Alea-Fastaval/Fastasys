@@ -1,0 +1,90 @@
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  Injector,
+  Input,
+  OnChanges,
+  Output,
+  SimpleChanges,
+  ViewEncapsulation,
+  afterNextRender,
+  booleanAttribute,
+  inject,
+  signal,
+} from '@angular/core';
+import { Params, RouterLink } from '@angular/router';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { NzMenuModule } from 'ng-zorro-antd/menu';
+
+interface MenuEntry {
+  key: string;
+  label: string;
+  icon?: string;
+  selected?: boolean;
+}
+
+export interface MenuLink extends MenuEntry {
+  route?: string;
+  queryParams?: Params;
+}
+
+export interface MenuGroup extends MenuEntry {
+  children: readonly MenuLink[];
+}
+
+@Component({
+  selector: 'app-menu',
+  imports: [NgTemplateOutlet, NzIconModule, NzMenuModule, RouterLink],
+  templateUrl: './menu.html',
+  styleUrl: './menu.scss',
+  encapsulation: ViewEncapsulation.None,
+})
+export class Menu implements OnChanges {
+  @Input({ required: true }) items: readonly (MenuLink | MenuGroup)[] = [];
+  @Input({ transform: booleanAttribute }) collapsed = false;
+  @Output() readonly navigated = new EventEmitter<void>();
+
+  readonly openGroup = signal<string | null>(null);
+  private readonly injector = inject(Injector);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private activeGroup: string | null = null;
+
+  ngOnChanges(changes: SimpleChanges): void {
+    const nextGroup = this.items.find(item => 'children' in item && item.selected)?.key ?? null;
+    if (changes['collapsed'] || this.activeGroup !== nextGroup) {
+      this.openGroup.set(this.collapsed ? null : nextGroup);
+    }
+    this.activeGroup = nextGroup;
+  }
+
+  public onGroupOpen(key: string, open: boolean): void {
+    if (open) this.openGroup.set(key);
+    else if (this.openGroup() === key) this.openGroup.set(null);
+  }
+
+  public showGroup(event: Event, key: string, links: HTMLElement): void {
+    event.preventDefault();
+    this.openGroup.set(key);
+    afterNextRender(() => links.querySelector<HTMLElement>('a[href]')?.focus(), { injector: this.injector });
+  }
+
+  public closeGroup(event: Event, key: string): void {
+    if (this.openGroup() !== key) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.openGroup.set(null);
+    Array.from(this.element.nativeElement.querySelectorAll<HTMLButtonElement>('.fs-menu-trigger'))
+      .find(button => button.dataset['menuKey'] === key)
+      ?.focus();
+  }
+
+  public moveWithinGroup(event: Event, links: HTMLElement, direction: number): void {
+    const available = Array.from(links.querySelectorAll<HTMLAnchorElement>('a[href]'));
+    if (!available.length) return;
+    event.preventDefault();
+    const index = available.indexOf(event.target as HTMLAnchorElement);
+    available[(index + direction + available.length) % available.length]?.focus();
+  }
+}

@@ -14,7 +14,7 @@
   max-width: 500px;
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--fs-divider);
   font-size: 1rem;
 }
 .grid-layout {
@@ -43,7 +43,7 @@
   gap: 1rem;
   margin: 1rem 0;
   font-size: 0.85rem;
-  color: #475569;
+  color: var(--fs-muted);
 }
 .action-bar {
   margin-top: 1rem;
@@ -57,19 +57,19 @@
   width: 100%;
 }
 .btn-primary {
-  background: #10b981;
-  color: white;
+  background: var(--fs-primary);
+  color: var(--fs-on-primary);
 
   &:hover {
-    background: #059669;
+    background: var(--fs-primary-hover);
   }
 }
 .btn-secondary {
-  background: #64748b;
-  color: white;
+  background: var(--fs-secondary);
+  color: var(--fs-on-secondary);
 
   &:hover {
-    background: #475569;
+    background: var(--fs-secondary-hover);
   }
 }
 .loans-list {
@@ -83,9 +83,9 @@
   justify-content: space-between;
   align-items: center;
   padding-bottom: 0.75rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--fs-divider);
 }
 .subtext {
   font-size: 0.8rem;
-  color: #64748b;
+  color: var(--fs-muted);
 }

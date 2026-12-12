@@ -1,19 +1,22 @@
 <app-card [title]="'participants.heroSignups.title' | translate">
-  @if (signups; as list) {
+  @if (canEdit) {
+  <div class="card-actions">
+    <app-button class="edit-hero-signups" [route]="['/participants', participantId, 'hero-availability']" icon="edit">
+      {{ 'participants.activities.editDelete' | translate }}
+    </app-button>
+  </div>
+  }
   <!-- Infosys shows no rows when the participant has no signups -->
   <table class="hero-table">
     <tbody>
-      @for (signup of list; track $index) {
+      @for (signup of signups; track $index) {
       <tr>
         <td class="category">
-          <strong>{{ signup.category }}</strong>
+          <strong>{{ signup.category ?? ('participants.heroSignups.anyCategory' | translate) }}</strong>
         </td>
         <td class="period">{{ periodText(signup) }}</td>
       </tr>
       }
     </tbody>
   </table>
-  } @else {
-  <p class="not-ported">{{ 'participants.heroForceNotPorted' | translate }}</p>
-  }
 </app-card>

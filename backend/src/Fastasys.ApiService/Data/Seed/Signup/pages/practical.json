@@ -1,0 +1,550 @@
+{
+    "order": 2,
+    "slug": {
+        "en": "Practical",
+        "da": "Praktisk"
+    },
+    "title": {
+        "en": "Practical information",
+        "da": "Praktisk information"
+    },
+    "sections": [
+        {
+            "headline": {
+                "en": "Contact information",
+                "da": "Kontaktoplysninger"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Please sign-up using your legal name.",
+                        "da": "Brug venligst dit juridiske navn i tilmeldingen."
+                    }
+                },
+                {
+                    "type": "text_input",
+                    "text": {
+                        "en": "First name",
+                        "da": "Fornavn"
+                    },
+                    "infosys_id": "fornavn",
+                    "required": "true"
+                },
+                {
+                    "type": "text_input",
+                    "text": {
+                        "en": "Last name",
+                        "da": "Efternavn"
+                    },
+                    "infosys_id": "efternavn",
+                    "required": "true"
+                },
+                {
+                    "type": "text_input",
+                    "text": {
+                        "en": "Address",
+                        "da": "Adresse"
+                    },
+                    "infosys_id": "adresse1",
+                    "required": "true"
+                },
+                {
+                    "type": "text_input",
+                    "text": {
+                        "en": "",
+                        "da": ""
+                    },
+                    "infosys_id": "adresse2",
+                    "disabled": "true"
+                },
+                {
+                    "type": "text_input",
+                    "text": {
+                        "en": "Post code",
+                        "da": "Postnr."
+                    },
+                    "infosys_id": "postnummer",
+                    "required": "true"
+                },
+                {
+                    "type": "text_input",
+                    "text": {
+                        "en": "City",
+                        "da": "By"
+                    },
+                    "infosys_id": "by",
+                    "required": "true"
+                },
+                {
+                    "type": "text_input",
+                    "text": {
+                        "en": "Country",
+                        "da": "Land"
+                    },
+                    "infosys_id": "country",
+                    "required": "true",
+                    "autocomplete": {
+                        "list": "countries",
+                        "mode": "exhaustive",
+                        "value": "code"
+                    }
+                },
+                {
+                    "type": "telephone",
+                    "text": {
+                        "en": "Mobile",
+                        "da": "Mobil"
+                    },
+                    "infosys_id": "mobiltlf",
+                    "required": "true"
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "I would like to receive text alerts about activities i have signed up for, as well as general updates\/info about Fastaval. (Note that Fastaval SMS-alerts do not work with non-Danish phones)",
+                        "da": "Jeg vil gerne modtaget SMS beskeder om aktiviteter, jeg er tilmeldt, samt generelle opdateringer\/info om Fastaval. (Bem\u00e6rk at sms-funktionen kun fungerer med danske telefonnumre)."
+                    },
+                    "infosys_id": "medbringer_mobil",
+                    "disabled": "true"
+                },
+                {
+                    "type": "date",
+                    "text": {
+                        "en": "Birthdate",
+                        "da": "F\u00f8dselsdato"
+                    },
+                    "infosys_id": "birthdate",
+                    "required": "true",
+                    "errors": {
+                        "invalid_date": {
+                            "en": "Please enter a valid date",
+                            "da": "Indtast venligst en gyldig dato"
+                        },
+                        "date_too_old": {
+                            "en": "That birthdate is unrealistically far in the past",
+                            "da": "Denne f\u00f8dselsdato er urealistisk langt tilbage"
+                        },
+                        "date_too_future": {
+                            "en": "Birthdate cannot be in the future",
+                            "da": "F\u00f8dselsdato m\u00e5 ikke v\u00e6re i fremtiden"
+                        }
+                    }
+                },
+                {
+                    "type": "email",
+                    "text": {
+                        "en": "Email",
+                        "da": "Email"
+                    },
+                    "infosys_id": "email",
+                    "required": "true"
+                },
+                {
+                    "type": "email",
+                    "text": {
+                        "en": "Email (repeat)",
+                        "da": "Email (gentag)"
+                    },
+                    "infosys_id": "email-confirm",
+                    "required": "true",
+                    "equals": "email",
+                    "no_submit": "true",
+                    "errors": {
+                        "match": {
+                            "en": "The email adresses are not the same",
+                            "da": "Emailadresserne er ikke ens"
+                        }
+                    }
+                },
+                {
+                    "type": "radio",
+                    "text": {
+                        "en": "In which language would you prefer to communicate with Fastaval?",
+                        "da": "P\u00e5 hvilket sprog foretr\u00e6kker du at kommunikere med Fastaval?"
+                    },
+                    "infosys_id": "main_lang",
+                    "options": [
+                        {
+                            "value": "da",
+                            "text": {
+                                "en": "Danish",
+                                "da": "Dansk"
+                            },
+                            "default": true
+                        },
+                        {
+                            "value": "en",
+                            "text": {
+                                "en": "English",
+                                "da": "Engelsk"
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "What should your name tag say?",
+                "da": "Hvad skal der st\u00e5 p\u00e5 dit navneskilt?"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "If you sign up for before the 21st of february, you will receive a nametag upon check-in at Fastaval.\u00a0The nametag will display your participant number first name and preferred pronouns.\u00a0",
+                        "da": "Hvis du tilmelder dig inden d. 21. februar, vil du f\u00e5 et navneskilt, n\u00e5r du checker ind p\u00e5 Fastaval. P\u00e5 navneskiltet vil der fremg\u00e5 dit deltagernummer, fornavn og foretrukne pronomener.\u00a0\u00a0\u00a0"
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "If you use a name other than your legal first name in your daily life, that name can be used for the name tag instead.\u00a0",
+                        "da": "Hvis du til dagligt bruger et andet navn end dit juridiske fornavn, kan det fremg\u00e5 af dit navneskilt i stedet.\u00a0"
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "I want to use a different name than my legal name at Fastaval",
+                        "da": "Jeg \u00f8nsker at bruge et andet navn end mit juridiske navn p\u00e5 Fastaval"
+                    },
+                    "infosys_id": "use_nickname",
+                    "no_submit": true
+                },
+                {
+                    "type": "text_input",
+                    "text": {
+                        "en": "[b]Name for name tag[\/b] (max 17 characters)",
+                        "da": "[b]Navn til navneskilt[\/b] (maks 17 tegn)"
+                    },
+                    "infosys_id": "nickname",
+                    "maxlength": 17,
+                    "display_logic": [
+                        {
+                            "type": "default",
+                            "status": "hidden"
+                        },
+                        {
+                            "type": "checkbox",
+                            "status": "normal",
+                            "input": "use_nickname"
+                        }
+                    ]
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "[b]Select your pronouns:[\/b]",
+                        "da": "[b]Angiv dine pronominer:[\/b]"
+                    }
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "",
+                "da": ""
+            },
+            "module": "pronouns",
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Shown on your nametag. You may combine two options (e.g., \"he\/her\"). Please select \"Ask me\" if you prefer to be asked directly.",
+                        "da": "Vises p\u00e5 navneskiltet. Du kan sammens\u00e6tte to valg (fx \"han\/hende\"). V\u00e6lg venligst \"Sp\u00f8rg mig\", hvis du foretr\u00e6kker, at folk sp\u00f8rger dig direkte."
+                    }
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "Choose participant type",
+                "da": "V\u00e6lg deltagertype"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "",
+                        "da": "[b]Fastaval Junior er lige nu fyldt, men du kan stadig melde dig til p\u00e5 ventelisten.[\/b]"
+                    },
+                    "display_logic": [
+                        {
+                            "type": "config",
+                            "status": "hidden",
+                            "config": "current_junior_participants",
+                            "compare": "less",
+                            "value": "config.max_junior_tickets"
+                        },
+                        {
+                            "type": "config",
+                            "status": "hidden",
+                            "config": "junior_closed",
+                            "compare": "equals",
+                            "value": true
+                        }
+                    ],
+                    "text_id": "practical-junior-reserve-text"
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "",
+                        "da": "[b]Alle pladser til Fastaval Junior og ventelisten er desv\u00e6rre fyldt.[\/b]"
+                    },
+                    "display_logic": [
+                        {
+                            "type": "config",
+                            "status": "hidden",
+                            "config": "junior_closed",
+                            "compare": "not_equals",
+                            "value": true
+                        }
+                    ],
+                    "text_id": "practical-junior-closed-text"
+                },
+                {
+                    "type": "radio",
+                    "text": {
+                        "en": "Which kind of participant are you?",
+                        "da": "Hvilken deltagertype er du? "
+                    },
+                    "infosys_id": "participant",
+                    "options": [
+                        {
+                            "value": "Deltager",
+                            "text": {
+                                "en": "I am a participant",
+                                "da": "Jeg er deltager"
+                            },
+                            "default": true
+                        },
+                        {
+                            "value": "Juniordeltager",
+                            "text": {
+                                "en": "I want to participate in Fastaval Junior (230 kr.) [b]not available in english[\/b]",
+                                "da": "Jeg vil gerne deltage i Fastaval Junior (230 kr.) - For b\u00f8rn fra 6 til 14 \u00e5r"
+                            },
+                            "display_logic": [
+                                {
+                                    "type": "age",
+                                    "status": "disabled",
+                                    "compare": "greater",
+                                    "value": 14
+                                },
+                                {
+                                    "type": "age",
+                                    "status": "disabled",
+                                    "compare": "less",
+                                    "value": 6
+                                },
+                                {
+                                    "type": "config",
+                                    "status": "disabled",
+                                    "config": "junior_closed",
+                                    "compare": "equals",
+                                    "value": true
+                                },
+                                {
+                                    "type": "config",
+                                    "status": "hidden",
+                                    "config": "junior_signup_open",
+                                    "compare": "equals",
+                                    "value": false
+                                }
+                            ]
+                        },
+                        {
+                            "value": "",
+                            "text": {
+                                "en": "Fastaval Junior signup opens [replace]junior_signup_time[\/replace] [b]not available in english[\/b]",
+                                "da": "Tilmeldingen til Fastaval Junior \u00e5bner f\u00f8rst d. [replace]junior_signup_time[\/replace]"
+                            },
+                            "display_logic": [
+                                {
+                                    "type": "default",
+                                    "status": "hidden"
+                                },
+                                {
+                                    "type": "config",
+                                    "status": "disabled",
+                                    "config": "junior_signup_open",
+                                    "compare": "equals",
+                                    "value": false
+                                }
+                            ]
+                        },
+                        {
+                            "value": "Arrang\u00f8r",
+                            "text": {
+                                "en": "I am an organizer (including scenario writers and board game designers).",
+                                "da": "Jeg er arrang\u00f8r (inkl. scenarieforfattere og br\u00e6tspilsdesignere)"
+                            }
+                        },
+                        {
+                            "value": "For\u00e6lder",
+                            "text": {
+                                "en": "I am only at Fastaval in connection with Fastaval Junior, for example, as a parent or game master.",
+                                "da": "Jeg er kun p\u00e5 Fastaval i forbindelse med Fastaval Junior. F.eks. som for\u00e6ldre eller spilleder\u00a0"
+                            }
+                        }
+                    ],
+                    "errors": {
+                        "no_organizer_selection": {
+                            "en": "You haven't chosen your work category",
+                            "da": "Du har ikke valgt nogen arbejdskategori"
+                        }
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "If you are attending Fastaval with your club\/school, fill out the name below",
+                        "da": "Hvis du er p\u00e5 Fastaval med din forening\/klub\/ungdomsskole, s\u00e5 udfyld feltet nedenfor"
+                    }
+                },
+                {
+                    "type": "text_input",
+                    "text": {
+                        "en": "Name of club\/school",
+                        "da": "Navn p\u00e5 forening\/klub\/ungdomsskole"
+                    },
+                    "infosys_id": "ungdomsskole"
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "Where have you heard about Fastaval?",
+                "da": "Hvor har du h\u00f8rt om Fastaval?"
+            },
+            "items": [
+                {
+                    "type": "select",
+                    "text": {
+                        "en": "",
+                        "da": ""
+                    },
+                    "infosys_id": "knows_fastaval_from",
+                    "options": [
+                        {
+                            "value": "",
+                            "text": {
+                                "en": "No selection",
+                                "da": "Ingen valgt"
+                            }
+                        },
+                        {
+                            "value": "1",
+                            "text": {
+                                "en": "I have attended Fastaval before",
+                                "da": "Jeg har v\u00e6ret p\u00e5 Fastaval f\u00f8r"
+                            }
+                        },
+                        {
+                            "value": "2",
+                            "text": {
+                                "en": "At my efterskole or ungdomsskole",
+                                "da": "P\u00e5 min efterskole eller ungdomsskole"
+                            }
+                        },
+                        {
+                            "value": "3",
+                            "text": {
+                                "en": "Through my RPG club",
+                                "da": "I min rollespilsforening"
+                            }
+                        },
+                        {
+                            "value": "4",
+                            "text": {
+                                "en": "At a scenario, convention etc.",
+                                "da": "Til scenarier, kongresser m.m."
+                            }
+                        },
+                        {
+                            "value": "5",
+                            "text": {
+                                "en": "From acquaintances",
+                                "da": "Folk jeg kender"
+                            }
+                        },
+                        {
+                            "value": "6",
+                            "text": {
+                                "en": "Adds\/flyers in stores",
+                                "da": "Reklamer i butikker"
+                            }
+                        },
+                        {
+                            "value": "7",
+                            "text": {
+                                "en": "Social Media",
+                                "da": "Sociale Medier"
+                            }
+                        },
+                        {
+                            "value": "8",
+                            "text": {
+                                "en": "The Internet",
+                                "da": "Internettet"
+                            }
+                        }
+                    ],
+                    "required": true
+                }
+            ]
+        },
+        {
+            "headline": {
+                "en": "Become a part of Alea",
+                "da": "Bliv en del af Alea"
+            },
+            "items": [
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "Alea is the organization behind Fastaval, and is responsible for the continuity of Fastaval, and the handling of important experiences and resources to future Fastavals. Read more about Alea [url=https:\/\/http:\/\/alea.fastaval.dk.]here[\/url].\u00a0Alea is a member of [url=https:\/\/landsforeningenbifrost.dk\/]Landsforeningen Bifrost[\/url]. Membership of Alea automatically makes you a member of Landsforeningen Bifrost.",
+                        "da": "Alea er foreningen bag Fastaval, som har ansvaret for den overordnede koordinering, vidensopsamling og overlevering af vigtig erfaring og ressourcer til fremtidige Fastavaller. L\u00e6s mere om Alea p\u00e5 [url=https:\/\/alea.fastaval.dk] Aleas hjemmeside[\/url]. Alea er medlem af [url=https:\/\/landsforeningenbifrost.dk\/]Landsforeningen Bifrost[\/url]. Medlemskab af Alea g\u00f8r dig automatisk til medlem af Landsforeningen Bifrost."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "A membership costs 100 kr. and lasts until next years Fastaval. You get a 125 kr. discount on partout entry as a member of Alea.",
+                        "da": "Et medlemskab koster 100 kr. og varer indtil Fastaval n\u00e6ste \u00e5r. Du f\u00e5r til geng\u00e6ld 125 kr. rabat i prisen p\u00e5 partout adgang som medlem af Alea."
+                    }
+                },
+                {
+                    "type": "paragraph",
+                    "text": {
+                        "en": "If you are an organizer, you must be a member of ALEA. Fastaval\u2019s organizers are insured through ALEA, and in order to be covered, you must be part of the organization.\u00a0",
+                        "da": "Hvis du er arrang\u00f8r, er det obligatorisk at v\u00e6re medlem af Alea, da du skal v\u00e6re d\u00e6kket af vores forsikring."
+                    }
+                },
+                {
+                    "type": "checkbox",
+                    "text": {
+                        "en": "Yes, I would like to join Alea and get a discount on the entry fee.",
+                        "da": "Ja tak, jeg vil gerne melde mig ind i Alea og f\u00e5 rabat p\u00e5 partout billet."
+                    },
+                    "infosys_id": "misc:alea",
+                    "errors": {
+                        "required": {
+                            "en": "As organizer you have to be a memeber of Alea",
+                            "da": "Som arrang\u00f8r skal du v\u00e6re medlem af Alea"
+                        }
+                    },
+                    "required_if": {
+                        "type": "field_compare",
+                        "compare": "equals",
+                        "input": "participant",
+                        "value": "Arrang\u00f8r"
+                    }
+                }
+            ]
+        }
+    ]
+}

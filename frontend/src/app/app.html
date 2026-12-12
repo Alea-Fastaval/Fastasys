@@ -1,5 +1,41 @@
-<app-toolbar />
+<app-toolbar
+  [page]="page()"
+  [navigationExpanded]="navigationExpanded()"
+  [mobileNavigation]="narrow()"
+  (navigationToggled)="toggleNavigation()"
+/>
 
-<main class="content">
-  <router-outlet />
-</main>
+<nz-layout class="app-layout">
+  @if (showNavigation() && !narrow()) {
+  <nz-sider
+    class="app-sider"
+    nzTheme="light"
+    [nzWidth]="224"
+    [nzCollapsedWidth]="64"
+    [nzCollapsed]="sidebarCollapsed()"
+    [nzTrigger]="null"
+    nzCollapsible
+  >
+    <app-sidebar [collapsed]="sidebarCollapsed()" />
+  </nz-sider>
+  }
+
+  <main class="content">
+    <router-outlet />
+  </main>
+</nz-layout>
+
+@if (showNavigation() && narrow()) {
+<nz-drawer
+  nzPlacement="left"
+  [nzTitle]="'nav.menu' | translate"
+  [nzWidth]="260"
+  [nzBodyStyle]="{ padding: '0' }"
+  [nzVisible]="drawerOpen()"
+  (nzOnClose)="drawerOpen.set(false)"
+>
+  <ng-container *nzDrawerContent>
+    <app-sidebar (navigated)="drawerOpen.set(false)" />
+  </ng-container>
+</nz-drawer>
+}

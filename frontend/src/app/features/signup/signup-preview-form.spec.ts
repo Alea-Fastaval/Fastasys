@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import type { JsonObject } from '@shared/types/signup.types';
+import { display, draftFrom, makePage, optionStatus, payload, required, updateDraft } from './signup-preview-form';
+
+const choice = (infosys_id: string, ...excludes: string[]) => ({ infosys_id, type: 'checkbox', excludes });
+const entry: JsonObject = {
+  sections: [
+    { items: [choice('entry:partout', 'entry:1', 'entry:2'), choice('entry:1'), choice('entry:2')] },
+    { items: [choice('sleeping:partout', 'sleeping:1'), choice('sleeping:1')] },
+    {
+      display_logic: [
+        { type: 'default', status: 'hidden' },
+        { type: 'checkbox', input: 'sleeping:1', status: 'normal' },
+      ],
+      items: [choice('sleeping_area:regular')],
+    },
+  ],
+};
+
+describe('admission and sleeping choices in the internal signup', () => {
+  it('switches between bundles and single days without clearing the other ticket group', () => {
+    const pages = [makePage('entry', entry, [], [], {}, [], 'da')];
+    let draft = draftFrom(pages);
+    const set = (id: string) => {
+      draft = updateDraft(pages, draft, 'entry', id, 'on');
+    };
+    set('entry:partout');
+    set('sleeping:partout');
+    set('entry:1');
+    set('entry:2');
+    expect(draft['entry']).toMatchObject({
+      'entry:partout': 'off',
+      'entry:1': 'on',
+      'entry:2': 'on',
+      'sleeping:partout': 'on',
+    });
+    set('sleeping:1');
+    set('sleeping_area:regular');
+    expect(draft['entry']).toMatchObject({ 'sleeping:partout': 'off', 'sleeping:1': 'on' });
+    expect(payload(pages, { draft, previous: {}, config: {}, start: null })['entry']['sleeping_area:regular']).toBe(
+      'on',
+    );
+    set('sleeping:partout');
+    expect(draft['entry']).toMatchObject({ 'entry:1': 'on', 'entry:2': 'on', 'sleeping:1': 'off' });
+    expect(payload(pages, { draft, previous: {}, config: {}, start: null })['entry']).not.toHaveProperty(
+      'sleeping_area:regular',
+    );
+  });
+
+  it('uses the offered organizer area and game identifiers and includes fields marked required by rules', () => {
+    const config = {
+      autocomplete: {
+        organizer_categories: { '1': { id: 1, da: 'Scenarieforfatter', en: 'Scenario writer' } },
+        game_titles: { '71': { id: 71, da: 'Testspil', en: 'Test game' } },
+      },
+    };
+    const organizer: JsonObject = {
+      sections: [
+        {
+          items: [
+            {
+              infosys_id: 'work_area',
+              type: 'text_input',
+              required: true,
+              autocomplete: { mode: 'exhaustive', list: 'organizer_categories' },
+            },
+            {
+              infosys_id: 'game_id',
+              type: 'text_input',
+              autocomplete: { mode: 'exhaustive', list: 'game_titles' },
+              display_logic: [
+                { type: 'default', status: 'hidden' },
+                { type: 'field_compare', input: 'work_area', compare: 'equals', value: '1', status: 'required' },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const page = makePage('organizer', organizer, [], [], {}, [], 'da', config);
+    const [area, game] = page.sections[0].fields;
+    expect(area.options.map(o => o.value)).toEqual(['1']);
+    expect(game.options.map(o => o.value)).toEqual(['71']);
+    const context = { draft: { organizer: { work_area: '1', game_id: '71' } }, previous: {}, config, start: null };
+    expect(display(game.data, context)).toBe('required');
+    expect(required(game, context)).toBe(true);
+    expect(payload([page], context)['organizer']).toEqual({ work_area: '1', game_id: '71' });
+    expect(
+      payload([page], { ...context, draft: { organizer: { work_area: '1', game_id: '72' } } })['organizer'],
+    ).toEqual({ work_area: '1' });
+  });
+
+  it('omits unselected activities so admission-only signups remain valid', () => {
+    const page = makePage(
+      'activity',
+      { sections: [{ module: 'activities' }] },
+      [{ id: 1, title: { da: 'Test', en: 'Test' }, canSignUp: true }],
+      [{ id: 10, activityId: 1, day: '2027-03-25', startsAt: '2027-03-25T10:00:00Z', endsAt: '2027-03-25T14:00:00Z' }],
+      {},
+      [],
+      'da',
+    );
+    const context = { draft: draftFrom([page]), previous: {}, config: {}, start: null };
+    expect(payload([page], context)['activity']).toEqual({});
+    expect(payload([page], { ...context, draft: { activity: { 'activity:10': '2' } } })['activity']).toEqual({
+      'activity:10': '2',
+    });
+  });
+
+  it('does not offer a closed category to new participants but preserves an existing category', () => {
+    const page = makePage(
+      'practical',
+      {
+        disabled_options: { participant: ['Junior'] },
+        sections: [
+          { items: [{ infosys_id: 'participant', type: 'radio', options: [{ value: 'Junior' }, { value: 'Adult' }] }] },
+        ],
+      },
+      [],
+      [],
+      {},
+      [],
+      'da',
+    );
+    const [field] = page.sections[0].fields;
+    const context = { draft: draftFrom([page], { participant: 'Junior' }), previous: {}, config: {}, start: null };
+    expect(optionStatus(field.options[0], field, context)).toBe('disabled');
+    expect(payload([page], context)['practical']).toEqual({});
+    expect(payload([page], { ...context, previous: { participant: 'Junior' } })['practical']).toEqual({
+      participant: 'Junior',
+    });
+  });
+});

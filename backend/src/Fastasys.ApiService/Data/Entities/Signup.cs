@@ -1,45 +1,43 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace Fastasys.ApiService.Data.Entities;
 
-public class SignupPage
-{
-    public int Id { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public int OrderIndex { get; set; }
-    public bool IsActive { get; set; } = true;
-
-    public virtual ICollection<SignupPageElement> Elements { get; set; } = new List<SignupPageElement>();
-}
-
-public class SignupPageElement
-{
-    public int Id { get; set; }
-    public int PageId { get; set; }
-    public virtual SignupPage Page { get; set; } = null!;
-    public string ElementType { get; set; } = "text"; // text, select, checkbox, textarea
-    public string Label { get; set; } = string.Empty;
-    public string Name { get; set; } = string.Empty;
-    public bool IsRequired { get; set; }
-    public string? ValidationRules { get; set; }
-    public string? OptionsJson { get; set; }
-    public int OrderIndex { get; set; }
-}
-
-public class SignupConfig
-{
-    public int Id { get; set; }
-    public string Module { get; set; } = string.Empty;
-    public string ConfigKey { get; set; } = string.Empty;
-    public string ConfigValue { get; set; } = string.Empty;
-}
-
+/// <summary>
+/// A signup the public signup sent to api/signup/submit without errors, waiting to be confirmed (Infosys: the
+/// signup/data/&lt;date&gt;-&lt;md5&gt;.json files). Infosys wrote every submit to a file named by the date and an md5 of
+/// the data and kept it forever; a row here gets a random token and is kept until it is deleted by hand (agreed
+/// 2026-11-24). The schema was approved on 2026-12-06.
+/// </summary>
+[Table("signup_submissions")]
 public class SignupSubmission
 {
+    // 32 random bytes as hex
+    public const int TokenLength = 64;
+
     public int Id { get; set; }
-    public string Email { get; set; } = string.Empty;
-    public string FormDataJson { get; set; } = "{}";
-    public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
-    public bool IsConfirmed { get; set; }
-    public string ConfirmationToken { get; set; } = Guid.NewGuid().ToString();
+
+    // The token the client confirms the signup with (Infosys: the hash)
+    [MaxLength(TokenLength)]
+    public string Token { get; set; } = string.Empty;
+
+    // The signup as it was sent: {page: {key: value}}. "json" keeps the order of the keys.
+    [Column(TypeName = "json")]
+    public string Data { get; set; } = "{}";
+
+    // Server-calculated values returned for explicit review. Older submissions have no review quote.
+    public decimal? ReviewedTotal { get; set; }
+    public int? ReviewedPaid { get; set; }
+
+    // "da" or "en", the language the signup was made in
+    [MaxLength(2)]
+    public string Language { get; set; } = string.Empty;
+
+    // The participant the signup was confirmed for, or the participant who edits their signup; null for a new one
     public int? ParticipantId { get; set; }
     public virtual Participant? Participant { get; set; }
+
+    // UTC
+    public DateTime CreatedAt { get; set; }
+    public DateTime? ConfirmedAt { get; set; }
 }

@@ -164,8 +164,24 @@ public class ScheduleCancellationPostgresTests
         await using var db = new InfosysDbContext(options);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(PreviousMigration, Ct);
-        var participant = new Participant { FirstName = "Original" };
-        var other = new Participant { FirstName = "New signup" };
+        // Write the fixture against the historical schema, not the current Participant EF model.
+        async Task<Participant> AddHistoricalParticipantAsync(string firstName)
+        {
+            var ids = await db
+                .Database.SqlQuery<int>(
+                    $"""
+                    INSERT INTO participants
+                        ("FirstName", "LastName", "Email", "PhoneNumber", "AddressLine1", "ZipCode", "City", "CreatedAt")
+                    VALUES ({firstName}, '', '', '', '', '', '', CURRENT_TIMESTAMP)
+                    RETURNING "Id" AS "Value"
+                    """
+                )
+                .ToListAsync(Ct);
+            return new Participant { Id = ids.Single(), FirstName = firstName };
+        }
+
+        var participant = await AddHistoricalParticipantAsync("Original");
+        var other = await AddHistoricalParticipantAsync("New signup");
         var room = new Room { Name = "Cancellation test room" };
         var activity = new Activity
         {
@@ -173,7 +189,7 @@ public class ScheduleCancellationPostgresTests
             KarmaType = KarmaType.Big,
             MaxPlayersPerTeam = 4,
         };
-        db.AddRange(participant, other, room, activity);
+        db.AddRange(room, activity);
         await db.SaveChangesAsync(Ct);
         var start = new DateTime(2027, 3, 24, 9, 0, 0, DateTimeKind.Utc);
         var end = start.AddHours(4);

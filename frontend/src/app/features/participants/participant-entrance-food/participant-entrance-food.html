@@ -1,28 +1,35 @@
 <app-card [title]="'participants.entranceFood.title' | translate">
-  @if (tickets; as list) {
+  @if (canEdit) {
+  <div class="card-actions">
+    <app-button class="edit-entrance-food" [route]="['/participants', participantId, 'entrance-food-wear']" icon="edit">
+      {{ 'participants.activities.editDelete' | translate }}
+    </app-button>
+  </div>
+  }
   <!-- The space after the colon is inside <strong>: Angular drops whitespace-only text between elements -->
   <p class="line entrance">
-    <strong>{{ 'participants.entranceFood.entrance' | translate }}: </strong><em>{{ lineText(list, 'Entrance') }}</em>
+    <strong>{{ 'participants.entranceFood.entrance' | translate }}: </strong
+    ><em>{{ lineText(tickets, 'Entrance') }}</em>
   </p>
   <p class="line sleeping">
-    <strong>{{ 'participants.entranceFood.sleeping' | translate }}: </strong><em>{{ lineText(list, 'Sleeping') }}</em>
+    <strong>{{ 'participants.entranceFood.sleeping' | translate }}: </strong
+    ><em>{{ lineText(tickets, 'Sleeping') }}</em>
   </p>
   <p class="line other">
-    <strong>{{ 'participants.entranceFood.other' | translate }}: </strong><em>{{ lineText(list, 'Other') }}</em>
+    <strong>{{ 'participants.entranceFood.other' | translate }}: </strong><em>{{ lineText(tickets, 'Other') }}</em>
   </p>
-  } @else {
-  <p class="not-ported tickets-not-ported">{{ 'participants.entranceFood.ticketsNotPorted' | translate }}</p>
-  }
 
   <div class="line meals">
     <strong>{{ 'participants.entranceFood.meals' | translate }}:</strong>
-    @if (meals === null) {
-    <p class="not-ported meals-not-ported">{{ 'participants.entranceFood.mealsNotPorted' | translate }}</p>
-    } @else if (meals.length) {
+    @if (meals.length) {
     <!-- Infosys shows no list for a participant without meals -->
     <ul class="meal-list">
       @for (meal of meals; track $index) {
-      <li>{{ mealText(meal) }} — (<em>{{ receivedKey(meal) | translate }}</em>)</li>
+      <li>
+        {{ mealText(meal) }} — @if (meal.quantity && meal.quantity > 1) {
+        <em>{{ meal.handedOut ?? 0 }}/{{ meal.quantity }} {{ 'participants.entranceFood.received' | translate }}</em>
+        } @else { (<em>{{ receivedKey(meal) | translate }}</em>) }
+      </li>
       }
     </ul>
     }

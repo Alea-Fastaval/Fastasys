@@ -1,43 +1,102 @@
-import { signal } from '@angular/core';
+import '@angular/compiler';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
-import { authGuard } from './auth.guard';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { tokenInterceptor } from '@shared/interceptors';
 import { AuthService } from '@shared/services';
-import { describe, beforeEach, vi, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { authGuard } from './auth.guard';
+
+@Component({ template: '{{ title }}' })
+class ProtectedPage {
+  readonly title = 'Rooms';
+}
+
+@Component({ template: '{{ title }}' })
+class LoginPage {
+  readonly title = 'Login';
+}
 
 describe('authGuard', () => {
-  let authService: { isAuthenticated: ReturnType<typeof signal<boolean>> };
-  let router: Partial<Router>;
+  let http: HttpTestingController;
 
   beforeEach(() => {
-    authService = {
-      isAuthenticated: signal(false),
-    };
-    router = {
-      parseUrl: vi.fn(),
-    };
-
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthService, useValue: authService },
-        { provide: Router, useValue: router },
+        provideRouter([
+          { path: 'resources/rooms', component: ProtectedPage, canActivate: [authGuard] },
+          { path: 'login', component: LoginPage },
+        ]),
+        provideHttpClient(withInterceptors([tokenInterceptor])),
+        provideHttpClientTesting(),
       ],
     });
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('should allow access when user is authenticated', () => {
-    authService.isAuthenticated.set(true);
-    const dummyRoute = {} as ActivatedRouteSnapshot;
-    const dummyState = {} as RouterStateSnapshot;
-    const result = TestBed.runInInjectionContext(() => authGuard(dummyRoute, dummyState));
-    expect(result).toBe(true);
+  afterEach(() => http.verify());
+
+  function storeToken(exp: number): string {
+    const token = `header.${btoa(JSON.stringify({ exp }))}.signature`;
+    localStorage.setItem('fastasys_auth_token', token);
+    return token;
+  }
+
+  it.each([null, 'invalid-token', 'expired'])('redirects with a missing or invalid token (%s)', async stored => {
+    if (stored === 'expired') {
+      storeToken(Math.floor(Date.now() / 1000) - 60);
+    } else if (stored) {
+      localStorage.setItem('fastasys_auth_token', stored);
+    }
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/resources/rooms', LoginPage);
+
+    http.expectNone('/api/auth/me');
+    expect(localStorage.getItem('fastasys_auth_token')).toBeNull();
   });
 
-  it('should redirect to /login when user is not authenticated', () => {
-    authService.isAuthenticated.set(false);
-    const dummyRoute = {} as ActivatedRouteSnapshot;
-    const dummyState = {} as RouterStateSnapshot;
-    TestBed.runInInjectionContext(() => authGuard(dummyRoute, dummyState));
-    expect(router.parseUrl).toHaveBeenCalledWith('/login');
+  it('lets the user in once the API accepts the stored token', async () => {
+    const token = storeToken(Math.floor(Date.now() / 1000) + 60);
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/resources/rooms', ProtectedPage);
+
+    const request = await vi.waitFor(() => http.expectOne('/api/auth/me'));
+    expect(request.request.headers.get('Authorization')).toBe(`Bearer ${token}`);
+    request.flush({ userId: '1' });
+
+    await navigation;
+    expect(TestBed.inject(Router).url).toBe('/resources/rooms');
+  });
+
+  it('clears the session and redirects when the API rejects a stored token', async () => {
+    storeToken(Math.floor(Date.now() / 1000) + 60);
+    localStorage.setItem('fastasys_auth_user', '{}');
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/resources/rooms', LoginPage);
+
+    const request = await vi.waitFor(() => http.expectOne('/api/auth/me'));
+    request.flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    await navigation;
+    expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fresources%2Frooms');
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    expect(localStorage.getItem('fastasys_auth_token')).toBeNull();
+    expect(localStorage.getItem('fastasys_auth_user')).toBeNull();
+  });
+
+  it('keeps an unexpired session during a temporary API outage', async () => {
+    const token = storeToken(Math.floor(Date.now() / 1000) + 60);
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/resources/rooms', ProtectedPage);
+
+    const request = await vi.waitFor(() => http.expectOne('/api/auth/me'));
+    request.flush(null, { status: 503, statusText: 'Service Unavailable' });
+
+    await navigation;
+    expect(TestBed.inject(AuthService).getToken()).toBe(token);
   });
 });

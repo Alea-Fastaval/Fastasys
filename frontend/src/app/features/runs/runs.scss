@@ -11,12 +11,12 @@ h1 {
 .flash {
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #ecfdf5;
-  color: #065f46;
+  background: var(--fs-success-bg);
+  color: var(--fs-success);
 
   &.error {
-    background: #fef2f2;
-    color: #991b1b;
+    background: var(--fs-danger-bg);
+    color: var(--fs-danger);
   }
 }
 
@@ -33,11 +33,11 @@ h1 {
   td {
     text-align: left;
     padding: 0.4rem 0.6rem;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--fs-divider);
   }
 
   tbody tr:nth-child(even) {
-    background: #f9fafb;
+    background: var(--fs-canvas);
   }
 
   a {
@@ -47,5 +47,5 @@ h1 {
 
 // Infosys marks what a team is missing with a red background
 .missing {
-  background: #fecaca;
+  background: var(--fs-danger-bg);
 }

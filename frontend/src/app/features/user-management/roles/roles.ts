@@ -1,225 +1,266 @@
-import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-
-import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { Badge, Card } from '@shared/components';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, Injector, afterNextRender, computed, inject, OnInit, signal } from '@angular/core';
+import { type CanDeactivateFn, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@shared/pipes';
-import { CreateRoleDto, Privilege, Role, SystemDomain } from '@shared/types';
+import { TranslationService } from '@shared/services';
+import type { CreateRoleDto, Privilege, Role, User } from '@shared/types';
+import { forkJoin, type Subscription } from 'rxjs';
+import { accessGroups, privilegeName, searchText } from '../access-catalog';
+
+const newRole = (): CreateRoleDto => ({ name: '', description: '', privilegeIds: [] });
 
 @Component({
   selector: 'app-roles',
-  imports: [
-    CommonModule,
-    FormsModule,
-    MatButtonModule,
-    MatIconModule,
-    MatInputModule,
-    MatFormFieldModule,
-    MatCheckboxModule,
-    Badge,
-    Card,
-    TranslatePipe,
-  ],
+  imports: [RouterLink, TranslatePipe],
   templateUrl: './roles.html',
   styleUrl: './roles.scss',
 })
 export class RolesComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly translations = inject(TranslationService);
+  private membersRequest?: Subscription;
+  private readonly selectedId = signal<number | null>(null);
+  protected readonly roles = signal<Role[]>([]);
+  protected readonly catalog = signal<Privilege[]>([]);
+  protected readonly roleQuery = signal('');
+  protected readonly rightsQuery = signal('');
+  protected readonly draft = signal(newRole());
+  protected readonly creating = signal(false);
+  protected readonly pendingSwitch = signal<number | 'new' | null>(null);
+  protected readonly confirmingDelete = signal(false);
+  protected readonly loading = signal(true);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly members = signal<User[]>([]);
+  protected readonly membersState = signal<'loading' | 'loaded' | 'error'>('loading');
+  protected readonly busy = signal(false);
+  protected readonly message = signal<string | null>(null);
+  protected readonly saveError = signal<string | null>(null);
+  protected readonly selected = computed(() => this.roles().find(role => role.id === this.selectedId()));
 
-  public readonly availableRoles = signal<Role[]>([]);
-  public readonly allPrivileges = signal<Privilege[]>([]);
-  public readonly selectedRole = signal<Role | null>(null);
-  public readonly showRoleModal = signal<boolean>(false);
+  protected readonly filteredRoles = computed(() => {
+    const query = searchText(this.roleQuery());
+    return this.orderedRoles().filter(role => searchText(role.name + ' ' + role.description).includes(query));
+  });
+  protected readonly groups = computed(() => accessGroups(this.catalog(), this.rightsQuery(), this.translate));
+  protected readonly nameError = computed(() => {
+    const target = this.draft().name.trim().toLocaleLowerCase();
+    if (!target) return null;
+    if (target === 'admin') return 'roles.reservedName';
+    if (
+      this.roles().some(
+        role => (this.creating() || role.id !== this.selectedId()) && role.name.trim().toLocaleLowerCase() === target,
+      )
+    ) {
+      return 'roles.duplicateName';
+    }
+    return null;
+  });
+  protected readonly dirty = computed(() => {
+    const edit = this.draft();
+    if (this.creating()) return !!(edit.name || edit.description);
+    const original = this.selected();
+    return (
+      !!original &&
+      !this.systemRole(original) &&
+      (edit.name !== original.name ||
+        edit.description !== original.description ||
+        edit.privilegeIds.length !== original.privileges.length ||
+        original.privileges.some(right => !edit.privilegeIds.includes(right.id)))
+    );
+  });
 
-  public systemDomains: SystemDomain[] = [
-    { key: 'accounting', name: 'Accounting' },
-    { key: 'activity', name: 'Manage Activity' },
-    { key: 'activity_leader_list', name: 'Activity Leader List' },
-    { key: 'boardgame', name: 'Manage Boardgames' },
-    { key: 'boardgame_distribute', name: 'Distribute Boardgame' },
-    { key: 'checkin_stats', name: 'Check-in Statistics' },
-    { key: 'entrance', name: 'Entrance lists' },
-    { key: 'entrance_assignment_reset', name: 'Reset Entrance Assignments' },
-    { key: 'entrance_participant', name: 'Assign entrance to participant' },
-    { key: 'food', name: 'Manage Food options' },
-    { key: 'food_distribute', name: 'Distribute Food' },
-    { key: 'food_distribute_reset', name: 'Reset Food Distributions' },
-    { key: 'food_marketplace', name: 'Food Marketplace' },
-    { key: 'food_participant', name: 'Assign food to participant' },
-    { key: 'food_stats', name: 'Food statistics' },
-    { key: 'hero_force', name: 'Manage Hero Force' },
-    { key: 'hero_force_participant', name: 'Manage Hero Force Shifts' },
-    { key: 'hero_force_participant_list', name: 'List Hero Force Assignments' },
-    { key: 'karma_list', name: 'Karma list' },
-    { key: 'nametag_participant', name: 'Name Tag for Participant' },
-    { key: 'participant', name: 'Manage Participants' },
-    { key: 'participant_list', name: 'Participant list' },
-    { key: 'participant_schedule', name: 'Participant schedule' },
-    { key: 'payment_participant', name: 'Participant payments' },
-    { key: 'role', name: 'Manage Roles' },
-    { key: 'role_user', name: 'Assign Role' },
-    { key: 'room', name: 'Manage Rooms' },
-    { key: 'room_assignment', name: 'List Room assignments' },
-    { key: 'run', name: 'Manage Runs' },
-    { key: 'run_participant', name: 'Assign to Run' },
-    { key: 'run_start', name: 'Start Run' },
-    { key: 'send_participant_email', name: 'Email to Participant' },
-    { key: 'send_participant_notification', name: 'Notification to Participant' },
-    { key: 'signup_form', name: 'Manage Signup form' },
-    { key: 'signup_stats', name: 'Signup Statistics' },
-    { key: 'sleeping_assignment', name: 'Sleeping Assignments' },
-    { key: 'sleeping_participant', name: 'Assign Sleeping arrangement to participant' },
-    { key: 'syslog', name: 'System log access' },
-    { key: 'tag_template', name: 'Name tag Template' },
-    { key: 'user', name: 'Manage System Users' },
-    { key: 'vote_list', name: 'Game Votes' },
-    { key: 'wear', name: 'Manage Wear' },
-    { key: 'wear_distribute', name: 'Distribute wear' },
-    { key: 'wear_list', name: 'Wear List' },
-    { key: 'wear_participant', name: 'Distribute Wear' },
-  ];
-
-  public formRole: CreateRoleDto = {
-    name: '',
-    description: '',
-    privilegeIds: [],
-  };
+  private readonly translate = (key: string) => this.translations.translate(key);
 
   ngOnInit(): void {
-    this.loadRoles();
-    this.loadPrivileges();
-    this.systemDomains.sort();
+    this.load();
   }
 
-  public loadRoles(): void {
-    this.http.get<Role[]>('/api/users/roles').subscribe({
-      next: data => {
-        this.availableRoles.set(data);
-        if (data.length > 0 && !this.selectedRole()) {
-          this.selectedRole.set(data[0]);
-        }
-      },
-      error: err => console.error('Failed to load roles:', err),
-    });
-  }
-
-  public loadPrivileges(): void {
-    this.http.get<Privilege[]>('/api/users/privileges').subscribe({
-      next: data => this.allPrivileges.set(data),
-      error: err => console.error('Failed to load privileges:', err),
-    });
-  }
-
-  public selectRole(role: Role): void {
-    this.selectedRole.set(role);
-  }
-
-  public getDomainIcon(domainKey: string): string {
-    switch (domainKey) {
-      case 'users':
-        return 'manage_accounts';
-      case 'boardgames':
-      case 'boardgame_distribute':
-      case 'boardgame':
-        return 'sports_esports';
-      case 'participants':
-        return 'people';
-      case 'activities':
-        return 'casino';
-      case 'hero_force':
-        return 'calendar_today';
-      case 'food':
-      case 'food_distribute':
-      case 'food_distribute_reset':
-      case 'food_participant':
-      case 'food_stats':
-        return 'restaurant';
-      case 'wear':
-      case 'wear_distribute':
-      case 'wear_list':
-      case 'wear_participant':
-        return 'checkroom';
-      case 'room':
-      case 'room_assignment':
-        return 'meeting_room';
-      default:
-        return 'security';
-    }
-  }
-
-  public existsPrivilege(key: string): boolean {
-    return this.allPrivileges().find(value => value.key === key) != undefined;
-  }
-
-  public hasPrivilege(role: Role, privilegeKey: string): boolean {
-    if (role.name === 'Admin') return true;
-    return role.privileges.some(p => p.key === privilegeKey);
-  }
-  public togglePrivilege(role: Role, privilegeKey: string, checked: boolean): void {
-    const priv = this.allPrivileges().find(p => p.key === privilegeKey);
-    if (!priv) return;
-
-    if (checked) {
-      if (!role.privileges.some(p => p.id === priv.id)) {
-        role.privileges.push(priv);
-      }
-    } else {
-      role.privileges = role.privileges.filter(p => p.id !== priv.id);
-    }
-  }
-
-  public saveRolePermissions(role: Role): void {
-    const privilegeIds = role.privileges.map(p => p.id);
-    const updateDto = {
-      name: role.name,
-      description: role.description,
-      privilegeIds,
-    };
-
-    this.http.put<Role>(`/api/users/roles/${role.id}`, updateDto).subscribe({
-      next: updated => {
-        this.selectedRole.set(updated);
-        this.loadRoles();
-      },
-      error: err => console.error('Failed to save role permissions:', err),
-    });
-  }
-
-  public openCreateRoleModal(): void {
-    this.formRole = { name: '', description: '', privilegeIds: [] };
-    this.showRoleModal.set(true);
-  }
-
-  public closeRoleModal(): void {
-    this.showRoleModal.set(false);
-  }
-
-  public saveNewRole(): void {
-    this.http.post<Role>('/api/users/roles', this.formRole).subscribe({
-      next: created => {
-        this.closeRoleModal();
-        this.loadRoles();
-        this.selectedRole.set(created);
-      },
-      error: err => console.error('Failed to create role:', err),
-    });
-  }
-
-  public deleteRole(role: Role): void {
-    if (confirm(`Are you sure you want to delete role '${role.name}'?`)) {
-      this.http.delete(`/api/users/roles/${role.id}`).subscribe({
-        next: () => {
-          this.selectedRole.set(null);
-          this.loadRoles();
+  protected load(): void {
+    this.loading.set(true);
+    this.loadError.set(null);
+    forkJoin({
+      roles: this.http.get<Role[]>('/api/users/roles'),
+      rights: this.http.get<Privilege[]>('/api/users/privileges'),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ roles, rights }) => {
+          this.roles.set(roles);
+          this.catalog.set(rights);
+          this.loading.set(false);
+          this.applySelection(this.orderedRoles()[0]?.id ?? null);
         },
-        error: err => console.error('Failed to delete role:', err),
+        error: (error: unknown) => {
+          this.loadError.set(this.errorKey(error, 'roles.loadFailed'));
+          this.loading.set(false);
+        },
       });
+  }
+
+  protected loadMembers(roleId: number): void {
+    this.membersRequest?.unsubscribe();
+    this.membersState.set('loading');
+    this.members.set([]);
+    this.membersRequest = this.http
+      .get<User[]>('/api/users', { params: { roleId } })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: members => {
+          this.members.set(members);
+          this.membersState.set('loaded');
+        },
+        error: () => this.membersState.set('error'),
+      });
+  }
+
+  protected select(id: number | 'new'): void {
+    if (this.busy() || (id === this.selectedId() && !this.creating()) || (id === 'new' && this.creating())) return;
+    if (this.dirty()) {
+      this.pendingSwitch.set(id);
+      return;
     }
+    this.applySelection(id);
+  }
+
+  protected discardAndSwitch(): void {
+    const pending = this.pendingSwitch();
+    if (pending !== null && !this.busy()) this.applySelection(pending);
+  }
+
+  protected cancelEdits(): void {
+    this.applySelection(this.selectedId() ?? this.orderedRoles()[0]?.id ?? null);
+  }
+
+  protected label(right: Privilege): string {
+    return privilegeName(right, this.translate);
+  }
+
+  protected systemRole(role: Role): boolean {
+    return role.name === 'Admin';
+  }
+
+  protected setMetadata(field: 'name' | 'description', value: string): void {
+    this.draft.update(current => ({ ...current, [field]: value }));
+    this.clearFeedback();
+  }
+
+  protected toggleRight(id: number, checked: boolean): void {
+    const role = this.selected();
+    if (
+      this.busy() ||
+      this.creating() ||
+      !role ||
+      this.systemRole(role) ||
+      !this.catalog().some(right => right.id === id)
+    )
+      return;
+    this.draft.update(current => ({
+      ...current,
+      privilegeIds: checked
+        ? [...new Set([...current.privilegeIds, id])]
+        : current.privilegeIds.filter(value => value !== id),
+    }));
+    this.clearFeedback();
+  }
+
+  protected save(event: Event): void {
+    event.preventDefault();
+    const original = this.selected();
+    const editing = !this.creating();
+    const values = this.draft();
+    if (
+      this.busy() ||
+      !values.name.trim() ||
+      this.nameError() ||
+      (editing && (!original || !this.dirty() || this.systemRole(original)))
+    )
+      return;
+    this.busy.set(true);
+    this.clearFeedback();
+    const data = { ...values, name: values.name.trim(), description: values.description.trim() };
+    const request =
+      original && editing
+        ? this.http.put<Role>('/api/users/roles/' + original.id, data)
+        : this.http.post<Role>('/api/users/roles', { ...data, privilegeIds: [] });
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: role => {
+        this.roles.update(roles => [...roles.filter(item => item.id !== role.id), role]);
+        this.busy.set(false);
+        this.applySelection(role.id);
+        this.message.set(editing ? 'roles.saved' : 'roles.created');
+      },
+      error: (error: unknown) => {
+        this.saveError.set(this.errorKey(error, 'roles.saveFailed'));
+        this.busy.set(false);
+      },
+    });
+  }
+
+  protected deleteRole(): void {
+    const role = this.selected();
+    if (this.busy() || !this.confirmingDelete() || !role || this.systemRole(role)) return;
+    this.busy.set(true);
+    this.clearFeedback();
+    this.http
+      .delete('/api/users/roles/' + role.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.roles.update(roles => roles.filter(item => item.id !== role.id));
+          this.busy.set(false);
+          this.applySelection(this.orderedRoles()[0]?.id ?? null);
+          this.message.set('roles.deleted');
+        },
+        error: (error: unknown) => {
+          this.saveError.set(this.errorKey(error, 'roles.deleteFailed'));
+          this.busy.set(false);
+        },
+      });
+  }
+
+  public confirmNavigation(): boolean {
+    return !this.dirty() || window.confirm(this.translate('roles.discardWarning'));
+  }
+
+  private applySelection(id: number | 'new' | null): void {
+    this.pendingSwitch.set(null);
+    this.confirmingDelete.set(false);
+    this.clearFeedback();
+    this.rightsQuery.set('');
+    if (id === 'new') {
+      this.creating.set(true);
+      this.draft.set(newRole());
+      afterNextRender(() => document.getElementById('access-role-name')?.focus(), { injector: this.injector });
+      return;
+    }
+    this.creating.set(false);
+    this.selectedId.set(id);
+    const role = this.selected();
+    this.draft.set(
+      role
+        ? { name: role.name, description: role.description, privilegeIds: role.privileges.map(item => item.id) }
+        : newRole(),
+    );
+    if (role) this.loadMembers(role.id);
+  }
+
+  private orderedRoles(): Role[] {
+    return [...this.roles()].sort(
+      (a, b) => Number(this.systemRole(b)) - Number(this.systemRole(a)) || a.name.localeCompare(b.name),
+    );
+  }
+
+  private clearFeedback(): void {
+    this.message.set(null);
+    this.saveError.set(null);
+  }
+
+  private errorKey(error: unknown, fallback: string): string {
+    return error instanceof HttpErrorResponse && error.status === 403 ? 'access.denied' : fallback;
   }
 }
+
+export const rolesUnsavedGuard: CanDeactivateFn<RolesComponent> = component => component.confirmNavigation();

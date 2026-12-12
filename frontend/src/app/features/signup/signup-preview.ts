@@ -1,0 +1,456 @@
+import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { JsonObject, JsonValue } from '@shared/types/signup.types';
+import type { SignupStatus } from '@shared/types/signup-settings.types';
+import { catchError, forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs';
+import {
+  ParticipantSignupApi,
+  type SignupActivity,
+  type SignupIssue,
+  type SignupLanguage,
+  type SignupRun,
+} from './participant-signup-api';
+import { ParticipantSignupSession } from './participant-signup-session';
+import {
+  checked,
+  conventionDays,
+  display,
+  draftFrom,
+  flag,
+  isInput,
+  makePage,
+  optionStatus,
+  payload,
+  required,
+  translated,
+  unsupported,
+  updateDraft,
+  type PreviewDraft,
+  type PreviewField,
+  type PreviewPage,
+} from './signup-preview-form';
+
+const reachable = (status: JsonValue): boolean => status !== 'hidden' && status !== 'disabled';
+
+interface PreviewConfig {
+  status: SignupStatus;
+  pages: { key: string; data: JsonObject }[];
+  activities: SignupActivity[];
+  runs: SignupRun[];
+  hero: JsonObject;
+  main: JsonObject;
+}
+
+@Component({
+  selector: 'app-signup-preview',
+  imports: [CommonModule],
+  providers: [ParticipantSignupSession],
+  templateUrl: './signup-preview.html',
+  styleUrl: './signup-preview.scss',
+})
+export class SignupPreviewComponent {
+  private readonly api = inject(ParticipantSignupApi);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly visited = signal(new Set<string>());
+  protected readonly staffPreview = inject(ActivatedRoute, { optional: true })?.snapshot.data['staffPreview'] === true;
+  protected readonly session = inject(ParticipantSignupSession);
+  protected readonly lang = signal<SignupLanguage>('da');
+  protected readonly draft = signal<PreviewDraft>({});
+  protected readonly prior = signal<JsonObject>({});
+  protected readonly fetched = signal<PreviewConfig | null>(null);
+  protected readonly failed = signal(false);
+  protected readonly editId = signal<number | null>(null);
+  protected readonly context = computed(() => ({
+    draft: this.draft(),
+    previous: this.prior(),
+    config: this.fetched()?.main ?? {},
+    start: this.fetched()?.status.conventionStart ?? null,
+  }));
+  protected readonly pages = computed(() => {
+    const data = this.fetched();
+    if (!data) return [];
+    const dates = conventionDays(data.status.conventionStart, data.status.conventionEnd);
+    return data.pages.map(page =>
+      makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang(), data.main),
+    );
+  });
+  protected readonly activePages = computed(() => this.pages().filter(page => reachable(this.visibility(page.data))));
+  private readonly selectedKey = linkedSignal<PreviewPage[], string | null>({
+    source: this.activePages,
+    computation: (pages, previous) => pages.find(page => page.key === previous?.value)?.key ?? pages[0]?.key ?? null,
+  });
+  protected readonly currentPage = computed(
+    () => this.activePages().find(page => page.key === this.selectedKey()) ?? this.activePages()[0],
+  );
+  protected readonly stepIndex = computed(() => this.activePages().indexOf(this.currentPage()));
+  protected readonly previousPage = computed(() => this.activePages()[this.stepIndex() - 1]);
+  protected readonly nextPage = computed(() => this.activePages()[this.stepIndex() + 1]);
+  protected readonly visitedCount = computed(
+    () =>
+      this.activePages().filter(page => page.key !== this.currentPage()?.key && this.visited().has(page.key)).length,
+  );
+  protected readonly canWrite = computed(
+    () =>
+      !this.staffPreview &&
+      this.fetched()?.status.isSignupOpen === true &&
+      this.activePages().length > 0 &&
+      !this.hasUnsupported(),
+  );
+  protected readonly hasUnsupported = computed(() =>
+    this.pages().some(
+      page =>
+        this.visibility(page.data) === 'normal' &&
+        page.sections.some(section => this.visibility(section.data) === 'normal' && unsupported(section.module)),
+    ),
+  );
+  protected readonly state = this.session.state;
+  protected readonly estimate = this.session.estimate;
+  protected readonly busy = computed(() => ['loading', 'reviewing', 'confirming'].includes(this.state().kind));
+  protected readonly finished = computed(() =>
+    ['confirmed', 'confirmation-unknown', 'already-confirmed'].includes(this.state().kind),
+  );
+  protected readonly identityFailed = computed(() => {
+    const state = this.state();
+    return state.kind === 'load-rejected' || (state.kind === 'request-failed' && state.operation === 'load');
+  });
+  protected readonly messageRows = computed(() => {
+    const state = this.state();
+    if (state.kind === 'loaded' || state.kind === 'load-rejected') {
+      return (state.kind === 'loaded' ? state.prefill.warnings : state.prefill.errors).map(issue => ({
+        page: '',
+        issue,
+      }));
+    }
+    if (state.kind === 'review-rejected' || state.kind === 'confirm-rejected') {
+      return Object.entries(state.result.errors).flatMap(([page, list]) => list.map(issue => ({ page, issue })));
+    }
+    return [];
+  });
+  protected readonly isInput = isInput;
+  protected readonly checked = checked;
+  protected readonly moduleUnavailable = unsupported;
+
+  constructor() {
+    this.fetchConfig();
+    effect(() => {
+      const current = this.state();
+      if (current.kind === 'reviewed') this.focusAfterRender('preview-price');
+      if (current.kind === 'review-rejected' || current.kind === 'confirm-rejected') {
+        this.focusAfterRender('signup-review-errors');
+      }
+      if (current.kind === 'confirmed') this.focusAfterRender('signup-confirmed');
+      if (current.kind === 'loaded') {
+        untracked(() => {
+          this.prior.set(current.prefill.signup);
+          this.draft.set(draftFrom(this.pages(), current.prefill.signup));
+          this.editId.set(current.prefill.id);
+        });
+      }
+    });
+    effect(() => {
+      const current = this.state();
+      const quoteWanted =
+        this.canWrite() && ['draft', 'loaded', 'review-rejected', 'confirm-rejected'].includes(current.kind);
+      const submission = quoteWanted ? payload(this.pages(), this.context()) : null;
+      const language = this.lang();
+      untracked(() => (submission ? this.session.quoteLater(submission, language) : this.session.clearQuote()));
+    });
+  }
+
+  protected fetchConfig(): void {
+    this.failed.set(false);
+    this.fetched.set(null);
+    this.resetProgress();
+    const pages = this.staffPreview
+      ? this.api.staffPreviewPages()
+      : this.api.pages().pipe(
+          switchMap(links => {
+            const sorted = [...links].sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
+            return sorted.length
+              ? forkJoin(sorted.map(link => this.api.page(link.key).pipe(map(data => ({ key: link.key, data })))))
+              : of([]);
+          }),
+        );
+    // Resolve the guarded resource first. A rejected staff preview does not load any other form data.
+    pages
+      .pipe(
+        switchMap(definitions =>
+          forkJoin({
+            status: this.api.status(),
+            pages: of(definitions),
+            activities: this.api.activities(),
+            hero: this.optionalConfig('hero'),
+            main: this.optionalConfig('main'),
+          }),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: ({ status, pages, activities, hero, main }) => {
+          this.fetched.set({
+            status,
+            pages,
+            activities: activities.activities,
+            runs: activities.runs,
+            hero,
+            main: this.staffPreview ? { ...main, junior_signup_open: true } : main,
+          });
+          this.draft.set(draftFrom(this.pages()));
+        },
+        error: () => this.failed.set(true),
+      });
+  }
+
+  protected loadFrom(event: Event, id: HTMLInputElement, code: HTMLInputElement): void {
+    event.preventDefault();
+    if (this.staffPreview || this.busy() || this.finished()) return;
+    this.prior.set({});
+    this.draft.set(draftFrom(this.pages()));
+    this.editId.set(null);
+    this.resetProgress();
+    const value = code.value;
+    code.value = '';
+    this.session.load(id.value.trim(), value);
+  }
+
+  protected reset(): void {
+    this.session.startNew();
+    this.prior.set({});
+    this.draft.set(draftFrom(this.pages()));
+    this.editId.set(null);
+    this.resetProgress();
+  }
+
+  protected update(page: string, field: string, value: string): void {
+    this.session.invalidateReview();
+    this.draft.update(draft => updateDraft(this.pages(), draft, page, field, value));
+  }
+
+  protected advance(event: Event): void {
+    event.preventDefault();
+    if (this.busy()) return;
+    const next = this.nextPage();
+    if (next) {
+      this.goToStep(next.key);
+      return;
+    }
+    if (!this.canWrite() || this.identityFailed()) return;
+    this.session.review(payload(this.pages(), this.context()), this.lang());
+  }
+
+  protected goToStep(key: string, issueId?: string): void {
+    if (this.busy() || !this.activePages().some(page => page.key === key)) return;
+    const leaving = this.currentPage();
+    if (leaving?.key !== key) this.rememberStep(leaving);
+    if (this.state().kind === 'reviewed') this.session.invalidateReview();
+    this.selectedKey.set(key);
+    this.element.nativeElement.querySelector('details.step-menu')?.removeAttribute('open');
+    this.focusAfterRender(issueId ? (this.controlId(key, issueId) ?? 'signup-step-title') : 'signup-step-title');
+  }
+
+  protected hasStep(key: string): boolean {
+    return this.activePages().some(page => page.key === key);
+  }
+
+  protected pageTitle(page: PreviewPage): string {
+    return this.label(page.data['title']) || this.label(page.data['slug']) || page.key;
+  }
+
+  protected stepStatus(page: PreviewPage): string {
+    if (page.key === this.currentPage()?.key) return this.copy('Aktuelt trin', 'Current step');
+    if (this.visited().has(page.key)) return this.copy('Besøgt', 'Visited');
+    return this.copy('Kommende', 'Upcoming');
+  }
+
+  protected controlId(page: string, issueId: string): string | undefined {
+    if (!issueId) return undefined;
+    const definition = this.activePages().find(item => item.key === page);
+    for (const [sectionIndex, section] of definition?.sections.entries() ?? []) {
+      if (!reachable(this.visibility(section.data))) continue;
+      const fieldIndex = section.fields.findIndex(
+        item => item.id === issueId && isInput(item) && reachable(this.visibility(item.data, item.id)),
+      );
+      if (fieldIndex >= 0) return `preview-${page}-${sectionIndex}-${fieldIndex}`;
+    }
+    return undefined;
+  }
+
+  protected answersForReview(page: PreviewPage): { title: string; value: string }[] {
+    const submitted = payload([page], this.context())[page.key] ?? {};
+    return page.sections.flatMap(section =>
+      section.fields.flatMap(field => {
+        const value = submitted[field.id];
+        if (!value || (field.type === 'checkbox' && !checked(value))) return [];
+        const choice = field.options.find(option => option.value === value);
+        return [
+          {
+            title: this.label(field.text) || field.id,
+            value: field.type === 'checkbox' ? this.copy('Valgt', 'Selected') : this.label(choice?.text) || value,
+          },
+        ];
+      }),
+    );
+  }
+
+  protected fieldIssues(page: string, id: string): SignupIssue[] {
+    return this.messageRows()
+      .filter(row => row.page === page && row.issue['id'] === id)
+      .map(row => row.issue);
+  }
+
+  private focusAfterRender(id: string): void {
+    afterNextRender(
+      () => {
+        const match = this.element.nativeElement.ownerDocument.getElementById(id);
+        if (match instanceof HTMLElement && this.element.nativeElement.contains(match)) match.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private rememberStep(page: PreviewPage | undefined): void {
+    if (page) this.visited.update(previous => new Set([...previous, page.key]));
+  }
+
+  private resetProgress(): void {
+    this.selectedKey.set(null);
+    this.visited.set(new Set());
+  }
+
+  protected confirm(): void {
+    if (this.canWrite()) this.session.confirm();
+  }
+
+  protected changeLanguage(lang: SignupLanguage): void {
+    this.session.invalidateReview();
+    this.lang.set(lang);
+  }
+
+  protected label(value: JsonValue | undefined): string {
+    const config = this.fetched()?.main['text_replacement'];
+    return translated(value, this.lang()).replace(/\[replace\](\w+)\[\/replace\]/g, (_, key: string) =>
+      config && typeof config === 'object' && !Array.isArray(config)
+        ? translated(config[key], this.lang()) || this.copy('snart', 'soon')
+        : this.copy('snart', 'soon'),
+    );
+  }
+
+  protected copy(da: string, en: string): string {
+    return this.lang() === 'da' ? da : en;
+  }
+
+  protected visibility(data: JsonObject, ownId?: string): JsonValue {
+    return display(data, this.context(), ownId);
+  }
+
+  protected choiceVisibility(option: PreviewField['options'][number], field: PreviewField): JsonValue {
+    return optionStatus(option, field, this.context());
+  }
+
+  protected required(field: PreviewField): boolean {
+    return required(field, this.context());
+  }
+
+  protected digits(field: PreviewField): boolean {
+    return flag(field.data['digits_only']);
+  }
+
+  protected fieldValue(page: string, field: string): string {
+    return this.draft()[page]?.[field] ?? '';
+  }
+
+  protected inputType(type: string): string {
+    return { date: 'date', email: 'email', telephone: 'tel' }[type] ?? 'text';
+  }
+
+  protected warning(page: string, issue: SignupIssue): string {
+    const id = typeof issue['id'] === 'string' ? issue['id'] : '';
+    const field = this.pages()
+      .find(item => item.key === page)
+      ?.sections.flatMap(section => section.fields)
+      .find(item => item.id === id);
+    const section = this.pages()
+      .find(item => item.key === page)
+      ?.sections.find(item => item.data['section_id'] === id);
+    const local = field?.data['errors'];
+    const explanation =
+      local && typeof local === 'object' && !Array.isArray(local) ? this.label(local[issue.type]) : '';
+    if (explanation) return [this.label(field?.text), explanation].filter(Boolean).join(': ');
+    const messages: Record<string, [string, string]> = {
+      price_changed: [
+        'Prisen har ændret sig. Gennemgå tilmeldingen igen før du bekræfter.',
+        'The price changed. Review the signup again before confirming.',
+      ],
+      review_required: [
+        'Gennemgå tilmeldingen igen, før du kan bekræfte.',
+        'Review the signup again before confirming.',
+      ],
+      signup_closed: ['Tilmeldingen er lukket.', 'Signup is closed.'],
+      wrong_info: ['Nummer/e-mail og kode passer ikke sammen.', 'The number/email and code do not match.'],
+      required: ['Feltet skal udfyldes.', 'This field is required.'],
+      require_one: ['Vælg mindst én mulighed.', 'Choose at least one option.'],
+      excludes: [
+        'Dette valg kan ikke kombineres med det andet valg.',
+        'This choice cannot be combined with the other choice.',
+      ],
+      input_disabled: [
+        'Dette felt er ikke tilgængeligt med dine nuværende valg.',
+        'This field is not available with your current choices.',
+      ],
+      option_disabled: [
+        'Vælg en mulighed, der er åben for din tilmelding.',
+        'Choose an option available for your signup.',
+      ],
+      digits_only: ['Brug kun cifre.', 'Use digits only.'],
+      too_many_attempts: [
+        'For mange forsøg. Vent, før du prøver igen.',
+        'Too many attempts. Wait before trying again.',
+      ],
+      password_locked: ['Koden er midlertidigt låst.', 'The code is temporarily locked.'],
+    };
+    const translated = messages[issue.type];
+    return [
+      this.label(field?.text) || this.label(section?.data['headline']) || id || page,
+      translated ? this.copy(...translated) : issue.type,
+    ]
+      .filter(Boolean)
+      .join(': ');
+  }
+
+  protected priceLabel(group: string, line: JsonObject): string {
+    const page = this.pages().find(item => item.key === group);
+    const field = page?.sections.flatMap(section => section.fields).find(item => item.id === line['key']);
+    return this.label(field?.text) || this.label(line['value']) || this.label(page?.data['title']) || group;
+  }
+
+  protected priceAmount(line: JsonObject): number | null {
+    return typeof line['price'] === 'number' ? line['price'] : null;
+  }
+
+  private optionalConfig(key: string): Observable<JsonObject> {
+    return this.api
+      .config(key)
+      .pipe(
+        catchError((error: unknown) =>
+          error instanceof HttpErrorResponse && error.status === 404 ? of({}) : throwError(() => error),
+        ),
+      );
+  }
+}

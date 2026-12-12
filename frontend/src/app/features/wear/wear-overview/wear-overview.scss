@@ -1,0 +1,34 @@
+.page-container {
+  max-width: 76rem;
+  margin-inline: auto;
+  padding: clamp(0.75rem, 3vw, 2rem);
+  display: grid;
+  gap: var(--fs-space-3);
+}
+
+h1,
+h2 {
+  margin: 0;
+}
+
+.wear-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+  border-bottom: 1px solid var(--fs-divider);
+}
+
+.wear-links {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--fs-link);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+}

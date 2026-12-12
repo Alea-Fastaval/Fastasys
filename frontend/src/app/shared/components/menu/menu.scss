@@ -1,0 +1,151 @@
+.fs-menu.ant-menu {
+  width: 100%;
+  margin: 0;
+  padding: var(--fs-space-2);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+
+  .ant-menu-submenu-inline > .ant-menu-submenu-title {
+    padding-inline-end: 0;
+  }
+
+  .ant-menu-submenu-inline > .ant-menu-submenu-title .fs-menu-trigger {
+    padding-inline-end: 32px;
+  }
+
+  .ant-menu-submenu-arrow {
+    pointer-events: none;
+  }
+
+  .ant-menu-submenu-inline > .ant-menu-submenu-title > .ant-menu-submenu-arrow {
+    inset-inline-end: 10px;
+  }
+
+  &.ant-menu-inline-collapsed {
+    > .ant-menu-item,
+    > .ant-menu-submenu > .ant-menu-submenu-title {
+      display: block;
+      padding: 0;
+    }
+
+    > .ant-menu-item .fs-menu-entry,
+    > .ant-menu-submenu .fs-menu-trigger {
+      justify-content: center;
+      padding: 0;
+    }
+  }
+}
+
+.ant-menu-submenu-popup .ant-menu.fs-menu-popup {
+  min-width: 10rem;
+  max-width: min(24rem, 90vw);
+  max-height: min(70dvh, 32rem);
+  overflow: auto;
+  padding: var(--fs-space-1);
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+  background: var(--fs-raised);
+  color: var(--fs-text);
+  box-shadow: var(--fs-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fs-menu .ant-menu-sub.ant-motion-collapse {
+    // NG Zorro uses transitionend to hide the closed submenu.
+    transition-duration: 1ms !important;
+  }
+}
+
+:is(.fs-menu.ant-menu, .fs-menu-popup.ant-menu) {
+  .ant-menu-item,
+  .ant-menu-submenu-title {
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border-radius: var(--fs-radius);
+    background: transparent;
+    line-height: normal;
+  }
+
+  .ant-menu-item::after,
+  .ant-menu-item a.fs-menu-entry::before {
+    content: none;
+  }
+
+  .ant-menu-sub.ant-menu-inline {
+    background: transparent;
+  }
+
+  .ant-menu-item:not(.ant-menu-item-disabled):hover .fs-menu-entry:not(.is-active),
+  .ant-menu-submenu:not(.fs-menu-group-active) > .ant-menu-submenu-title:hover {
+    background: color-mix(in srgb, var(--fs-selected) 45%, var(--fs-surface));
+  }
+
+  .fs-menu-group-active > .ant-menu-submenu-title {
+    background: var(--fs-selected);
+  }
+
+  .fs-menu-group-active:not(.ant-menu-submenu-open) > .ant-menu-submenu-title {
+    box-shadow: inset 2px 0 var(--fs-link);
+  }
+
+  .fs-menu-links {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fs-menu-entry {
+    display: flex;
+    align-items: center;
+    gap: var(--fs-space-2);
+    width: 100%;
+    min-height: var(--fs-control-height);
+    padding: var(--fs-space-1) var(--fs-space-2);
+    border: 0;
+    border-radius: var(--fs-radius);
+    background: transparent;
+    color: var(--fs-text);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: start;
+    text-decoration: none;
+    white-space: normal;
+
+    &:hover:not(:disabled),
+    &.is-active {
+      color: var(--fs-link);
+    }
+
+    &.is-active {
+      background: var(--fs-selected);
+      box-shadow: inset 2px 0 var(--fs-link);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--fs-focus);
+      outline-offset: -2px;
+    }
+
+    &:disabled {
+      color: var(--fs-muted);
+      cursor: not-allowed;
+      font-weight: 400;
+    }
+
+    > .anticon + span {
+      margin-inline-start: 0;
+    }
+  }
+
+  .fs-menu-links .fs-menu-entry {
+    font-weight: 400;
+
+    &.is-active {
+      font-weight: 600;
+    }
+  }
+}

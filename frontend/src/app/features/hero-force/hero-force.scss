@@ -26,14 +26,14 @@
   margin: 0;
 }
 .shift-desc {
-  color: #666;
+  color: var(--fs-muted);
   margin-bottom: 12px;
 }
 .shift-time {
   display: flex;
   gap: 8px;
   align-items: center;
-  color: #888;
+  color: var(--fs-muted);
   font-size: 13px;
 }
 .shift-action {

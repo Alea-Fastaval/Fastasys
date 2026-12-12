@@ -1,10 +1,9 @@
+import { NzIconModule } from 'ng-zorro-antd/icon';
 import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import {
   ParticipantActivitySignup,
   ParticipantSignups,
@@ -15,7 +14,7 @@ import {
   SignupUpdateResult,
   UpdateSignupDto,
 } from '@shared/types';
-import { Card } from '@shared/components';
+import { Card, Button } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 
@@ -53,13 +52,13 @@ export interface SignupEditor {
 @Component({
   selector: 'app-participant-activity-signups',
   imports: [
+    Button,
+    NzIconModule,
     FormsModule,
     RouterLink,
     CdkDropList,
     CdkDrag,
     CdkDragHandle,
-    MatButtonModule,
-    MatIconModule,
     Card,
     TimeSpanPipe,
     TranslatePipe,

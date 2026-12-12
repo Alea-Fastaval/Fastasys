@@ -1,0 +1,24 @@
+<div class="page-container">
+  <header class="page-header">
+    <app-button appearance="quiet" route="/resources/tickets" icon="arrow-left">
+      {{ 'tickets.allTitle' | translate }}
+    </app-button>
+    <h1>{{ 'tickets.stats.heading' | translate }}</h1>
+  </header>
+
+  @if (failed()) {
+  <p class="flash error">{{ 'tickets.messages.loadFailed' | translate }}</p>
+  } @if (groups(); as list) {
+  <div class="groups">
+    @for (group of list; track group.name) {
+    <app-card [title]="group.name" [subtitle]="kindText(group)">
+      <ul class="days">
+        @for (type of group.types; track type.id) {
+        <li>{{ typeText(type) }} &mdash; <strong>{{ type.count }}</strong></li>
+        }
+      </ul>
+    </app-card>
+    }
+  </div>
+  }
+</div>

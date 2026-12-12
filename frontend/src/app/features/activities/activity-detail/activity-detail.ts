@@ -1,12 +1,9 @@
+import { NzSelectModule } from 'ng-zorro-antd/select';
+import { NzIconModule } from 'ng-zorro-antd/icon';
 import { Component, OnInit, signal, inject, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { Observable, concatMap, of } from 'rxjs';
 import {
   Activity,
@@ -20,7 +17,7 @@ import {
   ScheduleSignups,
   SignupPoolRow,
 } from '@shared/types';
-import { Card } from '@shared/components';
+import { Card, Button, Input } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso } from '@shared/utils';
@@ -42,18 +39,7 @@ export interface PageMessage {
 
 @Component({
   selector: 'app-activity-detail',
-  imports: [
-    FormsModule,
-    RouterLink,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-    MatSelectModule,
-    Card,
-    TimeSpanPipe,
-    TranslatePipe,
-  ],
+  imports: [Button, Input, NzIconModule, NzSelectModule, FormsModule, RouterLink, Card, TimeSpanPipe, TranslatePipe],
   templateUrl: './activity-detail.html',
   styleUrl: './activity-detail.scss',
 })
