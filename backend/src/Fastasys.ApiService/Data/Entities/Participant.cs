@@ -85,6 +85,12 @@ public class Participant
     public int? OrganizerAreaId { get; set; }
     public virtual OrganizerArea? OrganizerArea { get; set; }
 
+    [MaxLength(120)]
+    public string? OrganizerTitle { get; set; }
+
+    public int? ReportsToOrganizerId { get; set; }
+    public virtual Participant? ReportsToOrganizer { get; set; }
+
     // Infosys: forfatter ("Forfatter/Designer")
     public bool IsAuthorOrDesigner { get; set; }
 

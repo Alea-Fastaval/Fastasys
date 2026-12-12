@@ -111,6 +111,22 @@ public class ParticipantSearchTests
     }
 
     [Fact]
+    public void Advanced_CheckInStatusCanBeCombinedWithOrganizerArea()
+    {
+        var people = new[]
+        {
+            P(1, "A", "A", p => { p.CheckedInAt = new DateTime(2027, 3, 24, 12, 0, 0, DateTimeKind.Utc); p.OrganizerAreaId = 3; }),
+            P(2, "B", "B", p => p.OrganizerAreaId = 3),
+            P(3, "C", "C", p => p.OrganizerAreaId = 4),
+        };
+
+        Assert.Equal([1], ParticipantSearch.Advanced(people, new() { IsCheckedIn = true, OrganizerAreaId = 3 }, SearchLogic.And, Year));
+        Assert.Equal([2], ParticipantSearch.Advanced(people, new() { IsCheckedIn = false, OrganizerAreaId = 3 }, SearchLogic.And, Year));
+        Assert.Equal([2, 3], ParticipantSearch.Advanced(people, new() { IsCheckedIn = false }, SearchLogic.And, Year));
+        Assert.Equal([1, 3], ParticipantSearch.Advanced(people, new() { IsCheckedIn = true, OrganizerAreaId = 4 }, SearchLogic.Or, Year));
+    }
+
+    [Fact]
     public void Advanced_AndNeedsEveryField_OrNeedsOne()
     {
         var criteria = new ParticipantCriteria { FirstName = "Anna", LastName = "Hansen" };
