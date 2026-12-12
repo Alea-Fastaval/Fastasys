@@ -101,7 +101,9 @@ public class ScenarioVotingTests
         var code = ScenarioBallotCode.Generate();
         db.ScenarioBallots.Add(new ScenarioBallot
         {
-            Schedule = scenario, CodeHash = ScenarioBallotCode.Hash(code)!, ExpiresAt = Now.AddDays(1),
+            Schedule = scenario,
+            CodeHash = ScenarioBallotCode.Hash(code)!,
+            ExpiresAt = Now.AddDays(1),
         });
         await db.SaveChangesAsync(Ct);
         await using var first = new InfosysDbContext(database.Options);
