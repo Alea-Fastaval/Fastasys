@@ -86,6 +86,7 @@
     "uncast": "Not cast",
     "issueTitle": "Issue ballot codes",
     "issueHelp": "Give one code to each eligible player after the session. Codes are shown only once.",
+    "printBallots": "Print or save as PDF",
     "saveCodes": "Save the codes before closing this list.",
     "done": "Done",
     "session": "Session",

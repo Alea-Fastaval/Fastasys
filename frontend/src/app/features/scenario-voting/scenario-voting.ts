@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -7,6 +8,8 @@ import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso, toConventionLocalInput } from '../../shared/utils/convention-time';
+
+import { ScenarioBallotPrint, ScenarioPrintBatch } from './scenario-ballot-print';
 
 const api = '/api/scenario-voting';
 export const SCENARIO_JURY_PRIVILEGE = 'scenario_vote_jury';
@@ -91,17 +94,19 @@ export class ScenarioBallotComponent {
 
 @Component({
   selector: 'app-scenario-jury',
-  imports: [FormsModule, NzTableModule, Button, Card, TranslatePipe],
+  imports: [FormsModule, NzTableModule, Button, Card, TranslatePipe, ScenarioBallotPrint],
   templateUrl: './scenario-jury.html',
   styleUrl: './scenario-voting.scss',
 })
 export class ScenarioJuryComponent implements OnInit {
+  private readonly document = inject(DOCUMENT);
   private readonly http = inject(HttpClient);
   protected readonly i18n = inject(TranslationService);
   protected readonly mayIssue = inject(AuthService).hasPrivilege();
   protected readonly results = signal<Result[]>([]);
   protected readonly sessions = signal<Session[]>([]);
   protected readonly codes = signal<string[]>([]);
+  protected readonly batch = signal<ScenarioPrintBatch | null>(null);
   protected readonly loadError = signal('');
   protected readonly issueError = signal('');
   protected readonly issuing = signal(false);
@@ -128,9 +133,20 @@ export class ScenarioJuryComponent implements OnInit {
     });
   }
 
+  protected printBallots(): void {
+    if (this.batch()) this.document.defaultView?.print();
+  }
+
+  protected clearBatch(): void {
+    this.codes.set([]);
+    this.batch.set(null);
+  }
+
   protected issue(): void {
     const expiresAt = conventionLocalToIso(this.expires);
     if (!this.mayIssue || this.issuing() || this.codes().length || this.scheduleId === null || !expiresAt) return;
+    const session = this.sessions().find(item => item.id === this.scheduleId);
+    if (!session) return;
     this.issuing.set(true);
     this.issueError.set('');
     this.http
@@ -138,6 +154,13 @@ export class ScenarioJuryComponent implements OnInit {
       .subscribe({
         next: batch => {
           this.codes.set(batch.codes);
+          this.batch.set({
+            codes: batch.codes,
+            title: session.title,
+            englishTitle: session.titleEnglish,
+            votingUrl: new URL('/scenario-vote', this.document.location.origin).href,
+            expires: toConventionLocalInput(expiresAt),
+          });
           this.issuing.set(false);
           this.refresh();
         },
