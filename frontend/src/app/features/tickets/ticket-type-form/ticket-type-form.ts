@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input as NgInput, OnInit, Output, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -120,6 +120,12 @@ export class TicketTypeFormComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly flash = inject(TicketFlashService);
 
+  // Undefined keeps the standalone form compatible; null starts a new type inside the drawer.
+  @NgInput() public inlineType?: TicketType | null;
+  @Output() public readonly completed = new EventEmitter<TicketType>();
+  @Output() public readonly canceled = new EventEmitter<void>();
+  @Output() public readonly saving = new EventEmitter<boolean>();
+
   public readonly kinds = TICKET_KINDS;
   public readonly ageGroups = TICKET_AGE_GROUPS;
   public readonly maxNameLength = MAX_TICKET_NAME_LENGTH;
@@ -149,6 +155,14 @@ export class TicketTypeFormComponent implements OnInit {
       },
       error: () => this.datesLoaded.set(true),
     });
+
+    const inline = this.inlineType;
+    if (inline !== undefined) {
+      this.typeId.set(inline?.id ?? null);
+      this.originalDay.set(inline?.day ?? null);
+      this.form.set(inline ? toForm(inline) : newTicketTypeForm());
+      return;
+    }
 
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
@@ -191,6 +205,7 @@ export class TicketTypeFormComponent implements OnInit {
 
     const id = this.typeId();
     this.busy.set(true);
+    this.saving.emit(true);
     this.errorKey.set(null);
 
     if (id === null) {
@@ -202,6 +217,10 @@ export class TicketTypeFormComponent implements OnInit {
 
   // Infosys "Fortryd" on the edit form reports "indgangs-typen blev ikke opdateret." on the type's page
   public cancel(): void {
+    if (this.inlineType !== undefined) {
+      this.canceled.emit();
+      return;
+    }
     this.flash.set('error', 'notUpdated');
     void this.router.navigate(['/resources/tickets', this.typeId()]);
   }
@@ -236,6 +255,10 @@ export class TicketTypeFormComponent implements OnInit {
   private create(dto: CreateTicketTypeDto): void {
     this.http.post<TicketType>('/api/ticket-types', dto).subscribe({
       next: created => {
+        if (this.inlineType !== undefined) {
+          this.savedInline(created);
+          return;
+        }
         this.flash.set('success', 'created');
         void this.router.navigate(['/resources/tickets', created.id]);
       },
@@ -245,7 +268,11 @@ export class TicketTypeFormComponent implements OnInit {
 
   private update(id: number, dto: UpdateTicketTypeDto): void {
     this.http.put<TicketType>(`/api/ticket-types/${id}`, dto).subscribe({
-      next: () => {
+      next: updated => {
+        if (this.inlineType !== undefined) {
+          this.savedInline(updated);
+          return;
+        }
         this.flash.set('success', 'updated');
         void this.router.navigate(['/resources/tickets', id]);
       },
@@ -253,9 +280,16 @@ export class TicketTypeFormComponent implements OnInit {
     });
   }
 
+  private savedInline(type: TicketType): void {
+    this.busy.set(false);
+    this.saving.emit(false);
+    this.completed.emit(type);
+  }
+
   // The form keeps what was typed, like the activity form (Infosys went to another page)
   private fail(key: string): void {
     this.busy.set(false);
+    this.saving.emit(false);
     this.errorKey.set(key);
   }
 }

@@ -21,7 +21,6 @@ const participantEdit = ['participant_edit'] as const;
 const activityView = ['activity_view', 'activity_edit'] as const;
 const activityEdit = ['activity_edit'] as const;
 const entranceView = ['entrance_view', 'entrance_edit'] as const;
-const entranceEdit = ['entrance_edit'] as const;
 
 export const navigation: readonly NavigationItem[] = [
   { label: 'infosysNav.overview', icon: 'dashboard', path: '/' },
@@ -136,12 +135,8 @@ export const navigation: readonly NavigationItem[] = [
   {
     label: 'infosysNav.admission',
     icon: 'phosphor:ticket-fill',
-    activePaths: ['/resources/tickets'],
-    links: [
-      { label: 'infosysNav.admissionTypes', path: '/resources/tickets', privileges: entranceView },
-      { label: 'infosysNav.createAdmissionType', path: '/resources/tickets/new', privileges: entranceEdit },
-      { label: 'infosysNav.statistics', path: '/resources/tickets/stats', privileges: entranceView },
-    ],
+    path: '/resources/tickets',
+    privileges: entranceView,
   },
   { label: 'salesOutlets.title', icon: 'shopping-cart', path: '/sales-outlets' },
   { label: 'infosysNav.boardgames', icon: 'code', path: '/boardgames' },
@@ -154,7 +149,7 @@ export const navigation: readonly NavigationItem[] = [
     links: [
       { label: 'nav.users', path: '/user-management/users', adminOnly: true },
       { label: 'infosysNav.roles', path: '/user-management/roles', adminOnly: true },
-      { label: 'infosysNav.privileges', path: '/user-management/roles', adminOnly: true },
+      { label: 'infosysNav.privileges', path: '/user-management/rights', adminOnly: true },
       { label: 'infosysNav.generateNameBadges' },
       { label: 'infosysNav.evaluationEmail' },
       {

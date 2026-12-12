@@ -1,11 +1,11 @@
-<div class="page-container">
+<div class="page-container" [class.embedded]="inlineType !== undefined">
+  @if (inlineType === undefined) {
   <header class="page-header">
     <app-button appearance="quiet" route="/resources/tickets" icon="arrow-left">
       {{ 'tickets.allTitle' | translate }}
     </app-button>
   </header>
-
-  @if (notFound()) {
+  } @if (notFound()) {
   <p class="flash error">{{ 'tickets.messages.notFound' | translate }}</p>
   } @if (confirmingDelete()) {
   <app-card [title]="'tickets.deleteConfirmTitle' | translate">
@@ -17,7 +17,9 @@
     </div>
   </app-card>
   } @else if (form(); as f) {
-  <app-card [title]="(typeId() === null ? 'tickets.createTitle' : 'tickets.editTitle') | translate">
+  <app-card
+    [title]="inlineType === undefined ? ((typeId() === null ? 'tickets.createTitle' : 'tickets.editTitle') | translate) : undefined"
+  >
     @if (errorKey(); as key) {
     <p class="flash error">{{ 'tickets.messages.' + key | translate }}</p>
     } @if (hasOwnDay(f) && datesLoaded() && days().length === 0) {
@@ -55,11 +57,20 @@
 
         <div class="form-field">
           <label for="ticket-type-form-kind">{{ 'tickets.fields.kind' | translate }}</label>
+          @if (inlineType !== undefined) {
+          <select id="ticket-type-form-kind" name="kind" required [(ngModel)]="f.kind">
+            <option [ngValue]="null" disabled>{{ 'tickets.workspace.choose' | translate }}</option>
+            @for (kind of kinds; track kind) {
+            <option [ngValue]="kind">{{ 'tickets.kinds.' + kind | translate }}</option>
+            }
+          </select>
+          } @else {
           <nz-select nzId="ticket-type-form-kind" name="kind" required [(ngModel)]="f.kind">
             @for (kind of kinds; track kind) {
             <nz-option [nzValue]="kind" [nzLabel]="('tickets.kinds.' + kind | translate)" />
             }
           </nz-select>
+          }
         </div>
 
         <div class="checkboxes wide">
@@ -75,11 +86,19 @@
         @if (hasAudience(f)) {
         <div class="form-field">
           <label for="ticket-type-form-age-group">{{ 'tickets.fields.ageGroup' | translate }}</label>
+          @if (inlineType !== undefined) {
+          <select id="ticket-type-form-age-group" name="ageGroup" [(ngModel)]="f.ageGroup">
+            @for (group of ageGroups; track group) {
+            <option [ngValue]="group">{{ 'tickets.ageGroups.' + group | translate }}</option>
+            }
+          </select>
+          } @else {
           <nz-select nzId="ticket-type-form-age-group" name="ageGroup" [(ngModel)]="f.ageGroup">
             @for (group of ageGroups; track group) {
             <nz-option [nzValue]="group" [nzLabel]="('tickets.ageGroups.' + group | translate)" />
             }
           </nz-select>
+          }
         </div>
 
         <div class="checkboxes wide audience">
@@ -102,11 +121,20 @@
         @if (hasOwnDay(f)) {
         <div class="form-field">
           <label for="ticket-type-form-day">{{ 'tickets.fields.day' | translate }}</label>
+          @if (inlineType !== undefined) {
+          <select id="ticket-type-form-day" name="day" required [(ngModel)]="f.day">
+            <option [ngValue]="''" disabled>{{ 'tickets.workspace.choose' | translate }}</option>
+            @for (day of days(); track day) {
+            <option [ngValue]="day">{{ dayText(day) }}</option>
+            }
+          </select>
+          } @else {
           <nz-select nzId="ticket-type-form-day" name="day" required [(ngModel)]="f.day">
             @for (day of days(); track day) {
             <nz-option [nzValue]="day" [nzLabel]="dayText(day)" />
             }
           </nz-select>
+          }
         </div>
         }
       </div>
@@ -115,8 +143,11 @@
         <app-button appearance="primary" type="submit" [disabled]="!canSubmit(f)">
           {{ (typeId() === null ? 'tickets.buttons.create' : 'tickets.buttons.update') | translate }}
         </app-button>
-        @if (typeId() !== null) {
-        <app-button appearance="quiet" (click)="cancel()"> {{ 'tickets.buttons.cancel' | translate }} </app-button>
+        @if (typeId() !== null || inlineType !== undefined) {
+        <app-button appearance="quiet" [disabled]="busy()" (click)="cancel()">
+          {{ 'tickets.buttons.cancel' | translate }}
+        </app-button>
+        } @if (typeId() !== null && inlineType === undefined) {
         <app-button appearance="danger" (click)="askDelete()"> {{ 'tickets.buttons.delete' | translate }} </app-button>
         }
       </div>

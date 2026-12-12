@@ -36,10 +36,7 @@ import { WearImageUploadComponent } from './features/wear/wear-image-upload/wear
 import { WearBreakdownComponent } from './features/wear/wear-breakdown/wear-breakdown';
 import { WearOrdersComponent } from './features/wear/wear-orders/wear-orders';
 import { WearHandoutComponent, wearHandoutAccessGuard } from './features/wear/wear-handout/wear-handout';
-import { TicketTypesComponent } from './features/tickets/ticket-types/ticket-types';
-import { TicketTypeDetailComponent } from './features/tickets/ticket-type-detail/ticket-type-detail';
-import { TicketTypeFormComponent } from './features/tickets/ticket-type-form/ticket-type-form';
-import { TicketStatsComponent } from './features/tickets/ticket-stats/ticket-stats';
+import { TicketTypesComponent, ticketWorkspaceRedirect } from './features/tickets/ticket-types/ticket-types';
 import { ParticipantEntranceFoodWearComponent } from './features/participants/participant-entrance-food-wear/participant-entrance-food-wear';
 import { ParticipantHeroAvailabilityComponent } from './features/participants/participant-hero-availability/participant-hero-availability';
 import { SignupClosedComponent } from './features/signup-closed/signup-closed';
@@ -48,7 +45,9 @@ import { signupPreviewRoutes } from './features/signup/signup-preview.routes';
 import { RunDetailComponent } from './features/runs/run-detail/run-detail';
 import { RunFormComponent } from './features/runs/run-form/run-form';
 import { RunsComponent } from './features/runs/runs';
-import { RolesComponent } from './features/user-management/roles/roles';
+import { RolesComponent, rolesUnsavedGuard } from './features/user-management/roles/roles';
+import { RightsComponent } from './features/user-management/rights/rights';
+import { adminManagementGuard } from './features/user-management/admin-management.guard';
 import {
   EmailTemplatesComponent,
   emailTemplateAccessGuard,
@@ -331,30 +330,10 @@ export const routes: Routes = [
     canActivate: [authGuard],
     data: { page: ['infosysNav.admission', 'infosysNav.admissionTypes'] },
   },
-  {
-    path: 'resources/tickets/new',
-    component: TicketTypeFormComponent,
-    canActivate: [authGuard],
-    data: { page: ['infosysNav.admission', 'infosysNav.createAdmissionType'] },
-  },
-  {
-    path: 'resources/tickets/stats',
-    component: TicketStatsComponent,
-    canActivate: [authGuard],
-    data: { page: ['infosysNav.admission', 'infosysNav.statistics'] },
-  },
-  {
-    path: 'resources/tickets/:id',
-    component: TicketTypeDetailComponent,
-    canActivate: [authGuard],
-    data: { page: ['infosysNav.admission', 'infosysNav.admissionTypes'] },
-  },
-  {
-    path: 'resources/tickets/:id/edit',
-    component: TicketTypeFormComponent,
-    canActivate: [authGuard],
-    data: { page: ['infosysNav.admission', 'tickets.editTitle'] },
-  },
+  { path: 'resources/tickets/new', pathMatch: 'full', redirectTo: ticketWorkspaceRedirect('new') },
+  { path: 'resources/tickets/stats', pathMatch: 'full', redirectTo: '/resources/tickets' },
+  { path: 'resources/tickets/:id/edit', pathMatch: 'full', redirectTo: ticketWorkspaceRedirect('edit') },
+  { path: 'resources/tickets/:id', pathMatch: 'full', redirectTo: ticketWorkspaceRedirect('view') },
   {
     path: 'resources/rooms',
     component: RoomsComponent,
@@ -371,14 +350,21 @@ export const routes: Routes = [
   {
     path: 'user-management/users',
     component: UsersComponent,
-    canActivate: [authGuard],
+    canActivate: [authGuard, adminManagementGuard],
     data: { page: ['infosysNav.admin', 'nav.users'] },
   },
   {
     path: 'user-management/roles',
     component: RolesComponent,
-    canActivate: [authGuard],
-    data: { page: ['infosysNav.admin', 'nav.roles'] },
+    canActivate: [authGuard, adminManagementGuard],
+    canDeactivate: [rolesUnsavedGuard],
+    data: { page: ['infosysNav.admin', 'infosysNav.roles'] },
+  },
+  {
+    path: 'user-management/rights',
+    component: RightsComponent,
+    canActivate: [authGuard, adminManagementGuard],
+    data: { page: ['infosysNav.admin', 'infosysNav.privileges'] },
   },
   {
     path: 'user-management/email-templates',

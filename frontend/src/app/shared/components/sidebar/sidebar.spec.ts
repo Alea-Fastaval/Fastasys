@@ -25,6 +25,8 @@ describe('Sidebar', () => {
           { path: 'boardgames', children: [] },
           { path: 'sales-outlets', children: [] },
           { path: 'wear/types/:id', children: [] },
+          { path: 'user-management/roles', children: [] },
+          { path: 'user-management/rights', children: [] },
         ]),
       ],
     });
@@ -77,6 +79,17 @@ describe('Sidebar', () => {
     expect(activities?.getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('opens Roles and Rights as different Admin destinations with the matching active item', async () => {
+    await click('button[data-menu-key="infosysNav.admin"]');
+    await click('a[href="/user-management/roles"]');
+    expect(router.url).toBe('/user-management/roles');
+    expect(sidebar.querySelector('a[href="/user-management/roles"][aria-current="page"]')).not.toBeNull();
+    await click('a[href="/user-management/rights"]');
+    expect(router.url).toBe('/user-management/rights');
+    expect(sidebar.querySelector('a[href="/user-management/rights"][aria-current="page"]')).not.toBeNull();
+    expect(sidebar.querySelector('a[href="/user-management/roles"][aria-current="page"]')).toBeNull();
+  });
+
   it('uses the inline submenu and retains disabled entries', async () => {
     const participants = 'button[data-menu-key="nav.participants"]';
     const activities = 'button[data-menu-key="nav.activities"]';
@@ -94,8 +107,8 @@ describe('Sidebar', () => {
     expect(sidebar.querySelector('a[href="/activities/new"]')).not.toBeNull();
   });
 
-  // The ported pages of Infosys's Wear, Indgang and Tilmelding menus, each shown to the users who may open it
-  it('links the Wear, Indgang and Tilmelding groups to the pages the user may open', () => {
+  // Wear and Tilmelding groups and the unified Indgang link retain separate privileges
+  it('links the Wear and Tilmelding groups and the direct Indgang route by privilege', () => {
     const links = (group: string) => {
       const submenu = sidebar.querySelector(`button[data-menu-key="${group}"]`)?.closest('li');
       return Array.from(submenu?.querySelectorAll('.fs-menu-links a') ?? []).map(link => link.getAttribute('href'));
@@ -115,20 +128,16 @@ describe('Sidebar', () => {
 
     signIn(['wear_view']);
     expect(links('infosysNav.wear')).toEqual(['/wear', '/wear/breakdown', '/wear/types']);
-    expect(links('infosysNav.admission')).toEqual([]);
+    expect(sidebar.querySelector('a[href="/resources/tickets"]')).toBeNull();
     signIn(['wear_distribute_edit']);
     expect(links('infosysNav.wear')).toEqual(['/wear/handout']);
 
     signIn(['entrance_view']);
     expect(links('infosysNav.wear')).toEqual([]);
-    expect(links('infosysNav.admission')).toEqual(['/resources/tickets', '/resources/tickets/stats']);
+    expect(sidebar.querySelectorAll('a[href="/resources/tickets"]')).toHaveLength(1);
     expect(links('nav.signup')).toEqual([]);
     signIn(['entrance_edit', 'signup_form_edit']);
-    expect(links('infosysNav.admission')).toEqual([
-      '/resources/tickets',
-      '/resources/tickets/new',
-      '/resources/tickets/stats',
-    ]);
+    expect(sidebar.querySelectorAll('a[href="/resources/tickets"]')).toHaveLength(1);
     // "Nulstil tilmelding" is only for the Admin role
     expect(links('nav.signup')).toEqual([
       '/management/signup-pages',

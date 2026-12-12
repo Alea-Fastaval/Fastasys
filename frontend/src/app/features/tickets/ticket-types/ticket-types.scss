@@ -1,63 +1,240 @@
 .page-container {
-  padding: 2rem;
-  max-width: 1000px;
+  width: min(100%, 89rem);
   margin: 0 auto;
+  padding: clamp(0.75rem, 3vw, 2rem);
+  display: grid;
+  gap: var(--fs-space-6);
+  color: var(--fs-text);
+  container-type: inline-size;
 }
 
-.page-header {
+.page-header,
+.panel-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: start;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-
-  h1 {
-    margin: 0;
-    font-size: 1.75rem;
-  }
+  gap: var(--fs-space-3);
 }
 
-.header-actions {
-  display: flex;
-  gap: 0.75rem;
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
-.flash {
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  background: var(--fs-success-bg);
-  color: var(--fs-success);
-
-  &.error {
-    background: var(--fs-danger-bg);
-    color: var(--fs-danger);
-  }
+.page-header p,
+.section-header p {
+  color: var(--fs-muted);
 }
 
-.ticket-table {
+.eyebrow {
+  font-weight: 650;
+}
+
+h1 {
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  font-size: 1.05rem;
+}
+
+.summary,
+.inventory {
+  display: grid;
+  gap: var(--fs-space-3);
+  min-width: 0;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--fs-space-3);
+  margin: 0;
+}
+
+.stats > div {
+  padding: var(--fs-space-3) var(--fs-space-4);
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-card-radius);
+  background: var(--fs-surface);
+}
+
+.stats .total {
+  background: var(--fs-selected);
+  border-color: var(--fs-control-border);
+}
+
+.stats dd {
+  margin: 0;
+  font-size: clamp(1.35rem, 4vw, 2rem);
+  font-weight: 700;
+}
+
+.stats dt,
+.row-values dt,
+.ticket-detail dt {
+  color: var(--fs-muted);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+  gap: var(--fs-space-2);
+}
+
+.filters label {
+  display: grid;
+  gap: var(--fs-space-1);
+  min-width: 0;
+}
+
+.filters select {
+  min-width: 0;
   width: 100%;
-  border-collapse: collapse;
+  min-height: var(--fs-control-height);
+  padding: 0 var(--fs-space-2);
+  background: var(--fs-surface);
+  color: var(--fs-text);
+  border: 1px solid var(--fs-control-border);
+  border-radius: var(--fs-radius);
+}
 
-  th,
-  td {
-    padding: 0.4rem 0.5rem;
-    border-bottom: 1px solid var(--fs-divider);
-    text-align: left;
-  }
+.filters select:focus-visible {
+  outline: 2px solid var(--fs-focus);
+  outline-offset: 2px;
+}
 
-  // Infosys draws a line after the Id column
-  .id {
-    width: 1%;
-    border-right: 1px solid var(--fs-control-border);
-  }
+.ticket-group {
+  border: 1px solid var(--fs-divider);
+  background: var(--fs-surface);
+  border-radius: var(--fs-card-radius);
+  padding: var(--fs-space-3) var(--fs-space-4);
+}
 
-  .count {
-    text-align: right;
-    white-space: nowrap;
-  }
+.variants {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 
-  a {
-    color: inherit;
+.ticket-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--fs-space-2);
+  padding: var(--fs-space-3) 0;
+  border-top: 1px solid var(--fs-divider);
+}
+
+.variant-identity {
+  min-width: 0;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.variant-identity span {
+  color: var(--fs-muted);
+  font-size: 0.875rem;
+}
+
+.row-values,
+.ticket-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--fs-space-2);
+  margin: 0;
+}
+
+.row-values dd,
+.ticket-detail dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.signup-badge {
+  justify-self: start;
+  padding: 0.15rem 0.5rem;
+  color: var(--fs-text);
+  background: var(--fs-canvas);
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+}
+
+.signup-badge.offered {
+  color: var(--fs-success);
+  background: var(--fs-success-bg);
+}
+
+.row-actions,
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fs-space-2);
+}
+
+@container (min-width: 58rem) {
+  .ticket-row {
+    grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 0.8fr) minmax(7rem, 0.7fr) auto;
+    gap: var(--fs-space-4);
   }
+}
+
+.ticket-panel {
+  inset: 0 0 0 auto;
+  margin: 0 0 0 auto;
+  width: min(100%, 36rem);
+  max-width: 100%;
+  max-height: 100dvh;
+  min-height: 100dvh;
+  padding: var(--fs-space-4);
+  border: 1px solid var(--fs-divider);
+  background: var(--fs-canvas);
+  color: var(--fs-text);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.ticket-panel::backdrop {
+  background: rgb(16 29 42 / 62%);
+}
+
+.ticket-panel .panel-header,
+.ticket-panel p {
+  margin-bottom: var(--fs-space-4);
+}
+
+.panel-actions {
+  margin-top: var(--fs-space-4);
+}
+
+.ticket-detail > div {
+  padding: var(--fs-space-2);
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+  background: var(--fs-surface);
+  overflow-wrap: anywhere;
+}
+
+.notice,
+.empty {
+  padding: var(--fs-space-3);
+  color: var(--fs-info);
+  background: var(--fs-info-bg);
+  border-radius: var(--fs-card-radius);
+}
+
+.notice.error {
+  color: var(--fs-danger);
+  background: var(--fs-danger-bg);
 }
