@@ -123,7 +123,12 @@ export const navigation: readonly NavigationItem[] = [
     icon: 'dollar',
     links: [
       { label: 'infosysNav.budgetOverview' },
-      { label: 'infosysNav.accountingOverview' },
+      {
+        label: 'infosysNav.accountingOverview',
+        path: '/economy/accounting-overview',
+        privileges: ['accounting_view', 'accounting_edit'],
+        hideWhenUnavailable: true,
+      },
       { label: 'infosysNav.participantOverview' },
       { label: 'infosysNav.onlinePayments' },
     ],

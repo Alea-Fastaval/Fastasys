@@ -21,6 +21,33 @@
     "directoryChanged": "The directory changed while you were editing. Reload the page and try again.",
     "saveFailed": "Could not save this organizer."
   },
+  "accountingOverview": {
+    "intro": "View signup charges, recorded participant payments and recorded outlet sales separately.",
+    "refresh": "Refresh",
+    "loading": "Loading accounting overview…",
+    "failed": "Could not load the accounting overview.",
+    "charged": "Signup charges",
+    "chargedHelp": "Active participant items at current prices. This is not money received.",
+    "paid": "Recorded participant payments",
+    "paidHelp": "Registered payments, including check-in settlement, shown as a total because payments are not allocated to individual items.",
+    "sales": "Recorded outlet sales",
+    "salesHelp": "Sales recorded at Fastasys outlets use the recorded transaction amount. This report is not a bank reconciliation.",
+    "name": "Name",
+    "quantity": "Quantity",
+    "amount": "Amount",
+    "empty": "No recorded items.",
+    "group": {
+      "Entrance": "Entrance",
+      "Sleeping": "Overnight stays",
+      "Membership": "Alea membership",
+      "Donations": "Donations",
+      "Other": "Other tickets and fees",
+      "Food": "Food",
+      "FoodSupport": "Meal support",
+      "Wear": "Wear",
+      "Activities": "Activities"
+    }
+  },
   "foodManagement": {
     "admin": "Food administration",
     "pickup": "Food pickup",
