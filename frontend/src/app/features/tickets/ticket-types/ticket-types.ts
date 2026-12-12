@@ -27,6 +27,8 @@ import { TicketTypeFormComponent } from '../ticket-type-form/ticket-type-form';
 const donationKinds = ['RichUncle', 'SecretUncle'] as const;
 type DonationKind = (typeof donationKinds)[number];
 type TicketSection = 'entrance' | 'sleeping' | 'donations' | 'other';
+type CatalogGroup = TicketSection | DonationKind;
+type Disclosure = Partial<Record<CatalogGroup, boolean>>;
 type TicketSort = 'name' | 'price' | 'sold';
 
 function isDonation(kind: TicketKind): kind is DonationKind {
@@ -91,7 +93,9 @@ export class TicketTypesComponent implements OnInit {
   public readonly categories = signal<TicketCategory[] | null>(null);
   public readonly categoryError = signal(false);
   public readonly sort = signal<TicketSort>('name');
-  private readonly expandedDonations = signal<ReadonlySet<DonationKind>>(new Set());
+  private readonly disclosure = signal<Disclosure>({});
+  private readonly filteredDisclosure = signal<Disclosure>({});
+  private readonly hasFilters = computed(() => !!(this.query().trim() || this.kindFilter() || this.signupFilter()));
   public readonly panel = signal<TicketPanel | null>(null);
   public readonly saving = signal(false);
   public readonly panelError = signal<string | null>(null);
@@ -171,17 +175,17 @@ export class TicketTypesComponent implements OnInit {
     return { sections, donations };
   });
 
-  public isDonationOpen(kind: DonationKind): boolean {
-    return !!this.query().trim() || this.expandedDonations().has(kind);
+  public isGroupOpen(group: CatalogGroup): boolean {
+    const filtered = this.hasFilters();
+    const overrides = filtered ? this.filteredDisclosure() : this.disclosure();
+    const isDonationFamily = group === 'RichUncle' || group === 'SecretUncle';
+    return overrides[group] ?? (filtered || !isDonationFamily);
   }
 
-  public toggleDonation(kind: DonationKind): void {
-    this.expandedDonations.update(current => {
-      const next = new Set(current);
-      if (next.has(kind)) next.delete(kind);
-      else next.add(kind);
-      return next;
-    });
+  public toggleGroup(group: CatalogGroup): void {
+    const target = this.hasFilters() ? this.filteredDisclosure : this.disclosure;
+    const wasOpen = this.isGroupOpen(group);
+    target.update(current => ({ ...current, [group]: !wasOpen }));
   }
 
   public sortBy(event: Event): void {
@@ -253,12 +257,14 @@ export class TicketTypesComponent implements OnInit {
   public filter(event: Event, field: 'query' | 'kind' | 'signup'): void {
     const value = (event.target as HTMLInputElement | HTMLSelectElement).value;
     (field === 'kind' ? this.kindFilter : field === 'signup' ? this.signupFilter : this.query).set(value);
+    this.filteredDisclosure.set({});
   }
 
   public resetFilters(): void {
     this.query.set('');
     this.kindFilter.set('');
     this.signupFilter.set('');
+    this.filteredDisclosure.set({});
   }
 
   public open(action: TicketPanel): void {
