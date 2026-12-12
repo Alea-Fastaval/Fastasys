@@ -635,6 +635,10 @@
         "Difference": "Træk tidligere resultat fra denne søgning"
       },
       "submit": "Søg",
+      "ticketType": "Billettype",
+      "chooseTicket": "Vælg en billettype",
+      "addTicketFilter": "Tilføj filter",
+      "removeTicketFilter": "Fjern filter",
       "tickets": "Indgang"
     },
     "fields": {

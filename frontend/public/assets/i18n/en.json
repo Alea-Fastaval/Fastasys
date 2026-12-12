@@ -572,6 +572,10 @@
         "Difference": "Subtract the previous result from this search"
       },
       "submit": "Search",
+      "ticketType": "Ticket type",
+      "chooseTicket": "Choose a ticket type",
+      "addTicketFilter": "Add filter",
+      "removeTicketFilter": "Remove filter",
       "tickets": "Entrance"
     },
     "fields": {
