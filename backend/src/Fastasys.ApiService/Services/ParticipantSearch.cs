@@ -78,6 +78,7 @@ public sealed record ParticipantCriteria
     public int? OrganizerAreaId { get; init; }
     public string? Game { get; init; }
     public string? CheckedInAt { get; init; }
+    public bool? IsCheckedIn { get; init; }
     public string? Notes { get; init; }
 
     // The Indgang section: only the rows set to "ja" or "nej"
@@ -258,6 +259,7 @@ public static partial class ParticipantSearch
         if (c.FinancialSupport != null) yield return p => p.FinancialSupport == c.FinancialSupport;
         if (c.IsNoShow != null) yield return p => p.IsNoShow == c.IsNoShow;
         if (c.IsAnnulled != null) yield return p => p.IsAnnulled == c.IsAnnulled;
+        if (c.IsCheckedIn is { } isCheckedIn) yield return p => p.CheckedInAt.HasValue == isCheckedIn;
         if (c.DesiredHeroTasks != null) yield return p => p.DesiredHeroTasks == c.DesiredHeroTasks;
         if (c.DesiredActivities != null) yield return p => p.DesiredActivities == c.DesiredActivities;
         if (c.OrganizerAreaId != null) yield return p => p.OrganizerAreaId == c.OrganizerAreaId;
