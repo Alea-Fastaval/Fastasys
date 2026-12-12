@@ -72,6 +72,10 @@ export const routes: Routes = [
   // Use the closed page until the participant client can complete signup against the new API.
   { path: 'signup', component: SignupClosedComponent, data: { page: ['nav.signup'] } },
   ...signupPreviewRoutes,
+  // The Infosys participants' award used /vote. Do not copy old codes into the new ballot form or show
+  // a success screen for a bookmark such as /vote/done: only a successful POST may confirm a vote.
+  { path: 'vote', component: ScenarioBallotComponent, data: { page: ['scenarioVoting.ballotTitle'] } },
+  { path: 'vote/:legacyPath', redirectTo: '/vote', pathMatch: 'full' },
   { path: 'scenario-vote', component: ScenarioBallotComponent, data: { page: ['scenarioVoting.ballotTitle'] } },
   {
     path: 'activities/scenario-voting',

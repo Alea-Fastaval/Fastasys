@@ -8,7 +8,7 @@
     "no": "No",
     "submit": "Cast vote",
     "back": "Back",
-    "help": "Enter the code you received after playing. A code can only be used once.",
+    "help": "Enter the Fastasys code you received after playing. A code can only be used once. Older Infosys codes cannot be used here.",
     "code": "Ballot code",
     "review": "Find scenario",
     "cannotInspect": "This code could not be used. It may be expired, used, invalid or not open yet.",
