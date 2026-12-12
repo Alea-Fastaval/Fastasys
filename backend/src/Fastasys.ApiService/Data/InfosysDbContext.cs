@@ -320,6 +320,15 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
 
         modelBuilder.Entity<HeroForceShiftParticipant>().HasKey(gsp => new { gsp.ShiftId, gsp.ParticipantId });
 
+        modelBuilder.Entity<HeroForceCategory>(category =>
+        {
+            category.HasIndex(c => c.AvailabilityCategoryId).IsUnique();
+            category.HasOne(c => c.AvailabilityCategory)
+                .WithMany()
+                .HasForeignKey(c => c.AvailabilityCategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         // The 7 Infosys categories are seeded with ids 1-7, so new categories start after them
         modelBuilder.Entity<HeroTaskCategory>(category =>
         {
