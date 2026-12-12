@@ -128,28 +128,33 @@
       </thead>
       @for (section of catalog().sections; track section.key) {
       <tbody role="rowgroup">
-        <tr class="group-heading" role="row">
+        <tr class="group-heading" role="row" [attr.data-section]="section.key">
           <th scope="rowgroup" role="rowheader" colspan="6">
-            {{ 'tickets.workspace.sections.' + section.key | translate }}
-            <span class="section-count">({{ section.count }})</span>
+            <button
+              type="button"
+              class="section-toggle"
+              [attr.aria-expanded]="isGroupOpen(section.key)"
+              (click)="toggleGroup(section.key)"
+            >
+              <span class="chevron" aria-hidden="true"></span>
+              {{ 'tickets.workspace.sections.' + section.key | translate }}
+              <span class="section-count">({{ section.count }})</span>
+            </button>
           </th>
         </tr>
-        @if (section.key === 'donations') { @for (group of catalog().donations; track group.kind) {
+        @if (isGroupOpen(section.key)) { @if (section.key === 'donations') { @for (group of catalog().donations; track
+        group.kind) {
         <tr role="row" class="donation-summary" [attr.data-donation-kind]="group.kind">
           <th scope="row" role="rowheader" class="variant-identity">
-            @if (query().trim()) {
-            <strong>{{ 'tickets.kinds.' + group.kind | translate }}</strong>
-            } @else {
             <button
               class="donation-toggle"
               type="button"
-              [attr.aria-expanded]="isDonationOpen(group.kind)"
-              (click)="toggleDonation(group.kind)"
+              [attr.aria-expanded]="isGroupOpen(group.kind)"
+              (click)="toggleGroup(group.kind)"
             >
               <span class="chevron" aria-hidden="true"></span>
               {{ 'tickets.kinds.' + group.kind | translate }}
             </button>
-            }
             <small>{{ 'tickets.workspace.variantCount' | translate: { count: '' + group.tickets.length } }}</small>
           </th>
           <td role="cell" class="variant-day"></td>
@@ -167,11 +172,11 @@
           </td>
           <td role="cell" class="row-actions"></td>
         </tr>
-        @if (isDonationOpen(group.kind)) { @for (type of group.tickets; track type.id) {
+        @if (isGroupOpen(group.kind)) { @for (type of group.tickets; track type.id) {
         <ng-container *ngTemplateOutlet="ticketRow; context: { $implicit: type, donation: true }" />
         } } } } @else { @for (type of section.tickets; track type.id) {
         <ng-container *ngTemplateOutlet="ticketRow; context: { $implicit: type, donation: false }" />
-        } }
+        } } }
       </tbody>
       }
     </nz-table>

@@ -141,16 +141,38 @@ h3 {
 
 .ticket-catalog table {
   width: 100%;
-  border-collapse: collapse;
   text-align: start;
 }
 
 .ticket-catalog th,
 .ticket-catalog td {
   padding: var(--fs-space-1) var(--fs-space-3);
-  border-top: 1px solid var(--fs-divider);
   text-align: start;
   overflow-wrap: anywhere;
+}
+
+// NG-ZORRO styles body td hover itself; use one color for the native th and td alike.
+.ticket-catalog thead > tr > th,
+.ticket-catalog tbody > tr > :is(th, td) {
+  border-block-start: 0;
+  border-block-end: 1px solid var(--fs-divider);
+}
+
+.ticket-catalog tbody:last-child > tr:last-child > :is(th, td) {
+  border-block-end: 0;
+}
+
+.ticket-catalog tbody > tr {
+  --catalog-row-hover: color-mix(in srgb, var(--fs-selected), var(--fs-surface) 20%);
+}
+
+.ticket-catalog tbody > .group-heading {
+  --catalog-row-hover: color-mix(in srgb, var(--fs-selected), var(--fs-text) 8%);
+}
+
+.ticket-catalog tbody > tr:is(:hover, :focus-within) > :is(th, td),
+.ticket-catalog tbody > tr > :is(th, td).ant-table-cell-row-hover {
+  background: var(--catalog-row-hover);
 }
 
 .ticket-catalog thead {
@@ -171,11 +193,13 @@ h3 {
   background: var(--fs-canvas);
 }
 
-.donation-toggle {
+.donation-toggle,
+.section-toggle {
   display: inline-flex;
   align-items: baseline;
   gap: var(--fs-space-2);
   min-height: 2rem;
+  width: 100%;
   max-width: 100%;
   padding: 0;
   border: 0;
@@ -186,7 +210,8 @@ h3 {
   cursor: pointer;
 }
 
-.donation-toggle:focus-visible {
+.donation-toggle:focus-visible,
+.section-toggle:focus-visible {
   outline: 2px solid var(--fs-focus);
   outline-offset: 2px;
 }
@@ -201,7 +226,7 @@ h3 {
   transform: rotate(45deg);
 }
 
-.donation-toggle[aria-expanded='true'] .chevron {
+:is(.donation-toggle, .section-toggle)[aria-expanded='true'] .chevron {
   transform: rotate(135deg) translateY(0.1em);
 }
 
@@ -259,14 +284,37 @@ h3 {
     align-items: start;
     gap: var(--fs-space-1) var(--fs-space-2);
     padding: var(--fs-space-2) var(--fs-space-3);
-    border-top: 1px solid var(--fs-divider);
   }
 
-  .ticket-catalog th,
-  .ticket-catalog td {
+  .ticket-catalog tbody > tr {
+    border-block-end: 1px solid var(--fs-divider);
+  }
+
+  .ticket-catalog tbody:last-child > tr:last-child {
+    border-block-end: 0;
+  }
+
+  .ticket-catalog tbody > tr > :is(th, td) {
     min-width: 0;
     border: 0;
     padding: 0;
+  }
+
+  .ticket-catalog tbody > .group-heading {
+    background: var(--fs-selected);
+  }
+
+  .ticket-catalog tbody > tr:is(:hover, :focus-within) {
+    background: var(--catalog-row-hover);
+  }
+
+  .ticket-catalog tbody > tr:is(:hover, :focus-within) > :is(th, td),
+  .ticket-catalog tbody > tr > :is(th, td).ant-table-cell-row-hover {
+    background: transparent;
+  }
+
+  .ticket-catalog tbody > .group-heading > th {
+    background: transparent;
   }
 
   .ticket-catalog .group-heading th,

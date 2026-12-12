@@ -194,6 +194,46 @@ describe('TicketTypesComponent', () => {
     expect(fixture.componentInstance.stats().donations).toBe(4);
   });
 
+  it('folds each main group independently and preserves nested donation disclosure', () => {
+    const fixture = render(
+      ['entrance_view'],
+      [
+        type({ id: 1 }),
+        type({ id: 2, kind: 'Sleeping', name: 'Seng' }),
+        type({ id: 3, kind: 'RichUncle', price: 500, name: 'Rig onkel 500' }),
+        type({ id: 4, kind: 'SecretUncle', price: 100, name: 'Hemmelig onkel 100' }),
+        type({ id: 5, kind: 'Other', name: 'Gebyr' }),
+      ],
+    );
+    const section = (key: string) => '[data-section="' + key + '"] button';
+    click(fixture, '[data-donation-kind=RichUncle] button');
+    expect(row(fixture, 3)).not.toBeNull();
+    for (const [key, id] of [
+      ['entrance', 1],
+      ['sleeping', 2],
+      ['donations', 3],
+      ['other', 5],
+    ] as const) {
+      click(fixture, section(key));
+      expect(el(fixture).querySelector(section(key))?.getAttribute('aria-expanded')).toBe('false');
+      expect(row(fixture, id)).toBeNull();
+      click(fixture, section(key));
+      expect(el(fixture).querySelector(section(key))?.getAttribute('aria-expanded')).toBe('true');
+      expect(row(fixture, id)).not.toBeNull();
+    }
+
+    click(fixture, section('donations'));
+    filter(fixture, 'input[type=search]', '500');
+    expect(row(fixture, 3)).not.toBeNull();
+    expect(row(fixture, 4)).toBeNull();
+    click(fixture, '[data-donation-kind=RichUncle] button');
+    expect(row(fixture, 3)).toBeNull();
+    filter(fixture, 'input[type=search]', '');
+    expect(el(fixture).querySelector(section('donations'))?.getAttribute('aria-expanded')).toBe('false');
+    click(fixture, section('donations'));
+    expect(row(fixture, 3)).not.toBeNull();
+  });
+
   it('sorts non-donation variants by numeric price or sold count', () => {
     const fixture = render(
       ['entrance_view'],
