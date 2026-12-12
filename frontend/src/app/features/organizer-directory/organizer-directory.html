@@ -1,0 +1,90 @@
+<div class="page-container">
+  <header class="page-header">
+    <div>
+      <h1>{{ 'organizerDirectory.title' | translate }}</h1>
+      <p>{{ 'organizerDirectory.subtitle' | translate }}</p>
+    </div>
+  </header>
+
+  <div class="field">
+    <label for="organizer-search">{{ 'organizerDirectory.search' | translate }}</label>
+    <input id="organizer-search" type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+  </div>
+
+  @if (selected(); as entry) {
+  <form class="editor" (ngSubmit)="save()" aria-labelledby="organizer-edit-heading">
+    <h2 id="organizer-edit-heading">{{ 'organizerDirectory.edit' | translate }}: {{ entry.name }}</h2>
+    <div class="field">
+      <label for="organizer-title">{{ 'organizerDirectory.role' | translate }}</label>
+      <input #titleInput id="organizer-title" name="title" maxlength="120" [(ngModel)]="title" />
+    </div>
+    <div class="field">
+      <label for="organizer-supervisor">{{ 'organizerDirectory.reportsTo' | translate }}</label>
+      <select id="organizer-supervisor" name="supervisor" [(ngModel)]="supervisorId">
+        <option [ngValue]="null">{{ 'organizerDirectory.notSet' | translate }}</option>
+        @for (candidate of entries(); track candidate.id) { @if (candidate.id !== entry.id) {
+        <option [ngValue]="candidate.id">{{ candidate.name }} (#{{ candidate.id }})</option>
+        } }
+      </select>
+    </div>
+    @if (saveError()) {
+    <p role="alert">{{ 'organizerDirectory.' + saveError() | translate }}</p>
+    }
+    <div class="actions">
+      <app-button type="submit" appearance="primary" [disabled]="saving()"
+        >{{ 'organizerDirectory.save' | translate }}</app-button
+      >
+      <app-button [disabled]="saving()" (click)="selected.set(null)"
+        >{{ 'organizerDirectory.cancel' | translate }}</app-button
+      >
+    </div>
+  </form>
+  } @if (loading()) {
+  <p role="status">{{ 'organizerDirectory.loading' | translate }}</p>
+  } @else if (loadFailed()) {
+  <p role="alert">{{ 'organizerDirectory.loadFailed' | translate }}</p>
+  <app-button (click)="load()">{{ 'organizerDirectory.retry' | translate }}</app-button>
+  } @else if (!groups().length) {
+  <p role="status">{{ 'organizerDirectory.empty' | translate }}</p>
+  } @else { @for (group of groups(); track group.id) {
+  <section [attr.aria-labelledby]="'organizer-area-' + group.id">
+    <h2 [id]="'organizer-area-' + group.id">{{ group.label }}</h2>
+    <nz-table #table [nzData]="group.entries" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="small">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'organizerDirectory.name' | translate }}</th>
+          <th scope="col">{{ 'organizerDirectory.role' | translate }}</th>
+          <th scope="col">{{ 'organizerDirectory.reportsTo' | translate }}</th>
+          @if (mayEdit) {
+          <th scope="col">{{ 'organizerDirectory.actions' | translate }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (entry of table.data; track entry.id) {
+        <tr>
+          <td><a [routerLink]="['/participants', entry.id]">{{ entry.name }}</a></td>
+          <td>{{ entry.title || ('organizerDirectory.notSet' | translate) }}</td>
+          <td>
+            @if (byId().get(entry.reportsToId ?? -1); as supervisor) {
+            <a [routerLink]="['/participants', supervisor.id]">{{ supervisor.name }}</a>
+            } @else { {{ 'organizerDirectory.notSet' | translate }} }
+          </td>
+          @if (mayEdit) {
+          <td>
+            <app-button
+              size="small"
+              [ariaLabel]="('organizerDirectory.edit' | translate) + ': ' + entry.name"
+              [disabled]="saving()"
+              (click)="edit(entry)"
+              >{{ 'organizerDirectory.edit' | translate }}</app-button
+            >
+          </td>
+          }
+        </tr>
+        }
+      </tbody>
+    </nz-table>
+  </section>
+  } }
+</div>

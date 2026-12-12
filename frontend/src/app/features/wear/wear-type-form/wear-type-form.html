@@ -224,18 +224,20 @@
         <tfoot>
           <tr>
             <td>
-              <nz-select
+              <!-- Native options remain interactive inside the catalog's modal dialog. -->
+              <select
                 class="new-category"
-                nzId="wear-type-form-new-category"
+                id="wear-type-form-new-category"
                 name="newCategoryId"
-                [nzPlaceHolder]="'wear.fields.category' | translate"
                 [attr.aria-label]="'wear.fields.category' | translate"
                 [(ngModel)]="newCategoryId"
+                [disabled]="!freeCategories(f).length"
               >
+                <option [ngValue]="null">{{ 'wear.fields.category' | translate }}</option>
                 @for (category of freeCategories(f); track category.id) {
-                <nz-option [nzValue]="category.id" [nzLabel]="category.name" />
+                <option [ngValue]="category.id">{{ category.name }}</option>
                 }
-              </nz-select>
+              </select>
             </td>
             <td>
               <div class="price">
