@@ -31,7 +31,12 @@ public sealed class HeroCoordinationController(InfosysDbContext db, TimeProvider
         var shifts = await db.HeroForceShifts.AsNoTracking().OrderBy(s => s.StartTime).ThenBy(s => s.Title)
             .Select(s => new
             {
-                s.Id, s.Title, s.StartTime, s.EndTime, s.MaxParticipants, s.Category.AvailabilityCategoryId,
+                s.Id,
+                s.Title,
+                s.StartTime,
+                s.EndTime,
+                s.MaxParticipants,
+                s.Category.AvailabilityCategoryId,
                 CategoryName = s.Category.Name,
             }).ToListAsync(ct);
 
@@ -40,8 +45,13 @@ public sealed class HeroCoordinationController(InfosysDbContext db, TimeProvider
             .OrderBy(a => a.Date).ThenBy(a => a.Period).ThenBy(a => a.ParticipantId)
             .Select(a => new
             {
-                a.ParticipantId, a.Participant.FirstName, a.Participant.LastName, a.Participant.Nickname,
-                a.Date, a.Period, a.CategoryId,
+                a.ParticipantId,
+                a.Participant.FirstName,
+                a.Participant.LastName,
+                a.Participant.Nickname,
+                a.Date,
+                a.Period,
+                a.CategoryId,
             }).ToListAsync(ct);
         var assigned = await (
             from a in db.HeroForceShiftParticipants.AsNoTracking()
@@ -55,12 +65,16 @@ public sealed class HeroCoordinationController(InfosysDbContext db, TimeProvider
             Shifts = shifts,
             Availability = availability.Select(a => new
             {
-                a.ParticipantId, a.Date, a.Period, a.CategoryId,
+                a.ParticipantId,
+                a.Date,
+                a.Period,
+                a.CategoryId,
                 Name = Participant.DisplayName(a.FirstName, a.LastName, a.Nickname),
             }),
             Assignments = assigned.Select(a => new
             {
-                a.ShiftId, a.ParticipantId,
+                a.ShiftId,
+                a.ParticipantId,
                 Name = Participant.DisplayName(a.FirstName, a.LastName, a.Nickname),
             }),
         });
