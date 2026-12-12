@@ -48,6 +48,10 @@
         <dt>{{ 'tickets.workspace.otherSold' | translate }}</dt>
         <dd data-stat="other">{{ stats().other }}</dd>
       </div>
+      <div>
+        <dt>{{ 'tickets.workspace.donationsSold' | translate }}</dt>
+        <dd data-stat="donations">{{ stats().donations }}</dd>
+      </div>
     </dl>
   </section>
   <section class="inventory" aria-labelledby="ticket-inventory">
@@ -75,63 +79,81 @@
           <option value="not-offered">{{ 'tickets.workspace.notOffered' | translate }}</option>
         </select>
       </label>
+      <label>
+        {{ 'tickets.workspace.sort' | translate }}
+        <select [value]="sort()" (change)="sortBy($event)">
+          <option value="name">{{ 'tickets.fields.name' | translate }}</option>
+          <option value="price">{{ 'tickets.workspace.sortPrice' | translate }}</option>
+          <option value="sold">{{ 'tickets.workspace.sortSold' | translate }}</option>
+        </select>
+      </label>
       @if (query() || kindFilter() || signupFilter()) {
       <app-button appearance="quiet" (click)="resetFilters()">{{ 'tickets.workspace.reset' | translate }}</app-button>
       }
     </div>
-    @if (groups().length) { @for (group of groups(); track group.name) {
-    <section class="ticket-group" [attr.aria-labelledby]="'ticket-group-' + group.tickets[0].id">
-      <h3 [id]="'ticket-group-' + group.tickets[0].id">{{ group.name }}</h3>
-      <ul class="variants">
-        @for (type of group.tickets; track type.id) {
-        <li class="ticket-row" [attr.data-id]="type.id">
-          <div class="variant-identity">
-            <strong>{{ dayText(type) }}</strong>
-            <span>{{ 'tickets.kinds.' + type.kind | translate }} · #{{ type.id }}</span>
-          </div>
-          <dl class="row-values">
-            <div class="variant-price">
-              <dt>{{ 'tickets.fields.price' | translate }}</dt>
-              <dd>{{ priceText(type.price) }}</dd>
-            </div>
-            <div class="variant-sold">
-              <dt>{{ 'tickets.fields.soldCount' | translate }}</dt>
-              <dd>{{ type.soldCount }}</dd>
-            </div>
-          </dl>
-          <span class="signup-badge" [class.offered]="type.isOfferedInSignup">
-            {{ (type.isOfferedInSignup ? 'tickets.workspace.offered' : 'tickets.workspace.notOffered') | translate }}
-          </span>
-          <div class="row-actions">
-            <app-button
-              class="view-ticket"
-              appearance="quiet"
-              [ariaLabel]="'tickets.workspace.viewNamed' | translate: { name: type.name, id: '' + type.id }"
-              (click)="open({ mode: 'view', id: type.id })"
-            >
-              {{ 'tickets.workspace.view' | translate }}
-            </app-button>
-            @if (mayEdit()) {
-            <app-button
-              class="edit-ticket"
-              [ariaLabel]="'tickets.workspace.editNamed' | translate: { name: type.name, id: '' + type.id }"
-              (click)="open({ mode: 'edit', id: type.id })"
-            >
-              {{ 'tickets.workspace.edit' | translate }}
-            </app-button>
-            <app-button
-              class="delete-ticket"
-              appearance="danger"
-              [ariaLabel]="'tickets.workspace.deleteNamed' | translate: { name: type.name, id: '' + type.id }"
-              (click)="open({ mode: 'delete', id: type.id })"
-            >
-              {{ 'tickets.buttons.delete' | translate }}
-            </app-button>
-            }
-          </div>
-        </li>
+    @if (catalog().sections.length) { @for (section of catalog().sections; track section.key) {
+    <section class="ticket-group" [attr.aria-labelledby]="'ticket-group-' + section.key">
+      <h3 [id]="'ticket-group-' + section.key">
+        {{ 'tickets.workspace.sections.' + section.key | translate }}
+        <span class="section-count">({{ section.count }})</span>
+      </h3>
+      <table role="table" [attr.aria-labelledby]="'ticket-group-' + section.key">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">{{ 'tickets.fields.name' | translate }}</th>
+            <th scope="col" role="columnheader">{{ 'tickets.fields.day' | translate }}</th>
+            <th scope="col" role="columnheader" class="numeric">{{ 'tickets.fields.price' | translate }}</th>
+            <th scope="col" role="columnheader" class="numeric">{{ 'tickets.fields.soldCount' | translate }}</th>
+            <th scope="col" role="columnheader">{{ 'nav.signup' | translate }}</th>
+            <th scope="col" role="columnheader">{{ 'tickets.workspace.actions' | translate }}</th>
+          </tr>
+        </thead>
+        @if (section.key === 'donations') { @for (group of catalog().donations; track group.kind) {
+        <tbody role="rowgroup">
+          <tr role="row" class="donation-summary" [attr.data-donation-kind]="group.kind">
+            <th scope="row" role="rowheader" class="variant-identity">
+              @if (query().trim()) {
+              <strong>{{ 'tickets.kinds.' + group.kind | translate }}</strong>
+              } @else {
+              <button
+                class="donation-toggle"
+                type="button"
+                [attr.aria-expanded]="isDonationOpen(group.kind)"
+                (click)="toggleDonation(group.kind)"
+              >
+                <span class="chevron" aria-hidden="true"></span>
+                {{ 'tickets.kinds.' + group.kind | translate }}
+              </button>
+              }
+              <small>{{ 'tickets.workspace.variantCount' | translate: { count: '' + group.tickets.length } }}</small>
+            </th>
+            <td role="cell" class="variant-day"></td>
+            <td role="cell" class="numeric">
+              <span class="mobile-label">{{ 'tickets.fields.price' | translate }}</span>
+              @if (group.min === group.max) { {{ priceText(group.min) }} } @else { {{ priceText(group.min) }} – {{
+              priceText(group.max) }} }
+            </td>
+            <td role="cell" class="numeric">
+              <span class="mobile-label">{{ 'tickets.fields.soldCount' | translate }}</span>{{ group.sold }}
+            </td>
+            <td role="cell" class="signup-cell">
+              {{ 'tickets.workspace.offeredCount' | translate: { count: '' + group.offered, total: '' +
+              group.tickets.length } }}
+            </td>
+            <td role="cell" class="row-actions"></td>
+          </tr>
+          @if (isDonationOpen(group.kind)) { @for (type of group.tickets; track type.id) {
+          <ng-container *ngTemplateOutlet="ticketRow; context: { $implicit: type, donation: true }" />
+          } }
+        </tbody>
+        } } @else {
+        <tbody role="rowgroup">
+          @for (type of section.tickets; track type.id) {
+          <ng-container *ngTemplateOutlet="ticketRow; context: { $implicit: type, donation: false }" />
+          }
+        </tbody>
         }
-      </ul>
+      </table>
     </section>
     } } @else {
     <p class="empty" role="status">{{ 'tickets.workspace.noMatches' | translate }}</p>
@@ -141,6 +163,57 @@
   </section>
   }
 </div>
+
+<ng-template #ticketRow let-type let-donation="donation">
+  <tr role="row" class="ticket-row" [class.donation-variant]="donation" [attr.data-id]="type.id">
+    <th scope="row" role="rowheader" class="variant-identity">
+      <strong>{{ type.name }}</strong>
+      <small>{{ 'tickets.kinds.' + type.kind | translate }} · #{{ type.id }}</small>
+    </th>
+    <td role="cell" class="variant-day" [class.no-day]="donation">{{ donation ? '' : dayText(type) }}</td>
+    <td role="cell" class="numeric variant-price">
+      <span class="mobile-label">{{ 'tickets.fields.price' | translate }}</span>{{ priceText(type.price) }}
+    </td>
+    <td role="cell" class="numeric variant-sold">
+      <span class="mobile-label">{{ 'tickets.fields.soldCount' | translate }}</span>{{ type.soldCount }}
+    </td>
+    <td role="cell" class="signup-cell">
+      <span class="signup-badge" [class.offered]="type.isOfferedInSignup">
+        {{ (type.isOfferedInSignup ? 'tickets.workspace.offered' : 'tickets.workspace.notOffered') | translate }}
+      </span>
+    </td>
+    <td role="cell" class="row-actions">
+      @let viewLabel = 'tickets.workspace.viewNamed' | translate: { name: type.name, id: '' + type.id };
+      <app-button
+        class="view-ticket"
+        icon="eye-fill"
+        iconOnly
+        appearance="quiet"
+        [tooltip]="viewLabel"
+        (click)="open({ mode: 'view', id: type.id })"
+      />
+      @if (mayEdit()) { @let editLabel = 'tickets.workspace.editNamed' | translate: { name: type.name, id: '' + type.id
+      }; @let deleteLabel = 'tickets.workspace.deleteNamed' | translate: { name: type.name, id: '' + type.id };
+      <app-button
+        class="edit-ticket"
+        icon="edit-fill"
+        iconOnly
+        appearance="quiet"
+        [tooltip]="editLabel"
+        (click)="open({ mode: 'edit', id: type.id })"
+      />
+      <app-button
+        class="delete-ticket"
+        icon="delete-fill"
+        iconOnly
+        appearance="danger"
+        [tooltip]="deleteLabel"
+        (click)="open({ mode: 'delete', id: type.id })"
+      />
+      }
+    </td>
+  </tr>
+</ng-template>
 
 <dialog #panelDialog class="ticket-panel" aria-labelledby="ticket-panel-title" (cancel)="escapePanel($event)">
   @if (panel(); as current) { @let ticket = selectedTicket();

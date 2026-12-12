@@ -115,11 +115,11 @@ describe('TicketTypesComponent', () => {
     const ui = el(fixture);
     expect(ui.querySelectorAll('.ticket-group')).toHaveLength(3);
     expect(ui.querySelectorAll('.ticket-group:first-of-type .ticket-row')).toHaveLength(3);
-    expect(row(fixture, 5)?.querySelector('.variant-price dd')?.textContent?.trim()).toBe('80 DKK');
-    expect(row(fixture, 5)?.querySelector('.variant-sold dd')?.textContent?.trim()).toBe('0');
+    expect(row(fixture, 5)?.querySelector('.variant-price')?.textContent?.trim()).toContain('80 DKK');
+    expect(row(fixture, 5)?.querySelector('.variant-sold')?.textContent?.trim()).toMatch(/0$/);
     expect(row(fixture, 1)?.textContent).toContain('tickets.partout');
     expect(row(fixture, 9)?.textContent).toContain('tickets.workspace.noDay');
-    expect(fixture.componentInstance.stats()).toEqual({ total: 26, entrance: 16, sleeping: 7, other: 3 });
+    expect(fixture.componentInstance.stats()).toEqual({ total: 26, entrance: 16, sleeping: 7, donations: 0, other: 3 });
     expect(ui.querySelector('.new-ticket, .edit-ticket, .delete-ticket')).toBeNull();
     http.expectNone(api + '/stats');
   });
@@ -143,6 +143,68 @@ describe('TicketTypesComponent', () => {
     click(fixture, '.filters app-button button');
     expect(el(fixture).querySelectorAll('.ticket-row')).toHaveLength(3);
     expect(fixture.componentInstance.stats().total).toBe(18);
+  });
+
+  it('summarizes 30 donation tiers in two rows and keeps them out of ticket totals', () => {
+    const donations = (['RichUncle', 'SecretUncle'] as const).flatMap((kind, group) =>
+      Array.from({ length: 15 }, (_, index) =>
+        type({
+          id: 100 + group * 15 + index,
+          name: kind + ' – ' + (1500 - index * 100),
+          kind,
+          price: 1500 - index * 100,
+          isOfferedInSignup: index % 2 === 0,
+          soldCount: index === 10 ? 2 : 0,
+        }),
+      ),
+    );
+    const fixture = render(['entrance_view'], [type({ soldCount: 6 }), ...donations]);
+    const summaries = el(fixture).querySelectorAll('.donation-summary');
+    expect(summaries).toHaveLength(2);
+    expect(el(fixture).querySelectorAll('.donation-variant')).toHaveLength(0);
+    expect(summaries[0].querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
+    expect(fixture.componentInstance.stats()).toEqual({ total: 6, entrance: 6, sleeping: 0, donations: 4, other: 0 });
+    expect(fixture.componentInstance.catalog().donations[0]).toMatchObject({
+      min: 100,
+      max: 1500,
+      sold: 2,
+      offered: 8,
+    });
+
+    click(fixture, '[data-donation-kind=RichUncle] button');
+    expect(summaries[0].querySelector('button')?.getAttribute('aria-expanded')).toBe('true');
+    expect(el(fixture).querySelectorAll('.donation-variant')).toHaveLength(15);
+    expect([...el(fixture).querySelectorAll('.donation-variant')].map(tr => tr.getAttribute('data-id'))).toEqual(
+      Array.from({ length: 15 }, (_, index) => String(114 - index)),
+    );
+    click(fixture, '[data-donation-kind=RichUncle] button');
+    expect(row(fixture, 110)).toBeNull();
+
+    filter(fixture, 'input[type=search]', '500');
+    expect(el(fixture).querySelectorAll('.donation-variant')).toHaveLength(2);
+    expect(row(fixture, 110)?.querySelector('.variant-price')?.textContent).toContain('500 DKK');
+    expect(row(fixture, 125)?.querySelector('.view-ticket button')?.getAttribute('aria-label')).not.toBeNull();
+    expect(row(fixture, 100)).toBeNull();
+    filter(fixture, '.filters label:nth-child(3) select', 'not-offered');
+    expect(el(fixture).textContent).toContain('tickets.workspace.noMatches');
+    expect(fixture.componentInstance.stats().donations).toBe(4);
+  });
+
+  it('sorts non-donation variants by numeric price or sold count', () => {
+    const fixture = render(
+      ['entrance_view'],
+      [
+        type({ id: 1, name: 'A', price: 1000, soldCount: 3 }),
+        type({ id: 2, name: 'B', price: 90, soldCount: 1 }),
+        type({ id: 3, name: 'C', kind: 'Junior', price: 0, soldCount: 8 }),
+      ],
+    );
+    const ids = () => [...el(fixture).querySelectorAll('.ticket-row')].map(node => node.getAttribute('data-id'));
+    expect(ids()).toEqual(['1', '2', '3']);
+    filter(fixture, '.filters label:nth-child(4) select', 'price');
+    expect(ids()).toEqual(['3', '2', '1']);
+    filter(fixture, '.filters label:nth-child(4) select', 'sold');
+    expect(ids()).toEqual(['3', '1', '2']);
   });
 
   it('allows a viewer to read eligibility but downgrades old edit bookmarks to details', () => {
