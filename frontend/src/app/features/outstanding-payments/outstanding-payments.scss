@@ -1,0 +1,30 @@
+.balance {
+  font-size: 1.4rem;
+}
+
+.search {
+  display: grid;
+  gap: 0.4rem;
+  margin-block: 1rem;
+  max-width: 24rem;
+
+  input {
+    inline-size: 100%;
+    padding: 0.4rem;
+    color: CanvasText;
+    background: Canvas;
+    border: 1px solid currentColor;
+    border-radius: 0.25rem;
+  }
+}
+
+nz-table {
+  display: block;
+  overflow-x: auto;
+
+  th:nth-child(n + 3),
+  td:nth-child(n + 3) {
+    text-align: end;
+    white-space: nowrap;
+  }
+}

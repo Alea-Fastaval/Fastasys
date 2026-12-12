@@ -19,3 +19,11 @@ The totals are deliberately not combined. Fastasys does not allocate
 receipts to each signup item, and this report is not bank reconciliation.
 Payments outside Fastasys, including separately booked sponsorships,
 are not represented. Mock payment-provider transactions are excluded.
+
+## Outstanding signup payments
+
+**Participants → Outstanding payments** follows Infosys' debtor list:
+the current signup price less the full registered amount paid. Only
+active participants with a positive difference are shown. It is not the
+check-in settlement (which uses assigned places), does not use a historical
+quote or mock payment transactions, and does not send reminders.

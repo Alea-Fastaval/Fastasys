@@ -21,6 +21,22 @@
     "directoryChanged": "Oversigten blev ændret, mens du redigerede. Genindlæs siden, og prøv igen.",
     "saveFailed": "Arrangøren kunne ikke gemmes."
   },
+  "outstandingPayments": {
+    "description": "Viser aktive deltagere, hvor den nuværende tilmeldingspris overstiger det registrerede betalte beløb. Afregningen ved check-in kan afvige.",
+    "refresh": "Opdater",
+    "loading": "Henter udestående betalinger…",
+    "failed": "Oversigten kunne ikke hentes.",
+    "total": "Udestående i alt",
+    "totalHelp": "Deltagere med udestående",
+    "search": "Søg efter navn eller deltager-ID",
+    "id": "Deltager-ID",
+    "name": "Navn",
+    "signupPrice": "Pris for tilmelding",
+    "paid": "Betalt beløb",
+    "difference": "Difference",
+    "noMatch": "Ingen deltagere matcher søgningen.",
+    "none": "Ingen udestående betalinger på tilmeldingerne."
+  },
   "accountingOverview": {
     "intro": "Se tilmeldingsbeløb, registrerede deltagerbetalinger og registreret salg hver for sig.",
     "refresh": "Opdater",
