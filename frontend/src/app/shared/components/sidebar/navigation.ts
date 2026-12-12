@@ -1,4 +1,4 @@
-import { WEAR_LINKS, WEAR_PRIVILEGES } from '../../../features/wear/wear-links';
+import { WEAR_ENTRY_PRIVILEGES } from '../../../features/wear/wear-links';
 
 export interface NavigationLink {
   label: string;
@@ -6,6 +6,8 @@ export interface NavigationLink {
   queryParams?: Record<string, string>;
   privileges?: readonly string[];
   adminOnly?: boolean;
+  activePaths?: readonly string[];
+  hideWhenUnavailable?: boolean;
 }
 
 export interface NavigationGroup {
@@ -92,10 +94,9 @@ export const navigation: readonly NavigationItem[] = [
     label: 'infosysNav.wear',
     icon: 'skin',
     activePaths: ['/wear'],
-    links: [
-      { label: 'wear.menu.overview', path: '/wear', privileges: WEAR_PRIVILEGES },
-      ...WEAR_LINKS.map(link => ({ label: 'wear.menu.' + link.key, path: link.path, privileges: link.privileges })),
-    ],
+    path: '/wear',
+    privileges: WEAR_ENTRY_PRIVILEGES,
+    hideWhenUnavailable: true,
   },
   {
     label: 'infosysNav.food',

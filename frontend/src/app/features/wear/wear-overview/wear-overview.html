@@ -1,12 +1,16 @@
 <div class="page-container">
-  <app-card [title]="'wear.title' | translate">
-    <p>{{ 'wear.youCan' | translate }}</p>
-    <ul class="wear-links">
-      @for (link of links; track link.key) {
-      <li>
-        <a [routerLink]="link.path">{{ 'wear.links.' + link.key | translate }}</a>
-      </li>
-      }
-    </ul>
-  </app-card>
+  <h1>{{ 'wear.title' | translate }}</h1>
+  <div class="wear-sections">
+    @for (section of sections(); track section.key) {
+    <section class="wear-section" [attr.aria-labelledby]="'wear-section-' + section.key">
+      <h2 [id]="'wear-section-' + section.key">{{ 'wear.workspace.' + section.key + '.title' | translate }}</h2>
+      <p>{{ 'wear.workspace.' + section.key + '.description' | translate }}</p>
+      <ul class="wear-links">
+        @for (link of section.links; track link.key) {
+        <li><a [routerLink]="link.path">{{ 'wear.menu.' + link.key | translate }}</a></li>
+        }
+      </ul>
+    </section>
+    }
+  </div>
 </div>

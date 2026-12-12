@@ -26,7 +26,7 @@ import { CheckInComponent } from './features/check-in/check-in';
 import { FoodComponent } from './features/resources/food/food';
 import { FoodPickupComponent } from './features/resources/food/food-pickup';
 import { RoomsComponent } from './features/resources/rooms/rooms';
-import { WearOverviewComponent } from './features/wear/wear-overview/wear-overview';
+import { WearOverviewComponent, wearWorkspaceGuard } from './features/wear/wear-overview/wear-overview';
 import { WearTypesComponent } from './features/wear/wear-types/wear-types';
 import { WearTypeDetailComponent } from './features/wear/wear-type-detail/wear-type-detail';
 import { WearTypeFormComponent } from './features/wear/wear-type-form/wear-type-form';
@@ -255,8 +255,8 @@ export const routes: Routes = [
   {
     path: 'wear',
     component: WearOverviewComponent,
-    canActivate: [authGuard],
-    data: { page: ['infosysNav.wear', 'wear.menu.overview'] },
+    canActivate: [authGuard, wearWorkspaceGuard],
+    data: { page: ['infosysNav.wear'] },
   },
   {
     path: 'wear/types',
