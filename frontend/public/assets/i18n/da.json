@@ -1,4 +1,69 @@
 {
+  "organizerDirectory": {
+    "title": "Arrangøroversigt",
+    "subtitle": "Find arrangører efter område, funktion eller ansvarslinje.",
+    "search": "Søg efter arrangører",
+    "noArea": "Intet område",
+    "edit": "Rediger",
+    "role": "Titel",
+    "reportsTo": "Refererer til",
+    "notSet": "Ikke angivet",
+    "save": "Gem",
+    "cancel": "Annuller",
+    "loading": "Henter arrangører…",
+    "loadFailed": "Arrangørerne kunne ikke hentes.",
+    "retry": "Prøv igen",
+    "empty": "Ingen arrangører fundet.",
+    "name": "Navn",
+    "actions": "Handlinger",
+    "reportingCycle": "Den valgte ansvarslinje ville danne en cirkel.",
+    "unknownOrganizer": "Den valgte arrangør er ikke længere tilgængelig.",
+    "directoryChanged": "Oversigten blev ændret, mens du redigerede. Genindlæs siden, og prøv igen.",
+    "saveFailed": "Arrangøren kunne ikke gemmes."
+  },
+  "outstandingPayments": {
+    "description": "Viser aktive deltagere, hvor den nuværende tilmeldingspris overstiger det registrerede betalte beløb. Afregningen ved check-in kan afvige.",
+    "refresh": "Opdater",
+    "loading": "Henter udestående betalinger…",
+    "failed": "Oversigten kunne ikke hentes.",
+    "total": "Udestående i alt",
+    "totalHelp": "Deltagere med udestående",
+    "search": "Søg efter navn eller deltager-ID",
+    "id": "Deltager-ID",
+    "name": "Navn",
+    "signupPrice": "Pris for tilmelding",
+    "paid": "Betalt beløb",
+    "difference": "Difference",
+    "noMatch": "Ingen deltagere matcher søgningen.",
+    "none": "Ingen udestående betalinger på tilmeldingerne."
+  },
+  "accountingOverview": {
+    "intro": "Se tilmeldingsbeløb, registrerede deltagerbetalinger og registreret salg hver for sig.",
+    "refresh": "Opdater",
+    "loading": "Henter regnskabsoversigten…",
+    "failed": "Regnskabsoversigten kunne ikke hentes.",
+    "charged": "Tilmeldingsbeløb",
+    "chargedHelp": "Aktive deltageres poster til gældende priser. Dette er ikke indbetalinger.",
+    "paid": "Registreret betalt",
+    "paidHelp": "Deltagernes registrerede betalinger, inklusive afregning ved check-in, samlet uden fordeling på poster.",
+    "sales": "Registreret salg",
+    "salesHelp": "Salg i Fastasys’ salgssteder til beløbet registreret ved salget. Rapporten er ikke en bankafstemning.",
+    "name": "Navn",
+    "quantity": "Antal",
+    "amount": "Beløb",
+    "empty": "Ingen registrerede poster.",
+    "group": {
+      "Entrance": "Entré",
+      "Sleeping": "Overnatning",
+      "Membership": "Alea-medlemskab",
+      "Donations": "Donationer",
+      "Other": "Andre billetter og gebyrer",
+      "Food": "Mad",
+      "FoodSupport": "Madstøtte",
+      "Wear": "Wear",
+      "Activities": "Aktiviteter"
+    }
+  },
   "scenarioVoting": {
     "ballotTitle": "Stem på et scenarie",
     "confirmed": "Din stemme er registreret.",
@@ -654,6 +719,7 @@
       "organizerArea": "Arrangørområde",
       "game": "Scenarie",
       "checkedInAt": "Checkin-time",
+      "isCheckedIn": "Tjekket ind",
       "notes": "Noter",
       "logic": "Søgelogik",
       "logics": {
@@ -667,6 +733,10 @@
         "Difference": "Træk tidligere resultat fra denne søgning"
       },
       "submit": "Søg",
+      "ticketType": "Billettype",
+      "chooseTicket": "Vælg en billettype",
+      "addTicketFilter": "Tilføj filter",
+      "removeTicketFilter": "Fjern filter",
       "tickets": "Indgang"
     },
     "fields": {

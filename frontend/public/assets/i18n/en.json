@@ -1,4 +1,69 @@
 {
+  "organizerDirectory": {
+    "title": "Organizer directory",
+    "subtitle": "Find organizers by area, role or reporting line.",
+    "search": "Search organizers",
+    "noArea": "No area",
+    "edit": "Edit",
+    "role": "Role title",
+    "reportsTo": "Reports to",
+    "notSet": "Not specified",
+    "save": "Save",
+    "cancel": "Cancel",
+    "loading": "Loading organizers…",
+    "loadFailed": "Could not load organizers.",
+    "retry": "Try again",
+    "empty": "No organizers found.",
+    "name": "Name",
+    "actions": "Actions",
+    "reportingCycle": "That reporting line would create a loop.",
+    "unknownOrganizer": "The selected organizer is no longer available.",
+    "directoryChanged": "The directory changed while you were editing. Reload the page and try again.",
+    "saveFailed": "Could not save this organizer."
+  },
+  "outstandingPayments": {
+    "description": "Shows active participants whose current signup price exceeds the recorded amount paid. The check-in settlement may differ.",
+    "refresh": "Refresh",
+    "loading": "Loading outstanding payments…",
+    "failed": "Could not load outstanding payments.",
+    "total": "Total outstanding",
+    "totalHelp": "Participants with an outstanding balance",
+    "search": "Search by name or participant ID",
+    "id": "Participant ID",
+    "name": "Name",
+    "signupPrice": "Signup price",
+    "paid": "Amount paid",
+    "difference": "Difference",
+    "noMatch": "No participants match your search.",
+    "none": "No outstanding signup payments."
+  },
+  "accountingOverview": {
+    "intro": "View signup charges, recorded participant payments and recorded outlet sales separately.",
+    "refresh": "Refresh",
+    "loading": "Loading accounting overview…",
+    "failed": "Could not load the accounting overview.",
+    "charged": "Signup charges",
+    "chargedHelp": "Active participant items at current prices. This is not money received.",
+    "paid": "Recorded participant payments",
+    "paidHelp": "Registered payments, including check-in settlement, shown as a total because payments are not allocated to individual items.",
+    "sales": "Recorded outlet sales",
+    "salesHelp": "Sales recorded at Fastasys outlets use the recorded transaction amount. This report is not a bank reconciliation.",
+    "name": "Name",
+    "quantity": "Quantity",
+    "amount": "Amount",
+    "empty": "No recorded items.",
+    "group": {
+      "Entrance": "Entrance",
+      "Sleeping": "Overnight stays",
+      "Membership": "Alea membership",
+      "Donations": "Donations",
+      "Other": "Other tickets and fees",
+      "Food": "Food",
+      "FoodSupport": "Meal support",
+      "Wear": "Wear",
+      "Activities": "Activities"
+    }
+  },
   "scenarioVoting": {
     "ballotTitle": "Vote for a scenario",
     "confirmed": "Your vote was recorded.",
@@ -591,6 +656,7 @@
       "organizerArea": "Organizer area",
       "game": "Scenario",
       "checkedInAt": "Check-in time",
+      "isCheckedIn": "Checked in",
       "notes": "Notes",
       "logic": "Search logic",
       "logics": {
@@ -604,6 +670,10 @@
         "Difference": "Subtract the previous result from this search"
       },
       "submit": "Search",
+      "ticketType": "Ticket type",
+      "chooseTicket": "Choose a ticket type",
+      "addTicketFilter": "Add filter",
+      "removeTicketFilter": "Remove filter",
       "tickets": "Entrance"
     },
     "fields": {

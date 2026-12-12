@@ -142,6 +142,10 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 .WithMany()
                 .HasForeignKey(p => p.OrganizerAreaId)
                 .OnDelete(DeleteBehavior.Restrict);
+            participant.HasOne(p => p.ReportsToOrganizer)
+                .WithMany()
+                .HasForeignKey(p => p.ReportsToOrganizerId)
+                .OnDelete(DeleteBehavior.SetNull);
             participant.HasOne(p => p.GameActivity)
                 .WithMany()
                 .HasForeignKey(p => p.GameActivityId)
