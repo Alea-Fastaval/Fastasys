@@ -60,6 +60,14 @@ describe('Sidebar', () => {
     expect(sidebar.textContent).not.toContain('infosysNav.tasks');
   });
 
+  it('renders the board games and food icons without duplicating their accessible labels', async () => {
+    await fixture.whenStable();
+    const dice = sidebar.querySelector('a[href="/boardgames"] span[aria-hidden="true"]');
+    const food = sidebar.querySelector('button[data-menu-key="infosysNav.food"] span[aria-hidden="true"]');
+    expect(dice?.querySelector('svg[data-icon="phosphor:dice-five-fill"]')).not.toBeNull();
+    expect(food?.querySelector('svg[data-icon="phosphor:fork-knife-fill"]')).not.toBeNull();
+  });
+
   it('updates the active destination after each navigation', async () => {
     const selected = () => sidebar.querySelector('a[aria-current="page"]')?.getAttribute('href');
     await router.navigateByUrl('/');
