@@ -1,4 +1,26 @@
 {
+  "organizerDirectory": {
+    "title": "Arrangøroversigt",
+    "subtitle": "Find arrangører efter område, funktion eller ansvarslinje.",
+    "search": "Søg efter arrangører",
+    "noArea": "Intet område",
+    "edit": "Rediger",
+    "role": "Titel",
+    "reportsTo": "Refererer til",
+    "notSet": "Ikke angivet",
+    "save": "Gem",
+    "cancel": "Annuller",
+    "loading": "Henter arrangører…",
+    "loadFailed": "Arrangørerne kunne ikke hentes.",
+    "retry": "Prøv igen",
+    "empty": "Ingen arrangører fundet.",
+    "name": "Navn",
+    "actions": "Handlinger",
+    "reportingCycle": "Den valgte ansvarslinje ville danne en cirkel.",
+    "unknownOrganizer": "Den valgte arrangør er ikke længere tilgængelig.",
+    "directoryChanged": "Oversigten blev ændret, mens du redigerede. Genindlæs siden, og prøv igen.",
+    "saveFailed": "Arrangøren kunne ikke gemmes."
+  },
   "foodManagement": {
     "admin": "Madadministration",
     "pickup": "Madudlevering",
