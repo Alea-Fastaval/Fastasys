@@ -38,6 +38,7 @@ export const navigation: readonly NavigationItem[] = [
         queryParams: { showSearch: 'true' },
         privileges: participantView,
       },
+      { label: 'organizerDirectory.title', path: '/participants/organizers', privileges: participantView },
       { label: 'infosysNav.gameMasters' },
       { label: 'participants.createTitle', path: '/participants/new', privileges: participantEdit },
       { label: 'infosysNav.createAndCheckIn' },

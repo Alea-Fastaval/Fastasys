@@ -56,6 +56,7 @@ export interface SearchForm {
   organizerAreaId: number | null;
   game: string;
   checkedInAt: string;
+  isCheckedIn: YesNoChoice;
   notes: string;
   // The Indgang section, by ticket type id; a type that isn't here is not used
   tickets: Record<number, YesNoChoice>;
@@ -96,6 +97,7 @@ export function newSearchForm(): SearchForm {
     organizerAreaId: null,
     game: '',
     checkedInAt: '',
+    isCheckedIn: '',
     notes: '',
     tickets: {},
     logic: 'And',
@@ -131,6 +133,7 @@ const YES_NO_FIELDS = [
   'financialSupport',
   'isNoShow',
   'isAnnulled',
+  'isCheckedIn',
 ] as const;
 const NUMBER_FIELDS = ['categoryId', 'desiredHeroTasks', 'desiredActivities', 'organizerAreaId'] as const;
 
@@ -225,6 +228,7 @@ export class ParticipantSearchFormComponent {
     { name: 'financialSupport', label: 'participants.search.financialSupport' },
     { name: 'isNoShow', label: 'participants.search.isNoShow' },
     { name: 'isAnnulled', label: 'participants.search.isAnnulled' },
+    { name: 'isCheckedIn', label: 'participants.search.isCheckedIn' },
   ];
 
   public hasLanguage(language: ParticipantLanguage): boolean {

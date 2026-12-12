@@ -1,4 +1,26 @@
 {
+  "organizerDirectory": {
+    "title": "Organizer directory",
+    "subtitle": "Find organizers by area, role or reporting line.",
+    "search": "Search organizers",
+    "noArea": "No area",
+    "edit": "Edit",
+    "role": "Role title",
+    "reportsTo": "Reports to",
+    "notSet": "Not specified",
+    "save": "Save",
+    "cancel": "Cancel",
+    "loading": "Loading organizers…",
+    "loadFailed": "Could not load organizers.",
+    "retry": "Try again",
+    "empty": "No organizers found.",
+    "name": "Name",
+    "actions": "Actions",
+    "reportingCycle": "That reporting line would create a loop.",
+    "unknownOrganizer": "The selected organizer is no longer available.",
+    "directoryChanged": "The directory changed while you were editing. Reload the page and try again.",
+    "saveFailed": "Could not save this organizer."
+  },
   "foodManagement": {
     "admin": "Food administration",
     "pickup": "Food pickup",
@@ -559,6 +581,7 @@
       "organizerArea": "Organizer area",
       "game": "Scenario",
       "checkedInAt": "Check-in time",
+      "isCheckedIn": "Checked in",
       "notes": "Notes",
       "logic": "Search logic",
       "logics": {
