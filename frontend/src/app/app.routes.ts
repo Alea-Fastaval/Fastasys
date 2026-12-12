@@ -39,6 +39,11 @@ import { WearHandoutComponent, wearHandoutAccessGuard } from './features/wear/we
 import { TicketTypesComponent, ticketWorkspaceRedirect } from './features/tickets/ticket-types/ticket-types';
 import { ParticipantEntranceFoodWearComponent } from './features/participants/participant-entrance-food-wear/participant-entrance-food-wear';
 import { ParticipantHeroAvailabilityComponent } from './features/participants/participant-hero-availability/participant-hero-availability';
+import {
+  ScenarioBallotComponent,
+  ScenarioJuryComponent,
+  scenarioJuryGuard,
+} from './features/scenario-voting/scenario-voting';
 import { SignupClosedComponent } from './features/signup-closed/signup-closed';
 import { staffSignupPreviewGuard } from './features/signup/signup-preview-access';
 import { signupPreviewRoutes } from './features/signup/signup-preview.routes';
@@ -67,6 +72,13 @@ export const routes: Routes = [
   // Use the closed page until the participant client can complete signup against the new API.
   { path: 'signup', component: SignupClosedComponent, data: { page: ['nav.signup'] } },
   ...signupPreviewRoutes,
+  { path: 'scenario-vote', component: ScenarioBallotComponent, data: { page: ['scenarioVoting.ballotTitle'] } },
+  {
+    path: 'activities/scenario-voting',
+    component: ScenarioJuryComponent,
+    canActivate: [authGuard, scenarioJuryGuard],
+    data: { page: ['nav.activities', 'scenarioVoting.juryTitle'] },
+  },
   { path: 'profile', component: ProfileComponent, canActivate: [authGuard], data: { page: ['profile.edit'] } },
   {
     path: 'participants',

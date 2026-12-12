@@ -14,9 +14,9 @@ import { ScheduleForm } from '../activity-detail/activity-detail';
 // The message after a failed delete. The API refuses a schedule with runs or signups with 409; "signups" says which.
 export function deleteErrorKey(err: HttpErrorResponse): string {
   if (err.status !== HttpStatusCode.Conflict) return 'scheduleDeleteFailed';
-  return (err.error as { reason?: string } | null)?.reason === 'signups'
-    ? 'scheduleDeleteHasSignups'
-    : 'scheduleDeleteHasRuns';
+  const reason = (err.error as { reason?: string } | null)?.reason;
+  if (reason === 'ballots') return 'scheduleDeleteHasBallots';
+  return reason === 'signups' ? 'scheduleDeleteHasSignups' : 'scheduleDeleteHasRuns';
 }
 
 // Infosys fills in the schedule's start and end (Copenhagen time) and selects its meeting room

@@ -73,7 +73,12 @@ export const navigation: readonly NavigationItem[] = [
         queryParams: { type: 'BoardGame' },
         privileges: activityView,
       },
-      { label: 'infosysNav.roleplayingVoting' },
+      {
+        label: 'scenarioVoting.juryTitle',
+        path: '/activities/scenario-voting',
+        privileges: ['scenario_vote_jury'],
+        hideWhenUnavailable: true,
+      },
       { label: 'infosysNav.boardgameVoting' },
       { label: 'infosysNav.downloadBallots' },
       { label: 'activitySettings.title', path: '/management/activity-settings', privileges: activityEdit },
