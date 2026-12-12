@@ -1,0 +1,43 @@
+.field {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 32rem;
+  margin-block-end: 1rem;
+
+  input,
+  select {
+    width: 100%;
+    min-height: 2rem;
+    color: inherit;
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: 0.35rem;
+    padding: 0.4rem;
+  }
+
+  select option {
+    color: CanvasText;
+    background: Canvas;
+  }
+}
+
+.editor,
+section {
+  margin-block-end: 1.5rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+nz-table {
+  display: block;
+  overflow-x: auto;
+
+  th,
+  td {
+    overflow-wrap: anywhere;
+  }
+}

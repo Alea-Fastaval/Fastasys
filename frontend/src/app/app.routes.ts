@@ -9,6 +9,10 @@ import { DashboardComponent } from './features/dashboard/dashboard';
 import { HeroForceComponent } from './features/hero-force/hero-force';
 import { LoginComponent } from './features/login/login';
 import { ProfileComponent } from './features/profile/profile';
+import {
+  OrganizerDirectoryComponent,
+  organizerDirectoryGuard,
+} from './features/organizer-directory/organizer-directory';
 import { ParticipantsComponent } from './features/participants/participants';
 import { ActivitySettingsComponent } from './features/management/activity-settings/activity-settings';
 import { SignupSettingsComponent } from './features/management/signup-settings/signup-settings';
@@ -85,6 +89,12 @@ export const routes: Routes = [
     component: ParticipantFormComponent,
     canActivate: [authGuard],
     data: { page: ['nav.participants', 'participants.createTitle'] },
+  },
+  {
+    path: 'participants/organizers',
+    component: OrganizerDirectoryComponent,
+    canActivate: [authGuard, organizerDirectoryGuard],
+    data: { page: ['nav.participants', 'organizerDirectory.title'] },
   },
   {
     path: 'participants/:id',
