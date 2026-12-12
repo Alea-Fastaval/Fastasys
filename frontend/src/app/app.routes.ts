@@ -6,6 +6,7 @@ import { ActivityFormComponent } from './features/activities/activity-form/activ
 import { ScheduleFormComponent } from './features/activities/schedule-form/schedule-form';
 import { BoardgamesComponent } from './features/boardgames/boardgames';
 import { DashboardComponent } from './features/dashboard/dashboard';
+import { HeroCoordinationComponent, heroCoordinationGuard } from './features/hero-force/coordination/hero-coordination';
 import { HeroForceComponent } from './features/hero-force/hero-force';
 import { LoginComponent } from './features/login/login';
 import { ProfileComponent } from './features/profile/profile';
@@ -183,6 +184,12 @@ export const routes: Routes = [
     data: { page: ['infosysNav.runs', 'runs.editTitle'] },
   },
   { path: 'hero-force', component: HeroForceComponent, canActivate: [authGuard], data: { page: ['nav.heroForce'] } },
+  {
+    path: 'hero-force/coordination',
+    component: HeroCoordinationComponent,
+    canActivate: [authGuard, heroCoordinationGuard],
+    data: { page: ['nav.heroForce', 'heroCoordination.title'] },
+  },
   { path: 'shop', redirectTo: 'sales-outlets', pathMatch: 'full' },
   {
     path: 'sales-outlets',

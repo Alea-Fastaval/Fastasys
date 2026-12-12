@@ -131,7 +131,15 @@ export const navigation: readonly NavigationItem[] = [
     label: 'infosysNav.heroForce',
     icon: 'calendar',
     activePaths: ['/hero-force'],
-    links: [{ label: 'infosysNav.shiftOverview', path: '/hero-force' }, { label: 'infosysNav.shiftCategories' }],
+    links: [
+      { label: 'infosysNav.shiftOverview', path: '/hero-force' },
+      {
+        label: 'heroCoordination.title',
+        path: '/hero-force/coordination',
+        privileges: ['hero_force_management'],
+        hideWhenUnavailable: true,
+      },
+    ],
   },
   {
     label: 'infosysNav.admission',

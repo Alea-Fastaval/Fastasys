@@ -17,7 +17,7 @@ namespace Fastasys.ApiService.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1901,6 +1901,9 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AvailabilityCategoryId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ColorHex")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1914,6 +1917,9 @@ namespace Fastasys.ApiService.Data.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AvailabilityCategoryId")
+                        .IsUnique();
 
                     b.ToTable("HeroForceCategories");
                 });
@@ -4064,6 +4070,16 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Order");
 
                     b.Navigation("Serving");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroForceCategory", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.HeroTaskCategory", "AvailabilityCategory")
+                        .WithMany()
+                        .HasForeignKey("AvailabilityCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AvailabilityCategory");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroForceShift", b =>
