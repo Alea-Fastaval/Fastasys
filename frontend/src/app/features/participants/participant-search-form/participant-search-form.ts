@@ -174,6 +174,32 @@ export class ParticipantSearchFormComponent {
   private readonly shortDay = translatedShortDay(inject(TranslationService));
 
   public readonly form = signal<SearchForm>(newSearchForm());
+  public nextTicketId: number | null = null;
+
+  public availableTickets(): TicketTypeOption[] {
+    const tickets = this.form().tickets;
+    return this.ticketTypes.filter(ticket => !Object.hasOwn(tickets, ticket.id));
+  }
+
+  public selectedTickets(): TicketTypeOption[] {
+    const tickets = this.form().tickets;
+    return this.ticketTypes.filter(ticket => Object.hasOwn(tickets, ticket.id));
+  }
+
+  public addTicket(): void {
+    const id = this.nextTicketId;
+    if (id === null || !this.availableTickets().some(ticket => ticket.id === id)) return;
+    this.form.update(form => ({ ...form, tickets: { ...form.tickets, [id]: 'ja' } }));
+    this.nextTicketId = null;
+  }
+
+  public removeTicket(id: number): void {
+    this.form.update(form => ({
+      ...form,
+      tickets: Object.fromEntries(Object.entries(form.tickets).filter(([key]) => Number(key) !== id)),
+    }));
+  }
+
   public readonly birthDateRanges = BIRTH_DATE_RANGES;
   public readonly languages = PARTICIPANT_LANGUAGES;
   public readonly logics = SEARCH_LOGICS;
