@@ -46,7 +46,12 @@ export const navigation: readonly NavigationItem[] = [
       { label: 'infosysNav.checkIn', path: '/check-in', privileges: ['participant_edit', 'checkin_edit'] },
       { label: 'infosysNav.doubleBookings' },
       { label: 'infosysNav.refunds' },
-      { label: 'infosysNav.outstandingPayments' },
+      {
+        label: 'infosysNav.outstandingPayments',
+        path: '/participants/outstanding-payments',
+        privileges: ['accounting_view', 'accounting_edit'],
+        hideWhenUnavailable: true,
+      },
       { label: 'idCardTemplates.title', path: '/id-card-templates', privileges: participantEdit },
       { label: 'infosysNav.missingIdPhotos' },
       { label: 'infosysNav.downloadIdPhotos' },
@@ -123,7 +128,12 @@ export const navigation: readonly NavigationItem[] = [
     icon: 'dollar',
     links: [
       { label: 'infosysNav.budgetOverview' },
-      { label: 'infosysNav.accountingOverview' },
+      {
+        label: 'infosysNav.accountingOverview',
+        path: '/economy/accounting-overview',
+        privileges: ['accounting_view', 'accounting_edit'],
+        hideWhenUnavailable: true,
+      },
       { label: 'infosysNav.participantOverview' },
       { label: 'infosysNav.onlinePayments' },
     ],

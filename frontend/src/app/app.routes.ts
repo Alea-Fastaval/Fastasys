@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from '@shared/guards';
+import { AccountingOverviewComponent, accountingViewGuard } from './features/accounting-overview/accounting-overview';
+import { OutstandingPaymentsComponent } from './features/outstanding-payments/outstanding-payments';
 import { ActivitiesComponent } from './features/activities/activities';
 import { ActivityDetailComponent } from './features/activities/activity-detail/activity-detail';
 import { ActivityFormComponent } from './features/activities/activity-form/activity-form';
@@ -95,6 +97,12 @@ export const routes: Routes = [
     component: OrganizerDirectoryComponent,
     canActivate: [authGuard, organizerDirectoryGuard],
     data: { page: ['nav.participants', 'organizerDirectory.title'] },
+  },
+  {
+    path: 'participants/outstanding-payments',
+    component: OutstandingPaymentsComponent,
+    canActivate: [authGuard, accountingViewGuard],
+    data: { page: ['nav.participants', 'infosysNav.outstandingPayments'] },
   },
   {
     path: 'participants/:id',
@@ -384,5 +392,11 @@ export const routes: Routes = [
     data: { page: ['infosysNav.admin', 'emailTemplates.title'] },
   },
   { path: 'user-management', redirectTo: 'user-management/users', pathMatch: 'full' },
+  {
+    path: 'economy/accounting-overview',
+    component: AccountingOverviewComponent,
+    canActivate: [authGuard, accountingViewGuard],
+    data: { page: ['infosysNav.economy', 'infosysNav.accountingOverview'] },
+  },
   { path: '**', redirectTo: 'participants' },
 ];
