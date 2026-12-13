@@ -8,6 +8,7 @@ export interface NavigationLink {
   adminOnly?: boolean;
   activePaths?: readonly string[];
   hideWhenUnavailable?: boolean;
+  dividerBefore?: boolean;
 }
 
 export interface NavigationGroup {
@@ -176,13 +177,18 @@ export const navigation: readonly NavigationItem[] = [
       { label: 'nav.users', path: '/user-management/users', adminOnly: true },
       { label: 'infosysNav.roles', path: '/user-management/roles', adminOnly: true },
       { label: 'infosysNav.privileges', path: '/user-management/rights', adminOnly: true },
-      { label: 'catalog.title', path: '/user-management/components', adminOnly: true },
       { label: 'infosysNav.generateNameBadges' },
       { label: 'infosysNav.evaluationEmail' },
       {
         label: 'emailTemplates.title',
         path: '/user-management/email-templates',
         privileges: ['email_template_edit'],
+      },
+      {
+        label: 'catalog.title',
+        path: '/user-management/components',
+        adminOnly: true,
+        dividerBefore: true,
       },
     ],
   },

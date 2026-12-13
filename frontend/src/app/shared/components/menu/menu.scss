@@ -141,6 +141,12 @@
     }
   }
 
+  .fs-menu-divider {
+    margin: var(--fs-space-2) var(--fs-space-2) var(--fs-space-2) var(--fs-space-3);
+    border-top: 1px solid var(--fs-divider);
+    pointer-events: none;
+  }
+
   .fs-menu-links .fs-menu-entry {
     font-weight: 400;
 

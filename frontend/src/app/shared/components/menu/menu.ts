@@ -26,6 +26,7 @@ interface MenuEntry {
 }
 
 export interface MenuLink extends MenuEntry {
+  dividerBefore?: boolean;
   route?: string;
   queryParams?: Params;
 }
