@@ -64,7 +64,7 @@ describe('Sidebar', () => {
     await fixture.whenStable();
     const dice = sidebar.querySelector('a[href="/boardgames"] span[aria-hidden="true"]');
     const food = sidebar.querySelector('button[data-menu-key="infosysNav.food"] span[aria-hidden="true"]');
-    expect(dice?.querySelector('svg[data-icon="phosphor:dice-five-fill"]')).not.toBeNull();
+    expect(dice?.querySelector('svg[data-icon="phosphor:dice-five-bold"]')).not.toBeNull();
     expect(food?.querySelector('svg[data-icon="phosphor:fork-knife-fill"]')).not.toBeNull();
   });
 
@@ -72,7 +72,7 @@ describe('Sidebar', () => {
     const selected = () => sidebar.querySelector('a[aria-current="page"]')?.getAttribute('href');
     await router.navigateByUrl('/');
     await fixture.whenStable();
-    expect(selected()).toBeUndefined();
+    expect(selected()).toBe('/');
 
     await click('a[href="/boardgames"]');
     expect(selected()).toBe('/boardgames');
@@ -85,6 +85,10 @@ describe('Sidebar', () => {
     await fixture.whenStable();
     const activities = sidebar.querySelector('.fs-menu-group-active button[data-menu-key="nav.activities"]');
     expect(activities?.getAttribute('aria-expanded')).toBe('true');
+    expect(sidebar.querySelector('a[href="/"][aria-current="page"]')).toBeNull();
+
+    await click('a[href="/"]');
+    expect(selected()).toBe('/');
   });
 
   it('opens Roles and Rights as different Admin destinations with the matching active item', async () => {
