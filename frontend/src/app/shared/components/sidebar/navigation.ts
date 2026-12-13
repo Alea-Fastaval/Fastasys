@@ -164,7 +164,7 @@ export const navigation: readonly NavigationItem[] = [
     privileges: entranceView,
   },
   { label: 'salesOutlets.title', icon: 'shopping-cart', path: '/sales-outlets' },
-  { label: 'infosysNav.boardgames', icon: 'phosphor:dice-five-fill', path: '/boardgames' },
+  { label: 'infosysNav.boardgames', icon: 'phosphor:dice-five-bold', path: '/boardgames' },
   { label: 'infosysNav.loans', icon: 'rollback' },
   { label: 'infosysNav.log', icon: 'file-text' },
   {
