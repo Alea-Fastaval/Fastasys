@@ -45,12 +45,20 @@ export class EmailTemplatesComponent implements OnInit {
   public readonly subject = signal('');
   public readonly body = signal('');
   public readonly focusedField = signal<Field>('body');
-  public readonly previewResult = signal<EmailTemplateContent | null>(null);
+  public readonly previewResult = computed<EmailTemplateContent | null>(() => {
+    const template = this.template();
+    if (!template) return null;
+
+    // Use the catalogue's fictional examples; drafts stay in the browser until saved.
+    const examples = new Map(template.placeholders.map(({ key, example }) => [key, example]));
+    const render = (text: string) =>
+      text.replace(/\{\{([A-Za-z][A-Za-z0-9]*)\}\}/g, (token, key: string) => examples.get(key) ?? token);
+    return { subject: render(this.subject()), body: render(this.body()) };
+  });
   public readonly error = signal<string | null>(null);
   public readonly catalogLoading = signal(false);
   public readonly detailLoading = signal(false);
   public readonly saving = signal(false);
-  public readonly previewing = signal(false);
   public readonly saved = signal(false);
   public readonly dirty = computed(() => {
     const original = this.template();
@@ -67,8 +75,6 @@ export class EmailTemplatesComponent implements OnInit {
       this.body().length <= this.maxBody,
   );
   public readonly selectionLocked = computed(() => this.dirty() || this.detailLoading() || this.saving());
-
-  private editVersion = 0;
 
   public ngOnInit() {
     this.loadCatalog();
@@ -119,8 +125,6 @@ export class EmailTemplatesComponent implements OnInit {
     if (this.saving()) return;
     this.focusedField.set(field);
     this[field].set(value);
-    this.editVersion++;
-    this.previewResult.set(null);
     this.saved.set(false);
     if (this.error() !== 'conflict') this.error.set(null);
   }
@@ -175,30 +179,6 @@ export class EmailTemplatesComponent implements OnInit {
       });
   }
 
-  public preview() {
-    const template = this.template();
-    if (!template || !this.valid() || this.saving() || this.previewing()) return;
-    this.previewing.set(true);
-    this.previewResult.set(null);
-    if (this.error() !== 'conflict') this.error.set(null);
-    const version = this.editVersion;
-    this.api
-      .preview(template.key, template.language, this.content())
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: preview => {
-          this.previewing.set(false);
-          if (this.editVersion === version) this.previewResult.set(preview);
-        },
-        error: (error: HttpErrorResponse) => {
-          this.previewing.set(false);
-          if (this.editVersion === version && this.error() !== 'conflict') {
-            this.error.set(this.errorKey(error, 'previewFailed'));
-          }
-        },
-      });
-  }
-
   public discard() {
     const original = this.template();
     if (!original || !this.dirty() || this.saving()) return;
@@ -229,9 +209,7 @@ export class EmailTemplatesComponent implements OnInit {
     this.template.set(null);
     this.detailLoading.set(true);
     this.error.set(null);
-    this.previewResult.set(null);
     this.saved.set(false);
-    this.editVersion++;
     this.api
       .get(entry.key, language)
       .pipe(takeUntilDestroyed(this.destroy))
@@ -252,10 +230,8 @@ export class EmailTemplatesComponent implements OnInit {
     this.subject.set(template.subject);
     this.body.set(template.body);
     this.focusedField.set('body');
-    this.previewResult.set(null);
     this.error.set(null);
     this.saved.set(false);
-    this.editVersion++;
   }
 
   private content(): EmailTemplateContent {

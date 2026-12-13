@@ -88,6 +88,7 @@ describe('Email template editor', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('#email-template-subject').value).toBe('Tilmelding');
+    expect(fixture.nativeElement.querySelector('.preview-subject').textContent).toBe('Tilmelding');
 
     button('[data-template="evaluation"]').click();
     http
@@ -106,14 +107,9 @@ describe('Email template editor', () => {
     fixture.detectChanges();
     expect(field.value).toBe('Hello {{firstName}}');
 
-    button('[data-action="preview"]').click();
-    const preview = http.expectOne({ method: 'POST', url: api + '/signup-confirmation/en/preview' });
-    expect(preview.request.body).toEqual({ subject: template.subject, body: 'Hello {{firstName}}' });
-    preview.flush({ subject: 'Registration 123', body: 'Hello <b>Sam</b>' });
-    fixture.detectChanges();
-
+    input('#email-template-body', '<b>{{firstName}}</b>');
     const output = fixture.nativeElement.querySelector('.preview-body');
-    expect(output.textContent).toContain('Hello <b>Sam</b>');
+    expect(output.textContent).toContain('<b>Sam</b>');
     expect(output.querySelector('b')).toBeNull();
     http.expectNone(request => request.method !== 'GET');
   });
@@ -168,14 +164,22 @@ describe('Email template editor', () => {
     expect(fixture.nativeElement.querySelector('#email-template-body').value).toBe('Saved by the other editor');
   });
 
-  it('ignores a preview that was requested before the editor changed', () => {
+  it('shows the saved template immediately and updates unsaved text without a request', () => {
     start();
-    button('[data-action="preview"]').click();
-    const request = http.expectOne({ method: 'POST', url: api + '/signup-confirmation/en/preview' });
-    input('#email-template-body', 'Current text');
-    request.flush({ subject: 'Old subject', body: 'Old body' });
+    const page = fixture.nativeElement as HTMLElement;
+    const previewSubject = () => page.querySelector('.preview-subject')?.textContent;
+    const previewBody = () => page.querySelector('.preview-body')?.textContent;
+    expect(previewSubject()).toBe('Registration 2027');
+    expect(previewBody()).toBe('Hello Sam\nWelcome 123');
+
+    input('#email-template-subject', 'Notes for {{eventYear}}');
+    input('#email-template-body', 'Hi {{firstName}}, {{incomplete');
+    expect(previewSubject()).toBe('Notes for 2027');
+    expect(previewBody()).toBe('Hi Sam, {{incomplete');
+    button('[data-action="discard"]').click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.preview-body')).toBeNull();
+    expect(previewBody()).toBe('Hello Sam\nWelcome 123');
+    http.expectNone(request => request.method !== 'GET');
   });
 });
 

@@ -20,7 +20,7 @@
   </nz-sider>
   }
 
-  <main class="content">
+  <main class="content" [class.content--staff]="!standalonePage()">
     <router-outlet />
   </main>
 </nz-layout>

@@ -38,10 +38,6 @@ export class EmailTemplateApi {
     return this.http.put<EmailTemplate>(this.path(key, language), value);
   }
 
-  public preview(key: string, language: string, value: EmailTemplateContent) {
-    return this.http.post<EmailTemplateContent>(this.path(key, language) + '/preview', value);
-  }
-
   private path(key: string, language: string) {
     return [this.base, encodeURIComponent(key), encodeURIComponent(language)].join('/');
   }

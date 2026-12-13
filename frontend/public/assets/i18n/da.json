@@ -98,6 +98,8 @@
     "issueFailed": "Koderne kunne ikke udstedes. Kontrollér antal og frist. Fristen skal ligge efter afviklingen og højst 30 dage senere."
   },
   "heroCoordination": {
+    "noShifts": "Ingen vagter matcher visningen.",
+    "noAvailability": "Ingen tilgængelighed er registreret for visningen.",
     "title": "Koordinér Heltestyrken",
     "intro": "Se de frivilliges tilgængelighed, og bemand de opgaver, der mangler folk.",
     "refresh": "Opdater",
@@ -1786,8 +1788,7 @@
     "insert": "Indsæt {{name}}",
     "required": "Påkrævet",
     "preview": "Forhåndsvisning",
-    "previewHelp": "Bruger opdigtede eksempler, ikke deltagerdata.",
-    "previewing": "Klargør forhåndsvisning…",
+    "previewHelp": "Opdateres mens du skriver og bruger opdigtede eksempler, ikke deltagerdata.",
     "source": "Oprindelige kildefiler",
     "retry": "Prøv igen",
     "loading": "Indlæser skabeloner…",
@@ -1807,7 +1808,6 @@
     "conflict": "En anden redaktør har ændret skabelonen. Kopiér den tekst, du vil beholde, før du kasserer ændringerne og genindlæser.",
     "loadFailed": "Skabelonerne kunne ikke indlæses.",
     "saveFailed": "Ændringerne kunne ikke gemmes. Din tekst er her stadig.",
-    "previewFailed": "Forhåndsvisningen kunne ikke klargøres.",
     "locales": {
       "da": "Dansk",
       "en": "English"

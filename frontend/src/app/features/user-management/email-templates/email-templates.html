@@ -139,9 +139,6 @@
               >
                 {{ (saving() ? 'emailTemplates.saving' : 'common.save') | translate }}
               </app-button>
-              <app-button data-action="preview" [disabled]="!valid() || saving() || previewing()" (click)="preview()">
-                {{ 'emailTemplates.preview' | translate }}
-              </app-button>
               @if (dirty()) {
               <app-button appearance="quiet" data-action="discard" [disabled]="saving()" (click)="discard()">
                 {{ (error() === 'conflict' ? 'emailTemplates.reload' : 'emailTemplates.discard') | translate }}
@@ -154,10 +151,8 @@
         <app-card>
           <h3>{{ 'emailTemplates.preview' | translate }}</h3>
           <p class="hint">{{ 'emailTemplates.previewHelp' | translate }}</p>
-          @if (previewing()) {
-          <p role="status">{{ 'emailTemplates.previewing' | translate }}</p>
-          } @if (previewResult(); as rendered) {
-          <div aria-live="polite">
+          @if (previewResult(); as rendered) {
+          <div>
             <p class="preview-subject"><strong>{{ rendered.subject }}</strong></p>
             <div class="preview-body">{{ rendered.body }}</div>
           </div>

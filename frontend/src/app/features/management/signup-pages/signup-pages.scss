@@ -1,8 +1,6 @@
 .page-container {
   width: 100%;
   max-width: 100rem;
-  margin: 0 auto;
-  padding: clamp(0.75rem, 2vw, 2rem);
   display: grid;
   gap: var(--fs-space-4);
   container-type: inline-size;

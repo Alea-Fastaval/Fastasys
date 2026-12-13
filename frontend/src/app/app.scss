@@ -27,6 +27,10 @@
   background: var(--fs-canvas);
 }
 
+.content--staff {
+  padding: clamp(var(--fs-space-4), 3vw, 2rem);
+}
+
 @media (max-width: 900px) {
   :host {
     --fs-header-height: 104px;
@@ -34,6 +38,10 @@
 }
 
 @media print {
+  .content--staff {
+    padding: 0;
+  }
+
   .app-sider {
     display: none;
   }
