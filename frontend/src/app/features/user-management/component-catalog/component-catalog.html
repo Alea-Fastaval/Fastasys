@@ -1,0 +1,241 @@
+<div class="catalog">
+  <header class="catalog-intro">
+    <div>
+      <p class="eyebrow">{{ 'catalog.eyebrow' | translate }}</p>
+      <h1>{{ 'catalog.title' | translate }}</h1>
+      <p class="intro-copy">{{ 'catalog.intro' | translate }}</p>
+    </div>
+    <div class="catalog-note">
+      <app-badge variant="neutral">{{ 'catalog.demo' | translate }}</app-badge>
+      <span>{{ 'catalog.localOnly' | translate }}</span>
+    </div>
+  </header>
+
+  <nav class="section-nav" [attr.aria-label]="'catalog.contents' | translate">
+    @for (section of sections; track section.id) {
+    <a [routerLink]="[]" [fragment]="section.id">
+      <span nz-icon [nzType]="section.icon" aria-hidden="true"></span>
+      {{ ('catalog.' + section.id) | translate }}
+    </a>
+    }
+  </nav>
+
+  <section id="buttons" aria-labelledby="buttons-title" class="specimen">
+    <header>
+      <h2 id="buttons-title">{{ 'catalog.buttons' | translate }}</h2>
+      <code>app-button</code>
+    </header>
+    <div class="specimen-body">
+      <p class="hint">{{ 'catalog.buttonGuide' | translate }}</p>
+      <div class="button-matrix">
+        @for (style of appearances; track style) {
+        <div class="samples">
+          <code>{{ style }}</code>
+          <app-button [appearance]="style" [label]="('catalog.exampleButton.' + style) | translate" />
+          <app-button [appearance]="style" disabled [label]="'catalog.disabled' | translate" />
+        </div>
+        }
+      </div>
+      <app-divider [compact]="true" />
+      <div class="inline-samples">
+        <app-button size="small" [label]="'catalog.small' | translate" />
+        <app-button size="large" [label]="'catalog.large' | translate" />
+        <app-button icon="search" iconOnly [ariaLabel]="'catalog.search' | translate" />
+        <app-button
+          appearance="quiet"
+          icon="check"
+          [pressed]="pressed()"
+          (click)="pressed.set(!pressed())"
+          [label]="'catalog.toggle' | translate"
+        />
+        <app-button [menu]="sampleMenu" [label]="'catalog.menu' | translate" />
+      </div>
+      <ng-template #sampleMenu>
+        <div cdkMenu class="toolbar-menu" [attr.aria-label]="'catalog.menu' | translate">
+          <button type="button" cdkMenuItem (cdkMenuItemTriggered)="pressed.set(true)">
+            {{ 'catalog.enable' | translate }}
+          </button>
+          <button type="button" cdkMenuItem (cdkMenuItemTriggered)="pressed.set(false)">
+            {{ 'catalog.disable' | translate }}
+          </button>
+        </div>
+      </ng-template>
+    </div>
+  </section>
+
+  <section id="forms" aria-labelledby="forms-title" class="specimen">
+    <header>
+      <h2 id="forms-title">{{ 'catalog.forms' | translate }}</h2>
+      <code>appInput · app-select · app-checkbox</code>
+    </header>
+    <div class="specimen-body">
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="catalog-text">{{ 'catalog.text' | translate }}</label>
+          <input appInput id="catalog-text" [placeholder]="'catalog.textHint' | translate" />
+        </div>
+        <div class="form-field">
+          <label for="catalog-invalid">{{ 'catalog.invalid' | translate }}</label>
+          <input
+            appInput
+            id="catalog-invalid"
+            class="ant-input-status-error"
+            aria-invalid="true"
+            aria-describedby="catalog-invalid-hint"
+          />
+          <span id="catalog-invalid-hint" class="error-hint">{{ 'catalog.required' | translate }}</span>
+        </div>
+        <div class="form-field">
+          <label for="catalog-select">{{ 'catalog.select' | translate }}</label>
+          <app-select
+            inputId="catalog-select"
+            [options]="options()"
+            [value]="selected()"
+            (valueChange)="selected.set($event)"
+          />
+        </div>
+        <div class="form-field">
+          <label for="catalog-select-disabled">{{ 'catalog.disabledSelect' | translate }}</label>
+          <app-select inputId="catalog-select-disabled" [options]="options()" value="room" [disabled]="true" />
+        </div>
+        <div class="form-field">
+          <label for="catalog-date">{{ 'catalog.date' | translate }}</label>
+          <input appInput type="date" id="catalog-date" value="2027-03-24" />
+        </div>
+        <div class="form-field">
+          <label for="catalog-date-time">{{ 'catalog.dateTime' | translate }}</label>
+          <input
+            appInput
+            type="datetime-local"
+            id="catalog-date-time"
+            value="2027-03-24T10:00"
+            aria-describedby="catalog-date-time-zone"
+          />
+          <small id="catalog-date-time-zone" class="hint">{{ 'catalog.timezone' | translate }}</small>
+        </div>
+        <div class="form-field">
+          <label for="catalog-calendar">{{ 'catalog.calendar' | translate }}</label>
+          <nz-date-picker
+            nzId="catalog-calendar"
+            nzFormat="dd/MM/yyyy"
+            nzInputReadOnly
+            [nzAllowClear]="false"
+            [ngModel]="exampleDate()"
+            (ngModelChange)="exampleDate.set($event)"
+          />
+          <code>nz-date-picker</code>
+        </div>
+        <div class="form-field">
+          <label for="catalog-notes">{{ 'catalog.notes' | translate }}</label>
+          <textarea appInput id="catalog-notes" rows="2"></textarea>
+        </div>
+      </div>
+      <app-divider [compact]="true" />
+      <div class="inline-samples">
+        <app-checkbox [checked]="checked()" (checkedChange)="checked.set($event)">
+          {{ 'catalog.checked' | translate }}
+        </app-checkbox>
+        <app-checkbox [disabled]="true">{{ 'catalog.disabled' | translate }}</app-checkbox>
+      </div>
+    </div>
+  </section>
+
+  <section id="tables" aria-labelledby="tables-title" class="specimen">
+    <header>
+      <h2 id="tables-title">{{ 'catalog.tables' | translate }}</h2>
+      <code>nz-table</code>
+    </header>
+    <div class="specimen-body">
+      <div class="inline-samples">
+        @for (state of tableStates; track state) {
+        <app-button
+          appearance="quiet"
+          [pressed]="tableState() === state"
+          [label]="('catalog.tableState.' + state) | translate"
+          (click)="tableState.set(state)"
+        />
+        }
+      </div>
+      <nz-table
+        #sampleTable
+        [nzData]="tableRows()"
+        [nzShowPagination]="false"
+        [nzLoading]="tableState() === 'loading'"
+        [attr.aria-busy]="tableState() === 'loading'"
+        nzSize="small"
+      >
+        <thead>
+          <tr>
+            <th scope="col">{{ 'catalog.name' | translate }}</th>
+            <th scope="col" nzAlign="right">{{ 'catalog.capacity' | translate }}</th>
+            <th scope="col">{{ 'catalog.status' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of sampleTable.data; track row.id) {
+          <tr>
+            <td>{{ row.name | translate }}</td>
+            <td nzAlign="right">{{ row.quantity }}</td>
+            <td><app-badge [variant]="row.status">{{ ('catalog.badge.' + row.status) | translate }}</app-badge></td>
+          </tr>
+          }
+        </tbody>
+      </nz-table>
+    </div>
+  </section>
+
+  <section id="cards" aria-labelledby="cards-title" class="specimen">
+    <header>
+      <h2 id="cards-title">{{ 'catalog.cards' | translate }}</h2>
+      <code>app-card · app-divider</code>
+    </header>
+    <div class="specimen-body card-grid">
+      <app-card [title]="'catalog.sampleRoom' | translate" [subtitle]="'catalog.cardSubtitle' | translate">
+        <p>{{ 'catalog.cardBody' | translate }}</p>
+        <app-divider [compact]="true" />
+        <app-badge variant="success">{{ 'catalog.badge.success' | translate }}</app-badge>
+      </app-card>
+      <app-card [hoverable]="true" [title]="'catalog.hoverCard' | translate">
+        <p>{{ 'catalog.hoverCardBody' | translate }}</p>
+      </app-card>
+    </div>
+  </section>
+
+  <section id="feedback" aria-labelledby="feedback-title" class="specimen">
+    <header>
+      <h2 id="feedback-title">{{ 'catalog.feedback' | translate }}</h2>
+      <code>app-alert · app-badge</code>
+    </header>
+    <div class="specimen-body">
+      <div class="card-grid">
+        @for (variant of alerts; track variant) {
+        <app-alert [variant]="variant" [message]="('catalog.alert.' + variant) | translate" />
+        }
+      </div>
+      <app-divider [compact]="true" />
+      <div class="inline-samples">
+        @for (variant of badges; track variant) {
+        <app-badge [variant]="variant">{{ ('catalog.badge.' + variant) | translate }}</app-badge>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section id="icons" aria-labelledby="icons-title" class="specimen">
+    <header>
+      <h2 id="icons-title">{{ 'catalog.icons' | translate }}</h2>
+      <code>nz-icon</code>
+    </header>
+    <div class="specimen-body">
+      <p class="hint">{{ 'catalog.iconGuide' | translate }}</p>
+      <ul class="icon-grid">
+        @for (icon of icons; track icon.name + icon.theme) {
+        <li>
+          <span nz-icon [nzType]="icon.name" [nzTheme]="icon.theme" aria-hidden="true"></span
+          ><code>{{ icon.name }}{{ icon.theme ? " · " + icon.theme : "" }}</code>
+        </li>
+        }
+      </ul>
+    </div>
+  </section>
+</div>

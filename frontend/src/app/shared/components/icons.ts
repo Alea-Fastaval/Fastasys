@@ -82,7 +82,7 @@ class FastasysIconService extends NzIconService {
   }
 }
 
-const icons = provideNzIcons([
+const iconDefinitions: IconDefinition[] = [
   { name: 'phosphor:dice-five-bold', icon: diceFiveBold },
   { name: 'phosphor:fork-knife-fill', icon: forkKnifeFill },
   { name: 'phosphor:ticket-fill', icon: ticketFill },
@@ -148,10 +148,12 @@ const icons = provideNzIcons([
   UserOutline,
   UserSwitchOutline,
   UsergroupAddOutline,
-]);
+];
+
+export const fastasysIconExamples = iconDefinitions.map(({ name, theme }) => ({ name, theme }));
 
 export const fastasysIcons = makeEnvironmentProviders([
   provideNzConfig({ icon: { nzTheme: 'fill' } }),
-  icons,
+  provideNzIcons(iconDefinitions),
   { provide: NzIconService, useClass: FastasysIconService },
 ]);

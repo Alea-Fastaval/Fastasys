@@ -1986,5 +1986,74 @@
       "en": "English",
       "da": "Danish"
     }
+  },
+  "catalog": {
+    "title": "Component catalog",
+    "eyebrow": "Fastasys design system",
+    "intro": "A shared reference for the components we use in Fastasys. Try them here and link directly to an example when proposing a change.",
+    "demo": "Demo data",
+    "localOnly": "Changes on this page are not saved.",
+    "contents": "Jump to a component group",
+    "buttons": "Buttons",
+    "forms": "Form controls",
+    "tables": "Tables",
+    "cards": "Cards",
+    "feedback": "Messages and badges",
+    "icons": "Icons",
+    "buttonGuide": "Use a primary button for the main action, a secondary button for alternatives, and a quiet button for smaller actions. Reserve danger for actions like deletion. Use the pointer or Tab to see hover and focus.",
+    "exampleButton": {
+      "primary": "Save",
+      "secondary": "Cancel",
+      "quiet": "Show details",
+      "danger": "Delete"
+    },
+    "disabled": "Disabled",
+    "small": "Small",
+    "large": "Large",
+    "search": "Search (example)",
+    "toggle": "Toggle button",
+    "menu": "Action menu",
+    "enable": "Turn selection on",
+    "disable": "Turn selection off",
+    "text": "Text field",
+    "textHint": "Enter a name",
+    "invalid": "Invalid field",
+    "required": "Fill in this field.",
+    "select": "Dropdown",
+    "disabledSelect": "Disabled dropdown",
+    "date": "Date",
+    "dateTime": "Date and time",
+    "timezone": "Signup settings example: Danish time (Europe/Copenhagen).",
+    "calendar": "Calendar picker",
+    "notes": "Notes",
+    "checked": "Try changing the selection",
+    "tableState": {
+      "data": "With data",
+      "empty": "Empty",
+      "loading": "Loading"
+    },
+    "name": "Name",
+    "capacity": "Capacity",
+    "status": "Status",
+    "sampleRoom": "Main hall",
+    "sampleWorkshop": "Workshop",
+    "cardSubtitle": "Example room",
+    "cardBody": "Use a card for related information. Here a divider separates the status from the description.",
+    "hoverCard": "Hoverable card",
+    "hoverCardBody": "Move the pointer over the card to see the difference.",
+    "badge": {
+      "primary": "Primary",
+      "neutral": "Draft",
+      "success": "Ready",
+      "warning": "Pending",
+      "danger": "Stopped"
+    },
+    "alert": {
+      "info": "Info: The room plan was updated.",
+      "success": "Success: The example was saved.",
+      "warning": "Note: Confirmation is missing.",
+      "error": "Error: The example could not be saved."
+    },
+    "iconGuide": "Icons from the shared Fastasys icon registry. Give icon buttons a text label or an accessible name."
   }
 }
