@@ -55,7 +55,7 @@ export class Sidebar {
         return {
           ...link,
           icon: item.icon,
-          selected: !!link.route && link.route !== '/' && (!!activeChild || this.matches(current, link)),
+          selected: !!link.route && (!!activeChild || this.matches(current, link)),
         };
       });
   });
