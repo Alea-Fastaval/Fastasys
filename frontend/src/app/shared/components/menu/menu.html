@@ -38,7 +38,9 @@
       (keydown.arrowup)="moveWithinGroup($event, links, -1)"
       (keydown.escape)="closeGroup($event, item.key)"
     >
-      @for (link of item.children; track link.key) {
+      @for (link of item.children; track link.key) { @if (link.dividerBefore && !$first) {
+      <li class="fs-menu-divider" aria-hidden="true"></li>
+      }
       <li nz-menu-item [nzSelected]="!!link.selected" [nzDisabled]="!link.route">
         <ng-container *ngTemplateOutlet="destination; context: { $implicit: link }" />
       </li>

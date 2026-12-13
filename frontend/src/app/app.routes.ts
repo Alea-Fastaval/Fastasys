@@ -422,6 +422,15 @@ export const routes: Routes = [
     canDeactivate: [emailTemplateUnsavedGuard],
     data: { page: ['infosysNav.admin', 'emailTemplates.title'] },
   },
+  {
+    path: 'user-management/components',
+    loadComponent: () =>
+      import('./features/user-management/component-catalog/component-catalog').then(
+        module => module.ComponentCatalogComponent,
+      ),
+    canActivate: [authGuard, adminManagementGuard],
+    data: { page: ['infosysNav.admin', 'catalog.title'] },
+  },
   { path: 'user-management', redirectTo: 'user-management/users', pathMatch: 'full' },
   {
     path: 'economy/accounting-overview',

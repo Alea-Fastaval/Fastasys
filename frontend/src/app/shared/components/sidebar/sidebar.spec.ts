@@ -28,6 +28,7 @@ describe('Sidebar', () => {
           { path: 'wear/types/:id', children: [] },
           { path: 'user-management/roles', children: [] },
           { path: 'user-management/rights', children: [] },
+          { path: 'user-management/components', children: [] },
         ]),
       ],
     });
@@ -101,6 +102,27 @@ describe('Sidebar', () => {
     expect(router.url).toBe('/user-management/rights');
     expect(sidebar.querySelector('a[href="/user-management/rights"][aria-current="page"]')).not.toBeNull();
     expect(sidebar.querySelector('a[href="/user-management/roles"][aria-current="page"]')).toBeNull();
+  });
+
+  it('marks the component catalogue active and does not offer it to non-admins', async () => {
+    await click('button[data-menu-key="infosysNav.admin"]');
+    await click('a[href="/user-management/components"]');
+    expect(router.url).toBe('/user-management/components');
+    const catalog = sidebar.querySelector('a[href="/user-management/components"][aria-current="page"]');
+    expect(catalog).not.toBeNull();
+    const row = catalog?.closest('li');
+    expect(row?.parentElement?.lastElementChild).toBe(row);
+    expect(row?.previousElementSibling?.classList.contains('fs-menu-divider')).toBe(true);
+    expect(row?.previousElementSibling?.previousElementSibling?.querySelector('a')?.getAttribute('href')).toBe(
+      '/user-management/email-templates',
+    );
+
+    const user = TestBed.inject(AuthService).currentUser;
+    user.update(current => current && { ...current, roles: [], privileges: ['email_template_edit'] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(sidebar.querySelector('a[href="/user-management/components"]')).toBeNull();
+    expect(sidebar.querySelector('.fs-menu-divider')).toBeNull();
   });
 
   it('keeps Economy open and marks its accounting overview when selected', async () => {

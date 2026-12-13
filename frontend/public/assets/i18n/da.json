@@ -2049,5 +2049,74 @@
       "en": "Engelsk",
       "da": "Dansk"
     }
+  },
+  "catalog": {
+    "title": "Komponentoversigt",
+    "eyebrow": "Fastasys designsystem",
+    "intro": "Et fælles opslagsværk for de komponenter, vi bruger i Fastasys. Prøv dem her, og link direkte til et eksempel, når du foreslår en ændring.",
+    "demo": "Demodata",
+    "localOnly": "Ændringer på siden gemmes ikke.",
+    "contents": "Hop til en komponentgruppe",
+    "buttons": "Knapper",
+    "forms": "Felter og valg",
+    "tables": "Tabeller",
+    "cards": "Kort",
+    "feedback": "Beskeder og mærkater",
+    "icons": "Ikoner",
+    "buttonGuide": "Brug en primær knap til hovedhandlingen, en sekundær til alternativer og en diskret knap til mindre handlinger. Reservér farevarianten til handlinger som sletning. Brug mus eller Tab til at se hover og fokus.",
+    "exampleButton": {
+      "primary": "Gem",
+      "secondary": "Annuller",
+      "quiet": "Vis detaljer",
+      "danger": "Slet"
+    },
+    "disabled": "Deaktiveret",
+    "small": "Lille",
+    "large": "Stor",
+    "search": "Søg (eksempel)",
+    "toggle": "Valgknap",
+    "menu": "Handlingsmenu",
+    "enable": "Slå valg til",
+    "disable": "Slå valg fra",
+    "text": "Tekstfelt",
+    "textHint": "Skriv et navn",
+    "invalid": "Felt med fejl",
+    "required": "Udfyld dette felt.",
+    "select": "Rulleliste",
+    "disabledSelect": "Deaktiveret rulleliste",
+    "date": "Dato",
+    "dateTime": "Dato og tid",
+    "timezone": "Eksempel som i tilmeldingsindstillinger: dansk tid (Europe/Copenhagen).",
+    "calendar": "Kalendervælger",
+    "notes": "Noter",
+    "checked": "Prøv at ændre valget",
+    "tableState": {
+      "data": "Med data",
+      "empty": "Tom",
+      "loading": "Indlæser"
+    },
+    "name": "Navn",
+    "capacity": "Kapacitet",
+    "status": "Status",
+    "sampleRoom": "Salen",
+    "sampleWorkshop": "Værkstedet",
+    "cardSubtitle": "Eksempel på lokale",
+    "cardBody": "Brug et kort til oplysninger, der hører sammen. Her er status adskilt fra beskrivelsen med en skillelinje.",
+    "hoverCard": "Kort med hover",
+    "hoverCardBody": "Før markøren over kortet for at se forskellen.",
+    "badge": {
+      "primary": "Primær",
+      "neutral": "Kladde",
+      "success": "Klar",
+      "warning": "Afventer",
+      "danger": "Stoppet"
+    },
+    "alert": {
+      "info": "Info: Lokaleplanen er opdateret.",
+      "success": "Gennemført: Eksemplet er gemt.",
+      "warning": "Bemærk: Der mangler en bekræftelse.",
+      "error": "Fejl: Eksemplet kunne ikke gemmes."
+    },
+    "iconGuide": "Ikoner fra Fastasys’ fælles ikonregister. Tilføj en tekst eller et tilgængeligt navn til ikonknapper."
   }
 }

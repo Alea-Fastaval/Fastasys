@@ -78,6 +78,7 @@ export class Sidebar {
       label: this.translation.translate(link.label),
       route: allowed ? link.path : undefined,
       queryParams: link.queryParams,
+      dividerBefore: allowed && link.dividerBefore,
     };
   }
 }

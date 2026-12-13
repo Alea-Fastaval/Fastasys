@@ -8,6 +8,7 @@ export interface NavigationLink {
   adminOnly?: boolean;
   activePaths?: readonly string[];
   hideWhenUnavailable?: boolean;
+  dividerBefore?: boolean;
 }
 
 export interface NavigationGroup {
@@ -182,6 +183,12 @@ export const navigation: readonly NavigationItem[] = [
         label: 'emailTemplates.title',
         path: '/user-management/email-templates',
         privileges: ['email_template_edit'],
+      },
+      {
+        label: 'catalog.title',
+        path: '/user-management/components',
+        adminOnly: true,
+        dividerBefore: true,
       },
     ],
   },
