@@ -17,7 +17,7 @@ h4 {
   margin: 0 0 0.75rem;
 }
 
-// Infosys separates Indgang and Wear with a line
+// Infosys separates Indgang, Mad and Wear with a line
 section + section {
   margin-top: 1.5rem;
   padding-top: 1rem;
@@ -66,6 +66,18 @@ section + section {
     white-space: nowrap;
     text-align: right;
   }
+
+  // A food row's portions, between its text and "Slet"
+  .portions {
+    width: 100px;
+    padding-right: 0.75rem;
+  }
+}
+
+.hint {
+  margin: 0.5rem 0 0;
+  color: var(--fs-muted);
+  font-size: 0.875rem;
 }
 
 .form-actions {

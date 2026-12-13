@@ -176,7 +176,8 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     httpMock.verify();
   });
 
-  const setup = async (loaded: Participant = participant, mayEditActivities = false) => {
+  // privileges, when given, are the user's only privileges; otherwise every privilege check answers mayEditActivities
+  const setup = async (loaded: Participant = participant, mayEditActivities = false, privileges?: string[]) => {
     const params = new BehaviorSubject(convertToParamMap({ id: String(loaded.id) }));
     await TestBed.configureTestingModule({
       imports: [ParticipantDetailComponent],
@@ -190,7 +191,9 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
 
     httpMock = TestBed.inject(HttpTestingController);
     // Only the seat editor link asks; it needs activity_edit
-    vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockReturnValue(mayEditActivities);
+    vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation((...keys: string[]) =>
+      privileges ? keys.some(key => privileges.includes(key)) : mayEditActivities,
+    );
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(ParticipantDetailComponent);
     fixture.detectChanges();
@@ -283,6 +286,18 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     // Heltestyrke, Opgaver says that the hero force is not ported; Heltestyrken, Tilmeldinger is real
     expect(element.querySelector('.activity-boxes app-participant-hero-tasks .not-ported')).not.toBeNull();
     expect(element.querySelector('.activity-boxes app-participant-hero-signups .hero-table')).not.toBeNull();
+  });
+
+  it.each([
+    [['entrance_participant_edit'], true],
+    [['food_participant_edit'], true],
+    [['wear_participant_edit'], false],
+  ])('shows the Indgang/Mad box "Ret/slet" to a user with %j: %s', async (privileges, isShown) => {
+    // The edit page has an Indgang part (tickets) and a Mad part (food); either is reason enough to open it
+    const { element } = await setup(participant, false, privileges);
+
+    const edit = element.querySelector('app-participant-entrance-food app-button.edit-entrance-food a');
+    expect(edit?.getAttribute('href') ?? null).toBe(isShown ? '/participants/7/entrance-food-wear' : null);
   });
 
   it("shows Infosys's buttons above the page, disabled until they are ported", async () => {

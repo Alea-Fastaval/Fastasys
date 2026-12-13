@@ -5,10 +5,16 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { Observable, forkJoin } from 'rxjs';
 import {
+  FoodDiet,
+  MealPeriod,
+  ParticipantFood,
+  ParticipantFoodChoice,
+  ParticipantFoodOrder,
   ParticipantTickets,
   ParticipantWear,
   ParticipantWearOrderFieldsDto,
   TicketTypeOption,
+  UpdateParticipantFoodDto,
   UpdateParticipantTicketsDto,
   UpdateParticipantWearDto,
   WearAttribute,
@@ -18,6 +24,7 @@ import {
 import { Button, Card, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
+import { Weekday, weekdayOfDate } from '@shared/utils';
 import { ParticipantFlashService } from '../participant-flash.service';
 import { ticketOptionText, translatedShortDay } from '../../tickets/ticket-texts';
 import {
@@ -82,12 +89,60 @@ export function newWearRow(
   };
 }
 
+// The words a dish on a day is shown with
+export interface FoodTexts {
+  // The short name of a day, e.g. "Tor"
+  shortDay: (weekday: Weekday) => string;
+  // e.g. "Aftensmad"
+  meal: (period: MealPeriod) => string;
+  // e.g. "Vegetarisk"; null is a dish without a diet
+  diet: (diet: FoodDiet | null) => string;
+  isEnglish: boolean;
+}
+
+// A dish on a day, e.g. "Tor · Aftensmad · Lasagne (Vegetarisk)": the day like the Indgang/Mad box and this page's
+// tickets, then the meal and the dish like main's food page (dishLabel). A dish without a meal leaves the meal out.
+export function foodText(food: ParticipantFoodChoice, texts: FoodTexts): string {
+  const name = texts.isEnglish ? food.nameEnglish || food.nameDanish : food.nameDanish;
+  return [
+    texts.shortDay(weekdayOfDate(food.date)),
+    ...(food.mealPeriod ? [texts.meal(food.mealPeriod)] : []),
+    `${name} (${texts.diet(food.diet)})`,
+  ].join(' · ');
+}
+
+// A dish on a day is one order; this is its key in the select and the list
+export function foodKey(food: ParticipantFoodChoice): string {
+  return `${food.foodTypeId}:${food.date}`;
+}
+
+// imwedit.js setupMad: "Tilføj" adds the chosen dish unless it is already listed. Main's orders have portions; a new
+// row starts at 1 (agreed 2026-12-13).
+export function addFood(
+  rows: ParticipantFoodOrder[],
+  chosen: ParticipantFoodChoice | undefined,
+): ParticipantFoodOrder[] {
+  if (!chosen || rows.some(row => foodKey(row) === foodKey(chosen))) return rows;
+  return [...rows, { ...chosen, quantity: 1, allocated: 0 }];
+}
+
+// A row's portions can't go below what is handed out or offered on the food marketplace, and never below 1 ("Slet"
+// removes the row)
+export function minimumPortions(row: ParticipantFoodOrder): number {
+  return Math.max(1, row.allocated);
+}
+
+export function isPortionsValid(row: ParticipantFoodOrder): boolean {
+  return Number.isInteger(row.quantity) && row.quantity >= minimumPortions(row);
+}
+
 // Infosys's "Rediger indgang, mad og wear" (deltager/updatemadwear/:id:, the "Ret/slet" link of the Indgang/Mad and
-// Wear boxes). Indgang: pick a ticket type and "Tilføj" it. Wear: pick a wear type, one of its prices (any category, as
-// in Infosys), an attribute of each kind and Antal, and "Tilføj" it; the same wear, price and attributes add to the row
-// already listed. "Slet" removes a row, and "Opdater" saves the lists. Each part is shown to the users who may change it
-// (entrance_participant_edit, wear_participant_edit). Infosys's Mad part is left out: the meals are main's food orders,
-// which are changed on the food pages. So the title is "Rediger indgang og wear" (agreed 2026-12-05).
+// Wear boxes). Indgang: pick a ticket type and "Tilføj" it. Mad: pick a dish on a day and "Tilføj" it; each row has its
+// portions (main's food orders). Wear: pick a wear type, one of its prices (any category, as in Infosys), an attribute
+// of each kind and Antal, and "Tilføj" it; the same wear, price and attributes add to the row already listed. "Slet"
+// removes a row, and "Opdater" saves the lists. Each part is shown to the users who may change it
+// (entrance_participant_edit, food_participant_edit, wear_participant_edit). The Mad part was left out from 2026-12-05
+// (when main's food model came in) until 2026-12-13, when it came back with Infosys's title.
 @Component({
   selector: 'app-participant-entrance-food-wear',
   imports: [Button, Input, NzSelectModule, FormsModule, Card, TranslatePipe],
@@ -105,18 +160,25 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
 
   public readonly participantId = Number(this.route.snapshot.paramMap.get('id'));
   public readonly mayEditTickets = this.auth.hasPrivilege('entrance_participant_edit');
+  public readonly mayEditFood = this.auth.hasPrivilege('food_participant_edit');
   public readonly mayEditWear = this.auth.hasPrivilege('wear_participant_edit');
   public readonly ticketsPage = signal<ParticipantTickets | null>(null);
   public readonly tickets = signal<TicketTypeOption[]>([]);
+  public readonly foodPage = signal<ParticipantFood | null>(null);
+  public readonly foodRows = signal<ParticipantFoodOrder[]>([]);
   public readonly wearPage = signal<ParticipantWear | null>(null);
   public readonly wearRows = signal<WearOrderRow[]>([]);
   public readonly notFound = signal(false);
   public readonly busy = signal(false);
   public readonly kindKey = kindKey;
   public readonly priceOptionText = priceOptionText;
+  public readonly foodKey = foodKey;
+  public readonly minimumPortions = minimumPortions;
 
-  // The ticket select starts on the first type, like Infosys's; the wear select starts on "Vælg"
+  // The ticket select starts on the first type, like Infosys's; the food and wear selects start on "Vælg"
   public chosenTicketId: number | null = null;
+  // foodKey of the chosen dish on a day
+  public chosenFoodKey: string | null = null;
   public chosenWearTypeId: number | null = null;
   public chosenPriceId: number | null = null;
   // The choice of each attribute select (see wearChoices)
@@ -135,6 +197,15 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
         error: () => this.notFound.set(true),
       });
     }
+    if (this.mayEditFood) {
+      this.http.get<ParticipantFood>(`/api/participants/${this.participantId}/food`).subscribe({
+        next: page => {
+          this.foodPage.set(page);
+          this.foodRows.set(page.orders);
+        },
+        error: () => this.notFound.set(true),
+      });
+    }
     if (this.mayEditWear) {
       this.http.get<ParticipantWear>(`/api/participants/${this.participantId}/wear`).subscribe({
         next: page => {
@@ -149,8 +220,9 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
   // The page is shown when every part the user may change has loaded
   public isLoaded(): boolean {
     return (
-      (this.mayEditTickets || this.mayEditWear) &&
+      (this.mayEditTickets || this.mayEditFood || this.mayEditWear) &&
       (!this.mayEditTickets || this.ticketsPage() !== null) &&
+      (!this.mayEditFood || this.foodPage() !== null) &&
       (!this.mayEditWear || this.wearPage() !== null)
     );
   }
@@ -166,6 +238,42 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
 
   public removeTicket(ticket: TicketTypeOption): void {
     this.tickets.update(tickets => tickets.filter(t => t !== ticket));
+  }
+
+  public foodText(food: ParticipantFoodChoice): string {
+    return foodText(food, {
+      shortDay: this.shortDay,
+      meal: period => this.translation.translate(`foodManagement.periods.${period}`),
+      diet: diet => this.translation.translate(diet ? `foodManagement.diets.${diet}` : 'foodManagement.unclassified'),
+      isEnglish: this.translation.currentLang() === 'en',
+    });
+  }
+
+  public addFood(): void {
+    const chosen = this.foodPage()?.choices.find(choice => foodKey(choice) === this.chosenFoodKey);
+    this.foodRows.update(rows => addFood(rows, chosen));
+  }
+
+  // "Slet": a row with portions handed out or offered on the food marketplace stays (its button is disabled)
+  public removeFood(row: ParticipantFoodOrder): void {
+    if (row.allocated > 0) return;
+    this.foodRows.update(rows => rows.filter(r => r !== row));
+  }
+
+  // An emptied field is kept as NaN, which isPortionsValid refuses
+  public setPortions(row: ParticipantFoodOrder, quantity: number | null): void {
+    const portions = quantity === null ? Number.NaN : Number(quantity);
+    this.foodRows.update(rows => rows.map(r => (r === row ? { ...r, quantity: portions } : r)));
+  }
+
+  // Whether a row has portions handed out or offered; the page then says why it can't go lower
+  public hasAllocatedFood(): boolean {
+    return this.foodRows().some(row => row.allocated > 0);
+  }
+
+  // "Opdater" waits until every row's portions are valid
+  public isFoodValid(): boolean {
+    return this.foodRows().every(isPortionsValid);
   }
 
   public chosenWearType(): WearTypeOption | undefined {
@@ -224,6 +332,13 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
     if (this.ticketsPage()) {
       const dto: UpdateParticipantTicketsDto = { ticketTypeIds: this.tickets().map(t => t.id) };
       requests.push(this.http.put(`/api/participants/${this.participantId}/tickets`, dto));
+    }
+    if (this.foodPage()) {
+      if (!this.isFoodValid()) return;
+      const dto: UpdateParticipantFoodDto = {
+        orders: this.foodRows().map(row => ({ foodTypeId: row.foodTypeId, date: row.date, quantity: row.quantity })),
+      };
+      requests.push(this.http.put(`/api/participants/${this.participantId}/food`, dto));
     }
     if (this.wearPage()) {
       const dto: UpdateParticipantWearDto = { orders: this.wearRows().map(toWearDto) };
