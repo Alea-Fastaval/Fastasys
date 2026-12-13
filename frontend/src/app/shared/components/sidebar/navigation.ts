@@ -131,6 +131,7 @@ export const navigation: readonly NavigationItem[] = [
   {
     label: 'infosysNav.economy',
     icon: 'dollar',
+    activePaths: ['/economy'],
     links: [
       { label: 'infosysNav.budgetOverview' },
       {

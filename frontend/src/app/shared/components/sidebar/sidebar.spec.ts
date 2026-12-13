@@ -21,6 +21,7 @@ describe('Sidebar', () => {
           { path: '', pathMatch: 'full', children: [] },
           { path: 'participants', children: [] },
           { path: 'activities', children: [] },
+          { path: 'economy/accounting-overview', children: [] },
           { path: 'activities/:id', children: [] },
           { path: 'boardgames', children: [] },
           { path: 'sales-outlets', children: [] },
@@ -100,6 +101,19 @@ describe('Sidebar', () => {
     expect(router.url).toBe('/user-management/rights');
     expect(sidebar.querySelector('a[href="/user-management/rights"][aria-current="page"]')).not.toBeNull();
     expect(sidebar.querySelector('a[href="/user-management/roles"][aria-current="page"]')).toBeNull();
+  });
+
+  it('keeps Economy open and marks its accounting overview when selected', async () => {
+    await router.navigateByUrl('/activities/24');
+    await fixture.whenStable();
+
+    const economy = 'button[data-menu-key="infosysNav.economy"]';
+    const overview = 'a[href="/economy/accounting-overview"]';
+    await click(economy);
+    await click(overview);
+
+    expect(sidebar.querySelector(economy)?.getAttribute('aria-expanded')).toBe('true');
+    expect(sidebar.querySelector(overview)?.getAttribute('aria-current')).toBe('page');
   });
 
   it('uses the inline submenu and retains disabled entries', async () => {

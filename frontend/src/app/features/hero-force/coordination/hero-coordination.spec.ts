@@ -12,7 +12,7 @@ const shifts = [
   { id: 2, title: 'Tea', maxParticipants: 2, availabilityCategoryId: null, categoryName: 'Legacy' },
 ].map(row => ({ ...row, startTime: '2027-03-25T10:00:00Z', endTime: '2027-03-25T12:00:00Z' }));
 
-function fixture() {
+function fixture(empty = false) {
   TestBed.configureTestingModule({
     imports: [HeroCoordinationComponent],
     providers: [
@@ -29,15 +29,26 @@ function fixture() {
   const http = TestBed.inject(HttpTestingController);
   http.expectOne({ method: 'GET', url: base }).flush({
     categories: [{ id: 7, nameDanish: 'Kaffe', nameEnglish: 'Cafe' }],
-    shifts,
-    availability: [{ participantId: 3, name: 'Taylor', categoryId: null, date: '2027-03-25', period: 'Morning' }],
-    assignments: [{ shiftId: 1, participantId: 4, name: 'Bill' }],
+    shifts: empty ? [] : shifts,
+    availability: empty
+      ? []
+      : [{ participantId: 3, name: 'Taylor', categoryId: null, date: '2027-03-25', period: 'Morning' }],
+    assignments: empty ? [] : [{ shiftId: 1, participantId: 4, name: 'Bill' }],
   });
   component.detectChanges();
   return { component, http, page: component.nativeElement as HTMLElement };
 }
 
 describe('Hero Force coordination', () => {
+  it('shows contextual localized empty states in both tables', async () => {
+    const { component, http, page } = fixture(true);
+    await component.whenStable();
+    const [staffing, availability] = page.querySelectorAll('nz-table');
+    expect(staffing.querySelector('nz-embed-empty')?.textContent).toContain('heroCoordination.noShifts');
+    expect(availability.querySelector('nz-embed-empty')?.textContent).toContain('heroCoordination.noAvailability');
+    http.verify();
+  });
+
   it('distinguishes availability from assigned helpers and filters out fully staffed shifts', () => {
     const { component, http, page } = fixture();
     const [staffing, availability] = page.querySelectorAll('nz-table');

@@ -18,7 +18,7 @@
       ><input type="checkbox" [ngModel]="vacanciesOnly()" (ngModelChange)="vacanciesOnly.set($event)" /> {{
       'heroCoordination.vacanciesOnly' | translate }}</label
     >
-    <nz-table #shiftTable [nzData]="shifts()" nzSize="small">
+    <nz-table #shiftTable [nzData]="shifts()" [nzNoResult]="'heroCoordination.noShifts' | translate" nzSize="small">
       <thead>
         <tr>
           <th scope="col">{{ 'heroCoordination.shift' | translate }}</th>
@@ -89,7 +89,12 @@
       >{{ 'heroCoordination.dateFilter' | translate }}
       <input type="date" [ngModel]="day()" (ngModelChange)="day.set($event)" />
     </label>
-    <nz-table #availabilityTable [nzData]="availability()" nzSize="small">
+    <nz-table
+      #availabilityTable
+      [nzData]="availability()"
+      [nzNoResult]="'heroCoordination.noAvailability' | translate"
+      nzSize="small"
+    >
       <thead>
         <tr>
           <th scope="col">{{ 'heroCoordination.volunteer' | translate }}</th>

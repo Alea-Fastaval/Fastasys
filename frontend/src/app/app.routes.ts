@@ -75,15 +75,23 @@ export const routes: Routes = [
     canActivate: [authGuard],
     data: { page: ['infosysNav.overview'] },
   },
-  { path: 'login', component: LoginComponent, data: { page: ['nav.login'] } },
+  { path: 'login', component: LoginComponent, data: { page: ['nav.login'], standalonePage: true } },
   // Use the closed page until the participant client can complete signup against the new API.
-  { path: 'signup', component: SignupClosedComponent, data: { page: ['nav.signup'] } },
+  { path: 'signup', component: SignupClosedComponent, data: { page: ['nav.signup'], standalonePage: true } },
   ...signupPreviewRoutes,
   // The Infosys participants' award used /vote. Do not copy old codes into the new ballot form or show
   // a success screen for a bookmark such as /vote/done: only a successful POST may confirm a vote.
-  { path: 'vote', component: ScenarioBallotComponent, data: { page: ['scenarioVoting.ballotTitle'] } },
+  {
+    path: 'vote',
+    component: ScenarioBallotComponent,
+    data: { page: ['scenarioVoting.ballotTitle'], standalonePage: true },
+  },
   { path: 'vote/:legacyPath', redirectTo: '/vote', pathMatch: 'full' },
-  { path: 'scenario-vote', component: ScenarioBallotComponent, data: { page: ['scenarioVoting.ballotTitle'] } },
+  {
+    path: 'scenario-vote',
+    component: ScenarioBallotComponent,
+    data: { page: ['scenarioVoting.ballotTitle'], standalonePage: true },
+  },
   {
     path: 'activities/scenario-voting',
     component: ScenarioJuryComponent,

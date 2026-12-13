@@ -98,6 +98,8 @@
     "issueFailed": "Codes could not be issued. Check the quantity and deadline. It must fall after the session and no more than 30 days later."
   },
   "heroCoordination": {
+    "noShifts": "No shifts match this view.",
+    "noAvailability": "No availability is recorded for this view.",
     "title": "Coordinate Hero Force",
     "intro": "See volunteer availability and fill unstaffed tasks.",
     "refresh": "Refresh",
@@ -1723,8 +1725,7 @@
     "insert": "Insert {{name}}",
     "required": "Required",
     "preview": "Preview",
-    "previewHelp": "Uses fictional examples, not participant data.",
-    "previewing": "Preparing preview…",
+    "previewHelp": "Updates as you type and uses fictional examples, not participant data.",
     "source": "Legacy source files",
     "retry": "Try again",
     "loading": "Loading templates…",
@@ -1744,7 +1745,6 @@
     "conflict": "Another editor has changed this template. Copy any text you want to keep, then discard your changes and reload.",
     "loadFailed": "Could not load templates.",
     "saveFailed": "Could not save your changes. Your text is still here.",
-    "previewFailed": "Could not prepare the preview.",
     "locales": {
       "da": "Dansk",
       "en": "English"
