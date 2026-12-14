@@ -11,6 +11,12 @@ Fastasys is a Docker-first monorepo containing an ASP.NET Core API on .NET 10 an
 - `docker-compose.yml` — local PostgreSQL, migration job, API, and frontend stack
 - `.devcontainer/` — the reproducible VS Code development environment
 
+## Working on a feature
+
+- [Fastaval domain guide](docs/fastaval-domain.md): terminology, responsibilities and where the main workflows belong.
+- [Staff page guide](docs/staff-page-guide.md): page layout, shared controls and review checklist.
+- [Economy rollout](docs/economy-rollout.md): what is implemented and what remains.
+
 ## Start locally
 
 Install Docker Desktop (or a compatible Docker runtime), then run from the repository root:

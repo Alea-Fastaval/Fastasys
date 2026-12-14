@@ -1,29 +1,23 @@
 # Fastasys economy rollout
 
-## Organizer area foundation
+## Organizer areas and budgets
 
-The first slice reuses existing organizer area IDs (including the IDs used by
-participant and activity logic). Global metadata belongs to the area; named
-responsibilities, notes and the interim budget submission flag belong to its
-festival year. Selected accounts use existing Fastasys user IDs, without
-granting roles or depending on Keycloak. An organizer area may be archived in
-this catalog without removing participant history. Legacy participant pickers
-are unchanged.
+The catalog reuses existing area IDs and stores annual contacts and notes
+separately. The active year follows the central convention start. A HAG
+contact or area lead can be a named contact or a linked account; neither
+assignment grants access on its own. Removal of unused areas hides them
+from the catalog and new selections without deleting the data. The admin
+catalog reports the actual budget state; annual wishes and wider directory
+visibility are not part of this implementation. No production data was
+imported.
 
-Each festival year supports multiple HA contacts and area leads. This is an
-admin-only catalog; broader contact visibility and annual wishes/allocation
-are separate follow-ups. No spreadsheet
-rows or production data are imported by this change.
+See [the budget workflow](budget-workflow.md) for what the draft,
+submission, approval and correction flows do. Historical comparisons,
+stable series IDs across years, and what-if pricing remain future work.
 
 ## Next slices
 
-1. **Budget:** Optional area owner, or a shared item owned by Økonomi/HAG.
-   Area-scoped draft and request editing, HAG-only approval and a fast
-   correction workflow that preserves prior approved snapshots. Give items
-   stable cross-year identifiers. Keep historical comparisons and what-if
-   quantities and prices separate from live checkout. Replace the interim
-   submission flag with the status of the actual linked budget request.
-2. **Ledger and payment entry:** Bilag, grouped reimbursements and private
+1. **Ledger and payment entry:** Bilag, grouped reimbursements and private
    attachments. At Deltagere → Betalinger, record manual bank transfers.
    Let entrance volunteers find/create a walk-in, record the actual amount
    and channel, and check in without granting treasury rights. Only
@@ -34,11 +28,11 @@ rows or production data are imported by this change.
    Confirm the payment methods permitted at the door before enabling cash.
    Do not expose individual payments as a Finance
    menu item. Distinguish paying, checking in and receiving bank settlement.
-3. **Dashboards and import:** Budget versus actual and daily sales.
+2. **Dashboards and import:** Budget versus actual and daily sales.
    Provider-neutral participant matching and duplicate protection. Import
    Nets/Vipps with preview and exception handling. Reconciliation must
    not count a manually registered payment and its imported match twice.
-4. **Close and export:** Remaining tasks, reconciliations, a scoped Excel
+3. **Close and export:** Remaining tasks, reconciliations, a scoped Excel
    export and a reviewer package with a voucher index and permitted
    attachments. Reconcile a completed period against the existing workbook
    before replacing it.

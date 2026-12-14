@@ -2201,7 +2201,7 @@
   },
   "organizerAreas": {
     "title": "Arrangørområder",
-    "intro": "Opret og redigér områder, HA-kontakter og områdeledere for det aktive Fastaval-år.",
+    "intro": "Opret og redigér områder, HAG-kontakter og områdeledere for det aktive Fastaval-år.",
     "table": "Oversigt over arrangørområder",
     "areaAndSubcategory": "Område og underkategori",
     "budgetStatus": "Budgetstatus",
@@ -2211,7 +2211,7 @@
     "englishName": "Engelsk navn",
     "subcategory": "Underkategori",
     "email": "Områdemail",
-    "hag": "HA-kontakt",
+    "hag": "HAG-kontakt",
     "lead": "Områdeansvarlig",
     "account": "Fastasys-bruger",
     "addContact": "Tilføj kontakt",
