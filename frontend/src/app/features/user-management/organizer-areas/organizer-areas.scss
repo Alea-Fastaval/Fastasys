@@ -50,10 +50,6 @@ app-table {
   transition: background 0.3s;
 }
 
-// NG ZORRO highlights body <td> elements, not the semantic row header.
-.table-wrap tbody > tr:hover > .area-cell {
-  background: var(--fs-selected);
-}
 .area-cell small {
   display: block;
 }

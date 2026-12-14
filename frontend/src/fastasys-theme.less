@@ -403,6 +403,12 @@ a.ant-btn {
   background-color: var(--fs-active-table-stripe);
 }
 
+// Shared tables accept semantic rows supplied by a feature template.
+:where(app-table .ant-table-tbody > tr:not(.ant-table-placeholder, .ant-table-row-selected)):is(:hover, :focus-within)
+  > :where(td, th[scope='row']) {
+  background: @table-row-hover-bg;
+}
+
 // NG Zorro styles body cells as td. Match those styles on the serving row headers.
 .serving-times-table .ant-table-tbody {
   > tr > th {

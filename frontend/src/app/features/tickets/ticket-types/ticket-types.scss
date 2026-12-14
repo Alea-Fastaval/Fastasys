@@ -121,7 +121,7 @@ h3 {
   font-weight: normal;
 }
 
-.ticket-catalog table {
+:host ::ng-deep .ticket-catalog table {
   width: 100%;
   text-align: start;
 }
@@ -134,30 +134,30 @@ h3 {
 }
 
 // NG-ZORRO styles body td hover itself; use one color for the native th and td alike.
-.ticket-catalog thead > tr > th,
-.ticket-catalog tbody > tr > :is(th, td) {
+:host ::ng-deep .ticket-catalog thead > tr > th,
+:host ::ng-deep .ticket-catalog tbody > tr > :is(th, td) {
   border-block-start: 0;
   border-block-end: 1px solid var(--fs-divider);
 }
 
-.ticket-catalog tbody:last-child > tr:last-child > :is(th, td) {
+:host ::ng-deep .ticket-catalog tbody:last-child > tr:last-child > :is(th, td) {
   border-block-end: 0;
 }
 
-.ticket-catalog tbody > tr {
+:host ::ng-deep .ticket-catalog tbody > tr {
   --catalog-row-hover: color-mix(in srgb, var(--fs-selected), var(--fs-surface) 20%);
 }
 
-.ticket-catalog tbody > .group-heading {
+:host ::ng-deep .ticket-catalog tbody > .group-heading {
   --catalog-row-hover: color-mix(in srgb, var(--fs-selected), var(--fs-text) 8%);
 }
 
-.ticket-catalog tbody > tr:is(:hover, :focus-within) > :is(th, td),
-.ticket-catalog tbody > tr > :is(th, td).ant-table-cell-row-hover {
+:host ::ng-deep .ticket-catalog tbody > tr:is(:hover, :focus-within) > :is(th, td),
+:host ::ng-deep .ticket-catalog tbody > tr > :is(th, td).ant-table-cell-row-hover {
   background: var(--catalog-row-hover);
 }
 
-.ticket-catalog thead {
+:host ::ng-deep .ticket-catalog thead {
   color: var(--fs-muted);
 }
 
@@ -246,11 +246,11 @@ h3 {
 }
 
 @container (max-width: 50rem) {
-  .ticket-catalog tbody {
+  :host ::ng-deep .ticket-catalog tbody {
     display: block;
   }
 
-  .ticket-catalog thead {
+  :host ::ng-deep .ticket-catalog thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -268,34 +268,34 @@ h3 {
     padding: var(--fs-space-2) var(--fs-space-3);
   }
 
-  .ticket-catalog tbody > tr {
+  :host ::ng-deep .ticket-catalog tbody > tr {
     border-block-end: 1px solid var(--fs-divider);
   }
 
-  .ticket-catalog tbody:last-child > tr:last-child {
+  :host ::ng-deep .ticket-catalog tbody:last-child > tr:last-child {
     border-block-end: 0;
   }
 
-  .ticket-catalog tbody > tr > :is(th, td) {
+  :host ::ng-deep .ticket-catalog tbody > tr > :is(th, td) {
     min-width: 0;
     border: 0;
     padding: 0;
   }
 
-  .ticket-catalog tbody > .group-heading {
+  :host ::ng-deep .ticket-catalog tbody > .group-heading {
     background: var(--fs-selected);
   }
 
-  .ticket-catalog tbody > tr:is(:hover, :focus-within) {
+  :host ::ng-deep .ticket-catalog tbody > tr:is(:hover, :focus-within) {
     background: var(--catalog-row-hover);
   }
 
-  .ticket-catalog tbody > tr:is(:hover, :focus-within) > :is(th, td),
-  .ticket-catalog tbody > tr > :is(th, td).ant-table-cell-row-hover {
+  :host ::ng-deep .ticket-catalog tbody > tr:is(:hover, :focus-within) > :is(th, td),
+  :host ::ng-deep .ticket-catalog tbody > tr > :is(th, td).ant-table-cell-row-hover {
     background: transparent;
   }
 
-  .ticket-catalog tbody > .group-heading > th {
+  :host ::ng-deep .ticket-catalog tbody > .group-heading > th {
     background: transparent;
   }
 
