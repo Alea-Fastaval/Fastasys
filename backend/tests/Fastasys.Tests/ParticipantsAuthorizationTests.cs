@@ -278,14 +278,14 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         Assert.NotNull(created);
         var url = $"/api/participants/{created.Id}";
 
-        var search = await client.PostAsJsonAsync("/api/participants/search", new SearchParticipantsDto(null, ["adminNote", "createdAt", "smsSignup"]), ct);
+        var search = await client.PostAsJsonAsync("/api/participants/search", new SearchParticipantsDto(null, ["adminNote", "createdAt", "isAnnulled"]), ct);
         Assert.Equal(HttpStatusCode.OK, search.StatusCode);
         using (var json = JsonDocument.Parse(await search.Content.ReadAsStringAsync(ct)))
         {
             var row = json.RootElement.GetProperty("rows").EnumerateArray().First(r => r.GetProperty("id").GetInt32() == created.Id);
             // Times go out as UTC with a "Z", yes/no as true/false
             Assert.EndsWith("Z", row.GetProperty("values").GetProperty("createdAt").GetString());
-            Assert.Equal(JsonValueKind.False, row.GetProperty("values").GetProperty("smsSignup").ValueKind);
+            Assert.Equal(JsonValueKind.False, row.GetProperty("values").GetProperty("isAnnulled").ValueKind);
         }
 
         var get = await client.GetAsync(url, ct);
@@ -293,6 +293,8 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         {
             Assert.True(json.RootElement.GetProperty("canEdit").GetBoolean());
             Assert.Equal(JsonValueKind.Object, json.RootElement.GetProperty("details").ValueKind);
+            Assert.False(json.RootElement.TryGetProperty("smsSignup", out _));
+            Assert.False(json.RootElement.GetProperty("details").TryGetProperty("isNoShow", out _));
             // Enums and lists of enums go out by name
             Assert.Equal("Danish", json.RootElement.GetProperty("preferredLanguage").GetString());
             Assert.Equal("Danish", json.RootElement.GetProperty("details").GetProperty("activityLanguages")[0].GetString());

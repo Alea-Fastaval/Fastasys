@@ -210,7 +210,6 @@ export class ParticipantDetailComponent {
     { field: 'zipCode', label: 'participants.fields.zipCode', kind: 'text', value: p => p.zipCode },
     { field: 'city', label: 'participants.fields.city', kind: 'text', value: p => p.city },
     { field: 'phoneNumber', label: 'participants.fields.phoneNumber', kind: 'text', value: p => p.phoneNumber },
-    { field: 'smsSignup', label: 'participants.fields.smsSignup', kind: 'yesNo', value: p => p.smsSignup },
     {
       field: 'countryCode',
       label: 'participants.fields.country',
@@ -346,7 +345,6 @@ export class ParticipantDetailComponent {
   ];
 
   public readonly statusFields: EditableField[] = [
-    { field: 'isNoShow', label: 'participants.fields.isNoShow', kind: 'yesNo', value: p => details(p).isNoShow },
     { field: 'isAnnulled', label: 'participants.fields.isAnnulled', kind: 'yesNo', value: p => details(p).isAnnulled },
     {
       field: 'isActivityLocked',

@@ -27,7 +27,7 @@ export interface DashboardData {
     unknownAge: number;
     averageAge: number | null;
   };
-  checkIns: { total: number; last24Hours: number; last72Hours: number; noShows: number };
+  checkIns: { total: number; last24Hours: number; last72Hours: number; noShows: number | null };
   wear: OrderCount[];
   food: OrderCount[];
 }

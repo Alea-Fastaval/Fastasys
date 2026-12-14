@@ -248,8 +248,7 @@ public class WearHandoutController(InfosysDbContext db, ILogger<WearHandoutContr
 
     private sealed record WearOrderVersion(int Id, string Version);
 
-    // Infosys WearModel::ajaxWearCrud: the id, or the id in a scanned badge (EANToNumber), must be a participant who
-    // isn't marked as a no-show ("Udeblevet")
+    // Resolve the participant id from the desk input or a scanned badge.
     private async Task<(Participant? Participant, ActionResult? Refusal)> FindParticipantAsync(
         string? input, int? reviewedParticipantId = null
     )
@@ -265,10 +264,6 @@ public class WearHandoutController(InfosysDbContext db, ILogger<WearHandoutContr
         // Infosys: "ingen bruger med det id"
         if (participant == null)
             return (null, NotFound(new { message = "No participant has that id", reason = "notFound" }));
-
-        // Infosys: "deltageren er ikke tjekket ind endnu"
-        if (participant.IsNoShow)
-            return (null, Refused("noShow", "The participant is marked as a no-show", participant.Id));
 
         return (participant, null);
     }

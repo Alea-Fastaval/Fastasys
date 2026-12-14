@@ -15,7 +15,7 @@ describe('toSearchStep (the Infosys search box)', () => {
     const form = {
       ...newSearchForm(),
       firstName: 'Anna',
-      isNoShow: 'nej' as const,
+      isAnnulled: 'nej' as const,
       superHero: 'ja' as const,
       categoryId: 2,
       desiredActivities: 0,
@@ -27,7 +27,7 @@ describe('toSearchStep (the Infosys search box)', () => {
     expect(toSearchStep(form)).toEqual({
       criteria: {
         firstName: 'Anna',
-        isNoShow: false,
+        isAnnulled: false,
         superHero: true,
         categoryId: 2,
         desiredActivities: 0,

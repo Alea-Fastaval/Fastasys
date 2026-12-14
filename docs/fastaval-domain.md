@@ -34,6 +34,16 @@ permissions or a list of people to seed into the database.
   A proposal does not replace an approved budget until authorized approval;
   neither is a booked expense or a registered payment. See [the budget
   workflow](budget-workflow.md).
+- **Attendance vs. registration:** no-show is an after-event dashboard statistic,
+  not a participant field. The dashboard starts counting on the first day after the
+  configured convention end in Copenhagen. Count non-annulled registrations made
+  by the end date with a positive recorded payment and no check-in. Until then,
+  the number is unavailable, not zero. Historical flags are not used in reports
+  or to block a checked-in participant.
+- **SMS vs. app notifications:** do not reuse the old SMS flag as a push
+  subscription. App notifications need a separate registration from the app.
+  The historical columns and the legacy signup-template mapping are retained
+  for compatibility.
 - **Legacy parity:** check the corresponding Infosys workflow before
   replacing it. Keep working actions and historical data unless the team
   explicitly chooses to retire them. Note deliberate differences in the PR.

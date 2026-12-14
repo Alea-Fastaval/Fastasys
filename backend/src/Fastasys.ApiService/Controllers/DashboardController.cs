@@ -25,7 +25,7 @@ public record DashboardRegistrations(
     double? AverageAge
 );
 
-public record DashboardCheckIns(int Total, int Last24Hours, int Last72Hours, int NoShows);
+public record DashboardCheckIns(int Total, int Last24Hours, int Last72Hours, int? NoShows);
 
 public record DashboardDto(
     DashboardRegistrations Registrations,
@@ -37,20 +37,21 @@ public record DashboardDto(
 [ApiController]
 [Authorize]
 [Route("api/dashboard")]
-public class DashboardController(InfosysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
+public class DashboardController(InfosysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock) : ControllerBase
 {
     private static readonly TimeZoneInfo Copenhagen = TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
 
     [HttpGet]
     public async Task<DashboardDto> Get(CancellationToken cancellationToken)
     {
-        var now = DateTime.UtcNow;
-        var start = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, cancellationToken)).Start;
+        var now = clock.GetUtcNow().UtcDateTime;
+        var dates = await ConventionOptions.ReadEffectiveAsync(db, convention.Value, cancellationToken);
+        var start = dates.Start;
         // The current deployment stores a single convention's records. Ordinary signup closing dates do not exclude late or door signups.
         var participants = await db.Participants
             .AsNoTracking()
             .Where(p => !p.IsAnnulled)
-            .Select(p => new { p.SignedUpAt, p.CategoryId, p.BirthDate, p.CheckedInAt, p.IsNoShow })
+            .Select(p => new { p.SignedUpAt, p.CategoryId, p.BirthDate, p.CheckedInAt, p.AmountPaid })
             .ToListAsync(cancellationToken);
 
         var signups = participants.Where(p => p.SignedUpAt > DateTime.MinValue && p.SignedUpAt <= now).ToArray();
@@ -82,7 +83,11 @@ public class DashboardController(InfosysDbContext db, IOptions<ConventionOptions
             checkIns.Length,
             checkIns.Count(time => time >= now.AddHours(-24)),
             checkIns.Count(time => time >= now.AddHours(-72)),
-            participants.Count(p => p.IsNoShow)
+            // The configured end is the last day, inclusive, in Copenhagen. A partially paid registration counts;
+            // current unpaid, cancelled, and checked-in participants do not.
+            dates.End is { } end && DanishDate(now) > end
+                ? signups.Count(p => DanishDate(p.SignedUpAt) <= end && p.AmountPaid > 0 && p.CheckedInAt == null)
+                : null
         );
 
         // One row per wear type, in the order of the wear pages; the sizes are on the wear breakdown page

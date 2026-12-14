@@ -44,7 +44,6 @@ export interface ParticipantForm {
   zipCode: string;
   city: string;
   phoneNumber: string;
-  smsSignup: boolean;
   preferredLanguage: PreferredLanguage;
   activityLanguages: ParticipantLanguage[];
   superHero: boolean;
@@ -53,7 +52,6 @@ export interface ParticipantForm {
   setupHelpTuesday: boolean;
   desiredActivities: number | null;
   desiredHeroTasks: number | null;
-  isNoShow: boolean;
   isAnnulled: boolean;
   superGameMaster: boolean;
   youthClub: string;
@@ -78,7 +76,6 @@ export function newParticipantForm(categories: ParticipantCategory[]): Participa
     zipCode: '',
     city: '',
     phoneNumber: '',
-    smsSignup: false,
     preferredLanguage: 'Danish',
     activityLanguages: [],
     superHero: false,
@@ -87,7 +84,6 @@ export function newParticipantForm(categories: ParticipantCategory[]): Participa
     setupHelpTuesday: false,
     desiredActivities: null,
     desiredHeroTasks: null,
-    isNoShow: false,
     isAnnulled: false,
     superGameMaster: false,
     youthClub: '',
@@ -112,7 +108,6 @@ export function toForm(p: Participant): ParticipantForm {
     zipCode: p.zipCode,
     city: p.city,
     phoneNumber: p.phoneNumber,
-    smsSignup: p.smsSignup,
     preferredLanguage: p.preferredLanguage,
     activityLanguages: d?.activityLanguages ?? [],
     superHero: d?.superHero ?? false,
@@ -121,7 +116,6 @@ export function toForm(p: Participant): ParticipantForm {
     setupHelpTuesday: d?.setupHelpTuesday ?? false,
     desiredActivities: d?.desiredActivities ?? 0,
     desiredHeroTasks: d?.desiredHeroTasks ?? 0,
-    isNoShow: d?.isNoShow ?? false,
     isAnnulled: d?.isAnnulled ?? false,
     superGameMaster: d?.superGameMaster ?? false,
     youthClub: d?.youthClub ?? '',
@@ -144,7 +138,6 @@ export function toFieldsDto(form: ParticipantForm): ParticipantFieldsDto {
     zipCode: form.zipCode,
     city: form.city,
     phoneNumber: form.phoneNumber,
-    smsSignup: form.smsSignup,
     preferredLanguage: form.preferredLanguage,
     superHero: form.superHero,
     isAuthorOrDesigner: form.isAuthorOrDesigner,
@@ -152,7 +145,6 @@ export function toFieldsDto(form: ParticipantForm): ParticipantFieldsDto {
     setupHelpTuesday: form.setupHelpTuesday,
     desiredActivities: form.desiredActivities ?? 0,
     desiredHeroTasks: form.desiredHeroTasks ?? 0,
-    isNoShow: form.isNoShow,
     superGameMaster: form.superGameMaster,
     youthClub: form.youthClub,
     countryCode: form.countryCode,

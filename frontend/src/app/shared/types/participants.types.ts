@@ -43,7 +43,6 @@ export interface ParticipantCriteria {
   city?: string;
   country?: string;
   phoneNumber?: string;
-  smsSignup?: boolean;
   activityLanguages?: ParticipantLanguage[];
   superHero?: boolean;
   desiredHeroTasks?: number;
@@ -53,7 +52,6 @@ export interface ParticipantCriteria {
   desiredActivities?: number;
   superGameMaster?: boolean;
   financialSupport?: boolean;
-  isNoShow?: boolean;
   isAnnulled?: boolean;
   youthClub?: string;
   organizerAreaId?: number;
@@ -119,7 +117,6 @@ export interface Participant {
   // "Afregnet ved check-in": the difference check-in settled (positive paid, negative paid back); null until checked
   // in. Check-in sets amountPaid to the check-in total, so amountPaid - checkInBalance was paid before.
   checkInBalance: number | null;
-  smsSignup: boolean;
   previousId: number | null;
   nextId: number | null;
   canEdit: boolean;
@@ -173,7 +170,6 @@ export interface ParticipantDetails {
   setupHelpMonday: boolean;
   setupHelpTuesday: boolean;
   financialSupport: boolean;
-  isNoShow: boolean;
   isAnnulled: boolean;
   isActivityLocked: boolean;
   // UTC instants
@@ -404,7 +400,6 @@ export interface ParticipantFieldsDto {
   zipCode: string;
   city: string;
   phoneNumber: string;
-  smsSignup: boolean;
   preferredLanguage: PreferredLanguage;
   superHero: boolean;
   isAuthorOrDesigner: boolean;
@@ -412,7 +407,6 @@ export interface ParticipantFieldsDto {
   setupHelpTuesday: boolean;
   desiredActivities: number;
   desiredHeroTasks: number;
-  isNoShow: boolean;
   superGameMaster: boolean;
   youthClub: string;
   countryCode: string;
