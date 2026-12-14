@@ -10,12 +10,7 @@ import { routes } from './app.routes';
 export const appConfig: ApplicationConfig = {
   providers: [
     fastasysIcons,
-    provideNzConfig({
-      icon: { nzTheme: 'fill' },
-      // Keep forms open when a drag ends on the backdrop.
-      modal: { nzMaskClosable: false },
-      drawer: { nzMaskClosable: false },
-    }),
+    provideNzConfig({ icon: { nzTheme: 'fill' } }),
     provideNzI18n(da_DK),
     provideBrowserGlobalErrorListeners(),
     provideZonelessChangeDetection(),

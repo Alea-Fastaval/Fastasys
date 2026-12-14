@@ -91,6 +91,7 @@
   [nzVisible]="!!editor"
   [nzTitle]="(editor?.id ? 'organizerAreas.edit' : 'organizerAreas.new') | translate"
   [nzWidth]="drawerWidth"
+  [nzMaskClosable]="!busy()"
   [nzKeyboard]="!busy()"
   (nzOnClose)="closeEditor()"
 >
@@ -192,6 +193,7 @@
   [nzCancelText]="'organizerAreas.cancel' | translate"
   [nzOkDanger]="true"
   [nzOkLoading]="busy()"
+  [nzMaskClosable]="!busy()"
   [nzKeyboard]="!busy()"
   [nzClosable]="!busy()"
   [nzOkDisabled]="!removing?.canRemove || confirmation !== removing?.area?.nameDanish || busy()"

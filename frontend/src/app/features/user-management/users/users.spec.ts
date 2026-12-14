@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { NzModalComponent } from 'ng-zorro-antd/modal';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -86,27 +88,17 @@ describe('UsersComponent', () => {
     expect(component.formUser.roleIds).toEqual([1]);
   });
 
-  it('keeps unsaved user details when text selection finishes on the backdrop', () => {
+  it('uses the standard cancellable modal for the user form', () => {
     handleInit();
     httpMock.expectOne('/api/users').flush(mockUsers);
     httpMock.expectOne('/api/users/roles').flush(mockRoles);
 
     component.openEditUserModal(mockUsers[0]);
-    component.formUser.firstName = 'Unsubmitted name';
     fixture.detectChanges();
 
-    const page = fixture.nativeElement as HTMLElement;
-    const field = page.querySelector<HTMLInputElement>('#users-firstName');
-    const backdrop = page.querySelector<HTMLElement>('.modal-backdrop');
-    if (!field || !backdrop) throw new Error('User form did not open');
-    field.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    backdrop.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    // For a drag from a child to an ancestor the click can target the ancestor.
-    backdrop.click();
-
+    const modal = fixture.debugElement.query(By.directive(NzModalComponent)).injector.get(NzModalComponent);
     expect(component.showUserModal()).toBe(true);
-    expect(component.formUser.firstName).toBe('Unsubmitted name');
-    page.querySelector<HTMLButtonElement>('.modal-actions button')?.click();
+    modal.nzOnCancel.emit();
     expect(component.showUserModal()).toBe(false);
   });
 

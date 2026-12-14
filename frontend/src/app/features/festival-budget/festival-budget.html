@@ -379,6 +379,7 @@
   [nzOkDisabled]="busy() || ((decision === 'return' || decision === 'correct') && !note.trim())"
   [nzOkLoading]="busy()"
   [nzClosable]="!busy()"
+  [nzMaskClosable]="!busy()"
   [nzKeyboard]="!busy()"
   (nzOnCancel)="decision = null"
   (nzOnOk)="decision && change(decision)"

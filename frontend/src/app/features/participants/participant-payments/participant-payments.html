@@ -135,6 +135,7 @@
   [nzOkDanger]="true"
   [nzOkLoading]="busy()"
   [nzOkDisabled]="!reason.trim() || busy()"
+  [nzMaskClosable]="!busy()"
   [nzKeyboard]="!busy()"
   [nzClosable]="!busy()"
   (nzOnCancel)="reversing = null"
