@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Button, Input } from '@shared/components';
+import { Badge, Button, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
+import { NzDrawerModule } from 'ng-zorro-antd/drawer';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { firstValueFrom } from 'rxjs';
 
@@ -35,7 +36,7 @@ const currentYear = Number(new Intl.DateTimeFormat('da', { timeZone: 'Europe/Cop
 
 @Component({
   selector: 'app-organizer-areas',
-  imports: [FormsModule, Button, Input, TranslatePipe, NzTableModule],
+  imports: [FormsModule, Badge, Button, Input, TranslatePipe, NzDrawerModule, NzTableModule],
   templateUrl: './organizer-areas.html',
   styleUrl: './organizer-areas.scss',
 })
@@ -50,6 +51,33 @@ export class OrganizerAreasComponent implements OnInit {
   readonly years = Array.from({ length: 101 }, (_, index) => 2100 - index);
   readonly showArchived = signal(false);
   readonly visible = computed(() => this.rows().filter(row => this.showArchived() || !row.area.isArchived));
+  readonly drawerWidth = 'min(100vw, 36rem)';
+  readonly assignments = computed(() => {
+    const people = this.people();
+    const groups = new Map<string, { key: string; name: string | null; rows: AreaRow[] }>();
+    for (const row of this.rows()) {
+      if (row.area.isArchived) continue;
+      const contacts = row.assignment?.hagContacts ?? [];
+      if (contacts.length === 0) {
+        const unassigned = groups.get('unassigned') ?? { key: 'unassigned', name: null, rows: [] };
+        unassigned.rows.push(row);
+        groups.set(unassigned.key, unassigned);
+      }
+      for (const contact of contacts) {
+        const name = people.find(person => person.id === contact.userId)?.name || contact.name;
+        if (!name) continue;
+        const key = contact.userId === null ? 'name:' + name.toLowerCase() : 'user:' + contact.userId;
+        const group = groups.get(key) ?? { key, name, rows: [] };
+        if (!group.rows.includes(row)) group.rows.push(row);
+        groups.set(key, group);
+      }
+    }
+    return [...groups.values()].sort((a, b) => {
+      if (!a.name) return 1;
+      if (!b.name) return -1;
+      return a.name.localeCompare(b.name, 'da');
+    });
+  });
   areaEditor: { id: number | null; input: AreaInput } | null = null;
   yearEditor: { row: AreaRow; input: Assignment } | null = null;
 
@@ -118,6 +146,13 @@ export class OrganizerAreasComponent implements OnInit {
           }
         : { hagContacts: [], areaLeads: [], notes: null, budgetSubmitted: false },
     };
+  }
+
+  public closeEditor() {
+    if (this.busy()) return;
+    this.areaEditor = null;
+    this.yearEditor = null;
+    this.error.set('');
   }
 
   public async saveArea() {

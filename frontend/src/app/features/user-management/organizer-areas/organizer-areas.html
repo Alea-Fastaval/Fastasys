@@ -1,171 +1,242 @@
-<section class="page">
-  <header>
+<section class="page" aria-labelledby="organizer-areas-title">
+  <header class="page-heading">
     <div>
-      <h1>{{ 'organizerAreas.title' | translate }}</h1>
+      <h1 id="organizer-areas-title">{{ 'organizerAreas.title' | translate }} (Fastaval {{ year() }})</h1>
       <p>{{ 'organizerAreas.intro' | translate }}</p>
     </div>
-    <app-button icon="plus" [label]="'organizerAreas.new' | translate" [disabled]="busy()" (click)="editArea()" />
+    <app-button
+      appearance="primary"
+      icon="plus"
+      [label]="'organizerAreas.new' | translate"
+      [disabled]="busy()"
+      (click)="editArea()"
+    />
   </header>
-  @if (error()) {
-  <p role="alert">{{ error() | translate }}</p>
-  } @if (areaEditor; as editor) {
-  <form class="editor" #areaForm="ngForm" (ngSubmit)="saveArea()">
-    <h2>{{ (editor.id === null ? 'organizerAreas.new' : 'organizerAreas.edit') | translate }}</h2>
-    <label
-      >{{ 'organizerAreas.area' | translate }}
-      <input appInput name="nameDanish" required maxlength="150" [(ngModel)]="editor.input.nameDanish"
-    /></label>
-    <label
-      >{{ 'organizerAreas.englishName' | translate }}
-      <input appInput name="nameEnglish" maxlength="150" [(ngModel)]="editor.input.nameEnglish"
-    /></label>
-    <label
-      >{{ 'organizerAreas.subcategory' | translate }}
-      <input appInput name="subcategory" maxlength="150" [(ngModel)]="editor.input.subcategory"
-    /></label>
-    <label
-      >{{ 'organizerAreas.email' | translate }}
-      <input appInput type="email" email name="areaEmail" maxlength="254" [(ngModel)]="editor.input.areaEmail"
-    /></label>
-    <div class="actions">
-      <app-button
-        type="submit"
-        [disabled]="busy() || areaForm.invalid === true || !editor.input.nameDanish.trim()"
-        [label]="'organizerAreas.save' | translate"
-      />
-      <app-button
-        appearance="quiet"
-        [disabled]="busy()"
-        [label]="'organizerAreas.cancel' | translate"
-        (click)="areaEditor = null"
-      />
+
+  @if (error() && !areaEditor && !yearEditor) {
+  <p class="feedback" role="alert">{{ error() | translate }}</p>
+  }
+  <section class="catalog" [attr.aria-label]="'organizerAreas.title' | translate">
+    <div class="filters">
+      <label class="inline"
+        >{{ 'organizerAreas.year' | translate }}
+        <select [disabled]="loading() || busy()" [ngModel]="year()" (ngModelChange)="year.set($event); refresh()">
+          @for (option of years; track option) {
+          <option [ngValue]="option">{{ option }}</option>
+          }
+        </select>
+      </label>
+      <label class="inline"
+        ><input type="checkbox" [ngModel]="showArchived()" (ngModelChange)="showArchived.set($event)" />
+        {{ 'organizerAreas.showArchived' | translate }}
+      </label>
     </div>
-  </form>
-  } @if (yearEditor; as editor) {
-  <form class="editor" (ngSubmit)="saveYear()">
-    <h2>{{ editor.row.area.nameDanish }} · {{ year() }}</h2>
-    @for (group of contactGroups; track group.key) {
-    <fieldset>
-      <legend>{{ group.label | translate }}</legend>
-      @for (contact of editor.input[group.key]; track contact; let index = $index) {
-      <div class="contact">
-        <label
-          >{{ 'organizerAreas.account' | translate }}
-          <select [name]="group.key + '-user-' + index" [(ngModel)]="contact.userId">
-            <option [ngValue]="null">{{ 'organizerAreas.noUser' | translate }}</option>
-            @if (contact.userId !== null && !isListed(contact.userId)) {
-            <option [ngValue]="contact.userId">{{ contact.name }}</option>
-            } @for (person of people(); track person.id) {
-            <option [ngValue]="person.id">{{ person.name }}</option>
+    <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="'organizerAreas.table' | translate">
+      <nz-table
+        #table
+        nzSize="small"
+        [nzShowPagination]="false"
+        [nzFrontPagination]="false"
+        [nzData]="visible()"
+        [nzLoading]="loading()"
+        [nzNoResult]="'organizerAreas.empty' | translate"
+      >
+        <thead>
+          <tr>
+            @for (key of ['areaAndSubcategory', 'lead', 'hag', 'email', 'budgetStatus', 'actions']; track key) {
+            <th scope="col">{{ ('organizerAreas.' + key) | translate }}</th>
             }
-          </select>
-        </label>
-        @if (contact.userId === null) {
-        <label
-          >{{ 'organizerAreas.fallbackName' | translate }}
-          <input appInput [name]="group.key + '-name-' + index" maxlength="150" [(ngModel)]="contact.name" />
-        </label>
-        }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of table.data; track row.area.id) {
+          <tr>
+            <th class="area-cell" scope="row">
+              <strong>{{ row.area.nameDanish }}</strong>
+              @if (row.area.subcategory) { <small>{{ row.area.subcategory }}</small> }
+            </th>
+            <td>{{ contactNames(row.assignment?.areaLeads) }}</td>
+            <td>{{ contactNames(row.assignment?.hagContacts) }}</td>
+            <td>@if (row.area.areaEmail; as email) { <a [href]="'mailto:' + email">{{ email }}</a> } @else { – }</td>
+            <td class="status-cell">
+              <app-badge [variant]="row.assignment?.budgetSubmitted ? 'success' : 'neutral'">
+                {{ (row.assignment?.budgetSubmitted ? 'organizerAreas.submitted' : 'organizerAreas.notMarked') |
+                translate }}
+              </app-badge>
+            </td>
+            <td>
+              <div class="row-actions">
+                @if (!row.area.isArchived) {
+                <app-button
+                  size="small"
+                  [disabled]="busy()"
+                  [label]="'organizerAreas.edit' | translate"
+                  (click)="editArea(row)"
+                />
+                <app-button
+                  size="small"
+                  [disabled]="busy() || loading()"
+                  [label]="'organizerAreas.editYear' | translate"
+                  (click)="editYear(row)"
+                />
+                } @if (row.area.id > 2) {
+                <app-button
+                  size="small"
+                  appearance="quiet"
+                  [disabled]="busy()"
+                  [label]="(row.area.isArchived ? 'organizerAreas.restore' : 'organizerAreas.archive') | translate"
+                  (click)="archive(row)"
+                />
+                }
+              </div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </nz-table>
+    </div>
+  </section>
+
+  <section class="allocation" aria-labelledby="annual-allocation">
+    <h2 id="annual-allocation">{{ 'organizerAreas.allocation' | translate }}</h2>
+    <p>{{ 'organizerAreas.allocationHelp' | translate }}</p>
+    @if (!loading()) {
+    <div class="allocation-grid">
+      @for (group of assignments(); track group.key) {
+      <article class="contact-card">
+        <h3>
+          {{ group.name ? (('organizerAreas.hag' | translate) + ': ' + group.name) : ('organizerAreas.unassigned' |
+          translate) }}
+        </h3>
+        <ul>
+          @for (row of group.rows; track row.area.id) {
+          <li>
+            <span>{{ row.area.nameDanish }}</span>
+            <app-button
+              size="small"
+              [disabled]="busy()"
+              [label]="'organizerAreas.editAssignment' | translate"
+              (click)="editYear(row)"
+            />
+          </li>
+          }
+        </ul>
+      </article>
+      } @empty {
+      <p>{{ 'organizerAreas.empty' | translate }}</p>
+      }
+    </div>
+    }
+  </section>
+</section>
+<nz-drawer
+  [nzVisible]="!!(areaEditor || yearEditor)"
+  [nzTitle]="yearEditor ? (yearEditor.row.area.nameDanish + ' · ' + year()) : ((areaEditor?.id ? 'organizerAreas.edit' : 'organizerAreas.new') | translate)"
+  [nzWidth]="drawerWidth"
+  [nzMaskClosable]="!busy()"
+  [nzKeyboard]="!busy()"
+  (nzOnClose)="closeEditor()"
+>
+  <ng-container *nzDrawerContent>
+    @if (error()) {
+    <p class="feedback" role="alert">{{ error() | translate }}</p>
+    } @if (areaEditor; as editor) {
+    <form class="editor" #areaForm="ngForm" (ngSubmit)="saveArea()">
+      <label
+        >{{ 'organizerAreas.area' | translate }}
+        <input appInput name="nameDanish" required maxlength="150" [(ngModel)]="editor.input.nameDanish"
+      /></label>
+      <label
+        >{{ 'organizerAreas.englishName' | translate }}
+        <input appInput name="nameEnglish" maxlength="150" [(ngModel)]="editor.input.nameEnglish"
+      /></label>
+      <label
+        >{{ 'organizerAreas.subcategory' | translate }}
+        <input appInput name="subcategory" maxlength="150" [(ngModel)]="editor.input.subcategory"
+      /></label>
+      <label
+        >{{ 'organizerAreas.email' | translate }}
+        <input appInput type="email" email name="areaEmail" maxlength="254" [(ngModel)]="editor.input.areaEmail"
+      /></label>
+      <div class="actions">
+        <app-button
+          appearance="primary"
+          type="submit"
+          [disabled]="busy() || areaForm.invalid === true || !editor.input.nameDanish.trim()"
+          [label]="'organizerAreas.save' | translate"
+        />
         <app-button
           appearance="quiet"
           [disabled]="busy()"
-          [label]="'organizerAreas.removeContact' | translate"
-          (click)="removeContact(editor.input[group.key], index)"
+          [label]="'organizerAreas.cancel' | translate"
+          (click)="closeEditor()"
         />
       </div>
-      }
-      <app-button
-        appearance="quiet"
-        icon="plus"
-        [disabled]="busy() || editor.input[group.key].length >= 25"
-        [label]="'organizerAreas.addContact' | translate"
-        (click)="addContact(editor.input[group.key])"
-      />
-    </fieldset>
-    }
-    <label
-      >{{ 'organizerAreas.notes' | translate }}
-      <textarea name="notes" maxlength="4000" [(ngModel)]="editor.input.notes"></textarea>
-    </label>
-    <label class="inline"
-      ><input name="budgetSubmitted" type="checkbox" [(ngModel)]="editor.input.budgetSubmitted" /> {{
-      'organizerAreas.budgetSubmitted' | translate }}</label
-    >
-    <div class="actions">
-      <app-button type="submit" [disabled]="busy()" [label]="'organizerAreas.save' | translate" />
-      <app-button
-        appearance="quiet"
-        [disabled]="busy()"
-        [label]="'organizerAreas.cancel' | translate"
-        (click)="yearEditor = null"
-      />
-    </div>
-  </form>
-  }
-  <div class="actions">
-    <label class="inline"
-      >{{ 'organizerAreas.year' | translate }}
-      <select
-        [disabled]="loading() || busy() || yearEditor !== null"
-        [ngModel]="year()"
-        (ngModelChange)="year.set($event); refresh()"
-      >
-        @for (option of years; track option) {
-        <option [ngValue]="option">{{ option }}</option>
-        }
-      </select>
-    </label>
-    <label class="inline"
-      ><input type="checkbox" [ngModel]="showArchived()" (ngModelChange)="showArchived.set($event)" /> {{
-      'organizerAreas.showArchived' | translate }}</label
-    >
-  </div>
-  <div class="table-wrap">
-    <nz-table #table [nzData]="visible()" [nzLoading]="loading()" [nzNoResult]="'organizerAreas.empty' | translate">
-      <thead>
-        <tr>
-          @for (key of ['area', 'subcategory', 'email', 'hag', 'lead', 'budgetSubmitted', 'actions']; track key) {
-          <th scope="col">{{ ('organizerAreas.' + key) | translate }}</th>
-          }
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of table.data; track row.area.id) {
-        <tr>
-          <th scope="row">{{ row.area.nameDanish }}</th>
-          <td>{{ row.area.subcategory || '–' }}</td>
-          <td>@if (row.area.areaEmail; as email) { <a [href]="'mailto:' + email">{{ email }}</a> } @else { – }</td>
-          <td>{{ contactNames(row.assignment?.hagContacts) }}</td>
-          <td>{{ contactNames(row.assignment?.areaLeads) }}</td>
-          <td>{{ (row.assignment?.budgetSubmitted ? 'organizerAreas.yes' : 'organizerAreas.no') | translate }}</td>
-          <td>
-            <div class="actions">
-              @if (!row.area.isArchived) {
-              <app-button
-                appearance="quiet"
-                [disabled]="busy()"
-                [label]="'organizerAreas.edit' | translate"
-                (click)="editArea(row)"
-              />
-              <app-button
-                appearance="quiet"
-                [disabled]="busy() || loading()"
-                [label]="'organizerAreas.editYear' | translate"
-                (click)="editYear(row)"
-              />
-              } @if (row.area.id > 2) {
-              <app-button
-                appearance="quiet"
-                [disabled]="busy() || areaEditor !== null || yearEditor !== null"
-                [label]="(row.area.isArchived ? 'organizerAreas.restore' : 'organizerAreas.archive') | translate"
-                (click)="archive(row)"
-              />
+    </form>
+    } @if (yearEditor; as editor) {
+    <form class="editor" (ngSubmit)="saveYear()">
+      @for (group of contactGroups; track group.key) {
+      <fieldset>
+        <legend>{{ group.label | translate }}</legend>
+        @for (contact of editor.input[group.key]; track contact; let index = $index) {
+        <div class="contact">
+          <label
+            >{{ 'organizerAreas.account' | translate }}
+            <select [name]="group.key + '-user-' + index" [(ngModel)]="contact.userId">
+              <option [ngValue]="null">{{ 'organizerAreas.noUser' | translate }}</option>
+              @if (contact.userId !== null && !isListed(contact.userId)) {
+              <option [ngValue]="contact.userId">{{ contact.name }}</option>
+              } @for (person of people(); track person.id) {
+              <option [ngValue]="person.id">{{ person.name }}</option>
               }
-            </div>
-          </td>
-        </tr>
+            </select>
+          </label>
+          @if (contact.userId === null) {
+          <label
+            >{{ 'organizerAreas.fallbackName' | translate }}
+            <input appInput [name]="group.key + '-name-' + index" maxlength="150" [(ngModel)]="contact.name" />
+          </label>
+          }
+          <app-button
+            appearance="quiet"
+            [disabled]="busy()"
+            [label]="'organizerAreas.removeContact' | translate"
+            (click)="removeContact(editor.input[group.key], index)"
+          />
+        </div>
         }
-      </tbody>
-    </nz-table>
-  </div>
-</section>
+        <app-button
+          appearance="quiet"
+          icon="plus"
+          [disabled]="busy() || editor.input[group.key].length >= 25"
+          [label]="'organizerAreas.addContact' | translate"
+          (click)="addContact(editor.input[group.key])"
+        />
+      </fieldset>
+      }
+      <label
+        >{{ 'organizerAreas.notes' | translate }}
+        <textarea name="notes" maxlength="4000" [(ngModel)]="editor.input.notes"></textarea>
+      </label>
+      <label class="inline"
+        ><input name="budgetSubmitted" type="checkbox" [(ngModel)]="editor.input.budgetSubmitted" /> {{
+        'organizerAreas.budgetSubmitted' | translate }}</label
+      >
+      <div class="actions">
+        <app-button
+          appearance="primary"
+          type="submit"
+          [disabled]="busy()"
+          [label]="'organizerAreas.save' | translate"
+        />
+        <app-button
+          appearance="quiet"
+          [disabled]="busy()"
+          [label]="'organizerAreas.cancel' | translate"
+          (click)="closeEditor()"
+        />
+      </div>
+    </form>
+    }
+  </ng-container>
+</nz-drawer>

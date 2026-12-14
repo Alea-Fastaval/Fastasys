@@ -34,6 +34,25 @@ describe('Organizer areas', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Baren');
+    component.rows.set([
+      {
+        ...row,
+        assignment: {
+          hagContacts: [
+            { userId: 42, name: null },
+            { userId: null, name: 'Eksempel HA' },
+          ],
+          areaLeads: [],
+          budgetSubmitted: false,
+          notes: null,
+        },
+      },
+      { ...row, area: { ...row.area, id: 9, nameDanish: 'Arkiveret område', isArchived: true } },
+    ]);
+    expect(component.assignments().map(group => [group.name, group.rows.map(item => item.area.nameDanish)])).toEqual([
+      ['Eksempel HA', ['Baren']],
+      ['Testperson', ['Baren']],
+    ]);
     component.editYear(row);
     const editor = component.yearEditor;
     if (!editor) throw new Error('The year editor did not open');
