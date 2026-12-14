@@ -15,6 +15,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<Participant> Participants => Set<Participant>();
     public DbSet<ParticipantCategory> ParticipantCategories => Set<ParticipantCategory>();
     public DbSet<OrganizerArea> OrganizerAreas => Set<OrganizerArea>();
+    public DbSet<AnnualCalendarEntry> AnnualCalendarEntries => Set<AnnualCalendarEntry>();
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<ActivitySettings> ActivitySettings => Set<ActivitySettings>();

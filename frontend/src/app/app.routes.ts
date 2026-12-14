@@ -75,6 +75,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
     data: { page: ['infosysNav.overview'] },
   },
+  {
+    path: 'aarshjul',
+    loadComponent: () =>
+      import('./features/annual-calendar/annual-calendar').then(module => module.AnnualCalendarComponent),
+    data: { page: ['annualCalendar.title'], standalonePage: true },
+  },
   { path: 'login', component: LoginComponent, data: { page: ['nav.login'], standalonePage: true } },
   // Use the closed page until the participant client can complete signup against the new API.
   { path: 'signup', component: SignupClosedComponent, data: { page: ['nav.signup'], standalonePage: true } },
@@ -430,6 +436,13 @@ export const routes: Routes = [
       ),
     canActivate: [authGuard, adminManagementGuard],
     data: { page: ['infosysNav.admin', 'catalog.title'] },
+  },
+  {
+    path: 'user-management/aarshjul',
+    loadComponent: () =>
+      import('./features/annual-calendar/annual-calendar-admin').then(module => module.AnnualCalendarAdminComponent),
+    canActivate: [authGuard, adminManagementGuard],
+    data: { page: ['infosysNav.admin', 'annualCalendar.title'] },
   },
   { path: 'user-management', redirectTo: 'user-management/users', pathMatch: 'full' },
   {

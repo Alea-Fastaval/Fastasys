@@ -1,0 +1,196 @@
+:host {
+  display: block;
+}
+
+.calendar {
+  --paper: light-dark(#fbf8f1, #211b17);
+  --ink: light-dark(#241911, #fff3e7);
+  --fine: light-dark(#52443a, #e5cdbb);
+  --edge: light-dark(#d7c3b5, #745d4c);
+  --card: light-dark(#fff, #2b231e);
+  --highlight: light-dark(#ffeedd, #4a321d);
+  --line: light-dark(#847468, #ba977b);
+  --accent: #f5a621;
+  background: var(--paper);
+  color: var(--ink);
+  min-height: calc(100dvh - 4rem);
+  padding: clamp(1.25rem, 5vw, 4rem) 1rem 3rem;
+}
+
+.timeline-width {
+  max-width: 47.5rem;
+  margin-inline: auto;
+}
+
+.hero {
+  border-block-start: 4px solid var(--accent);
+  padding-block-start: 1.4rem;
+  margin-block-end: 1.7rem;
+}
+
+.eyebrow {
+  display: block;
+  font-size: 0.79rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-weight: 750;
+}
+
+.hero h1,
+.month h2 {
+  font-family: Georgia, ui-serif, serif;
+  color: var(--ink);
+}
+
+.hero h1 {
+  font-size: clamp(2rem, 6vw, 3.65rem);
+  letter-spacing: -0.038em;
+  line-height: 1;
+  margin: 0.65rem 0 0.7rem;
+}
+
+.hero p,
+.highlight p,
+.event p,
+.zone {
+  color: var(--fine);
+  margin: 0;
+}
+
+.highlight {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.45rem 1rem;
+  background: var(--highlight);
+  border: 1px solid var(--edge);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 0.5rem;
+  padding: 1rem 1.15rem;
+  margin-block-end: 1.25rem;
+}
+
+.highlight h2 {
+  margin: 0 0 0.25rem;
+  color: var(--fine);
+}
+
+.highlight strong {
+  font-size: 1.14rem;
+}
+
+.filters,
+.months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-block-end: 0.85rem;
+}
+
+.pill,
+.category {
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem;
+}
+
+.pill {
+  min-height: 2rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.pill[aria-pressed='true'] {
+  background: var(--accent);
+  color: #241911;
+  border-color: #704913;
+}
+
+.months a {
+  margin: 0.2rem 0.45rem 0.2rem 0;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.month h2 {
+  font-size: 1.5rem;
+  margin: 1.35rem 0 0.45rem;
+  scroll-margin-top: 5rem;
+}
+
+.month ol {
+  list-style: none;
+  padding-inline-start: 1.15rem;
+  border-inline-start: 1px solid var(--edge);
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+}
+
+.month li {
+  position: relative;
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(7rem, 10.5rem) minmax(0, 1fr) auto;
+  gap: 0.35rem 0.75rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+  background: var(--card);
+}
+
+.month li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -1.43rem;
+  inset-block-start: 1.05rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.event h3 {
+  color: var(--ink);
+  margin: 0 0 0.18rem;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.event p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.event-date small {
+  display: block;
+  color: var(--fine);
+}
+
+.category {
+  background: var(--highlight);
+  font-size: 0.75rem;
+  justify-self: start;
+}
+
+.zone {
+  margin-block-start: 1.1rem;
+}
+
+.calendar :focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 3px;
+}
+
+@media (max-width: 36rem) {
+  .month li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .event {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
