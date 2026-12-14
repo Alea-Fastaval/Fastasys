@@ -1,4 +1,5 @@
 .fs-menu.ant-menu {
+  box-sizing: border-box;
   width: 100%;
   margin: 0;
   padding: var(--fs-space-2);
@@ -12,6 +13,17 @@
 
   .ant-menu-submenu-inline > .ant-menu-submenu-title .fs-menu-trigger {
     padding-inline-end: 32px;
+  }
+
+  &.ant-menu-inline .ant-menu-item,
+  &.ant-menu-inline .ant-menu-submenu-title {
+    box-sizing: border-box;
+    // The vendor's extra pixel is for its selection border, which this menu doesn't use.
+    width: 100%;
+  }
+
+  .ant-menu-title-content {
+    min-inline-size: 0;
   }
 
   .ant-menu-submenu-arrow {
@@ -97,6 +109,9 @@
   }
 
   .fs-menu-entry {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     display: flex;
     align-items: center;
     gap: var(--fs-space-2);

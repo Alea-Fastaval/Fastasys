@@ -130,6 +130,7 @@ export class SelectChoice<T> {
       width: 100%;
     }
     select {
+      box-sizing: border-box;
       min-width: 0;
       min-height: var(--app-select-native-height, var(--fs-control-height, 32px));
       padding-inline: 10px;
