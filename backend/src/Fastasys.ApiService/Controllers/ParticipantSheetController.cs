@@ -54,7 +54,7 @@ public class ParticipantSheetController(InfosysDbContext db) : ControllerBase
                 HasConfirmedSignup = db.SignupSubmissions.Any(s => s.ParticipantId == p.Id && s.ConfirmedAt != null),
                 // A recorded staff check-in is evidence of attendance, not proof of signup. A linked draft
                 // without a confirmation cannot take the fallback, and check-in undo removes eligibility.
-                IsEligibleByStaffCheckIn = p.CheckedInAt != null && !p.IsNoShow &&
+                IsEligibleByStaffCheckIn = p.CheckedInAt != null &&
                     !db.SignupSubmissions.Any(s => s.ParticipantId == p.Id),
             })
             .Where(p => p.HasConfirmedSignup || p.IsEligibleByStaffCheckIn)

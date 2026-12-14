@@ -18,8 +18,8 @@ describe('cellText (what Infosys shows in the list)', () => {
   const text = (column: ListColumn, value: unknown) => cellText(column, value, 'ja', 'nej');
 
   it('shows the stored values', () => {
-    expect(text('isNoShow', true)).toBe('ja');
-    expect(text('smsSignup', false)).toBe('nej');
+    expect(text('isAnnulled', true)).toBe('ja');
+    expect(text('isAnnulled', false)).toBe('nej');
     expect(text('activityLanguages', ['Danish', 'Scandinavian'])).toBe('dansk,skandinavisk');
     expect(text('sleepingAreas', ['Organizer', 'Sober'])).toBe('organizer,sober');
     expect(text('preferredLanguage', 'English')).toBe('en');
@@ -53,9 +53,9 @@ describe('filterRows (the list’s search field)', () => {
 
 describe('sortRows', () => {
   const rows = [
-    row(1, 'Østergaard', { amountPaid: 100, isNoShow: false, city: 'Lokale 10' }),
-    row(2, 'Andersen', { amountPaid: 20, isNoShow: true, city: 'Lokale 2' }),
-    row(3, 'Zacho', { amountPaid: 100, isNoShow: true, city: 'Åby' }),
+    row(1, 'Østergaard', { amountPaid: 100, isAnnulled: false, city: 'Lokale 10' }),
+    row(2, 'Andersen', { amountPaid: 20, isAnnulled: true, city: 'Lokale 2' }),
+    row(3, 'Zacho', { amountPaid: 100, isAnnulled: true, city: 'Åby' }),
   ];
   const ids = (sorted: ParticipantRow[]) => sorted.map(r => r.id);
 
@@ -71,7 +71,7 @@ describe('sortRows', () => {
   });
 
   it('puts ja before nej', () => {
-    expect(ids(sortRows(rows, 'isNoShow', 'asc'))).toEqual([2, 3, 1]);
+    expect(ids(sortRows(rows, 'isAnnulled', 'asc'))).toEqual([2, 3, 1]);
   });
 });
 
@@ -94,7 +94,7 @@ describe('the searches in the URL', () => {
       {
         criteria: {
           city: 'Aarhus',
-          isNoShow: false,
+          isAnnulled: false,
           isCheckedIn: false,
           categoryId: 2,
           activityLanguages: ['Danish' as const],
@@ -114,6 +114,8 @@ describe('the searches in the URL', () => {
     '[{"quick":"a","extra":1}]',
     '[{"criteria":{},"logic":"Maybe","combination":"New"}]',
     '[{"criteria":{"password":"x"},"logic":"And","combination":"New"}]',
+    '[{"criteria":{"smsSignup":true},"logic":"And","combination":"New"}]',
+    '[{"criteria":{"isNoShow":true},"logic":"And","combination":"New"}]',
     '[{"criteria":{"categoryId":"2"},"logic":"And","combination":"New"}]',
     '[{"criteria":{"activityLanguages":["Klingon"]},"logic":"And","combination":"New"}]',
     '[{"criteria":{"tickets":{"4":true}},"logic":"And","combination":"New"}]',

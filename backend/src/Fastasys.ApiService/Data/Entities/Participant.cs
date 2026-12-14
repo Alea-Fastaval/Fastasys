@@ -74,7 +74,7 @@ public class Participant
 
     public bool PhotoConsent { get; set; }
 
-    // Infosys: medbringer_mobil ("Tilmeldt SMS")
+    // Legacy Infosys medbringer_mobil value for existing signup templates. Not a push notification preference.
     public bool SmsSignup { get; set; }
 
     // Infosys: brugerkategori_id
@@ -124,8 +124,10 @@ public class Participant
     // Infosys: financial_struggle
     public bool FinancialSupport { get; set; }
 
-    // Infosys: udeblevet, annulled, activity_lock
+    // Historical Infosys udeblevet column. No longer written or used to determine attendance.
     public bool IsNoShow { get; set; }
+
+    // Infosys: annulled, activity_lock
     public bool IsAnnulled { get; set; }
     public bool IsActivityLocked { get; set; }
 

@@ -144,7 +144,7 @@ public class ParticipantSheetPostgresTests
         var time = new DateTime(2027, 3, 25, 10, 0, 0, DateTimeKind.Utc);
         var attendee = new Participant { FirstName = "Staff-created guest", Email = "synthetic@example.invalid" };
         var incomplete = new Participant { FirstName = "Draft guest" };
-        var noShow = new Participant { FirstName = "No-show guest", CheckedInAt = time, IsNoShow = true };
+        var legacyNoShow = new Participant { FirstName = "Guest with a legacy no-show flag", CheckedInAt = time, IsNoShow = true };
         var annulled = new Participant { FirstName = "Cancelled guest", CheckedInAt = time, IsAnnulled = true };
         var unlinkedDraft = new SignupSubmission
         {
@@ -153,7 +153,7 @@ public class ParticipantSheetPostgresTests
         };
         var linkedDraft = new SignupSubmission { Token = Guid.NewGuid().ToString("N"), Participant = incomplete };
         var allocatedRun = MakeRun("Actual allocation", time, new Room { Name = "Synthetic room" });
-        db.AddRange(attendee, noShow, annulled, unlinkedDraft, linkedDraft,
+        db.AddRange(attendee, legacyNoShow, annulled, unlinkedDraft, linkedDraft,
             new RunSeat { Run = allocatedRun, Participant = attendee, Role = RunSeatRole.Player, SeatNumber = 1 });
         await db.SaveChangesAsync(ct);
 
@@ -161,7 +161,7 @@ public class ParticipantSheetPostgresTests
         var checkIn = new CheckInController(db, Options.Create(new ConventionOptions()),
             TimeProvider.System, NullLogger<CheckInController>.Instance);
         Assert.IsType<NotFoundResult>((await sheet.Get(attendee.Id, ct)).Result);
-        Assert.IsType<NotFoundResult>((await sheet.Get(noShow.Id, ct)).Result);
+        Assert.True(Assert.IsType<ParticipantSheetDto>((await sheet.Get(legacyNoShow.Id, ct)).Value).IsBasedOnStaffCheckIn);
         Assert.IsType<NotFoundResult>((await sheet.Get(annulled.Id, ct)).Result);
 
         Assert.IsType<OkObjectResult>((await checkIn.CheckInParticipant(attendee.Id, new(), ct)).Result);

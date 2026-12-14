@@ -7,7 +7,7 @@ Fastasys change is **staff-only** and does not recreate external access.
 
 A confirmed Fastasys signup still qualifies as before. Without one, the
 preview is available only when staff completed check-in, it has not been
-undone, the participant is not an annulled participant or a no-show, and
+undone, the participant is not annulled, and
 no Fastasys signup is linked to that participant. The preview labels this
 case as staff check-in, not as confirmation. It is read-only and shows
 only the existing participant-facing projection.

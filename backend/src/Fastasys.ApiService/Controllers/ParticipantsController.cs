@@ -44,7 +44,6 @@ public record ParticipantDto(
     // "Afregnet ved check-in" (Participant.CheckInBalance): null until checked in. The Pris box shows "Forudbetalt" as
     // AmountPaid - CheckInBalance, what was paid before check-in (agreed 2026-12-08).
     int? CheckInBalance,
-    bool SmsSignup,
     // Infosys "Vis forrige" / "Vis næste": the participant with the nearest lower / higher id
     int? PreviousId,
     int? NextId,
@@ -162,7 +161,6 @@ public record ParticipantDetailsDto(
     bool SetupHelpMonday,
     bool SetupHelpTuesday,
     bool FinancialSupport,
-    bool IsNoShow,
     bool IsAnnulled,
     bool IsActivityLocked,
     DateTime SignedUpAt,
@@ -334,7 +332,6 @@ public abstract record ParticipantFieldsDto
     public string? ZipCode { get; init; }
     public string? City { get; init; }
     public string? PhoneNumber { get; init; }
-    public bool SmsSignup { get; init; }
     public PreferredLanguage PreferredLanguage { get; init; }
     public bool SuperHero { get; init; }
     public bool IsAuthorOrDesigner { get; init; }
@@ -342,7 +339,6 @@ public abstract record ParticipantFieldsDto
     public bool SetupHelpTuesday { get; init; }
     public int DesiredActivities { get; init; }
     public int DesiredHeroTasks { get; init; }
-    public bool IsNoShow { get; init; }
     public bool SuperGameMaster { get; init; }
     public string? YouthClub { get; init; }
 
@@ -763,7 +759,6 @@ public class ParticipantsController : ControllerBase
         participant.ZipCode = dto.ZipCode ?? string.Empty;
         participant.City = dto.City ?? string.Empty;
         participant.PhoneNumber = dto.PhoneNumber ?? string.Empty;
-        participant.SmsSignup = dto.SmsSignup;
         participant.PreferredLanguage = dto.PreferredLanguage;
         participant.SuperHero = dto.SuperHero;
         participant.IsAuthorOrDesigner = dto.IsAuthorOrDesigner;
@@ -771,7 +766,6 @@ public class ParticipantsController : ControllerBase
         participant.SetupHelpTuesday = dto.SetupHelpTuesday;
         participant.DesiredActivities = dto.DesiredActivities;
         participant.DesiredHeroTasks = dto.DesiredHeroTasks;
-        participant.IsNoShow = dto.IsNoShow;
         participant.SuperGameMaster = dto.SuperGameMaster;
         participant.YouthClub = dto.YouthClub ?? string.Empty;
         participant.OrganizerAreaId = dto.OrganizerAreaId;
@@ -816,7 +810,6 @@ public class ParticipantsController : ControllerBase
             case "juniorComment": return SetText(value, null, v => p.JuniorComment = v);
             case "sleepingNote": return SetText(value, null, v => p.SleepingNote = v);
 
-            case "smsSignup": return SetBool(value, v => p.SmsSignup = v);
             case "photoConsent": return SetBool(value, v => p.PhotoConsent = v);
             case "isAuthorOrDesigner": return SetBool(value, v => p.IsAuthorOrDesigner = v);
             case "superGameMaster": return SetBool(value, v => p.SuperGameMaster = v);
@@ -825,7 +818,6 @@ public class ParticipantsController : ControllerBase
             case "setupHelpMonday": return SetBool(value, v => p.SetupHelpMonday = v);
             case "setupHelpTuesday": return SetBool(value, v => p.SetupHelpTuesday = v);
             case "financialSupport": return SetBool(value, v => p.FinancialSupport = v);
-            case "isNoShow": return SetBool(value, v => p.IsNoShow = v);
             case "isAnnulled": return SetBool(value, v => p.IsAnnulled = v);
             case "isActivityLocked": return SetBool(value, v => p.IsActivityLocked = v);
 
@@ -1022,7 +1014,6 @@ public class ParticipantsController : ControllerBase
                 p.SetupHelpMonday,
                 p.SetupHelpTuesday,
                 p.FinancialSupport,
-                p.IsNoShow,
                 p.IsAnnulled,
                 p.IsActivityLocked,
                 p.SignedUpAt,
@@ -1081,7 +1072,6 @@ public class ParticipantsController : ControllerBase
             p.Category?.Name ?? string.Empty,
             p.AmountPaid,
             p.CheckInBalance,
-            p.SmsSignup,
             previousId,
             nextId,
             canEdit,

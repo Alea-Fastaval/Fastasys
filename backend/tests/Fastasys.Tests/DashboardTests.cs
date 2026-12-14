@@ -11,6 +11,11 @@ namespace Fastasys.Tests;
 
 public class DashboardTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
 {
+    private sealed class TestClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
     [Fact]
     public async Task DashboardRequiresSignIn()
     {
@@ -30,9 +35,9 @@ public class DashboardTests(TestWebApplicationFactory factory) : IClassFixture<T
         var options = new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new InfosysDbContext(options);
         var ct = TestContext.Current.CancellationToken;
-        var now = DateTime.UtcNow;
+        var now = new DateTime(2027, 3, 24, 12, 0, 0, DateTimeKind.Utc);
         var start = new DateOnly(2027, 3, 24);
-        var controller = new DashboardController(db, Options.Create(new ConventionOptions { Start = start }));
+        var controller = new DashboardController(db, Options.Create(new ConventionOptions { Start = start }), new TestClock(now));
 
         var empty = await controller.Get(ct);
         Assert.Equal(0, empty.Registrations.Total);
@@ -75,10 +80,38 @@ public class DashboardTests(TestWebApplicationFactory factory) : IClassFixture<T
         Assert.Equal(new[] { 1, 1, 0, 0, 0, 0 }, dashboard.Registrations.AgeBands);
         Assert.Equal(1, dashboard.Registrations.UnknownAge);
         Assert.Equal(9.5, dashboard.Registrations.AverageAge);
-        Assert.Equal(new DashboardCheckIns(2, 1, 2, 1), dashboard.CheckIns);
+        Assert.Equal(new DashboardCheckIns(2, 1, 2, null), dashboard.CheckIns);
         Assert.Equal(5, Assert.Single(dashboard.Food).Ordered);
         // The annulled participant's order is left out
         var wear = Assert.Single(dashboard.Wear);
         Assert.Equal(new DashboardOrderCount(1, "Hættetrøje", "Hoodie", null, 3, 2), wear);
+    }
+
+    [Theory]
+    // 28 March is the last day and the day Denmark switches to daylight saving.
+    [InlineData("2027-03-28T21:59:59Z", null)]
+    [InlineData("2027-03-28T22:00:00Z", 1)]
+    public async Task NoShowsRequireAnEligiblePaidRegistrationAfterTheCopenhagenEndDate(string instant, int? expected)
+    {
+        var options = new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new InfosysDbContext(options);
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.Parse(instant, System.Globalization.CultureInfo.InvariantCulture);
+        var signedUp = new DateTime(2027, 2, 15, 11, 0, 0, DateTimeKind.Utc);
+        var end = new DateOnly(2027, 3, 28);
+        db.SignupSettings.Add(new SignupSettings { DatesRevision = 1, ConventionEnd = end });
+        db.Participants.AddRange(
+            new Participant { Id = 1, SignedUpAt = signedUp, AmountPaid = 1 },
+            new Participant { Id = 2, SignedUpAt = signedUp, AmountPaid = 0, IsNoShow = true },
+            new Participant { Id = 3, SignedUpAt = signedUp, AmountPaid = -10 },
+            new Participant { Id = 4, SignedUpAt = signedUp, AmountPaid = 100, IsAnnulled = true },
+            new Participant { Id = 5, SignedUpAt = signedUp, AmountPaid = 100, CheckedInAt = signedUp.AddDays(40), IsNoShow = true },
+            new Participant { Id = 6, SignedUpAt = DateTime.MinValue, AmountPaid = 100 },
+            new Participant { Id = 7, SignedUpAt = new DateTime(2027, 3, 28, 22, 0, 0, DateTimeKind.Utc), AmountPaid = 100 }
+        );
+        await db.SaveChangesAsync(ct);
+
+        var controller = new DashboardController(db, Options.Create(new ConventionOptions { End = end.AddDays(1) }), new TestClock(now));
+        Assert.Equal(expected, (await controller.Get(ct)).CheckIns.NoShows);
     }
 }

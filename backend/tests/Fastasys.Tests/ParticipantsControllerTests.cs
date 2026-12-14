@@ -115,15 +115,15 @@ public class ParticipantsControllerTests
     public async Task Search_WithoutSearchesListsEveryoneWithTheChosenColumns()
     {
         using var db = CreateDbContext();
-        await AddAsync(db, 2, p => { p.FirstName = "Bo"; p.LastName = "B"; p.IsNoShow = true; p.ActivityLanguages = [ParticipantLanguage.English]; });
+        await AddAsync(db, 2, p => { p.FirstName = "Bo"; p.LastName = "B"; p.IsAnnulled = true; p.ActivityLanguages = [ParticipantLanguage.English]; });
         await AddAsync(db, 1, p => { p.FirstName = "Anna"; p.LastName = "A"; p.BirthDate = new DateOnly(2001, 2, 3); });
 
-        var result = Ok(await CreateController(db).Search(new SearchParticipantsDto(null, ["isNoShow", "country", "birthDate", "activityLanguages"])));
+        var result = Ok(await CreateController(db).Search(new SearchParticipantsDto(null, ["isAnnulled", "country", "birthDate", "activityLanguages"])));
 
         Assert.Null(result.DirectId);
         Assert.Equal([1, 2], result.Rows.Select(r => r.Id));
         Assert.Equal("Anna A", result.Rows[0].Name);
-        Assert.Equal(false, result.Rows[0].Values["isNoShow"]);
+        Assert.Equal(false, result.Rows[0].Values["isAnnulled"]);
         Assert.Equal("Danmark", result.Rows[0].Values["country"]);
         Assert.Equal(new DateOnly(2001, 2, 3), result.Rows[0].Values["birthDate"]);
         Assert.Equal(new List<ParticipantLanguage> { ParticipantLanguage.English }, result.Rows[1].Values["activityLanguages"]);
@@ -785,7 +785,8 @@ public class ParticipantsControllerTests
         Assert.True(await Accepted("preferredLanguage", "English"));
         Assert.False(await Accepted("preferredLanguage", "1"));
         Assert.False(await Accepted("isNoShow", "ja"));
-        Assert.True(await Accepted("isNoShow", true));
+        Assert.False(await Accepted("isNoShow", true));
+        Assert.False(await Accepted("smsSignup", true));
         Assert.False(await Accepted("extraVouchers", 128));
         Assert.True(await Accepted("maxGameMasterRuns", null));
     }

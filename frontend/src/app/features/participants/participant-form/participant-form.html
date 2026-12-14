@@ -128,10 +128,6 @@
           />
         </div>
 
-        <ng-container
-          *ngTemplateOutlet="yesNo; context: { name: 'smsSignup', label: 'participants.fields.smsSignup' }"
-        />
-
         <div class="form-field">
           <label for="participant-form-preferredLanguage"
             >{{ 'participants.fields.preferredLanguage' | translate }}</label
@@ -219,7 +215,6 @@
           />
         </div>
 
-        <ng-container *ngTemplateOutlet="yesNo; context: { name: 'isNoShow', label: 'participants.fields.isNoShow' }" />
         @if (participantId() !== null) {
         <ng-container
           *ngTemplateOutlet="yesNo; context: { name: 'isAnnulled', label: 'participants.fields.isAnnulled' }"

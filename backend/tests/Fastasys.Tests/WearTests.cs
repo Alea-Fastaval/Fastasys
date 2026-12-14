@@ -953,6 +953,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         await AddOrderAsync(db, 4, 4, 3, 1, false);
         var participant2 = await db.Participants.SingleAsync(p => p.Id == 2, Ct);
         participant2.IsNoShow = true;
+        participant2.CheckedInAt = null;
         var participant3 = await db.Participants.SingleAsync(p => p.Id == 3, Ct);
         participant3.CheckedInAt = new DateTime(2027, 3, 24, 10, 0, 0, DateTimeKind.Utc);
         await db.SaveChangesAsync(Ct);
@@ -963,7 +964,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
 
         Assert.Equal("alreadyReceived", await Reason("1"));
         Assert.False((await db.ParticipantWearOrders.AsNoTracking().SingleAsync(o => o.Id == 1, Ct)).IsReceived);
-        Assert.Equal("noShow", await Reason("2"));
+        Assert.Equal("notCheckedIn", await Reason("2"));
         // Participant 3 is annulled, though checked in
         Assert.Equal("annulled", await Reason("3"));
         Assert.False((await db.ParticipantWearOrders.AsNoTracking().SingleAsync(o => o.Id == 3, Ct)).IsReceived);

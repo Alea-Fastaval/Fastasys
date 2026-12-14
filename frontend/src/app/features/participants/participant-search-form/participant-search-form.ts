@@ -38,7 +38,6 @@ export interface SearchForm {
   city: string;
   country: string;
   phoneNumber: string;
-  smsSignup: YesNoChoice;
   activityLanguages: ParticipantLanguage[];
   superHero: YesNoChoice;
   desiredHeroTasks: number | null;
@@ -48,7 +47,6 @@ export interface SearchForm {
   desiredActivities: number | null;
   superGameMaster: YesNoChoice;
   financialSupport: YesNoChoice;
-  isNoShow: YesNoChoice;
   isAnnulled: YesNoChoice;
   youthClub: string;
   organizerAreaId: number | null;
@@ -79,7 +77,6 @@ export function newSearchForm(): SearchForm {
     city: '',
     country: '',
     phoneNumber: '',
-    smsSignup: '',
     activityLanguages: [],
     superHero: '',
     desiredHeroTasks: null,
@@ -89,7 +86,6 @@ export function newSearchForm(): SearchForm {
     desiredActivities: null,
     superGameMaster: '',
     financialSupport: '',
-    isNoShow: '',
     isAnnulled: '',
     youthClub: '',
     organizerAreaId: null,
@@ -122,14 +118,12 @@ const TEXT_FIELDS = [
   'notes',
 ] as const;
 const YES_NO_FIELDS = [
-  'smsSignup',
   'superHero',
   'setupHelpMonday',
   'setupHelpTuesday',
   'isAuthorOrDesigner',
   'superGameMaster',
   'financialSupport',
-  'isNoShow',
   'isAnnulled',
   'isCheckedIn',
 ] as const;
@@ -217,14 +211,12 @@ export class ParticipantSearchFormComponent {
   ] as const;
   public readonly otherTextFields = ['game', 'checkedInAt', 'notes'] as const;
   public readonly yesNoFields: { name: (typeof YES_NO_FIELDS)[number]; label: string }[] = [
-    { name: 'smsSignup', label: 'participants.search.smsSignup' },
     { name: 'superHero', label: 'participants.search.superHero' },
     { name: 'setupHelpMonday', label: 'participants.search.setupHelpMonday' },
     { name: 'setupHelpTuesday', label: 'participants.search.setupHelpTuesday' },
     { name: 'isAuthorOrDesigner', label: 'participants.search.isAuthor' },
     { name: 'superGameMaster', label: 'participants.search.superGameMaster' },
     { name: 'financialSupport', label: 'participants.search.financialSupport' },
-    { name: 'isNoShow', label: 'participants.search.isNoShow' },
     { name: 'isAnnulled', label: 'participants.search.isAnnulled' },
     { name: 'isCheckedIn', label: 'participants.search.isCheckedIn' },
   ];
