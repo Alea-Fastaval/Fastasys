@@ -1,0 +1,45 @@
+.page {
+  padding: clamp(1rem, 3vw, 2rem);
+  display: grid;
+  gap: 1rem;
+}
+header,
+.actions,
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+header {
+  justify-content: space-between;
+}
+header p {
+  margin: 0;
+}
+.editor {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  max-width: 56rem;
+}
+.editor h2,
+.editor .actions {
+  grid-column: 1 / -1;
+}
+.editor label:not(.inline) {
+  display: grid;
+  gap: 0.25rem;
+}
+select,
+textarea {
+  color: inherit;
+  background: var(--color-surface, Canvas);
+  font: inherit;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  padding: 0.375rem;
+}
+.table-wrap {
+  overflow-x: auto;
+}

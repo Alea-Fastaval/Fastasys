@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
@@ -24,6 +26,12 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
         (HttpMethod.Post, "/api/users/roles"),
         (HttpMethod.Put, "/api/users/roles/1234"),
         (HttpMethod.Delete, "/api/users/roles/1234"),
+        (HttpMethod.Get, "/api/organizer-areas?year=2027"),
+        (HttpMethod.Get, "/api/organizer-areas/people"),
+        (HttpMethod.Post, "/api/organizer-areas"),
+        (HttpMethod.Put, "/api/organizer-areas/1234"),
+        (HttpMethod.Put, "/api/organizer-areas/1234/archive?archived=true"),
+        (HttpMethod.Put, "/api/organizer-areas/1234/years/2027"),
     ];
 
     [Fact]
@@ -56,6 +64,51 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
                 using var response = await client.GetAsync(path, Ct);
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             }
+        }
+    }
+
+    [Fact]
+    public async Task AdminCanCreateAssignAndArchiveAnOrganizerAreaWithoutDeletingItsHistory()
+    {
+        using (var seedScope = factory.Services.CreateScope())
+        {
+            var seedDb = seedScope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+            var reserved = new[] { OrganizerArea.ScenarioAuthorId, OrganizerArea.BoardGameDesignerId };
+            foreach (var reservedId in reserved)
+            {
+                if (!await seedDb.OrganizerAreas.AnyAsync(area => area.Id == reservedId, Ct))
+                    seedDb.OrganizerAreas.Add(new OrganizerArea { Id = reservedId, NameDanish = $"System {reservedId}" });
+            }
+            await seedDb.SaveChangesAsync(Ct);
+        }
+
+        var (client, userId) = await AdminClientAsync();
+        using (client)
+        {
+            using var created = await client.PostAsJsonAsync(
+                "/api/organizer-areas",
+                new { nameDanish = "Testområde", subcategory = "Økonomi" },
+                Ct
+            );
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            var id = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetInt32();
+
+            using var assigned = await client.PutAsJsonAsync(
+                $"/api/organizer-areas/{id}/years/2027",
+                new { hagUserId = userId, leadName = "Uden bruger", budgetSubmitted = true },
+                Ct
+            );
+            Assert.Equal(HttpStatusCode.OK, assigned.StatusCode);
+
+            using var archived = await client.PutAsync($"/api/organizer-areas/{id}/archive?archived=true", null, Ct);
+            Assert.Equal(HttpStatusCode.NoContent, archived.StatusCode);
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+            var area = await db.OrganizerAreas.SingleAsync(a => a.Id == id, Ct);
+            Assert.True(area.IsArchived);
+            var assignment = await db.OrganizerAreaYears.SingleAsync(a => a.AreaId == id && a.Year == 2027, Ct);
+            Assert.Equal(userId, assignment.HagUserId);
+            Assert.True(assignment.BudgetSubmitted);
         }
     }
 

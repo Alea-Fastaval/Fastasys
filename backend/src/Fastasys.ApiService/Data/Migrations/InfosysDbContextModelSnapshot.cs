@@ -2182,11 +2182,20 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AreaEmail")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("NameDanish")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("NameEnglish")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Subcategory")
                         .HasColumnType("text");
 
                     b.HasKey("Id");
@@ -2197,283 +2206,374 @@ namespace Fastasys.ApiService.Data.Migrations
                         new
                         {
                             Id = 1,
+                            IsArchived = false,
                             NameDanish = "Scenarieforfatter"
                         },
                         new
                         {
                             Id = 2,
+                            IsArchived = false,
                             NameDanish = "Brætspilsdesigner"
                         },
                         new
                         {
                             Id = 3,
+                            IsArchived = false,
                             NameDanish = "Arrangørkærlighed"
                         },
                         new
                         {
                             Id = 4,
+                            IsArchived = false,
                             NameDanish = "Arrangørmessen"
                         },
                         new
                         {
                             Id = 5,
+                            IsArchived = false,
                             NameDanish = "AV & Tech"
                         },
                         new
                         {
                             Id = 6,
+                            IsArchived = false,
                             NameDanish = "Bar"
                         },
                         new
                         {
                             Id = 7,
+                            IsArchived = false,
                             NameDanish = "Brætspilscafé"
                         },
                         new
                         {
                             Id = 8,
+                            IsArchived = false,
                             NameDanish = "Brætspilsdesignansvarlig"
                         },
                         new
                         {
                             Id = 9,
+                            IsArchived = false,
                             NameDanish = "Opsætning/nedpilning"
                         },
                         new
                         {
                             Id = 10,
+                            IsArchived = false,
                             NameDanish = "Butikker"
                         },
                         new
                         {
                             Id = 11,
+                            IsArchived = false,
                             NameDanish = "DirtBuster"
                         },
                         new
                         {
                             Id = 12,
+                            IsArchived = false,
                             NameDanish = "Brætspilsdommer"
                         },
                         new
                         {
                             Id = 13,
+                            IsArchived = false,
                             NameDanish = "Scenariedommer"
                         },
                         new
                         {
                             Id = 14,
+                            IsArchived = false,
                             NameDanish = "Fastafamily"
                         },
                         new
                         {
                             Id = 15,
+                            IsArchived = false,
                             NameDanish = "FastaQuests"
                         },
                         new
                         {
                             Id = 16,
+                            IsArchived = false,
                             NameDanish = "Fastaval Junior"
                         },
                         new
                         {
                             Id = 17,
+                            IsArchived = false,
                             NameDanish = "FTTF (Fastaval-translator-task-force)"
                         },
                         new
                         {
                             Id = 18,
+                            IsArchived = false,
                             NameDanish = "Game Rush"
                         },
                         new
                         {
                             Id = 19,
+                            IsArchived = false,
                             NameDanish = "TV"
                         },
                         new
                         {
                             Id = 20,
+                            IsArchived = false,
                             NameDanish = "Heltestyrken"
                         },
                         new
                         {
                             Id = 21,
+                            IsArchived = false,
                             NameDanish = "Holdlægning"
                         },
                         new
                         {
                             Id = 22,
+                            IsArchived = false,
                             NameDanish = "Hovedarrangørgruppe"
                         },
                         new
                         {
                             Id = 23,
+                            IsArchived = false,
                             NameDanish = "Indkøb & Transport"
                         },
                         new
                         {
                             Id = 24,
+                            IsArchived = false,
                             NameDanish = "Infoen"
                         },
                         new
                         {
                             Id = 25,
+                            IsArchived = false,
                             NameDanish = "International"
                         },
                         new
                         {
                             Id = 26,
+                            IsArchived = false,
                             NameDanish = "IT"
                         },
                         new
                         {
                             Id = 27,
+                            IsArchived = false,
                             NameDanish = "Kaffekro"
                         },
                         new
                         {
                             Id = 28,
+                            IsArchived = false,
                             NameDanish = "Kiosk"
                         },
                         new
                         {
                             Id = 29,
+                            IsArchived = false,
                             NameDanish = "Kommunikation"
                         },
                         new
                         {
                             Id = 30,
+                            IsArchived = false,
                             NameDanish = "Køkken"
                         },
                         new
                         {
                             Id = 31,
+                            IsArchived = false,
                             NameDanish = "Levnedsmiddel"
                         },
                         new
                         {
                             Id = 32,
+                            IsArchived = false,
                             NameDanish = "Madudlevering"
                         },
                         new
                         {
                             Id = 33,
+                            IsArchived = false,
                             NameDanish = "Miljø/affaldshåndtering"
                         },
                         new
                         {
                             Id = 34,
+                            IsArchived = false,
                             NameDanish = "Morgenmad"
                         },
                         new
                         {
                             Id = 35,
+                            IsArchived = false,
                             NameDanish = "Økonomi"
                         },
                         new
                         {
                             Id = 36,
+                            IsArchived = false,
                             NameDanish = "Opvask"
                         },
                         new
                         {
                             Id = 37,
+                            IsArchived = false,
                             NameDanish = "Otto-produktion"
                         },
                         new
                         {
                             Id = 38,
+                            IsArchived = false,
                             NameDanish = "Ottofest"
                         },
                         new
                         {
                             Id = 39,
+                            IsArchived = false,
                             NameDanish = "Ottos stue"
                         },
                         new
                         {
                             Id = 40,
+                            IsArchived = false,
                             NameDanish = "Receptioner"
                         },
                         new
                         {
                             Id = 41,
+                            IsArchived = false,
                             NameDanish = "Regelformidleransvarlig"
                         },
                         new
                         {
                             Id = 42,
+                            IsArchived = false,
                             NameDanish = "Scenarieansvarlig"
                         },
                         new
                         {
                             Id = 43,
+                            IsArchived = false,
                             NameDanish = "Sildesalat"
                         },
                         new
                         {
                             Id = 44,
+                            IsArchived = false,
                             NameDanish = "SoMe"
                         },
                         new
                         {
                             Id = 45,
+                            IsArchived = false,
                             NameDanish = "Spillederansvarlig"
                         },
                         new
                         {
                             Id = 46,
+                            IsArchived = false,
                             NameDanish = "Spilstart (scenarier + brætspil)"
                         },
                         new
                         {
                             Id = 47,
+                            IsArchived = false,
                             NameDanish = "Streaming (under Fastaval)"
                         },
                         new
                         {
                             Id = 48,
+                            IsArchived = false,
                             NameDanish = "Streaming (under Ottoshow)"
                         },
                         new
                         {
                             Id = 49,
+                            IsArchived = false,
                             NameDanish = "Super Søndag"
                         },
                         new
                         {
                             Id = 50,
+                            IsArchived = false,
                             NameDanish = "Synopseakademiet"
                         },
                         new
                         {
                             Id = 51,
+                            IsArchived = false,
                             NameDanish = "Tema og Wear"
                         },
                         new
                         {
                             Id = 52,
+                            IsArchived = false,
                             NameDanish = "Tryghed & Tryghedsvært"
                         },
                         new
                         {
                             Id = 53,
+                            IsArchived = false,
                             NameDanish = "Ungdom og Efterskolerne"
                         },
                         new
                         {
                             Id = 54,
+                            IsArchived = false,
                             NameDanish = "Æresgæst"
                         },
                         new
                         {
                             Id = 55,
+                            IsArchived = false,
                             NameDanish = "Æresotto"
                         },
                         new
                         {
                             Id = 56,
+                            IsArchived = false,
                             NameDanish = "Grafik"
                         });
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
+                {
+                    b.Property<int>("AreaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("BudgetSubmitted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("HagName")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("HagUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LeadName")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("LeadUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.HasKey("AreaId", "Year");
+
+                    b.HasIndex("HagUserId");
+
+                    b.HasIndex("LeadUserId");
+
+                    b.ToTable("organizer_area_years");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>
@@ -4147,6 +4247,25 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Template");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerArea", null)
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("HagUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("LeadUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>

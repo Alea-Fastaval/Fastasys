@@ -53,6 +53,12 @@ public class OrganizerArea
     public string NameDanish { get; set; } = string.Empty;
 
     public string? NameEnglish { get; set; }
+
+    public string? Subcategory { get; set; }
+
+    public string? AreaEmail { get; set; }
+
+    public bool IsArchived { get; set; }
 }
 
 /// <summary>A country (Infosys: countries).</summary>

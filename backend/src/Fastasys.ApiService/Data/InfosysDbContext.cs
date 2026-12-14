@@ -15,6 +15,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<Participant> Participants => Set<Participant>();
     public DbSet<ParticipantCategory> ParticipantCategories => Set<ParticipantCategory>();
     public DbSet<OrganizerArea> OrganizerAreas => Set<OrganizerArea>();
+    public DbSet<OrganizerAreaYear> OrganizerAreaYears => Set<OrganizerAreaYear>();
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<ActivitySettings> ActivitySettings => Set<ActivitySettings>();
@@ -201,6 +202,13 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
 
         modelBuilder.Entity<ParticipantCategory>().HasData(ParticipantLookupSeed.Categories);
         modelBuilder.Entity<OrganizerArea>().HasData(ParticipantLookupSeed.OrganizerAreas);
+        modelBuilder.Entity<OrganizerAreaYear>(year =>
+        {
+            year.HasKey(row => new { row.AreaId, row.Year });
+            year.HasOne<OrganizerArea>().WithMany().HasForeignKey(row => row.AreaId).OnDelete(DeleteBehavior.Restrict);
+            year.HasOne<User>().WithMany().HasForeignKey(row => row.HagUserId).OnDelete(DeleteBehavior.SetNull);
+            year.HasOne<User>().WithMany().HasForeignKey(row => row.LeadUserId).OnDelete(DeleteBehavior.SetNull);
+        });
         modelBuilder.Entity<Country>().HasData(CountrySeed.All);
 
         modelBuilder.Entity<Activity>(activity =>

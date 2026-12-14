@@ -423,6 +423,15 @@ export const routes: Routes = [
     data: { page: ['infosysNav.admin', 'emailTemplates.title'] },
   },
   {
+    path: 'user-management/organizer-areas',
+    loadComponent: () =>
+      import('./features/user-management/organizer-areas/organizer-areas').then(
+        module => module.OrganizerAreasComponent,
+      ),
+    canActivate: [authGuard, adminManagementGuard],
+    data: { page: ['infosysNav.admin', 'organizerAreas.title'] },
+  },
+  {
     path: 'user-management/components',
     loadComponent: () =>
       import('./features/user-management/component-catalog/component-catalog').then(

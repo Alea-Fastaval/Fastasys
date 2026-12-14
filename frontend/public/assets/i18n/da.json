@@ -2118,5 +2118,34 @@
       "error": "Fejl: Eksemplet kunne ikke gemmes."
     },
     "iconGuide": "Ikoner fra Fastasys’ fælles ikonregister. Tilføj en tekst eller et tilgængeligt navn til ikonknapper."
+  },
+  "organizerAreas": {
+    "title": "Arrangørområder",
+    "intro": "Administrér områder og ansvarlige for hvert Fastaval-år.",
+    "new": "Opret område",
+    "edit": "Redigér område",
+    "area": "Område",
+    "englishName": "Engelsk navn",
+    "subcategory": "Underkategori",
+    "email": "Områdemail",
+    "hag": "HA-kontakt",
+    "lead": "Områdeansvarlig",
+    "fallbackName": "Navn uden brugerkonto",
+    "notes": "Noter",
+    "budgetSubmitted": "Budget afleveret",
+    "save": "Gem",
+    "cancel": "Annullér",
+    "year": "År",
+    "showArchived": "Vis arkiverede",
+    "empty": "Ingen områder at vise",
+    "actions": "Handlinger",
+    "yes": "Ja",
+    "no": "Nej",
+    "editYear": "Redigér årsoplysninger",
+    "restore": "Gendan",
+    "archive": "Arkivér",
+    "loadError": "Områderne kunne ikke hentes.",
+    "saveError": "Ændringen kunne ikke gemmes.",
+    "peopleError": "Brugerne kunne ikke hentes."
   }
 }

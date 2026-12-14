@@ -179,6 +179,7 @@ export const navigation: readonly NavigationItem[] = [
       { label: 'infosysNav.privileges', path: '/user-management/rights', adminOnly: true },
       { label: 'infosysNav.generateNameBadges' },
       { label: 'infosysNav.evaluationEmail' },
+      { label: 'organizerAreas.title', path: '/user-management/organizer-areas', adminOnly: true },
       {
         label: 'emailTemplates.title',
         path: '/user-management/email-templates',
