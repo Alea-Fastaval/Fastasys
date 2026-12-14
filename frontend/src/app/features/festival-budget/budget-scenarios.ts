@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -62,7 +63,7 @@ export function lineNet(kind: BudgetLine['kind'], inputs: EditableAmounts): numb
 
 @Component({
   selector: 'app-budget-scenarios',
-  imports: [Button, FormsModule, Input, TranslatePipe],
+  imports: [Button, FormsModule, Input, NgTemplateOutlet, TranslatePipe],
   templateUrl: './budget-scenarios.html',
   styleUrl: './budget-scenarios.scss',
 })

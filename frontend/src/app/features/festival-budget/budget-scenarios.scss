@@ -53,6 +53,24 @@ th {
   vertical-align: top;
   min-width: 10rem;
 }
+tr > :not(:last-child) {
+  border-inline-end: 1px solid var(--fs-divider);
+}
+.alternative-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--fs-space-1);
+}
+.net-delta {
+  white-space: nowrap;
+}
+.net-delta--positive {
+  color: var(--fs-success);
+}
+.net-delta--negative {
+  color: var(--fs-danger);
+}
 thead,
 tfoot {
   background: var(--fs-canvas);
