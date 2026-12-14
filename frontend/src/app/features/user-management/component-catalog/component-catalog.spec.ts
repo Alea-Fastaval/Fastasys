@@ -36,22 +36,22 @@ describe('Component catalog', () => {
     expect(root.querySelector('#cards app-card')).not.toBeNull();
   });
 
-  it('can opt in and out of striped table rows', async () => {
+  it('uses striped table rows by default and lets you turn them off', async () => {
     const table = root.querySelector('#tables nz-table');
     const checkbox = root.querySelector<HTMLInputElement>('#tables input[type="checkbox"]');
     expect(table).not.toBeNull();
     expect(checkbox).not.toBeNull();
-    expect(table?.classList.contains('fs-table-striped')).toBe(false);
+    expect(table?.classList.contains('fs-table-unstriped')).toBe(false);
 
     checkbox?.click();
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(table?.classList.contains('fs-table-striped')).toBe(true);
+    expect(table?.classList.contains('fs-table-unstriped')).toBe(true);
 
     checkbox?.click();
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(table?.classList.contains('fs-table-striped')).toBe(false);
+    expect(table?.classList.contains('fs-table-unstriped')).toBe(false);
   });
 
   it('can toggle the pressed button and switch to empty and back without calling an API', async () => {

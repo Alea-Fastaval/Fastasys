@@ -8,5 +8,5 @@ export * from './input/input';
 export * from './menu/menu';
 export * from './select/select';
 export * from './sidebar/sidebar';
-export * from './table/striped-rows';
+export * from './table/disable-striped-rows';
 export * from './toolbar/toolbar';

@@ -143,7 +143,7 @@
   <section id="tables" aria-labelledby="tables-title" class="specimen">
     <header>
       <h2 id="tables-title">{{ 'catalog.tables' | translate }}</h2>
-      <code>nz-table · appStripedRows</code>
+      <code>nz-table · disableStripedRows</code>
     </header>
     <div class="specimen-body">
       <div class="inline-samples">
@@ -155,13 +155,13 @@
           (click)="tableState.set(state)"
         />
         }
-        <app-checkbox [checked]="stripedRows()" (checkedChange)="stripedRows.set($event)">
-          {{ 'catalog.stripedRows' | translate }}
+        <app-checkbox [checked]="disableStriping()" (checkedChange)="disableStriping.set($event)">
+          {{ 'catalog.disableStripedRows' | translate }}
         </app-checkbox>
       </div>
       <nz-table
         #sampleTable
-        [appStripedRows]="stripedRows()"
+        [disableStripedRows]="disableStriping()"
         [nzData]="tableRows()"
         [nzShowPagination]="false"
         [nzLoading]="tableState() === 'loading'"

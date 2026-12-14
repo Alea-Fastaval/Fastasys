@@ -385,11 +385,22 @@ a.ant-btn {
   background: var(--fs-selected);
 }
 
-// Stripe only real data rows; the table keeps its existing hover and selection colors.
-.fs-table-striped .ant-table-tbody > tr:nth-child(even of .ant-table-row):not(:hover, .ant-table-row-selected) {
-  > :is(td, th[scope='row']):not(.ant-table-cell-row-hover) {
-    background-color: var(--fs-table-stripe);
-  }
+// Each table owns its stripe color; nested Zorro tables keep their own default.
+:where(nz-table, table:not(.ant-table table)) {
+  --fs-active-table-stripe: var(--fs-table-stripe);
+}
+
+:where(nz-table.fs-table-unstriped, table.fs-table-unstriped) {
+  --fs-active-table-stripe: initial;
+}
+
+// Keep existing custom cell backgrounds, row selection and hover above the default stripe.
+:where(
+  .ant-table-tbody > tr:nth-child(even of .ant-table-row):not(:hover, :focus-within, .ant-table-row-selected) >
+    :is(td, th[scope='row']):not(.ant-table-cell-row-hover)
+),
+:where(table:not(.ant-table table) > tbody > tr:nth-child(even):not([aria-selected='true'])) {
+  background-color: var(--fs-active-table-stripe);
 }
 
 // NG Zorro styles body cells as td. Match those styles on the serving row headers.

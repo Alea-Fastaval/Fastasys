@@ -4,7 +4,7 @@ import { Component, Injector, afterNextRender, computed, effect, inject, signal 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Alert, Badge, Button, Card, Checkbox, Divider, Input, Select, StripedRows } from '@shared/components';
+import { Alert, Badge, Button, Card, Checkbox, Divider, Input, Select, DisableStripedRows } from '@shared/components';
 import { fastasysIconExamples } from '@shared/components/icons';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
@@ -29,7 +29,7 @@ import { NzTableModule } from 'ng-zorro-antd/table';
     NzDatePickerModule,
     NzIconModule,
     NzTableModule,
-    StripedRows,
+    DisableStripedRows,
     RouterLink,
     Select,
     TranslatePipe,
@@ -74,7 +74,7 @@ export class ComponentCatalogComponent {
   readonly checked = signal(true);
   readonly pressed = signal(true);
   readonly tableStates = ['data', 'empty', 'loading'] as const;
-  readonly stripedRows = signal(false);
+  readonly disableStriping = signal(false);
   readonly tableState = signal<'data' | 'empty' | 'loading'>('data');
   readonly tableRows = computed(() => (this.tableState() === 'data' ? [...this.rows] : []));
   readonly exampleDate = signal<Date | null>(new Date(2027, 2, 24));
