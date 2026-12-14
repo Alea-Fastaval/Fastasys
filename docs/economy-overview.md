@@ -16,10 +16,12 @@ unverified automatic match. Underlying approved line quantities and unit
 prices remain visible on both sides. No spreadsheets were imported; no
 persistent cross-year post registry is introduced here.
 
-Scenarios use only the approved budget from the year before the active
-Fastaval. The overview year selector has no effect; there is no fallback
-if that prior budget is missing. Scenarios copy lines locally and show the
-net change for the selected lines. Adjust quantity, unit price, and for
-income lines choose an explicit quantity with a fixed per-unit Alea,
-organizer or youth discount. This is a calculation, not the live signup
-discount rules. There are no writes to the budget, registrations or prices.
+See **Økonomi → Budget → Regnescenarier** for temporary alternative columns.
+The approved budget from the previous festival is the only baseline.
+The columns start with the same figures; type new quantities, unit prices or
+total discounts directly. No discount groups are configured. All rows
+contribute to the total even when the visible rows are filtered. Nothing
+is written to the budget, registrations or live prices. If the previous
+year's approved data is missing, there is no fallback to another budget.
+
+See [the scope review](economy-acceptance.md) for what is still missing.

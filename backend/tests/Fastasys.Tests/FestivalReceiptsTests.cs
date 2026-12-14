@@ -32,7 +32,7 @@ public class FestivalReceiptsTests
         var clock = new TestClock(new DateTimeOffset(2027, 3, 27, 12, 0, 0, TimeSpan.Zero));
         var expenseA = new BudgetLine(Guid.NewGuid(), "Drikkevarer", "Juice", "expense", 1, 1500m, "required", null);
         var expenseB = new BudgetLine(Guid.NewGuid(), "Drift", "Fragt", "expense", 1, 400m, "required", null);
-        var budget = new FestivalBudgetController(db) { ControllerContext = Context(finance.Id) };
+        var budget = new FestivalBudgetController(db, options) { ControllerContext = Context(finance.Id) };
         var proposed = Payload(await budget.Change(year, 0, new(null, "submit", [expenseA, expenseB], null), ct));
         await budget.Change(year, 0, new(Stamp(proposed), "approve", null, null), ct);
 

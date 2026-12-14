@@ -54,6 +54,7 @@ public class FestivalBudgetTests
         Assert.IsType<ForbidResult>(await As(viewer).Change(2027, bar, new(null, "save", [line], null), ct));
         Assert.IsType<BadRequestResult>(await As(lead).Change(2027, bar, new(null, "save", [line, line], null), ct));
 
+        Assert.IsType<ConflictObjectResult>(await As(reviewer).Change(2026, 0, new(null, "submit", [line], null), ct));
         var draft = await Act(lead, null, "save", [line]);
         var submitted = await Act(lead, Stamp(draft), "submit", [line]);
         Assert.IsType<ConflictResult>(await As(lead).Change(2027, bar, new(Stamp(draft), "save", [line], null), ct));
@@ -106,7 +107,7 @@ public class FestivalBudgetTests
         Assert.True(unbudgeted.GetProperty("canDraft").GetBoolean());
         return;
 
-        FestivalBudgetController As(User actor) => new(db)
+        FestivalBudgetController As(User actor) => new(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }))
         {
             ControllerContext = new ControllerContext
             {

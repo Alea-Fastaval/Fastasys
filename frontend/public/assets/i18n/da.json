@@ -1,7 +1,21 @@
 {
+  "budgetScenarios": {
+    "title": "Regnescenarier",
+    "help": "Prøv andre priser, antal eller rabatter side om side. Tallene er midlertidige og ændrer ikke budgettet eller tilmeldingen.",
+    "add": "Tilføj alternativ",
+    "remove": "Fjern alternativ",
+    "alternative": "Alternativ",
+    "source": "Godkendt budget fra sidste Fastaval",
+    "currentApproved": "Godkendt resultat for",
+    "approved": "Godkendt",
+    "filter": "Find en budgetlinje",
+    "discount": "Rabat i alt (kr.)",
+    "invalid": "Kontrollér tallene. Rabatten må ikke overstige beløbet.",
+    "noMatches": "Ingen linjer matcher.",
+    "net": "Resultat for hele budgettet",
+    "noSource": "Der er ingen godkendte budgetlinjer fra sidste Fastaval endnu."
+  },
   "economyDashboard": {
-    "scenarioSource": "Udgangspunkt: godkendt budget fra sidste Fastaval",
-    "noScenarioSource": "Der findes ikke et godkendt budget fra sidste Fastaval endnu.",
     "manualBankPayments": "Manuelle bankindbetalinger",
     "manualBankHelp": "Registrerede deltagerbetalinger, som ikke er tilbageført. Ikke årets samlede indtægt.",
     "noLines": "Ingen godkendte budgetlinjer.",
@@ -13,7 +27,6 @@
     "year": "Fastaval-år",
     "overview": "Overblik",
     "history": "Sammenlign år",
-    "scenario": "Regnescenarier",
     "approvedIncome": "Godkendt indtægt",
     "approvedExpense": "Godkendt udgift",
     "approvedNet": "Godkendt resultat",
@@ -31,23 +44,7 @@
     "measure": "Nøgletal",
     "budgetIncome": "Godkendt indtægt",
     "budgetExpense": "Godkendt udgift",
-    "bookedExpense": "Bogførte udgifter",
-    "scenarioHelp": "Kopiér godkendte linjer, og prøv andre antal, priser eller rabatter. Scenariet gemmes ikke og ændrer ikke budget, priser eller tilmelding.",
-    "approvedLine": "Godkendt budgetlinje",
-    "addLine": "Tilføj til scenarie",
-    "baseline": "Udgangspunkt",
-    "scenarioNet": "Scenariets resultat",
-    "discount": "Rabatgruppe",
-    "discountKind": {
-      "none": "Ingen rabat",
-      "alea": "Alea-rabat",
-      "organizer": "Arrangørrabat",
-      "youth": "Ungdomsrabat"
-    },
-    "discountValue": "Rabat pr. enhed",
-    "discountQuantity": "Antal med rabat",
-    "reset": "Nulstil scenarie",
-    "invalid": "Kontrollér antal og beløb. Antal med rabat kan ikke overstige antal, og rabatten kan ikke overstige prisen."
+    "bookedExpense": "Bogførte udgifter"
   },
   "receipts": {
     "title": "Bilag og udlæg",
@@ -227,8 +224,8 @@
     "failed": "Regnskabsoversigten kunne ikke hentes.",
     "charged": "Tilmeldingsbeløb",
     "chargedHelp": "Aktive deltageres poster til gældende priser. Dette er ikke indbetalinger.",
-    "paid": "Registreret betalt",
-    "paidHelp": "Deltagernes registrerede betalinger, inklusive afregning ved check-in, samlet uden fordeling på poster.",
+    "paid": "Registreret på deltagersaldi",
+    "paidHelp": "Medregner justeringer fra check-in. Tallet er ikke dokumenterede indbetalinger eller afstemt omsætning.",
     "sales": "Registreret salg",
     "salesHelp": "Salg i Fastasys’ salgssteder til beløbet registreret ved salget. Rapporten er ikke en bankafstemning.",
     "name": "Navn",

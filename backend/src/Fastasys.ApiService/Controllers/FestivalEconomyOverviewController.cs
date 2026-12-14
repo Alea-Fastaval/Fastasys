@@ -18,11 +18,7 @@ public sealed class FestivalEconomyOverviewController(InfosysDbContext db, IOpti
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
-        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ||
-            !await db.Users.AnyAsync(user => user.Id == id && user.IsActive && user.UserRoles.Any(role =>
-                role.Role.Name == "Admin" || role.Role.RolePrivileges.Any(grant =>
-                    grant.Privilege.Key == "accounting_view" || grant.Privilege.Key == "accounting_edit")), ct))
-            return Forbid();
+        if (!await CanRead(false, ct)) return Forbid();
 
         await using var tx = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)
@@ -94,4 +90,45 @@ public sealed class FestivalEconomyOverviewController(InfosysDbContext db, IOpti
         if (tx is not null) await tx.CommitAsync(ct);
         return Ok(new { activeYear = active, years = results });
     }
+    [HttpGet("scenario-baseline")]
+    public async Task<IActionResult> ScenarioBaseline(CancellationToken ct)
+    {
+        if (!await CanRead(true, ct)) return Forbid();
+        await using var tx = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)
+            : null;
+        var active = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
+        var baselineYear = active - 1;
+        if (active is null) return Ok(new { activeYear = active, baselineYear, hasBaseline = false, approvedActiveNet = (decimal?)null, lines = Array.Empty<object>() });
+        var approved = await db.FestivalBudgets.AsNoTracking().Where(row => row.ApprovedRevision > 0 &&
+            (row.Year == baselineYear || row.Year == active))
+            .Include(row => row.Revisions.Where(item => item.Action == "approve" || item.Action == "correct")).ToListAsync(ct);
+        var owners = await db.OrganizerAreas.AsNoTracking()
+            .ToDictionaryAsync(area => area.Id, area => new { da = area.NameDanish, en = area.NameEnglish }, ct);
+        var baseline = approved.Where(row => row.Year == baselineYear).ToArray();
+        var current = approved.Where(row => row.Year == active).ToArray();
+        var lines = baseline.SelectMany(plan => FestivalBudgetController.Approved(plan).Select(line => new
+        {
+            plan.ScopeId,
+            line.Id,
+            line.Post,
+            line.Title,
+            line.Kind,
+            line.Quantity,
+            line.UnitPrice,
+            owner = owners.GetValueOrDefault(plan.ScopeId),
+        })).OrderBy(line => line.Post, StringComparer.CurrentCultureIgnoreCase).ThenBy(line => line.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
+        var approvedActiveNet = current.Length == 0 ? (decimal?)null : current.SelectMany(FestivalBudgetController.Approved)
+            .Sum(line => (line.Kind == "income" ? 1 : -1) * line.Quantity * line.UnitPrice);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return Ok(new { activeYear = active, baselineYear, hasBaseline = baseline.Length > 0, approvedActiveNet, lines });
+    }
+
+    private async Task<bool> CanRead(bool allowBudgetReview, CancellationToken ct) =>
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) &&
+        await db.Users.AsNoTracking().AnyAsync(user => user.Id == id && user.IsActive && user.UserRoles.Any(role =>
+            role.Role.Name == "Admin" || role.Role.RolePrivileges.Any(grant =>
+                grant.Privilege.Key == "accounting_view" || grant.Privilege.Key == "accounting_edit" ||
+                allowBudgetReview && grant.Privilege.Key == "budget_approve")), ct);
+
 }

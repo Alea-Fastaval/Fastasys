@@ -1,0 +1,134 @@
+<section class="panel" aria-labelledby="scenario-heading">
+  <header>
+    <div>
+      <h2 id="scenario-heading">{{ 'budgetScenarios.title' | translate }}</h2>
+      <p>{{ 'budgetScenarios.help' | translate }}</p>
+    </div>
+    @if (data()?.hasBaseline && data()?.lines?.length) {
+    <app-button icon="plus" [disabled]="alternatives().length >= 6" (click)="add()"
+      >{{ 'budgetScenarios.add' | translate }}</app-button
+    >
+    }
+  </header>
+  @if (busy()) {
+  <p role="status">{{ 'economyDashboard.loading' | translate }}</p>
+  } @if (error()) {
+  <p role="alert">{{ 'economyDashboard.failure' | translate }}</p>
+  <app-button (click)="load()">{{ 'festivalBudget.reload' | translate }}</app-button> } @if (data(); as source) { @if
+  (source.hasBaseline && source.lines.length) {
+  <p>
+    {{ 'budgetScenarios.source' | translate }}: {{ source.baselineYear }}. @if (source.approvedActiveNet !== null) { {{
+    'budgetScenarios.currentApproved' | translate }} {{ source.activeYear }}: {{ price(source.approvedActiveNet) }}. }
+  </p>
+  <label class="filter"
+    >{{ 'budgetScenarios.filter' | translate }}
+    <input appInput type="search" [ngModel]="filter()" (ngModelChange)="filter.set($event)" />
+  </label>
+  <div class="scroll" tabindex="0" role="region" [attr.aria-label]="'budgetScenarios.title' | translate">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">{{ 'festivalBudget.post' | translate }}</th>
+          <th scope="col">
+            {{ 'budgetScenarios.approved' | translate }} {{ source.baselineYear }}
+            <small>{{ 'festivalBudget.net' | translate }}: {{ price(baselineNet()) }}</small>
+          </th>
+          @for (alternative of alternatives(); track alternative.id) {
+          <th scope="col">
+            <strong>{{ name(alternative.id) }}</strong>
+            <small>{{ 'festivalBudget.net' | translate }}: {{ price(totals().get(alternative.id)) }}</small>
+            <small>{{ 'festivalBudget.delta' | translate }}: {{ price(delta(alternative.id)) }}</small>
+            @if (alternatives().length > 1) {
+            <app-button
+              appearance="quiet"
+              icon="close"
+              iconOnly
+              size="small"
+              [ariaLabel]="('budgetScenarios.remove' | translate) + ': ' + name(alternative.id)"
+              (click)="remove(alternative.id)"
+            />
+            }
+          </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of displayLines(); track key(line)) {
+        <tr>
+          <th scope="row">
+            <strong>{{ line.title }}</strong><small>{{ line.post }} · {{ owner(line) }}</small
+            ><small>{{ ('festivalBudget.' + line.kind) | translate }}</small>
+          </th>
+          <td>{{ line.quantity }} × {{ price(line.unitPrice) }}<br /><strong>{{ price(amount(line)) }}</strong></td>
+          @for (alternative of alternatives(); track alternative.id) {
+          <td>
+            <div class="inputs">
+              <label
+                >{{ 'festivalBudget.quantity' | translate }}
+                <input
+                  appInput
+                  type="number"
+                  step="1"
+                  min="0"
+                  [attr.aria-label]="('festivalBudget.quantity' | translate) + ': ' + line.title + ', ' + name(alternative.id)"
+                  [ngModel]="values(line, alternative).quantity"
+                  (ngModelChange)="set(line, alternative.id, 'quantity', $event)"
+                />
+              </label>
+              <label
+                >{{ 'festivalBudget.unitPrice' | translate }}
+                <input
+                  appInput
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  [attr.aria-label]="('festivalBudget.unitPrice' | translate) + ': ' + line.title + ', ' + name(alternative.id)"
+                  [ngModel]="values(line, alternative).price"
+                  (ngModelChange)="set(line, alternative.id, 'price', $event)"
+                />
+              </label>
+              @if (line.kind === 'income') {
+              <label
+                >{{ 'budgetScenarios.discount' | translate }}
+                <input
+                  appInput
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  [attr.aria-label]="('budgetScenarios.discount' | translate) + ': ' + line.title + ', ' + name(alternative.id)"
+                  [ngModel]="values(line, alternative).discount"
+                  (ngModelChange)="set(line, alternative.id, 'discount', $event)"
+                />
+              </label>
+              }
+            </div>
+            @if (amount(line, alternative); as calculated) { <strong>{{ price(calculated) }}</strong> } @else if
+            (amount(line, alternative) === 0) { <strong>{{ price(0) }}</strong> } @else {
+            <small role="alert">{{ 'budgetScenarios.invalid' | translate }}</small> }
+          </td>
+          }
+        </tr>
+        } @empty {
+        <tr>
+          <td [attr.colspan]="alternatives().length + 2">{{ 'budgetScenarios.noMatches' | translate }}</td>
+        </tr>
+        }
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">{{ 'budgetScenarios.net' | translate }}</th>
+          <td>{{ price(baselineNet()) }}</td>
+          @for (alternative of alternatives(); track alternative.id) {
+          <td>
+            {{ price(totals().get(alternative.id)) }}
+            <small>{{ 'festivalBudget.delta' | translate }}: {{ price(delta(alternative.id)) }}</small>
+          </td>
+          }
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  } @else {
+  <p>{{ 'budgetScenarios.noSource' | translate }} @if (source.baselineYear) { ({{ source.baselineYear }}) }</p>
+  } }
+</section>

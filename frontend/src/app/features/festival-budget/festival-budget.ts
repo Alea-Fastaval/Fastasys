@@ -6,6 +6,7 @@ import { Button, Card, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { FestivalYearService } from '@shared/services/festival-year.service';
 import { AuthService, TranslationService } from '@shared/services';
+import { BudgetScenariosComponent } from './budget-scenarios';
 import { NzDrawerModule } from 'ng-zorro-antd/drawer';
 import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
@@ -84,12 +85,28 @@ export function budgetTotals(lines: readonly Line[]): Totals {
 
 @Component({
   selector: 'app-festival-budget',
-  imports: [FormsModule, Button, Card, Input, TranslatePipe, NzDrawerModule, NzModalModule, NzTableModule],
+  imports: [
+    FormsModule,
+    Button,
+    Card,
+    Input,
+    TranslatePipe,
+    NzDrawerModule,
+    NzModalModule,
+    NzTableModule,
+    BudgetScenariosComponent,
+  ],
   templateUrl: './festival-budget.html',
   styleUrl: './festival-budget.scss',
 })
 export class FestivalBudgetComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
+  protected readonly canCompare = computed(() =>
+    this.auth.hasPrivilege('accounting_view', 'accounting_edit', 'budget_approve'),
+  );
+  protected readonly showScenarios = signal(false);
+  protected readonly scenariosOpened = signal(false);
   protected readonly i18n = inject(TranslationService);
   private readonly festivalYear = inject(FestivalYearService);
   protected readonly year = signal<number | null>(null);

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TranslationService } from '@shared/services';
+import { AuthService, TranslationService } from '@shared/services';
 import { describe, expect, it, vi } from 'vitest';
 import { FestivalBudgetComponent } from './festival-budget';
 
@@ -13,6 +13,7 @@ describe('Budget overview', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: AuthService, useValue: { hasPrivilege: () => true } },
         {
           provide: TranslationService,
           useValue: { currentLang: signal('da'), translations: signal({}), translate: (key: string) => key },

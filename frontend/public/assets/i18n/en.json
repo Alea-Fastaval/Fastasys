@@ -1,7 +1,21 @@
 {
+  "budgetScenarios": {
+    "title": "What-if scenarios",
+    "help": "Try different prices, quantities or discounts side by side. These figures are temporary and do not change the budget or signup.",
+    "add": "Add alternative",
+    "remove": "Remove alternative",
+    "alternative": "Alternative",
+    "source": "Last festival’s approved budget",
+    "currentApproved": "Approved result for",
+    "approved": "Approved",
+    "filter": "Find a budget line",
+    "discount": "Total discount (DKK)",
+    "invalid": "Check the figures. The discount cannot exceed the amount.",
+    "noMatches": "No matching lines.",
+    "net": "Net result for the whole budget",
+    "noSource": "There are no approved budget lines from last year’s festival yet."
+  },
   "economyDashboard": {
-    "scenarioSource": "Baseline: last festival’s approved budget",
-    "noScenarioSource": "There is no approved budget for last year’s festival yet.",
     "manualBankPayments": "Manual bank payments",
     "manualBankHelp": "Recorded, unreversed participant payments. Not total income for the year.",
     "noLines": "No approved budget lines.",
@@ -13,7 +27,6 @@
     "year": "Festival year",
     "overview": "Overview",
     "history": "Compare years",
-    "scenario": "What-if scenarios",
     "approvedIncome": "Approved income",
     "approvedExpense": "Approved expense",
     "approvedNet": "Approved net result",
@@ -31,23 +44,7 @@
     "measure": "Measure",
     "budgetIncome": "Approved income",
     "budgetExpense": "Approved expense",
-    "bookedExpense": "Posted expenses",
-    "scenarioHelp": "Copy approved lines and try other quantities, prices or discounts. Nothing is saved or applied to the budget, prices or signup.",
-    "approvedLine": "Approved budget line",
-    "addLine": "Add to scenario",
-    "baseline": "Baseline",
-    "scenarioNet": "Scenario net result",
-    "discount": "Discount group",
-    "discountKind": {
-      "none": "No discount",
-      "alea": "Alea discount",
-      "organizer": "Organizer discount",
-      "youth": "Youth discount"
-    },
-    "discountValue": "Discount per unit",
-    "discountQuantity": "Units receiving the discount",
-    "reset": "Reset scenario",
-    "invalid": "Check quantities and amounts. Discounted units cannot exceed total units, and discounts cannot exceed the unit price."
+    "bookedExpense": "Posted expenses"
   },
   "receipts": {
     "title": "Receipts and expenses",
@@ -227,8 +224,8 @@
     "failed": "Could not load the accounting overview.",
     "charged": "Signup charges",
     "chargedHelp": "Active participant items at current prices. This is not money received.",
-    "paid": "Recorded participant payments",
-    "paidHelp": "Registered payments, including check-in settlement, shown as a total because payments are not allocated to individual items.",
+    "paid": "Recorded participant balances",
+    "paidHelp": "Includes check-in adjustments. This total does not represent verified payments or reconciled sales.",
     "sales": "Recorded outlet sales",
     "salesHelp": "Sales recorded at Fastasys outlets use the recorded transaction amount. This report is not a bank reconciliation.",
     "name": "Name",

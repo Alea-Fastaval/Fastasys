@@ -3,9 +3,11 @@ using System.Security.Claims;
 using System.Text.Json;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Fastasys.ApiService.Controllers;
@@ -31,7 +33,7 @@ public record BudgetCommand(
 [ApiController]
 [Authorize]
 [Route("api/economy/budgets/{year:int}")]
-public class FestivalBudgetController(InfosysDbContext db) : ControllerBase
+public class FestivalBudgetController(InfosysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -52,22 +54,25 @@ public class FestivalBudgetController(InfosysDbContext db) : ControllerBase
         var booked = await db.FestivalReceiptAllocations.AsNoTracking()
             .Where(item => visible.Contains(item.ScopeId) && item.Receipt.Year == year &&
                 item.Receipt.PostedAtUtc.HasValue && !item.Receipt.VoidedAtUtc.HasValue)
-            .GroupBy(item => new { item.ScopeId, item.Post })
-            .Select(group => new { group.Key.ScopeId, group.Key.Post, Amount = group.Sum(item => item.Amount) }).ToListAsync(ct);
+            .GroupBy(item => new { item.ScopeId, item.BudgetLineId, item.Post })
+            .Select(group => new { group.Key.ScopeId, group.Key.BudgetLineId, group.Key.Post, Amount = group.Sum(item => item.Amount) }).ToListAsync(ct);
         var scopes = areas.Where(area => !area.IsArchived || plans.ContainsKey(area.Id)).Select(area =>
             new Scope(area.Id, area.NameDanish, area.NameEnglish, area.Subcategory, area.IsArchived)).ToList();
         if (access.ReadAll) scopes.Insert(0, new Scope(0, "Fælles poster", "Shared entries", null, false));
         return Ok(scopes.Select(scope =>
         {
             var plan = plans.GetValueOrDefault(scope.Id);
+            var approved = Approved(plan);
+            var currentNames = approved.ToDictionary(line => line.Id, line => line.Post);
             return new
             {
                 scope,
                 stage = plan?.Stage ?? "empty",
                 version = plan?.ApprovedRevision ?? 0,
                 canDraft = !scope.Archived && access.CanDraft(scope.Id),
-                posts = SummarizePosts(Approved(plan), Parse(plan?.WorkingLines),
-                    booked.Where(item => item.ScopeId == scope.Id).Select(item => (item.Post, item.Amount))),
+                posts = SummarizePosts(approved, Parse(plan?.WorkingLines),
+                    booked.Where(item => item.ScopeId == scope.Id)
+                        .Select(item => (currentNames.GetValueOrDefault(item.BudgetLineId) ?? item.Post, item.Amount))),
             };
         }));
     }
@@ -95,6 +100,8 @@ public class FestivalBudgetController(InfosysDbContext db) : ControllerBase
         if (access is null || !access.CanRead(scopeId)) return Forbid();
         var review = command.Action is "return" or "approve" or "correct";
         if (review ? !access.Review : !access.CanDraft(scopeId)) return Forbid();
+        var activeYear = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
+        if (year != activeYear) return Conflict(new { reason = "inactiveFestivalYear" });
         var scope = await GetScope(scopeId, ct);
         if (scope is null) return NotFound();
         if (scope.Archived) return Conflict();

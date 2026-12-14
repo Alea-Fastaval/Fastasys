@@ -29,7 +29,7 @@ public class FestivalEconomyOverviewTests
         var dashboard = new FestivalEconomyOverviewController(db, options) { ControllerContext = Principal(ordinary.Id) };
         Assert.IsType<ForbidResult>(await dashboard.Get(ct));
         dashboard.ControllerContext = Principal(manager.Id);
-        var editor = new FestivalBudgetController(db) { ControllerContext = Principal(manager.Id) };
+        var editor = new FestivalBudgetController(db, options) { ControllerContext = Principal(manager.Id) };
         var line = new BudgetLine(Guid.NewGuid(), "Drikkevarer", "Juice", "expense", 10, 90m, "required", null);
         var income = line with { Id = Guid.NewGuid(), Post = "Indgang", Title = "Billet", Kind = "income", Quantity = 10, UnitPrice = 120m };
         await Approve(2026, [line with { Id = Guid.NewGuid(), Post = "Barindkøb", Quantity = 3 }]);
@@ -85,6 +85,14 @@ public class FestivalEconomyOverviewTests
         Assert.Equal(900m, drinks.GetProperty("budgetExpense").GetDecimal());
         Assert.Equal(300m, drinks.GetProperty("bookedExpense").GetDecimal());
         Assert.Equal(1200m, currentPosts.Single(row => row.GetProperty("name").GetString() == "Indgang").GetProperty("budgetIncome").GetDecimal());
+        var budget = Payload(await editor.List(2027, ct)).EnumerateArray().Single(item => item.GetProperty("scope").GetProperty("id").GetInt32() == 0);
+        var budgetPosts = budget.GetProperty("posts").EnumerateArray().ToArray();
+        Assert.Equal(300m, budgetPosts.Single(row => row.GetProperty("name").GetString() == "Drikkevarer").GetProperty("bookedExpense").GetDecimal());
+        Assert.DoesNotContain(budgetPosts, row => row.GetProperty("name").GetString() == "Tidligere navn");
+        var scenario = Payload(await dashboard.ScenarioBaseline(ct));
+        Assert.Equal(2026, scenario.GetProperty("baselineYear").GetInt32());
+        Assert.Equal(270m, scenario.GetProperty("lines").EnumerateArray().Single().GetProperty("quantity").GetInt32() *
+            scenario.GetProperty("lines").EnumerateArray().Single().GetProperty("unitPrice").GetDecimal());
         var historic = years[1].GetProperty("posts").EnumerateArray().Single();
         Assert.Equal("Barindkøb", historic.GetProperty("name").GetString());
         Assert.Equal(JsonValueKind.Null, historic.GetProperty("bookedExpense").ValueKind);
@@ -105,8 +113,10 @@ public class FestivalEconomyOverviewTests
 
         async Task<Guid> Approve(int year, BudgetLine[] lines)
         {
-            var proposal = Payload(await editor.Change(year, 0, new(null, "submit", lines, null), ct));
-            var approved = Payload(await editor.Change(year, 0, new(proposal.GetProperty("stamp").GetGuid(), "approve", null, null), ct));
+            var atThatFestival = new FestivalBudgetController(db, Options.Create(new ConventionOptions { Start = new DateOnly(year, 3, 24) }))
+            { ControllerContext = Principal(manager.Id) };
+            var proposal = Payload(await atThatFestival.Change(year, 0, new(null, "submit", lines, null), ct));
+            var approved = Payload(await atThatFestival.Change(year, 0, new(proposal.GetProperty("stamp").GetGuid(), "approve", null, null), ct));
             return approved.GetProperty("stamp").GetGuid();
         }
     }

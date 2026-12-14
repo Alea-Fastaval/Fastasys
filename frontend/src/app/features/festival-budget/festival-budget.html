@@ -184,7 +184,26 @@
       }
     </ul>
   </section>
-  } @else if (!busy() && !error()) {
+  } @else if (!busy() && !error()) { @if (canCompare()) {
+  <nav class="actions" [attr.aria-label]="'festivalBudget.title' | translate">
+    <app-button
+      [appearance]="showScenarios() ? 'secondary' : 'primary'"
+      [pressed]="!showScenarios()"
+      (click)="showScenarios.set(false)"
+    >
+      {{ 'festivalBudget.overview' | translate }}
+    </app-button>
+    <app-button
+      [appearance]="showScenarios() ? 'primary' : 'secondary'"
+      [pressed]="showScenarios()"
+      (click)="scenariosOpened.set(true); showScenarios.set(true)"
+    >
+      {{ 'budgetScenarios.title' | translate }}
+    </app-button>
+  </nav>
+  @if (scenariosOpened()) {
+  <div [hidden]="!showScenarios()"><app-budget-scenarios /></div>
+  } } @if (!showScenarios() || !canCompare()) {
   <section class="panel">
     <h2>{{ 'festivalBudget.overview' | translate }} {{ year() }}</h2>
     <p>{{ 'festivalBudget.overviewBasis' | translate }}</p>
@@ -263,7 +282,7 @@
       </app-button>
     </form>
   </section>
-  } }
+  } } }
 </section>
 
 <nz-drawer
