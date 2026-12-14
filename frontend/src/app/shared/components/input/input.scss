@@ -1,0 +1,30 @@
+:host {
+  display: inline-block;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+input,
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--fs-input-min-height, var(--fs-control-height));
+  padding: var(--fs-input-padding, 4px 11px);
+  padding-inline-start: var(--fs-input-padding-start, 11px);
+  font-size: var(--fs-input-font-size, inherit);
+  border-radius: var(--fs-input-radius, var(--fs-radius));
+}
+
+textarea {
+  resize: vertical;
+}
+
+:host(:not(.ng-invalid)) .ant-input:not(.ant-input-status-error, :disabled):not(:hover, :focus) {
+  border-color: var(--fs-input-border-color, var(--fs-control-border));
+}
+
+.ant-input:not(:disabled) {
+  background: var(--fs-input-background, var(--fs-surface));
+  color: var(--fs-input-color, var(--fs-text));
+}

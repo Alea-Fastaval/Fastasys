@@ -81,7 +81,7 @@ describe('RunDetailComponent', () => {
       ['11', 'Test Spilleder', '0', 'runs.roles.GameMaster'],
       ['12', 'Test Spiller', '0', 'runs.roles.Player'],
     ]);
-    expect(element.querySelector('th.karma [appIcon]')?.getAttribute('type')).toBe('dashboard');
+    expect(element.querySelector('th.karma app-icon')?.getAttribute('type')).toBe('dashboard');
     expect(element.querySelector('th.karma')?.getAttribute('aria-label')).toBe('runs.fields.karma');
     expect(element.querySelector('a[href*="karma"]')).toBeNull();
   });

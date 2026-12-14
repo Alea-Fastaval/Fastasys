@@ -4,14 +4,15 @@
   max-width: 32rem;
   margin-block-end: 1rem;
 
-  input {
+  app-input {
     width: 100%;
-    min-height: 2rem;
-    color: inherit;
-    background: transparent;
-    border: 1px solid currentColor;
-    border-radius: 0.35rem;
-    padding: 0.4rem;
+    --fs-input-min-height: 2rem;
+    --fs-input-color: inherit;
+    --fs-input-background: transparent;
+    --fs-input-border-color: var(--fs-input-color, var(--fs-text));
+    --fs-input-radius: 0.35rem;
+    --fs-input-padding: 0.4rem;
+    --fs-input-padding-start: 0.4rem;
   }
 }
 

@@ -67,9 +67,8 @@
           <p>{{ 'signupPages.createPageHint' | translate }}</p>
           <label for="new-signup-page-key">
             {{ 'signupPages.pageKey' | translate }}
-            <input
-              appInput
-              id="new-signup-page-key"
+            <app-input
+              inputId="new-signup-page-key"
               type="text"
               autocomplete="off"
               maxlength="32"
@@ -82,9 +81,8 @@
           @for (field of structureFields; track field) { @for (lang of structureLanguages; track lang) {
           <label [for]="'new-signup-page-' + field + '-' + lang">
             {{ 'signupPages.' + field + 'Label' | translate }} ({{ 'signupPages.languageNames.' + lang | translate }})
-            <input
-              appInput
-              [id]="'new-signup-page-' + field + '-' + lang"
+            <app-input
+              [inputId]="'new-signup-page-' + field + '-' + lang"
               type="text"
               required
               [value]="newPage()[field][lang]"
@@ -433,18 +431,17 @@
         {{ 'signupPages.bold' | translate }}
       </app-button>
     </div>
-    <textarea
-      appInput
+    <app-input
+      multiline
       rows="2"
-      [id]="fieldId(node.uid, field)"
+      [inputId]="fieldId(node.uid, field)"
       [value]="shownText(node, field)"
       (input)="change(node, field, $event)"
       (keydown)="keydown($event, node, field, true)"
-    ></textarea>
+    />
     } @else {
-    <input
-      appInput
-      [id]="fieldId(node.uid, field)"
+    <app-input
+      [inputId]="fieldId(node.uid, field)"
       [value]="shownText(node, field)"
       (input)="change(node, field, $event)"
       (keydown)="keydown($event, node, field, false)"
@@ -473,16 +470,16 @@
       <label class="field-label" [for]="fieldId(node.uid, 'advanced')"
         >{{ 'signupPages.advancedHint' | translate }}</label
       >
-      <textarea
-        appInput
+      <app-input
+        multiline
         class="json"
         rows="4"
         spellcheck="false"
-        [id]="fieldId(node.uid, 'advanced')"
+        [inputId]="fieldId(node.uid, 'advanced')"
         [value]="shownText(node, 'advanced')"
         (input)="change(node, 'advanced', $event)"
         (keydown)="keydown($event, node, 'advanced', true)"
-      ></textarea>
+      />
       @if (advancedErrors()[node.uid]; as error) {
       <p class="error advanced-error" role="alert">{{ error }}</p>
       } @if (isChanged(node.uid, 'advanced')) {

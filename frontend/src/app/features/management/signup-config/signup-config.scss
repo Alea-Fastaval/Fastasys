@@ -33,13 +33,12 @@ legend {
   overflow-wrap: anywhere;
 }
 
-.setting.number input {
+.setting.number app-input {
   max-width: 8rem;
 }
 
-.setting.changed input,
-.setting.changed textarea {
-  border-color: var(--fs-focus);
+.setting.changed app-input {
+  --fs-input-border-color: var(--fs-focus);
 }
 
 .setting .error {

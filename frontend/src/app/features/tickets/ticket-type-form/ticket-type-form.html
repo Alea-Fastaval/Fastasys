@@ -30,9 +30,8 @@
       <div class="form-grid">
         <div class="form-field wide">
           <label for="ticket-type-form-name">{{ 'tickets.fields.name' | translate }}</label>
-          <input
-            id="ticket-type-form-name"
-            appInput
+          <app-input
+            inputId="ticket-type-form-name"
             name="name"
             required
             [maxlength]="maxNameLength"
@@ -42,9 +41,8 @@
 
         <div class="form-field">
           <label for="ticket-type-form-price">{{ 'tickets.fields.price' | translate }}</label>
-          <input
-            id="ticket-type-form-price"
-            appInput
+          <app-input
+            inputId="ticket-type-form-price"
             type="number"
             name="price"
             required

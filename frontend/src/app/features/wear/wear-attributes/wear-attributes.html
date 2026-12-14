@@ -25,8 +25,7 @@
             @for (row of rowsOf(kind); track row; let i = $index) {
             <tr class="attribute-row">
               <td>
-                <input
-                  appInput
+                <app-input
                   class="name-danish"
                   [name]="kind + 'Danish' + i"
                   [maxlength]="64"
@@ -34,8 +33,7 @@
                 />
               </td>
               <td>
-                <input
-                  appInput
+                <app-input
                   class="name-english"
                   [name]="kind + 'English' + i"
                   [maxlength]="64"

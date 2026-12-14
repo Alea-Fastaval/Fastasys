@@ -89,16 +89,15 @@ fieldset.field-form {
   max-width: 42rem;
 }
 
-.field-form input {
-  box-sizing: border-box;
+.field-form app-input {
   width: 100%;
-  min-height: var(--fs-control-height);
-  padding: 0.45rem 0.65rem;
-  border-radius: var(--fs-radius);
-  border: 1px solid var(--fs-control-border);
-  color: var(--fs-text);
-  background: var(--fs-surface);
-  font: inherit;
+  --fs-input-min-height: var(--fs-control-height);
+  --fs-input-padding: 0.45rem 0.65rem;
+  --fs-input-padding-start: 0.65rem;
+  --fs-input-radius: var(--fs-radius);
+  --fs-input-border-color: var(--fs-control-border);
+  --fs-input-color: var(--fs-text);
+  --fs-input-background: var(--fs-surface);
 }
 
 .field-form app-select {
@@ -143,7 +142,7 @@ fieldset.field-form {
   width: 100%;
 }
 
-.portion-field input {
+.portion-field app-input {
   width: 100%;
 }
 

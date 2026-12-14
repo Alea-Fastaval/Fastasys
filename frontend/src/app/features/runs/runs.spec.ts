@@ -210,7 +210,8 @@ describe('RunsComponent', () => {
   });
 
   it('offers "Alle" and every activity type, with "Alle" chosen when the URL has no type', async () => {
-    const { component, element } = await open('/runs', runs);
+    const { harness, component, element } = await open('/runs', runs);
+    await settle(harness);
 
     const labels = Array.from(element.querySelectorAll('label[nz-radio-button]')).map(t => t.textContent?.trim());
     expect(labels).toEqual([
@@ -227,7 +228,8 @@ describe('RunsComponent', () => {
   });
 
   it('shows only the runs of the type in the URL, and counts only those', async () => {
-    const { component, element } = await open('/runs?type=BoardGame', runs);
+    const { harness, component, element } = await open('/runs?type=BoardGame', runs);
+    await settle(harness);
 
     expect(rowIds(element)).toEqual(['4', '6']);
     expect(component.visibleRuns().length).toBe(2);

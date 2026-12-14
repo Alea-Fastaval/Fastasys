@@ -314,7 +314,7 @@ legend {
   min-width: 0;
 }
 
-.field :is(input, textarea) {
+.field app-input {
   width: 100%;
   min-width: 0;
   scroll-margin-top: calc(var(--fs-header-height, 64px) + 1rem);
@@ -333,8 +333,8 @@ legend {
   flex-wrap: wrap;
 }
 
-.field.changed :is(input, textarea) {
-  border-color: var(--fs-focus);
+.field.changed app-input {
+  --fs-input-border-color: var(--fs-focus);
 }
 
 .advanced,

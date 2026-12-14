@@ -222,7 +222,7 @@ export class SignupPreviewComponent {
       });
   }
 
-  protected loadFrom(event: Event, id: HTMLInputElement, code: HTMLInputElement): void {
+  protected loadFrom(event: Event, id: Input, code: Input): void {
     event.preventDefault();
     if (this.staffPreview || this.busy() || this.finished()) return;
     this.prior.set({});

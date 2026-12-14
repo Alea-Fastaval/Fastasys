@@ -30,8 +30,9 @@ implement it. Label any prototype behavior that the PR does not implement.
    when keeping an existing native form or structural control. Reserve the
    `bare` variant for controls whose layout is part of their parent
    (for example a step indicator or a table disclosure).
-   Use `appInput` on standard inputs and textareas and `app-checkbox` for
-   checkbox fields; use `input[type=checkbox][appCheckbox]` when native
+   Use `app-input` for text, number, date and time fields, and set `multiline`
+   for longer text. Set `inputId` to match the label’s `for`. Use
+   `app-checkbox` for checkbox fields; use `input[type=checkbox][appCheckbox]` when native
    constraint validation or native events are needed.
    Use `app-card`, `app-badge` and the date controls in the catalog. Use `app-select` for dropdowns that select a value; keep
    action menus separate. Give the input a label via `inputId` and
@@ -60,7 +61,9 @@ inside the shared implementation and global setup inside `app.config.ts`.
 
 Name public inputs for what they do: `data`, `loading`, `size`,
 `showPagination`, `frontPagination`, `noResult`, and so on. Component
-selectors and marker directives identify the control but are not inputs.
+selectors and marker directives identify the control but are not inputs. Use
+`app-icon` for icons; give unlabeled icon-only information an accessible
+name with `ariaLabel` and leave decorative icons unnamed.
 
 ## Before asking for review
 

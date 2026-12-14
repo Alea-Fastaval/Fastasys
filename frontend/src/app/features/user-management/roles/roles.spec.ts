@@ -71,7 +71,7 @@ describe('RolesComponent', () => {
   function fill(selector: string, value: string): void {
     const field = query<HTMLInputElement>(selector);
     field.value = value;
-    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
   }
 

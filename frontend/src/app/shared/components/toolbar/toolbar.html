@@ -31,14 +31,13 @@
 
   @if (canSearchParticipants()) {
   <form class="toolbar-search" role="search" (ngSubmit)="searchParticipants()">
-    <span nz-icon nzType="search" aria-hidden="true"></span>
-    <input
-      appInput
+    <app-icon type="search" />
+    <app-input
       type="search"
       enterkeyhint="search"
       name="term"
       autocomplete="off"
-      [attr.aria-label]="'participants.quickSearch.label' | translate"
+      [ariaLabel]="'participants.quickSearch.label' | translate"
       [placeholder]="'participants.quickSearch.placeholder' | translate"
       [ngModel]="searchTerm()"
       (ngModelChange)="searchTerm.set($event)"
@@ -95,7 +94,7 @@
       @if (user?.initials; as initials) {
       <span aria-hidden="true">{{ initials }}</span>
       } @else {
-      <span nz-icon aria-hidden="true" nzType="user"></span>
+      <app-icon type="user" />
       }
     </app-button>
     }
@@ -115,7 +114,7 @@
     <a cdkMenuItem routerLink="/profile">{{ 'profile.edit' | translate }}</a>
     <app-divider [compact]="true" />
     <button type="button" cdkMenuItem (cdkMenuItemTriggered)="logout()">
-      <span nz-icon aria-hidden="true" nzType="logout"></span>
+      <app-icon type="logout" />
       <span>{{ 'nav.logout' | translate }}</span>
     </button>
   </div>

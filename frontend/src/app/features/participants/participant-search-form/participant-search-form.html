@@ -3,7 +3,7 @@
     <div class="form-grid">
       <div class="form-field">
         <label for="participant-search-form-id">{{ 'participants.search.id' | translate }}</label>
-        <input id="participant-search-form-id" appInput name="id" [(ngModel)]="form().id" />
+        <app-input inputId="participant-search-form-id" name="id" [(ngModel)]="form().id" />
       </div>
 
       <div class="birth-date">
@@ -23,7 +23,7 @@
           <label for="participant-search-form-birthDate"
             >{{ 'participants.search.birthDatePlaceholder' | translate }}</label
           >
-          <input id="participant-search-form-birthDate" appInput name="birthDate" [(ngModel)]="form().birthDate" />
+          <app-input inputId="participant-search-form-birthDate" name="birthDate" [(ngModel)]="form().birthDate" />
         </div>
       </div>
 
@@ -42,12 +42,7 @@
         <label [attr.for]="'participant-search-form-flag-' + field"
           >{{ 'participants.search.' + field | translate }}</label
         >
-        <input
-          [attr.id]="'participant-search-form-flag-' + field"
-          appInput
-          [name]="field"
-          [(ngModel)]="form()[field]"
-        />
+        <app-input [inputId]="'participant-search-form-flag-' + field" [name]="field" [(ngModel)]="form()[field]" />
       </div>
       }
 
@@ -82,9 +77,8 @@
         <label for="participant-search-form-desiredHeroTasks"
           >{{ 'participants.search.desiredHeroTasks' | translate }}</label
         >
-        <input
-          id="participant-search-form-desiredHeroTasks"
-          appInput
+        <app-input
+          inputId="participant-search-form-desiredHeroTasks"
           type="number"
           min="0"
           max="10"
@@ -98,9 +92,8 @@
         <label for="participant-search-form-desiredActivities"
           >{{ 'participants.search.desiredActivities' | translate }}</label
         >
-        <input
-          id="participant-search-form-desiredActivities"
-          appInput
+        <app-input
+          inputId="participant-search-form-desiredActivities"
           type="number"
           min="0"
           max="10"
@@ -112,7 +105,7 @@
 
       <div class="form-field">
         <label for="participant-search-form-youthClub">{{ 'participants.search.youthClub' | translate }}</label>
-        <input id="participant-search-form-youthClub" appInput name="youthClub" [(ngModel)]="form().youthClub" />
+        <app-input inputId="participant-search-form-youthClub" name="youthClub" [(ngModel)]="form().youthClub" />
       </div>
 
       <div class="form-field">
@@ -136,12 +129,7 @@
         <label [attr.for]="'participant-search-form-flag-' + field"
           >{{ 'participants.search.' + field | translate }}</label
         >
-        <input
-          [attr.id]="'participant-search-form-flag-' + field"
-          appInput
-          [name]="field"
-          [(ngModel)]="form()[field]"
-        />
+        <app-input [inputId]="'participant-search-form-flag-' + field" [name]="field" [(ngModel)]="form()[field]" />
       </div>
       }
     </div>

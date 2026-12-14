@@ -39,11 +39,11 @@ describe('Component catalog', () => {
   it('names the public selectors next to each example heading, not its inputs', () => {
     const selectors = {
       buttons: ['app-button'],
-      forms: ['[appInput]', 'app-select', 'app-checkbox', 'app-date-picker'],
+      forms: ['app-input', 'app-select', 'app-checkbox', 'app-date-picker'],
       tables: ['app-table'],
       cards: ['app-card', 'app-divider'],
       feedback: ['app-alert', 'app-badge'],
-      icons: ['[appIcon]'],
+      icons: ['app-icon'],
     };
     for (const [section, names] of Object.entries(selectors)) {
       const header = root.querySelector(`#${section} > header`);

@@ -7,7 +7,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   CellAlignment,
   DatePicker,
-  IconControl,
+  Icon,
   Table,
   Alert,
   Badge,
@@ -27,7 +27,7 @@ import { TranslationService } from '@shared/services';
   imports: [
     CellAlignment,
     DatePicker,
-    IconControl,
+    Icon,
     Table,
     Alert,
     Badge,

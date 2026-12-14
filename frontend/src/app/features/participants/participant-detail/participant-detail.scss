@@ -152,7 +152,7 @@ hr {
   align-items: center;
   gap: 0.4rem;
 
-  textarea {
+  app-input[data-multiline] {
     width: 100%;
     min-width: 20rem;
   }
@@ -235,10 +235,6 @@ hr {
     color: var(--fs-control-border);
     font-style: italic;
   }
-}
-
-textarea.note-box {
-  resize: vertical;
 }
 
 .note-actions {

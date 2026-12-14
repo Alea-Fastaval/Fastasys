@@ -16,3 +16,4 @@ export * from './zorro/field-controls';
 export * from './zorro/layout-controls';
 export * from './zorro/overlay-controls';
 export * from './zorro/dialog-services';
+export * from './icon/icon';

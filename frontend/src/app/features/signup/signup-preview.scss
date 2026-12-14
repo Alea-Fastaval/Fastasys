@@ -179,8 +179,6 @@ summary:focus-visible {
   white-space: pre-line;
 }
 
-input:not([type='checkbox'], [type='radio']),
-textarea,
 button {
   box-sizing: border-box;
   min-block-size: 2.75rem;
@@ -193,8 +191,19 @@ button {
   font: inherit;
 }
 
-textarea {
-  min-block-size: 5rem;
+app-input {
+  --fs-input-min-height: 2.75rem;
+  max-inline-size: 100%;
+  --fs-input-border-color: var(--fs-control-border);
+  --fs-input-radius: var(--fs-radius, 0.4rem);
+  --fs-input-padding: 0.45rem 0.65rem;
+  --fs-input-padding-start: 0.65rem;
+  --fs-input-color: var(--fs-text);
+  --fs-input-background: var(--fs-raised);
+}
+
+app-input[data-multiline] {
+  --fs-input-min-height: 5rem;
 }
 
 .inline-choice {
@@ -282,8 +291,8 @@ button:disabled {
   color: var(--fs-danger);
 }
 
-.invalid :is(input:not([type='radio'], [type='checkbox']), textarea) {
-  border-color: var(--fs-danger);
+.invalid app-input {
+  --fs-input-border-color: var(--fs-danger);
 }
 
 .error-link {
@@ -427,7 +436,7 @@ button:disabled {
     background: var(--fs-canvas);
   }
 
-  .step-fields :is(input, app-select, textarea) {
+  .step-fields :is(app-input, app-select) {
     scroll-margin-block-end: 12rem;
   }
 }

@@ -35,14 +35,13 @@
           </app-select>
         </td>
         <td class="priority">
-          <input
-            appInput
+          <app-input
             type="number"
             name="priority"
             min="1"
             max="4"
             [(ngModel)]="e.priority"
-            [attr.aria-label]="'participants.signups.priority' | translate"
+            [ariaLabel]="'participants.signups.priority' | translate"
           />
         </td>
         <td>
@@ -102,7 +101,7 @@
     <ol cdkDropList (cdkDropListDropped)="drop($event)">
       @for (conflict of list; track conflict.scheduleId) {
       <li cdkDrag>
-        <span appIcon type="holder" aria-hidden="true" cdkDragHandle class="handle"></span>
+        <app-icon type="holder" cdkDragHandle class="handle" />
         <span>{{ conflict.title }}</span>
       </li>
       }

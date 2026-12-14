@@ -74,7 +74,7 @@ describe('SignupConfigComponent', () => {
 
   const type = (fixture: ReturnType<typeof render>, element: HTMLInputElement | HTMLTextAreaElement, value: string) => {
     element.value = value;
-    element.dispatchEvent(new Event('input'));
+    element.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
   };
 

@@ -19,14 +19,14 @@ import { AuthService, TranslationService } from '@shared/services';
 import { FestivalYearService } from '@shared/services/festival-year.service';
 import { AppearanceService } from '@shared/services/appearance.service';
 import { ParticipantSearchResult, ParticipantSearchStep } from '@shared/types';
-import { NzIconModule } from 'ng-zorro-antd/icon';
+import { Icon } from '../icon/icon';
 import { Button } from '../button/button';
 import { Divider } from '../divider/divider';
 import { Input } from '../input/input';
 
 @Component({
   selector: 'app-toolbar',
-  imports: [FormsModule, RouterLink, CdkMenuModule, Divider, NzIconModule, Button, Input, TranslatePipe],
+  imports: [FormsModule, RouterLink, CdkMenuModule, Divider, Icon, Button, Input, TranslatePipe],
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.scss',
 })

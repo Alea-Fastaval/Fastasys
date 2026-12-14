@@ -3,7 +3,6 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
-  ElementRef,
   Injector,
   OnInit,
   afterNextRender,
@@ -43,7 +42,7 @@ export class OrganizerDirectoryComponent implements OnInit {
   private readonly i18n = inject(TranslationService);
   private readonly destroy = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
+  private readonly titleInput = viewChild<Input>('titleInput');
   protected readonly mayEdit = inject(AuthService).hasPrivilege('participant_edit');
   protected readonly entries = signal<Organizer[]>([]);
   protected readonly query = signal('');
@@ -113,7 +112,7 @@ export class OrganizerDirectoryComponent implements OnInit {
     this.supervisorId = entry.reportsToId;
     this.saveError.set('');
     this.selected.set(entry);
-    afterNextRender(() => this.titleInput()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.titleInput()?.focus(), { injector: this.injector });
   }
 
   protected save(): void {

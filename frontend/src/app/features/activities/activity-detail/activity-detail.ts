@@ -15,7 +15,7 @@ import {
   ScheduleSignups,
   SignupPoolRow,
 } from '@shared/types';
-import { IconControl, Card, Button, Input, Select, SelectChoice } from '@shared/components';
+import { Icon, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso } from '@shared/utils';
@@ -37,18 +37,7 @@ export interface PageMessage {
 
 @Component({
   selector: 'app-activity-detail',
-  imports: [
-    IconControl,
-    Select,
-    SelectChoice,
-    Button,
-    Input,
-    FormsModule,
-    RouterLink,
-    Card,
-    TimeSpanPipe,
-    TranslatePipe,
-  ],
+  imports: [Icon, Select, SelectChoice, Button, Input, FormsModule, RouterLink, Card, TimeSpanPipe, TranslatePipe],
   templateUrl: './activity-detail.html',
   styleUrl: './activity-detail.scss',
 })

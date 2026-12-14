@@ -462,7 +462,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
 
     element.querySelectorAll<HTMLElement>('.notes .note-box')[1].click();
     fixture.detectChanges();
-    const textarea = element.querySelector<HTMLTextAreaElement>('.notes textarea.note-box');
+    const textarea = element.querySelector<HTMLTextAreaElement>('.notes app-input.note-box textarea');
     expect(textarea).not.toBeNull();
     expect(document.activeElement).toBe(textarea);
 

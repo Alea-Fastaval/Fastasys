@@ -1,4 +1,4 @@
-import { IconControl, Button } from '@shared/components';
+import { Icon, Button } from '@shared/components';
 import { Component, ElementRef, HostListener, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
@@ -27,7 +27,7 @@ type Status = 'success' | 'failure' | null;
 // later. The texts are Infosys's, which speak to the participant.
 @Component({
   selector: 'app-participant-photo',
-  imports: [IconControl, Button, TranslatePipe],
+  imports: [Icon, Button, TranslatePipe],
   templateUrl: './participant-photo.html',
   styleUrl: './participant-photo.scss',
 })

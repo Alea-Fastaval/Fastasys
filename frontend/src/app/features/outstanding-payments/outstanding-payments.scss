@@ -8,13 +8,14 @@
   margin-block: 1rem;
   max-width: 24rem;
 
-  input {
+  app-input {
     inline-size: 100%;
-    padding: 0.4rem;
-    color: CanvasText;
-    background: Canvas;
-    border: 1px solid currentColor;
-    border-radius: 0.25rem;
+    --fs-input-padding: 0.4rem;
+    --fs-input-padding-start: 0.4rem;
+    --fs-input-color: CanvasText;
+    --fs-input-background: Canvas;
+    --fs-input-border-color: var(--fs-input-color, var(--fs-text));
+    --fs-input-radius: 0.25rem;
   }
 }
 

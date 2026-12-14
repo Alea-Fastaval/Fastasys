@@ -1,0 +1,59 @@
+@if (multiline) {
+<textarea
+  nz-input
+  #field
+  [attr.rows]="rows"
+  [attr.id]="inputId"
+  [attr.name]="name"
+  [placeholder]="placeholder"
+  [attr.autocomplete]="autocomplete"
+  [attr.autocapitalize]="autocapitalize"
+  [attr.inputmode]="inputmode"
+  [attr.enterkeyhint]="enterkeyhint"
+  [attr.spellcheck]="spellcheck"
+  [attr.maxlength]="maxlength"
+  [attr.aria-label]="ariaLabel"
+  [attr.aria-describedby]="ariaDescribedBy"
+  [attr.aria-invalid]="ariaInvalid"
+  [class.ant-input-status-error]="ariaInvalid === 'true'"
+  [disabled]="disabled || formDisabled"
+  [required]="required"
+  [readOnly]="readOnly"
+  [value]="displayValue"
+  (input)="capture($event)"
+  (blur)="touch()"
+  (compositionstart)="composing = true"
+  (compositionend)="endComposition($event)"
+></textarea>
+} @else {
+<input
+  nz-input
+  #field
+  [type]="type"
+  [attr.min]="min"
+  [attr.max]="max"
+  [attr.step]="step"
+  [attr.pattern]="pattern"
+  [attr.id]="inputId"
+  [attr.name]="name"
+  [placeholder]="placeholder"
+  [attr.autocomplete]="autocomplete"
+  [attr.autocapitalize]="autocapitalize"
+  [attr.inputmode]="inputmode"
+  [attr.enterkeyhint]="enterkeyhint"
+  [attr.spellcheck]="spellcheck"
+  [attr.maxlength]="maxlength"
+  [attr.aria-label]="ariaLabel"
+  [attr.aria-describedby]="ariaDescribedBy"
+  [attr.aria-invalid]="ariaInvalid"
+  [class.ant-input-status-error]="ariaInvalid === 'true'"
+  [disabled]="disabled || formDisabled"
+  [required]="required"
+  [readOnly]="readOnly"
+  [value]="displayValue"
+  (input)="capture($event)"
+  (blur)="touch()"
+  (compositionstart)="composing = true"
+  (compositionend)="endComposition($event)"
+/>
+}

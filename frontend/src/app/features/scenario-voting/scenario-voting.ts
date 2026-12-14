@@ -94,7 +94,7 @@ export class ScenarioBallotComponent {
 
 @Component({
   selector: 'app-scenario-jury',
-  imports: [Table, FormsModule, Button, Card, TranslatePipe, ScenarioBallotPrint, Select, SelectChoice],
+  imports: [Table, Input, FormsModule, Button, Card, TranslatePipe, ScenarioBallotPrint, Select, SelectChoice],
   templateUrl: './scenario-jury.html',
   styleUrl: './scenario-voting.scss',
 })

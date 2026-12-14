@@ -10,7 +10,6 @@ import { Card, Button, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { ParticipantFlashService } from '../participant-flash.service';
-import { FocusOnShowDirective } from './focus-on-show.directive';
 import { ParticipantWearComponent } from '../participant-wear/participant-wear';
 import { ParticipantEntranceFoodComponent } from '../participant-entrance-food/participant-entrance-food';
 import { ParticipantSleepingComponent } from '../participant-sleeping/participant-sleeping';
@@ -112,7 +111,6 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
     NgTemplateOutlet,
     Card,
     TranslatePipe,
-    FocusOnShowDirective,
     ParticipantWearComponent,
     ParticipantEntranceFoodComponent,
     ParticipantSleepingComponent,

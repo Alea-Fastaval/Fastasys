@@ -83,7 +83,7 @@
     <div class="table-tools">
       <label class="form-field">
         <span>{{ 'salesOutlets.search' | translate }}</span>
-        <input appInput type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+        <app-input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" />
       </label>
       @if (outlet.canManageProducts) {
       <app-checkbox [checked]="showArchived()" (checkedChange)="includeArchived($event)">
@@ -250,8 +250,7 @@
         @switch (current.kind) { @case ('outlet') {
         <label class="form-field">
           <span>{{ 'common.name' | translate }}</span>
-          <input
-            appInput
+          <app-input
             autofocus
             type="text"
             name="outletName"
@@ -263,14 +262,14 @@
         </label>
         <label class="form-field">
           <span>{{ 'common.description' | translate }}</span>
-          <textarea
-            appInput
+          <app-input
+            multiline
             rows="4"
             name="outletDescription"
             maxlength="4000"
             [ngModel]="outletDraft().description"
             (ngModelChange)="patchOutlet('description', $event)"
-          ></textarea>
+          />
         </label>
         @if (current.outlet) {
         <app-checkbox
@@ -283,8 +282,7 @@
         } } @case ('product') {
         <label class="form-field">
           <span>{{ 'common.name' | translate }}</span>
-          <input
-            appInput
+          <app-input
             autofocus
             type="text"
             name="productName"
@@ -297,8 +295,7 @@
         <div class="form-grid">
           <label class="form-field">
             <span>{{ 'salesOutlets.sku' | translate }}</span>
-            <input
-              appInput
+            <app-input
               type="text"
               name="sku"
               maxlength="64"
@@ -308,8 +305,7 @@
           </label>
           <label class="form-field">
             <span>{{ 'salesOutlets.category' | translate }}</span>
-            <input
-              appInput
+            <app-input
               type="text"
               name="category"
               maxlength="160"
@@ -320,8 +316,7 @@
         </div>
         <label class="form-field">
           <span>{{ 'salesOutlets.priceDkk' | translate }}</span>
-          <input
-            appInput
+          <app-input
             type="number"
             inputmode="decimal"
             name="price"
@@ -337,8 +332,7 @@
         @if (!current.product) {
         <label class="form-field">
           <span>{{ 'salesOutlets.openingStock' | translate }}</span>
-          <input
-            appInput
+          <app-input
             type="number"
             inputmode="numeric"
             name="stock"
@@ -353,14 +347,14 @@
         }
         <label class="form-field">
           <span>{{ 'common.description' | translate }}</span>
-          <textarea
-            appInput
+          <app-input
+            multiline
             rows="4"
             maxlength="4000"
             name="productDescription"
             [ngModel]="productDraft().description"
             (ngModelChange)="patchProduct('description', $event)"
-          ></textarea>
+          />
         </label>
         @if (current.product && !current.product.isActive) {
         <app-checkbox

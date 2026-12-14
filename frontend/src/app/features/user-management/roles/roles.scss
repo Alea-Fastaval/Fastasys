@@ -141,9 +141,7 @@ code {
 }
 
 button,
-.quiet-action,
-input:not([type='checkbox']),
-textarea {
+.quiet-action {
   box-sizing: border-box;
   min-block-size: 2.75rem;
   max-inline-size: 100%;
@@ -155,8 +153,19 @@ textarea {
   font: inherit;
 }
 
-textarea {
-  min-block-size: 4.25rem;
+app-input {
+  --fs-input-min-height: 2.75rem;
+  max-inline-size: 100%;
+  --fs-input-padding: 0.45rem 0.65rem;
+  --fs-input-padding-start: 0.65rem;
+  --fs-input-border-color: var(--fs-control-border);
+  --fs-input-radius: var(--fs-radius);
+  --fs-input-background: var(--fs-raised);
+  --fs-input-color: var(--fs-text);
+}
+
+app-input[data-multiline] {
+  --fs-input-min-height: 4.25rem;
 }
 
 button,

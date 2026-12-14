@@ -82,7 +82,7 @@
 
 <ng-template #entry let-item>
   @if (item.icon) {
-  <span nz-icon [nzType]="item.icon" aria-hidden="true"></span>
+  <app-icon [type]="item.icon" />
   } @if (!collapsed || !item.icon) {
   <span>{{ item.label }}</span>
   }

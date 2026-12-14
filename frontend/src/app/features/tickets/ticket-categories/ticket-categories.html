@@ -80,11 +80,11 @@
   <form (ngSubmit)="save()">
     <label>
       {{ 'tickets.categories.nameDa' | translate }}
-      <input appInput name="nameDa" [(ngModel)]="form.fields.nameDa" required [maxlength]="maxLength" />
+      <app-input name="nameDa" [(ngModel)]="form.fields.nameDa" required [maxlength]="maxLength" />
     </label>
     <label>
       {{ 'tickets.categories.nameEn' | translate }}
-      <input appInput name="nameEn" [(ngModel)]="form.fields.nameEn" required [maxlength]="maxLength" />
+      <app-input name="nameEn" [(ngModel)]="form.fields.nameEn" required [maxlength]="maxLength" />
     </label>
     @if (form.id !== null) {
     <app-checkbox class="inline" name="archived" [(ngModel)]="form.fields.isArchived">

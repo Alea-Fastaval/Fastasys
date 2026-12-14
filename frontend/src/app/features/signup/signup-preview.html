@@ -75,9 +75,9 @@
   } @if (!staffPreview && !finished()) {
   <form class="load form-row" autocomplete="off" (submit)="loadFrom($event, id, code)">
     <label for="preview-id">{{ copy('Deltagernummer eller e-mail', 'Participant number or email') }}</label>
-    <input appInput id="preview-id" #id required />
+    <app-input inputId="preview-id" #id required />
     <label for="preview-code">{{ copy('Tilmeldingskode', 'Signup code') }}</label>
-    <input appInput id="preview-code" #code type="password" inputmode="numeric" autocomplete="off" required />
+    <app-input inputId="preview-code" #code type="password" inputmode="numeric" autocomplete="off" required />
     <button appButton appearance="secondary" type="submit" [disabled]="busy()">
       {{ copy('Hent eksisterende tilmelding', 'Load existing signup') }}
     </button>
@@ -238,26 +238,25 @@
                 </app-select>
                 } @case ('text_area') {
                 <label [for]="inputId">{{ caption }}</label>
-                <textarea
-                  appInput
-                  [id]="inputId"
-                  [attr.aria-invalid]="issues.length ? 'true' : null"
-                  [attr.aria-describedby]="issues.length ? inputId + '-errors' : null"
+                <app-input
+                  multiline
+                  [inputId]="inputId"
+                  [ariaInvalid]="issues.length ? 'true' : null"
+                  [ariaDescribedBy]="issues.length ? inputId + '-errors' : null"
                   [value]="fieldValue(page.key, field.id)"
                   [required]="required(field)"
                   [disabled]="disabled"
                   (input)="update(page.key, field.id, $any($event.target).value)"
-                ></textarea>
+                />
                 } @default {
                 <label [for]="inputId">{{ caption }}</label>
-                <input
-                  appInput
-                  [id]="inputId"
-                  [attr.aria-invalid]="issues.length ? 'true' : null"
-                  [attr.aria-describedby]="issues.length ? inputId + '-errors' : null"
+                <app-input
+                  [inputId]="inputId"
+                  [ariaInvalid]="issues.length ? 'true' : null"
+                  [ariaDescribedBy]="issues.length ? inputId + '-errors' : null"
                   [type]="inputType(field.type)"
-                  [attr.inputmode]="digits(field) ? 'numeric' : null"
-                  [attr.pattern]="digits(field) ? '[0-9]+' : null"
+                  [inputmode]="digits(field) ? 'numeric' : null"
+                  [pattern]="digits(field) ? '[0-9]+' : null"
                   [value]="fieldValue(page.key, field.id)"
                   [required]="required(field)"
                   [disabled]="disabled"

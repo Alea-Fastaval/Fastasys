@@ -96,7 +96,7 @@
 .toolbar-search {
   position: relative;
 
-  > [nz-icon] {
+  > app-icon {
     position: absolute;
     z-index: 1;
     top: 50%;
@@ -106,9 +106,9 @@
     pointer-events: none;
   }
 
-  input {
+  app-input {
     width: 100%;
-    padding-inline-start: 2rem;
+    --fs-input-padding-start: 2rem;
   }
 }
 

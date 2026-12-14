@@ -94,16 +94,14 @@
       <p role="alert">{{ error() | translate }}</p>
       }
       <label
-        >{{ 'receipts.description' | translate }}<input
-          appInput
+        >{{ 'receipts.description' | translate }}<app-input
           name="description"
           required
           maxlength="200"
           [(ngModel)]="form.description"
       /></label>
       <label
-        >{{ 'receipts.purchaser' | translate }}<input
-          appInput
+        >{{ 'receipts.purchaser' | translate }}<app-input
           name="purchaser"
           required
           maxlength="150"
@@ -111,11 +109,10 @@
       /></label>
       <div class="editor-pair">
         <label
-          >{{ 'receipts.date' | translate }}<input appInput type="date" name="date" required [(ngModel)]="form.date"
+          >{{ 'receipts.date' | translate }}<app-input type="date" name="date" required [(ngModel)]="form.date"
         /></label>
         <label
-          >{{ 'receipts.amount' | translate }}<input
-            appInput
+          >{{ 'receipts.amount' | translate }}<app-input
             type="number"
             step="0.01"
             min="0.01"
@@ -125,13 +122,13 @@
         /></label>
       </div>
       <label
-        >{{ 'festivalBudget.note' | translate }}<textarea
-          appInput
+        >{{ 'festivalBudget.note' | translate }}<app-input
+          multiline
           name="note"
           rows="2"
           maxlength="1000"
           [(ngModel)]="form.note"
-        ></textarea>
+        />
       </label>
       <app-checkbox class="inline" name="personal" [(ngModel)]="form.isPersonalExpense">
         {{ 'receipts.personal' | translate }}
@@ -161,8 +158,7 @@
           </label>
           <label
             >{{ 'receipts.amount' | translate }}
-            <input
-              appInput
+            <app-input
               [name]="'amount' + index"
               type="number"
               min="0.01"
@@ -219,11 +215,9 @@
     <p>{{ item.row.reference }} · {{ label(item.row.amount) }}</p>
     <p>{{ ('receipts.help.' + item.action) | translate }}</p>
     @if (item.action === 'void') {
-    <label
-      >{{ 'receipts.reason' | translate }} <textarea appInput maxlength="1000" [(ngModel)]="reason"></textarea>
-    </label>
+    <label>{{ 'receipts.reason' | translate }} <app-input multiline maxlength="1000" [(ngModel)]="reason" /> </label>
     } @if (item.action === 'reimburse') {
-    <label>{{ 'receipts.paymentDate' | translate }} <input appInput type="date" [(ngModel)]="paymentDate" /></label>
+    <label>{{ 'receipts.paymentDate' | translate }} <app-input type="date" [(ngModel)]="paymentDate" /></label>
     } @if (error()) {
     <p role="alert">{{ error() | translate }}</p>
     } }

@@ -71,7 +71,7 @@ it('changes the password only through the dialog and keeps it open on an incorre
   expect(submit.disabled).toBe(true);
 
   async function setPassword(name: string, value: string): Promise<void> {
-    const input = dialog?.querySelector<HTMLInputElement>(`[name="${name}"]`);
+    const input = dialog?.querySelector<HTMLInputElement>(`input[name="${name}"]`);
     assert(input);
     input.value = value;
     input.dispatchEvent(new Event('input'));

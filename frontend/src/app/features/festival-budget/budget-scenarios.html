@@ -29,7 +29,7 @@
   </p>
   <label class="filter"
     >{{ 'budgetScenarios.filter' | translate }}
-    <input appInput type="search" [ngModel]="filter()" (ngModelChange)="filter.set($event)" />
+    <app-input type="search" [ngModel]="filter()" (ngModelChange)="filter.set($event)" />
   </label>
   <div class="scroll" tabindex="0" role="region" [attr.aria-label]="'budgetScenarios.title' | translate">
     <table>
@@ -76,24 +76,22 @@
             <div class="inputs">
               <label
                 >{{ 'festivalBudget.quantity' | translate }}
-                <input
-                  appInput
+                <app-input
                   type="number"
                   step="1"
                   min="0"
-                  [attr.aria-label]="('festivalBudget.quantity' | translate) + ': ' + line.title + ', ' + name(alternative.id)"
+                  [ariaLabel]="('festivalBudget.quantity' | translate) + ': ' + line.title + ', ' + name(alternative.id)"
                   [ngModel]="values(line, alternative).quantity"
                   (ngModelChange)="set(line, alternative.id, 'quantity', $event)"
                 />
               </label>
               <label
                 >{{ 'festivalBudget.unitPrice' | translate }}
-                <input
-                  appInput
+                <app-input
                   type="number"
                   step="0.01"
                   min="0"
-                  [attr.aria-label]="('festivalBudget.unitPrice' | translate) + ': ' + line.title + ', ' + name(alternative.id)"
+                  [ariaLabel]="('festivalBudget.unitPrice' | translate) + ': ' + line.title + ', ' + name(alternative.id)"
                   [ngModel]="values(line, alternative).price"
                   (ngModelChange)="set(line, alternative.id, 'price', $event)"
                 />
@@ -101,12 +99,11 @@
               @if (line.kind === 'income') {
               <label
                 >{{ 'budgetScenarios.discount' | translate }}
-                <input
-                  appInput
+                <app-input
                   type="number"
                   step="0.01"
                   min="0"
-                  [attr.aria-label]="('budgetScenarios.discount' | translate) + ': ' + line.title + ', ' + name(alternative.id)"
+                  [ariaLabel]="('budgetScenarios.discount' | translate) + ': ' + line.title + ', ' + name(alternative.id)"
                   [ngModel]="values(line, alternative).discount"
                   (ngModelChange)="set(line, alternative.id, 'discount', $event)"
                 />

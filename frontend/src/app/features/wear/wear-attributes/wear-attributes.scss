@@ -37,11 +37,12 @@
     text-align: left;
   }
 
-  input {
+  app-input {
     width: 11rem;
-    padding: 0.2rem 0.3rem;
-    border: 1px solid var(--fs-divider);
-    border-radius: 4px;
+    --fs-input-padding: 0.2rem 0.3rem;
+    --fs-input-padding-start: 0.3rem;
+    --fs-input-border-color: var(--fs-divider);
+    --fs-input-radius: 4px;
   }
 
   .button-cell {

@@ -13,7 +13,7 @@ import {
   SignupUpdateResult,
   UpdateSignupDto,
 } from '@shared/types';
-import { IconControl, Card, Button, Input, Select, SelectChoice } from '@shared/components';
+import { Icon, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 
@@ -51,7 +51,7 @@ export interface SignupEditor {
 @Component({
   selector: 'app-participant-activity-signups',
   imports: [
-    IconControl,
+    Icon,
     Input,
     Select,
     SelectChoice,

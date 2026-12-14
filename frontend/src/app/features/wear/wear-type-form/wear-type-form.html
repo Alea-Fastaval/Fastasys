@@ -28,9 +28,8 @@
       <div class="form-grid">
         <div class="form-field wide">
           <label for="wear-type-form-name-danish">{{ 'wear.fields.nameDanish' | translate }}</label>
-          <input
-            id="wear-type-form-name-danish"
-            appInput
+          <app-input
+            inputId="wear-type-form-name-danish"
             name="nameDanish"
             required
             [maxlength]="maxNameLength"
@@ -39,19 +38,18 @@
         </div>
         <div class="form-field wide">
           <label for="wear-type-form-description-danish">{{ 'wear.fields.descriptionDanish' | translate }}</label>
-          <textarea
-            id="wear-type-form-description-danish"
-            appInput
+          <app-input
+            multiline
+            inputId="wear-type-form-description-danish"
             rows="3"
             name="descriptionDanish"
             [(ngModel)]="f.descriptionDanish"
-          ></textarea>
+          />
         </div>
         <div class="form-field wide">
           <label for="wear-type-form-name-english">{{ 'wear.fields.nameEnglish' | translate }}</label>
-          <input
-            id="wear-type-form-name-english"
-            appInput
+          <app-input
+            inputId="wear-type-form-name-english"
             name="nameEnglish"
             [maxlength]="maxNameLength"
             [(ngModel)]="f.nameEnglish"
@@ -59,19 +57,18 @@
         </div>
         <div class="form-field wide">
           <label for="wear-type-form-description-english">{{ 'wear.fields.descriptionEnglish' | translate }}</label>
-          <textarea
-            id="wear-type-form-description-english"
-            appInput
+          <app-input
+            multiline
+            inputId="wear-type-form-description-english"
             rows="3"
             name="descriptionEnglish"
             [(ngModel)]="f.descriptionEnglish"
-          ></textarea>
+          />
         </div>
         <div class="form-field">
           <label for="wear-type-form-max-order">{{ 'wear.fields.maxOrder' | translate }}</label>
-          <input
-            id="wear-type-form-max-order"
-            appInput
+          <app-input
+            inputId="wear-type-form-max-order"
             type="number"
             name="maxOrder"
             min="0"
@@ -194,14 +191,13 @@
             <td>{{ row.categoryName }}</td>
             <td>
               <div class="price">
-                <input
-                  appInput
+                <app-input
                   type="number"
                   min="0"
                   step="1"
                   required
                   [name]="'price' + row.participantCategoryId"
-                  [attr.aria-label]="('wear.fields.price' | translate) + ' ' + row.categoryName"
+                  [ariaLabel]="('wear.fields.price' | translate) + ' ' + row.categoryName"
                   [(ngModel)]="row.price"
                 />
                 <small class="form-hint">DKK</small>
@@ -242,13 +238,12 @@
             </td>
             <td>
               <div class="price">
-                <input
-                  appInput
+                <app-input
                   type="number"
                   min="0"
                   step="1"
                   name="newPrice"
-                  [attr.aria-label]="'wear.fields.price' | translate"
+                  [ariaLabel]="'wear.fields.price' | translate"
                   [(ngModel)]="newPrice"
                 />
                 <small class="form-hint">DKK</small>

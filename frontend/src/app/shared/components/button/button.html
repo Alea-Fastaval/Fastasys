@@ -71,7 +71,7 @@
 
 <ng-template #content>
   @if (icon; as name) {
-  <span nz-icon [nzType]="name" aria-hidden="true"></span>
+  <app-icon [type]="name" />
   } @if (label; as text) {
   <span>{{ text }}</span>
   }

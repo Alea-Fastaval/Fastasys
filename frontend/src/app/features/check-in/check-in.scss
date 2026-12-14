@@ -12,11 +12,12 @@ label {
   gap: 0.75rem;
   align-items: center;
 
-  input {
-    font-size: 1.25rem;
-    padding: 0.4rem 0.6rem;
-    border: 1px solid var(--fs-control-border);
-    border-radius: 4px;
+  app-input {
+    --fs-input-font-size: 1.25rem;
+    --fs-input-padding: 0.4rem 0.6rem;
+    --fs-input-padding-start: 0.6rem;
+    --fs-input-border-color: var(--fs-control-border);
+    --fs-input-radius: 4px;
   }
 }
 

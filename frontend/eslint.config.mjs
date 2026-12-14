@@ -69,7 +69,7 @@ export default defineConfig(
       '@angular-eslint/template/label-has-associated-control': [
         'error',
         {
-          controlComponents: ['app-select', 'app-date-picker', 'app-time-picker'],
+          controlComponents: ['app-input', 'app-select', 'app-date-picker', 'app-time-picker'],
           labelComponents: [
             { selector: 'label', inputs: ['for', 'htmlFor', 'nz-radio', 'nz-radio-button', 'nz-checkbox'] },
           ],

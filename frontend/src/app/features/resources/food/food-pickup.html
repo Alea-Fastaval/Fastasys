@@ -38,15 +38,14 @@
       }
       <label>
         {{ 'foodManagement.participantNumber' | translate }}
-        <input
-          appInput
+        <app-input
           #lookupInput
           name="lookup"
           inputmode="numeric"
           autocomplete="off"
           [ngModel]="lookup()"
           (ngModelChange)="changeLookup($event)"
-          [readonly]="busy()"
+          [readOnly]="busy()"
           [disabled]="!servingId()"
         />
       </label>

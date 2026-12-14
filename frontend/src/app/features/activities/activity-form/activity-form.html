@@ -27,14 +27,13 @@
       <div class="form-grid">
         <div class="form-field wide">
           <label for="activity-form-title">{{ 'activities.fields.title' | translate }}</label>
-          <input id="activity-form-title" appInput name="title" [(ngModel)]="f.title" maxlength="256" />
+          <app-input inputId="activity-form-title" name="title" [(ngModel)]="f.title" maxlength="256" />
         </div>
 
         <div class="form-field wide">
           <label for="activity-form-titleEnglish">{{ 'activities.fields.titleEnglish' | translate }}</label>
-          <input
-            id="activity-form-titleEnglish"
-            appInput
+          <app-input
+            inputId="activity-form-titleEnglish"
             name="titleEnglish"
             [(ngModel)]="f.titleEnglish"
             maxlength="256"
@@ -43,12 +42,12 @@
 
         <div class="form-field wide">
           <label for="activity-form-author">{{ 'activities.fields.author' | translate }}</label>
-          <input id="activity-form-author" appInput name="author" [(ngModel)]="f.author" maxlength="256" />
+          <app-input inputId="activity-form-author" name="author" [(ngModel)]="f.author" maxlength="256" />
         </div>
 
         <div class="form-field">
           <label for="activity-form-wordPressId">{{ 'activities.fields.wordPressId' | translate }}</label>
-          <input id="activity-form-wordPressId" appInput type="number" name="wordPressId" [(ngModel)]="f.wordPressId" />
+          <app-input inputId="activity-form-wordPressId" type="number" name="wordPressId" [(ngModel)]="f.wordPressId" />
         </div>
 
         <div class="form-field">
@@ -62,9 +61,8 @@
 
         <div class="form-field">
           <label for="activity-form-durationHours">{{ 'activities.fields.duration' | translate }}</label>
-          <input
-            id="activity-form-durationHours"
-            appInput
+          <app-input
+            inputId="activity-form-durationHours"
             type="number"
             name="durationHours"
             [(ngModel)]="f.durationHours"
@@ -74,9 +72,8 @@
 
         <div class="form-field">
           <label for="activity-form-minPlayersPerTeam">{{ 'activities.fields.minPlayers' | translate }}</label>
-          <input
-            id="activity-form-minPlayersPerTeam"
-            appInput
+          <app-input
+            inputId="activity-form-minPlayersPerTeam"
             type="number"
             name="minPlayersPerTeam"
             [(ngModel)]="f.minPlayersPerTeam"
@@ -85,9 +82,8 @@
 
         <div class="form-field">
           <label for="activity-form-maxPlayersPerTeam">{{ 'activities.fields.maxPlayers' | translate }}</label>
-          <input
-            id="activity-form-maxPlayersPerTeam"
-            appInput
+          <app-input
+            inputId="activity-form-maxPlayersPerTeam"
             type="number"
             name="maxPlayersPerTeam"
             [(ngModel)]="f.maxPlayersPerTeam"
@@ -96,9 +92,8 @@
 
         <div class="form-field">
           <label for="activity-form-gameMastersPerTeam">{{ 'activities.fields.gameMasters' | translate }}</label>
-          <input
-            id="activity-form-gameMastersPerTeam"
-            appInput
+          <app-input
+            inputId="activity-form-gameMastersPerTeam"
             type="number"
             name="gameMastersPerTeam"
             [(ngModel)]="f.gameMastersPerTeam"
@@ -107,7 +102,7 @@
 
         <div class="form-field">
           <label for="activity-form-price">{{ 'activities.fields.price' | translate }}</label>
-          <input id="activity-form-price" appInput type="number" name="price" [(ngModel)]="f.price" />
+          <app-input inputId="activity-form-price" type="number" name="price" [(ngModel)]="f.price" />
         </div>
 
         <div class="form-field">
@@ -201,9 +196,8 @@
 
         <div class="form-field">
           <label for="activity-form-minAge">{{ 'activities.fields.minAge' | translate }}</label>
-          <input
-            id="activity-form-minAge"
-            appInput
+          <app-input
+            inputId="activity-form-minAge"
             type="number"
             name="minAge"
             [(ngModel)]="f.minAge"
@@ -215,9 +209,8 @@
 
         <div class="form-field">
           <label for="activity-form-maxSignups">{{ 'activities.fields.maxSignups' | translate }}</label>
-          <input
-            id="activity-form-maxSignups"
-            appInput
+          <app-input
+            inputId="activity-form-maxSignups"
             type="number"
             name="maxSignups"
             [(ngModel)]="f.maxSignups"
@@ -245,29 +238,29 @@
 
         <div class="form-field wide">
           <label for="activity-form-note">{{ 'activities.fields.note' | translate }}</label>
-          <textarea id="activity-form-note" appInput name="note" rows="3" [(ngModel)]="f.note"></textarea>
+          <app-input multiline inputId="activity-form-note" name="note" rows="3" [(ngModel)]="f.note" />
         </div>
 
         <div class="form-field wide">
           <label for="activity-form-descriptionDanish">{{ 'activities.fields.descriptionDanish' | translate }}</label>
-          <textarea
-            id="activity-form-descriptionDanish"
-            appInput
+          <app-input
+            multiline
+            inputId="activity-form-descriptionDanish"
             name="descriptionDanish"
             rows="5"
             [(ngModel)]="f.descriptionDanish"
-          ></textarea>
+          />
         </div>
 
         <div class="form-field wide">
           <label for="activity-form-descriptionEnglish">{{ 'activities.fields.descriptionEnglish' | translate }}</label>
-          <textarea
-            id="activity-form-descriptionEnglish"
-            appInput
+          <app-input
+            multiline
+            inputId="activity-form-descriptionEnglish"
             name="descriptionEnglish"
             rows="5"
             [(ngModel)]="f.descriptionEnglish"
-          ></textarea>
+          />
         </div>
       </div>
 

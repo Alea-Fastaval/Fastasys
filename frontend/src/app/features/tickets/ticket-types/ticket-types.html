@@ -81,7 +81,7 @@
     <div class="filters">
       <label>
         {{ 'tickets.workspace.search' | translate }}
-        <input appInput type="search" [value]="query()" (input)="filter($any($event.target).value, 'query')" />
+        <app-input type="search" [value]="query()" (input)="filter($any($event.target).value, 'query')" />
       </label>
       <label>
         {{ 'tickets.fields.kind' | translate }}

@@ -17,7 +17,7 @@
     <div class="command-band">
       <label class="result-filter">
         <span>{{ 'participants.list.filterResults' | translate }}</span>
-        <input appInput type="search" name="filter" [ngModel]="filter() ?? ''" (ngModelChange)="setFilter($event)" />
+        <app-input type="search" name="filter" [ngModel]="filter() ?? ''" (ngModelChange)="setFilter($event)" />
       </label>
       <div class="command-actions">
         <app-button class="open-search" (click)="toggleSearch()" icon="search" [expanded]="showSearch()">
@@ -53,7 +53,7 @@
           [attr.aria-label]="'participants.list.resetSearch' | translate"
           (click)="resetSearch()"
         >
-          <span appIcon type="close" aria-hidden="true"></span>
+          <app-icon type="close" />
         </button>
       </span>
       } @if (filter(); as term) {
@@ -67,7 +67,7 @@
           [attr.aria-label]="'participants.list.resetFilter' | translate"
           (click)="setFilter('')"
         >
-          <span appIcon type="close" aria-hidden="true"></span>
+          <app-icon type="close" />
         </button>
       </span>
       }
@@ -94,10 +94,10 @@
         (click)="showColumns.set(!showColumns())"
         [attr.aria-expanded]="showColumns()"
       >
-        <span appIcon type="plus" aria-hidden="true"></span> {{ 'participants.list.moreColumns' | translate }}
+        <app-icon type="plus" /> {{ 'participants.list.moreColumns' | translate }}
       </button>
       <button appButton appearance="bare" type="button" class="link reset-columns" (click)="resetColumns()">
-        <span appIcon type="close" aria-hidden="true"></span> {{ 'participants.list.resetColumns' | translate }}
+        <app-icon type="close" /> {{ 'participants.list.resetColumns' | translate }}
       </button>
     </div>
 
@@ -144,7 +144,7 @@
                 [ariaDescription]="'participants.list.sortAction' | translate"
               >
                 {{ 'participants.columns.id' | translate }}
-                <span appIcon [type]="sortIcon('id')" aria-hidden="true"></span>
+                <app-icon [type]="sortIcon('id')" />
               </app-button>
             </th>
             <th [attr.aria-sort]="sortState('name')">
@@ -155,7 +155,7 @@
                 [ariaDescription]="'participants.list.sortAction' | translate"
               >
                 {{ 'participants.columns.name' | translate }}
-                <span appIcon [type]="sortIcon('name')" aria-hidden="true"></span>
+                <app-icon [type]="sortIcon('name')" />
               </app-button>
             </th>
             @for (column of columns(); track column) {
@@ -167,7 +167,7 @@
                 [ariaDescription]="'participants.list.sortAction' | translate"
               >
                 {{ columnLabel(column) | translate }}
-                <span appIcon [type]="sortIcon(column)" aria-hidden="true"></span>
+                <app-icon [type]="sortIcon(column)" />
               </app-button>
             </th>
             }

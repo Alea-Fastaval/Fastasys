@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CanActivateFn, CanDeactivateFn, Router } from '@angular/router';
 import { Badge, Button, Card, Input } from '@shared/components';
@@ -27,8 +27,8 @@ export class EmailTemplatesComponent implements OnInit {
   private readonly api = inject(EmailTemplateApi);
   private readonly destroy = inject(DestroyRef);
   private readonly i18n = inject(TranslationService);
-  private readonly subjectInput = viewChild<ElementRef<HTMLInputElement>>('subjectInput');
-  private readonly bodyInput = viewChild<ElementRef<HTMLTextAreaElement>>('bodyInput');
+  private readonly subjectInput = viewChild<Input>('subjectInput');
+  private readonly bodyInput = viewChild<Input>('bodyInput');
 
   public readonly catalog = signal<readonly EmailTemplateSummary[]>([]);
   public readonly groups = computed(() => {
@@ -141,7 +141,7 @@ export class EmailTemplatesComponent implements OnInit {
     )
       return;
     const field = this.focusedField();
-    const input = (field === 'subject' ? this.subjectInput() : this.bodyInput())?.nativeElement;
+    const input = field === 'subject' ? this.subjectInput() : this.bodyInput();
     const text = this[field]();
     const start = input?.selectionStart ?? text.length;
     const end = input?.selectionEnd ?? start;

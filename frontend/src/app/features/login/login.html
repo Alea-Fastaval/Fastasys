@@ -3,15 +3,14 @@
     <form (ngSubmit)="onSubmit()" class="login-form">
       <div class="form-field full-width">
         <label for="login-username">{{ 'auth.username' | translate }}</label>
-        <input id="login-username" appInput [(ngModel)]="username" name="username" autocomplete="username" required />
+        <app-input inputId="login-username" [(ngModel)]="username" name="username" autocomplete="username" required />
       </div>
 
       <div class="form-field full-width">
         <label for="login-password">{{ 'auth.password' | translate }}</label>
         <div class="password-control">
-          <input
-            id="login-password"
-            appInput
+          <app-input
+            inputId="login-password"
             [type]="hidePassword() ? 'password' : 'text'"
             [(ngModel)]="password"
             name="password"

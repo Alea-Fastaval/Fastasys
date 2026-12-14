@@ -3,25 +3,14 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CreateRunSeatDto, RUN_SEAT_ROLES, Run, RunSeatRole } from '@shared/types';
-import { IconControl, Card, Button, Input, Select, SelectChoice } from '@shared/components';
+import { Icon, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { RunFlashService } from '../run-flash.service';
 
 // Infosys hold/vis/:id:, plus adding and removing participants (Infosys groups/scheduleparticipant)
 @Component({
   selector: 'app-run-detail',
-  imports: [
-    IconControl,
-    Select,
-    SelectChoice,
-    Button,
-    Input,
-    FormsModule,
-    RouterLink,
-    Card,
-    TimeSpanPipe,
-    TranslatePipe,
-  ],
+  imports: [Icon, Select, SelectChoice, Button, Input, FormsModule, RouterLink, Card, TimeSpanPipe, TranslatePipe],
   templateUrl: './run-detail.html',
   styleUrl: './run-detail.scss',
 })

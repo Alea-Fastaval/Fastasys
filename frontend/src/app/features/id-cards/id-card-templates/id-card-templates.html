@@ -15,11 +15,10 @@
       @if (active(); as template) {
       <app-card>
         <div class="name-row">
-          <input
-            appInput
+          <app-input
             type="text"
             class="template-name"
-            [attr.aria-label]="'idCardTemplates.name' | translate"
+            [ariaLabel]="'idCardTemplates.name' | translate"
             [ngModel]="template.name"
             (ngModelChange)="rename($event)"
           />
@@ -68,27 +67,23 @@
             <p class="item-type">{{ 'idCardTemplates.type' | translate }}: {{ itemTypeKey(item.type) | translate }}</p>
             <div class="pair">
               <label
-                >X:
-                <input appInput type="number" [ngModel]="item.x" (change)="setPosition('x', $any($event.target).value)"
+                >X: <app-input type="number" [ngModel]="item.x" (change)="setPosition('x', $any($event.target).value)"
               /></label>
               <label
-                >Y:
-                <input appInput type="number" [ngModel]="item.y" (change)="setPosition('y', $any($event.target).value)"
+                >Y: <app-input type="number" [ngModel]="item.y" (change)="setPosition('y', $any($event.target).value)"
               /></label>
             </div>
             <div class="pair">
               <label
                 >W:
-                <input
-                  appInput
+                <app-input
                   type="number"
                   [ngModel]="item.width"
                   (change)="setPosition('width', $any($event.target).value)"
               /></label>
               <label
                 >H:
-                <input
-                  appInput
+                <app-input
                   type="number"
                   [ngModel]="item.height"
                   (change)="setPosition('height', $any($event.target).value)"
@@ -96,8 +91,7 @@
             </div>
             <label
               >{{ 'idCardTemplates.rotation' | translate }}:
-              <input
-                appInput
+              <app-input
                 type="number"
                 [ngModel]="item.rotation"
                 (change)="setPosition('rotation', $any($event.target).value)"
@@ -182,11 +176,10 @@
           </li>
           }
           <li class="add-template">
-            <input
-              appInput
+            <app-input
               type="text"
               name="newName"
-              [attr.aria-label]="'idCardTemplates.newTemplate' | translate"
+              [ariaLabel]="'idCardTemplates.newTemplate' | translate"
               [(ngModel)]="newName"
               (keyup.enter)="add()"
             />

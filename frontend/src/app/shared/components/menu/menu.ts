@@ -15,7 +15,7 @@ import {
   signal,
 } from '@angular/core';
 import { Params, RouterLink } from '@angular/router';
-import { NzIconModule } from 'ng-zorro-antd/icon';
+import { Icon } from '../icon/icon';
 import { NzMenuModule } from 'ng-zorro-antd/menu';
 
 interface MenuEntry {
@@ -37,7 +37,7 @@ export interface MenuGroup extends MenuEntry {
 
 @Component({
   selector: 'app-menu',
-  imports: [NgTemplateOutlet, NzIconModule, NzMenuModule, RouterLink],
+  imports: [NgTemplateOutlet, Icon, NzMenuModule, RouterLink],
   templateUrl: './menu.html',
   styleUrl: './menu.scss',
   encapsulation: ViewEncapsulation.None,

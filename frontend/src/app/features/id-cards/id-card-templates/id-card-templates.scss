@@ -116,7 +116,7 @@
     gap: 0.5rem;
   }
 
-  input[type='number'] {
+  app-input[data-input-type='number'] {
     width: 4.5rem;
   }
 }
@@ -160,9 +160,10 @@
   }
 }
 
-.add-template input {
+.add-template app-input {
   flex: 1;
-  padding: 0.3rem 0.5rem;
+  --fs-input-padding: 0.3rem 0.5rem;
+  --fs-input-padding-start: 0.5rem;
 }
 
 .categories li {

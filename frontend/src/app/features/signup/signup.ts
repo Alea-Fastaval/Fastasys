@@ -1,11 +1,11 @@
 import { Component, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { IconControl, Steps, Card, Button, Input } from '@shared/components';
+import { Icon, Steps, Card, Button, Input } from '@shared/components';
 
 @Component({
   selector: 'app-signup',
-  imports: [IconControl, Steps, Input, FormsModule, Card, Button],
+  imports: [Icon, Steps, Input, FormsModule, Card, Button],
   templateUrl: './signup.html',
   styleUrl: './signup.scss',
 })

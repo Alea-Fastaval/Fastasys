@@ -36,7 +36,7 @@
             [ariaDescription]="'runs.sortAction' | translate"
           >
             {{ c.label | translate }}
-            <span appIcon [type]="sortIcon(c.column)" aria-hidden="true"></span>
+            <app-icon [type]="sortIcon(c.column)" />
           </app-button>
         </th>
         }

@@ -303,12 +303,11 @@
     }
     <form class="editor" #lineForm="ngForm" (ngSubmit)="saveLine()">
       <label
-        >{{ 'festivalBudget.post' | translate }}
-        <input appInput required maxlength="120" name="post" [(ngModel)]="row.post"
+        >{{ 'festivalBudget.post' | translate }} <app-input required maxlength="120" name="post" [(ngModel)]="row.post"
       /></label>
       <label
         >{{ 'festivalBudget.lineTitle' | translate }}
-        <input appInput required maxlength="160" name="title" [(ngModel)]="row.title"
+        <app-input required maxlength="160" name="title" [(ngModel)]="row.title"
       /></label>
       <label
         >{{ 'festivalBudget.kind' | translate }}
@@ -319,21 +318,11 @@
       </label>
       <label
         >{{ 'festivalBudget.quantity' | translate }}
-        <input
-          appInput
-          type="number"
-          name="quantity"
-          required
-          min="1"
-          max="100000"
-          step="1"
-          [(ngModel)]="row.quantity"
-        />
+        <app-input type="number" name="quantity" required min="1" max="100000" step="1" [(ngModel)]="row.quantity" />
       </label>
       <label
         >{{ 'festivalBudget.unitPrice' | translate }}
-        <input
-          appInput
+        <app-input
           type="number"
           name="unitPrice"
           required
@@ -352,7 +341,7 @@
       </label>
       <label
         >{{ 'festivalBudget.note' | translate }}
-        <textarea appInput rows="3" maxlength="1000" name="note" [(ngModel)]="row.note"></textarea>
+        <app-input multiline rows="3" maxlength="1000" name="note" [(ngModel)]="row.note" />
       </label>
       <app-button type="submit" appearance="primary" [disabled]="lineForm.invalid ?? true"
         >{{ 'festivalBudget.saveLine' | translate }}</app-button
@@ -399,7 +388,7 @@
     </p>
     <label class="editor"
       >{{ 'festivalBudget.note' | translate }}
-      <textarea appInput rows="3" maxlength="1000" [(ngModel)]="note" [required]="decision !== 'approve'"></textarea>
+      <app-input multiline rows="3" maxlength="1000" [(ngModel)]="note" [required]="decision !== 'approve'" />
     </label>
     } @if (error()) {
     <p role="alert">{{ error() | translate }}</p>

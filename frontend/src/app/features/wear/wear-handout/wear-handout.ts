@@ -48,7 +48,7 @@ export class WearHandoutComponent implements AfterViewInit {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  @ViewChild('userIdInput') private readonly userIdInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('userIdInput') private readonly userIdInput?: Input;
   @ViewChild('reviewHeading') private readonly reviewHeading?: ElementRef<HTMLHeadingElement>;
   @ViewChild('confirmation') private readonly confirmation?: ElementRef<HTMLDialogElement>;
 
@@ -153,7 +153,7 @@ export class WearHandoutComponent implements AfterViewInit {
   }
 
   private focusScanner(): void {
-    this.userIdInput?.nativeElement.focus();
-    this.userIdInput?.nativeElement.select();
+    this.userIdInput?.focus();
+    this.userIdInput?.select();
   }
 }

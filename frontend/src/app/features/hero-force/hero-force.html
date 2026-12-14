@@ -17,7 +17,7 @@
       <p class="shift-desc">{{ shift.description }}</p>
 
       <div class="shift-time">
-        <span appIcon type="clock-circle" aria-hidden="true"></span>
+        <app-icon type="clock-circle" />
         <span>{{ shift.startTime | date: 'short' }} - {{ shift.endTime | date: 'shortTime' }}</span>
       </div>
 

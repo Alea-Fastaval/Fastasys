@@ -125,7 +125,7 @@ tr.failed {
   .icon {
     width: 1.75rem;
 
-    [appIcon] {
+    app-icon {
       font-size: 18px;
       width: 18px;
       height: 18px;
@@ -203,7 +203,7 @@ tr.failed {
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
-  [appIcon] {
+  app-icon {
     width: 18px;
     height: 18px;
     font-size: 18px;

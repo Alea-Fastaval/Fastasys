@@ -71,24 +71,21 @@
       <p>{{ 'participantPayments.manualHelp' | translate }}</p>
       <div class="fields">
         <label
-          >{{ 'participantPayments.date' | translate }}<input
-            appInput
+          >{{ 'participantPayments.date' | translate }}<app-input
             type="date"
             name="bookingDate"
             required
             [(ngModel)]="draft.bookingDate"
         /></label>
         <label
-          >{{ 'participantPayments.reference' | translate }}<input
-            appInput
+          >{{ 'participantPayments.reference' | translate }}<app-input
             name="bankReference"
             maxlength="120"
             required
             [(ngModel)]="draft.bankReference"
         /></label>
         <label
-          >{{ 'participantPayments.amount' | translate }}<input
-            appInput
+          >{{ 'participantPayments.amount' | translate }}<app-input
             type="number"
             step="1"
             min="1"
@@ -98,8 +95,7 @@
             [(ngModel)]="draft.amount"
         /></label>
         <label
-          >{{ 'participantPayments.fee' | translate }}<input
-            appInput
+          >{{ 'participantPayments.fee' | translate }}<app-input
             type="number"
             step="0.01"
             min="0"
@@ -109,13 +105,13 @@
         /></label>
       </div>
       <label
-        >{{ 'participantPayments.note' | translate }}<textarea
-          appInput
+        >{{ 'participantPayments.note' | translate }}<app-input
+          multiline
           name="note"
           maxlength="1000"
           rows="2"
           [(ngModel)]="draft.note"
-        ></textarea>
+        />
       </label>
       <app-button type="submit" appearance="primary" [disabled]="!!transfer.invalid || busy()">
         {{ 'participantPayments.record' | translate }}
@@ -147,7 +143,7 @@
     <p>{{ 'participantPayments.reverseHelp' | translate }}</p>
     <label class="reason"
       >{{ 'participantPayments.reason' | translate }}
-      <textarea appInput [(ngModel)]="reason" maxlength="1000" required></textarea>
+      <app-input multiline [(ngModel)]="reason" maxlength="1000" required />
     </label>
     @if (error()) {
     <p role="alert">{{ error() | translate }}</p>
