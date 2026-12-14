@@ -4,6 +4,9 @@
   gap: var(--fs-space-3);
   min-width: 0;
 }
+.page {
+  grid-template-columns: minmax(0, 1fr);
+}
 .heading,
 .actions {
   display: flex;
@@ -21,12 +24,14 @@
   gap: var(--fs-space-3);
 }
 .panel {
+  min-width: 0;
   background: var(--fs-surface);
   border: 1px solid var(--fs-divider);
   border-radius: 0.625rem;
   padding: var(--fs-space-3);
 }
 .scroll {
+  max-inline-size: 100%;
   overflow: auto;
 }
 nz-table {
