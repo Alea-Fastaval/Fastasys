@@ -256,10 +256,10 @@ public class ParticipantSearchTests
     [Fact]
     public void Advanced_YesNoAndNumberFieldsAreEqual()
     {
-        var people = new[] { P(1, "A", "A", p => { p.IsNoShow = true; p.DesiredActivities = 3; }), P(2, "B", "B") };
+        var people = new[] { P(1, "A", "A", p => { p.IsAnnulled = true; p.DesiredActivities = 3; }), P(2, "B", "B") };
 
-        Assert.Equal([1], ParticipantSearch.Advanced(people, new ParticipantCriteria { IsNoShow = true }, SearchLogic.And, Year));
-        Assert.Equal([2], ParticipantSearch.Advanced(people, new ParticipantCriteria { IsNoShow = false }, SearchLogic.And, Year));
+        Assert.Equal([1], ParticipantSearch.Advanced(people, new ParticipantCriteria { IsAnnulled = true }, SearchLogic.And, Year));
+        Assert.Equal([2], ParticipantSearch.Advanced(people, new ParticipantCriteria { IsAnnulled = false }, SearchLogic.And, Year));
         Assert.Equal([1], ParticipantSearch.Advanced(people, new ParticipantCriteria { DesiredActivities = 3 }, SearchLogic.And, Year));
     }
 

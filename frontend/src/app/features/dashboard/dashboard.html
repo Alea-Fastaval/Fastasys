@@ -91,7 +91,11 @@
         <dl class="breakdown">
           <div>
             <dt>{{ 'dashboard.noShows' | translate }}</dt>
-            <dd>{{ stats.checkIns.noShows }}</dd>
+            <dd>
+              @if (stats.checkIns.noShows !== null) { {{ stats.checkIns.noShows }} } @else {
+              <span class="muted">{{ 'dashboard.noShowsUnavailable' | translate }}</span>
+              }
+            </dd>
           </div>
         </dl>
         <h3>{{ 'dashboard.ticketCategories' | translate }}</h3>

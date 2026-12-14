@@ -21,7 +21,7 @@ const emptyStats: DashboardData = {
     unknownAge: 0,
     averageAge: null,
   },
-  checkIns: { total: 0, last24Hours: 0, last72Hours: 0, noShows: 0 },
+  checkIns: { total: 0, last24Hours: 0, last72Hours: 0, noShows: null },
   wear: [{ id: 1, name: 'Hoodie', nameEnglish: null, size: 'L', ordered: 0 }],
   food: [],
 };
@@ -89,5 +89,14 @@ describe('Dashboard', () => {
     expect(page?.querySelector('.orders [aria-label="dashboard.unavailable"]')?.textContent?.trim()).toBe('—');
     expect(page?.textContent).toContain('dashboard.ticketsUnavailable');
     expect(page?.textContent).toContain('dashboard.referralsUnavailable');
+    expect(page?.textContent).toContain('dashboard.noShowsUnavailable');
+
+    dashboard.load();
+    http.expectOne('/api/dashboard').flush({ ...emptyStats, checkIns: { ...emptyStats.checkIns, noShows: 0 } });
+    harness.detectChanges();
+    expect(page?.textContent).not.toContain('dashboard.noShowsUnavailable');
+    expect(page?.querySelector('.breakdown')?.textContent).toBeDefined();
+    const label = [...(page?.querySelectorAll('dt') ?? [])].find(dt => dt.textContent?.trim() === 'dashboard.noShows');
+    expect(label?.nextElementSibling?.textContent?.trim()).toBe('0');
   });
 });

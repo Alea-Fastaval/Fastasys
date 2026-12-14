@@ -19,7 +19,6 @@ export const LIST_COLUMNS = [
   'addressLine1',
   'zipCode',
   'city',
-  'smsSignup',
   'activityLanguages',
   'category',
   'isAuthorOrDesigner',
@@ -27,7 +26,6 @@ export const LIST_COLUMNS = [
   'createdAt',
   'organizerArea',
   'game',
-  'isNoShow',
   'youthClub',
   'setupHelpMonday',
   'setupHelpTuesday',
@@ -76,9 +74,7 @@ type ColumnKind =
   'text' | 'number' | 'yesNo' | 'date' | 'instant' | 'languages' | 'sleepingAreas' | 'preferredLanguage';
 
 const KINDS: Partial<Record<ListColumn, ColumnKind>> = {
-  smsSignup: 'yesNo',
   isAuthorOrDesigner: 'yesNo',
-  isNoShow: 'yesNo',
   setupHelpMonday: 'yesNo',
   setupHelpTuesday: 'yesNo',
   isAnnulled: 'yesNo',
@@ -195,7 +191,6 @@ const CRITERIA_COLUMNS: Partial<Record<keyof ParticipantCriteria, ListColumn>> =
   zipCode: 'zipCode',
   city: 'city',
   phoneNumber: 'phoneNumber',
-  smsSignup: 'smsSignup',
   desiredHeroTasks: 'desiredHeroTasks',
   setupHelpMonday: 'setupHelpMonday',
   setupHelpTuesday: 'setupHelpTuesday',
@@ -203,7 +198,6 @@ const CRITERIA_COLUMNS: Partial<Record<keyof ParticipantCriteria, ListColumn>> =
   desiredActivities: 'desiredActivities',
   superGameMaster: 'superGameMaster',
   financialSupport: 'financialSupport',
-  isNoShow: 'isNoShow',
   isAnnulled: 'isAnnulled',
   youthClub: 'youthClub',
   organizerAreaId: 'organizerArea',
@@ -252,14 +246,12 @@ const TEXT_CRITERIA = [
 ];
 const NUMBER_CRITERIA = ['categoryId', 'desiredHeroTasks', 'desiredActivities', 'organizerAreaId'];
 const BOOLEAN_CRITERIA = [
-  'smsSignup',
   'superHero',
   'setupHelpMonday',
   'setupHelpTuesday',
   'isAuthorOrDesigner',
   'superGameMaster',
   'financialSupport',
-  'isNoShow',
   'isAnnulled',
   'isCheckedIn',
 ];

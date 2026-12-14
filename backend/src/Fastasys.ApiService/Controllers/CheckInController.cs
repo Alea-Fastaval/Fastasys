@@ -78,7 +78,7 @@ public class CheckInController(
 
         // Infosys restored the amount paid only when the check-in had settled a difference (the browser sent
         // previously_paid only then), and then cleared the balance. A balance of 0 stayed 0, so "Afregnet ved check-in"
-        // shows 0 after the undo; that is kept. Udeblevet stays "nej".
+        // shows 0 after the undo; that is kept.
         if (participant.CheckInBalance is int balance && balance != 0)
         {
             participant.AmountPaid -= balance;
@@ -133,7 +133,6 @@ public class CheckInController(
 
         var now = clock.GetUtcNow().UtcDateTime;
         participant.CheckedInAt = now;
-        participant.IsNoShow = false;
         participant.UpdatedAt = now;
 
         var balance = Settle(participant, (await ParticipantPrices.LoadAsync(db, participant)).CheckInTotal);

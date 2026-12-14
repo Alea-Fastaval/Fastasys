@@ -62,7 +62,6 @@ public sealed record ParticipantCriteria
     public string? City { get; init; }
     public string? Country { get; init; }
     public string? PhoneNumber { get; init; }
-    public bool? SmsSignup { get; init; }
     public IReadOnlyList<ParticipantLanguage>? ActivityLanguages { get; init; }
     public bool? SuperHero { get; init; }
     public int? DesiredHeroTasks { get; init; }
@@ -72,7 +71,6 @@ public sealed record ParticipantCriteria
     public int? DesiredActivities { get; init; }
     public bool? SuperGameMaster { get; init; }
     public bool? FinancialSupport { get; init; }
-    public bool? IsNoShow { get; init; }
     public bool? IsAnnulled { get; init; }
     public string? YouthClub { get; init; }
     public int? OrganizerAreaId { get; init; }
@@ -250,14 +248,12 @@ public static partial class ParticipantSearch
             yield return p => p.ActivityLanguages.Contains(language);
         }
 
-        if (c.SmsSignup != null) yield return p => p.SmsSignup == c.SmsSignup;
         if (c.SuperHero != null) yield return p => p.SuperHero == c.SuperHero;
         if (c.SetupHelpMonday != null) yield return p => p.SetupHelpMonday == c.SetupHelpMonday;
         if (c.SetupHelpTuesday != null) yield return p => p.SetupHelpTuesday == c.SetupHelpTuesday;
         if (c.IsAuthorOrDesigner != null) yield return p => p.IsAuthorOrDesigner == c.IsAuthorOrDesigner;
         if (c.SuperGameMaster != null) yield return p => p.SuperGameMaster == c.SuperGameMaster;
         if (c.FinancialSupport != null) yield return p => p.FinancialSupport == c.FinancialSupport;
-        if (c.IsNoShow != null) yield return p => p.IsNoShow == c.IsNoShow;
         if (c.IsAnnulled != null) yield return p => p.IsAnnulled == c.IsAnnulled;
         if (c.IsCheckedIn is { } isCheckedIn) yield return p => p.CheckedInAt.HasValue == isCheckedIn;
         if (c.DesiredHeroTasks != null) yield return p => p.DesiredHeroTasks == c.DesiredHeroTasks;

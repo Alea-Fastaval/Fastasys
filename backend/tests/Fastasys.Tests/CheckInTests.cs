@@ -138,7 +138,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
         Assert.Equal(new CheckInResultDto(7, "Alma Eksempel", 150, false, false), result);
         var participant = await ReloadAsync(db);
         Assert.Equal(Now.UtcDateTime, participant.CheckedInAt);
-        Assert.False(participant.IsNoShow);
+        Assert.True(participant.IsNoShow); // The historical flag is untouched.
         Assert.Equal(150, participant.CheckInBalance);
         Assert.Equal(450, participant.AmountPaid);
         // The desk writes no note
@@ -276,8 +276,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
         Assert.Null(participant.CheckedInAt);
         Assert.Null(participant.CheckInBalance);
         Assert.Equal(300, participant.AmountPaid);
-        // Infosys doesn't set Udeblevet back
-        Assert.False(participant.IsNoShow);
+        Assert.True(participant.IsNoShow); // The historical flag is untouched.
         Assert.Equal("Participant 7 marked not checked in by user 42", logger.Messages[^1]);
     }
 
