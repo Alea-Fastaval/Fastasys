@@ -86,6 +86,30 @@ describe('UsersComponent', () => {
     expect(component.formUser.roleIds).toEqual([1]);
   });
 
+  it('keeps unsaved user details when text selection finishes on the backdrop', () => {
+    handleInit();
+    httpMock.expectOne('/api/users').flush(mockUsers);
+    httpMock.expectOne('/api/users/roles').flush(mockRoles);
+
+    component.openEditUserModal(mockUsers[0]);
+    component.formUser.firstName = 'Unsubmitted name';
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const field = page.querySelector<HTMLInputElement>('#users-firstName');
+    const backdrop = page.querySelector<HTMLElement>('.modal-backdrop');
+    if (!field || !backdrop) throw new Error('User form did not open');
+    field.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    backdrop.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    // For a drag from a child to an ancestor the click can target the ancestor.
+    backdrop.click();
+
+    expect(component.showUserModal()).toBe(true);
+    expect(component.formUser.firstName).toBe('Unsubmitted name');
+    page.querySelector<HTMLButtonElement>('.modal-actions button')?.click();
+    expect(component.showUserModal()).toBe(false);
+  });
+
   it('should toggle active status for a user', () => {
     handleInit();
     httpMock.expectOne('/api/users').flush(mockUsers);

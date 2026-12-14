@@ -122,6 +122,7 @@ export class UsersComponent implements OnInit {
     this.showUserModal.set(true);
   }
 
+  // Only an explicit cancel or successful save should discard the editor.
   public closeUserModal(): void {
     this.showUserModal.set(false);
   }
