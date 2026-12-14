@@ -94,7 +94,7 @@
       />
     </div>
     } @if (status() === 'success') {
-    <p class="upload-success">{{ 'participantPhoto.success' | translate }}</p>
+    <app-notification variant="success" [message]="'participantPhoto.success' | translate" />
     } @if (status() === 'failure') {
     <p class="upload-failure" [innerHTML]="'participantPhoto.failure' | translate"></p>
     }

@@ -42,6 +42,14 @@ implement it. Label any prototype behavior that the PR does not implement.
    `for`, or wrap the control in its label. Use its `native` variant
    only in a native modal dialog or when the form relies on browser
    validation. Show status in text, not color alone.
+   Use the shared `Notifications` service for the result of an action (including
+   actions that navigate to another page), or `app-notification` to show a
+   message already bound in a template. Do not add a page-specific flash service
+   or an inline banner for an operation result. Notifications use NG ZORRO's
+   default duration (4.5 seconds); `duration` is in milliseconds, and `persist`
+   keeps the notice open until dismissed. Keep field errors, empty states,
+   blocking page errors with retry, and information that must remain available
+   (such as a newly generated password or Undo) in context.
 4. **Tables.** Use the shared `app-table`, compact where there are many
    records. Supply header rows through `<ng-template #tableHead>` and one
    `<ng-template #tableBody>` per semantic row group. Use

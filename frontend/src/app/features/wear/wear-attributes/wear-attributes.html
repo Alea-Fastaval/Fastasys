@@ -4,9 +4,9 @@
   </header>
 
   @if (failed()) {
-  <p class="flash error">{{ 'wear.messages.loadFailed' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'wear.messages.loadFailed' | translate }}</p>
   } @if (saveFailed()) {
-  <p class="flash error save-failed">{{ 'wear.messages.attributeSaveFailed' | translate }}</p>
+  <app-notification variant="error" [message]="'wear.messages.attributeSaveFailed' | translate" />
   } @if (rows()) {
   <app-card [title]="'wear.attributesTitle' | translate">
     <div class="kinds">

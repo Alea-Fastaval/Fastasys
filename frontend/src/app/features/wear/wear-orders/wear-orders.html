@@ -7,9 +7,9 @@
   <h1>{{ (unfilled ? 'wear.orders.unfilledTitle' : 'wear.orders.title') | translate }}</h1>
 
   @if (failed()) {
-  <p class="flash error">{{ 'wear.messages.loadFailed' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'wear.messages.loadFailed' | translate }}</p>
   } @if (markFailed()) {
-  <p class="flash error mark-failed print-hidden">{{ 'wear.messages.markFailed' | translate }}</p>
+  <app-notification variant="error" [message]="'wear.messages.markFailed' | translate" />
   } @for (participant of participants() ?? []; track participant.participantId) {
   <div class="participant-orders">
     <p class="participant">

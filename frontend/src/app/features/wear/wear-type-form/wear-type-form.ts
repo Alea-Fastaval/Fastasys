@@ -1,4 +1,14 @@
 import {
+  NotificationOutlet,
+  Notifications,
+  Button,
+  Card,
+  Checkbox,
+  Input,
+  Select,
+  SelectChoice,
+} from '@shared/components';
+import {
   Component,
   DestroyRef,
   EventEmitter,
@@ -22,9 +32,7 @@ import {
   WearTypeDetail,
   WearTypeFieldsDto,
 } from '@shared/types';
-import { Button, Card, Checkbox, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { WearFlashService } from '../wear-flash.service';
 import { KindGroup, byKind, kindKey } from '../wear-texts';
 
 // wear.navn and title_en are varchar(64)
@@ -137,7 +145,7 @@ export function linkedImageIds(links: WearImageLink[]): number[] {
 // until "Fold ud" was clicked; here they are always shown.
 @Component({
   selector: 'app-wear-type-form',
-  imports: [Select, SelectChoice, Button, Checkbox, Input, FormsModule, Card, TranslatePipe],
+  imports: [NotificationOutlet, Select, SelectChoice, Button, Checkbox, Input, FormsModule, Card, TranslatePipe],
   templateUrl: './wear-type-form.html',
   styleUrl: './wear-type-form.scss',
 })
@@ -145,7 +153,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly flash = inject(WearFlashService);
+  private readonly notifications = inject(Notifications);
   private readonly objectUrls: string[] = [];
   private readonly destroy = inject(DestroyRef);
 
@@ -347,10 +355,10 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
 
     const id = this.wearId();
     if (id === null) {
-      this.flash.set('error', 'notCreated');
+      this.notifications.showTranslated('error', 'wear.messages.notCreated');
       void this.router.navigate(['/wear']);
     } else {
-      this.flash.set('error', 'notUpdated');
+      this.notifications.showTranslated('error', 'wear.messages.notUpdated');
       void this.router.navigate(['/wear/types', id]);
     }
   }
@@ -367,14 +375,14 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
     this.busy.set(true);
     this.http.delete(`/api/wear-types/${id}`).subscribe({
       next: () => {
-        this.flash.set('success', 'deleted');
+        this.notifications.showTranslated('success', 'wear.messages.deleted');
         void this.router.navigate(['/wear']);
       },
       error: (err: HttpErrorResponse) => {
         if (err.error?.reason === 'inUse') {
-          this.flash.set('error', 'inUse', { count: String(err.error.orderCount) });
+          this.notifications.showTranslated('error', 'wear.messages.inUse', { count: String(err.error.orderCount) });
         } else {
-          this.flash.set('error', 'deleteFailed');
+          this.notifications.showTranslated('error', 'wear.messages.deleteFailed');
         }
         void this.router.navigate(['/wear/types', id]);
       },
@@ -393,7 +401,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
           this.savedInCatalog(created);
           return;
         }
-        this.flash.set('success', 'created');
+        this.notifications.showTranslated('success', 'wear.messages.created');
         void this.router.navigate(['/wear/types', created.id]);
       },
       error: () => this.fail('createFailed'),
@@ -407,7 +415,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
           this.savedInCatalog(updated);
           return;
         }
-        this.flash.set('success', 'updated');
+        this.notifications.showTranslated('success', 'wear.messages.updated');
         void this.router.navigate(['/wear/types', id]);
       },
       error: (err: HttpErrorResponse) => {

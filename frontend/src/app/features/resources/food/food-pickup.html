@@ -6,7 +6,7 @@
   @if (!allowed) {
   <p role="alert">{{ 'foodManagement.errors.forbidden' | translate }}</p>
   } @else { @if (actionError(); as error) {
-  <app-alert variant="error" role="alert" [message]="error | translate" />
+  <app-notification variant="error" [message]="error | translate" />
   }
   <app-card>
     <div class="pickup-heading">

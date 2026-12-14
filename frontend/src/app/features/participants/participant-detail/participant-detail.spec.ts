@@ -14,7 +14,6 @@ import {
   ParticipantProgramme,
 } from '@shared/types';
 import { AuthService } from '@shared/services';
-import { ParticipantFlashService } from '../participant-flash.service';
 import { ParticipantDetailComponent, editorValue } from './participant-detail';
 import { ParticipantActivitySignupsComponent } from '../participant-activity-signups/participant-activity-signups';
 import { ParticipantPriceComponent } from '../participant-price/participant-price';
@@ -732,7 +731,6 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
       ],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
-    TestBed.inject(ParticipantFlashService);
     const fixture = TestBed.createComponent(ParticipantDetailComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));

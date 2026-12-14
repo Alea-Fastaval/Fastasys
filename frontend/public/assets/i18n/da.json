@@ -2312,6 +2312,14 @@
       "da": "Dansk"
     }
   },
+  "notification": {
+    "kind": {
+      "success": "Succes",
+      "info": "Info",
+      "warning": "Advarsel",
+      "error": "Fejl"
+    }
+  },
   "catalog": {
     "title": "Komponentoversigt",
     "eyebrow": "Fastasys designsystem",
@@ -2374,6 +2382,7 @@
       "warning": "Afventer",
       "danger": "Stoppet"
     },
+    "persistNotification": "Behold notifikationen, indtil den lukkes",
     "alert": {
       "info": "Info: Lokaleplanen er opdateret.",
       "success": "Gennemført: Eksemplet er gemt.",

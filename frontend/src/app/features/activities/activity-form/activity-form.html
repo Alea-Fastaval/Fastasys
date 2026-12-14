@@ -1,6 +1,6 @@
 <div class="page-container">
   @if (notFound()) {
-  <p class="flash error">{{ 'activities.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'activities.messages.notFound' | translate }}</p>
   } @if (confirmingDelete()) {
   <app-card [title]="'activities.deleteConfirmTitle' | translate">
     <p>{{ 'activities.deleteConfirm' | translate }} <i>{{ activityTitle() }}</i>?</p>
@@ -16,7 +16,7 @@
   } @else if (form(); as f) {
   <app-card [title]="(activityId() === null ? 'activities.createTitle' : 'activities.editTitle') | translate">
     @if (errorKey(); as key) {
-    <p class="flash error">{{ 'activities.messages.' + key | translate }}</p>
+    <app-notification variant="error" [message]="'activities.messages.' + key | translate" />
     }
 
     <form #activityForm="ngForm" (ngSubmit)="submit()">

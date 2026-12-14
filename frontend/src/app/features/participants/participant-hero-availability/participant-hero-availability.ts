@@ -12,10 +12,9 @@ import {
   SignupStatus,
   UpdateParticipantHeroAvailabilityDto,
 } from '@shared/types';
-import { Button, Card, Select, SelectChoice } from '@shared/components';
+import { Notifications, Button, Card, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { ParticipantFlashService } from '../participant-flash.service';
 import { dayWithDate, ticketDayOptions, translatedLongDay } from '../../tickets/ticket-texts';
 import { heroSignupPeriodText } from '../participant-hero-signups/participant-hero-signups';
 
@@ -56,7 +55,7 @@ export class ParticipantHeroAvailabilityComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly flash = inject(ParticipantFlashService);
+  private readonly notifications = inject(Notifications);
   private readonly translation = inject(TranslationService);
   private readonly longDay = translatedLongDay(this.translation);
 
@@ -156,7 +155,7 @@ export class ParticipantHeroAvailabilityComponent implements OnInit {
   }
 
   private backToParticipant(type: 'success' | 'error', key: string): void {
-    this.flash.set(type, key);
+    this.notifications.showTranslated(type, 'participants.messages.' + key);
     void this.router.navigate(['/participants', this.participantId]);
   }
 }

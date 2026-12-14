@@ -1,3 +1,14 @@
+import {
+  NotificationOutlet,
+  Notifications,
+  RadioChoice,
+  RadioGroup,
+  Card,
+  Button,
+  Input,
+  Select,
+  SelectChoice,
+} from '@shared/components';
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -17,9 +28,7 @@ import {
   KarmaType,
   UpdateActivityDto,
 } from '@shared/types';
-import { RadioChoice, RadioGroup, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { ActivityFlashService } from '../activity-flash.service';
 
 // Number inputs can be left empty, so they are nullable until the form is submitted
 export interface ActivityForm {
@@ -127,7 +136,18 @@ export function toDto(form: ActivityForm): ActivityFieldsDto {
 
 @Component({
   selector: 'app-activity-form',
-  imports: [RadioChoice, RadioGroup, Select, SelectChoice, Button, Input, FormsModule, Card, TranslatePipe],
+  imports: [
+    NotificationOutlet,
+    RadioChoice,
+    RadioGroup,
+    Select,
+    SelectChoice,
+    Button,
+    Input,
+    FormsModule,
+    Card,
+    TranslatePipe,
+  ],
   templateUrl: './activity-form.html',
   styleUrl: './activity-form.scss',
 })
@@ -135,7 +155,7 @@ export class ActivityFormComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly flash = inject(ActivityFlashService);
+  private readonly notifications = inject(Notifications);
 
   public readonly types = ACTIVITY_TYPES;
   public readonly languages = ACTIVITY_LANGUAGES;
@@ -199,7 +219,7 @@ export class ActivityFormComponent implements OnInit {
   // Infosys "Fortryd" on both the create and the edit form reports "Aktiviteten blev ikke opdateret."
   public cancel(): void {
     const id = this.activityId();
-    this.flash.set('error', 'notUpdated');
+    this.notifications.showTranslated('error', 'activities.messages.notUpdated');
     this.router.navigate(id === null ? ['/activities'] : ['/activities', id]);
   }
 
@@ -214,11 +234,11 @@ export class ActivityFormComponent implements OnInit {
     this.busy.set(true);
     this.http.delete(`/api/activities/${id}`).subscribe({
       next: () => {
-        this.flash.set('success', 'deleted');
+        this.notifications.showTranslated('success', 'activities.messages.deleted');
         this.router.navigate(['/activities']);
       },
       error: () => {
-        this.flash.set('error', 'deleteFailed');
+        this.notifications.showTranslated('error', 'activities.messages.deleteFailed');
         this.router.navigate(['/activities']);
       },
     });
@@ -232,7 +252,7 @@ export class ActivityFormComponent implements OnInit {
   private create(dto: CreateActivityDto): void {
     this.http.post<Activity>('/api/activities', dto).subscribe({
       next: created => {
-        this.flash.set('success', 'created');
+        this.notifications.showTranslated('success', 'activities.messages.created');
         this.router.navigate(['/activities', created.id]);
       },
       error: () => this.fail('createFailed'),
@@ -242,7 +262,7 @@ export class ActivityFormComponent implements OnInit {
   private update(id: number, dto: UpdateActivityDto): void {
     this.http.put<Activity>(`/api/activities/${id}`, dto).subscribe({
       next: () => {
-        this.flash.set('success', 'updated');
+        this.notifications.showTranslated('success', 'activities.messages.updated');
         this.router.navigate(['/activities', id]);
       },
       error: () => this.fail('updateFailed'),

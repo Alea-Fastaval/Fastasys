@@ -26,7 +26,7 @@ describe('SignupResetComponent', () => {
     return fixture;
   };
 
-  const flash = (element: HTMLElement) => element.querySelector('.flash');
+  const flash = (element: HTMLElement) => element.querySelector('app-notification');
 
   it("shows Infosys's question and checkbox, unchecked", () => {
     const fixture = render();
@@ -53,9 +53,10 @@ describe('SignupResetComponent', () => {
     request.flush({ deletedParticipants: 2, deletedSubmissions: 3 });
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
-    expect(flash(element)?.textContent?.trim()).toBe('signupReset.reset');
-    expect(flash(element)?.classList.contains('error')).toBe(false);
+    expect(
+      document.querySelector('.fastasys-notification .ant-notification-notice-message')?.textContent?.trim(),
+    ).toContain('signupReset.reset');
+    expect(document.querySelector('.fastasys-notification [role=status]')).not.toBeNull();
     // The checkbox is cleared, so a second reset needs a new confirmation
     expect(component.confirmed).toBe(false);
     expect(component.busy()).toBe(false);
@@ -72,9 +73,10 @@ describe('SignupResetComponent', () => {
     request.flush({ error: 'not_confirmed' }, { status: 400, statusText: 'Bad Request' });
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
-    expect(flash(element)?.textContent?.trim()).toBe('signupReset.notConfirmed');
-    expect(flash(element)?.classList.contains('error')).toBe(true);
+    expect(
+      document.querySelector('.fastasys-notification .ant-notification-notice-message')?.textContent?.trim(),
+    ).toContain('signupReset.notConfirmed');
+    expect(document.querySelector('.fastasys-notification [role=alert]')).not.toBeNull();
   });
 
   it('tells a failure and a missing access apart', () => {

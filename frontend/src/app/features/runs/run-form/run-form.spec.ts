@@ -4,7 +4,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { describe, afterEach, it, expect, vi } from 'vitest';
 import { Run, RunRoom } from '@shared/types';
-import { RunFlashService } from '../run-flash.service';
+import { Notifications } from '@shared/components';
 import { RunFormComponent, roomLabel } from './run-form';
 
 const run: Run = {
@@ -57,7 +57,7 @@ describe('RunFormComponent', () => {
 
     httpMock = TestBed.inject(HttpTestingController);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const flash = TestBed.inject(RunFlashService);
+    const flash = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(RunFormComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
@@ -91,7 +91,7 @@ describe('RunFormComponent', () => {
     req.flush({ ...run, roomId: 3 });
 
     expect(navigate).toHaveBeenCalledWith(['/runs', 7]);
-    expect(flash.take()).toEqual({ type: 'success', key: 'updated' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'runs.messages.updated');
   });
 
   it('opens the run with an error message when the update fails', async () => {
@@ -102,7 +102,7 @@ describe('RunFormComponent', () => {
     httpMock.expectOne('/api/runs/7').flush({ message: 'busy' }, { status: 400, statusText: 'Bad Request' });
 
     expect(navigate).toHaveBeenCalledWith(['/runs', 7]);
-    expect(flash.take()).toEqual({ type: 'error', key: 'updateFailed' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'runs.messages.updateFailed');
   });
 
   it('cancelling goes to the runs without a message', async () => {
@@ -112,7 +112,7 @@ describe('RunFormComponent', () => {
     component.cancel();
 
     expect(navigate).toHaveBeenCalledWith(['/runs']);
-    expect(flash.take()).toBeNull();
+    expect(flash).not.toHaveBeenCalled();
   });
 
   it('deletes after confirmation, removing the participants too, and goes to the list', async () => {
@@ -128,7 +128,7 @@ describe('RunFormComponent', () => {
     req.flush({ message: 'Run deleted successfully' });
 
     expect(navigate).toHaveBeenCalledWith(['/runs']);
-    expect(flash.take()).toEqual({ type: 'success', key: 'deleted' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'runs.messages.deleted');
   });
 
   it('goes to the list with an error when the delete fails', async () => {
@@ -141,7 +141,7 @@ describe('RunFormComponent', () => {
       .flush({ message: 'nope' }, { status: 500, statusText: 'Server Error' });
 
     expect(navigate).toHaveBeenCalledWith(['/runs']);
-    expect(flash.take()).toEqual({ type: 'error', key: 'deleteFailed' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'runs.messages.deleteFailed');
   });
 
   it('cancelling the delete confirmation goes to the list without a message', async () => {
@@ -152,7 +152,7 @@ describe('RunFormComponent', () => {
     component.cancelDelete();
 
     expect(navigate).toHaveBeenCalledWith(['/runs']);
-    expect(flash.take()).toBeNull();
+    expect(flash).not.toHaveBeenCalled();
   });
 
   it('shows the not-found text when the run does not exist', async () => {

@@ -1,7 +1,7 @@
 import { selectLabel } from '@shared/components/select/select.testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NzNotificationService } from 'ng-zorro-antd/notification';
+import { Notifications } from '@shared/components';
 import { AuthService, TranslationService } from '@shared/services';
 import { describe, expect, it, vi } from 'vitest';
 import { FoodComponent } from './food';
@@ -27,7 +27,7 @@ describe('Participant food orders', () => {
     await TestBed.configureTestingModule({
       imports: [FoodComponent],
       providers: [
-        { provide: NzNotificationService, useValue: { success } },
+        { provide: Notifications, useValue: { success } },
         { provide: AuthService, useValue: { hasPrivilege: (key: string) => key === 'food_participant_edit' } },
         {
           provide: TranslationService,
@@ -73,6 +73,6 @@ describe('Participant food orders', () => {
     page.setOrder();
     await fixture.whenStable();
     expect(setOrder).toHaveBeenCalledExactlyOnceWith(2, 42, 9, 1);
-    expect(success).toHaveBeenCalledExactlyOnceWith('foodManagement.orderSaved', '');
+    expect(success).toHaveBeenCalledExactlyOnceWith('foodManagement.orderSaved');
   });
 });

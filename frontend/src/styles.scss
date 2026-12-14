@@ -48,6 +48,10 @@ a {
   font-weight: 600;
 }
 
+.page-message.error {
+  color: var(--fs-danger);
+}
+
 .form-hint {
   color: var(--fs-muted);
 }
@@ -157,4 +161,58 @@ app-toolbar .account-trigger > .ant-btn {
   block-size: 1rem;
   margin: 0.15rem 0 0;
   cursor: inherit;
+}
+
+.fastasys-notification.ant-notification-notice {
+  box-sizing: border-box;
+  width: min(384px, calc(100vw - 48px));
+  border: 1px solid var(--notification-text);
+  border-radius: var(--fs-radius);
+  background: var(--notification-bg);
+  color: var(--notification-text);
+  overflow-wrap: anywhere;
+
+  &.fastasys-notification--info {
+    --notification-bg: var(--fs-info-bg);
+    --notification-text: var(--fs-info);
+  }
+
+  &.fastasys-notification--success {
+    --notification-bg: var(--fs-success-bg);
+    --notification-text: var(--fs-success);
+  }
+
+  &.fastasys-notification--warning {
+    --notification-bg: var(--fs-warning-bg);
+    --notification-text: var(--fs-warning);
+  }
+
+  &.fastasys-notification--error {
+    --notification-bg: var(--fs-danger-bg);
+    --notification-text: var(--fs-danger);
+  }
+
+  .ant-notification-notice-icon {
+    display: none;
+  }
+
+  .ant-notification-notice-message {
+    margin: 0 1.5rem 0 0;
+    padding: 0;
+    color: inherit;
+  }
+
+  .ant-notification-notice-close,
+  .ant-notification-notice-close:hover {
+    color: inherit;
+  }
+
+  .fastasys-notification-kind {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
 }

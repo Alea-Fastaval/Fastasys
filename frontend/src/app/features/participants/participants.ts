@@ -18,7 +18,6 @@ import {
 } from '@shared/types';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, QueryParamsService, TranslationService } from '@shared/services';
-import { ParticipantFlashService } from './participant-flash.service';
 import { sortByDanish } from './participant-format';
 import {
   EDITOR_COLUMNS,
@@ -81,7 +80,6 @@ export class ParticipantsComponent {
   public readonly filter = this.query.text('filter');
   private readonly showSearchParam = this.query.oneOf('showSearch', ['true']);
 
-  public readonly flash = inject(ParticipantFlashService).take();
   public readonly pageSizeOptions = computed(() =>
     PAGE_SIZES.map(size => ({
       value: size,

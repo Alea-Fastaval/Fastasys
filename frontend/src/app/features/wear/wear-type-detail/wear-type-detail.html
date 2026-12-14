@@ -5,12 +5,8 @@
       {{ 'wear.typesTitle' | translate }}
     </app-button>
   </header>
-  } @if (flash) {
-  <p class="flash" [class.error]="flash.type === 'error'">
-    {{ 'wear.messages.' + flash.key | translate: flash.params }}
-  </p>
   } @if (notFound()) {
-  <p class="flash error">{{ 'wear.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'wear.messages.notFound' | translate }}</p>
   } @if (wear(); as w) {
   <app-card [title]="inlineId === undefined ? (('wear.detailTitle' | translate) + ': ' + w.nameDanish) : undefined">
     @if (mayEdit && inlineId === undefined) {

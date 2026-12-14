@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { assert, afterEach, describe, expect, it, vi } from 'vitest';
 import { ParticipantCategory, WearAttribute, WearImage, WearTypeDetail } from '@shared/types';
-import { WearFlashService } from '../wear-flash.service';
+import { Notifications } from '@shared/components';
 import {
   WearTypeForm,
   WearTypeFormComponent,
@@ -127,7 +127,12 @@ describe('WearTypeFormComponent', () => {
     http.expectOne('/api/wear-images').flush(images);
     if (id) http.expectOne(`/api/wear-types/${id}`).flush(existing);
     fixture.detectChanges();
-    return { fixture, component: fixture.componentInstance, navigate, flash: TestBed.inject(WearFlashService) };
+    return {
+      fixture,
+      component: fixture.componentInstance,
+      navigate,
+      flash: vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined),
+    };
   };
 
   const form = (component: WearTypeFormComponent): WearTypeForm => component.form() ?? newWearTypeForm();
@@ -170,7 +175,7 @@ describe('WearTypeFormComponent', () => {
     });
     request.flush({ ...existing, id: 9 });
 
-    expect(flash.take()).toEqual({ type: 'success', key: 'created', params: undefined });
+    expect(flash).toHaveBeenLastCalledWith('success', 'wear.messages.created');
     expect(navigate).toHaveBeenCalledWith(['/wear/types', 9]);
   });
 
@@ -219,7 +224,7 @@ describe('WearTypeFormComponent', () => {
 
     component.cancel();
 
-    expect(flash.take()).toEqual({ type: 'error', key: 'notUpdated', params: undefined });
+    expect(flash).toHaveBeenLastCalledWith('error', 'wear.messages.notUpdated');
     expect(navigate).toHaveBeenCalledWith(['/wear/types', 1]);
   });
 
@@ -228,7 +233,7 @@ describe('WearTypeFormComponent', () => {
 
     component.cancel();
 
-    expect(flash.take()).toEqual({ type: 'error', key: 'notCreated', params: undefined });
+    expect(flash).toHaveBeenLastCalledWith('error', 'wear.messages.notCreated');
     expect(navigate).toHaveBeenCalledWith(['/wear']);
   });
 
@@ -241,12 +246,12 @@ describe('WearTypeFormComponent', () => {
       .expectOne('/api/wear-types/1')
       .flush({ reason: 'inUse', orderCount: 2 }, { status: 409, statusText: 'Conflict' });
 
-    expect(flash.take()).toEqual({ type: 'error', key: 'inUse', params: { count: '2' } });
+    expect(flash).toHaveBeenLastCalledWith('error', 'wear.messages.inUse', { count: '2' });
     expect(navigate).toHaveBeenCalledWith(['/wear/types', 1]);
 
     component.confirmDelete();
     http.expectOne('/api/wear-types/1').flush({});
-    expect(flash.take()).toEqual({ type: 'success', key: 'deleted', params: undefined });
+    expect(flash).toHaveBeenLastCalledWith('success', 'wear.messages.deleted');
     expect(navigate).toHaveBeenCalledWith(['/wear']);
   });
 });

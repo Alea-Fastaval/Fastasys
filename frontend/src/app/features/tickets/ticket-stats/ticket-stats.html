@@ -7,7 +7,7 @@
   </header>
 
   @if (failed()) {
-  <p class="flash error">{{ 'tickets.messages.loadFailed' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'tickets.messages.loadFailed' | translate }}</p>
   } @if (groups(); as list) {
   <div class="groups">
     @for (group of list; track group.name) {

@@ -42,7 +42,7 @@ describe('Component catalog', () => {
       forms: ['app-input', 'app-select', 'app-checkbox', 'app-date-picker'],
       tables: ['app-table'],
       cards: ['app-card', 'app-divider'],
-      feedback: ['app-alert', 'app-badge'],
+      feedback: ['app-notification', 'app-badge'],
       icons: ['app-icon'],
     };
     for (const [section, names] of Object.entries(selectors)) {

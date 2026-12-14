@@ -97,7 +97,7 @@ describe('WearOrdersComponent (Infosys wear/detailed and wear/unfilled)', () => 
     http.expectOne('/api/wear-orders/5/received').flush({}, { status: 500, statusText: 'Server error' });
     fixture.detectChanges();
 
-    expect(element.querySelector('.mark-failed')).not.toBeNull();
+    expect(document.querySelector('.fastasys-notification--error')?.textContent).toContain('wear.messages.markFailed');
     expect(element.querySelector('app-button.hand-out button')?.textContent?.trim()).toBe('wear.orders.markReceived');
   });
 });

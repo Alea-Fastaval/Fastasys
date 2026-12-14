@@ -6,7 +6,7 @@
     </app-button>
   </header>
   } @if (notFound()) {
-  <p class="flash error">{{ 'tickets.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'tickets.messages.notFound' | translate }}</p>
   } @if (confirmingDelete()) {
   <app-card [title]="'tickets.deleteConfirmTitle' | translate">
     <div class="form-actions">
@@ -20,10 +20,12 @@
   <app-card
     [title]="inlineType === undefined ? ((typeId() === null ? 'tickets.createTitle' : 'tickets.editTitle') | translate) : undefined"
   >
-    @if (errorKey(); as key) {
-    <p class="flash error">{{ 'tickets.messages.' + key | translate }}</p>
-    } @if (hasOwnDay(f) && datesLoaded() && days().length === 0) {
-    <p class="flash error no-days">{{ 'tickets.messages.noConventionDays' | translate }}</p>
+    @if (errorKey(); as key) { @if (inlineType !== undefined) {
+    <p class="page-message error" role="alert">{{ 'tickets.messages.' + key | translate }}</p>
+    } @else {
+    <app-notification variant="error" [message]="'tickets.messages.' + key | translate" />
+    } } @if (hasOwnDay(f) && datesLoaded() && days().length === 0) {
+    <p class="page-message error no-days" role="alert">{{ 'tickets.messages.noConventionDays' | translate }}</p>
     }
 
     <form (ngSubmit)="submit()">

@@ -1,3 +1,13 @@
+import {
+  NotificationOutlet,
+  Notifications,
+  Card,
+  Button,
+  Input,
+  Checkbox,
+  Select,
+  SelectChoice,
+} from '@shared/components';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -17,9 +27,7 @@ import {
   PreferredLanguage,
   UpdateParticipantDto,
 } from '@shared/types';
-import { Card, Button, Input, Checkbox, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { ParticipantFlashService } from '../participant-flash.service';
 import { sortByDanish } from '../participant-format';
 
 // Number inputs can be left empty, so they are nullable until the form is submitted
@@ -162,7 +170,18 @@ export function toUpdateDto(form: ParticipantForm): UpdateParticipantDto {
 // Scenarie and (on create) the activity languages in these forms; they are saved here (fixed 2026-11-11).
 @Component({
   selector: 'app-participant-form',
-  imports: [Select, SelectChoice, Button, Input, Checkbox, FormsModule, NgTemplateOutlet, Card, TranslatePipe],
+  imports: [
+    NotificationOutlet,
+    Select,
+    SelectChoice,
+    Button,
+    Input,
+    Checkbox,
+    FormsModule,
+    NgTemplateOutlet,
+    Card,
+    TranslatePipe,
+  ],
   templateUrl: './participant-form.html',
   styleUrl: './participant-form.scss',
 })
@@ -170,7 +189,7 @@ export class ParticipantFormComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly flash = inject(ParticipantFlashService);
+  private readonly notifications = inject(Notifications);
 
   public readonly preferredLanguages = PREFERRED_LANGUAGES;
   public readonly participantLanguages = PARTICIPANT_LANGUAGES;
@@ -239,12 +258,12 @@ export class ParticipantFormComponent implements OnInit {
     if (id === null) {
       this.http.post<Participant>('/api/participants', toFieldsDto(form)).subscribe({
         next: created => {
-          this.flash.set('success', 'created');
+          this.notifications.showTranslated('success', 'participants.messages.created');
           this.router.navigate(['/participants', created.id]);
         },
         error: () => {
           // Infosys goes to the participants overview with the error
-          this.flash.set('error', 'createFailed');
+          this.notifications.showTranslated('error', 'participants.messages.createFailed');
           this.router.navigate(['/participants']);
         },
       });
@@ -253,7 +272,7 @@ export class ParticipantFormComponent implements OnInit {
 
     this.http.put<Participant>(`/api/participants/${id}`, toUpdateDto(form)).subscribe({
       next: () => {
-        this.flash.set('success', 'updated');
+        this.notifications.showTranslated('success', 'participants.messages.updated');
         this.router.navigate(['/participants', id]);
       },
       error: () => {
@@ -267,7 +286,7 @@ export class ParticipantFormComponent implements OnInit {
   // Infosys "Fortryd" on the create form posts the form without "Opret deltager", which reports
   // "Kunne ikke oprette deltageren." on the overview (kept, as for activities)
   public cancel(): void {
-    this.flash.set('error', 'createFailed');
+    this.notifications.showTranslated('error', 'participants.messages.createFailed');
     this.router.navigate(['/participants']);
   }
 
@@ -279,7 +298,7 @@ export class ParticipantFormComponent implements OnInit {
     this.busy.set(true);
     this.http.put<Participant>(`/api/participants/${id}/fields/isAnnulled`, { value: true }).subscribe({
       next: () => {
-        this.flash.set('success', 'annulled');
+        this.notifications.showTranslated('success', 'participants.messages.annulled');
         this.router.navigate(['/participants', id]);
       },
       error: () => {
@@ -305,7 +324,7 @@ export class ParticipantFormComponent implements OnInit {
         this.router.navigate(['/participants']);
       },
       error: () => {
-        this.flash.set('error', 'deleteFailed');
+        this.notifications.showTranslated('error', 'participants.messages.deleteFailed');
         this.router.navigate(['/participants', id]);
       },
     });

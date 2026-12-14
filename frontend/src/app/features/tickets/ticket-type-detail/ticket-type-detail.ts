@@ -6,7 +6,6 @@ import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { priceText } from '../../participants/participant-price/participant-price';
-import { TicketFlashService } from '../ticket-flash.service';
 import { dayWithDate, hasAudience, hasOwnDay, translatedLongDay } from '../ticket-texts';
 
 // Infosys indgang/entry/:id: (showtype.phtml): Id, Type, Pris and Start, with a "ret/slet" link. Infosys's heading
@@ -23,7 +22,6 @@ export class TicketTypeDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly longDay = translatedLongDay(inject(TranslationService));
 
-  public readonly flash = inject(TicketFlashService).take();
   public readonly mayEdit = inject(AuthService).hasPrivilege('entrance_edit');
   public readonly type = signal<TicketType | null>(null);
   public readonly notFound = signal(false);

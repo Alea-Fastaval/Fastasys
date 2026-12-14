@@ -1,4 +1,4 @@
-export * from './alert/alert';
+export * from './notification/notification';
 export * from './badge/badge';
 export * from './button/button';
 export * from './card/card';

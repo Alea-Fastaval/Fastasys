@@ -1,3 +1,4 @@
+import { NotificationOutlet } from '@shared/components';
 import { Input } from '../../../shared/components/input/input';
 import { CheckboxControl } from '../../../shared/components/checkbox/checkbox';
 import { ButtonControl } from '../../../shared/components/button/button-control';
@@ -15,7 +16,7 @@ const newRole = (): CreateRoleDto => ({ name: '', description: '', privilegeIds:
 
 @Component({
   selector: 'app-roles',
-  imports: [Input, CheckboxControl, ButtonControl, RouterLink, TranslatePipe],
+  imports: [NotificationOutlet, Input, CheckboxControl, ButtonControl, RouterLink, TranslatePipe],
   templateUrl: './roles.html',
   styleUrl: './roles.scss',
 })

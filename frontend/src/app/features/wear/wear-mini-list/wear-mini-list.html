@@ -6,9 +6,9 @@
   </header>
 
   @if (unknownQueryValues(); as values) {
-  <p class="flash error unknown-query">{{ 'common.unknownQueryValues' | translate: { values } }}</p>
+  <p class="page-message error unknown-query" role="alert">{{ 'common.unknownQueryValues' | translate: { values } }}</p>
   } @if (failed()) {
-  <p class="flash error">{{ 'wear.messages.loadFailed' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'wear.messages.loadFailed' | translate }}</p>
   } @if (list(); as l) {
   <app-card [title]="'wear.orders.miniTitle' | translate: { name: heading(l) }">
     @for (entry of l.orders; track entry.order.id) {

@@ -20,11 +20,10 @@ import {
   WearPriceOption,
   WearTypeOption,
 } from '@shared/types';
-import { Button, Card, Input, Select, SelectChoice } from '@shared/components';
+import { Notifications, Button, Card, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { Weekday, weekdayOfDate } from '@shared/utils';
-import { ParticipantFlashService } from '../participant-flash.service';
 import { ticketOptionText, translatedShortDay } from '../../tickets/ticket-texts';
 import {
   AttributeChoice,
@@ -152,7 +151,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly flash = inject(ParticipantFlashService);
+  private readonly notifications = inject(Notifications);
   private readonly auth = inject(AuthService);
   private readonly translation = inject(TranslationService);
   private readonly shortDay = translatedShortDay(this.translation);
@@ -353,7 +352,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
   }
 
   private backToParticipant(type: 'success' | 'error', key: string): void {
-    this.flash.set(type, key);
+    this.notifications.showTranslated(type, 'participants.messages.' + key);
     void this.router.navigate(['/participants', this.participantId]);
   }
 }

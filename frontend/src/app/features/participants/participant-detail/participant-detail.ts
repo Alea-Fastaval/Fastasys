@@ -6,10 +6,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Participant, ParticipantDetails, ParticipantOptions } from '@shared/types';
-import { Card, Button, Select, SelectChoice } from '@shared/components';
+import { NotificationOutlet, Card, Button, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-import { ParticipantFlashService } from '../participant-flash.service';
 import { ParticipantWearComponent } from '../participant-wear/participant-wear';
 import { ParticipantEntranceFoodComponent } from '../participant-entrance-food/participant-entrance-food';
 import { ParticipantSleepingComponent } from '../participant-sleeping/participant-sleeping';
@@ -103,6 +102,7 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
 @Component({
   selector: 'app-participant-detail',
   imports: [
+    NotificationOutlet,
     Input,
     Select,
     SelectChoice,
@@ -131,7 +131,6 @@ export class ParticipantDetailComponent {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly flashService = inject(ParticipantFlashService);
   private readonly translation = inject(TranslationService);
   private readonly auth = inject(AuthService);
   public readonly mayManageBankPayments = computed(
@@ -150,7 +149,6 @@ export class ParticipantDetailComponent {
   // The Heltestyrken, Tilmeldinger box's "Ret/slet" link
   public readonly mayEditHeroSignups = inject(AuthService).hasPrivilege('hero_force_participant_edit');
 
-  public readonly flash = signal(this.flashService.take());
   public readonly participant = signal<Participant | null>(null);
   public readonly notFound = signal(false);
   public readonly options = signal<ParticipantOptions | null>(null);
@@ -433,12 +431,7 @@ export class ParticipantDetailComponent {
   public readonly formatConventionDateTime = formatConventionDateTime;
 
   constructor() {
-    // The same component shows the previous and next participant, so it reloads when the id changes. The flash
-    // message belongs to the first participant shown.
-    let first = true;
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
-      if (!first) this.flash.set(null);
-      first = false;
       this.load(params.get('id') ?? '');
     });
   }

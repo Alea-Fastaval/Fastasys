@@ -12,7 +12,7 @@
   </header>
 
   @if (actionStatus(); as status) {
-  <p class="notice success" role="status">{{ 'salesOutlets.' + status | translate }}</p>
+  <app-notification variant="success" [message]="'salesOutlets.' + status | translate" />
   } @if (outletLoading()) {
   <p class="notice" role="status">{{ 'salesOutlets.loading' | translate }}</p>
   } @else if (outletError(); as error) {

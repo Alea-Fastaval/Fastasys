@@ -6,7 +6,6 @@ import { Icon, RadioChoice, RadioGroup, Button } from '@shared/components';
 import { ACTIVITY_TYPES, ActivityType, RunSummary } from '@shared/types';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { QueryParamsService } from '@shared/services';
-import { RunFlashService } from './run-flash.service';
 
 // The "Alle" choice of the type filter. It is what the list shows when the URL has no ?type=.
 export const ALL_TYPES = 'All';
@@ -90,7 +89,6 @@ export class RunsComponent implements OnInit {
     { column: 'needsPlayers', label: 'runs.fields.needsPlayers' },
     { column: 'needsGameMasters', label: 'runs.fields.needsGameMasters' },
   ];
-  public readonly flash = inject(RunFlashService).take();
   public readonly runs = signal<RunSummary[] | null>(null);
   public readonly typeFilter = computed(() => this.type() ?? ALL_TYPES);
   public readonly sort = computed(() => toRunSort(this.sortColumn(), this.sortDirection()));

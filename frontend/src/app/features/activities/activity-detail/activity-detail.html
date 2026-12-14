@@ -5,12 +5,10 @@
     >
   </header>
 
-  @if (flash) {
-  <p class="flash" [class.error]="flash.type === 'error'">{{ 'activities.messages.' + flash.key | translate }}</p>
-  } @if (message(); as m) {
-  <p class="flash" [class.error]="m.type === 'error'">{{ m.key | translate }}</p>
+  @if (message(); as m) {
+  <app-notification [variant]="m.type" [message]="m.key | translate" />
   } @if (notFound()) {
-  <p class="flash error">{{ 'activities.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'activities.messages.notFound' | translate }}</p>
   } @if (activity(); as a) {
   <app-card [title]="'activities.detailTitle' | translate">
     <div class="card-actions">

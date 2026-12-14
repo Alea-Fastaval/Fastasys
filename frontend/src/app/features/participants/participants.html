@@ -5,12 +5,10 @@
     </h1>
   </header>
 
-  @if (flash) {
-  <p class="flash" [class.error]="flash.type === 'error'">{{ 'participants.messages.' + flash.key | translate }}</p>
-  } @if (unknownQueryValues(); as values) {
-  <p class="flash error unknown-query">{{ 'common.unknownQueryValues' | translate: { values } }}</p>
+  @if (unknownQueryValues(); as values) {
+  <p class="page-message error unknown-query" role="alert">{{ 'common.unknownQueryValues' | translate: { values } }}</p>
   } @if (failed()) {
-  <p class="flash error">{{ 'participants.messages.listFailed' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'participants.messages.listFailed' | translate }}</p>
   }
 
   <app-card class="participant-command">

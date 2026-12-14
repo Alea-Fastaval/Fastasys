@@ -1,6 +1,6 @@
 <div class="page-container">
   @if (notFound()) {
-  <p class="flash error">{{ 'participants.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'participants.messages.notFound' | translate }}</p>
   } @if (confirmingDelete()) {
   <app-card [title]="'participants.deleteConfirm.title' | translate">
     <p>
@@ -25,7 +25,7 @@
     "
   >
     @if (errorKey(); as key) {
-    <p class="flash error">{{ 'participants.messages.' + key | translate }}</p>
+    <app-notification variant="error" [message]="'participants.messages.' + key | translate" />
     }
 
     <form #participantForm="ngForm" (ngSubmit)="submit()">

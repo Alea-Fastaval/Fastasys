@@ -4,7 +4,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { describe, afterEach, it, expect, vi } from 'vitest';
 import { Activity, ActivitySchedule, Room } from '@shared/types';
-import { ActivityFlashService } from '../activity-flash.service';
+import { Notifications } from '@shared/components';
 import { ScheduleFormComponent, toScheduleForm, withDefaultRoom } from './schedule-form';
 
 const activity = { id: 5, title: 'Testscenarie' } as Activity;
@@ -84,7 +84,7 @@ describe('ScheduleFormComponent', () => {
 
     httpMock = TestBed.inject(HttpTestingController);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const flash = TestBed.inject(ActivityFlashService);
+    const flash = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(ScheduleFormComponent);
     // The translate pipe loads the translations the first time it renders
     const render = () => {
@@ -139,7 +139,7 @@ describe('ScheduleFormComponent', () => {
     req.flush({ ...schedule, roomId: 4 });
 
     expect(navigate).toHaveBeenCalledWith(['/activities', '5']);
-    expect(flash.take()).toEqual({ type: 'success', key: 'scheduleUpdated' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'activities.messages.scheduleUpdated');
   });
 
   it('keeps the instants of a schedule across the switch to summer time when it is saved unchanged', async () => {
@@ -183,7 +183,7 @@ describe('ScheduleFormComponent', () => {
       );
 
     expect(navigate).toHaveBeenCalledWith(['/activities', '5']);
-    expect(flash.take()).toEqual({ type: 'error', key: 'scheduleUpdateFailed' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.scheduleUpdateFailed');
   });
 
   it('reports the update as failed without calling the server when a time is not a date and time', async () => {
@@ -195,7 +195,7 @@ describe('ScheduleFormComponent', () => {
 
     httpMock.expectNone(r => r.method === 'PUT');
     expect(navigate).toHaveBeenCalledWith(['/activities', '5']);
-    expect(flash.take()).toEqual({ type: 'error', key: 'scheduleUpdateFailed' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.scheduleUpdateFailed');
   });
 
   it('"Fortryd" returns to the activity with "Afviklingen blev ikke opdateret."', async () => {
@@ -205,7 +205,7 @@ describe('ScheduleFormComponent', () => {
     component.cancel();
 
     expect(navigate).toHaveBeenCalledWith(['/activities', '5']);
-    expect(flash.take()).toEqual({ type: 'error', key: 'scheduleNotUpdated' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.scheduleNotUpdated');
   });
 
   it('"Slet" asks first and then deletes the schedule and returns to the activity', async () => {
@@ -221,7 +221,7 @@ describe('ScheduleFormComponent', () => {
     deleteRequest().flush({ message: 'Schedule deleted successfully' });
 
     expect(navigate).toHaveBeenCalledWith(['/activities', '5']);
-    expect(flash.take()).toEqual({ type: 'success', key: 'scheduleDeleted' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'activities.messages.scheduleDeleted');
   });
 
   it('says why when the schedule has runs and cannot be deleted', async () => {
@@ -235,7 +235,7 @@ describe('ScheduleFormComponent', () => {
     );
 
     expect(navigate).toHaveBeenCalledWith(['/activities', '5']);
-    expect(flash.take()).toEqual({ type: 'error', key: 'scheduleDeleteHasRuns' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.scheduleDeleteHasRuns');
   });
 
   it('says why when participants have signed up for the schedule and it cannot be deleted', async () => {
@@ -248,7 +248,7 @@ describe('ScheduleFormComponent', () => {
       { status: 409, statusText: 'Conflict' },
     );
 
-    expect(flash.take()).toEqual({ type: 'error', key: 'scheduleDeleteHasSignups' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.scheduleDeleteHasSignups');
   });
 
   it('shows the Infosys error when the delete fails for another reason', async () => {
@@ -258,7 +258,7 @@ describe('ScheduleFormComponent', () => {
     component.confirmDelete();
     deleteRequest().flush({ message: 'nope' }, { status: 500, statusText: 'Server Error' });
 
-    expect(flash.take()).toEqual({ type: 'error', key: 'scheduleDeleteFailed' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.scheduleDeleteFailed');
   });
 
   it('cancelling the delete confirmation returns to the activity without a message', async () => {
@@ -270,7 +270,7 @@ describe('ScheduleFormComponent', () => {
 
     httpMock.expectNone(r => r.method === 'DELETE');
     expect(navigate).toHaveBeenCalledWith(['/activities', '5']);
-    expect(flash.take()).toBeNull();
+    expect(flash).not.toHaveBeenCalled();
   });
 
   it('shows the Infosys not-found text for an unknown schedule', async () => {

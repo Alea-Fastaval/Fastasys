@@ -15,11 +15,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RedirectFunction, Router } from '@angular/router';
 import { ENTRANCE_KINDS, TICKET_KINDS, TicketCategory, TicketKind, TicketType } from '@shared/types';
-import { Table, Button, Input, Select, SelectChoice } from '@shared/components';
+import { Notifications, Table, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { priceText } from '../../participants/participant-price/participant-price';
-import { TicketFlashService } from '../ticket-flash.service';
 import { dayWithDate, hasAudience, hasOwnDay, translatedShortDay } from '../ticket-texts';
 import { TicketCategoriesComponent } from '../ticket-categories/ticket-categories';
 import { TicketTypeFormComponent } from '../ticket-type-form/ticket-type-form';
@@ -70,13 +69,13 @@ const api = '/api/ticket-types';
   styleUrl: './ticket-types.scss',
 })
 export class TicketTypesComponent implements OnInit {
+  private readonly notifications = inject(Notifications);
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
   private readonly translation = inject(TranslationService);
   private readonly auth = inject(AuthService);
-  private readonly flashService = inject(TicketFlashService);
   private readonly shortDay = translatedShortDay(this.translation);
   private readonly panelDialog = viewChild<ElementRef<HTMLDialogElement>>('panelDialog');
   private readonly pageTitle = viewChild<ElementRef<HTMLElement>>('pageTitle');
@@ -87,7 +86,6 @@ export class TicketTypesComponent implements OnInit {
   public readonly types = signal<TicketType[] | null>(null);
   public readonly failed = signal<string | null>(null);
   public readonly loading = signal(false);
-  public readonly flash = signal(this.flashService.take());
   public readonly query = signal('');
   public readonly kindFilter = signal('');
   public readonly signupFilter = signal('');
@@ -302,7 +300,7 @@ export class TicketTypesComponent implements OnInit {
         ? rows.map(item => (item.id === type.id ? type : item))
         : [...(rows ?? []), type],
     );
-    this.flash.set({ type: 'success', key: mode === 'new' ? 'created' : 'updated' });
+    this.notifications.showTranslated('success', 'tickets.messages.' + (mode === 'new' ? 'created' : 'updated'));
     this.closePanel();
     this.load(true);
   }
@@ -320,7 +318,7 @@ export class TicketTypesComponent implements OnInit {
           this.saving.set(false);
           this.closePanel();
           this.types.update(rows => rows?.filter(item => item.id !== ticket.id) ?? null);
-          this.flash.set({ type: 'success', key: 'deleted' });
+          this.notifications.showTranslated('success', 'tickets.messages.deleted');
           this.load(true);
         },
         error: (error: HttpErrorResponse) => {

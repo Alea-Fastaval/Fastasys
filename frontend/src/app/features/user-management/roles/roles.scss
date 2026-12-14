@@ -213,11 +213,6 @@ button:disabled {
   color: var(--fs-warning);
 }
 
-.notice.success {
-  background: var(--fs-success-bg);
-  color: var(--fs-success);
-}
-
 .notice > * + * {
   margin-block-start: 0.55rem;
 }

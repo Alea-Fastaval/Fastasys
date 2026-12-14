@@ -1,8 +1,8 @@
 <div class="page-container">
   @if (isCancelled()) {
-  <p class="flash">{{ 'activities.messages.cancelledHelp' | translate }}</p>
+  <p class="page-message">{{ 'activities.messages.cancelledHelp' | translate }}</p>
   } @if (notFound()) {
-  <p class="flash error">{{ 'activities.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'activities.messages.notFound' | translate }}</p>
   } @if (confirmingDelete()) {
   <app-card [title]="'activities.scheduleDeleteConfirmTitle' | translate">
     <p>{{ 'activities.scheduleDeleteConfirm' | translate }}</p>

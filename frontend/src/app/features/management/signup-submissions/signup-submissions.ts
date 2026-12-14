@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { Button, Card } from '@shared/components';
+import { NotificationOutlet, Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { DeletedSignupSubmissions, UnconfirmedSignupSubmission } from '@shared/types';
@@ -14,7 +14,7 @@ type Failure = 'forbidden' | 'loadFailed' | 'deleteFailed' | 'notFound';
 // here they can be deleted one by one or all at once. Confirmed signups are participants and are found under Deltagere.
 @Component({
   selector: 'app-signup-submissions',
-  imports: [Button, Card, RouterLink, TranslatePipe],
+  imports: [NotificationOutlet, Button, Card, RouterLink, TranslatePipe],
   templateUrl: './signup-submissions.html',
   styleUrl: './signup-submissions.scss',
 })

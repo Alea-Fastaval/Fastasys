@@ -22,15 +22,11 @@
     }
   </header>
 
-  @if (flash(); as message) {
-  <p class="flash" [class.error]="message.type === 'error'" role="status">
-    {{ 'wear.messages.' + message.key | translate: message.params }}
-  </p>
-  } @if (failed()) {
-  <p class="flash error" role="alert">{{ 'wear.messages.loadFailed' | translate }}</p>
+  @if (failed()) {
+  <p class="page-message error" role="alert">{{ 'wear.messages.loadFailed' | translate }}</p>
   <app-button (click)="load()">{{ 'tickets.workspace.retry' | translate }}</app-button>
   } @if (moveFailed()) {
-  <p class="flash error move-failed" role="alert">{{ 'wear.messages.moveFailed' | translate }}</p>
+  <p class="page-message error move-failed" role="alert">{{ 'wear.messages.moveFailed' | translate }}</p>
   } @if (types(); as list) { @if (list.length) {
   <app-table class="wear-table" templateMode size="small" tableLayout="fixed" [showPagination]="false">
     <ng-template #tableHead>
@@ -126,7 +122,7 @@
     >
   </header>
   @if (deleteError(); as error) {
-  <p role="alert" class="flash error">{{ error | translate }}</p>
+  <p role="alert" class="page-message error">{{ error | translate }}</p>
   } @switch (current.mode) { @case ('new') {
   <app-wear-type-form [inlineId]="null" (completed)="saved()" (canceled)="close()" (saving)="saving.set($event)" />
   } @case ('edit') {

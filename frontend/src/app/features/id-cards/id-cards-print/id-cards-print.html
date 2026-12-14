@@ -9,7 +9,7 @@
   </header>
 
   @if (failed()) {
-  <p class="flash error no-print">{{ 'idCards.failed' | translate }}</p>
+  <p class="page-message error no-print" role="alert">{{ 'idCards.failed' | translate }}</p>
   } @else if (cards(); as list) { @if (list.length) {
   <!-- At their printed size; the borders are the cut lines -->
   <div class="cards">

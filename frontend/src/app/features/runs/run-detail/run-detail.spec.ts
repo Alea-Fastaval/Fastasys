@@ -1,8 +1,9 @@
+import { Notifications } from '@shared/components';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { describe, beforeEach, afterEach, it, expect } from 'vitest';
+import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { Run } from '@shared/types';
 import { RunDetailComponent } from './run-detail';
 
@@ -151,6 +152,7 @@ describe('RunDetailComponent', () => {
 
   it('shows an error when the participant cannot be added', () => {
     const fixture = render();
+    const notify = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
     const component = fixture.componentInstance;
 
     component.participantId = 13;
@@ -158,7 +160,8 @@ describe('RunDetailComponent', () => {
     component.create();
     httpMock.expectOne('/api/runs/7/seats').flush({ message: 'full' }, { status: 409, statusText: 'Conflict' });
 
-    expect(component.flash()).toEqual({ type: 'error', key: 'participantAddFailed' });
+    expect(notify).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith('error', 'runs.messages.participantAddFailed');
     expect(component.run()).toEqual(run);
   });
 

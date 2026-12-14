@@ -7,7 +7,7 @@
   </header>
 
   @if (message(); as key) {
-  <p class="flash error">{{ 'idCardTemplates.messages.' + key | translate }}</p>
+  <app-notification variant="error" [message]="'idCardTemplates.messages.' + key | translate" />
   }
 
   <div class="layout">

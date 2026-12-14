@@ -209,13 +209,18 @@
     <header>
       <h2 id="feedback-title">
         {{ 'catalog.feedback' | translate }}
-        <span class="component-names">(<code>app-alert</code>, <code>app-badge</code>)</span>
+        <span class="component-names">(<code>app-notification</code>, <code>app-badge</code>)</span>
       </h2>
     </header>
     <div class="specimen-body">
+      <app-checkbox [checked]="persistentPreview()" (checkedChange)="persistentPreview.set($event)">
+        {{ 'catalog.persistNotification' | translate }}
+      </app-checkbox>
       <div class="card-grid">
-        @for (variant of alerts; track variant) {
-        <app-alert [variant]="variant" [message]="('catalog.alert.' + variant) | translate" />
+        @for (variant of notificationVariants; track variant) {
+        <app-button appearance="secondary" (click)="previewNotification(variant)">
+          {{ ('catalog.alert.' + variant) | translate }}
+        </app-button>
         }
       </div>
       <app-divider [compact]="true" />

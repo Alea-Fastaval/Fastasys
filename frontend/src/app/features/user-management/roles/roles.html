@@ -81,9 +81,9 @@
         </div>
       </section>
       } @if (message(); as status) {
-      <p class="notice success" role="status">{{ status | translate }}</p>
+      <app-notification variant="success" [message]="status | translate" />
       } @if (saveError(); as error) {
-      <p class="notice error" role="alert">{{ error | translate }}</p>
+      <app-notification variant="error" [message]="error | translate" />
       } @if (creating() || (selected() && !systemRole(selected()!))) {
       <form class="editor" (submit)="save($event)">
         <section class="access-card access-form">

@@ -9,7 +9,7 @@ import {
   DatePicker,
   Icon,
   Table,
-  Alert,
+  Notifications,
   Badge,
   Button,
   Card,
@@ -29,7 +29,6 @@ import { TranslationService } from '@shared/services';
     DatePicker,
     Icon,
     Table,
-    Alert,
     Badge,
     Button,
     Card,
@@ -46,6 +45,7 @@ import { TranslationService } from '@shared/services';
   styleUrl: './component-catalog.scss',
 })
 export class ComponentCatalogComponent {
+  private readonly notifications = inject(Notifications);
   private readonly i18n = inject(TranslationService);
   private readonly fragment = toSignal(inject(ActivatedRoute).fragment);
   private readonly document = inject(DOCUMENT);
@@ -60,7 +60,8 @@ export class ComponentCatalogComponent {
     { id: 'icons', icon: 'appstore' },
   ] as const;
   readonly appearances = ['primary', 'secondary', 'quiet', 'danger'] as const;
-  readonly alerts = ['info', 'success', 'warning', 'error'] as const;
+  readonly notificationVariants = ['info', 'success', 'warning', 'error'] as const;
+  readonly persistentPreview = signal(false);
   readonly badges = ['primary', 'neutral', 'success', 'warning', 'danger'] as const;
   readonly icons = fastasysIconExamples;
   readonly rows = [
@@ -82,6 +83,12 @@ export class ComponentCatalogComponent {
   readonly tableState = signal<'data' | 'empty' | 'loading'>('data');
   readonly tableRows = computed(() => (this.tableState() === 'data' ? [...this.rows] : []));
   readonly exampleDate = signal<Date | null>(new Date(2027, 2, 24));
+
+  public previewNotification(variant: (typeof this.notificationVariants)[number]): void {
+    this.notifications.showTranslated(variant, 'catalog.alert.' + variant, undefined, {
+      persist: this.persistentPreview(),
+    });
+  }
 
   constructor() {
     effect(() => {

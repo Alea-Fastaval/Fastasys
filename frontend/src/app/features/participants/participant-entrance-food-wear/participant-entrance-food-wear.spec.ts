@@ -13,7 +13,7 @@ import {
   WearAttribute,
 } from '@shared/types';
 import { AuthService } from '@shared/services';
-import { ParticipantFlashService } from '../participant-flash.service';
+import { Notifications } from '@shared/components';
 import {
   FoodTexts,
   ParticipantEntranceFoodWearComponent,
@@ -230,7 +230,12 @@ describe('ParticipantEntranceFoodWearComponent', () => {
       else request.flush({}, notFound);
     }
     fixture.detectChanges();
-    return { fixture, component: fixture.componentInstance, navigate, flash: TestBed.inject(ParticipantFlashService) };
+    return {
+      fixture,
+      component: fixture.componentInstance,
+      navigate,
+      flash: vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined),
+    };
   };
 
   const cells = (element: HTMLElement, selector: string) =>
@@ -307,7 +312,7 @@ describe('ParticipantEntranceFoodWearComponent', () => {
     });
     food.flush(null);
 
-    expect(flash.take()).toEqual({ type: 'success', key: 'updated' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'participants.messages.updated');
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
@@ -353,7 +358,7 @@ describe('ParticipantEntranceFoodWearComponent', () => {
     expect(tickets.request.body).toEqual({ ticketTypeIds: [3] });
     tickets.flush(null);
 
-    expect(flash.take()).toEqual({ type: 'success', key: 'updated' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'participants.messages.updated');
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
@@ -363,7 +368,7 @@ describe('ParticipantEntranceFoodWearComponent', () => {
     component.submit();
     http.expectOne('/api/participants/7/tickets').flush({}, { status: 500, statusText: 'Server error' });
 
-    expect(flash.take()).toEqual({ type: 'error', key: 'entranceFoodWearUpdateFailed' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'participants.messages.entranceFoodWearUpdateFailed');
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
@@ -424,7 +429,7 @@ describe('ParticipantEntranceFoodWearComponent', () => {
     });
     wear.flush(null);
 
-    expect(flash.take()).toEqual({ type: 'success', key: 'updated' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'participants.messages.updated');
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 

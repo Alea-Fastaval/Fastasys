@@ -20,12 +20,10 @@
   <app-participant-payments [participantId]="p.id" (updated)="refresh()" />
   } @if (p.canEdit && !p.details?.isAnnulled) {
   <app-participant-sheet-preview [participantId]="p.id" />
-  } } @if (flash(); as f) {
-  <p class="flash" [class.error]="f.type === 'error'">{{ 'participants.messages.' + f.key | translate }}</p>
-  } @if (errorKey(); as key) {
-  <p class="flash error">{{ 'participants.messages.' + key | translate }}</p>
+  } } @if (errorKey(); as key) {
+  <app-notification variant="error" [message]="'participants.messages.' + key | translate" />
   } @if (notFound()) {
-  <p class="flash error">{{ 'participants.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'participants.messages.notFound' | translate }}</p>
   }
 
   <ng-template #cell let-def let-p="participant">
@@ -128,7 +126,7 @@
       </span>
     </div>
     @if (newPassword(); as password) {
-    <p class="flash new-password-shown">{{ 'participants.newPassword.shown' | translate: { password } }}</p>
+    <p class="page-message new-password-shown">{{ 'participants.newPassword.shown' | translate: { password } }}</p>
     }
 
     <dl class="field-list">

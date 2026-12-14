@@ -4,7 +4,7 @@
   </header>
 
   @if (failed()) {
-  <p class="flash error">{{ 'wear.messages.loadFailed' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'wear.messages.loadFailed' | translate }}</p>
   } @if (breakdown(); as b) {
   <app-card [title]="'wear.breakdown.title' | translate">
     <div class="table-scroll">

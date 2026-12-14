@@ -6,7 +6,7 @@
     </app-button>
   </header>
   } @if (notFound()) {
-  <p class="flash error">{{ 'wear.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'wear.messages.notFound' | translate }}</p>
   } @if (confirmingDelete()) {
   <app-card [title]="'wear.deleteConfirmTitle' | translate: { name: form()?.nameDanish ?? '' }">
     <div class="form-actions">
@@ -20,9 +20,11 @@
   <app-card
     [title]="inlineId === undefined ? ((wearId() === null ? 'wear.createTitle' : 'wear.editTitle') | translate) : undefined"
   >
-    @if (errorKey(); as key) {
-    <p class="flash error">{{ 'wear.messages.' + key | translate: errorParams() }}</p>
-    }
+    @if (errorKey(); as key) { @if (inlineId !== undefined) {
+    <p class="page-message error" role="alert">{{ 'wear.messages.' + key | translate: errorParams() }}</p>
+    } @else {
+    <app-notification variant="error" [message]="'wear.messages.' + key | translate: errorParams()" />
+    } }
 
     <form (ngSubmit)="submit()">
       <div class="form-grid">

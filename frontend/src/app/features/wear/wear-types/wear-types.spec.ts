@@ -5,7 +5,6 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WearTypeSummary } from '@shared/types';
 import { AuthService } from '@shared/services';
-import { WearFlashService } from '../wear-flash.service';
 import { WearTypesComponent } from './wear-types';
 
 const types: WearTypeSummary[] = [
@@ -88,11 +87,9 @@ describe('WearTypesComponent (Infosys wear/showwear)', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.move-failed')).not.toBeNull();
   });
 
-  it('shows the message from the page before, and says when loading fails', () => {
-    TestBed.inject(WearFlashService).set('error', 'inUse', { count: '3' });
+  it('keeps the loading failure visible for retry', () => {
     const { element } = render(['wear_view'], null);
 
-    expect(element.textContent).toContain('wear.messages.inUse');
     expect(element.textContent).toContain('wear.messages.loadFailed');
   });
 

@@ -7,7 +7,6 @@ import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
 import { priceText } from '../../participants/participant-price/participant-price';
-import { WearFlashService } from '../wear-flash.service';
 import { KindGroup, byKind, kindKey } from '../wear-texts';
 
 // Infosys wear/viswear/:id: (showwear.phtml): "Wear: {navn} - ret/slet", Id, Navn, Engelsk titel, Beskrivelse,
@@ -26,7 +25,6 @@ export class WearTypeDetailComponent implements OnInit {
 
   @Input() public inlineId?: number;
 
-  public readonly flash = inject(WearFlashService).take();
   public readonly mayEdit = inject(AuthService).hasPrivilege('wear_edit');
   public readonly wear = signal<WearTypeDetail | null>(null);
   public readonly notFound = signal(false);

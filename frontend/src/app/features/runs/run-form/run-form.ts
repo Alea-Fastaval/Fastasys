@@ -3,9 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Run, RunRoom, UpdateRunDto } from '@shared/types';
-import { Card, Button, Select, SelectChoice } from '@shared/components';
+import { Notifications, Card, Button, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { RunFlashService } from '../run-flash.service';
 
 // Infosys shows a room as trim("beskrivelse, omraade, skole", ' ,'); Fastasys rooms have a name and a location
 export function roomLabel(room: Pick<RunRoom, 'name' | 'location'>): string {
@@ -23,7 +22,7 @@ export class RunFormComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly flash = inject(RunFlashService);
+  private readonly notifications = inject(Notifications);
 
   public readonly run = signal<Run | null>(null);
   public readonly rooms = signal<RunRoom[]>([]);
@@ -61,11 +60,11 @@ export class RunFormComponent implements OnInit {
     this.busy.set(true);
     this.http.put<Run>(`/api/runs/${run.id}`, dto).subscribe({
       next: () => {
-        this.flash.set('success', 'updated');
+        this.notifications.showTranslated('success', 'runs.messages.updated');
         this.router.navigate(['/runs', run.id]);
       },
       error: () => {
-        this.flash.set('error', 'updateFailed');
+        this.notifications.showTranslated('error', 'runs.messages.updateFailed');
         this.router.navigate(['/runs', run.id]);
       },
     });
@@ -88,11 +87,11 @@ export class RunFormComponent implements OnInit {
     this.busy.set(true);
     this.http.delete(`/api/runs/${run.id}`, { params: { removeParticipants: true } }).subscribe({
       next: () => {
-        this.flash.set('success', 'deleted');
+        this.notifications.showTranslated('success', 'runs.messages.deleted');
         this.router.navigate(['/runs']);
       },
       error: () => {
-        this.flash.set('error', 'deleteFailed');
+        this.notifications.showTranslated('error', 'runs.messages.deleteFailed');
         this.router.navigate(['/runs']);
       },
     });

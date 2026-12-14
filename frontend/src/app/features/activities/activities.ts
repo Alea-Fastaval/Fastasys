@@ -4,7 +4,6 @@ import { RouterLink } from '@angular/router';
 import { ACTIVITY_TYPES, ActivitySummary, ActivityType } from '@shared/types';
 import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { ActivityFlashService } from './activity-flash.service';
 
 export interface ActivityGroup {
   type: ActivityType;
@@ -27,7 +26,6 @@ export function groupByType(activities: ActivitySummary[]): ActivityGroup[] {
 export class ActivitiesComponent implements OnInit {
   private readonly http = inject(HttpClient);
 
-  public readonly flash = inject(ActivityFlashService).take();
   public readonly activities = signal<ActivitySummary[] | null>(null);
   public readonly groups = computed(() => groupByType(this.activities() ?? []));
 
