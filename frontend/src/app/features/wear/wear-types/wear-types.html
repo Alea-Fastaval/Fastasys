@@ -32,8 +32,8 @@
   } @if (moveFailed()) {
   <p class="flash error move-failed" role="alert">{{ 'wear.messages.moveFailed' | translate }}</p>
   } @if (types(); as list) { @if (list.length) {
-  <nz-table appTable class="wear-table" templateMode size="small" tableLayout="fixed" [showPagination]="false">
-    <thead role="rowgroup">
+  <app-table class="wear-table" templateMode size="small" tableLayout="fixed" [showPagination]="false">
+    <ng-template #tableHead>
       <tr role="row">
         <th scope="col" role="columnheader">{{ 'wear.fields.nameDanish' | translate }}</th>
         <th scope="col" role="columnheader">{{ 'wear.fields.descriptionDanish' | translate }}</th>
@@ -42,8 +42,8 @@
         }
         <th scope="col" role="columnheader">{{ 'common.actions' | translate }}</th>
       </tr>
-    </thead>
-    <tbody role="rowgroup">
+    </ng-template>
+    <ng-template #tableBody>
       @for (type of list; track type.id; let first = $first, last = $last) {
       <tr role="row" [attr.data-id]="type.id">
         <th scope="row" role="rowheader" class="name">{{ type.nameDanish }}</th>
@@ -104,8 +104,8 @@
         </td>
       </tr>
       }
-    </tbody>
-  </nz-table>
+    </ng-template>
+  </app-table>
   } @else {
   <p role="status">{{ 'wear.messages.notFound' | translate }}</p>
   } } @else if (!failed()) {

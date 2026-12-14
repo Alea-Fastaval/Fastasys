@@ -3,8 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { NzTableModule } from 'ng-zorro-antd/table';
-import { TableControls, Button, Card } from '@shared/components';
+import { Table, Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 
@@ -22,7 +21,7 @@ interface OutstandingReport {
 
 @Component({
   selector: 'app-outstanding-payments',
-  imports: [TableControls, Input, FormsModule, RouterLink, NzTableModule, Button, Card, TranslatePipe],
+  imports: [Table, Input, FormsModule, RouterLink, Button, Card, TranslatePipe],
   templateUrl: './outstanding-payments.html',
   styleUrl: './outstanding-payments.scss',
 })

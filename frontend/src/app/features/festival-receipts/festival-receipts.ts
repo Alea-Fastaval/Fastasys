@@ -3,23 +3,10 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
-import {
-  DrawerControls,
-  ModalControls,
-  TableControls,
-  Badge,
-  Button,
-  Card,
-  Input,
-  Select,
-  SelectChoice,
-} from '@shared/components';
+import { Drawer, Modal, Table, Badge, Button, Card, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FestivalYearService } from '@shared/services/festival-year.service';
-import { NzDrawerModule } from 'ng-zorro-antd/drawer';
-import { NzModalModule } from 'ng-zorro-antd/modal';
-import { NzTableModule } from 'ng-zorro-antd/table';
 import { firstValueFrom } from 'rxjs';
 
 export const RECEIPT_MANAGE = 'finance_receipt_manage';
@@ -69,9 +56,9 @@ type Action = 'post' | 'void' | 'reimburse';
 @Component({
   selector: 'app-festival-receipts',
   imports: [
-    DrawerControls,
-    ModalControls,
-    TableControls,
+    Drawer,
+    Modal,
+    Table,
     Checkbox,
     Select,
     SelectChoice,
@@ -81,9 +68,6 @@ type Action = 'post' | 'void' | 'reimburse';
     Card,
     Input,
     TranslatePipe,
-    NzDrawerModule,
-    NzModalModule,
-    NzTableModule,
   ],
   templateUrl: './festival-receipts.html',
   styleUrl: './festival-receipts.scss',

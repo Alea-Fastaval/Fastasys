@@ -6,9 +6,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   CellAlignment,
-  DatePickerControls,
+  DatePicker,
   IconControl,
-  TableControls,
+  Table,
   Alert,
   Badge,
   Button,
@@ -17,24 +17,18 @@ import {
   Divider,
   Input,
   Select,
-  DisableStripedRows,
 } from '@shared/components';
 import { fastasysIconExamples } from '@shared/components/icons';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { NativeDateAdapter, NzDateAdapter } from 'ng-zorro-antd/core/time';
-import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
-import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NZ_DATE_CONFIG } from 'ng-zorro-antd/i18n';
-import { NzTableModule } from 'ng-zorro-antd/table';
 
 @Component({
   selector: 'app-component-catalog',
   imports: [
     CellAlignment,
-    DatePickerControls,
+    DatePicker,
     IconControl,
-    TableControls,
+    Table,
     Alert,
     Badge,
     Button,
@@ -44,17 +38,9 @@ import { NzTableModule } from 'ng-zorro-antd/table';
     Divider,
     FormsModule,
     Input,
-    NzDatePickerModule,
-    NzIconModule,
-    NzTableModule,
-    DisableStripedRows,
     RouterLink,
     Select,
     TranslatePipe,
-  ],
-  providers: [
-    { provide: NzDateAdapter, useClass: NativeDateAdapter },
-    { provide: NZ_DATE_CONFIG, useValue: { firstDayOfWeek: 1 } },
   ],
   templateUrl: './component-catalog.html',
   styleUrl: './component-catalog.scss',

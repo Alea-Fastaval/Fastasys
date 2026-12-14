@@ -11,9 +11,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { NzTableModule } from 'ng-zorro-antd/table';
 import { MoveWearTypeDto, WearTypeSummary } from '@shared/types';
-import { TableControls, Button } from '@shared/components';
+import { Table, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
 import { WearFlash, WearFlashService } from '../wear-flash.service';
@@ -26,7 +25,7 @@ const api = '/api/wear-types';
 
 @Component({
   selector: 'app-wear-types',
-  imports: [TableControls, Button, NzTableModule, TranslatePipe, WearTypeDetailComponent, WearTypeFormComponent],
+  imports: [Table, Button, TranslatePipe, WearTypeDetailComponent, WearTypeFormComponent],
   templateUrl: './wear-types.html',
   styleUrl: './wear-types.scss',
 })

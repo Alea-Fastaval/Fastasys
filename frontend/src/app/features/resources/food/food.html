@@ -57,8 +57,8 @@
     </header>
     @if (servings().length || unassignedTypes().length) {
     <div class="table-scroll">
-      <nz-table appTable class="serving-times-table" templateMode size="small" [showPagination]="false">
-        <thead>
+      <app-table class="serving-times-table" templateMode size="small" [showPagination]="false">
+        <ng-template #tableHead>
           <tr>
             <th scope="col">{{ 'foodManagement.day' | translate }}</th>
             <th scope="col">{{ 'foodManagement.dish' | translate }}</th>
@@ -70,9 +70,9 @@
             <th scope="col" class="action-column" [attr.aria-label]="'common.actions' | translate"></th>
             }
           </tr>
-        </thead>
+        </ng-template>
         @for (group of servingsByDay(); track group[0]) {
-        <tbody>
+        <ng-template #tableBody>
           @for (serving of group[1]; track serving.id) { @let period = 'foodManagement.periods.' + serving.mealPeriod |
           translate; @let servingLabel = servingDate(serving.date) + ' ' + period;
           <tr class="serving-row">
@@ -135,9 +135,9 @@
             <td [attr.colspan]="canEdit ? 6 : 5">{{ 'foodManagement.emptyServing' | translate }}</td>
           </tr>
           } }
-        </tbody>
+        </ng-template>
         } @if (unassignedTypes().length) {
-        <tbody>
+        <ng-template #tableBody>
           @for (type of unassignedTypes(); track type.id) { @if ($first) {
           <tr>
             <th rowspan="0" scope="rowgroup" class="day-cell">{{ 'foodManagement.unassignedTypes' | translate }}</th>
@@ -146,7 +146,7 @@
           } @else {
           <ng-container *ngTemplateOutlet="foodTypeRow; context: { $implicit: type.id }" />
           } }
-        </tbody>
+        </ng-template>
         }
         <ng-template #foodTypeRow let-id let-date="date">
           <tr>
@@ -196,7 +196,7 @@
           </td>
           }
         </ng-template>
-      </nz-table>
+      </app-table>
     </div>
     } @else if (!busy() && servingsLoaded()) {
     <p>{{ 'foodManagement.noServings' | translate }}</p>

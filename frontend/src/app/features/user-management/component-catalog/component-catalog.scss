@@ -128,7 +128,7 @@ code {
 }
 
 .form-field > app-select,
-.form-field > nz-date-picker {
+.form-field > app-date-picker {
   width: 100%;
 }
 
@@ -148,7 +148,7 @@ code {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
 }
 
-nz-table {
+app-table {
   display: block;
   overflow-x: auto;
   margin-block-start: var(--fs-space-3);

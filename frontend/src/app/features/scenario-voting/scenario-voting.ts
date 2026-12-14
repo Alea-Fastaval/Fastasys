@@ -4,8 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
-import { NzTableModule } from 'ng-zorro-antd/table';
-import { TableControls, Button, Card, Select, SelectChoice } from '@shared/components';
+import { Table, Button, Card, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso, toConventionLocalInput } from '../../shared/utils/convention-time';
@@ -95,17 +94,7 @@ export class ScenarioBallotComponent {
 
 @Component({
   selector: 'app-scenario-jury',
-  imports: [
-    TableControls,
-    FormsModule,
-    NzTableModule,
-    Button,
-    Card,
-    TranslatePipe,
-    ScenarioBallotPrint,
-    Select,
-    SelectChoice,
-  ],
+  imports: [Table, FormsModule, Button, Card, TranslatePipe, ScenarioBallotPrint, Select, SelectChoice],
   templateUrl: './scenario-jury.html',
   styleUrl: './scenario-voting.scss',
 })

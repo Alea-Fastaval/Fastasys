@@ -49,15 +49,14 @@
   } @else { @for (group of groups(); track group.id) {
   <section [attr.aria-labelledby]="'organizer-area-' + group.id">
     <h2 [id]="'organizer-area-' + group.id">{{ group.label }}</h2>
-    <nz-table
-      appTable
+    <app-table
       #table="fastasysTable"
       [data]="group.entries"
       [frontPagination]="false"
       [showPagination]="false"
       size="small"
     >
-      <thead>
+      <ng-template #tableHead>
         <tr>
           <th scope="col">{{ 'organizerDirectory.name' | translate }}</th>
           <th scope="col">{{ 'organizerDirectory.role' | translate }}</th>
@@ -66,8 +65,8 @@
           <th scope="col">{{ 'organizerDirectory.actions' | translate }}</th>
           }
         </tr>
-      </thead>
-      <tbody>
+      </ng-template>
+      <ng-template #tableBody>
         @for (entry of table.displayedRows; track entry.id) {
         <tr>
           <td><a [routerLink]="['/participants', entry.id]">{{ entry.name }}</a></td>
@@ -90,8 +89,8 @@
           }
         </tr>
         }
-      </tbody>
-    </nz-table>
+      </ng-template>
+    </app-table>
   </section>
   } }
 </div>

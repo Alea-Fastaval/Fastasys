@@ -43,15 +43,14 @@
     </div>
   </div>
 
-  <nz-table
-    appTable
+  <app-table
     #userTable="fastasysTable"
     [data]="users()"
     [frontPagination]="false"
     [showPagination]="false"
     class="full-table"
   >
-    <thead>
+    <ng-template #tableHead>
       <tr>
         <th>{{ 'common.id' | translate }}</th>
         <th>{{ 'users.username' | translate }}</th>
@@ -61,8 +60,8 @@
         <th>{{ 'common.status' | translate }}</th>
         <th>{{ 'common.actions' | translate }}</th>
       </tr>
-    </thead>
-    <tbody>
+    </ng-template>
+    <ng-template #tableBody>
       @for (u of userTable.displayedRows; track u.id) {
       <tr>
         <td>{{ u.id }}</td>
@@ -101,20 +100,19 @@
         </td>
       </tr>
       }
-    </tbody>
-  </nz-table>
+    </ng-template>
+  </app-table>
 </div>
 
-<nz-modal
-  appModal
+<app-modal
   [visible]="showUserModal()"
   [title]="(editingUserId() ? 'users.editUser' : 'users.createUser') | translate"
   [width]="550"
   [centered]="true"
   [footer]="null"
-  (nzOnCancel)="closeUserModal()"
+  (cancelled)="closeUserModal()"
 >
-  <ng-container *nzModalContent>
+  <ng-template>
     <form (ngSubmit)="saveUser()" #userForm="ngForm">
       @if (!editingUserId()) {
       <div class="form-field full-width">
@@ -181,5 +179,5 @@
         </app-button>
       </div>
     </form>
-  </ng-container>
-</nz-modal>
+  </ng-template>
+</app-modal>

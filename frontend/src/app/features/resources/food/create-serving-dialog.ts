@@ -1,11 +1,15 @@
-import { DatePickerControls, TimePickerControls, Button, Select, SelectChoice } from '@shared/components';
+import {
+  Button,
+  DatePicker,
+  Select,
+  SelectChoice,
+  TimePicker,
+  dialogLocaleProviders,
+  injectDialogClose,
+  injectDialogData,
+} from '@shared/components';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NativeDateAdapter, NzDateAdapter } from 'ng-zorro-antd/core/time';
-import { da_DK, en_GB, NZ_DATE_CONFIG, NZ_DATE_LOCALE, NZ_I18N, NzI18nService } from 'ng-zorro-antd/i18n';
-import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
-import { NzTimePickerModule } from 'ng-zorro-antd/time-picker';
-import { NZ_MODAL_DATA, NzModalRef } from 'ng-zorro-antd/modal';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { MealPeriod } from '@shared/types';
@@ -22,30 +26,8 @@ function clockTime(value: Date): string {
 
 @Component({
   selector: 'app-create-serving-dialog',
-  imports: [
-    DatePickerControls,
-    TimePickerControls,
-    Select,
-    SelectChoice,
-    Button,
-    FormsModule,
-    NzDatePickerModule,
-    NzTimePickerModule,
-    TranslatePipe,
-  ],
-  providers: [
-    NzI18nService,
-    { provide: NzDateAdapter, useClass: NativeDateAdapter },
-    { provide: NZ_DATE_CONFIG, useValue: { firstDayOfWeek: 1 } },
-    {
-      provide: NZ_DATE_LOCALE,
-      useFactory: () => (inject(TranslationService).currentLang() === 'da' ? 'da-DK' : 'en-GB'),
-    },
-    {
-      provide: NZ_I18N,
-      useFactory: () => (inject(TranslationService).currentLang() === 'da' ? da_DK : en_GB),
-    },
-  ],
+  imports: [DatePicker, TimePicker, Select, SelectChoice, Button, FormsModule, TranslatePipe],
+  providers: dialogLocaleProviders,
   templateUrl: './create-serving-dialog.html',
   styles: `
     .dialog-fields {
@@ -60,9 +42,9 @@ function clockTime(value: Date): string {
 })
 export class CreateServingDialog {
   private readonly api = inject(FoodApi);
-  private readonly dialog = inject(NzModalRef<CreateServingDialog, FoodServing>);
+  private readonly dialog = injectDialogClose<FoodServing>();
   readonly periods = mealPeriods;
-  readonly serving = inject<FoodServing | null>(NZ_MODAL_DATA);
+  readonly serving = injectDialogData<FoodServing | null>();
   readonly servingDay = this.serving
     ? formatServingDate(this.serving.date, inject(TranslationService).currentLang())
     : '';
@@ -74,7 +56,7 @@ export class CreateServingDialog {
   readonly error = signal<string | null>(null);
 
   public cancel(): void {
-    if (!this.saving()) this.dialog.close();
+    if (!this.saving()) this.dialog();
   }
 
   public async save(): Promise<void> {
@@ -88,7 +70,7 @@ export class CreateServingDialog {
       );
       const startsAt = clockTime(this.startsAt);
       const endsAt = clockTime(this.endsAt);
-      this.dialog.close(
+      this.dialog(
         this.serving
           ? await this.api.updateServing(this.serving.id, startsAt, endsAt)
           : await this.api.createServing({ date, mealPeriod: this.mealPeriod, startsAt, endsAt }),

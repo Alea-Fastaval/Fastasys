@@ -1,14 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NzTableModule } from 'ng-zorro-antd/table';
 import { assert, expect, it, vi } from 'vitest';
-import { TableControls } from './table-controls';
+import { Table } from './table';
 
 @Component({
-  imports: [NzTableModule, TableControls],
+  imports: [Table],
   template: `
-    <nz-table
-      appTable
+    <app-table
       #table="fastasysTable"
       [data]="rows()"
       [pageSize]="2"
@@ -17,14 +15,20 @@ import { TableControls } from './table-controls';
       size="small"
       noResult="No items"
     >
-      <tbody>
+      <ng-template #tableHead
+        ><tr>
+          <th>Title</th>
+          <th>Count</th>
+        </tr></ng-template
+      >
+      <ng-template #tableBody>
         @for (row of table.displayedRows; track row) {
           <tr>
             <td>{{ row }}</td>
           </tr>
         }
-      </tbody>
-    </nz-table>
+      </ng-template>
+    </app-table>
   `,
 })
 class FastasysTableHost {
@@ -65,5 +69,6 @@ it('keeps current-page rows, pagination and empty-state text connected to the pu
   await vi.waitFor(async () => {
     await refresh();
     expect(root.textContent).toContain('No items');
+    expect(root.querySelector<HTMLTableCellElement>('.ant-table-placeholder > td')?.colSpan).toBe(2);
   });
 });

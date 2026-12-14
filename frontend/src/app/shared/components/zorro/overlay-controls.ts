@@ -1,122 +1,86 @@
-import { ChangeDetectorRef, Directive, Input, OnChanges, SimpleChanges, booleanAttribute, inject } from '@angular/core';
-import { NzDrawerComponent } from 'ng-zorro-antd/drawer';
-import { NzModalComponent } from 'ng-zorro-antd/modal';
-import { forwardInputChanges } from './apply-inputs';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, ContentChild, EventEmitter, Input, Output, TemplateRef, booleanAttribute } from '@angular/core';
+import { NzDrawerModule } from 'ng-zorro-antd/drawer';
+import { NzModalModule } from 'ng-zorro-antd/modal';
 
-@Directive({ selector: 'nz-drawer[appDrawer]' })
-export class DrawerControls implements OnChanges {
-  private readonly control = inject<NzDrawerComponent<object>>(NzDrawerComponent, { self: true });
-  private readonly cdr = inject(ChangeDetectorRef);
+@Component({
+  selector: 'app-drawer',
+  imports: [NgTemplateOutlet, NzDrawerModule],
+  template: `
+    <nz-drawer
+      [nzBodyStyle]="bodyStyle"
+      [nzClosable]="closable"
+      [nzKeyboard]="keyboard"
+      [nzMaskClosable]="maskClosable"
+      [nzPlacement]="placement"
+      [nzTitle]="title"
+      [nzVisible]="visible"
+      [nzWidth]="width"
+      (nzOnClose)="closed.emit()"
+    >
+      <ng-container *nzDrawerContent>
+        <ng-container [ngTemplateOutlet]="content ?? null" />
+      </ng-container>
+    </nz-drawer>
+  `,
+})
+export class Drawer {
+  @Input() bodyStyle: object = {};
+  @Input({ transform: booleanAttribute }) closable = true;
+  @Input({ transform: booleanAttribute }) keyboard = true;
+  @Input({ transform: booleanAttribute }) maskClosable = true;
+  @Input() placement: 'top' | 'right' | 'bottom' | 'left' = 'right';
+  @Input() title?: string;
+  @Input({ transform: booleanAttribute }) visible = false;
+  @Input() width: number | string = 256;
+  @ContentChild(TemplateRef) protected content?: TemplateRef<unknown>;
 
-  @Input() public set bodyStyle(value: NzDrawerComponent<object>['nzBodyStyle']) {
-    this.control.nzBodyStyle = value;
-  }
-  @Input({ transform: booleanAttribute }) public set closable(value: NzDrawerComponent<object>['nzClosable']) {
-    this.control.nzClosable = value;
-  }
-  @Input({ transform: booleanAttribute }) public set keyboard(value: NzDrawerComponent<object>['nzKeyboard']) {
-    this.control.nzKeyboard = value;
-  }
-  @Input({ transform: booleanAttribute }) public set maskClosable(value: NzDrawerComponent<object>['nzMaskClosable']) {
-    this.control.nzMaskClosable = value;
-  }
-  @Input() public set placement(value: NzDrawerComponent<object>['nzPlacement']) {
-    this.control.nzPlacement = value;
-  }
-  @Input() public set title(value: NzDrawerComponent<object>['nzTitle']) {
-    this.control.nzTitle = value;
-  }
-  @Input({ transform: booleanAttribute }) public set visible(value: NzDrawerComponent<object>['nzVisible']) {
-    this.control.nzVisible = value;
-  }
-  @Input() public set width(value: NzDrawerComponent<object>['nzWidth']) {
-    this.control.nzWidth = value;
-  }
-
-  ngOnChanges(changes: SimpleChanges): void {
-    forwardInputChanges(
-      changes,
-      {
-        bodyStyle: 'nzBodyStyle',
-        closable: 'nzClosable',
-        keyboard: 'nzKeyboard',
-        maskClosable: 'nzMaskClosable',
-        placement: 'nzPlacement',
-        title: 'nzTitle',
-        visible: 'nzVisible',
-        width: 'nzWidth',
-      },
-      mapped => this.control.ngOnChanges(mapped),
-    );
-    this.cdr.markForCheck();
-  }
+  @Output() readonly closed = new EventEmitter<void>();
 }
 
-@Directive({ selector: 'nz-modal[appModal]' })
-export class ModalControls implements OnChanges {
-  private readonly control = inject(NzModalComponent, { self: true });
-  private readonly cdr = inject(ChangeDetectorRef);
+@Component({
+  selector: 'app-modal',
+  imports: [NgTemplateOutlet, NzModalModule],
+  template: `
+    <nz-modal
+      [nzCancelText]="cancelText"
+      [nzCentered]="centered"
+      [nzClosable]="closable"
+      [nzFooter]="footer"
+      [nzKeyboard]="keyboard"
+      [nzMaskClosable]="maskClosable"
+      [nzOkDanger]="okDanger"
+      [nzOkDisabled]="okDisabled"
+      [nzOkLoading]="okLoading"
+      [nzOkText]="okText"
+      [nzTitle]="title"
+      [nzVisible]="visible"
+      [nzWidth]="width"
+      (nzOnCancel)="cancelled.emit()"
+      (nzOnOk)="confirmed.emit()"
+    >
+      <ng-container *nzModalContent>
+        <ng-container [ngTemplateOutlet]="content ?? null" />
+      </ng-container>
+    </nz-modal>
+  `,
+})
+export class Modal {
+  @Input() cancelText?: string;
+  @Input({ transform: booleanAttribute }) centered = false;
+  @Input({ transform: booleanAttribute }) closable = true;
+  @Input() footer?: string | TemplateRef<object> | null;
+  @Input({ transform: booleanAttribute }) keyboard = true;
+  @Input({ transform: booleanAttribute }) maskClosable = true;
+  @Input({ transform: booleanAttribute }) okDanger = false;
+  @Input({ transform: booleanAttribute }) okDisabled = false;
+  @Input({ transform: booleanAttribute }) okLoading = false;
+  @Input() okText?: string;
+  @Input() title?: string;
+  @Input({ transform: booleanAttribute }) visible = false;
+  @Input() width: number | string = 520;
+  @ContentChild(TemplateRef) protected content?: TemplateRef<unknown>;
 
-  @Input() public set cancelText(value: NzModalComponent['nzCancelText']) {
-    this.control.nzCancelText = value;
-  }
-  @Input({ transform: booleanAttribute }) public set centered(value: NzModalComponent['nzCentered']) {
-    this.control.nzCentered = value;
-  }
-  @Input({ transform: booleanAttribute }) public set closable(value: NzModalComponent['nzClosable']) {
-    this.control.nzClosable = value;
-  }
-  @Input() public set footer(value: NzModalComponent['nzFooter']) {
-    this.control.nzFooter = value;
-  }
-  @Input({ transform: booleanAttribute }) public set keyboard(value: NzModalComponent['nzKeyboard']) {
-    this.control.nzKeyboard = value;
-  }
-  @Input({ transform: booleanAttribute }) public set maskClosable(value: NzModalComponent['nzMaskClosable']) {
-    this.control.nzMaskClosable = value;
-  }
-  @Input({ transform: booleanAttribute }) public set okDanger(value: NzModalComponent['nzOkDanger']) {
-    this.control.nzOkDanger = value;
-  }
-  @Input({ transform: booleanAttribute }) public set okDisabled(value: NzModalComponent['nzOkDisabled']) {
-    this.control.nzOkDisabled = value;
-  }
-  @Input({ transform: booleanAttribute }) public set okLoading(value: NzModalComponent['nzOkLoading']) {
-    this.control.nzOkLoading = value;
-  }
-  @Input() public set okText(value: NzModalComponent['nzOkText']) {
-    this.control.nzOkText = value;
-  }
-  @Input() public set title(value: NzModalComponent['nzTitle']) {
-    this.control.nzTitle = value;
-  }
-  @Input({ transform: booleanAttribute }) public set visible(value: NzModalComponent['nzVisible']) {
-    this.control.nzVisible = value;
-  }
-  @Input() public set width(value: NzModalComponent['nzWidth']) {
-    this.control.nzWidth = value;
-  }
-
-  ngOnChanges(changes: SimpleChanges): void {
-    forwardInputChanges(
-      changes,
-      {
-        cancelText: 'nzCancelText',
-        centered: 'nzCentered',
-        closable: 'nzClosable',
-        footer: 'nzFooter',
-        keyboard: 'nzKeyboard',
-        maskClosable: 'nzMaskClosable',
-        okDanger: 'nzOkDanger',
-        okDisabled: 'nzOkDisabled',
-        okLoading: 'nzOkLoading',
-        okText: 'nzOkText',
-        title: 'nzTitle',
-        visible: 'nzVisible',
-        width: 'nzWidth',
-      },
-      mapped => this.control.ngOnChanges(mapped),
-    );
-    this.cdr.markForCheck();
-  }
+  @Output() readonly cancelled = new EventEmitter<void>();
+  @Output() readonly confirmed = new EventEmitter<void>();
 }

@@ -20,8 +20,8 @@
     <input appInput id="outstanding-search" type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" />
   </label>
   @if (rows().length) {
-  <nz-table appTable #table="fastasysTable" [data]="rows()" size="small" [pageSize]="25">
-    <thead>
+  <app-table #table="fastasysTable" [data]="rows()" size="small" [pageSize]="25">
+    <ng-template #tableHead>
       <tr>
         <th scope="col">{{ 'outstandingPayments.id' | translate }}</th>
         <th scope="col">{{ 'outstandingPayments.name' | translate }}</th>
@@ -29,8 +29,8 @@
         <th scope="col">{{ 'outstandingPayments.paid' | translate }}</th>
         <th scope="col">{{ 'outstandingPayments.difference' | translate }}</th>
       </tr>
-    </thead>
-    <tbody>
+    </ng-template>
+    <ng-template #tableBody>
       @for (row of table.displayedRows; track row.id) {
       <tr>
         <td>{{ row.id }}</td>
@@ -43,8 +43,8 @@
         <td><strong>{{ money(row.difference) }}</strong></td>
       </tr>
       }
-    </tbody>
-  </nz-table>
+    </ng-template>
+  </app-table>
   } @else {
   <p role="status">{{ (query().trim() ? 'outstandingPayments.noMatch' : 'outstandingPayments.none') | translate }}</p>
   } }

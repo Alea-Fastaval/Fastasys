@@ -1,8 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { NzTableModule } from 'ng-zorro-antd/table';
-import { TableControls, Button, Card } from '@shared/components';
+import { Table, Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 
@@ -43,7 +42,7 @@ export function groupAccountingLines(lines: AccountingLine[]): AccountingGroup[]
 
 @Component({
   selector: 'app-accounting-overview',
-  imports: [TableControls, NzTableModule, Button, Card, TranslatePipe],
+  imports: [Table, Button, Card, TranslatePipe],
   templateUrl: './accounting-overview.html',
   styleUrl: './accounting-overview.scss',
 })

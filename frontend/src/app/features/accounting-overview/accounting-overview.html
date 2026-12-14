@@ -33,22 +33,21 @@
   @for (group of charges(); track group.category) {
   <section>
     <h3>{{ 'accountingOverview.group.' + group.category | translate }} · {{ amount(group.sum) }}</h3>
-    <nz-table
-      appTable
+    <app-table
       #chargeTable="fastasysTable"
       [data]="group.rows"
       [frontPagination]="false"
       [showPagination]="false"
       size="small"
     >
-      <thead>
+      <ng-template #tableHead>
         <tr>
           <th scope="col">{{ 'accountingOverview.name' | translate }}</th>
           <th scope="col">{{ 'accountingOverview.quantity' | translate }}</th>
           <th scope="col">{{ 'accountingOverview.amount' | translate }}</th>
         </tr>
-      </thead>
-      <tbody>
+      </ng-template>
+      <ng-template #tableBody>
         @for (row of chargeTable.displayedRows; track $index) {
         <tr>
           <td>{{ i18n.currentLang() === 'en' ? row.nameEnglish || row.name : row.name }}</td>
@@ -56,8 +55,8 @@
           <td>{{ amount(row.amount) }}</td>
         </tr>
         }
-      </tbody>
-    </nz-table>
+      </ng-template>
+    </app-table>
   </section>
   } @empty {
   <p>{{ 'accountingOverview.empty' | translate }}</p>
@@ -67,22 +66,21 @@
   @for (group of sales(); track group.category) {
   <section>
     <h3>{{ group.category }} · {{ amount(group.sum) }}</h3>
-    <nz-table
-      appTable
+    <app-table
       #salesTable="fastasysTable"
       [data]="group.rows"
       [frontPagination]="false"
       [showPagination]="false"
       size="small"
     >
-      <thead>
+      <ng-template #tableHead>
         <tr>
           <th scope="col">{{ 'accountingOverview.name' | translate }}</th>
           <th scope="col">{{ 'accountingOverview.quantity' | translate }}</th>
           <th scope="col">{{ 'accountingOverview.amount' | translate }}</th>
         </tr>
-      </thead>
-      <tbody>
+      </ng-template>
+      <ng-template #tableBody>
         @for (row of salesTable.displayedRows; track $index) {
         <tr>
           <td>{{ row.name }}</td>
@@ -90,8 +88,8 @@
           <td>{{ amount(row.amount) }}</td>
         </tr>
         }
-      </tbody>
-    </nz-table>
+      </ng-template>
+    </app-table>
   </section>
   } @empty {
   <p>{{ 'accountingOverview.empty' | translate }}</p>

@@ -7,8 +7,8 @@
   <p class="flash error">{{ 'runs.messages.notFound' | translate }}</p>
   } @else {
   <h1>{{ 'runs.listTitle' | translate: { count: visibleRuns().length.toString() } }}</h1>
-  <nz-radio-group
-    appRadioGroup
+  <app-radio-group
+    appearance="button"
     name="runType"
     role="radiogroup"
     class="type-filter"
@@ -16,11 +16,11 @@
     [ngModel]="typeFilter()"
     (ngModelChange)="filterBy($event)"
   >
-    <label appRadioChoice nz-radio-button [value]="allTypes">{{ 'runs.allTypes' | translate }}</label>
+    <ng-template radioChoice [value]="allTypes">{{ 'runs.allTypes' | translate }}</ng-template>
     @for (type of activityTypes; track type) {
-    <label appRadioChoice nz-radio-button [value]="type">{{ 'activities.types.' + type | translate }}</label>
+    <ng-template radioChoice [value]="type">{{ 'activities.types.' + type | translate }}</ng-template>
     }
-  </nz-radio-group>
+  </app-radio-group>
   @if (visibleRuns().length === 0) {
   <p class="flash error">{{ 'runs.messages.notFound' | translate }}</p>
   } @else {

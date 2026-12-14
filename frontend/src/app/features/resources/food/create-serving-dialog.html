@@ -5,8 +5,7 @@
     } @else {
     <div class="form-field">
       <label for="serving-date">{{ 'foodManagement.date' | translate }}</label>
-      <nz-date-picker
-        appDatePicker
+      <app-date-picker
         inputId="serving-date"
         name="date"
         format="dd/MM/yyyy"
@@ -34,8 +33,7 @@
     }
     <div class="form-field">
       <label for="serving-startsAt">{{ 'foodManagement.startsAt' | translate }}</label>
-      <nz-time-picker
-        appTimePicker
+      <app-time-picker
         inputId="serving-startsAt"
         name="startsAt"
         format="HH:mm"
@@ -49,8 +47,7 @@
     </div>
     <div class="form-field">
       <label for="serving-endsAt">{{ 'foodManagement.endsAt' | translate }}</label>
-      <nz-time-picker
-        appTimePicker
+      <app-time-picker
         inputId="serving-endsAt"
         name="endsAt"
         format="HH:mm"

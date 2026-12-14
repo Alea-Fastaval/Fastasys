@@ -5,8 +5,8 @@
     @if (loadError()) {
     <p role="alert">{{ 'scenarioVoting.' + loadError() | translate }}</p>
     } @else {
-    <nz-table appTable #table="fastasysTable" [data]="results()" size="small">
-      <thead>
+    <app-table #table="fastasysTable" [data]="results()" size="small">
+      <ng-template #tableHead>
         <tr>
           <th scope="col">{{ 'scenarioVoting.scenario' | translate }}</th>
           <th scope="col">{{ 'scenarioVoting.issued' | translate }}</th>
@@ -14,8 +14,8 @@
           <th scope="col">{{ 'scenarioVoting.no' | translate }}</th>
           <th scope="col">{{ 'scenarioVoting.uncast' | translate }}</th>
         </tr>
-      </thead>
-      <tbody>
+      </ng-template>
+      <ng-template #tableBody>
         @for (row of table.displayedRows; track row.id) {
         <tr>
           <td>{{ i18n.currentLang() === 'en' ? row.titleEnglish || row.title : row.title }}</td>
@@ -25,8 +25,8 @@
           <td>{{ row.issued - row.yes - row.no }}</td>
         </tr>
         }
-      </tbody>
-    </nz-table>
+      </ng-template>
+    </app-table>
     }
   </app-card>
   @if (mayIssue) {

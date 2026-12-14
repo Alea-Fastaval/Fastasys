@@ -204,19 +204,13 @@
           }
         </app-select>
       </div>
-      <nz-radio-group
-        appRadioGroup
-        role="radiogroup"
-        name="combination"
-        [(ngModel)]="form().combination"
-        class="combinations"
-      >
+      <app-radio-group role="radiogroup" name="combination" [(ngModel)]="form().combination" class="combinations">
         @for (combination of combinations; track combination) {
-        <label appRadioChoice nz-radio [value]="combination">
+        <ng-template radioChoice [value]="combination">
           {{ 'participants.search.combinations.' + combination | translate }}
-        </label>
+        </ng-template>
         }
-      </nz-radio-group>
+      </app-radio-group>
     </div>
 
     <div class="form-actions">

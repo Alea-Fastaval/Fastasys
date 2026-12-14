@@ -2,11 +2,8 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterOutlet } from '@angular/router';
-import { NzDrawerModule } from 'ng-zorro-antd/drawer';
-import { NzLayoutModule } from 'ng-zorro-antd/layout';
-import { da_DK, en_GB, NzI18nService } from 'ng-zorro-antd/i18n';
 import { map } from 'rxjs';
-import { DrawerControls, SiderControls, Sidebar, Toolbar } from '@shared/components';
+import { ComponentLocale, Drawer, Layout, Sider, Sidebar, Toolbar } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 
@@ -14,16 +11,7 @@ const narrowScreen = '(max-width: 767px)';
 
 @Component({
   selector: 'app-root',
-  imports: [
-    DrawerControls,
-    SiderControls,
-    NzDrawerModule,
-    NzLayoutModule,
-    RouterOutlet,
-    Sidebar,
-    Toolbar,
-    TranslatePipe,
-  ],
+  imports: [Drawer, Layout, Sider, RouterOutlet, Sidebar, Toolbar, TranslatePipe],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -32,7 +20,7 @@ export class App {
   private readonly router = inject(Router);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly translation = inject(TranslationService);
-  private readonly nzI18n = inject(NzI18nService);
+  private readonly nzI18n = inject(ComponentLocale);
 
   readonly showNavigation = this.auth.isAuthenticated;
   readonly narrow = toSignal(this.breakpoints.observe(narrowScreen).pipe(map(state => state.matches)), {
@@ -51,7 +39,7 @@ export class App {
   readonly standalonePage = computed(() => this.pageData()?.['standalonePage'] === true);
 
   constructor() {
-    effect(() => this.nzI18n.setLocale(this.translation.currentLang() === 'da' ? da_DK : en_GB));
+    effect(() => this.nzI18n.setLanguage(this.translation.currentLang()));
     effect(() => {
       if (!this.narrow() || !this.showNavigation()) this.drawerOpen.set(false);
     });

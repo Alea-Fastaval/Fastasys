@@ -11,10 +11,7 @@
       <p>Please check your email <strong>{{ formData.email }}</strong> to confirm your registration.</p>
     </div>
     } @else {
-    <nz-steps appSteps [current]="step()" size="small">
-      <nz-step appStep title="Personal Information" />
-      <nz-step appStep title="Contact &amp; Preferences" />
-    </nz-steps>
+    <app-steps [titles]="['Personal Information', 'Contact &amp; Preferences']" [current]="step()" size="small" />
     @if (step() === 0) {
     <form class="step-form" (ngSubmit)="step.set(1)">
       <div class="form-field">

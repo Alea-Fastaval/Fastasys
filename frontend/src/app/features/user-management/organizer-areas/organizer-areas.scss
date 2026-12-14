@@ -38,7 +38,7 @@
 .table-wrap {
   overflow: auto;
 }
-nz-table {
+app-table {
   display: block;
   min-width: 55rem;
 }
@@ -51,7 +51,7 @@ nz-table {
 }
 
 // NG ZORRO highlights body <td> elements, not the semantic row header.
-.table-wrap tbody > tr.ant-table-row:hover > .area-cell {
+.table-wrap tbody > tr:hover > .area-cell {
   background: var(--fs-selected);
 }
 .area-cell small {

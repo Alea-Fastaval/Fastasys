@@ -100,15 +100,14 @@
     <h2>{{ 'festivalBudget.lines' | translate }}</h2>
     @if (working().length) {
     <div class="table-wrap">
-      <nz-table
-        appTable
+      <app-table
         #lines="fastasysTable"
         [data]="working()"
         [frontPagination]="false"
         [showPagination]="false"
         size="small"
       >
-        <thead>
+        <ng-template #tableHead>
           <tr>
             <th scope="col">{{ 'festivalBudget.kind' | translate }}</th>
             <th scope="col">{{ 'festivalBudget.postAndNote' | translate }}</th>
@@ -119,8 +118,8 @@
             <th scope="col">{{ 'festivalBudget.actions' | translate }}</th>
             }
           </tr>
-        </thead>
-        <tbody>
+        </ng-template>
+        <ng-template #tableBody>
           @for (line of lines.displayedRows; track line.id) {
           <tr>
             <td>{{ 'festivalBudget.' + line.kind | translate }}</td>
@@ -148,8 +147,8 @@
             }
           </tr>
           }
-        </tbody>
-      </nz-table>
+        </ng-template>
+      </app-table>
     </div>
     } @else {
     <p>{{ 'festivalBudget.empty' | translate }}</p>
@@ -218,15 +217,14 @@
     <p>{{ 'festivalBudget.noPosts' | translate }}</p>
     } @else {
     <div class="table-wrap">
-      <nz-table
-        appTable
+      <app-table
         #overview="fastasysTable"
         [data]="overviewRows()"
         [frontPagination]="false"
         [showPagination]="false"
         size="small"
       >
-        <thead>
+        <ng-template #tableHead>
           <tr>
             <th scope="col">{{ 'festivalBudget.post' | translate }}</th>
             <th scope="col">{{ 'festivalBudget.area' | translate }}</th>
@@ -238,8 +236,8 @@
             <th scope="col" class="amount">{{ 'festivalBudget.proposedNet' | translate }}</th>
             <th scope="col">{{ 'festivalBudget.actions' | translate }}</th>
           </tr>
-        </thead>
-        <tbody>
+        </ng-template>
+        <ng-template #tableBody>
           @for (row of overview.displayedRows; track row.scope.id + ':' + row.name) {
           <tr>
             <th scope="row">{{ row.name }}</th>
@@ -266,8 +264,8 @@
             </td>
           </tr>
           }
-        </tbody>
-      </nz-table>
+        </ng-template>
+      </app-table>
     </div>
     }
   </section>
@@ -293,14 +291,13 @@
   } } }
 </section>
 
-<nz-drawer
-  appDrawer
+<app-drawer
   [visible]="!!editor"
   [width]="'min(100vw, 32rem)'"
   [title]="'festivalBudget.editLine' | translate"
-  (nzOnClose)="editor = null"
+  (closed)="editor = null"
 >
-  <ng-container *nzDrawerContent>
+  <ng-template>
     @if (editor; as row) { @if (error()) {
     <p role="alert">{{ error() | translate }}</p>
     }
@@ -362,27 +359,25 @@
       >
     </form>
     }
-  </ng-container>
-</nz-drawer>
+  </ng-template>
+</app-drawer>
 
-<nz-modal
-  appModal
+<app-modal
   [visible]="!!remove"
   [title]="'festivalBudget.delete' | translate"
   [okText]="'festivalBudget.delete' | translate"
   [cancelText]="'festivalBudget.cancel' | translate"
   [okDanger]="true"
-  (nzOnCancel)="remove = null"
-  (nzOnOk)="deleteLine()"
+  (cancelled)="remove = null"
+  (confirmed)="deleteLine()"
 >
-  <ng-container *nzModalContent>
+  <ng-template>
     <p>{{ remove?.title }} · {{ amount((remove?.unitPrice ?? 0) * (remove?.quantity ?? 1)) }}</p>
     <p>{{ 'festivalBudget.deleteHelp' | translate }}</p>
-  </ng-container>
-</nz-modal>
+  </ng-template>
+</app-modal>
 
-<nz-modal
-  appModal
+<app-modal
   [visible]="!!decision"
   [title]="('festivalBudget.' + decision) | translate"
   [okText]="'festivalBudget.confirm' | translate"
@@ -392,10 +387,10 @@
   [closable]="!busy()"
   [maskClosable]="!busy()"
   [keyboard]="!busy()"
-  (nzOnCancel)="decision = null"
-  (nzOnOk)="decision && change(decision)"
+  (cancelled)="decision = null"
+  (confirmed)="decision && change(decision)"
 >
-  <ng-container *nzModalContent>
+  <ng-template>
     <p>{{ ('festivalBudget.help.' + decision) | translate }}</p>
     @if (decision === 'approve' || decision === 'correct' || decision === 'return') {
     <p>
@@ -409,5 +404,5 @@
     } @if (error()) {
     <p role="alert">{{ error() | translate }}</p>
     }
-  </ng-container>
-</nz-modal>
+  </ng-template>
+</app-modal>

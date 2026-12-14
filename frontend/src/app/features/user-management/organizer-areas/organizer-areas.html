@@ -20,8 +20,7 @@
   }
   <section class="catalog" [attr.aria-label]="'organizerAreas.title' | translate">
     <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="'organizerAreas.table' | translate">
-      <nz-table
-        appTable
+      <app-table
         #table="fastasysTable"
         size="small"
         [showPagination]="false"
@@ -30,14 +29,14 @@
         [loading]="loading()"
         [noResult]="'organizerAreas.empty' | translate"
       >
-        <thead>
+        <ng-template #tableHead>
           <tr>
             @for (key of ['areaAndSubcategory', 'lead', 'hag', 'email', 'budgetStatus', 'actions']; track key) {
             <th scope="col">{{ ('organizerAreas.' + key) | translate }}</th>
             }
           </tr>
-        </thead>
-        <tbody>
+        </ng-template>
+        <ng-template #tableBody>
           @for (row of table.displayedRows; track row.area.id) {
           <tr>
             <th class="area-cell" scope="row">
@@ -83,21 +82,20 @@
             </td>
           </tr>
           }
-        </tbody>
-      </nz-table>
+        </ng-template>
+      </app-table>
     </div>
   </section>
 </section>
-<nz-drawer
-  appDrawer
+<app-drawer
   [visible]="!!editor"
   [title]="(editor?.id ? 'organizerAreas.edit' : 'organizerAreas.new') | translate"
   [width]="drawerWidth"
   [maskClosable]="!busy()"
   [keyboard]="!busy()"
-  (nzOnClose)="closeEditor()"
+  (closed)="closeEditor()"
 >
-  <ng-container *nzDrawerContent>
+  <ng-template>
     @if (error()) {
     <p class="feedback" role="alert">{{ error() | translate }}</p>
     } @if (editor; as editor) {
@@ -186,11 +184,10 @@
       </div>
     </form>
     }
-  </ng-container>
-</nz-drawer>
+  </ng-template>
+</app-drawer>
 
-<nz-modal
-  appModal
+<app-modal
   [visible]="!!removing"
   [title]="'organizerAreas.remove' | translate"
   [okText]="'organizerAreas.remove' | translate"
@@ -201,10 +198,10 @@
   [keyboard]="!busy()"
   [closable]="!busy()"
   [okDisabled]="!removing?.canRemove || confirmation !== removing?.area?.nameDanish || busy()"
-  (nzOnCancel)="closeRemoval()"
-  (nzOnOk)="removeArea()"
+  (cancelled)="closeRemoval()"
+  (confirmed)="removeArea()"
 >
-  <ng-container *nzModalContent>
+  <ng-template>
     <p><strong>{{ removing?.area?.nameDanish }}</strong></p>
     @if (removing?.canRemove) {
     <p>{{ 'organizerAreas.removeWarning' | translate }}</p>
@@ -214,5 +211,5 @@
     } @if (error()) {
     <p role="alert">{{ error() | translate }}</p>
     }
-  </ng-container>
-</nz-modal>
+  </ng-template>
+</app-modal>

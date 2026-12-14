@@ -6,17 +6,15 @@ import { ActivatedRoute, Router } from '@angular/router';
 import type { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 
-import { NzModalModule } from 'ng-zorro-antd/modal';
-import { NzTableModule } from 'ng-zorro-antd/table';
 import { User, Role, CreateUserDto, UpdateUserDto } from '@shared/types';
-import { ModalControls, TableControls, Badge, Button, Input, Checkbox, Select, SelectChoice } from '@shared/components';
+import { Modal, Table, Badge, Button, Input, Checkbox, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 
 @Component({
   selector: 'app-users',
   imports: [
-    ModalControls,
-    TableControls,
+    Modal,
+    Table,
     Select,
     SelectChoice,
     Button,
@@ -25,9 +23,7 @@ import { TranslatePipe } from '@shared/pipes';
 
     CommonModule,
     FormsModule,
-    NzTableModule,
     Badge,
-    NzModalModule,
     TranslatePipe,
   ],
   templateUrl: './users.html',

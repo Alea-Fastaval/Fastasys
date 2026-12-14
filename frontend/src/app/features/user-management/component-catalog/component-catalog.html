@@ -115,8 +115,7 @@
         </div>
         <div class="form-field">
           <label for="catalog-calendar">{{ 'catalog.calendar' | translate }}</label>
-          <nz-date-picker
-            appDatePicker
+          <app-date-picker
             inputId="catalog-calendar"
             format="dd/MM/yyyy"
             inputReadOnly
@@ -124,7 +123,7 @@
             [ngModel]="exampleDate()"
             (ngModelChange)="exampleDate.set($event)"
           />
-          <code>nz-date-picker</code>
+          <code>app-date-picker</code>
         </div>
         <div class="form-field">
           <label for="catalog-notes">{{ 'catalog.notes' | translate }}</label>
@@ -144,7 +143,7 @@
   <section id="tables" aria-labelledby="tables-title" class="specimen">
     <header>
       <h2 id="tables-title">{{ 'catalog.tables' | translate }}</h2>
-      <code>nz-table · disableStripedRows</code>
+      <code>app-table · disableStripedRows</code>
     </header>
     <div class="specimen-body">
       <div class="inline-samples">
@@ -160,8 +159,7 @@
           {{ 'catalog.disableStripedRows' | translate }}
         </app-checkbox>
       </div>
-      <nz-table
-        appTable
+      <app-table
         #sampleTable="fastasysTable"
         [disableStripedRows]="disableStriping()"
         [data]="tableRows()"
@@ -170,14 +168,14 @@
         [attr.aria-busy]="tableState() === 'loading'"
         size="small"
       >
-        <thead>
+        <ng-template #tableHead>
           <tr>
             <th scope="col">{{ 'catalog.name' | translate }}</th>
             <th appCellAlign scope="col" align="right">{{ 'catalog.capacity' | translate }}</th>
             <th scope="col">{{ 'catalog.status' | translate }}</th>
           </tr>
-        </thead>
-        <tbody>
+        </ng-template>
+        <ng-template #tableBody>
           @for (row of sampleTable.displayedRows; track row.id) {
           <tr>
             <td>{{ row.name | translate }}</td>
@@ -185,8 +183,8 @@
             <td><app-badge [variant]="row.status">{{ ('catalog.badge.' + row.status) | translate }}</app-badge></td>
           </tr>
           }
-        </tbody>
-      </nz-table>
+        </ng-template>
+      </app-table>
     </div>
   </section>
 
@@ -230,7 +228,7 @@
   <section id="icons" aria-labelledby="icons-title" class="specimen">
     <header>
       <h2 id="icons-title">{{ 'catalog.icons' | translate }}</h2>
-      <code>nz-icon</code>
+      <code>appIcon</code>
     </header>
     <div class="specimen-body">
       <p class="hint">{{ 'catalog.iconGuide' | translate }}</p>

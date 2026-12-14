@@ -2,23 +2,11 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
-import {
-  DrawerControls,
-  ModalControls,
-  TableControls,
-  Button,
-  Card,
-  Input,
-  Select,
-  SelectChoice,
-} from '@shared/components';
+import { Drawer, Modal, Table, Button, Card, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { FestivalYearService } from '@shared/services/festival-year.service';
 import { AuthService, TranslationService } from '@shared/services';
 import { BudgetScenariosComponent } from './budget-scenarios';
-import { NzDrawerModule } from 'ng-zorro-antd/drawer';
-import { NzModalModule } from 'ng-zorro-antd/modal';
-import { NzTableModule } from 'ng-zorro-antd/table';
 import { firstValueFrom } from 'rxjs';
 
 export const BUDGET_PRIVILEGES = [
@@ -101,9 +89,9 @@ export function budgetTotals(lines: readonly Line[]): Totals {
 @Component({
   selector: 'app-festival-budget',
   imports: [
-    DrawerControls,
-    ModalControls,
-    TableControls,
+    Drawer,
+    Modal,
+    Table,
     Select,
     SelectChoice,
     FormsModule,
@@ -111,9 +99,6 @@ export function budgetTotals(lines: readonly Line[]): Totals {
     Card,
     Input,
     TranslatePipe,
-    NzDrawerModule,
-    NzModalModule,
-    NzTableModule,
     BudgetScenariosComponent,
   ],
   templateUrl: './festival-budget.html',

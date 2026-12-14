@@ -396,7 +396,7 @@ a.ant-btn {
 
 // Keep existing custom cell backgrounds, row selection and hover above the default stripe.
 :where(
-  .ant-table-tbody > tr:nth-child(even of .ant-table-row):not(:hover, :focus-within, .ant-table-row-selected) >
+  .ant-table-tbody > tr:nth-child(even of :not(.ant-table-placeholder, [nz-table-measure-row], [aria-hidden='true'])):not(:hover, :focus-within, .ant-table-row-selected) >
     :is(td, th[scope='row']):not(.ant-table-cell-row-hover)
 ),
 :where(table:not(.ant-table table) > tbody > tr:nth-child(even):not([aria-selected='true'])) {
@@ -412,7 +412,7 @@ a.ant-btn {
     transition: background 0.3s;
   }
 
-  > .ant-table-row:hover > th[scope='row'] {
+  > tr:hover > th[scope='row'] {
     background: @table-row-hover-bg;
   }
 }
