@@ -21,7 +21,7 @@ export class SignupComponent {
   };
 
   readonly step = signal(0);
-  submitted = signal(false);
+  readonly submitted = signal(false);
 
   public submitSignup(): void {
     if (!this.formData.email) return;

@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ContentChild, TemplateRef, booleanAttribute, input, output } from '@angular/core';
+import { Component, TemplateRef, booleanAttribute, input, output, contentChild } from '@angular/core';
 import { NzDrawerModule } from 'ng-zorro-antd/drawer';
 import { NzModalModule } from 'ng-zorro-antd/modal';
 
@@ -19,7 +19,7 @@ import { NzModalModule } from 'ng-zorro-antd/modal';
       (nzOnClose)="closed.emit()"
     >
       <ng-container *nzDrawerContent>
-        <ng-container [ngTemplateOutlet]="content ?? null" />
+        <ng-container [ngTemplateOutlet]="content() ?? null" />
       </ng-container>
     </nz-drawer>
   `,
@@ -33,7 +33,7 @@ export class Drawer {
   readonly title = input<string>();
   readonly visible = input(false, { transform: booleanAttribute });
   readonly width = input<number | string>(256);
-  @ContentChild(TemplateRef) protected content?: TemplateRef<unknown>;
+  protected readonly content = contentChild(TemplateRef);
 
   readonly closed = output();
 }
@@ -60,7 +60,7 @@ export class Drawer {
       (nzOnOk)="confirmed.emit()"
     >
       <ng-container *nzModalContent>
-        <ng-container [ngTemplateOutlet]="content ?? null" />
+        <ng-container [ngTemplateOutlet]="content() ?? null" />
       </ng-container>
     </nz-modal>
   `,
@@ -79,7 +79,7 @@ export class Modal {
   readonly title = input<string>();
   readonly visible = input(false, { transform: booleanAttribute });
   readonly width = input<number | string>(520);
-  @ContentChild(TemplateRef) protected content?: TemplateRef<unknown>;
+  protected readonly content = contentChild(TemplateRef);
 
   readonly cancelled = output();
   readonly confirmed = output();

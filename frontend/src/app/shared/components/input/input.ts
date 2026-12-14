@@ -5,11 +5,11 @@ import {
   ElementRef,
   OnChanges,
   SimpleChanges,
-  ViewChild,
   booleanAttribute,
   forwardRef,
   inject,
   input,
+  viewChild,
 } from '@angular/core';
 import {
   AbstractControl,
@@ -68,7 +68,7 @@ export class Input implements AfterViewInit, OnChanges, ControlValueAccessor, Va
   readonly autofocus = input(false, { transform: booleanAttribute });
   readonly focusAtEnd = input(false, { transform: booleanAttribute });
 
-  @ViewChild('field', { read: ElementRef }) private readonly field?: ElementRef<NativeField>;
+  private readonly field = viewChild<ElementRef<NativeField>>('field');
   private readonly cdr = inject(ChangeDetectorRef);
   protected readonly generatedId = `fastasys-input-${nextInputId++}`;
 
@@ -98,28 +98,28 @@ export class Input implements AfterViewInit, OnChanges, ControlValueAccessor, Va
 
   // The field's live value can differ from its last bound value while editing.
   public get currentValue(): string {
-    return this.field?.nativeElement.value ?? this.displayValue;
+    return this.field()?.nativeElement.value ?? this.displayValue;
   }
 
   public get selectionStart(): number | null {
-    return this.field?.nativeElement.selectionStart ?? null;
+    return this.field()?.nativeElement.selectionStart ?? null;
   }
   public get selectionEnd(): number | null {
-    return this.field?.nativeElement.selectionEnd ?? null;
+    return this.field()?.nativeElement.selectionEnd ?? null;
   }
   public focus(): void {
-    this.field?.nativeElement.focus();
+    this.field()?.nativeElement.focus();
   }
   public select(): void {
-    this.field?.nativeElement.select();
+    this.field()?.nativeElement.select();
   }
   public setSelectionRange(start: number, end: number): void {
-    this.field?.nativeElement.setSelectionRange(start, end);
+    this.field()?.nativeElement.setSelectionRange(start, end);
   }
 
   public writeValue(value: InputValue): void {
     this.displayValue = value === null || value === undefined ? '' : String(value);
-    const field = this.field?.nativeElement;
+    const field = this.field()?.nativeElement;
     if (field && field.value !== this.displayValue) field.value = this.displayValue;
     this.cdr.markForCheck();
   }

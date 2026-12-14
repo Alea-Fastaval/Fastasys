@@ -7,9 +7,9 @@ import {
   booleanAttribute,
   forwardRef,
   inject,
-  ViewChild,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
@@ -63,8 +63,7 @@ export class Checkbox implements ControlValueAccessor {
   readonly name = input<string | null>(null);
   readonly checkedChange = output<boolean>();
 
-  @ViewChild('nativeCheckbox', { static: true, read: ElementRef })
-  private readonly nativeCheckbox?: ElementRef<HTMLInputElement>;
+  private readonly nativeCheckbox = viewChild<ElementRef<HTMLInputElement>>('nativeCheckbox');
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly renderer = inject(Renderer2);
   protected formValue: boolean | undefined;
@@ -74,7 +73,7 @@ export class Checkbox implements ControlValueAccessor {
 
   public writeValue(value: boolean | null): void {
     this.formValue = value === true;
-    const native = this.nativeCheckbox;
+    const native = this.nativeCheckbox();
     // A native click may change checked before Angular has rendered the new value.
     // In that case a same-turn form reset still needs to update the DOM.
     if (native) this.renderer.setProperty(native.nativeElement, 'checked', this.formValue);

@@ -1,17 +1,16 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
-  ContentChild,
-  ContentChildren,
+  contentChild,
   Directive,
   ElementRef,
-  QueryList,
   TemplateRef,
   afterEveryRender,
   booleanAttribute,
   inject,
   signal,
   input,
+  contentChildren,
 } from '@angular/core';
 import { NzCellAlignDirective, NzTableComponent, NzTbodyComponent } from 'ng-zorro-antd/table';
 
@@ -34,12 +33,12 @@ import { NzCellAlignDirective, NzTableComponent, NzTbodyComponent } from 'ng-zor
       [nzLoading]="loading()"
       [class.fs-table-unstriped]="disableStripedRows()"
     >
-      @if (head) {
+      @if (head(); as header) {
         <thead class="ant-table-thead">
-          <ng-container [ngTemplateOutlet]="head" />
+          <ng-container [ngTemplateOutlet]="header" />
         </thead>
       }
-      @for (body of bodies; track body) {
+      @for (body of bodies(); track body) {
         <tbody>
           <ng-container [ngTemplateOutlet]="body" />
         </tbody>
@@ -61,8 +60,8 @@ export class Table<T> {
   readonly loading = input(false, { transform: booleanAttribute });
   readonly disableStripedRows = input(false, { transform: booleanAttribute });
 
-  @ContentChild('tableHead', { read: TemplateRef }) protected head?: TemplateRef<unknown>;
-  @ContentChildren('tableBody', { read: TemplateRef }) protected bodies?: QueryList<TemplateRef<unknown>>;
+  protected readonly head = contentChild('tableHead', { read: TemplateRef });
+  protected readonly bodies = contentChildren('tableBody', { read: TemplateRef });
 
   protected readonly page = signal<readonly T[]>([]);
 

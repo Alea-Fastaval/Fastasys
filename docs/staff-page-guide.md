@@ -85,7 +85,12 @@ without adding visible text or a tooltip. Label an icon-only button on
 Angular 22 supplies OnPush by default. Omit the redundant setting; keep any
 intentional `Eager` opt-in. Declare shared and feature inputs with `input()`
 or `input.required()` and read them as signals. Use `output()` for events.
-Forwarded library inputs declared in `hostDirectives` keep their mappings.
+Use signal queries such as `viewChild()` and `contentChildren()` for component
+or template references. Mark signal properties `readonly` so their reference
+stays stable; writable signal values still change through `.set()` and `.update()`.
+Do not read a required view or content query before the matching view or
+content has rendered. Forwarded library inputs declared in `hostDirectives`
+keep their mappings.
 Run tests through `ng test` so Angular compiles these bindings before Vitest
 runs them.
 

@@ -21,10 +21,12 @@ import { selectOptions, selectLabel } from './select.testing';
         >
           <app-select-option [value]="null" label="Vælg en post" />
           <app-select-option [value]="0" label="Fælles poster" />
-          <app-select-group label="Arrangørområder">
-            <app-select-option [value]="17" label="FastaQuest" />
-            <app-select-option [value]="18" label="Arkiveret" disabled />
-          </app-select-group>
+          @if (showAreas()) {
+            <app-select-group label="Arrangørområder">
+              <app-select-option [value]="17" label="FastaQuest" />
+              <app-select-option [value]="18" label="Arkiveret" disabled />
+            </app-select-group>
+          }
         </app-select>
         <span id="help">Vælg hvem posten tilhører</span>
       </label>
@@ -34,6 +36,7 @@ import { selectOptions, selectLabel } from './select.testing';
 class TestForm {
   post: number | null = null;
   readonly disabled = signal(false);
+  readonly showAreas = signal(true);
 }
 
 @Component({
@@ -78,6 +81,25 @@ describe('app-select', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(host?.querySelector<HTMLInputElement>('#post')?.disabled).toBe(true);
+  });
+
+  it('refreshes available options when a projected group is removed and restored', async () => {
+    const fixture = TestBed.createComponent(TestForm);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = (fixture.nativeElement as HTMLElement).querySelector('app-select');
+    const labels = () => selectOptions(fixture, host).map(option => option.label);
+    expect(labels()).toEqual(['Vælg en post', 'Fælles poster', 'FastaQuest', 'Arkiveret']);
+
+    fixture.componentInstance.showAreas.set(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(labels()).toEqual(['Vælg en post', 'Fælles poster']);
+
+    fixture.componentInstance.showAreas.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(labels()).toEqual(['Vælg en post', 'Fælles poster', 'FastaQuest', 'Arkiveret']);
   });
 
   it('preserves actual HTML required validation for the native fallback', async () => {

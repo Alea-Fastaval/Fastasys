@@ -12,8 +12,8 @@ export class AuthService {
 
   private readonly http = inject(HttpClient);
 
-  public currentUser = signal<UserInfo | null>(null);
-  public isAuthenticated = signal(false);
+  public readonly currentUser = signal<UserInfo | null>(null);
+  public readonly isAuthenticated = signal(false);
 
   constructor() {
     if (this.hasUnexpiredToken()) {

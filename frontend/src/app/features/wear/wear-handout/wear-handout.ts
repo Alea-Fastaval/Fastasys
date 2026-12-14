@@ -6,11 +6,11 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
-  ViewChild,
   afterNextRender,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -48,9 +48,9 @@ export class WearHandoutComponent implements AfterViewInit {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  @ViewChild('userIdInput') private readonly userIdInput?: Input;
-  @ViewChild('reviewHeading') private readonly reviewHeading?: ElementRef<HTMLHeadingElement>;
-  @ViewChild('confirmation') private readonly confirmation?: ElementRef<HTMLDialogElement>;
+  private readonly userIdInput = viewChild<Input>('userIdInput');
+  private readonly reviewHeading = viewChild<ElementRef<HTMLHeadingElement>>('reviewHeading');
+  private readonly confirmation = viewChild<ElementRef<HTMLDialogElement>>('confirmation');
 
   public userId = '';
   public readonly busy = signal(false);
@@ -90,7 +90,7 @@ export class WearHandoutComponent implements AfterViewInit {
         next: review => {
           this.busy.set(false);
           this.review.set(review);
-          afterNextRender(() => this.reviewHeading?.nativeElement.focus(), { injector: this.injector });
+          afterNextRender(() => this.reviewHeading()?.nativeElement.focus(), { injector: this.injector });
         },
         error: (error: HttpErrorResponse) => this.failed(error),
       });
@@ -101,14 +101,14 @@ export class WearHandoutComponent implements AfterViewInit {
     if (intent === 'confirm' && (!this.review() || this.hasIssuedItems())) return;
     if (intent === 'undo' && this.last()?.undone !== false) return;
     this.intent.set(intent);
-    this.confirmation?.nativeElement.showModal();
+    this.confirmation()?.nativeElement.showModal();
   }
 
   public closeConfirmation(event?: Event): void {
     event?.preventDefault();
     if (this.busy()) return;
     // The browser restores focus to the button that opened the dialog.
-    this.confirmation?.nativeElement.close();
+    this.confirmation()?.nativeElement.close();
     this.intent.set(null);
   }
 
@@ -153,7 +153,8 @@ export class WearHandoutComponent implements AfterViewInit {
   }
 
   private focusScanner(): void {
-    this.userIdInput?.focus();
-    this.userIdInput?.select();
+    const userIdInput = this.userIdInput();
+    userIdInput?.focus();
+    userIdInput?.select();
   }
 }

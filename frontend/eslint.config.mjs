@@ -25,7 +25,7 @@ export default defineConfig(
     rules: {
       '@angular-eslint/prefer-signals': [
         'error',
-        { preferInputSignals: true, preferQuerySignals: false, preferReadonlySignalProperties: false },
+        { preferInputSignals: true, preferQuerySignals: true, preferReadonlySignalProperties: true },
       ],
       '@angular-eslint/prefer-output-emitter-ref': 'error',
       '@typescript-eslint/unbound-method': 'off',

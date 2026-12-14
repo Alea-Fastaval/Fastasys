@@ -1,15 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
-  ContentChildren,
   Directive,
   OnChanges,
-  QueryList,
   TemplateRef,
   booleanAttribute,
   forwardRef,
   inject,
   input,
+  contentChildren,
 } from '@angular/core';
 import { ControlValueAccessor, FormControl, NG_VALUE_ACCESSOR, ReactiveFormsModule } from '@angular/forms';
 import { NativeDateAdapter, NzDateAdapter } from 'ng-zorro-antd/core/time';
@@ -72,7 +71,7 @@ export class RadioChoice<T> {
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => RadioGroup), multi: true }],
   template: `
     <nz-radio-group [nzName]="name() ?? null" [formControl]="control" (focusout)="touched()">
-      @for (choice of choices; track choice) {
+      @for (choice of choices(); track choice) {
         @if (appearance() === 'button') {
           <label nz-radio-button [nzValue]="choice.value()">
             <ng-container [ngTemplateOutlet]="choice.content" />
@@ -89,7 +88,7 @@ export class RadioChoice<T> {
 export class RadioGroup extends FieldValue<unknown> {
   readonly name = input<string>();
   readonly appearance = input<'button' | 'radio'>('radio');
-  @ContentChildren(RadioChoice, { descendants: true }) protected choices?: QueryList<RadioChoice<unknown>>;
+  protected readonly choices = contentChildren(RadioChoice, { descendants: true });
 }
 
 @Component({

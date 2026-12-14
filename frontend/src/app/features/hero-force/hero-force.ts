@@ -13,7 +13,7 @@ import { Icon, Badge, Card, Button } from '@shared/components';
 export class HeroForceComponent implements OnInit {
   private readonly http = inject(HttpClient);
 
-  public shifts = signal<HeroForceShift[]>([]);
+  public readonly shifts = signal<HeroForceShift[]>([]);
 
   public ngOnInit(): void {
     this.http.get<HeroForceShift[]>('/api/hero-force/shifts').subscribe(data => this.shifts.set(data));

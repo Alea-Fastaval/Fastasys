@@ -3,12 +3,11 @@ import {
   booleanAttribute,
   Component,
   computed,
-  ContentChildren,
+  contentChildren,
   ElementRef,
   forwardRef,
   inject,
   signal,
-  type QueryList,
   input,
   output,
 } from '@angular/core';
@@ -154,11 +153,7 @@ export class Select<T> implements ControlValueAccessor, AfterViewChecked {
   readonly options = input<readonly SelectOption<T>[]>([]);
   readonly value = input<T | null>(null);
 
-  private readonly choices = signal<readonly SelectChoice<T>[]>([]);
-  @ContentChildren(SelectChoice, { descendants: true })
-  public set projectedChoices(items: QueryList<SelectChoice<T>>) {
-    this.choices.set(items.toArray());
-  }
+  private readonly choices = contentChildren<SelectChoice<T>>(SelectChoice, { descendants: true });
 
   private readonly formValue = signal<T | null | undefined>(undefined);
   private readonly formDisabled = signal(false);

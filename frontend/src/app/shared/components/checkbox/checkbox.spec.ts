@@ -29,6 +29,7 @@ it('keeps form value, touched, disabled and reset synchronized with the native c
   expect(fixture.componentInstance.control.value).toBe(true);
   expect(fixture.componentInstance.control.touched).toBe(true);
   fixture.componentInstance.control.reset();
+  expect(checkbox.checked).toBe(false); // Reset writes through even before another render.
   fixture.detectChanges();
   expect(checkbox.checked).toBe(false);
   fixture.componentInstance.control.disable();
