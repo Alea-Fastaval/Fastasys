@@ -1,5 +1,14 @@
 {
   "festivalBudget": {
+    "overviewBasis": "Indtægt, udgift og netto viser det godkendte budget. Forslag vises særskilt.",
+    "noPosts": "Der er endnu ingen budgetposter for det aktive Fastaval-år.",
+    "sharedOwner": "Økonomi / HAG",
+    "removedInProposal": "Foreslået fjernet",
+    "proposalWorkspace": "Budgetforslag efter område",
+    "proposalWorkspaceHelp": "Vælg et område for at se eller begynde et forslag, også hvis der ikke er budgetposter endnu.",
+    "scope": "Område eller fælles poster",
+    "chooseScope": "Vælg område",
+    "openProposal": "Åbn budgetforslag",
     "title": "Budget",
     "intro": "Se de godkendte rammer og arbejdsforslag for hvert område.",
     "back": "Til budgetoversigten",

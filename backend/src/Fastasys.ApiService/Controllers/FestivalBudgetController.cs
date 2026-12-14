@@ -60,8 +60,8 @@ public class FestivalBudgetController(InfosysDbContext db) : ControllerBase
                 scope,
                 stage = plan?.Stage ?? "empty",
                 version = plan?.ApprovedRevision ?? 0,
-                approved = Totals(Approved(plan)),
-                proposed = Totals(Parse(plan?.WorkingLines)),
+                canDraft = !scope.Archived && access.CanDraft(scope.Id),
+                posts = SummarizePosts(Approved(plan), Parse(plan?.WorkingLines)),
             };
         }));
     }
@@ -204,6 +204,7 @@ public class FestivalBudgetController(InfosysDbContext db) : ControllerBase
             approvedLines = approved,
             proposed = Totals(working),
             approved = Totals(approved),
+            posts = SummarizePosts(approved, working),
             history = plan?.Revisions.OrderByDescending(row => row.Number)
                 .Select(row => new { row.Number, row.Version, row.Action, row.ActorId, row.AtUtc, row.Note, totals = Totals(Parse(row.Lines)) })
                 .ToArray(),
@@ -213,12 +214,27 @@ public class FestivalBudgetController(InfosysDbContext db) : ControllerBase
     private static BudgetLine[] Approved(FestivalBudget? plan) =>
         Parse(plan?.Revisions.SingleOrDefault(row => row.Version == plan.ApprovedRevision && row.Action is "approve" or "correct")?.Lines);
 
-    private static object Totals(BudgetLine[] lines)
+    private static BudgetTotals Totals(BudgetLine[] lines)
     {
         var income = lines.Where(row => row.Kind == "income").Sum(row => row.Quantity * row.UnitPrice);
         var expense = lines.Where(row => row.Kind == "expense").Sum(row => row.Quantity * row.UnitPrice);
-        return new { income, expense, net = income - expense };
+        return new BudgetTotals(income, expense, income - expense);
     }
+
+    private static PostSummary[] SummarizePosts(BudgetLine[] approved, BudgetLine[] working)
+    {
+        // Display grouping within a single scope and year, not a financial or cross-year identity.
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        var approvedPosts = approved.GroupBy(line => line.Post, comparer).ToDictionary(group => group.Key, group => Totals(group.ToArray()), comparer);
+        var workingPosts = working.GroupBy(line => line.Post, comparer).ToDictionary(group => group.Key, group => Totals(group.ToArray()), comparer);
+        return approvedPosts.Keys.Concat(workingPosts.Keys).Distinct(comparer)
+            .Order(StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("da-DK"), true))
+            .Select(name => new PostSummary(name, approvedPosts.GetValueOrDefault(name), workingPosts.GetValueOrDefault(name)))
+            .ToArray();
+    }
+
+    private sealed record BudgetTotals(decimal Income, decimal Expense, decimal Net);
+    private sealed record PostSummary(string Name, BudgetTotals? Approved, BudgetTotals? Proposed);
 
     private static bool TryNormalize(BudgetLine[]? input, out BudgetLine[] lines)
     {

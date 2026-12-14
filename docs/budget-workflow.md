@@ -6,7 +6,12 @@ Fastasys's navigation, theme and components. Mock roles and example data from th
 design are not available in the application.
 
 - **Økonomi → Budget**: annual summary, shared posts, area detail, proposal
-  revisions and approval. The existing reporting and participant balance functions
+  revisions and approval. Only named posts with budget lines appear in the report.
+  Shared posts like Indgang have their own rows, with Finance/HAG as owner.
+  Areas without budget lines can start a proposal via the separate scope
+  picker. Approved and proposed figures stay distinct, including zero amounts
+  and proposed removals. Line labels group the display within a scope/year;
+  they do not define cross-year identities. The existing reporting and participant balance functions
   stay available. Disabled economy menu items are gone; the old accounting
   bookmark redirects to **Økonomi → Regnskabsoversigt**.
 - Assign an active user as an area lead for the relevant year and grant their

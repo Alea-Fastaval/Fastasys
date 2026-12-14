@@ -39,12 +39,17 @@ interface Line {
 }
 type Stage = 'empty' | 'draft' | 'submitted' | 'approved';
 type Command = 'save' | 'submit' | 'withdraw' | 'return' | 'approve' | 'revise' | 'correct';
+interface PostSummary {
+  name: string;
+  approved: Totals | null;
+  proposed: Totals | null;
+}
 interface Summary {
   scope: Scope;
   stage: Stage;
   version: number;
-  approved: Totals;
-  proposed: Totals;
+  canDraft: boolean;
+  posts: PostSummary[];
 }
 interface Revision {
   number: number;
@@ -57,8 +62,9 @@ interface Revision {
 }
 interface Budget extends Summary {
   stamp: string | null;
-  canDraft: boolean;
   canReview: boolean;
+  approved: Totals;
+  proposed: Totals;
   lines: Line[];
   approvedLines: Line[];
   history: Revision[] | null;
@@ -87,6 +93,13 @@ export class FestivalBudgetComponent implements OnInit {
   private readonly festivalYear = inject(FestivalYearService);
   protected readonly year = signal<number | null>(null);
   protected readonly scopes = signal<Summary[]>([]);
+  protected readonly overviewRows = computed(() =>
+    this.scopes().flatMap(({ scope, posts, stage, version }) =>
+      posts.map(post => ({ ...post, scope, stage, version })),
+    ),
+  );
+  protected readonly scopeChoices = computed(() => this.scopes().filter(row => row.canDraft || row.stage !== 'empty'));
+  protected readonly chosenScope = signal<number | null>(null);
   protected readonly detail = signal<Budget | null>(null);
   protected readonly working = signal<Line[]>([]);
   protected readonly dirty = signal(false);
@@ -145,6 +158,7 @@ export class FestivalBudgetComponent implements OnInit {
       }
       this.year.set(year);
       this.scopes.set(await firstValueFrom(this.http.get<Summary[]>(this.endpoint())));
+      this.chosenScope.set(null);
       this.reset(null);
     });
   }

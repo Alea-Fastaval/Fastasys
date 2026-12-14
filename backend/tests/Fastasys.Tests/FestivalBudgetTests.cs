@@ -85,6 +85,25 @@ public class FestivalBudgetTests
         db.Attach(lead).Property(user => user.IsActive).IsModified = true;
         await db.SaveChangesAsync(ct);
         Assert.IsType<ForbidResult>(await As(lead).Get(2027, bar, ct));
+        var admissions = line with { Id = Guid.NewGuid(), Post = "Indgang", Kind = "income", Quantity = 10, UnitPrice = 100m };
+        var reserve = line with { Id = Guid.NewGuid(), Post = "Uforudsete udgifter", Quantity = 1, UnitPrice = 0m };
+        var shared = await Act(reviewer, null, "submit", [admissions, reserve], scope: 0);
+        var sharedApproved = await Act(reviewer, Stamp(shared), "approve", scope: 0);
+        var sharedDraft = await Act(reviewer, Stamp(sharedApproved), "revise", scope: 0);
+        await Act(reviewer, Stamp(sharedDraft), "save", [admissions with { Quantity = 12 }], scope: 0);
+
+        var overviewResponse = Assert.IsType<OkObjectResult>(await As(reviewer).List(2027, ct));
+        var overview = JsonSerializer.SerializeToElement(overviewResponse.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var sharedSummary = overview.EnumerateArray().Single(row => row.GetProperty("scope").GetProperty("id").GetInt32() == 0);
+        var posts = sharedSummary.GetProperty("posts").EnumerateArray().ToArray();
+        Assert.Equal(["Indgang", "Uforudsete udgifter"], posts.Select(post => post.GetProperty("name").GetString()).ToArray());
+        Assert.Equal(1000m, posts[0].GetProperty("approved").GetProperty("net").GetDecimal());
+        Assert.Equal(1200m, posts[0].GetProperty("proposed").GetProperty("net").GetDecimal());
+        Assert.Equal(0m, posts[1].GetProperty("approved").GetProperty("net").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, posts[1].GetProperty("proposed").ValueKind);
+        var unbudgeted = overview.EnumerateArray().Single(row => row.GetProperty("scope").GetProperty("id").GetInt32() == other.Id);
+        Assert.Empty(unbudgeted.GetProperty("posts").EnumerateArray());
+        Assert.True(unbudgeted.GetProperty("canDraft").GetBoolean());
         return;
 
         FestivalBudgetController As(User actor) => new(db)
@@ -98,10 +117,10 @@ public class FestivalBudgetTests
             },
         };
 
-        async Task<JsonElement> Act(User actor, Guid? stamp, string action, BudgetLine[]? lines = null, string? note = null)
+        async Task<JsonElement> Act(User actor, Guid? stamp, string action, BudgetLine[]? lines = null, string? note = null, int? scope = null)
         {
             db.ChangeTracker.Clear();
-            var response = Assert.IsType<OkObjectResult>(await As(actor).Change(2027, bar, new(stamp, action, lines, note), ct));
+            var response = Assert.IsType<OkObjectResult>(await As(actor).Change(2027, scope ?? bar, new(stamp, action, lines, note), ct));
             return JsonSerializer.SerializeToElement(response.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         }
     }

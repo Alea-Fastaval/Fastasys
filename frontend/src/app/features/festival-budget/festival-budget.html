@@ -187,35 +187,51 @@
   } @else if (!busy() && !error()) {
   <section class="panel">
     <h2>{{ 'festivalBudget.overview' | translate }} {{ year() }}</h2>
-    @if (!scopes().length) {
-    <p>{{ 'festivalBudget.noScopes' | translate }}</p>
+    <p>{{ 'festivalBudget.overviewBasis' | translate }}</p>
+    @if (!overviewRows().length) {
+    <p>{{ 'festivalBudget.noPosts' | translate }}</p>
     } @else {
     <div class="table-wrap">
-      <nz-table #overview [nzData]="scopes()" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="small">
+      <nz-table
+        #overview
+        [nzData]="overviewRows()"
+        [nzFrontPagination]="false"
+        [nzShowPagination]="false"
+        nzSize="small"
+      >
         <thead>
           <tr>
+            <th scope="col">{{ 'festivalBudget.post' | translate }}</th>
             <th scope="col">{{ 'festivalBudget.area' | translate }}</th>
             <th scope="col">{{ 'festivalBudget.status' | translate }}</th>
             @for (field of totalsFields; track field) {
             <th scope="col" class="amount">{{ 'festivalBudget.' + field | translate }}</th>
             }
-            <th scope="col">{{ 'festivalBudget.proposedNet' | translate }}</th>
+            <th scope="col" class="amount">{{ 'festivalBudget.proposedNet' | translate }}</th>
             <th scope="col">{{ 'festivalBudget.actions' | translate }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (row of overview.data; track row.scope.id) {
+          @for (row of overview.data; track row.scope.id + ':' + row.name) {
           <tr>
-            <th scope="row">
-              {{ name(row.scope) }} @if (row.scope.subcategory) { <small>{{ row.scope.subcategory }}</small> }
-            </th>
+            <th scope="row">{{ row.name }}</th>
+            <td>
+              @if (row.scope.id === 0) { {{ 'festivalBudget.sharedOwner' | translate }} } @else { {{ name(row.scope) }}
+              }
+            </td>
             <td>{{ 'festivalBudget.stage.' + row.stage | translate }} @if (row.version) { · v{{ row.version }} }</td>
             @for (field of totalsFields; track field) {
-            <td class="amount">{{ row.version ? amount(row.approved[field]) : '—' }}</td>
+            <td class="amount">{{ row.approved ? amount(row.approved[field]) : '—' }}</td>
             }
-            <td>{{ row.stage === 'empty' || row.stage === 'approved' ? '—' : amount(row.proposed.net) }}</td>
+            <td class="amount">
+              @if (row.stage === 'approved') { — } @else if (row.proposed) { {{ amount(row.proposed.net) }} } @else { {{
+              'festivalBudget.removedInProposal' | translate }} }
+            </td>
             <td>
-              <app-button size="small" (click)="select(row.scope.id)"
+              <app-button
+                size="small"
+                [ariaLabel]="('festivalBudget.open' | translate) + ': ' + row.name"
+                (click)="select(row.scope.id)"
                 >{{ 'festivalBudget.open' | translate }}</app-button
               >
             </td>
@@ -226,7 +242,26 @@
     </div>
     }
   </section>
-  }
+  @if (scopeChoices().length) {
+  <section class="panel">
+    <h2>{{ 'festivalBudget.proposalWorkspace' | translate }}</h2>
+    <p>{{ 'festivalBudget.proposalWorkspaceHelp' | translate }}</p>
+    <form class="scope-selector" (ngSubmit)="chosenScope() !== null && select(chosenScope()!)">
+      <label
+        >{{ 'festivalBudget.scope' | translate }}
+        <select name="scopeId" [ngModel]="chosenScope()" (ngModelChange)="chosenScope.set($event)" required>
+          <option [ngValue]="null">{{ 'festivalBudget.chooseScope' | translate }}</option>
+          @for (row of scopeChoices(); track row.scope.id) {
+          <option [ngValue]="row.scope.id">{{ name(row.scope) }}</option>
+          }
+        </select>
+      </label>
+      <app-button type="submit" [disabled]="chosenScope() === null || busy()">
+        {{ 'festivalBudget.openProposal' | translate }}
+      </app-button>
+    </form>
+  </section>
+  } }
 </section>
 
 <nz-drawer

@@ -1,5 +1,14 @@
 {
   "festivalBudget": {
+    "overviewBasis": "Income, expense, and net show the approved budget. Proposals are shown separately.",
+    "noPosts": "There are no budget entries for the active festival year yet.",
+    "sharedOwner": "Finance / HAG",
+    "removedInProposal": "Proposed removal",
+    "proposalWorkspace": "Budget proposals by area",
+    "proposalWorkspaceHelp": "Choose an area to view or start a proposal, even if it has no entries yet.",
+    "scope": "Area or shared entries",
+    "chooseScope": "Choose area",
+    "openProposal": "Open budget proposal",
     "title": "Budget",
     "intro": "View the approved budgets and proposals for each area.",
     "back": "Back to budget overview",

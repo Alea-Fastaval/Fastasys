@@ -32,10 +32,21 @@ small {
   display: block;
 }
 
-.year {
+.scope-selector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--fs-space-2);
+  margin-block-start: var(--fs-space-2);
+}
+
+.scope-selector label {
   display: grid;
   gap: var(--fs-space-1);
-  max-width: 8rem;
+}
+
+.panel > p {
+  margin-block-end: var(--fs-space-2);
 }
 
 .panel,
@@ -121,7 +132,8 @@ th[scope='row'] {
   gap: var(--fs-space-1);
 }
 
-.editor select {
+.editor select,
+.scope-selector select {
   color: inherit;
   background: var(--fs-surface);
   border: 1px solid var(--fs-divider);
