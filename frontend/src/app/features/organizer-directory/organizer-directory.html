@@ -8,7 +8,7 @@
 
   <div class="field">
     <label for="organizer-search">{{ 'organizerDirectory.search' | translate }}</label>
-    <input id="organizer-search" type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+    <input appInput id="organizer-search" type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" />
   </div>
 
   @if (selected(); as entry) {
@@ -16,7 +16,7 @@
     <h2 id="organizer-edit-heading">{{ 'organizerDirectory.edit' | translate }}: {{ entry.name }}</h2>
     <div class="field">
       <label for="organizer-title">{{ 'organizerDirectory.role' | translate }}</label>
-      <input #titleInput id="organizer-title" name="title" maxlength="120" [(ngModel)]="title" />
+      <input appInput #titleInput id="organizer-title" name="title" maxlength="120" [(ngModel)]="title" />
     </div>
     <div class="field">
       <label for="organizer-supervisor">{{ 'organizerDirectory.reportsTo' | translate }}</label>

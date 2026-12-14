@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../shared/components/checkbox/checkbox';
 import {
   Component,
   DestroyRef,
@@ -23,7 +24,7 @@ type CategoryEdit = Pick<TicketCategory, 'nameDa' | 'nameEn' | 'isArchived'>;
 
 @Component({
   selector: 'app-ticket-categories',
-  imports: [Button, Input, FormsModule, NzTableModule, TranslatePipe],
+  imports: [Checkbox, Button, Input, FormsModule, NzTableModule, TranslatePipe],
   templateUrl: './ticket-categories.html',
   styleUrl: './ticket-categories.scss',
 })

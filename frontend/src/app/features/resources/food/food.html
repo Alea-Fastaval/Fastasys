@@ -25,7 +25,10 @@
             @for (group of servingsByDay(); track group[0]) {
             <app-select-group [label]="servingDate(group[0])">
               @for (serving of group[1]; track serving.id) {
-              <app-select-option [value]="serving.id" label="{{ serving.date | date: 'dd/MM' }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{ serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0, 5) }}" />
+              <app-select-option
+                [value]="serving.id"
+                label="{{ serving.date | date: 'dd/MM' }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{ serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0, 5) }}"
+              />
               }
             </app-select-group>
             }
@@ -206,31 +209,39 @@
       <fieldset class="field-form order-fields" [disabled]="busy()">
         <label>
           {{ 'foodManagement.participantNumber' | translate }}
-          <input name="participant" type="number" min="1" step="1" [(ngModel)]="orderParticipant" required />
+          <input appInput name="participant" type="number" min="1" step="1" [(ngModel)]="orderParticipant" required />
         </label>
         <label>
           {{ 'foodManagement.dish' | translate }}
           <app-select name="orderDish" [(ngModel)]="orderDish" [compareWith]="sameOrderChoice" required>
             <app-select-option [value]="null" [label]="'foodManagement.chooseDish' | translate" />
             @for (choice of orderChoices(); track choice.serving.id + ':' + choice.foodTypeId) {
-            <app-select-option [value]="choice" label="{{ weekdayName(choice.serving.date) }} · {{ 'foodManagement.periods.' + choice.serving.mealPeriod | translate }} · {{ dishName(choice.foodTypeId, true) }}" />
+            <app-select-option
+              [value]="choice"
+              label="{{ weekdayName(choice.serving.date) }} · {{ 'foodManagement.periods.' + choice.serving.mealPeriod | translate }} · {{ dishName(choice.foodTypeId, true) }}"
+            />
             }
           </app-select>
         </label>
         <div class="form-field portion-field">
           <label for="food-order-quantity">{{ 'foodManagement.totalPortions' | translate }}</label>
-          <nz-input-number
-            nzId="food-order-quantity"
+          <input
+            appInput
+            type="number"
+            id="food-order-quantity"
             name="quantity"
-            [nzMin]="0"
-            [nzStep]="1"
-            [nzPrecision]="0"
-            [nzDisabled]="busy()"
+            min="0"
+            step="1"
+            [disabled]="busy()"
             [(ngModel)]="quantity"
             required
           />
         </div>
-        <app-button appearance="primary" type="submit" [disabled]="busy() || orderForm.invalid">
+        <app-button
+          appearance="primary"
+          type="submit"
+          [disabled]="busy() || orderForm.invalid || quantity === null || quantity % 1 !== 0"
+        >
           {{ 'common.save' | translate }}
         </app-button>
       </fieldset>
@@ -264,7 +275,7 @@
             <fieldset class="field-form" [disabled]="busy()">
               <label
                 >{{ 'foodManagement.buyerNumber' | translate }}
-                <input name="buyer" type="number" min="1" step="1" [(ngModel)]="buyerNumber" required />
+                <input appInput name="buyer" type="number" min="1" step="1" [(ngModel)]="buyerNumber" required />
               </label>
               <app-button appearance="primary" type="submit" [disabled]="busy() || buyerForm.invalid">
                 {{ 'foodManagement.confirmTransfer' | translate }}
@@ -287,6 +298,7 @@
         <label
           >{{ 'foodManagement.sellerNumber' | translate }}
           <input
+            appInput
             name="seller"
             inputmode="numeric"
             [ngModel]="sellerNumber"
@@ -306,7 +318,10 @@
           <app-select name="offerDish" [(ngModel)]="offerDish" [disabled]="busy()">
             <app-select-option [value]="null" [label]="'foodManagement.chooseDish' | translate" />
             @for (order of person.orders; track order.foodTypeId) { @if (order.remaining > 0) {
-            <app-select-option [value]="order.foodTypeId" label="{{ dishName(order.foodTypeId, true) }} · {{ order.remaining }}" />
+            <app-select-option
+              [value]="order.foodTypeId"
+              label="{{ dishName(order.foodTypeId, true) }} · {{ order.remaining }}"
+            />
             } }
           </app-select>
         </label>

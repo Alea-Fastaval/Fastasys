@@ -133,10 +133,9 @@
           [(ngModel)]="form.note"
         ></textarea>
       </label>
-      <label class="inline"
-        ><input name="personal" type="checkbox" [(ngModel)]="form.isPersonalExpense" /> {{ 'receipts.personal' |
-        translate }}</label
-      >
+      <app-checkbox class="inline" name="personal" [(ngModel)]="form.isPersonalExpense">
+        {{ 'receipts.personal' | translate }}
+      </app-checkbox>
       <label
         >{{ 'receipts.attachment' | translate }}
         <input type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="chooseFile($event)" />
@@ -153,7 +152,10 @@
             <app-select [name]="'target' + index" required [(ngModel)]="item.key">
               <app-select-option value="" [label]="'festivalBudget.chooseScope' | translate" />
               @for (target of choices(); track targetKey(target)) {
-              <app-select-option [value]="targetKey(target)" label="{{ target.post }} · {{ target.title }} · {{ target.owner || ('festivalBudget.sharedOwner' | translate) }}" />
+              <app-select-option
+                [value]="targetKey(target)"
+                label="{{ target.post }} · {{ target.title }} · {{ target.owner || ('festivalBudget.sharedOwner' | translate) }}"
+              />
               }
             </app-select>
           </label>

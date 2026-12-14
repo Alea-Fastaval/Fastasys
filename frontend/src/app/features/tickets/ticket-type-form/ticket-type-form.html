@@ -58,7 +58,8 @@
         <div class="form-field">
           <label for="ticket-type-form-kind">{{ 'tickets.fields.kind' | translate }}</label>
           @if (inlineType !== undefined) {
-          <app-select native
+          <app-select
+            native
             inputId="ticket-type-form-kind"
             name="kind"
             required
@@ -70,7 +71,10 @@
             <app-select-option [value]="kind" [label]="'tickets.kinds.' + kind | translate" />
             } @for (category of categories; track category.id) { @if (!category.isArchived || category.id ===
             f.ticketCategoryId) {
-            <app-select-option [value]="'category:' + category.id" label="{{ categoryName(category) }}{{ category.isArchived ? ' (' + ('tickets.categories.archived' | translate) + ')' : '' }}" />
+            <app-select-option
+              [value]="'category:' + category.id"
+              label="{{ categoryName(category) }}{{ category.isArchived ? ' (' + ('tickets.categories.archived' | translate) + ')' : '' }}"
+            />
             } }
           </app-select>
           } @else {
@@ -83,13 +87,13 @@
         </div>
 
         <div class="checkboxes wide">
-          <label nz-checkbox name="isAllConvention" [(ngModel)]="f.isAllConvention">
+          <app-checkbox name="isAllConvention" [(ngModel)]="f.isAllConvention">
             {{ 'tickets.fields.isAllConvention' | translate }}
-          </label>
+          </app-checkbox>
           @if (!f.ticketCategoryId) {
-          <label nz-checkbox name="isOfferedInSignup" [(ngModel)]="f.isOfferedInSignup">
+          <app-checkbox name="isOfferedInSignup" [(ngModel)]="f.isOfferedInSignup">
             {{ 'tickets.fields.isOfferedInSignup' | translate }}
-          </label>
+          </app-checkbox>
           } @else {
           <small>{{ 'tickets.categories.staffOnly' | translate }}</small>
           }
@@ -115,16 +119,16 @@
         </div>
 
         <div class="checkboxes wide audience">
-          <label nz-checkbox name="isForAleaMembers" [(ngModel)]="f.isForAleaMembers">
+          <app-checkbox name="isForAleaMembers" [(ngModel)]="f.isForAleaMembers">
             {{ 'tickets.fields.isForAleaMembers' | translate }}
-          </label>
-          <label nz-checkbox name="isForOrganizers" [(ngModel)]="f.isForOrganizers">
+          </app-checkbox>
+          <app-checkbox name="isForOrganizers" [(ngModel)]="f.isForOrganizers">
             {{ 'tickets.fields.isForOrganizers' | translate }}
-          </label>
+          </app-checkbox>
           @if (f.kind === 'Sleeping') {
-          <label nz-checkbox name="isFastaFamily" [(ngModel)]="f.isFastaFamily">
+          <app-checkbox name="isFastaFamily" [(ngModel)]="f.isFastaFamily">
             {{ 'tickets.fields.isFastaFamily' | translate }}
-          </label>
+          </app-checkbox>
           }
         </div>
         }

@@ -24,7 +24,10 @@
           @for (group of servingsByDay(); track group[0]) {
           <app-select-group [label]="servingDate(group[0])">
             @for (serving of group[1]; track serving.id) {
-            <app-select-option [value]="serving.id" label="{{ serving.date | date: 'dd/MM' }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{ serving.startsAt.slice(0, 5) }}-{{ serving.endsAt.slice(0, 5) }}" />
+            <app-select-option
+              [value]="serving.id"
+              label="{{ serving.date | date: 'dd/MM' }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{ serving.startsAt.slice(0, 5) }}-{{ serving.endsAt.slice(0, 5) }}"
+            />
             }
           </app-select-group>
           }
@@ -89,7 +92,10 @@
           <app-select name="dish" [ngModel]="selectedDish()" (ngModelChange)="chooseDish($event)" [disabled]="busy()">
             <app-select-option [value]="null" [label]="'foodManagement.chooseDish' | translate" />
             @for (order of available(); track order.foodTypeId) {
-            <app-select-option [value]="order.foodTypeId" label="{{ dishName(order.foodTypeId, true) }} · {{ order.remaining }}" />
+            <app-select-option
+              [value]="order.foodTypeId"
+              label="{{ dishName(order.foodTypeId, true) }} · {{ order.remaining }}"
+            />
             }
           </app-select>
         </label>

@@ -1,3 +1,5 @@
+import { Input } from '../../../shared/components/input/input';
+import { Checkbox } from '../../../shared/components/checkbox/checkbox';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -50,7 +52,7 @@ const api = '/api/hero-force/coordination';
 
 @Component({
   selector: 'app-hero-coordination',
-  imports: [Select, SelectChoice, FormsModule, NzTableModule, Button, Card, TranslatePipe],
+  imports: [Input, Checkbox, Select, SelectChoice, FormsModule, NzTableModule, Button, Card, TranslatePipe],
   templateUrl: './hero-coordination.html',
   styleUrl: './hero-coordination.scss',
 })

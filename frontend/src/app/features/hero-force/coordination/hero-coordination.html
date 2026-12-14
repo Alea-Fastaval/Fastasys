@@ -14,10 +14,9 @@
   <p role="alert">{{ 'heroCoordination.' + error() | translate }}</p>
   } @if (data(); as overview) {
   <app-card [title]="'heroCoordination.shifts' | translate">
-    <label class="inline"
-      ><input type="checkbox" [ngModel]="vacanciesOnly()" (ngModelChange)="vacanciesOnly.set($event)" /> {{
-      'heroCoordination.vacanciesOnly' | translate }}</label
-    >
+    <app-checkbox class="inline" [ngModel]="vacanciesOnly()" (ngModelChange)="vacanciesOnly.set($event)">
+      {{ 'heroCoordination.vacanciesOnly' | translate }}
+    </app-checkbox>
     <nz-table #shiftTable [nzData]="shifts()" [nzNoResult]="'heroCoordination.noShifts' | translate" nzSize="small">
       <thead>
         <tr>
@@ -74,7 +73,7 @@
         </label>
         <label class="field"
           >{{ 'heroCoordination.participantId' | translate }}
-          <input name="participantId" type="number" min="1" [(ngModel)]="participantId" />
+          <input appInput name="participantId" type="number" min="1" [(ngModel)]="participantId" />
         </label>
         <app-button type="submit" appearance="primary" [disabled]="saving() || !participantId || remaining(row) === 0">
           {{ 'heroCoordination.assign' | translate }}
@@ -87,7 +86,7 @@
   <app-card [title]="'heroCoordination.availability' | translate">
     <label class="field"
       >{{ 'heroCoordination.dateFilter' | translate }}
-      <input type="date" [ngModel]="day()" (ngModelChange)="day.set($event)" />
+      <input appInput type="date" [ngModel]="day()" (ngModelChange)="day.set($event)" />
     </label>
     <nz-table
       #availabilityTable
@@ -119,11 +118,11 @@
       <form (ngSubmit)="createCategory()">
         <label class="field"
           >{{ 'heroCoordination.nameDanish' | translate }}
-          <input name="nameDanish" maxlength="64" [(ngModel)]="nameDanish" required />
+          <input appInput name="nameDanish" maxlength="64" [(ngModel)]="nameDanish" required />
         </label>
         <label class="field"
           >{{ 'heroCoordination.nameEnglish' | translate }}
-          <input name="nameEnglish" maxlength="64" [(ngModel)]="nameEnglish" />
+          <input appInput name="nameEnglish" maxlength="64" [(ngModel)]="nameEnglish" />
         </label>
         <app-button type="submit" appearance="primary" [disabled]="saving() || !nameDanish.trim()"
           >{{ 'heroCoordination.save' | translate }}</app-button
@@ -142,10 +141,16 @@
           </app-select>
         </label>
         <label class="field"
-          >{{ 'heroCoordination.shift' | translate }}<input name="title" maxlength="120" [(ngModel)]="title" required
+          >{{ 'heroCoordination.shift' | translate }}<input
+            appInput
+            name="title"
+            maxlength="120"
+            [(ngModel)]="title"
+            required
         /></label>
         <label class="field"
           >{{ 'heroCoordination.starts' | translate }}<input
+            appInput
             name="starts"
             type="datetime-local"
             [(ngModel)]="starts"
@@ -153,6 +158,7 @@
         /></label>
         <label class="field"
           >{{ 'heroCoordination.ends' | translate }}<input
+            appInput
             name="ends"
             type="datetime-local"
             [(ngModel)]="ends"
@@ -160,6 +166,7 @@
         /></label>
         <label class="field"
           >{{ 'heroCoordination.capacity' | translate }}<input
+            appInput
             name="capacity"
             type="number"
             min="1"

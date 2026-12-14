@@ -1,8 +1,8 @@
+import { Checkbox } from '../../../shared/components/checkbox/checkbox';
 import { Component, EventEmitter, Input as NgInput, OnInit, Output, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import {
   CreateTicketTypeDto,
   SignupStatus,
@@ -113,7 +113,7 @@ export function canSubmitTicketType(form: TicketTypeForm): boolean {
 // 2026-11-25), read from the signup status.
 @Component({
   selector: 'app-ticket-type-form',
-  imports: [Select, SelectChoice, Button, Input, NzCheckboxModule, FormsModule, Card, TranslatePipe],
+  imports: [Checkbox, Select, SelectChoice, Button, Input, FormsModule, Card, TranslatePipe],
   templateUrl: './ticket-type-form.html',
   styleUrl: './ticket-type-form.scss',
 })

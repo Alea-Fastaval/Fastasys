@@ -46,17 +46,21 @@
             }
           </app-select>
           } @case ('date') {
-          <input type="date" name="value" [(ngModel)]="e.value" />
+          <input appInput type="date" name="value" [(ngModel)]="e.value" />
           } @case ('number') {
-          <input type="number" name="value" [(ngModel)]="e.value" />
+          <input appInput type="number" name="value" [(ngModel)]="e.value" />
           } @case ('optionalNumber') {
-          <input type="number" name="value" [(ngModel)]="e.value" />
+          <input appInput type="number" name="value" [(ngModel)]="e.value" />
           } @case ('pronouns') {
           <app-select name="first" [ngModel]="e.pronouns.first" (ngModelChange)="changeFirstPronoun($event)">
             @if (!e.pronouns.first) {
             <app-select-option value="" disabled label="" />
             } @for (code of pronounFirstChoices; track code) {
-            <app-select-option [value]="code" [disabled]="code === e.pronouns.second" [label]="pronounWord(code, p.preferredLanguage)" />
+            <app-select-option
+              [value]="code"
+              [disabled]="code === e.pronouns.second"
+              [label]="pronounWord(code, p.preferredLanguage)"
+            />
             }
           </app-select>
           @if (hasSecondPronoun(e.pronouns)) {
@@ -64,11 +68,15 @@
           <app-select name="second" [ngModel]="e.pronouns.second" (ngModelChange)="changeSecondPronoun($event)">
             <app-select-option value="" label="" />
             @for (code of pronounCodes; track code) {
-            <app-select-option [value]="code" [disabled]="code === e.pronouns.first" [label]="pronounWord(code, p.preferredLanguage)" />
+            <app-select-option
+              [value]="code"
+              [disabled]="code === e.pronouns.first"
+              [label]="pronounWord(code, p.preferredLanguage)"
+            />
             }
           </app-select>
           } } @default {
-          <input type="text" name="value" [(ngModel)]="e.value" />
+          <input appInput type="text" name="value" [(ngModel)]="e.value" />
           } }
           <app-button type="submit" [disabled]="!canSubmit(def, e)">{{ 'participants.ok' | translate }}</app-button>
           <app-button appearance="quiet" (click)="cancelEdit()"> {{ 'participants.cancel' | translate }} </app-button>
@@ -230,6 +238,7 @@
         @if (editor()?.field === note.field && editor(); as e) {
         <form class="note-editor" (ngSubmit)="submitEdit(note)" (keydown.escape)="cancelEdit()">
           <textarea
+            appInput
             appFocusOnShow
             name="value"
             rows="6"

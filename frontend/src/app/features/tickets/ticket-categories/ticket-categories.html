@@ -87,10 +87,9 @@
       <input appInput name="nameEn" [(ngModel)]="form.fields.nameEn" required [maxlength]="maxLength" />
     </label>
     @if (form.id !== null) {
-    <label class="inline">
-      <input type="checkbox" name="archived" [(ngModel)]="form.fields.isArchived" />
+    <app-checkbox class="inline" name="archived" [(ngModel)]="form.fields.isArchived">
       {{ 'tickets.categories.archived' | translate }}
-    </label>
+    </app-checkbox>
     <p>{{ 'tickets.categories.archiveHelp' | translate }}</p>
     }
     <div class="actions">

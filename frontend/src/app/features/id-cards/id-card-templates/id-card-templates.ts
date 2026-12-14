@@ -1,3 +1,5 @@
+import { Input } from '../../../shared/components/input/input';
+import { ButtonControl } from '../../../shared/components/button/button-control';
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -31,7 +33,7 @@ type Message = 'saveFailed' | 'createFailed' | 'copyFailed' | 'removeFailed' | '
 // Infosys. "Kategori-skabeloner" gives each participant category its template.
 @Component({
   selector: 'app-id-card-templates',
-  imports: [Select, SelectChoice, Button, FormsModule, Card, TranslatePipe],
+  imports: [Input, ButtonControl, Select, SelectChoice, Button, FormsModule, Card, TranslatePipe],
   templateUrl: './id-card-templates.html',
   styleUrl: './id-card-templates.scss',
 })

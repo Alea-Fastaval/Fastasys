@@ -1,3 +1,4 @@
+import { Input } from '../../shared/components/input/input';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -34,7 +35,7 @@ interface Organizer {
 
 @Component({
   selector: 'app-organizer-directory',
-  imports: [Select, SelectChoice, FormsModule, RouterLink, NzTableModule, Button, TranslatePipe],
+  imports: [Input, Select, SelectChoice, FormsModule, RouterLink, NzTableModule, Button, TranslatePipe],
   templateUrl: './organizer-directory.html',
   styleUrl: './organizer-directory.scss',
 })

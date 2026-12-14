@@ -11,7 +11,18 @@ import { RunFlashService } from '../run-flash.service';
 // Infosys hold/vis/:id:, plus adding and removing participants (Infosys groups/scheduleparticipant)
 @Component({
   selector: 'app-run-detail',
-  imports: [Select, SelectChoice, Button, Input, NzIconModule, FormsModule, RouterLink, Card, TimeSpanPipe, TranslatePipe],
+  imports: [
+    Select,
+    SelectChoice,
+    Button,
+    Input,
+    NzIconModule,
+    FormsModule,
+    RouterLink,
+    Card,
+    TimeSpanPipe,
+    TranslatePipe,
+  ],
   templateUrl: './run-detail.html',
   styleUrl: './run-detail.scss',
 })

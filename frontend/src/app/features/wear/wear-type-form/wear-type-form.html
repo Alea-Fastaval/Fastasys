@@ -80,9 +80,9 @@
           />
         </div>
         <div class="checkboxes">
-          <label nz-checkbox name="isRequired" [(ngModel)]="f.isRequired">
+          <app-checkbox name="isRequired" [(ngModel)]="f.isRequired">
             {{ 'wear.fields.isRequired' | translate }}
-          </label>
+          </app-checkbox>
         </div>
       </div>
 
@@ -225,7 +225,8 @@
           <tr>
             <td>
               <!-- Native options remain interactive inside the catalog's modal dialog. -->
-              <app-select native
+              <app-select
+                native
                 class="new-category"
                 inputId="wear-type-form-new-category"
                 name="newCategoryId"

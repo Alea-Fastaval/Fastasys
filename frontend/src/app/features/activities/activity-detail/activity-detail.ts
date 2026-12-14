@@ -38,7 +38,18 @@ export interface PageMessage {
 
 @Component({
   selector: 'app-activity-detail',
-  imports: [Select, SelectChoice, Button, Input, NzIconModule, FormsModule, RouterLink, Card, TimeSpanPipe, TranslatePipe],
+  imports: [
+    Select,
+    SelectChoice,
+    Button,
+    Input,
+    NzIconModule,
+    FormsModule,
+    RouterLink,
+    Card,
+    TimeSpanPipe,
+    TranslatePipe,
+  ],
   templateUrl: './activity-detail.html',
   styleUrl: './activity-detail.scss',
 })

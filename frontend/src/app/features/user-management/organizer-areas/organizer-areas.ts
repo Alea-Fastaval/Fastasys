@@ -41,7 +41,18 @@ const endpoint = '/api/organizer-areas';
 
 @Component({
   selector: 'app-organizer-areas',
-  imports: [Select, SelectChoice, FormsModule, Badge, Button, Input, TranslatePipe, NzDrawerModule, NzModalModule, NzTableModule],
+  imports: [
+    Select,
+    SelectChoice,
+    FormsModule,
+    Badge,
+    Button,
+    Input,
+    TranslatePipe,
+    NzDrawerModule,
+    NzModalModule,
+    NzTableModule,
+  ],
   templateUrl: './organizer-areas.html',
   styleUrl: './organizer-areas.scss',
 })

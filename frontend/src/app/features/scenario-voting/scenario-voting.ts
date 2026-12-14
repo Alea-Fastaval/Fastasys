@@ -1,3 +1,4 @@
+import { Input } from '../../shared/components/input/input';
 import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
@@ -33,7 +34,7 @@ interface Result extends Title {
 
 @Component({
   selector: 'app-scenario-ballot',
-  imports: [FormsModule, Button, Card, TranslatePipe],
+  imports: [Input, FormsModule, Button, Card, TranslatePipe],
   templateUrl: './scenario-ballot.html',
   styleUrl: './scenario-voting.scss',
 })

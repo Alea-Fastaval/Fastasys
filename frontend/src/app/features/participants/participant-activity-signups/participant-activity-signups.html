@@ -36,6 +36,7 @@
         </td>
         <td class="priority">
           <input
+            appInput
             type="number"
             name="priority"
             min="1"
@@ -47,7 +48,11 @@
         <td>
           <app-select name="role" [(ngModel)]="e.role" [ariaLabel]="'participants.activities.role' | translate">
             <app-select-option value="Player" [label]="'participants.activities.roles.Player' | translate" />
-            <app-select-option value="GameMaster" [disabled]="gameMasterDisabled(e)" [label]="'participants.activities.roles.GameMaster' | translate" />
+            <app-select-option
+              value="GameMaster"
+              [disabled]="gameMasterDisabled(e)"
+              [label]="'participants.activities.roles.GameMaster' | translate"
+            />
           </app-select>
         </td>
       </tr>

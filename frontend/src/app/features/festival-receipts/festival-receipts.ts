@@ -1,3 +1,4 @@
+import { Checkbox } from '../../shared/components/checkbox/checkbox';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -57,7 +58,20 @@ type Action = 'post' | 'void' | 'reimburse';
 
 @Component({
   selector: 'app-festival-receipts',
-  imports: [Select, SelectChoice, FormsModule, Badge, Button, Card, Input, TranslatePipe, NzDrawerModule, NzModalModule, NzTableModule],
+  imports: [
+    Checkbox,
+    Select,
+    SelectChoice,
+    FormsModule,
+    Badge,
+    Button,
+    Card,
+    Input,
+    TranslatePipe,
+    NzDrawerModule,
+    NzModalModule,
+    NzTableModule,
+  ],
   templateUrl: './festival-receipts.html',
   styleUrl: './festival-receipts.scss',
 })

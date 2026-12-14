@@ -13,7 +13,9 @@
   } @else if (loadError(); as error) {
   <section class="notice error" role="alert">
     <p>{{ error | translate }}</p>
-    <button type="button" class="quiet-action" (click)="load()">{{ 'access.retry' | translate }}</button>
+    <button appButton="quiet" type="button" class="quiet-action" (click)="load()">
+      {{ 'access.retry' | translate }}
+    </button>
   </section>
   } @else {
   <div class="role-layout">
@@ -22,11 +24,12 @@
         <h2>{{ 'roles.systemRoles' | translate }}</h2>
         <span class="badge">{{ roles().length }}</span>
       </div>
-      <button type="button" class="primary" [disabled]="busy()" (click)="select('new')">
+      <button appButton="primary" type="button" class="primary" [disabled]="busy()" (click)="select('new')">
         {{ 'roles.addRole' | translate }}
       </button>
       <label for="access-role-search">{{ 'roles.search' | translate }}</label>
       <input
+        appInput
         id="access-role-search"
         type="search"
         [value]="roleQuery()"
@@ -36,6 +39,7 @@
         @for (role of filteredRoles(); track role.id) {
         <li>
           <button
+            appButton="bare"
             type="button"
             class="role-link"
             [disabled]="busy()"
@@ -61,10 +65,16 @@
       <section class="notice warning" role="alert">
         <p>{{ 'roles.discardWarning' | translate }}</p>
         <div class="inline-actions">
-          <button type="button" class="quiet-action" (click)="pendingSwitch.set(null)">
+          <button appButton="quiet" type="button" class="quiet-action" (click)="pendingSwitch.set(null)">
             {{ 'roles.keepEditing' | translate }}
           </button>
-          <button type="button" class="danger-action" [disabled]="busy()" (click)="discardAndSwitch()">
+          <button
+            appButton="danger"
+            type="button"
+            class="danger-action"
+            [disabled]="busy()"
+            (click)="discardAndSwitch()"
+          >
             {{ 'roles.discard' | translate }}
           </button>
         </div>
@@ -85,6 +95,7 @@
           }
           <label for="access-role-name">{{ 'roles.roleName' | translate }}</label>
           <input
+            appInput
             id="access-role-name"
             type="text"
             required
@@ -99,6 +110,7 @@
           }
           <label for="access-role-description">{{ 'roles.description' | translate }}</label>
           <textarea
+            appInput
             id="access-role-description"
             [disabled]="busy()"
             [value]="draft().description"
@@ -115,6 +127,7 @@
           <p class="muted">{{ 'roles.editRightsHint' | translate }}</p>
           <label for="access-role-rights-search">{{ 'access.search' | translate }}</label>
           <input
+            appInput
             id="access-role-rights-search"
             type="search"
             [value]="rightsQuery()"
@@ -127,6 +140,7 @@
               @for (right of group.privileges; track right.id) {
               <label class="right-option" [for]="'access-right-' + right.id">
                 <input
+                  appCheckbox
                   type="checkbox"
                   [id]="'access-right-' + right.id"
                   [checked]="draft().privilegeIds.includes(right.id)"
@@ -145,6 +159,7 @@
 
         <div class="inline-actions save-bar">
           <button
+            appButton="quiet"
             type="button"
             class="quiet-action"
             [disabled]="busy() || (!creating() && !dirty())"
@@ -153,6 +168,7 @@
             {{ 'roles.cancelEdits' | translate }}
           </button>
           <button
+            appButton="primary"
             type="submit"
             class="primary"
             [disabled]="busy() || !draft().name.trim() || !!nameError() || (!creating() && !dirty())"
@@ -182,7 +198,7 @@
         <p role="status">{{ 'access.loading' | translate }}</p>
         } @case ('error') {
         <p role="alert">{{ 'roles.membersError' | translate }}</p>
-        <button type="button" class="quiet-action" (click)="loadMembers(role.id)">
+        <button appButton="quiet" type="button" class="quiet-action" (click)="loadMembers(role.id)">
           {{ 'access.retry' | translate }}
         </button>
         } @case ('loaded') {
@@ -208,15 +224,27 @@
         @if (confirmingDelete()) {
         <p class="notice warning">{{ 'roles.deletePrompt' | translate }} <strong>{{ role.name }}</strong></p>
         <div class="inline-actions">
-          <button type="button" class="quiet-action" [disabled]="busy()" (click)="confirmingDelete.set(false)">
+          <button
+            appButton="quiet"
+            type="button"
+            class="quiet-action"
+            [disabled]="busy()"
+            (click)="confirmingDelete.set(false)"
+          >
             {{ 'roles.keepRole' | translate }}
           </button>
-          <button type="button" class="danger-action" [disabled]="busy()" (click)="deleteRole()">
+          <button appButton="danger" type="button" class="danger-action" [disabled]="busy()" (click)="deleteRole()">
             {{ 'roles.confirmDelete' | translate }}
           </button>
         </div>
         } @else {
-        <button type="button" class="danger-action" [disabled]="busy() || dirty()" (click)="confirmingDelete.set(true)">
+        <button
+          appButton="danger"
+          type="button"
+          class="danger-action"
+          [disabled]="busy() || dirty()"
+          (click)="confirmingDelete.set(true)"
+        >
           {{ 'roles.deleteRole' | translate }}
         </button>
         }

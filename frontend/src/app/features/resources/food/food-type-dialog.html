@@ -54,7 +54,8 @@
           @for (serving of group[1]; track serving.id) {
           <app-select-option
             [value]="serving.id"
-            [label]="(serving.date | date: 'dd/MM') + ' ' + ('foodManagement.periods.' + serving.mealPeriod | translate) + ' · ' + (serving.startsAt.slice(0, 5)) + '–' + (serving.endsAt.slice(0, 5))" />
+            [label]="(serving.date | date: 'dd/MM') + ' ' + ('foodManagement.periods.' + serving.mealPeriod | translate) + ' · ' + (serving.startsAt.slice(0, 5)) + '–' + (serving.endsAt.slice(0, 5))"
+          />
           }
         </app-select-group>
         }

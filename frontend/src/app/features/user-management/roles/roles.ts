@@ -1,3 +1,6 @@
+import { Input } from '../../../shared/components/input/input';
+import { CheckboxControl } from '../../../shared/components/checkbox/checkbox';
+import { ButtonControl } from '../../../shared/components/button/button-control';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, DestroyRef, Injector, afterNextRender, computed, inject, OnInit, signal } from '@angular/core';
@@ -12,7 +15,7 @@ const newRole = (): CreateRoleDto => ({ name: '', description: '', privilegeIds:
 
 @Component({
   selector: 'app-roles',
-  imports: [RouterLink, TranslatePipe],
+  imports: [Input, CheckboxControl, ButtonControl, RouterLink, TranslatePipe],
   templateUrl: './roles.html',
   styleUrl: './roles.scss',
 })

@@ -38,7 +38,8 @@
             <app-select-option
               [value]="schedule.id"
               [disabled]="schedule.isBusy"
-              [label]="(schedule.start | timeSpan: schedule.end)" />
+              [label]="(schedule.start | timeSpan: schedule.end)"
+            />
             } @empty {
             <app-select-option [value]="null" disabled [label]="('participants.seats.noSchedules' | translate)" />
             }
@@ -62,11 +63,13 @@
             <app-select-option
               value="Player"
               [disabled]="roleOptionDisabled(r, 'Player')"
-              [label]="('runs.roleOptions.Player' | translate)" />
+              [label]="('runs.roleOptions.Player' | translate)"
+            />
             <app-select-option
               value="GameMaster"
               [disabled]="roleOptionDisabled(r, 'GameMaster')"
-              [label]="('runs.roleOptions.GameMaster' | translate)" />
+              [label]="('runs.roleOptions.GameMaster' | translate)"
+            />
           </app-select>
         </div>
         }

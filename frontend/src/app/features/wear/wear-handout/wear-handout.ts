@@ -1,3 +1,5 @@
+import { Input } from '../../../shared/components/input/input';
+import { ButtonControl } from '../../../shared/components/button/button-control';
 import {
   AfterViewInit,
   Component,
@@ -38,7 +40,7 @@ const API = '/api/wear-handout';
 
 @Component({
   selector: 'app-wear-handout',
-  imports: [Button, FormsModule, Card, TranslatePipe],
+  imports: [Input, ButtonControl, Button, FormsModule, Card, TranslatePipe],
   templateUrl: './wear-handout.html',
   styleUrl: './wear-handout.scss',
 })

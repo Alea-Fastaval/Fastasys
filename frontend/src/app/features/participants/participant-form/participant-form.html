@@ -144,7 +144,8 @@
             @for (language of preferredLanguages; track language) {
             <app-select-option
               [value]="language"
-              [label]="('participants.preferredLanguageCodes.' + language | translate)" />
+              [label]="('participants.preferredLanguageCodes.' + language | translate)"
+            />
             }
           </app-select>
         </div>

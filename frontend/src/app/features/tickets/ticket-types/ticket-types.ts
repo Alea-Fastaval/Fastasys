@@ -1,3 +1,4 @@
+import { ButtonControl } from '../../../shared/components/button/button-control';
 import {
   Component,
   DestroyRef,
@@ -55,7 +56,10 @@ const api = '/api/ticket-types';
 @Component({
   selector: 'app-ticket-types',
   imports: [
-    Select, SelectChoice, Button,
+    ButtonControl,
+    Select,
+    SelectChoice,
+    Button,
     Input,
     NgTemplateOutlet,
     NzTableModule,

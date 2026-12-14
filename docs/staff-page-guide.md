@@ -25,9 +25,15 @@ implement it. Label any prototype behavior that the PR does not implement.
 3. **Reuse controls.** Use `app-button`: `primary` for the main action,
    `secondary` for alternatives, `quiet` for light row actions, and
    `danger` for destructive actions. An icon-only action needs a
-   translated accessible label (and a tooltip where helpful). Use
-   `input[appInput]`, `app-card`, `app-badge` and the date controls in the
-   catalog. Use `app-select` for dropdowns that select a value; keep
+   translated accessible label (and a tooltip where helpful).
+   Use the same button variants on a native button via `button[appButton]`
+   when keeping an existing native form or structural control. Reserve the
+   `bare` variant for controls whose layout is part of their parent
+   (for example a step indicator or a table disclosure).
+   Use `appInput` on standard inputs and textareas and `app-checkbox` for
+   checkbox fields; use `input[type=checkbox][appCheckbox]` when native
+   constraint validation or native events are needed.
+   Use `app-card`, `app-badge` and the date controls in the catalog. Use `app-select` for dropdowns that select a value; keep
    action menus separate. Give the input a label via `inputId` and
    `for`, or wrap the control in its label. Use its `native` variant
    only in a native modal dialog or when the form relies on browser

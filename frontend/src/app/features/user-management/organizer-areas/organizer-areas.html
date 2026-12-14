@@ -130,7 +130,10 @@
               [(ngModel)]="contact.userId"
               [required]="group.key === 'organizers'"
             >
-              <app-select-option [value]="null" [label]="(group.key === 'organizers' ? 'organizerAreas.chooseUser' : 'organizerAreas.noUser') | translate" />
+              <app-select-option
+                [value]="null"
+                [label]="(group.key === 'organizers' ? 'organizerAreas.chooseUser' : 'organizerAreas.noUser') | translate"
+              />
               @if (contact.userId !== null && !isListed(contact.userId)) {
               <app-select-option [value]="contact.userId" [label]="contact.name" />
               } @for (person of people(); track person.id) {
@@ -163,7 +166,7 @@
       }
       <label
         >{{ 'organizerAreas.notes' | translate }}
-        <textarea name="notes" maxlength="4000" [(ngModel)]="editor.input.notes"></textarea>
+        <textarea appInput name="notes" maxlength="4000" [(ngModel)]="editor.input.notes"></textarea>
       </label>
       <div class="actions">
         <app-button

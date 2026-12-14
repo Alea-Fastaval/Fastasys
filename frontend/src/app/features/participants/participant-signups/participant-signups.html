@@ -44,7 +44,8 @@
             <app-select-option
               value="GameMaster"
               [disabled]="!a.hasGameMasters"
-              [label]="('runs.roleOptions.GameMaster' | translate)" />
+              [label]="('runs.roleOptions.GameMaster' | translate)"
+            />
           </app-select>
         </div>
         } @if (role === 'Player') {
@@ -54,7 +55,8 @@
             @for (value of priorities; track value) {
             <app-select-option
               [value]="value"
-              [label]="('participants.signups.priorityText' | translate: { priority: value.toString() })" />
+              [label]="('participants.signups.priorityText' | translate: { priority: value.toString() })"
+            />
             }
           </app-select>
         </div>

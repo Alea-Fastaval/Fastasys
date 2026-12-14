@@ -191,7 +191,8 @@
             @for (karmaType of karmaTypes; track karmaType) {
             <app-select-option
               [value]="karmaType"
-              [label]="('activities.karmaTypes.' + karmaType | translate) + (points ? ' (' + points[karmaType] + ')' : '')" />
+              [label]="('activities.karmaTypes.' + karmaType | translate) + (points ? ' (' + points[karmaType] + ')' : '')"
+            />
             }
           </app-select>
         </div>
@@ -232,7 +233,10 @@
             [(ngModel)]="f.autoSignupCategory"
           >
             @for (category of autoSignupCategories; track category) {
-            <app-select-option [value]="category" [label]="('activities.autoSignupCategories.' + category | translate)" />
+            <app-select-option
+              [value]="category"
+              [label]="('activities.autoSignupCategories.' + category | translate)"
+            />
             }
           </app-select>
         </div>

@@ -1,4 +1,3 @@
-import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { Component, DestroyRef, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -16,10 +15,12 @@ import { TranslatePipe } from '@shared/pipes';
 @Component({
   selector: 'app-users',
   imports: [
-    Select, SelectChoice, Button,
+    Select,
+    SelectChoice,
+    Button,
     Input,
     Checkbox,
-    NzCheckboxModule,
+
     CommonModule,
     FormsModule,
     NzTableModule,

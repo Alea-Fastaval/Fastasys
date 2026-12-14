@@ -25,10 +25,17 @@
             @for (row of rowsOf(kind); track row; let i = $index) {
             <tr class="attribute-row">
               <td>
-                <input class="name-danish" [name]="kind + 'Danish' + i" [maxlength]="64" [(ngModel)]="row.nameDanish" />
+                <input
+                  appInput
+                  class="name-danish"
+                  [name]="kind + 'Danish' + i"
+                  [maxlength]="64"
+                  [(ngModel)]="row.nameDanish"
+                />
               </td>
               <td>
                 <input
+                  appInput
                   class="name-english"
                   [name]="kind + 'English' + i"
                   [maxlength]="64"

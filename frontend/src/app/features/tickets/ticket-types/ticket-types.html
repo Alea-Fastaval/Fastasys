@@ -131,6 +131,7 @@
         <tr class="group-heading" role="row" [attr.data-section]="section.key">
           <th scope="rowgroup" role="rowheader" colspan="6">
             <button
+              appButton="bare"
               type="button"
               class="section-toggle"
               [attr.aria-expanded]="isGroupOpen(section.key)"
@@ -147,6 +148,7 @@
         <tr role="row" class="donation-summary" [attr.data-donation-kind]="group.kind">
           <th scope="row" role="rowheader" class="variant-identity">
             <button
+              appButton="bare"
               class="donation-toggle"
               type="button"
               [attr.aria-expanded]="isGroupOpen(group.kind)"

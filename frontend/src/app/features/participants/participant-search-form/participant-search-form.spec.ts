@@ -115,7 +115,10 @@ describe('ParticipantSearchFormComponent', () => {
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     const picker = () => page.querySelector('app-select[name=nextTicketId]');
-    const names = () => selectOptions(fixture, picker()).slice(1).map(option => option.label);
+    const names = () =>
+      selectOptions(fixture, picker())
+        .slice(1)
+        .map(option => option.label);
     expect(names()).toEqual(['Indgang - Partout', 'Indgang - Enkelt common.weekdaysShort.Thursday', 'Alea medlemskab']);
     expect(page.querySelectorAll('app-select.ticket-choice')).toHaveLength(0);
 

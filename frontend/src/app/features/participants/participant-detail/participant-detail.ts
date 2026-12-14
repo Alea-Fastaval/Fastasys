@@ -1,3 +1,4 @@
+import { Input } from '../../../shared/components/input/input';
 import { Component, HostListener, WritableSignal, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -103,7 +104,10 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
 @Component({
   selector: 'app-participant-detail',
   imports: [
-    Select, SelectChoice, Button,
+    Input,
+    Select,
+    SelectChoice,
+    Button,
     FormsModule,
     NgTemplateOutlet,
     Card,

@@ -375,7 +375,8 @@
         } @case ('member') { @if (!current.member) {
         <label class="form-field">
           <span>{{ 'salesOutlets.memberUser' | translate }}</span>
-          <app-select native
+          <app-select
+            native
             autofocus
             name="userId"
             required
@@ -384,7 +385,10 @@
           >
             <app-select-option [value]="null" [label]="'salesOutlets.chooseUser' | translate" />
             @for (user of availableUsers(); track user.userId) {
-            <app-select-option [value]="user.userId" [label]="user.displayName ? user.displayName + ' (' + user.username + ')' : user.username" />
+            <app-select-option
+              [value]="user.userId"
+              [label]="user.displayName ? user.displayName + ' (' + user.username + ')' : user.username"
+            />
             }
           </app-select>
         </label>

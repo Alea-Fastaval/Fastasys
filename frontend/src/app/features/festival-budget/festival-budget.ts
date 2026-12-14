@@ -92,7 +92,9 @@ export function budgetTotals(lines: readonly Line[]): Totals {
 @Component({
   selector: 'app-festival-budget',
   imports: [
-    Select, SelectChoice, FormsModule,
+    Select,
+    SelectChoice,
+    FormsModule,
     Button,
     Card,
     Input,
