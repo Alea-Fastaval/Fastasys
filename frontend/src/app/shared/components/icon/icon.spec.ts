@@ -1,44 +1,53 @@
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { assert, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { Icon } from './icon';
 
-it('renders registered icons and updates when the type or theme changes', async () => {
-  const fixture = TestBed.createComponent(Icon);
-  const icon = fixture.nativeElement as HTMLElement;
-  fixture.componentRef.setInput('type', 'phosphor:dice-five-bold');
-  fixture.detectChanges();
-  await fixture.whenStable();
-  expect(icon.querySelector('svg')?.getAttribute('data-icon')).toBe('phosphor:dice-five-bold');
+@Component({
+  imports: [Icon],
+  template: `
+    <app-icon type="dashboard" />
+    <app-icon [type]="glyph()" [ariaLabel]="label()" />
+  `,
+})
+class Host {
+  readonly glyph = signal('phosphor:dice-five-bold');
+  readonly label = signal<string | undefined>(undefined);
+}
 
-  fixture.componentRef.setInput('type', 'check-circle');
+it('renders a literal icon type and updates a type bound to reactive data', async () => {
+  const fixture = TestBed.createComponent(Host);
   fixture.detectChanges();
   await fixture.whenStable();
-  const filledDrawing = icon.querySelector('svg path')?.getAttribute('d');
-  assert(filledDrawing);
-  expect(icon.querySelector('svg')?.getAttribute('data-icon')).toBe('check-circle');
+  const host = fixture.nativeElement as HTMLElement;
+  const [literal, dynamic] = host.querySelectorAll('app-icon');
+  expect(literal.querySelector('svg')?.getAttribute('data-icon')).toBe('dashboard');
+  expect(dynamic.querySelector('svg')?.getAttribute('data-icon')).toBe('phosphor:dice-five-bold');
 
-  fixture.componentRef.setInput('theme', 'outline');
+  fixture.componentInstance.glyph.set('check-circle');
   fixture.detectChanges();
   await fixture.whenStable();
-  const outlineDrawing = icon.querySelector('svg path')?.getAttribute('d');
-  assert(outlineDrawing);
-  expect(outlineDrawing).not.toBe(filledDrawing);
+  expect(dynamic.querySelector('svg')?.getAttribute('data-icon')).toBe('check-circle');
 });
 
-it('is decorative by default and exposes a single image label when provided', async () => {
-  const fixture = TestBed.createComponent(Icon);
-  const icon = fixture.nativeElement as HTMLElement;
-  fixture.componentRef.setInput('type', 'plus');
-  fixture.componentRef.setInput('theme', 'outline');
+it('hides a decorative icon and exposes one named image only while it has a label', async () => {
+  const fixture = TestBed.createComponent(Host);
   fixture.detectChanges();
   await fixture.whenStable();
+  const icon = (fixture.nativeElement as HTMLElement).querySelectorAll('app-icon')[1];
   expect(icon.getAttribute('aria-hidden')).toBe('true');
-  expect(icon.getAttribute('role')).toBeNull();
+  expect(icon.hasAttribute('role')).toBe(false);
 
-  fixture.componentRef.setInput('ariaLabel', 'Add area');
+  fixture.componentInstance.label.set('Add area');
   fixture.detectChanges();
   expect(icon.getAttribute('aria-hidden')).toBeNull();
   expect(icon.getAttribute('role')).toBe('img');
   expect(icon.getAttribute('aria-label')).toBe('Add area');
   expect(icon.querySelector('span')?.getAttribute('aria-hidden')).toBe('true');
+
+  fixture.componentInstance.label.set(undefined);
+  fixture.detectChanges();
+  expect(icon.getAttribute('aria-hidden')).toBe('true');
+  expect(icon.hasAttribute('role')).toBe(false);
+  expect(icon.hasAttribute('aria-label')).toBe(false);
 });

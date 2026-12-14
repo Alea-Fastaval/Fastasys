@@ -241,12 +241,8 @@
     <div class="specimen-body">
       <p class="hint">{{ 'catalog.iconGuide' | translate }}</p>
       <ul class="icon-grid">
-        @for (icon of icons; track icon.name + icon.theme) {
-        <li>
-          <app-icon [type]="icon.name" [theme]="icon.theme" /><code
-            >{{ icon.name }}{{ icon.theme ? " · " + icon.theme : "" }}</code
-          >
-        </li>
+        @for (icon of icons; track icon) {
+        <li><app-icon [type]="icon" /><code>{{ icon }}</code></li>
         }
       </ul>
     </div>

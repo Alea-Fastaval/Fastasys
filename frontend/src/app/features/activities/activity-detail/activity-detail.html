@@ -264,48 +264,24 @@
           <thead>
             <tr>
               <th class="icon">
-                <app-icon
-                  type="trophy"
-                  [title]="'activities.signups.gameMaster' | translate"
-                  [ariaLabel]="'activities.signups.gameMaster' | translate"
-                />
+                <app-icon type="trophy" [ariaLabel]="'activities.signups.gameMaster' | translate" />
               </th>
               <th class="name">{{ 'activities.signups.name' | translate }}</th>
               <th>{{ 'activities.signups.priority' | translate }}</th>
               <th class="icon">
-                <app-icon
-                  type="dashboard"
-                  [title]="'activities.signups.karma' | translate"
-                  [ariaLabel]="'activities.signups.karma' | translate"
-                />
+                <app-icon type="dashboard" [ariaLabel]="'activities.signups.karma' | translate" />
               </th>
               <th class="icon">
-                <app-icon
-                  type="gift"
-                  [title]="'activities.signups.age' | translate"
-                  [ariaLabel]="'activities.signups.age' | translate"
-                />
+                <app-icon type="gift" [ariaLabel]="'activities.signups.age' | translate" />
               </th>
               <th class="icon">
-                <app-icon
-                  type="heart"
-                  [title]="'participants.fields.desiredActivities' | translate"
-                  [ariaLabel]="'participants.fields.desiredActivities' | translate"
-                />
+                <app-icon type="heart" [ariaLabel]="'participants.fields.desiredActivities' | translate" />
               </th>
               <th class="icon">
-                <app-icon
-                  type="flag"
-                  [title]="'activities.signups.language' | translate"
-                  [ariaLabel]="'activities.signups.language' | translate"
-                />
+                <app-icon type="flag" [ariaLabel]="'activities.signups.language' | translate" />
               </th>
               <th class="icon">
-                <app-icon
-                  type="message"
-                  [title]="'participants.notes.commentNote' | translate"
-                  [ariaLabel]="'participants.notes.commentNote' | translate"
-                />
+                <app-icon type="message" [ariaLabel]="'participants.notes.commentNote' | translate" />
               </th>
             </tr>
           </thead>
@@ -325,11 +301,7 @@
             >
               <td class="icon">
                 @if (row.role === 'GameMaster') {
-                <app-icon
-                  type="trophy"
-                  [title]="'activities.signups.gameMaster' | translate"
-                  [ariaLabel]="'activities.signups.gameMaster' | translate"
-                />
+                <app-icon type="trophy" [ariaLabel]="'activities.signups.gameMaster' | translate" />
                 }
               </td>
               <td class="name">

@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  Injectable,
-  Input,
-  OnChanges,
-  booleanAttribute,
-  inject,
-  numberAttribute,
-} from '@angular/core';
+import { Component, Injectable, Input, OnChanges, booleanAttribute, inject, numberAttribute } from '@angular/core';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { TranslationService } from '../../services/translation.service';
 
@@ -65,7 +56,6 @@ export class Notifications {
 @Component({
   selector: 'app-notification',
   template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display: none' },
 })
 export class NotificationOutlet implements OnChanges {

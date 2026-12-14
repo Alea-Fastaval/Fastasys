@@ -72,9 +72,20 @@ inside the shared implementation and global setup inside `app.config.ts`.
 
 Name public inputs for what they do: `data`, `loading`, `size`,
 `showPagination`, `frontPagination`, `noResult`, and so on. Component
-selectors and marker directives identify the control but are not inputs. Use
-`app-icon` for icons; give unlabeled icon-only information an accessible
-name with `ariaLabel` and leave decorative icons unnamed.
+selectors and marker directives identify the control but are not inputs.
+
+Use `<app-icon type="dashboard" />` for a literal icon name, and
+`<app-icon [type]="item.icon" />` for a value from a template expression.
+Use `ariaLabel` only if a standalone icon conveys information not already named
+by its surrounding control or text. It names the image for screen readers
+without adding visible text or a tooltip. Label an icon-only button on
+`app-button`, not on its glyph. The icon registry selects glyph variants;
+`app-icon` does not expose a per-use theme.
+
+Angular 22 supplies OnPush by default. Omit the redundant setting; keep any
+intentional `Eager` opt-in. Prefer signal inputs when supported by the test
+toolchain; decorator inputs remain reactive and supported. This project's
+Vitest JIT path needs decorator inputs for tested component bindings.
 
 ## Before asking for review
 
@@ -83,6 +94,10 @@ name with `ariaLabel` and leave decorative icons unnamed.
   long Danish labels, a narrow viewport and light/dark mode.
 - Check access rules server-side, not just menu visibility. Confirm
   destructive actions name the affected item; preserve referenced records.
+- When changing a component or swapping a control for a shared one, check its
+  consumers for stale inputs and outputs. Angular accepts native host bindings
+  such as `title` even if they are not component inputs. Keep intentional DOM
+  attributes and companion-directive bindings; remove accidental leftovers.
 - Run frontend format, lint, test and build checks. For a meaningful
   visual change, show screenshots of the rendered Fastasys build with
   synthetic data, not just the design mock.
