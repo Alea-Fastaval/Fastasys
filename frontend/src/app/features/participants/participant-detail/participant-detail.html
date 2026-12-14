@@ -13,10 +13,12 @@
   </header>
 
   <!-- Infosys's buttons above the page: Print spillerseddel, Check in, Send tilmeldings email and the payment mode. Only
-       Check in is ported; see ParticipantActionsComponent for the others. -->
+       Check in is ported here; audited bank transfers are handled on the Payments card. -->
   @if (participant(); as p) {
   <app-participant-actions [participant]="p" (checkedIn)="refresh()" />
-  @if (p.canEdit && !p.details?.isAnnulled) {
+  @if (mayManageBankPayments()) {
+  <app-participant-payments [participantId]="p.id" (updated)="refresh()" />
+  } @if (p.canEdit && !p.details?.isAnnulled) {
   <app-participant-sheet-preview [participantId]="p.id" />
   } } @if (flash(); as f) {
   <p class="flash" [class.error]="f.type === 'error'">{{ 'participants.messages.' + f.key | translate }}</p>
@@ -78,11 +80,11 @@
       </dd>
       } @else {
       <dd
-        [class.editable]="p.canEdit"
-        [attr.tabindex]="p.canEdit ? 0 : null"
+        [class.editable]="p.canEdit && !(def.field === 'amountPaid' && p.hasAuditedPayments)"
+        [attr.tabindex]="p.canEdit && !(def.field === 'amountPaid' && p.hasAuditedPayments) ? 0 : null"
         [attr.title]="p.canEdit ? ('participants.clickToEdit' | translate) : null"
-        (click)="startEdit(def, p)"
-        (keydown.enter)="startEdit(def, p)"
+        (click)="!(def.field === 'amountPaid' && p.hasAuditedPayments) && startEdit(def, p)"
+        (keydown.enter)="!(def.field === 'amountPaid' && p.hasAuditedPayments) && startEdit(def, p)"
       >
         @switch (def.kind) { @case ('yesNo') { @if (def.field === 'isAnnulled') {
         <!-- Infosys writes Annulleret with a capital and marks it red when it is ja -->

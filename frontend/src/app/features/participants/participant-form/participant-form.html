@@ -50,7 +50,15 @@
 
         <div class="form-field">
           <label for="participant-form-amountPaid">{{ 'participants.fields.amountPaid' | translate }}</label>
-          <input id="participant-form-amountPaid" appInput type="number" name="amountPaid" [(ngModel)]="f.amountPaid" />
+          <input
+            id="participant-form-amountPaid"
+            appInput
+            type="number"
+            name="amountPaid"
+            [(ngModel)]="f.amountPaid"
+            [readOnly]="f.hasAuditedPayments === true"
+          />
+          @if (f.hasAuditedPayments) { <small>{{ 'participantPayments.locked' | translate }}</small> }
         </div>
 
         <div class="form-field">

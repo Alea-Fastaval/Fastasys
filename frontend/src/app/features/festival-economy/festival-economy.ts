@@ -33,6 +33,7 @@ interface Year {
   year: number;
   hasApprovedBudget: boolean;
   receiptCount: number;
+  manualBankPayments: number | null;
   posts: Post[];
   scenarioLines: Baseline[];
 }
@@ -55,6 +56,10 @@ interface ScenarioLine {
   discountedQuantity: number | null;
 }
 type Panel = 'overview' | 'history' | 'scenario';
+
+export function scenarioBaseYear(activeYear: number | null): number | null {
+  return activeYear === null ? null : activeYear - 1;
+}
 
 export function calculateScenario(
   lines: readonly Pick<
@@ -129,13 +134,19 @@ export class FestivalEconomyComponent implements OnInit {
   );
   private sequence = 0;
   protected readonly year = computed(() => this.data()?.years.find(row => row.year === this.selectedYear()) ?? null);
+  protected readonly scenarioYear = computed(() => scenarioBaseYear(this.data()?.activeYear ?? null));
+  protected readonly scenarioBaseline = computed(
+    () => this.data()?.years.find(row => row.year === this.scenarioYear() && row.hasApprovedBudget) ?? null,
+  );
   protected readonly otherYear = computed(
     () => this.data()?.years.find(row => row.year === this.comparisonYear()) ?? null,
   );
   protected readonly comparisonYears = computed(
     () =>
       this.data()?.years.filter(
-        row => row.year !== this.selectedYear() && (row.hasApprovedBudget || row.receiptCount > 0),
+        row =>
+          row.year !== this.selectedYear() &&
+          (row.hasApprovedBudget || row.receiptCount > 0 || row.manualBankPayments != null),
       ) ?? [],
   );
   protected readonly left = computed(() => this.year()?.posts[this.leftPost() ?? -1] ?? null);
@@ -157,6 +168,10 @@ export class FestivalEconomyComponent implements OnInit {
     this.failed.set(false);
     try {
       const data = await firstValueFrom(this.http.get<Overview>('/api/economy/overview'));
+      if (this.data()?.activeYear !== data.activeYear) {
+        this.rows.set([]);
+        this.selectedBaseline.set(null);
+      }
       this.data.set(data);
       this.changeYear(data.activeYear ?? data.years[0]?.year ?? null);
     } catch {
@@ -171,8 +186,6 @@ export class FestivalEconomyComponent implements OnInit {
     this.comparisonYear.set(null);
     this.leftPost.set(null);
     this.rightPost.set(null);
-    this.selectedBaseline.set(null);
-    this.rows.set([]);
   }
 
   protected owner(owner: Owner | null): string {
@@ -197,7 +210,7 @@ export class FestivalEconomyComponent implements OnInit {
   }
 
   protected addScenario(): void {
-    const source = this.year()?.scenarioLines[this.selectedBaseline() ?? -1];
+    const source = this.scenarioBaseline()?.scenarioLines[this.selectedBaseline() ?? -1];
     if (!source || this.alreadyIncluded(source) || this.rows().length >= 100) return;
     this.rows.update(rows => [
       ...rows,

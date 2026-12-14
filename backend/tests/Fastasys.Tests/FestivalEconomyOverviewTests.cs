@@ -40,12 +40,45 @@ public class FestivalEconomyOverviewTests
         var date = new DateOnly(2027, 3, 24);
         db.FestivalReceipts.AddRange(
             Receipt(date, 300m, true, false), Receipt(date, 50m, true, true), Receipt(date, 25m, false, false));
+        var payer = new Participant { Id = 9873, FirstName = "private example", AmountPaid = 99999 };
+        db.Participants.Add(payer);
+        await db.SaveChangesAsync(ct);
+        db.ParticipantBankPayments.AddRange(
+            new ParticipantBankPayment
+            {
+                ParticipantId = payer.Id,
+                FestivalYear = 2027,
+                BookingDate = new DateOnly(2026, 12, 14),
+                BankReference = "DASHBOARD-1",
+                NormalizedReference = "DASHBOARD-1",
+                Amount = 350,
+                BankFee = 12m,
+                RecordedBy = manager.Id,
+                RecordedAt = DateTime.UtcNow
+            },
+            new ParticipantBankPayment
+            {
+                ParticipantId = payer.Id,
+                FestivalYear = 2027,
+                BookingDate = new DateOnly(2026, 12, 14),
+                BankReference = "DASHBOARD-2",
+                NormalizedReference = "DASHBOARD-2",
+                Amount = 100,
+                ReversedAt = DateTime.UtcNow,
+                ReversedBy = manager.Id,
+                ReversalReason = "Test correction",
+                RecordedBy = manager.Id,
+                RecordedAt = DateTime.UtcNow
+            });
         await db.SaveChangesAsync(ct);
         var result = Payload(await dashboard.Get(ct));
         Assert.Equal(2027, result.GetProperty("activeYear").GetInt32());
         var years = result.GetProperty("years").EnumerateArray().ToArray();
         Assert.Equal([2027, 2026], years.Select(row => row.GetProperty("year").GetInt32()).ToArray());
         var newest = years[0];
+        Assert.Equal(350m, newest.GetProperty("manualBankPayments").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, years[1].GetProperty("manualBankPayments").ValueKind);
+        Assert.DoesNotContain("DASHBOARD-1", result.GetRawText());
         Assert.Equal(1, newest.GetProperty("receiptCount").GetInt32());
         var currentPosts = newest.GetProperty("posts").EnumerateArray().ToArray();
         var drinks = currentPosts.Single(row => row.GetProperty("name").GetString() == "Drikkevarer");

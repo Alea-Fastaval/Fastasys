@@ -40,8 +40,11 @@ public sealed class FestivalEconomyOverviewController(InfosysDbContext db, IOpti
         var expenses = await db.FestivalReceipts.AsNoTracking().Where(row => row.PostedAtUtc.HasValue && !row.VoidedAtUtc.HasValue)
             .GroupBy(row => row.Year).Select(group => new { Year = group.Key, Count = group.Count() }).ToDictionaryAsync(row => row.Year, ct);
 
+        var manualBank = await db.ParticipantBankPayments.AsNoTracking().Where(row => row.ReversedAt == null)
+            .GroupBy(row => row.FestivalYear).Select(group => new { Year = group.Key, Amount = group.Sum(item => (decimal)item.Amount) })
+            .ToDictionaryAsync(row => row.Year, row => row.Amount, ct);
         var results = budgets.Select(row => row.Year).Concat(allocations.Select(row => row.Year))
-            .Concat(active.HasValue ? [active.Value] : Array.Empty<int>()).Distinct().OrderDescending().Select(year =>
+            .Concat(manualBank.Keys).Concat(active.HasValue ? [active.Value] : Array.Empty<int>()).Distinct().OrderDescending().Select(year =>
         {
             var approved = budgets.Where(row => row.Year == year)
                 .SelectMany(row => FestivalBudgetController.Approved(row).Select(line => (row.ScopeId, Line: line))).ToArray();
@@ -73,6 +76,7 @@ public sealed class FestivalEconomyOverviewController(InfosysDbContext db, IOpti
                 year,
                 hasApprovedBudget = budgets.Any(row => row.Year == year),
                 receiptCount = expenses.GetValueOrDefault(year)?.Count ?? 0,
+                manualBankPayments = manualBank.TryGetValue(year, out var manual) ? manual : (decimal?)null,
                 posts,
                 scenarioLines = approved.Select(item => new
                 {

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { calculateScenario } from './festival-economy';
+import { calculateScenario, scenarioBaseYear } from './festival-economy';
 
 describe('Economy scenario calculation', () => {
+  it('uses only the year before the active festival for a scenario baseline', () => {
+    expect(scenarioBaseYear(2027)).toBe(2026);
+    expect(scenarioBaseYear(2028)).toBe(2027);
+    expect(scenarioBaseYear(null)).toBeNull();
+  });
+
   it('uses exact øre, separates expenses, and discounts only the selected quantity', () => {
     expect(
       calculateScenario([

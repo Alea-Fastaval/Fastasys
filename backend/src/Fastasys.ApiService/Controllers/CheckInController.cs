@@ -86,7 +86,14 @@ public class CheckInController(
         }
         participant.CheckedInAt = null;
         participant.UpdatedAt = clock.GetUtcNow().UtcDateTime;
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Refused("paymentChanged", "The participant balance changed. Reload and retry.", participant.Id);
+        }
 
         logger.LogInformation(
             "Participant {ParticipantId} marked not checked in by user {UserId}",
@@ -143,7 +150,14 @@ public class CheckInController(
             ct
         );
         var dates = await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Refused("paymentChanged", "The participant balance changed. Reload and retry.", participant.Id);
+        }
 
         logger.LogInformation(
             "Participant {ParticipantId} checked in by user {UserId}",

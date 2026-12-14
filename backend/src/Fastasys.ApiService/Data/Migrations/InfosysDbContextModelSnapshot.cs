@@ -2822,6 +2822,7 @@ namespace Fastasys.ApiService.Data.Migrations
                         .HasColumnType("text");
 
                     b.Property<int>("AmountPaid")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<DateOnly?>("BirthDate")
@@ -3030,6 +3031,72 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("ReportsToOrganizerId");
 
                     b.ToTable("participants");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantBankPayment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("BankFee")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("BankReference")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateOnly>("BookingDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FestivalYear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NormalizedReference")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RecordedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ReversedBy")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParticipantId");
+
+                    b.HasIndex("FestivalYear", "NormalizedReference")
+                        .IsUnique()
+                        .HasFilter("\"ReversedAt\" IS NULL");
+
+                    b.ToTable("participant_bank_payments");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantCategory", b =>
@@ -4575,6 +4642,15 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("OrganizerArea");
 
                     b.Navigation("ReportsToOrganizer");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantBankPayment", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Participant", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantCategory", b =>

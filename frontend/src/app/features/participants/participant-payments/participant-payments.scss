@@ -1,0 +1,43 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.payments,
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--fs-space-3);
+}
+.payments {
+  margin-block-start: var(--fs-space-3);
+}
+.editor {
+  padding-block-start: var(--fs-space-3);
+  border-block-start: 1px solid var(--fs-divider);
+}
+.fields {
+  display: grid;
+  gap: var(--fs-space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+label {
+  display: grid;
+  gap: var(--fs-space-1);
+  min-width: 0;
+}
+p,
+h3 {
+  margin: 0;
+}
+.table-wrap {
+  max-width: 100%;
+  overflow: auto;
+}
+nz-table {
+  display: block;
+  min-width: 43rem;
+}
+small {
+  display: block;
+  color: var(--fs-muted);
+}

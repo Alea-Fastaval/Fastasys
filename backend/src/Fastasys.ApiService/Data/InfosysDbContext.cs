@@ -35,6 +35,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<ParticipantPhoto> ParticipantPhotos => Set<ParticipantPhoto>();
 
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<ParticipantBankPayment> ParticipantBankPayments => Set<ParticipantBankPayment>();
 
     public DbSet<HeroForceCategory> HeroForceCategories => Set<HeroForceCategory>();
     public DbSet<HeroForceShift> HeroForceShifts => Set<HeroForceShift>();
@@ -128,10 +129,24 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
 
         modelBuilder.Entity<RolePrivilege>().HasKey(rp => new { rp.RoleId, rp.PrivilegeId });
 
+        modelBuilder.Entity<ParticipantBankPayment>(payment =>
+        {
+            payment.HasOne<Participant>().WithMany().HasForeignKey(row => row.ParticipantId).OnDelete(DeleteBehavior.Restrict);
+            payment.HasIndex(row => new { row.FestivalYear, row.NormalizedReference }).IsUnique().HasFilter("\"ReversedAt\" IS NULL");
+            payment.Property(row => row.ReversedAt).IsConcurrencyToken();
+            payment.Property(row => row.BankReference).HasMaxLength(120);
+            payment.Property(row => row.NormalizedReference).HasMaxLength(120);
+            payment.Property(row => row.BankFee).HasPrecision(12, 2);
+            payment.Property(row => row.Note).HasMaxLength(1000);
+            payment.Property(row => row.ReversalReason).HasMaxLength(1000);
+        });
+
         // Infosys deltagere: brugerkategori_id, country and game_id have foreign keys without ON DELETE CASCADE;
         // work_area has ON UPDATE CASCADE only
         modelBuilder.Entity<Participant>(participant =>
         {
+            // Both the legacy check-in and audited bank records update the same whole-DKK balance.
+            participant.Property(p => p.AmountPaid).IsConcurrencyToken();
             participant.Property(p => p.PreferredLanguage).HasConversion<string>();
             participant.PrimitiveCollection(p => p.ActivityLanguages).ElementType().HasConversion<string>();
             participant.PrimitiveCollection(p => p.SleepingAreas).ElementType().HasConversion<string>();

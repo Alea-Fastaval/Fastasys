@@ -28,6 +28,7 @@ export interface ParticipantForm {
   birthDate: string;
   categoryId: number;
   amountPaid: number | null;
+  hasAuditedPayments?: boolean;
   firstName: string;
   lastName: string;
   email: string;
@@ -95,6 +96,7 @@ export function toForm(p: Participant): ParticipantForm {
     birthDate: p.birthDate ?? '',
     categoryId: p.categoryId,
     amountPaid: p.amountPaid,
+    hasAuditedPayments: p.hasAuditedPayments,
     firstName: p.firstName,
     lastName: p.lastName,
     email: p.email,

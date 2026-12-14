@@ -20,6 +20,10 @@ import { ParticipantIdCardComponent } from '../participant-id-card/participant-i
 import { ParticipantHeroTasksComponent } from '../participant-hero-tasks/participant-hero-tasks';
 import { ParticipantHeroSignupsComponent } from '../participant-hero-signups/participant-hero-signups';
 import { ParticipantActionsComponent } from '../participant-actions/participant-actions';
+import {
+  PARTICIPANT_BANK_PAYMENT_PERMISSION,
+  ParticipantPaymentsComponent,
+} from '../participant-payments/participant-payments';
 import { ParticipantSheetPreviewComponent } from '../participant-sheet-preview/participant-sheet-preview';
 import {
   PRONOUN_CODES,
@@ -116,6 +120,7 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
     ParticipantHeroSignupsComponent,
     ParticipantActionsComponent,
     ParticipantSheetPreviewComponent,
+    ParticipantPaymentsComponent,
   ],
   templateUrl: './participant-detail.html',
   styleUrl: './participant-detail.scss',
@@ -126,6 +131,10 @@ export class ParticipantDetailComponent {
   private readonly router = inject(Router);
   private readonly flashService = inject(ParticipantFlashService);
   private readonly translation = inject(TranslationService);
+  private readonly auth = inject(AuthService);
+  public readonly mayManageBankPayments = computed(
+    () => this.auth.currentUser()?.privileges.includes(PARTICIPANT_BANK_PAYMENT_PERMISSION) === true,
+  );
   // The seat editor (Aktiviteter "Ret/slet") also needs the right to edit activities. Infosys: Activity-admin,
   // Infonaut or admin.
   private readonly mayEditSeats = inject(AuthService).hasPrivilege('activity_edit');
