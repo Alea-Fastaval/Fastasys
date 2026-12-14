@@ -47,15 +47,12 @@
     <form (ngSubmit)="issue()">
       <label class="field" for="scenario-schedule"
         >{{ 'scenarioVoting.session' | translate }}
-        <select id="scenario-schedule" name="session" [(ngModel)]="scheduleId" required>
-          <option [ngValue]="null">{{ 'scenarioVoting.selectSession' | translate }}</option>
+        <app-select inputId="scenario-schedule" name="session" [(ngModel)]="scheduleId" required>
+          <app-select-option [value]="null" [label]="'scenarioVoting.selectSession' | translate" />
           @for (session of sessions(); track session.id) {
-          <option [ngValue]="session.id">
-            {{ i18n.currentLang() === 'en' ? session.titleEnglish || session.title : session.title }} ({{
-            formatSessionTime(session.startTime).replace('T', ' ') }}, #{{ session.id }})
-          </option>
+          <app-select-option [value]="session.id" label="{{ i18n.currentLang() === 'en' ? session.titleEnglish || session.title : session.title }} ({{ formatSessionTime(session.startTime).replace('T', ' ') }}, #{{ session.id }})" />
           }
-        </select>
+        </app-select>
       </label>
       <label class="field" for="scenario-count"
         >{{ 'scenarioVoting.count' | translate }}

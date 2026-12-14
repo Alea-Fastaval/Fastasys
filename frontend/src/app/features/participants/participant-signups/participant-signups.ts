@@ -1,4 +1,3 @@
-import { NzSelectModule } from 'ng-zorro-antd/select';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -11,7 +10,7 @@ import {
   SignupScheduleOption,
   UpdateParticipantSignupsDto,
 } from '@shared/types';
-import { Card, Button } from '@shared/components';
+import { Card, Button, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { ParticipantFlashService } from '../participant-flash.service';
 import { signupErrorKey } from '../participant-activity-signups/participant-activity-signups';
@@ -47,7 +46,7 @@ export function canAddSignup(
 // changes its priority (fixed 2026-11-13: Infosys kept the old one).
 @Component({
   selector: 'app-participant-signups',
-  imports: [Button, NzSelectModule, FormsModule, Card, TimeSpanPipe, TranslatePipe],
+  imports: [Select, SelectChoice, Button, FormsModule, Card, TimeSpanPipe, TranslatePipe],
   templateUrl: './participant-signups.html',
   styleUrl: './participant-signups.scss',
 })

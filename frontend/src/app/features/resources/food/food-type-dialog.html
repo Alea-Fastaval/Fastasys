@@ -41,25 +41,24 @@
     @if (servingsByDay.length) {
     <div class="form-field">
       <label for="food-type-dialog-typeServing">{{ 'foodManagement.serving' | translate }}</label>
-      <nz-select
-        nzId="food-type-dialog-typeServing"
+      <app-select
+        inputId="food-type-dialog-typeServing"
         name="typeServing"
         required
         [ngModel]="fields.servingId"
         (ngModelChange)="changeServing($event)"
-        [nzDisabled]="saving()"
+        [disabled]="saving()"
       >
         @for (group of servingsByDay; track group[0]) {
-        <nz-option-group [nzLabel]="servingDate(group[0])">
+        <app-select-group [label]="servingDate(group[0])">
           @for (serving of group[1]; track serving.id) {
-          <nz-option
-            [nzValue]="serving.id"
-            [nzLabel]="(serving.date | date: 'dd/MM') + ' ' + ('foodManagement.periods.' + serving.mealPeriod | translate) + ' · ' + (serving.startsAt.slice(0, 5)) + '–' + (serving.endsAt.slice(0, 5))"
-          />
+          <app-select-option
+            [value]="serving.id"
+            [label]="(serving.date | date: 'dd/MM') + ' ' + ('foodManagement.periods.' + serving.mealPeriod | translate) + ' · ' + (serving.startsAt.slice(0, 5)) + '–' + (serving.endsAt.slice(0, 5))" />
           }
-        </nz-option-group>
+        </app-select-group>
         }
-      </nz-select>
+      </app-select>
       @if (assignedServings.length > 1) {
       <small class="form-hint">{{ 'foodManagement.chooseServingToKeep' | translate }}</small>
       }
@@ -69,11 +68,11 @@
     }
     <div class="form-field">
       <label for="food-type-dialog-diet">{{ 'foodManagement.diet' | translate }}</label>
-      <nz-select nzId="food-type-dialog-diet" name="diet" [(ngModel)]="fields.diet" [nzDisabled]="saving()" required>
+      <app-select inputId="food-type-dialog-diet" name="diet" [(ngModel)]="fields.diet" [disabled]="saving()" required>
         @for (diet of diets; track diet) {
-        <nz-option [nzValue]="diet" [nzLabel]="('foodManagement.diets.' + diet | translate)" />
+        <app-select-option [value]="diet" [label]="('foodManagement.diets.' + diet | translate)" />
         }
-      </nz-select>
+      </app-select>
     </div>
     @if (error(); as error) {
     <p role="alert">{{ error | translate }}</p>

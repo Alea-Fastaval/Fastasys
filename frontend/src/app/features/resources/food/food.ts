@@ -6,7 +6,7 @@ import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { Card, Button } from '@shared/components';
+import { Card, Button, Select, SelectChoice, SelectGroup } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FoodType } from '@shared/types';
@@ -25,7 +25,7 @@ interface OrderChoice {
 @Component({
   selector: 'app-food',
   imports: [
-    NzModalModule,
+    Select, SelectChoice, SelectGroup, NzModalModule,
     NzInputNumberModule,
     NzPopconfirmModule,
     NzTableModule,

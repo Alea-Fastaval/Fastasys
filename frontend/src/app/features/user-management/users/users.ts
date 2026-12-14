@@ -10,13 +10,13 @@ import { FormsModule } from '@angular/forms';
 import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { User, Role, CreateUserDto, UpdateUserDto } from '@shared/types';
-import { Badge, Button, Input, Checkbox } from '@shared/components';
+import { Badge, Button, Input, Checkbox, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 
 @Component({
   selector: 'app-users',
   imports: [
-    Button,
+    Select, SelectChoice, Button,
     Input,
     Checkbox,
     NzCheckboxModule,
@@ -65,10 +65,10 @@ export class UsersComponent implements OnInit {
     this.loadRoles();
   }
 
-  public setRoleFilter(role: string): void {
+  public setRoleFilter(role: number | null): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { roleId: role || null },
+      queryParams: { roleId: role },
       queryParamsHandling: 'merge',
     });
   }

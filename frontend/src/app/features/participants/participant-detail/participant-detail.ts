@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Participant, ParticipantDetails, ParticipantOptions } from '@shared/types';
-import { Card, Button } from '@shared/components';
+import { Card, Button, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { ParticipantFlashService } from '../participant-flash.service';
@@ -103,7 +103,7 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
 @Component({
   selector: 'app-participant-detail',
   imports: [
-    Button,
+    Select, SelectChoice, Button,
     FormsModule,
     NgTemplateOutlet,
     Card,

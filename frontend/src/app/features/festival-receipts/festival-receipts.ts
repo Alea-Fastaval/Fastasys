@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
-import { Badge, Button, Card, Input } from '@shared/components';
+import { Badge, Button, Card, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FestivalYearService } from '@shared/services/festival-year.service';
@@ -57,7 +57,7 @@ type Action = 'post' | 'void' | 'reimburse';
 
 @Component({
   selector: 'app-festival-receipts',
-  imports: [FormsModule, Badge, Button, Card, Input, TranslatePipe, NzDrawerModule, NzModalModule, NzTableModule],
+  imports: [Select, SelectChoice, FormsModule, Badge, Button, Card, Input, TranslatePipe, NzDrawerModule, NzModalModule, NzTableModule],
   templateUrl: './festival-receipts.html',
   styleUrl: './festival-receipts.scss',
 })

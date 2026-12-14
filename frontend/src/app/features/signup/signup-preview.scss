@@ -180,7 +180,6 @@ summary:focus-visible {
 }
 
 input:not([type='checkbox'], [type='radio']),
-select,
 textarea,
 button {
   box-sizing: border-box;
@@ -283,7 +282,7 @@ button:disabled {
   color: var(--fs-danger);
 }
 
-.invalid :is(input:not([type='radio'], [type='checkbox']), textarea, select) {
+.invalid :is(input:not([type='radio'], [type='checkbox']), textarea) {
   border-color: var(--fs-danger);
 }
 
@@ -428,7 +427,11 @@ button:disabled {
     background: var(--fs-canvas);
   }
 
-  .step-fields :is(input, select, textarea) {
+  .step-fields :is(input, app-select, textarea) {
     scroll-margin-block-end: 12rem;
   }
+}
+
+.step-fields app-select {
+  --app-select-native-height: 2.75rem;
 }

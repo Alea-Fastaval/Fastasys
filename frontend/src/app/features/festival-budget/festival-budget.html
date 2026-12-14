@@ -270,12 +270,12 @@
     <form class="scope-selector" (ngSubmit)="chosenScope() !== null && select(chosenScope()!)">
       <label
         >{{ 'festivalBudget.scope' | translate }}
-        <select name="scopeId" [ngModel]="chosenScope()" (ngModelChange)="chosenScope.set($event)" required>
-          <option [ngValue]="null">{{ 'festivalBudget.chooseScope' | translate }}</option>
+        <app-select name="scopeId" [ngModel]="chosenScope()" (ngModelChange)="chosenScope.set($event)" required>
+          <app-select-option [value]="null" [label]="'festivalBudget.chooseScope' | translate" />
           @for (row of scopeChoices(); track row.scope.id) {
-          <option [ngValue]="row.scope.id">{{ name(row.scope) }}</option>
+          <app-select-option [value]="row.scope.id" [label]="name(row.scope)" />
           }
-        </select>
+        </app-select>
       </label>
       <app-button type="submit" [disabled]="chosenScope() === null || busy()">
         {{ 'festivalBudget.openProposal' | translate }}
@@ -306,10 +306,10 @@
       /></label>
       <label
         >{{ 'festivalBudget.kind' | translate }}
-        <select name="kind" [(ngModel)]="row.kind">
-          <option value="expense">{{ 'festivalBudget.expense' | translate }}</option>
-          <option value="income">{{ 'festivalBudget.income' | translate }}</option>
-        </select>
+        <app-select name="kind" [(ngModel)]="row.kind">
+          <app-select-option value="expense" [label]="'festivalBudget.expense' | translate" />
+          <app-select-option value="income" [label]="'festivalBudget.income' | translate" />
+        </app-select>
       </label>
       <label
         >{{ 'festivalBudget.quantity' | translate }}
@@ -339,10 +339,10 @@
       </label>
       <label
         >{{ 'festivalBudget.priority' | translate }}
-        <select name="priority" [(ngModel)]="row.priority">
-          <option value="required">{{ 'festivalBudget.required' | translate }}</option>
-          <option value="optional">{{ 'festivalBudget.optional' | translate }}</option>
-        </select>
+        <app-select name="priority" [(ngModel)]="row.priority">
+          <app-select-option value="required" [label]="'festivalBudget.required' | translate" />
+          <app-select-option value="optional" [label]="'festivalBudget.optional' | translate" />
+        </app-select>
       </label>
       <label
         >{{ 'festivalBudget.note' | translate }}

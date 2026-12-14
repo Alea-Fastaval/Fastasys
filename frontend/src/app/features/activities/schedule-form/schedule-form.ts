@@ -1,11 +1,10 @@
-import { NzSelectModule } from 'ng-zorro-antd/select';
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { Activity, ActivitySchedule, Room, UpdateScheduleDto } from '@shared/types';
-import { Card, Button, Input } from '@shared/components';
+import { Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { conventionLocalToIso, toConventionLocalInput } from '@shared/utils';
 import { ActivityFlashService } from '../activity-flash.service';
@@ -38,7 +37,7 @@ export function withDefaultRoom(form: ScheduleForm, rooms: Room[]): ScheduleForm
 // confirmation. Every outcome returns to the activity page.
 @Component({
   selector: 'app-schedule-form',
-  imports: [Button, Input, NzSelectModule, FormsModule, Card, TranslatePipe],
+  imports: [Select, SelectChoice, Button, Input, FormsModule, Card, TranslatePipe],
   templateUrl: './schedule-form.html',
   styleUrl: './schedule-form.scss',
 })

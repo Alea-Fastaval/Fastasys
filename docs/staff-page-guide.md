@@ -26,8 +26,12 @@ implement it. Label any prototype behavior that the PR does not implement.
    `secondary` for alternatives, `quiet` for light row actions, and
    `danger` for destructive actions. An icon-only action needs a
    translated accessible label (and a tooltip where helpful). Use
-   `input[appInput]`, `app-card`, `app-badge`, and the date/selection
-   patterns in the catalog. Show status in text, not color alone.
+   `input[appInput]`, `app-card`, `app-badge` and the date controls in the
+   catalog. Use `app-select` for dropdowns that select a value; keep
+   action menus separate. Give the input a label via `inputId` and
+   `for`, or wrap the control in its label. Use its `native` variant
+   only in a native modal dialog or when the form relies on browser
+   validation. Show status in text, not color alone.
 4. **Tables.** Use NG-ZORRO's `nz-table`, compact where there are many
    records. Use semantic column/row headers, consistent row hover and
    keyboard-accessible actions. Keep any horizontal scroll inside the

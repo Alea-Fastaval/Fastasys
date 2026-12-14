@@ -94,16 +94,16 @@
                 (change)="setPosition('rotation', $any($event.target).value)"
             /></label>
             @if (item.type === 'Text') {
-            <select
+            <app-select
               class="data-source"
-              [attr.aria-label]="'idCardTemplates.dataSource' | translate"
+              [ariaLabel]="'idCardTemplates.dataSource' | translate"
               [ngModel]="item.dataSource"
               (ngModelChange)="setDataSource($event)"
             >
               @for (source of dataSources; track source) {
-              <option [ngValue]="source">{{ 'idCardTemplates.dataSources.' + source | translate }}</option>
+              <app-select-option [value]="source" [label]="'idCardTemplates.dataSources.' + source | translate" />
               }
-            </select>
+            </app-select>
             }
             <app-button appearance="quiet" class="remove-item" (click)="removeSelected()" icon="minus-circle">
               {{ 'idCardTemplates.removeItem' | translate }}
@@ -196,12 +196,12 @@
           <li>
             <label
               >{{ category.name }}
-              <select [ngModel]="category.templateId" (ngModelChange)="setCategoryTemplate(category, $event)">
-                <option [ngValue]="null"></option>
+              <app-select [ngModel]="category.templateId" (ngModelChange)="setCategoryTemplate(category, $event)">
+                <app-select-option [value]="null" label="" />
                 @for (template of templates(); track template.id) {
-                <option [ngValue]="template.id">{{ template.name }}</option>
+                <app-select-option [value]="template.id" [label]="template.name" />
                 }
-              </select>
+              </app-select>
             </label>
           </li>
           }

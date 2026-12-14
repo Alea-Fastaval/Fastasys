@@ -54,15 +54,10 @@ small {
   min-width: 0;
   max-width: 100%;
 }
-select {
-  min-width: 0;
-  max-width: 100%;
-  color: var(--fs-text);
-  background: var(--fs-surface);
-  border: 1px solid var(--fs-control-border);
-  border-radius: 0.375rem;
-  padding: var(--fs-space-2);
+app-select {
+  min-width: min(100%, 8rem);
 }
+
 .scroll {
   overflow: auto;
 }

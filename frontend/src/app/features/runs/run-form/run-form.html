@@ -16,11 +16,11 @@
     <form (ngSubmit)="submit()">
       <div class="form-field room-field">
         <label for="run-form-roomId">{{ 'runs.chooseRoom' | translate }}</label>
-        <nz-select nzId="run-form-roomId" name="roomId" [(ngModel)]="roomId">
+        <app-select inputId="run-form-roomId" name="roomId" [(ngModel)]="roomId">
           @for (room of rooms(); track room.id) {
-          <nz-option [nzValue]="room.id" [nzLabel]="(roomLabel(room))" />
+          <app-select-option [value]="room.id" [label]="(roomLabel(room))" />
           }
-        </nz-select>
+        </app-select>
       </div>
 
       <div class="form-actions">

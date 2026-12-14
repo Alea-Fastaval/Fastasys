@@ -173,7 +173,7 @@ describe('Sales outlets hub', () => {
     expect(dom().textContent).toContain('Synthetic One');
     button('common.edit: test-one');
     await fixture.whenStable();
-    const roleInput = dialog().querySelector<HTMLSelectElement>('select[name=role]');
+    const roleInput = dialog().querySelector<HTMLSelectElement>('app-select[name=role] select');
     if (!roleInput) throw new Error('Expected role selection');
     roleInput.value = 'Manager';
     roleInput.dispatchEvent(new Event('change'));

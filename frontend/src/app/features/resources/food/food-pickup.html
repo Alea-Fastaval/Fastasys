@@ -19,19 +19,16 @@
     <form class="field-form pickup-lookup" aria-labelledby="pickup-heading" (ngSubmit)="search()">
       <label>
         {{ 'foodManagement.serving' | translate }}
-        <select name="serving" [ngModel]="servingId()" (ngModelChange)="changeServing($event)" [disabled]="busy()">
-          <option [ngValue]="null">{{ 'foodManagement.chooseServing' | translate }}</option>
+        <app-select name="serving" [ngModel]="servingId()" (ngModelChange)="changeServing($event)" [disabled]="busy()">
+          <app-select-option [value]="null" [label]="'foodManagement.chooseServing' | translate" />
           @for (group of servingsByDay(); track group[0]) {
-          <optgroup [label]="servingDate(group[0])">
+          <app-select-group [label]="servingDate(group[0])">
             @for (serving of group[1]; track serving.id) {
-            <option [ngValue]="serving.id">
-              {{ serving.date | date: 'dd/MM' }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{
-              serving.startsAt.slice(0, 5) }}-{{ serving.endsAt.slice(0, 5) }}
-            </option>
+            <app-select-option [value]="serving.id" label="{{ serving.date | date: 'dd/MM' }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{ serving.startsAt.slice(0, 5) }}-{{ serving.endsAt.slice(0, 5) }}" />
             }
-          </optgroup>
+          </app-select-group>
           }
-        </select>
+        </app-select>
       </label>
       @if (servings().length === 0 && !busy()) {
       <p>{{ 'foodManagement.noServings' | translate }}</p>
@@ -89,12 +86,12 @@
         @if (available().length > 1) {
         <label>
           {{ 'foodManagement.chooseDish' | translate }}
-          <select name="dish" [ngModel]="selectedDish()" (ngModelChange)="chooseDish($event)" [disabled]="busy()">
-            <option [ngValue]="null">{{ 'foodManagement.chooseDish' | translate }}</option>
+          <app-select name="dish" [ngModel]="selectedDish()" (ngModelChange)="chooseDish($event)" [disabled]="busy()">
+            <app-select-option [value]="null" [label]="'foodManagement.chooseDish' | translate" />
             @for (order of available(); track order.foodTypeId) {
-            <option [ngValue]="order.foodTypeId">{{ dishName(order.foodTypeId, true) }} · {{ order.remaining }}</option>
+            <app-select-option [value]="order.foodTypeId" label="{{ dishName(order.foodTypeId, true) }} · {{ order.remaining }}" />
             }
-          </select>
+          </app-select>
         </label>
         } @else {
         <p><strong>{{ dishName(available()[0].foodTypeId) }}</strong></p>

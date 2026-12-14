@@ -6,15 +6,15 @@
         'Internal signup preview') }}
       </h1>
       <label for="preview-language">{{ copy('Sprog', 'Language') }}</label>
-      <select
-        id="preview-language"
+      <app-select
+        inputId="preview-language"
         [value]="lang()"
         [disabled]="busy()"
-        (change)="changeLanguage($any($event.target).value)"
+        (valueChange)="changeLanguage($event)"
       >
-        <option value="da">Dansk</option>
-        <option value="en">English</option>
-      </select>
+        <app-select-option value="da" label="Dansk" />
+        <app-select-option value="en" label="English" />
+      </app-select>
     </div>
     @if (staffPreview) {
     <p>
@@ -201,29 +201,24 @@
                 </fieldset>
                 } @case ('select') {
                 <label [for]="inputId">{{ caption }} @if (field.detail) { ({{ field.detail }}) }</label>
-                <select
-                  [id]="inputId"
-                  [attr.aria-invalid]="issues.length ? 'true' : null"
-                  [attr.aria-describedby]="issues.length ? inputId + '-errors' : null"
+                <app-select native
+                  [inputId]="inputId"
+                  [ariaInvalid]="issues.length ? 'true' : null"
+                  [ariaDescribedBy]="issues.length ? inputId + '-errors' : null"
                   [value]="fieldValue(page.key, field.id)"
                   [required]="required(field)"
                   [disabled]="disabled"
-                  (change)="update(page.key, field.id, $any($event.target).value)"
+                  (valueChange)="update(page.key, field.id, $event)"
                 >
                   @if (!field.options.length || field.options[0].value !== '') {
-                  <option value="" [selected]="fieldValue(page.key, field.id) === ''">
-                    {{ copy('Ingen valgt', 'No selection') }}
-                  </option>
+                  <app-select-option value="" [label]="copy('Ingen valgt', 'No selection')" />
                   } @for (option of field.options; track $index) { @if (choiceVisibility(option, field) !== 'hidden') {
-                  <option
+                  <app-select-option
                     [value]="option.value"
-                    [selected]="fieldValue(page.key, field.id) === option.value"
                     [disabled]="choiceVisibility(option, field) === 'disabled'"
-                  >
-                    {{ label(option.text) }}
-                  </option>
+                   [label]="label(option.text)" />
                   } }
-                </select>
+                </app-select>
                 } @case ('text_area') {
                 <label [for]="inputId">{{ caption }}</label>
                 <textarea

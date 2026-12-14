@@ -3,8 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
-import { NzSelectModule } from 'ng-zorro-antd/select';
-import { Button, Card, Input } from '@shared/components';
+import { Button, Card, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { JsonObject, JsonValue, SignupConfigModule, UpdateSignupConfigValue } from '@shared/types';
@@ -51,7 +50,7 @@ export function configTree(value: JsonObject | JsonValue[], path: string[] = [])
  */
 @Component({
   selector: 'app-signup-config',
-  imports: [Button, Card, FormsModule, Input, NgTemplateOutlet, NzCheckboxModule, NzSelectModule, TranslatePipe],
+  imports: [Select, SelectChoice, Button, Card, FormsModule, Input, NgTemplateOutlet, NzCheckboxModule, TranslatePipe],
   templateUrl: './signup-config.html',
   styleUrl: './signup-config.scss',
 })

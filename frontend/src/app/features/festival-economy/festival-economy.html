@@ -15,11 +15,11 @@
   <div class="filters">
     <label
       >{{ 'economyDashboard.year' | translate }}
-      <select [ngModel]="selectedYear()" (ngModelChange)="changeYear($event)">
+      <app-select [ngModel]="selectedYear()" (ngModelChange)="changeYear($event)">
         @for (option of data()?.years ?? []; track option.year) {
-        <option [ngValue]="option.year">{{ option.year }}</option>
+        <app-select-option [value]="option.year" [label]="option.year" />
         }
-      </select>
+      </app-select>
     </label>
     <nav class="actions" [attr.aria-label]="'economyDashboard.title' | translate">
       @for (tab of panels; track tab) {
@@ -101,12 +101,12 @@
     <div class="filters">
       <label
         >{{ 'economyDashboard.compareYear' | translate }}
-        <select [ngModel]="comparisonYear()" (ngModelChange)="comparisonYear.set($event); rightPost.set(null)">
-          <option [ngValue]="null">{{ 'economyDashboard.selectYear' | translate }}</option>
+        <app-select [ngModel]="comparisonYear()" (ngModelChange)="comparisonYear.set($event); rightPost.set(null)">
+          <app-select-option [value]="null" [label]="'economyDashboard.selectYear' | translate" />
           @for (option of comparisonYears(); track option.year) {
-          <option [ngValue]="option.year">{{ option.year }}</option>
+          <app-select-option [value]="option.year" [label]="option.year" />
           }
-        </select>
+        </app-select>
       </label>
     </div>
     @if (otherYear(); as older) {
@@ -142,21 +142,21 @@
     <div class="filters">
       <label
         >{{ period.year }}
-        <select [ngModel]="leftPost()" (ngModelChange)="leftPost.set($event)">
-          <option [ngValue]="null">{{ 'economyDashboard.selectPost' | translate }}</option>
+        <app-select [ngModel]="leftPost()" (ngModelChange)="leftPost.set($event)">
+          <app-select-option [value]="null" [label]="'economyDashboard.selectPost' | translate" />
           @for (post of period.posts; track $index) {
-          <option [ngValue]="$index">{{ post.name }} · {{ owner(post.owner) }}</option>
+          <app-select-option [value]="$index" label="{{ post.name }} · {{ owner(post.owner) }}" />
           }
-        </select>
+        </app-select>
       </label>
       <label
         >{{ older.year }}
-        <select [ngModel]="rightPost()" (ngModelChange)="rightPost.set($event)">
-          <option [ngValue]="null">{{ 'economyDashboard.selectPost' | translate }}</option>
+        <app-select [ngModel]="rightPost()" (ngModelChange)="rightPost.set($event)">
+          <app-select-option [value]="null" [label]="'economyDashboard.selectPost' | translate" />
           @for (post of older.posts; track $index) {
-          <option [ngValue]="$index">{{ post.name }} · {{ owner(post.owner) }}</option>
+          <app-select-option [value]="$index" label="{{ post.name }} · {{ owner(post.owner) }}" />
           }
-        </select>
+        </app-select>
       </label>
     </div>
     @if (left(); as currentPost) { @if (right(); as olderPost) {

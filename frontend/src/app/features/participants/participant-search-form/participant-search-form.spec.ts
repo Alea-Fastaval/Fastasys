@@ -1,3 +1,4 @@
+import { selectOptions, selectLabel } from '@shared/components/select/select.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -113,21 +114,13 @@ describe('ParticipantSearchFormComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
-    const names = () =>
-      [...page.querySelectorAll('#participant-search-ticket-type option')]
-        .slice(1)
-        .map(option => option.textContent?.trim());
+    const picker = () => page.querySelector('app-select[name=nextTicketId]');
+    const names = () => selectOptions(fixture, picker()).slice(1).map(option => option.label);
     expect(names()).toEqual(['Indgang - Partout', 'Indgang - Enkelt common.weekdaysShort.Thursday', 'Alea medlemskab']);
-    expect(page.querySelectorAll('select.ticket-choice')).toHaveLength(0);
+    expect(page.querySelectorAll('app-select.ticket-choice')).toHaveLength(0);
 
     const add = async (label: string) => {
-      const picker = page.querySelector<HTMLSelectElement>('#participant-search-ticket-type');
-      assert(picker);
-      const option = [...picker.options].find(row => row.textContent?.trim() === label);
-      assert(option);
-      picker.value = option.value;
-      picker.dispatchEvent(new Event('change'));
-      fixture.detectChanges();
+      selectLabel(fixture, picker(), label);
       page.querySelector<HTMLButtonElement>('.add-ticket-filter button')?.click();
       fixture.detectChanges();
       await fixture.whenStable();
@@ -136,10 +129,9 @@ describe('ParticipantSearchFormComponent', () => {
     await add('Alea medlemskab');
     expect(names()).toEqual(['Indgang - Enkelt common.weekdaysShort.Thursday']);
 
-    const choices = page.querySelectorAll<HTMLSelectElement>('select.ticket-choice');
+    const choices = page.querySelectorAll('app-select.ticket-choice');
     expect(choices).toHaveLength(2);
-    choices[1].selectedIndex = 1;
-    choices[1].dispatchEvent(new Event('change'));
+    selectLabel(fixture, choices[1], 'participants.no');
     expect(toSearchStep(fixture.componentInstance.form()).criteria.tickets).toEqual([
       { ticketTypeId: 1, has: true },
       { ticketTypeId: 4, has: false },

@@ -1,4 +1,3 @@
-import { NzSelectModule } from 'ng-zorro-antd/select';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -14,7 +13,7 @@ import {
   UpdateParticipantSeatsDto,
   UpdateParticipantSeatsResult,
 } from '@shared/types';
-import { Card, Button } from '@shared/components';
+import { Card, Button, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { ParticipantFlash, ParticipantFlashService } from '../participant-flash.service';
 
@@ -62,7 +61,7 @@ export function canAddSeat(
 // of the wish's schedule with room for the role.
 @Component({
   selector: 'app-participant-seats',
-  imports: [Button, NzSelectModule, FormsModule, Card, TimeSpanPipe, TranslatePipe],
+  imports: [Select, SelectChoice, Button, FormsModule, Card, TimeSpanPipe, TranslatePipe],
   templateUrl: './participant-seats.html',
   styleUrl: './participant-seats.scss',
 })

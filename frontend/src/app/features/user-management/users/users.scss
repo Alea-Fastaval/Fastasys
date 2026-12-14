@@ -106,13 +106,6 @@
   max-inline-size: 15rem;
 }
 
-.role-filter select {
+.role-filter app-select {
   inline-size: 100%;
-  min-block-size: 2.75rem;
-  padding-inline: var(--fs-space-2);
-  border-radius: var(--fs-radius);
-  border: 1px solid var(--fs-control-border);
-  background: var(--fs-raised);
-  color: var(--fs-text);
-  font: inherit;
 }

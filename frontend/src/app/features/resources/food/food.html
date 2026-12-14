@@ -21,18 +21,15 @@
       <div class="field-form">
         <label
           >{{ 'foodManagement.serving' | translate }}
-          <select [ngModel]="servingId()" (ngModelChange)="selectServing($event)" [disabled]="busy()">
+          <app-select [ngModel]="servingId()" (ngModelChange)="selectServing($event)" [disabled]="busy()">
             @for (group of servingsByDay(); track group[0]) {
-            <optgroup [label]="servingDate(group[0])">
+            <app-select-group [label]="servingDate(group[0])">
               @for (serving of group[1]; track serving.id) {
-              <option [ngValue]="serving.id">
-                {{ serving.date | date: 'dd/MM' }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} ·
-                {{ serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0, 5) }}
-              </option>
+              <app-select-option [value]="serving.id" label="{{ serving.date | date: 'dd/MM' }} · {{ 'foodManagement.periods.' + serving.mealPeriod | translate }} · {{ serving.startsAt.slice(0, 5) }}–{{ serving.endsAt.slice(0, 5) }}" />
               }
-            </optgroup>
+            </app-select-group>
             }
-          </select>
+          </app-select>
         </label>
       </div>
       } @else if (!busy()) {
@@ -213,15 +210,12 @@
         </label>
         <label>
           {{ 'foodManagement.dish' | translate }}
-          <select name="orderDish" [(ngModel)]="orderDish" [compareWith]="sameOrderChoice" required>
-            <option [ngValue]="null">{{ 'foodManagement.chooseDish' | translate }}</option>
+          <app-select name="orderDish" [(ngModel)]="orderDish" [compareWith]="sameOrderChoice" required>
+            <app-select-option [value]="null" [label]="'foodManagement.chooseDish' | translate" />
             @for (choice of orderChoices(); track choice.serving.id + ':' + choice.foodTypeId) {
-            <option [ngValue]="choice">
-              {{ weekdayName(choice.serving.date) }} · {{ 'foodManagement.periods.' + choice.serving.mealPeriod |
-              translate }} · {{ dishName(choice.foodTypeId, true) }}
-            </option>
+            <app-select-option [value]="choice" label="{{ weekdayName(choice.serving.date) }} · {{ 'foodManagement.periods.' + choice.serving.mealPeriod | translate }} · {{ dishName(choice.foodTypeId, true) }}" />
             }
-          </select>
+          </app-select>
         </label>
         <div class="form-field portion-field">
           <label for="food-order-quantity">{{ 'foodManagement.totalPortions' | translate }}</label>
@@ -309,12 +303,12 @@
       <form class="field-form" (ngSubmit)="createOffer()">
         <label
           >{{ 'foodManagement.dish' | translate }}
-          <select name="offerDish" [(ngModel)]="offerDish" [disabled]="busy()">
-            <option [ngValue]="null">{{ 'foodManagement.chooseDish' | translate }}</option>
+          <app-select name="offerDish" [(ngModel)]="offerDish" [disabled]="busy()">
+            <app-select-option [value]="null" [label]="'foodManagement.chooseDish' | translate" />
             @for (order of person.orders; track order.foodTypeId) { @if (order.remaining > 0) {
-            <option [ngValue]="order.foodTypeId">{{ dishName(order.foodTypeId, true) }} · {{ order.remaining }}</option>
+            <app-select-option [value]="order.foodTypeId" label="{{ dishName(order.foodTypeId, true) }} · {{ order.remaining }}" />
             } }
-          </select>
+          </app-select>
         </label>
         <app-button appearance="primary" type="submit" [disabled]="busy() || !offerDish">
           {{ 'foodManagement.offerOne' | translate }}

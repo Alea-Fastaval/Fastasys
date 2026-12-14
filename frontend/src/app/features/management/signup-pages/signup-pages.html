@@ -245,17 +245,17 @@
           @if (loaded.page.sections.length) {
           <div class="question-palette">
             <label for="signup-question-type">{{ 'signupPages.questionType' | translate }}</label>
-            <nz-select
+            <app-select
               class="question-type"
-              nzId="signup-question-type"
+              inputId="signup-question-type"
               [ngModel]="paletteType()"
               (ngModelChange)="paletteType.set($event)"
-              [nzDisabled]="busy()"
+              [disabled]="busy()"
             >
               @for (type of itemTypes; track type) {
-              <nz-option [nzValue]="type" [nzLabel]="'signupPages.addItem.' + type | translate" />
+              <app-select-option [value]="type" [label]="'signupPages.addItem.' + type | translate" />
               }
-            </nz-select>
+            </app-select>
             <div
               cdkDropList
               [cdkDropListData]="null"

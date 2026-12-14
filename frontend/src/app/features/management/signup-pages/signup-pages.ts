@@ -17,8 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
-import { NzSelectModule } from 'ng-zorro-antd/select';
-import { Button, Input } from '@shared/components';
+import { Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { SignupFormPage, SignupFormPageSummary, SignupTexts, UpdateSignupFormPage } from '@shared/types';
@@ -94,7 +93,7 @@ interface LoadedPage {
 @Component({
   selector: 'app-signup-pages',
   imports: [
-    Button,
+    Select, SelectChoice, Button,
     CdkDrag,
     CdkDragHandle,
     CdkDropList,
@@ -104,7 +103,6 @@ interface LoadedPage {
     Input,
     NgTemplateOutlet,
     NzCheckboxModule,
-    NzSelectModule,
     RouterLink,
     TranslatePipe,
   ],

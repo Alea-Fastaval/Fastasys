@@ -42,20 +42,3 @@
   max-width: none;
   padding: 0;
 }
-
-// Native select menus also work when hosted in a modal dialog's top layer.
-.embedded select {
-  max-width: 100%;
-  width: 100%;
-  min-height: var(--fs-control-height);
-  padding: 0 var(--fs-space-2);
-  background: var(--fs-surface);
-  color: var(--fs-text);
-  border: 1px solid var(--fs-control-border);
-  border-radius: var(--fs-radius);
-}
-
-.embedded select:focus-visible {
-  outline: 2px solid var(--fs-focus);
-  outline-offset: 2px;
-}

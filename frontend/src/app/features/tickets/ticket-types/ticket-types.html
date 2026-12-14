@@ -81,34 +81,34 @@
     <div class="filters">
       <label>
         {{ 'tickets.workspace.search' | translate }}
-        <input appInput type="search" [value]="query()" (input)="filter($event, 'query')" />
+        <input appInput type="search" [value]="query()" (input)="filter($any($event.target).value, 'query')" />
       </label>
       <label>
         {{ 'tickets.fields.kind' | translate }}
-        <select [value]="kindFilter()" (change)="filter($event, 'kind')">
-          <option value="">{{ 'tickets.workspace.allKinds' | translate }}</option>
+        <app-select [value]="kindFilter()" (valueChange)="filter($event, 'kind')">
+          <app-select-option value="" [label]="'tickets.workspace.allKinds' | translate" />
           @for (kind of kinds; track kind) {
-          <option [value]="kind">{{ 'tickets.kinds.' + kind | translate }}</option>
+          <app-select-option [value]="kind" [label]="'tickets.kinds.' + kind | translate" />
           } @for (category of categories(); track category.id) {
-          <option [value]="'category:' + category.id">{{ categoryName(category) }}</option>
+          <app-select-option [value]="'category:' + category.id" [label]="categoryName(category)" />
           }
-        </select>
+        </app-select>
       </label>
       <label>
         {{ 'nav.signup' | translate }}
-        <select [value]="signupFilter()" (change)="filter($event, 'signup')">
-          <option value="">{{ 'tickets.workspace.anySignup' | translate }}</option>
-          <option value="offered">{{ 'tickets.workspace.offered' | translate }}</option>
-          <option value="not-offered">{{ 'tickets.workspace.notOffered' | translate }}</option>
-        </select>
+        <app-select [value]="signupFilter()" (valueChange)="filter($event, 'signup')">
+          <app-select-option value="" [label]="'tickets.workspace.anySignup' | translate" />
+          <app-select-option value="offered" [label]="'tickets.workspace.offered' | translate" />
+          <app-select-option value="not-offered" [label]="'tickets.workspace.notOffered' | translate" />
+        </app-select>
       </label>
       <label>
         {{ 'tickets.workspace.sort' | translate }}
-        <select [value]="sort()" (change)="sortBy($event)">
-          <option value="name">{{ 'tickets.fields.name' | translate }}</option>
-          <option value="price">{{ 'tickets.workspace.sortPrice' | translate }}</option>
-          <option value="sold">{{ 'tickets.workspace.sortSold' | translate }}</option>
-        </select>
+        <app-select [value]="sort()" (valueChange)="sortBy($event)">
+          <app-select-option value="name" [label]="'tickets.fields.name' | translate" />
+          <app-select-option value="price" [label]="'tickets.workspace.sortPrice' | translate" />
+          <app-select-option value="sold" [label]="'tickets.workspace.sortSold' | translate" />
+        </app-select>
       </label>
       @if (query() || kindFilter() || signupFilter()) {
       <app-button appearance="quiet" (click)="resetFilters()">{{ 'tickets.workspace.reset' | translate }}</app-button>

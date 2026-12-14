@@ -35,16 +35,16 @@
       <dd class="editing">
         <form class="inline-editor" (ngSubmit)="submitEdit(def)" (keydown.escape)="cancelEdit()">
           @switch (def.kind) { @case ('yesNo') {
-          <select name="value" [(ngModel)]="e.value">
-            <option [ngValue]="true">{{ 'participants.yes' | translate }}</option>
-            <option [ngValue]="false">{{ 'participants.no' | translate }}</option>
-          </select>
+          <app-select name="value" [(ngModel)]="e.value">
+            <app-select-option [value]="true" [label]="'participants.yes' | translate" />
+            <app-select-option [value]="false" [label]="'participants.no' | translate" />
+          </app-select>
           } @case ('select') {
-          <select name="value" [(ngModel)]="e.value">
+          <app-select name="value" [(ngModel)]="e.value">
             @for (option of def.options(); track option.value) {
-            <option [ngValue]="option.value">{{ option.label ?? (option.labelKey | translate) }}</option>
+            <app-select-option [value]="option.value" [label]="option.label ?? (option.labelKey | translate)" />
             }
-          </select>
+          </app-select>
           } @case ('date') {
           <input type="date" name="value" [(ngModel)]="e.value" />
           } @case ('number') {
@@ -52,25 +52,21 @@
           } @case ('optionalNumber') {
           <input type="number" name="value" [(ngModel)]="e.value" />
           } @case ('pronouns') {
-          <select name="first" [ngModel]="e.pronouns.first" (ngModelChange)="changeFirstPronoun($event)">
+          <app-select name="first" [ngModel]="e.pronouns.first" (ngModelChange)="changeFirstPronoun($event)">
             @if (!e.pronouns.first) {
-            <option value="" disabled></option>
+            <app-select-option value="" disabled label="" />
             } @for (code of pronounFirstChoices; track code) {
-            <option [value]="code" [disabled]="code === e.pronouns.second">
-              {{ pronounWord(code, p.preferredLanguage) }}
-            </option>
+            <app-select-option [value]="code" [disabled]="code === e.pronouns.second" [label]="pronounWord(code, p.preferredLanguage)" />
             }
-          </select>
+          </app-select>
           @if (hasSecondPronoun(e.pronouns)) {
           <span>/</span>
-          <select name="second" [ngModel]="e.pronouns.second" (ngModelChange)="changeSecondPronoun($event)">
-            <option value=""></option>
+          <app-select name="second" [ngModel]="e.pronouns.second" (ngModelChange)="changeSecondPronoun($event)">
+            <app-select-option value="" label="" />
             @for (code of pronounCodes; track code) {
-            <option [value]="code" [disabled]="code === e.pronouns.first">
-              {{ pronounWord(code, p.preferredLanguage) }}
-            </option>
+            <app-select-option [value]="code" [disabled]="code === e.pronouns.first" [label]="pronounWord(code, p.preferredLanguage)" />
             }
-          </select>
+          </app-select>
           } } @default {
           <input type="text" name="value" [(ngModel)]="e.value" />
           } }

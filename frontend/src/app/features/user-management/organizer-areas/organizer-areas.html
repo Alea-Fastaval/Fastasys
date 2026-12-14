@@ -125,20 +125,18 @@
         <div class="contact">
           <label
             >{{ 'organizerAreas.account' | translate }}
-            <select
+            <app-select
               [name]="group.key + '-user-' + index"
               [(ngModel)]="contact.userId"
               [required]="group.key === 'organizers'"
             >
-              <option [ngValue]="null">
-                {{ (group.key === 'organizers' ? 'organizerAreas.chooseUser' : 'organizerAreas.noUser') | translate }}
-              </option>
+              <app-select-option [value]="null" [label]="(group.key === 'organizers' ? 'organizerAreas.chooseUser' : 'organizerAreas.noUser') | translate" />
               @if (contact.userId !== null && !isListed(contact.userId)) {
-              <option [ngValue]="contact.userId">{{ contact.name }}</option>
+              <app-select-option [value]="contact.userId" [label]="contact.name" />
               } @for (person of people(); track person.id) {
-              <option [ngValue]="person.id">{{ person.name }}</option>
+              <app-select-option [value]="person.id" [label]="person.name" />
               }
-            </select>
+            </app-select>
           </label>
           @if (contact.userId === null && group.key !== 'organizers') {
           <label

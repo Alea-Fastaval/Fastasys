@@ -118,7 +118,7 @@
   }
 
   input,
-  select,
+  app-select,
   textarea {
     min-width: 0;
     width: 100%;
@@ -127,16 +127,6 @@
   small {
     color: var(--fs-muted);
   }
-}
-
-.form-field select {
-  min-height: var(--fs-control-height);
-  border: 1px solid var(--fs-control-border);
-  border-radius: var(--fs-radius);
-  background: var(--fs-surface);
-  color: var(--fs-text);
-  padding: 0.25rem;
-  font: inherit;
 }
 
 .catalogue-table table {

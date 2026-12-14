@@ -105,15 +105,14 @@
       </div>
       <div class="form-field">
         <label for="run-detail-role">{{ 'runs.chooseRole' | translate }}</label>
-        <nz-select nzId="run-detail-role" name="role" required [(ngModel)]="role">
+        <app-select inputId="run-detail-role" name="role" required [(ngModel)]="role">
           @for (option of roles; track option) {
-          <nz-option
-            [nzValue]="option"
-            [nzDisabled]="!canAdd(r, option)"
-            [nzLabel]="('runs.roleOptions.' + option | translate)"
-          />
+          <app-select-option
+            [value]="option"
+            [disabled]="!canAdd(r, option)"
+            [label]="('runs.roleOptions.' + option | translate)" />
           }
-        </nz-select>
+        </app-select>
       </div>
       <app-button appearance="primary" type="submit" [disabled]="busy() || seatForm.invalid">
         {{ 'runs.buttons.add' | translate }}

@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Badge, Button, Input } from '@shared/components';
+import { Badge, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { FestivalYearService } from '@shared/services/festival-year.service';
 import { NzDrawerModule } from 'ng-zorro-antd/drawer';
@@ -41,7 +41,7 @@ const endpoint = '/api/organizer-areas';
 
 @Component({
   selector: 'app-organizer-areas',
-  imports: [FormsModule, Badge, Button, Input, TranslatePipe, NzDrawerModule, NzModalModule, NzTableModule],
+  imports: [Select, SelectChoice, FormsModule, Badge, Button, Input, TranslatePipe, NzDrawerModule, NzModalModule, NzTableModule],
   templateUrl: './organizer-areas.html',
   styleUrl: './organizer-areas.scss',
 })

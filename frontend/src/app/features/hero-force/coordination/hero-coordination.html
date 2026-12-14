@@ -65,12 +65,12 @@
       <form (ngSubmit)="assign()">
         <label class="field"
           >{{ 'heroCoordination.chooseVolunteer' | translate }}
-          <select name="volunteer" [(ngModel)]="participantId">
-            <option [ngValue]="null">{{ 'heroCoordination.choose' | translate }}</option>
+          <app-select name="volunteer" [(ngModel)]="participantId">
+            <app-select-option [value]="null" [label]="'heroCoordination.choose' | translate" />
             @for (person of volunteers(); track person.participantId) {
-            <option [ngValue]="person.participantId">{{ person.name }} (#{{ person.participantId }})</option>
+            <app-select-option [value]="person.participantId" label="{{ person.name }} (#{{ person.participantId }})" />
             }
-          </select>
+          </app-select>
         </label>
         <label class="field"
           >{{ 'heroCoordination.participantId' | translate }}
@@ -134,12 +134,12 @@
       <form (ngSubmit)="createShift()">
         <label class="field"
           >{{ 'heroCoordination.category' | translate }}
-          <select name="category" [(ngModel)]="categoryId" required>
-            <option [ngValue]="null">{{ 'heroCoordination.choose' | translate }}</option>
+          <app-select name="category" [(ngModel)]="categoryId" required>
+            <app-select-option [value]="null" [label]="'heroCoordination.choose' | translate" />
             @for (category of overview.categories; track category.id) {
-            <option [ngValue]="category.id">{{ categoryName(category.id) }}</option>
+            <app-select-option [value]="category.id" [label]="categoryName(category.id)" />
             }
-          </select>
+          </app-select>
         </label>
         <label class="field"
           >{{ 'heroCoordination.shift' | translate }}<input name="title" maxlength="120" [(ngModel)]="title" required

@@ -8,17 +8,17 @@
   } } @if (modules().length) {
   <div class="form-field module-select">
     <label for="signup-config-module">{{ 'signupConfig.module' | translate }}</label>
-    <nz-select
-      nzId="signup-config-module"
+    <app-select
+      inputId="signup-config-module"
       name="module"
-      [nzPlaceHolder]="'signupConfig.chooseModule' | translate"
+      [placeholder]="'signupConfig.chooseModule' | translate"
       [ngModel]="moduleKey()"
       (ngModelChange)="moduleKey.set($event)"
     >
       @for (module of modules(); track module.key) {
-      <nz-option [nzValue]="module.key" [nzLabel]="module.key" />
+      <app-select-option [value]="module.key" [label]="module.key" />
       }
-    </nz-select>
+    </app-select>
   </div>
   } @if (module()) {
   <div class="settings">

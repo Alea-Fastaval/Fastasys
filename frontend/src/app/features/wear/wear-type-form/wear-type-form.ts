@@ -23,7 +23,7 @@ import {
   WearTypeDetail,
   WearTypeFieldsDto,
 } from '@shared/types';
-import { Button, Card, Checkbox, Input } from '@shared/components';
+import { Button, Card, Checkbox, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { WearFlashService } from '../wear-flash.service';
 import { KindGroup, byKind, kindKey } from '../wear-texts';
@@ -138,7 +138,7 @@ export function linkedImageIds(links: WearImageLink[]): number[] {
 // until "Fold ud" was clicked; here they are always shown.
 @Component({
   selector: 'app-wear-type-form',
-  imports: [Button, Checkbox, Input, NzCheckboxModule, FormsModule, Card, TranslatePipe],
+  imports: [Select, SelectChoice, Button, Checkbox, Input, NzCheckboxModule, FormsModule, Card, TranslatePipe],
   templateUrl: './wear-type-form.html',
   styleUrl: './wear-type-form.scss',
 })

@@ -1,3 +1,4 @@
+import { selectLabel } from '@shared/components/select/select.testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -64,13 +65,7 @@ describe('Budget overview', () => {
     expect(rows[0]?.textContent).toContain('1.200,00');
     expect(rows[1]?.textContent).toContain('0,00');
     expect(rows[1]?.textContent).toContain('festivalBudget.removedInProposal');
-    expect(page.querySelector('select')?.textContent).toContain('Infostand');
-
-    const select = page.querySelector<HTMLSelectElement>('select[name="scopeId"]');
-    if (!select) throw new Error('Missing proposal scope selector');
-    select.selectedIndex = [...select.options].findIndex(option => option.textContent === 'Infostand');
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    selectLabel(fixture, page.querySelector('app-select[name="scopeId"]'), 'Infostand');
     const form = page.querySelector<HTMLFormElement>('form.scope-selector');
     if (!form) throw new Error('Missing proposal form');
     form.dispatchEvent(new Event('submit'));

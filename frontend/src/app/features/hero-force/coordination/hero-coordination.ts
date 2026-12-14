@@ -3,7 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { Button, Card } from '@shared/components';
+import { Button, Card, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso, toConventionLocalInput } from '@shared/utils';
@@ -50,7 +50,7 @@ const api = '/api/hero-force/coordination';
 
 @Component({
   selector: 'app-hero-coordination',
-  imports: [FormsModule, NzTableModule, Button, Card, TranslatePipe],
+  imports: [Select, SelectChoice, FormsModule, NzTableModule, Button, Card, TranslatePipe],
   templateUrl: './hero-coordination.html',
   styleUrl: './hero-coordination.scss',
 })

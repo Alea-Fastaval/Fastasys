@@ -15,7 +15,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { ActivatedRoute, RedirectFunction, Router } from '@angular/router';
 import { ENTRANCE_KINDS, TICKET_KINDS, TicketCategory, TicketKind, TicketType } from '@shared/types';
-import { Button, Input } from '@shared/components';
+import { Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { priceText } from '../../participants/participant-price/participant-price';
@@ -55,7 +55,7 @@ const api = '/api/ticket-types';
 @Component({
   selector: 'app-ticket-types',
   imports: [
-    Button,
+    Select, SelectChoice, Button,
     Input,
     NgTemplateOutlet,
     NzTableModule,
@@ -188,8 +188,7 @@ export class TicketTypesComponent implements OnInit {
     target.update(current => ({ ...current, [group]: !wasOpen }));
   }
 
-  public sortBy(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  public sortBy(value: string): void {
     if (value === 'name' || value === 'price' || value === 'sold') this.sort.set(value);
   }
 
@@ -254,8 +253,7 @@ export class TicketTypesComponent implements OnInit {
       });
   }
 
-  public filter(event: Event, field: 'query' | 'kind' | 'signup'): void {
-    const value = (event.target as HTMLInputElement | HTMLSelectElement).value;
+  public filter(value: string, field: 'query' | 'kind' | 'signup'): void {
     (field === 'kind' ? this.kindFilter : field === 'signup' ? this.signupFilter : this.query).set(value);
     this.filteredDisclosure.set({});
   }

@@ -12,31 +12,31 @@
     <div class="choose">
       <div class="form-field">
         <label for="hero-availability-category">{{ 'participants.heroAvailability.category' | translate }}</label>
-        <nz-select nzId="hero-availability-category" name="chosenCategory" [(ngModel)]="chosenCategory">
-          <nz-option [nzValue]="null" [nzLabel]="('participants.entranceFoodWear.choose' | translate)" />
-          <nz-option [nzValue]="anyCategory" [nzLabel]="('participants.heroSignups.anyCategory' | translate)" />
+        <app-select inputId="hero-availability-category" name="chosenCategory" [(ngModel)]="chosenCategory">
+          <app-select-option [value]="null" [label]="('participants.entranceFoodWear.choose' | translate)" />
+          <app-select-option [value]="anyCategory" [label]="('participants.heroSignups.anyCategory' | translate)" />
           @for (category of p.categories; track category.id) {
-          <nz-option [nzValue]="category.id" [nzLabel]="category.nameDanish" />
+          <app-select-option [value]="category.id" [label]="category.nameDanish" />
           }
-        </nz-select>
+        </app-select>
       </div>
       <div class="form-field">
         <label for="hero-availability-day">{{ 'participants.heroAvailability.day' | translate }}</label>
-        <nz-select nzId="hero-availability-day" name="chosenDay" [(ngModel)]="chosenDay">
-          <nz-option [nzValue]="null" [nzLabel]="('participants.entranceFoodWear.choose' | translate)" />
+        <app-select inputId="hero-availability-day" name="chosenDay" [(ngModel)]="chosenDay">
+          <app-select-option [value]="null" [label]="('participants.entranceFoodWear.choose' | translate)" />
           @for (day of days(); track day) {
-          <nz-option [nzValue]="day" [nzLabel]="dayText(day)" />
+          <app-select-option [value]="day" [label]="dayText(day)" />
           }
-        </nz-select>
+        </app-select>
       </div>
       <div class="form-field narrow">
         <label for="hero-availability-period">{{ 'participants.heroAvailability.period' | translate }}</label>
-        <nz-select nzId="hero-availability-period" name="chosenPeriod" [(ngModel)]="chosenPeriod">
-          <nz-option [nzValue]="null" [nzLabel]="('participants.entranceFoodWear.choose' | translate)" />
+        <app-select inputId="hero-availability-period" name="chosenPeriod" [(ngModel)]="chosenPeriod">
+          <app-select-option [value]="null" [label]="('participants.entranceFoodWear.choose' | translate)" />
           @for (period of periods; track period) {
-          <nz-option [nzValue]="period" [nzLabel]="hours[period]" />
+          <app-select-option [value]="period" [label]="hours[period]" />
           }
-        </nz-select>
+        </app-select>
       </div>
       <app-button class="add-period" [disabled]="!canAdd()" (click)="add()" icon="plus">
         {{ 'participants.heroAvailability.add' | translate }}

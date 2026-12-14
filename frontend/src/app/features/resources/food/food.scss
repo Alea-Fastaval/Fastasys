@@ -89,8 +89,7 @@ fieldset.field-form {
   max-width: 42rem;
 }
 
-.field-form input,
-.field-form select {
+.field-form input {
   box-sizing: border-box;
   width: 100%;
   min-height: var(--fs-control-height);
@@ -100,6 +99,10 @@ fieldset.field-form {
   color: var(--fs-text);
   background: var(--fs-surface);
   font: inherit;
+}
+
+.field-form app-select {
+  width: 100%;
 }
 
 .table-scroll {

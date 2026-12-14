@@ -20,12 +20,12 @@
     </div>
     <div class="field">
       <label for="organizer-supervisor">{{ 'organizerDirectory.reportsTo' | translate }}</label>
-      <select id="organizer-supervisor" name="supervisor" [(ngModel)]="supervisorId">
-        <option [ngValue]="null">{{ 'organizerDirectory.notSet' | translate }}</option>
+      <app-select inputId="organizer-supervisor" name="supervisor" [(ngModel)]="supervisorId">
+        <app-select-option [value]="null" [label]="'organizerDirectory.notSet' | translate" />
         @for (candidate of entries(); track candidate.id) { @if (candidate.id !== entry.id) {
-        <option [ngValue]="candidate.id">{{ candidate.name }} (#{{ candidate.id }})</option>
+        <app-select-option [value]="candidate.id" label="{{ candidate.name }} (#{{ candidate.id }})" />
         } }
-      </select>
+      </app-select>
     </div>
     @if (saveError()) {
     <p role="alert">{{ 'organizerDirectory.' + saveError() | translate }}</p>

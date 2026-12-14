@@ -1,3 +1,4 @@
+import { selectLabel } from '@shared/components/select/select.testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -141,6 +142,10 @@ describe('internal participant signup preview', () => {
   }
 
   function fill(selector: string, value: string): void {
+    if (selector === '#preview-language') {
+      selectLabel(fixture, query(selector).closest('app-select'), value === 'en' ? 'English' : 'Dansk');
+      return;
+    }
     const node = query<HTMLInputElement | HTMLSelectElement>(selector);
     node.value = value;
     node.dispatchEvent(new Event(node instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));

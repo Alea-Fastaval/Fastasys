@@ -150,15 +150,12 @@
         <div class="editor-pair">
           <label
             >{{ 'festivalBudget.post' | translate }}
-            <select [name]="'target' + index" required [(ngModel)]="item.key">
-              <option value="">{{ 'festivalBudget.chooseScope' | translate }}</option>
+            <app-select [name]="'target' + index" required [(ngModel)]="item.key">
+              <app-select-option value="" [label]="'festivalBudget.chooseScope' | translate" />
               @for (target of choices(); track targetKey(target)) {
-              <option [value]="targetKey(target)">
-                {{ target.post }} · {{ target.title }} · {{ target.owner || ('festivalBudget.sharedOwner' | translate)
-                }}
-              </option>
+              <app-select-option [value]="targetKey(target)" label="{{ target.post }} · {{ target.title }} · {{ target.owner || ('festivalBudget.sharedOwner' | translate) }}" />
               }
-            </select>
+            </app-select>
           </label>
           <label
             >{{ 'receipts.amount' | translate }}

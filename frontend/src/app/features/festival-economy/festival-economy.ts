@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Button, Card } from '@shared/components';
+import { Button, Card, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { NzTableModule } from 'ng-zorro-antd/table';
@@ -45,7 +45,7 @@ type Panel = 'overview' | 'history';
 
 @Component({
   selector: 'app-festival-economy',
-  imports: [FormsModule, Button, Card, TranslatePipe, NzTableModule],
+  imports: [Select, SelectChoice, FormsModule, Button, Card, TranslatePipe, NzTableModule],
   templateUrl: './festival-economy.html',
   styleUrl: './festival-economy.scss',
 })

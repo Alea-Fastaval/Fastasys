@@ -1,18 +1,17 @@
-import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CreateRunSeatDto, RUN_SEAT_ROLES, Run, RunSeatRole } from '@shared/types';
-import { Card, Button, Input } from '@shared/components';
+import { Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { RunFlashService } from '../run-flash.service';
 
 // Infosys hold/vis/:id:, plus adding and removing participants (Infosys groups/scheduleparticipant)
 @Component({
   selector: 'app-run-detail',
-  imports: [Button, Input, NzIconModule, NzSelectModule, FormsModule, RouterLink, Card, TimeSpanPipe, TranslatePipe],
+  imports: [Select, SelectChoice, Button, Input, NzIconModule, FormsModule, RouterLink, Card, TimeSpanPipe, TranslatePipe],
   templateUrl: './run-detail.html',
   styleUrl: './run-detail.scss',
 })

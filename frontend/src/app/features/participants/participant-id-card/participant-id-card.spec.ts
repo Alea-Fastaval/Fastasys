@@ -1,3 +1,4 @@
+import { selectLabel, selectOptions } from '@shared/components/select/select.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -101,10 +102,10 @@ describe('ParticipantIdCardComponent', () => {
 
     element.querySelector<HTMLElement>('.template-name')?.click();
     fixture.detectChanges();
-    const options = [...element.querySelectorAll('.template-select option')].map(o => o.textContent?.trim());
+    const options = selectOptions(fixture, element.querySelector('.template-select')).map(o => o.label);
     expect(options).toEqual(['Default (Arrangør27)', 'Arrangør27', 'Infonaut27']);
 
-    component.chooseTemplate(4);
+    selectLabel(fixture, element.querySelector('.template-select'), 'Infonaut27');
     const request = httpMock.expectOne('/api/participants/7/fields/idCardTemplateId');
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({ value: 4 });

@@ -58,30 +58,27 @@
         <div class="form-field">
           <label for="ticket-type-form-kind">{{ 'tickets.fields.kind' | translate }}</label>
           @if (inlineType !== undefined) {
-          <select
-            id="ticket-type-form-kind"
+          <app-select native
+            inputId="ticket-type-form-kind"
             name="kind"
             required
             [ngModel]="!f.ticketCategoryId ? (f.kind ?? '') : 'category:' + f.ticketCategoryId"
             (ngModelChange)="chooseKind(f, $event)"
           >
-            <option [ngValue]="''" disabled>{{ 'tickets.workspace.choose' | translate }}</option>
+            <app-select-option [value]="''" disabled [label]="'tickets.workspace.choose' | translate" />
             @for (kind of kinds; track kind) {
-            <option [ngValue]="kind">{{ 'tickets.kinds.' + kind | translate }}</option>
+            <app-select-option [value]="kind" [label]="'tickets.kinds.' + kind | translate" />
             } @for (category of categories; track category.id) { @if (!category.isArchived || category.id ===
             f.ticketCategoryId) {
-            <option [ngValue]="'category:' + category.id">
-              {{ categoryName(category) }}{{ category.isArchived ? ' (' + ('tickets.categories.archived' | translate) +
-              ')' : '' }}
-            </option>
+            <app-select-option [value]="'category:' + category.id" label="{{ categoryName(category) }}{{ category.isArchived ? ' (' + ('tickets.categories.archived' | translate) + ')' : '' }}" />
             } }
-          </select>
+          </app-select>
           } @else {
-          <nz-select nzId="ticket-type-form-kind" name="kind" required [(ngModel)]="f.kind">
+          <app-select inputId="ticket-type-form-kind" name="kind" required [(ngModel)]="f.kind">
             @for (kind of kinds; track kind) {
-            <nz-option [nzValue]="kind" [nzLabel]="('tickets.kinds.' + kind | translate)" />
+            <app-select-option [value]="kind" [label]="('tickets.kinds.' + kind | translate)" />
             }
-          </nz-select>
+          </app-select>
           }
         </div>
 
@@ -103,17 +100,17 @@
         <div class="form-field">
           <label for="ticket-type-form-age-group">{{ 'tickets.fields.ageGroup' | translate }}</label>
           @if (inlineType !== undefined) {
-          <select id="ticket-type-form-age-group" name="ageGroup" [(ngModel)]="f.ageGroup">
+          <app-select native inputId="ticket-type-form-age-group" name="ageGroup" [(ngModel)]="f.ageGroup">
             @for (group of ageGroups; track group) {
-            <option [ngValue]="group">{{ 'tickets.ageGroups.' + group | translate }}</option>
+            <app-select-option [value]="group" [label]="'tickets.ageGroups.' + group | translate" />
             }
-          </select>
+          </app-select>
           } @else {
-          <nz-select nzId="ticket-type-form-age-group" name="ageGroup" [(ngModel)]="f.ageGroup">
+          <app-select inputId="ticket-type-form-age-group" name="ageGroup" [(ngModel)]="f.ageGroup">
             @for (group of ageGroups; track group) {
-            <nz-option [nzValue]="group" [nzLabel]="('tickets.ageGroups.' + group | translate)" />
+            <app-select-option [value]="group" [label]="('tickets.ageGroups.' + group | translate)" />
             }
-          </nz-select>
+          </app-select>
           }
         </div>
 
@@ -138,18 +135,18 @@
         <div class="form-field">
           <label for="ticket-type-form-day">{{ 'tickets.fields.day' | translate }}</label>
           @if (inlineType !== undefined) {
-          <select id="ticket-type-form-day" name="day" required [(ngModel)]="f.day">
-            <option [ngValue]="''" disabled>{{ 'tickets.workspace.choose' | translate }}</option>
+          <app-select native inputId="ticket-type-form-day" name="day" required [(ngModel)]="f.day">
+            <app-select-option [value]="''" disabled [label]="'tickets.workspace.choose' | translate" />
             @for (day of days(); track day) {
-            <option [ngValue]="day">{{ dayText(day) }}</option>
+            <app-select-option [value]="day" [label]="dayText(day)" />
             }
-          </select>
+          </app-select>
           } @else {
-          <nz-select nzId="ticket-type-form-day" name="day" required [(ngModel)]="f.day">
+          <app-select inputId="ticket-type-form-day" name="day" required [(ngModel)]="f.day">
             @for (day of days(); track day) {
-            <nz-option [nzValue]="day" [nzLabel]="dayText(day)" />
+            <app-select-option [value]="day" [label]="dayText(day)" />
             }
-          </nz-select>
+          </app-select>
           }
         </div>
         }
