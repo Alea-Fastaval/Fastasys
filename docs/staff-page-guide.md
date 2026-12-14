@@ -91,6 +91,11 @@ stays stable; writable signal values still change through `.set()` and `.update(
 Do not read a required view or content query before the matching view or
 content has rendered. Forwarded library inputs declared in `hostDirectives`
 keep their mappings.
+Use built-in template control flow (`@if`, `@for`, `@switch`) and `inject()` for
+Angular dependencies. Ordinary constructors that initialize state or take
+non-injected arguments do not need to be removed. ESLint enforces both Angular
+conventions.
+
 Run tests through `ng test` so Angular compiles these bindings before Vitest
 runs them.
 
