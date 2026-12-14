@@ -18,6 +18,6 @@ import type { ButtonAppearance } from './button';
   },
 })
 export class ButtonControl {
-  @Input('appButton') appearance: ButtonAppearance | 'bare' = 'secondary';
+  @Input() appearance: ButtonAppearance | 'bare' = 'secondary';
   @Input() size: 'default' | 'small' | 'large' = 'default';
 }

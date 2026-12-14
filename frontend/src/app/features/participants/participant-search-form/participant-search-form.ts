@@ -1,4 +1,3 @@
-import { NzRadioModule } from 'ng-zorro-antd/radio';
 import { Component, Input, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -16,7 +15,7 @@ import {
   SearchLogic,
   TicketTypeOption,
 } from '@shared/types';
-import { Card, Checkbox, Button, Select, SelectChoice } from '@shared/components';
+import { RadioChoice, RadioGroup, Card, Checkbox, Button, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { ticketSearchText, translatedShortDay } from '../../tickets/ticket-texts';
@@ -158,7 +157,7 @@ export function toSearchStep(form: SearchForm): CriteriaSearchStep {
 // is main's model, not Infosys's meal times.
 @Component({
   selector: 'app-participant-search-form',
-  imports: [Select, SelectChoice, Button, NzRadioModule, FormsModule, Checkbox, Card, TranslatePipe],
+  imports: [RadioChoice, RadioGroup, Select, SelectChoice, Button, FormsModule, Checkbox, Card, TranslatePipe],
   templateUrl: './participant-search-form.html',
   styleUrl: './participant-search-form.scss',
 })

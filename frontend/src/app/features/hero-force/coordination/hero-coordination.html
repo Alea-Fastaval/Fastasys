@@ -17,8 +17,13 @@
     <app-checkbox class="inline" [ngModel]="vacanciesOnly()" (ngModelChange)="vacanciesOnly.set($event)">
       {{ 'heroCoordination.vacanciesOnly' | translate }}
     </app-checkbox>
-    <nz-table #shiftTable [nzData]="shifts()" [nzNoResult]="'heroCoordination.noShifts' | translate" nzSize="small">
-      <thead>
+    <app-table
+      #shiftTable="fastasysTable"
+      [data]="shifts()"
+      [noResult]="'heroCoordination.noShifts' | translate"
+      size="small"
+    >
+      <ng-template #tableHead>
         <tr>
           <th scope="col">{{ 'heroCoordination.shift' | translate }}</th>
           <th scope="col">{{ 'heroCoordination.period' | translate }}</th>
@@ -26,9 +31,9 @@
           <th scope="col">{{ 'heroCoordination.vacancies' | translate }}</th>
           <th scope="col">{{ 'heroCoordination.people' | translate }}</th>
         </tr>
-      </thead>
-      <tbody>
-        @for (row of shiftTable.data; track row.id) {
+      </ng-template>
+      <ng-template #tableBody>
+        @for (row of shiftTable.displayedRows; track row.id) {
         <tr>
           <td>{{ row.title }}<br />{{ categoryName(row.availabilityCategoryId, row.categoryName) }}</td>
           <td>{{ time(row.startTime).replace('T', ' ') }} – {{ time(row.endTime).replace('T', ' ') }}</td>
@@ -44,8 +49,8 @@
           </td>
         </tr>
         }
-      </tbody>
-    </nz-table>
+      </ng-template>
+    </app-table>
     @if (shift(); as row) {
     <section>
       <h3>{{ row.title }}</h3>
@@ -88,29 +93,29 @@
       >{{ 'heroCoordination.dateFilter' | translate }}
       <input appInput type="date" [ngModel]="day()" (ngModelChange)="day.set($event)" />
     </label>
-    <nz-table
-      #availabilityTable
-      [nzData]="availability()"
-      [nzNoResult]="'heroCoordination.noAvailability' | translate"
-      nzSize="small"
+    <app-table
+      #availabilityTable="fastasysTable"
+      [data]="availability()"
+      [noResult]="'heroCoordination.noAvailability' | translate"
+      size="small"
     >
-      <thead>
+      <ng-template #tableHead>
         <tr>
           <th scope="col">{{ 'heroCoordination.volunteer' | translate }}</th>
           <th scope="col">{{ 'heroCoordination.period' | translate }}</th>
           <th scope="col">{{ 'heroCoordination.category' | translate }}</th>
         </tr>
-      </thead>
-      <tbody>
-        @for (entry of availabilityTable.data; track $index) {
+      </ng-template>
+      <ng-template #tableBody>
+        @for (entry of availabilityTable.displayedRows; track $index) {
         <tr>
           <td>{{ entry.name }} (#{{ entry.participantId }})</td>
           <td>{{ entry.date }} · {{ 'heroCoordination.' + entry.period | translate }}</td>
           <td>{{ categoryName(entry.categoryId) }}</td>
         </tr>
         }
-      </tbody>
-    </nz-table>
+      </ng-template>
+    </app-table>
   </app-card>
 
   <div class="form-grid">

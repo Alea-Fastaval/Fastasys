@@ -14,7 +14,7 @@
   <nav class="section-nav" [attr.aria-label]="'catalog.contents' | translate">
     @for (section of sections; track section.id) {
     <a [routerLink]="[]" [fragment]="section.id">
-      <span nz-icon [nzType]="section.icon" aria-hidden="true"></span>
+      <span appIcon [type]="section.icon" aria-hidden="true"></span>
       {{ ('catalog.' + section.id) | translate }}
     </a>
     }
@@ -115,15 +115,15 @@
         </div>
         <div class="form-field">
           <label for="catalog-calendar">{{ 'catalog.calendar' | translate }}</label>
-          <nz-date-picker
-            nzId="catalog-calendar"
-            nzFormat="dd/MM/yyyy"
-            nzInputReadOnly
-            [nzAllowClear]="false"
+          <app-date-picker
+            inputId="catalog-calendar"
+            format="dd/MM/yyyy"
+            inputReadOnly
+            [allowClear]="false"
             [ngModel]="exampleDate()"
             (ngModelChange)="exampleDate.set($event)"
           />
-          <code>nz-date-picker</code>
+          <code>app-date-picker</code>
         </div>
         <div class="form-field">
           <label for="catalog-notes">{{ 'catalog.notes' | translate }}</label>
@@ -143,7 +143,7 @@
   <section id="tables" aria-labelledby="tables-title" class="specimen">
     <header>
       <h2 id="tables-title">{{ 'catalog.tables' | translate }}</h2>
-      <code>nz-table</code>
+      <code>app-table · disableStripedRows</code>
     </header>
     <div class="specimen-body">
       <div class="inline-samples">
@@ -155,32 +155,36 @@
           (click)="tableState.set(state)"
         />
         }
+        <app-checkbox [checked]="disableStriping()" (checkedChange)="disableStriping.set($event)">
+          {{ 'catalog.disableStripedRows' | translate }}
+        </app-checkbox>
       </div>
-      <nz-table
-        #sampleTable
-        [nzData]="tableRows()"
-        [nzShowPagination]="false"
-        [nzLoading]="tableState() === 'loading'"
+      <app-table
+        #sampleTable="fastasysTable"
+        [disableStripedRows]="disableStriping()"
+        [data]="tableRows()"
+        [showPagination]="false"
+        [loading]="tableState() === 'loading'"
         [attr.aria-busy]="tableState() === 'loading'"
-        nzSize="small"
+        size="small"
       >
-        <thead>
+        <ng-template #tableHead>
           <tr>
             <th scope="col">{{ 'catalog.name' | translate }}</th>
-            <th scope="col" nzAlign="right">{{ 'catalog.capacity' | translate }}</th>
+            <th appCellAlign scope="col" align="right">{{ 'catalog.capacity' | translate }}</th>
             <th scope="col">{{ 'catalog.status' | translate }}</th>
           </tr>
-        </thead>
-        <tbody>
-          @for (row of sampleTable.data; track row.id) {
+        </ng-template>
+        <ng-template #tableBody>
+          @for (row of sampleTable.displayedRows; track row.id) {
           <tr>
             <td>{{ row.name | translate }}</td>
-            <td nzAlign="right">{{ row.quantity }}</td>
+            <td appCellAlign align="right">{{ row.quantity }}</td>
             <td><app-badge [variant]="row.status">{{ ('catalog.badge.' + row.status) | translate }}</app-badge></td>
           </tr>
           }
-        </tbody>
-      </nz-table>
+        </ng-template>
+      </app-table>
     </div>
   </section>
 
@@ -224,14 +228,14 @@
   <section id="icons" aria-labelledby="icons-title" class="specimen">
     <header>
       <h2 id="icons-title">{{ 'catalog.icons' | translate }}</h2>
-      <code>nz-icon</code>
+      <code>appIcon</code>
     </header>
     <div class="specimen-body">
       <p class="hint">{{ 'catalog.iconGuide' | translate }}</p>
       <ul class="icon-grid">
         @for (icon of icons; track icon.name + icon.theme) {
         <li>
-          <span nz-icon [nzType]="icon.name" [nzTheme]="icon.theme" aria-hidden="true"></span
+          <span appIcon [type]="icon.name" [theme]="icon.theme" aria-hidden="true"></span
           ><code>{{ icon.name }}{{ icon.theme ? " · " + icon.theme : "" }}</code>
         </li>
         }

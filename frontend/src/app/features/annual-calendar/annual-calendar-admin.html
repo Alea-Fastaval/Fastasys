@@ -30,23 +30,23 @@
       />
     </div>
     <div class="scroll" tabindex="0" role="region" [attr.aria-label]="'annualCalendar.title' | translate">
-      <nz-table
-        #table
-        nzSize="small"
-        [nzData]="rows()"
-        [nzShowPagination]="rows().length > 20"
-        [nzPageSize]="20"
-        [nzNoResult]="'annualCalendar.noEntries' | translate"
+      <app-table
+        #table="fastasysTable"
+        size="small"
+        [data]="rows()"
+        [showPagination]="rows().length > 20"
+        [pageSize]="20"
+        [noResult]="'annualCalendar.noEntries' | translate"
       >
-        <thead>
+        <ng-template #tableHead>
           <tr>
             @for (column of ['date', 'entryTitle', 'type', 'visibility', 'actions']; track column) {
             <th scope="col">{{ ('annualCalendar.' + column) | translate }}</th>
             }
           </tr>
-        </thead>
-        <tbody>
-          @for (entry of table.data; track entry.id) {
+        </ng-template>
+        <ng-template #tableBody>
+          @for (entry of table.displayedRows; track entry.id) {
           <tr>
             <td>{{ displayDate(entry) }}</td>
             <th scope="row">{{ entry.titleDa }}</th>
@@ -80,8 +80,8 @@
             </td>
           </tr>
           }
-        </tbody>
-      </nz-table>
+        </ng-template>
+      </app-table>
     </div>
   </div>
   } @else {
@@ -89,16 +89,16 @@
   } }
 </section>
 
-<nz-drawer
-  [nzVisible]="!!editing"
-  [nzWidth]="'min(100vw, 35rem)'"
-  [nzTitle]="(editing?.id ? 'annualCalendar.edit' : 'annualCalendar.create') | translate"
-  [nzMaskClosable]="!busy()"
-  [nzKeyboard]="!busy()"
-  [nzClosable]="!busy()"
-  (nzOnClose)="close()"
+<app-drawer
+  [visible]="!!editing"
+  [width]="'min(100vw, 35rem)'"
+  [title]="(editing?.id ? 'annualCalendar.edit' : 'annualCalendar.create') | translate"
+  [maskClosable]="!busy()"
+  [keyboard]="!busy()"
+  [closable]="!busy()"
+  (closed)="close()"
 >
-  <ng-container *nzDrawerContent>
+  <ng-template>
     @if (editing; as form) {
     <form #entryForm="ngForm" (ngSubmit)="save()" class="editor">
       @if (error()) {
@@ -163,27 +163,27 @@
       </div>
     </form>
     }
-  </ng-container>
-</nz-drawer>
+  </ng-template>
+</app-drawer>
 
-<nz-modal
-  [nzVisible]="!!removing"
-  [nzTitle]="'annualCalendar.remove' | translate"
-  [nzOkText]="'annualCalendar.remove' | translate"
-  [nzCancelText]="'common.cancel' | translate"
-  [nzOkDanger]="true"
-  [nzOkLoading]="busy()"
-  [nzKeyboard]="!busy()"
-  [nzMaskClosable]="!busy()"
-  [nzClosable]="!busy()"
-  (nzOnCancel)="removing = null; error.set('')"
-  (nzOnOk)="remove()"
+<app-modal
+  [visible]="!!removing"
+  [title]="'annualCalendar.remove' | translate"
+  [okText]="'annualCalendar.remove' | translate"
+  [cancelText]="'common.cancel' | translate"
+  [okDanger]="true"
+  [okLoading]="busy()"
+  [keyboard]="!busy()"
+  [maskClosable]="!busy()"
+  [closable]="!busy()"
+  (cancelled)="removing = null; error.set('')"
+  (confirmed)="remove()"
 >
-  <ng-container *nzModalContent>
+  <ng-template>
     <p><strong>{{ removing?.titleDa }}</strong></p>
     <p>{{ 'annualCalendar.removeHelp' | translate }}</p>
     @if (error()) {
     <p role="alert">{{ error() | translate }}</p>
     }
-  </ng-container>
-</nz-modal>
+  </ng-template>
+</app-modal>

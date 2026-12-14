@@ -2322,6 +2322,7 @@
     "buttons": "Knapper",
     "forms": "Felter og valg",
     "tables": "Tabeller",
+    "disableStripedRows": "Slå zebrastriber fra",
     "cards": "Kort",
     "feedback": "Beskeder og mærkater",
     "icons": "Ikoner",

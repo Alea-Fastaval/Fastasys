@@ -38,7 +38,7 @@
 .table-wrap {
   overflow: auto;
 }
-nz-table {
+app-table {
   display: block;
   min-width: 55rem;
 }
@@ -47,7 +47,9 @@ nz-table {
   text-align: start;
   font-weight: normal;
   border-block-end: 1px solid var(--fs-divider);
+  transition: background 0.3s;
 }
+
 .area-cell small {
   display: block;
 }

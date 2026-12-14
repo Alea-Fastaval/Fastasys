@@ -38,15 +38,29 @@ implement it. Label any prototype behavior that the PR does not implement.
    `for`, or wrap the control in its label. Use its `native` variant
    only in a native modal dialog or when the form relies on browser
    validation. Show status in text, not color alone.
-4. **Tables.** Use NG-ZORRO's `nz-table`, compact where there are many
-   records. Use semantic column/row headers, consistent row hover and
-   keyboard-accessible actions. Keep any horizontal scroll inside the
-   table region, not across the whole page. Use pagination when the
-   dataset warrants it, not to hide an otherwise manageable catalog.
+4. **Tables.** Use the shared `app-table`, compact where there are many
+   records. Supply header rows through `<ng-template #tableHead>` and one
+   `<ng-template #tableBody>` per semantic row group. Use
+   `#table="fastasysTable"` and `table.displayedRows` for paginated data.
+   Zebra stripes are on by default. Set `[disableStripedRows]="true"`
+   only when needed; plain HTML tables use the `DisableStripedRows`
+   directive for that opt-out. Keep horizontal scrolling inside the table
+   region, with semantic headers and keyboard-accessible actions.
 
 For a staff table with a drawer, see
 [Arrangørområder](../frontend/src/app/features/user-management/organizer-areas/organizer-areas.html).
 It's a concrete example, not a component to copy and fork.
+
+## Component inputs
+
+Features and the app shell consume UI from `@shared/components`. Do not
+import NG ZORRO controls or use its tags or template directives in a feature.
+Add or extend a shared component when one is missing. Keep NG ZORRO bindings
+inside the shared implementation and global setup inside `app.config.ts`.
+
+Name public inputs for what they do: `data`, `loading`, `size`,
+`showPagination`, `frontPagination`, `noResult`, and so on. Component
+selectors and marker directives identify the control but are not inputs.
 
 ## Before asking for review
 

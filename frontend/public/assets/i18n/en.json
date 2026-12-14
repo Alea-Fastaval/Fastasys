@@ -2259,6 +2259,7 @@
     "buttons": "Buttons",
     "forms": "Form controls",
     "tables": "Tables",
+    "disableStripedRows": "Disable striped rows",
     "cards": "Cards",
     "feedback": "Messages and badges",
     "icons": "Icons",

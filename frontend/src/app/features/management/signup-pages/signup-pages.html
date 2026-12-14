@@ -44,7 +44,8 @@
         @if (pages().length > 1) {
         <div class="edit-page-order">
           <button
-            appButton="secondary"
+            appButton
+            appearance="secondary"
             type="button"
             [attr.aria-expanded]="pendingOrder() !== null"
             [disabled]="busy()"

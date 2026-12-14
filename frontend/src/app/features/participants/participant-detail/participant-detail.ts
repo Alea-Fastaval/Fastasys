@@ -556,7 +556,7 @@ export class ParticipantDetailComponent {
   public onKeyUp(event: KeyboardEvent): void {
     if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.altKey || event.ctrlKey) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest('textarea, input, select, nz-select') || this.editor()) return;
+    if (target?.closest('textarea, input, select, app-select') || this.editor()) return;
 
     const participant = this.participant();
     const id = event.key === 'ArrowLeft' ? participant?.previousId : participant?.nextId;

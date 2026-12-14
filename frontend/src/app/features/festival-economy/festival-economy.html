@@ -58,15 +58,15 @@
     <h2>{{ 'economyDashboard.budgetActual' | translate }}</h2>
     <p>{{ 'economyDashboard.coverage' | translate }}</p>
     <div class="scroll">
-      <nz-table
-        #overview
-        [nzData]="period.posts"
-        nzSize="small"
-        [nzShowPagination]="period.posts.length > 20"
-        [nzPageSize]="20"
-        [nzNoResult]="'economyDashboard.empty' | translate"
+      <app-table
+        #overview="fastasysTable"
+        [data]="period.posts"
+        size="small"
+        [showPagination]="period.posts.length > 20"
+        [pageSize]="20"
+        [noResult]="'economyDashboard.empty' | translate"
       >
-        <thead>
+        <ng-template #tableHead>
           <tr>
             <th scope="col">{{ 'festivalBudget.post' | translate }}</th>
             <th scope="col">{{ 'festivalBudget.area' | translate }}</th>
@@ -75,9 +75,9 @@
             <th scope="col">{{ 'receipts.bookedExpense' | translate }}</th>
             <th scope="col">{{ 'economyDashboard.expenseRemaining' | translate }}</th>
           </tr>
-        </thead>
-        <tbody>
-          @for (post of overview.data; track post.scopeId + ':' + post.name) {
+        </ng-template>
+        <ng-template #tableBody>
+          @for (post of overview.displayedRows; track post.scopeId + ':' + post.name) {
           <tr>
             <th scope="row">{{ post.name }}</th>
             <td>{{ owner(post.owner) }}</td>
@@ -87,8 +87,8 @@
             <td>{{ amount(difference(post.budgetExpense, post.bookedExpense)) }}</td>
           </tr>
           }
-        </tbody>
-      </nz-table>
+        </ng-template>
+      </app-table>
     </div>
   </section>
   } @else {

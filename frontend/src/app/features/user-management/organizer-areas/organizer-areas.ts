@@ -1,12 +1,9 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Badge, Button, Input, Select, SelectChoice } from '@shared/components';
+import { Drawer, Modal, Table, Badge, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { FestivalYearService } from '@shared/services/festival-year.service';
-import { NzDrawerModule } from 'ng-zorro-antd/drawer';
-import { NzModalModule } from 'ng-zorro-antd/modal';
-import { NzTableModule } from 'ng-zorro-antd/table';
 import { firstValueFrom } from 'rxjs';
 
 interface Contact {
@@ -41,18 +38,7 @@ const endpoint = '/api/organizer-areas';
 
 @Component({
   selector: 'app-organizer-areas',
-  imports: [
-    Select,
-    SelectChoice,
-    FormsModule,
-    Badge,
-    Button,
-    Input,
-    TranslatePipe,
-    NzDrawerModule,
-    NzModalModule,
-    NzTableModule,
-  ],
+  imports: [Drawer, Modal, Table, Select, SelectChoice, FormsModule, Badge, Button, Input, TranslatePipe],
   templateUrl: './organizer-areas.html',
   styleUrl: './organizer-areas.scss',
 })

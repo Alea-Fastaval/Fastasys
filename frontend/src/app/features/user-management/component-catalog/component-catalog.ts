@@ -4,19 +4,31 @@ import { Component, Injector, afterNextRender, computed, effect, inject, signal 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Alert, Badge, Button, Card, Checkbox, Divider, Input, Select } from '@shared/components';
+import {
+  CellAlignment,
+  DatePicker,
+  IconControl,
+  Table,
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Divider,
+  Input,
+  Select,
+} from '@shared/components';
 import { fastasysIconExamples } from '@shared/components/icons';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { NativeDateAdapter, NzDateAdapter } from 'ng-zorro-antd/core/time';
-import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
-import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NZ_DATE_CONFIG } from 'ng-zorro-antd/i18n';
-import { NzTableModule } from 'ng-zorro-antd/table';
 
 @Component({
   selector: 'app-component-catalog',
   imports: [
+    CellAlignment,
+    DatePicker,
+    IconControl,
+    Table,
     Alert,
     Badge,
     Button,
@@ -26,16 +38,9 @@ import { NzTableModule } from 'ng-zorro-antd/table';
     Divider,
     FormsModule,
     Input,
-    NzDatePickerModule,
-    NzIconModule,
-    NzTableModule,
     RouterLink,
     Select,
     TranslatePipe,
-  ],
-  providers: [
-    { provide: NzDateAdapter, useClass: NativeDateAdapter },
-    { provide: NZ_DATE_CONFIG, useValue: { firstDayOfWeek: 1 } },
   ],
   templateUrl: './component-catalog.html',
   styleUrl: './component-catalog.scss',
@@ -73,6 +78,7 @@ export class ComponentCatalogComponent {
   readonly checked = signal(true);
   readonly pressed = signal(true);
   readonly tableStates = ['data', 'empty', 'loading'] as const;
+  readonly disableStriping = signal(false);
   readonly tableState = signal<'data' | 'empty' | 'loading'>('data');
   readonly tableRows = computed(() => (this.tableState() === 'data' ? [...this.rows] : []));
   readonly exampleDate = signal<Date | null>(new Date(2027, 2, 24));

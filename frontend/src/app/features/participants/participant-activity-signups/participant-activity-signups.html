@@ -102,7 +102,7 @@
     <ol cdkDropList (cdkDropListDropped)="drop($event)">
       @for (conflict of list; track conflict.scheduleId) {
       <li cdkDrag>
-        <span nz-icon nzType="holder" aria-hidden="true" cdkDragHandle class="handle"></span>
+        <span appIcon type="holder" aria-hidden="true" cdkDragHandle class="handle"></span>
         <span>{{ conflict.title }}</span>
       </li>
       }

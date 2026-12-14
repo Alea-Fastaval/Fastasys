@@ -58,11 +58,11 @@ describe('Participant food orders', () => {
     await vi.waitFor(() => expect(page.busy()).toBe(false));
     fixture.detectChanges();
     expect(root.querySelector('app-select')).toBeNull();
-    const days = root.querySelectorAll('nz-table tbody.ant-table-tbody');
+    const days = root.querySelectorAll('app-table tbody');
     expect(days, root.textContent ?? '').toHaveLength(2);
     expect(days[0].textContent).toMatch(/Thursday.*Lunch.*Falafel.*Vegan.*0.*0/s);
     expect(days[1].textContent).toMatch(/Friday.*Lunch.*Falafel.*Vegan.*7.*2/s);
-    expect(days[0].querySelectorAll('tr.ant-table-row')).toHaveLength(2);
+    expect(days[0].querySelectorAll('tr:not(.ant-table-placeholder)')).toHaveLength(2);
     page.selectSection('orders');
     page.orderParticipant = 42;
     await fixture.whenStable();

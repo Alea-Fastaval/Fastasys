@@ -1,8 +1,7 @@
-import { Button, Input } from '@shared/components';
+import { Button, Input, injectDialogClose } from '@shared/components';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NzModalRef } from 'ng-zorro-antd/modal';
 import { TranslatePipe } from '@shared/pipes';
 
 @Component({
@@ -18,7 +17,7 @@ import { TranslatePipe } from '@shared/pipes';
 })
 export class ChangePasswordDialog {
   private readonly http = inject(HttpClient);
-  private readonly dialogRef = inject(NzModalRef<ChangePasswordDialog, boolean>);
+  private readonly dialogRef = injectDialogClose<boolean>();
 
   public currentPassword = '';
   public newPassword = '';
@@ -26,7 +25,7 @@ export class ChangePasswordDialog {
   readonly error = signal<'wrongCurrentPassword' | 'newPasswordTooLong' | 'passwordChangeFailed' | null>(null);
 
   public cancel(): void {
-    if (!this.saving()) this.dialogRef.close();
+    if (!this.saving()) this.dialogRef();
   }
 
   public changePassword(): void {
@@ -38,7 +37,7 @@ export class ChangePasswordDialog {
     this.http
       .put<null>('/api/profile/password', { currentPassword: this.currentPassword, newPassword: this.newPassword })
       .subscribe({
-        next: () => this.dialogRef.close(true),
+        next: () => this.dialogRef(true),
         error: (error: HttpErrorResponse) => {
           this.saving.set(false);
 

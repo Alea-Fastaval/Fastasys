@@ -138,34 +138,36 @@
           <span class="field-label" id="player-language-label"
             >{{ 'activities.fields.playerLanguage' | translate }}</span
           >
-          <nz-radio-group
+          <app-radio-group
             role="radiogroup"
             aria-labelledby="player-language-label"
             name="playerLanguage"
-            nzName="playerLanguage"
             [(ngModel)]="f.playerLanguage"
           >
             @for (language of languages; track language) {
-            <label nz-radio [nzValue]="language">{{ 'activities.languages.' + language | translate }}</label>
+            <ng-template radioChoice [value]="language"
+              >{{ 'activities.languages.' + language | translate }}</ng-template
+            >
             }
-          </nz-radio-group>
+          </app-radio-group>
         </div>
 
         <div class="radio-field wide">
           <span class="field-label" id="gm-language-label"
             >{{ 'activities.fields.gameMasterLanguage' | translate }}</span
           >
-          <nz-radio-group
+          <app-radio-group
             role="radiogroup"
             aria-labelledby="gm-language-label"
             name="gameMasterLanguage"
-            nzName="gameMasterLanguage"
             [(ngModel)]="f.gameMasterLanguage"
           >
             @for (language of languages; track language) {
-            <label nz-radio [nzValue]="language">{{ 'activities.languages.' + language | translate }}</label>
+            <ng-template radioChoice [value]="language"
+              >{{ 'activities.languages.' + language | translate }}</ng-template
+            >
             }
-          </nz-radio-group>
+          </app-radio-group>
         </div>
 
         <div class="form-field">

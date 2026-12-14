@@ -21,23 +21,23 @@
   <section class="panel">
     <h2>{{ 'receipts.register' | translate }}</h2>
     <div class="scroll">
-      <nz-table
-        #table
-        [nzData]="rows()"
-        [nzShowPagination]="rows().length > 20"
-        [nzPageSize]="20"
-        nzSize="small"
-        [nzNoResult]="'receipts.empty' | translate"
+      <app-table
+        #table="fastasysTable"
+        [data]="rows()"
+        [showPagination]="rows().length > 20"
+        [pageSize]="20"
+        size="small"
+        [noResult]="'receipts.empty' | translate"
       >
-        <thead>
+        <ng-template #tableHead>
           <tr>
             @for (header of ['reference', 'description', 'date', 'amount', 'status', 'actions']; track header) {
             <th scope="col">{{ ('receipts.' + header) | translate }}</th>
             }
           </tr>
-        </thead>
-        <tbody>
-          @for (row of table.data; track row.id) {
+        </ng-template>
+        <ng-template #tableBody>
+          @for (row of table.displayedRows; track row.id) {
           <tr>
             <th scope="row">{{ row.reference }}</th>
             <td>
@@ -74,20 +74,20 @@
             </td>
           </tr>
           }
-        </tbody>
-      </nz-table>
+        </ng-template>
+      </app-table>
     </div>
   </section>
 </section>
-<nz-drawer
-  [nzVisible]="!!editor"
-  nzWidth="min(100vw, 36rem)"
-  [nzTitle]="(editor?.row?.reference || ('receipts.new' | translate))"
-  [nzKeyboard]="!busy()"
-  [nzMaskClosable]="!busy()"
-  (nzOnClose)="close()"
+<app-drawer
+  [visible]="!!editor"
+  width="min(100vw, 36rem)"
+  [title]="(editor?.row?.reference || ('receipts.new' | translate))"
+  [keyboard]="!busy()"
+  [maskClosable]="!busy()"
+  (closed)="close()"
 >
-  <ng-container *nzDrawerContent>
+  <ng-template>
     @if (editor; as form) {
     <form class="editor" #receiptForm="ngForm" (ngSubmit)="save()">
       @if (error()) {
@@ -199,22 +199,22 @@
       </div>
     </form>
     }
-  </ng-container>
-</nz-drawer>
-<nz-modal
-  [nzVisible]="!!decision"
-  [nzTitle]="('receipts.' + decision?.action) | translate"
-  [nzCancelText]="'festivalBudget.cancel' | translate"
-  [nzOkText]="'festivalBudget.confirm' | translate"
-  [nzMaskClosable]="!busy()"
-  [nzKeyboard]="!busy()"
-  [nzClosable]="!busy()"
-  [nzOkLoading]="busy()"
-  [nzOkDisabled]="!decision || (decision.action === 'void' && !reason.trim()) || (decision.action === 'reimburse' && !paymentDate)"
-  (nzOnCancel)="decision = null; error.set('')"
-  (nzOnOk)="apply()"
+  </ng-template>
+</app-drawer>
+<app-modal
+  [visible]="!!decision"
+  [title]="('receipts.' + decision?.action) | translate"
+  [cancelText]="'festivalBudget.cancel' | translate"
+  [okText]="'festivalBudget.confirm' | translate"
+  [maskClosable]="!busy()"
+  [keyboard]="!busy()"
+  [closable]="!busy()"
+  [okLoading]="busy()"
+  [okDisabled]="!decision || (decision.action === 'void' && !reason.trim()) || (decision.action === 'reimburse' && !paymentDate)"
+  (cancelled)="decision = null; error.set('')"
+  (confirmed)="apply()"
 >
-  <ng-container *nzModalContent>
+  <ng-template>
     @if (decision; as item) {
     <p>{{ item.row.reference }} · {{ label(item.row.amount) }}</p>
     <p>{{ ('receipts.help.' + item.action) | translate }}</p>
@@ -227,5 +227,5 @@
     } @if (error()) {
     <p role="alert">{{ error() | translate }}</p>
     } }
-  </ng-container>
-</nz-modal>
+  </ng-template>
+</app-modal>

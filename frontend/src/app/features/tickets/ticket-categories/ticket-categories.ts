@@ -14,8 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { NzTableModule } from 'ng-zorro-antd/table';
-import { Button, Input } from '@shared/components';
+import { Table, Button, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TICKET_KINDS, TicketCategory } from '@shared/types';
 import { TranslationService } from '@shared/services';
@@ -24,7 +23,7 @@ type CategoryEdit = Pick<TicketCategory, 'nameDa' | 'nameEn' | 'isArchived'>;
 
 @Component({
   selector: 'app-ticket-categories',
-  imports: [Checkbox, Button, Input, FormsModule, NzTableModule, TranslatePipe],
+  imports: [Table, Checkbox, Button, Input, FormsModule, TranslatePipe],
   templateUrl: './ticket-categories.html',
   styleUrl: './ticket-categories.scss',
 })

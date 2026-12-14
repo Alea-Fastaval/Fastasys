@@ -19,22 +19,22 @@
     <p>{{ 'participantPayments.scopeHelp' | translate }}</p>
     @if (state.entries.length) {
     <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="'participantPayments.title' | translate">
-      <nz-table
-        #payments
-        [nzData]="state.entries"
-        [nzShowPagination]="state.entries.length > 10"
-        [nzPageSize]="10"
-        nzSize="small"
+      <app-table
+        #payments="fastasysTable"
+        [data]="state.entries"
+        [showPagination]="state.entries.length > 10"
+        [pageSize]="10"
+        size="small"
       >
-        <thead>
+        <ng-template #tableHead>
           <tr>
             @for (column of ['reference', 'date', 'amount', 'fee', 'history']; track column) {
             <th scope="col">{{ ('participantPayments.' + column) | translate }}</th>
             }
           </tr>
-        </thead>
-        <tbody>
-          @for (entry of payments.data; track entry.id) {
+        </ng-template>
+        <ng-template #tableBody>
+          @for (entry of payments.displayedRows; track entry.id) {
           <tr>
             <th scope="row">{{ entry.bankReference }} @if (entry.note) { <small>{{ entry.note }}</small> }</th>
             <td>{{ entry.bookingDate }}<small>Fastaval {{ entry.festivalYear }}</small></td>
@@ -60,8 +60,8 @@
             </td>
           </tr>
           }
-        </tbody>
-      </nz-table>
+        </ng-template>
+      </app-table>
     </div>
     } @else {
     <p>{{ 'participantPayments.empty' | translate }}</p>
@@ -127,21 +127,21 @@
   </section>
   }
 </app-card>
-<nz-modal
-  [nzVisible]="!!reversing"
-  [nzTitle]="'participantPayments.reverse' | translate"
-  [nzOkText]="'participantPayments.reverse' | translate"
-  [nzCancelText]="'participants.cancel' | translate"
-  [nzOkDanger]="true"
-  [nzOkLoading]="busy()"
-  [nzOkDisabled]="!reason.trim() || busy()"
-  [nzMaskClosable]="!busy()"
-  [nzKeyboard]="!busy()"
-  [nzClosable]="!busy()"
-  (nzOnCancel)="reversing = null"
-  (nzOnOk)="reverse()"
+<app-modal
+  [visible]="!!reversing"
+  [title]="'participantPayments.reverse' | translate"
+  [okText]="'participantPayments.reverse' | translate"
+  [cancelText]="'participants.cancel' | translate"
+  [okDanger]="true"
+  [okLoading]="busy()"
+  [okDisabled]="!reason.trim() || busy()"
+  [maskClosable]="!busy()"
+  [keyboard]="!busy()"
+  [closable]="!busy()"
+  (cancelled)="reversing = null"
+  (confirmed)="reverse()"
 >
-  <ng-container *nzModalContent>
+  <ng-template>
     @if (reversing; as entry) {
     <p>{{ entry.bankReference }} · {{ amount(entry.amount) }}</p>
     <p>{{ 'participantPayments.reverseHelp' | translate }}</p>
@@ -152,5 +152,5 @@
     @if (error()) {
     <p role="alert">{{ error() | translate }}</p>
     } }
-  </ng-container>
-</nz-modal>
+  </ng-template>
+</app-modal>

@@ -115,8 +115,8 @@
       }
     </div>
     @if (catalog().sections.length) {
-    <nz-table class="ticket-catalog" nzTemplateMode nzSize="small" [nzShowPagination]="false">
-      <thead role="rowgroup">
+    <app-table class="ticket-catalog" templateMode size="small" [showPagination]="false">
+      <ng-template #tableHead>
         <tr role="row">
           <th scope="col" role="columnheader">{{ 'tickets.fields.name' | translate }}</th>
           <th scope="col" role="columnheader">{{ 'tickets.fields.day' | translate }}</th>
@@ -125,13 +125,14 @@
           <th scope="col" role="columnheader">{{ 'nav.signup' | translate }}</th>
           <th scope="col" role="columnheader">{{ 'tickets.workspace.actions' | translate }}</th>
         </tr>
-      </thead>
+      </ng-template>
       @for (section of catalog().sections; track section.key) {
-      <tbody role="rowgroup">
+      <ng-template #tableBody>
         <tr class="group-heading" role="row" [attr.data-section]="section.key">
           <th scope="rowgroup" role="rowheader" colspan="6">
             <button
-              appButton="bare"
+              appButton
+              appearance="bare"
               type="button"
               class="section-toggle"
               [attr.aria-expanded]="isGroupOpen(section.key)"
@@ -148,7 +149,8 @@
         <tr role="row" class="donation-summary" [attr.data-donation-kind]="group.kind">
           <th scope="row" role="rowheader" class="variant-identity">
             <button
-              appButton="bare"
+              appButton
+              appearance="bare"
               class="donation-toggle"
               type="button"
               [attr.aria-expanded]="isGroupOpen(group.kind)"
@@ -179,9 +181,9 @@
         } } } } @else { @for (type of section.tickets; track type.id) {
         <ng-container *ngTemplateOutlet="ticketRow; context: { $implicit: type, donation: false }" />
         } } }
-      </tbody>
+      </ng-template>
       }
-    </nz-table>
+    </app-table>
     } @else {
     <p class="empty" role="status">{{ 'tickets.workspace.noMatches' | translate }}</p>
     } } @else {

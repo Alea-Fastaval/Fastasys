@@ -100,8 +100,14 @@
     <h2>{{ 'festivalBudget.lines' | translate }}</h2>
     @if (working().length) {
     <div class="table-wrap">
-      <nz-table #lines [nzData]="working()" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="small">
-        <thead>
+      <app-table
+        #lines="fastasysTable"
+        [data]="working()"
+        [frontPagination]="false"
+        [showPagination]="false"
+        size="small"
+      >
+        <ng-template #tableHead>
           <tr>
             <th scope="col">{{ 'festivalBudget.kind' | translate }}</th>
             <th scope="col">{{ 'festivalBudget.postAndNote' | translate }}</th>
@@ -112,9 +118,9 @@
             <th scope="col">{{ 'festivalBudget.actions' | translate }}</th>
             }
           </tr>
-        </thead>
-        <tbody>
-          @for (line of lines.data; track line.id) {
+        </ng-template>
+        <ng-template #tableBody>
+          @for (line of lines.displayedRows; track line.id) {
           <tr>
             <td>{{ 'festivalBudget.' + line.kind | translate }}</td>
             <th scope="row">
@@ -141,8 +147,8 @@
             }
           </tr>
           }
-        </tbody>
-      </nz-table>
+        </ng-template>
+      </app-table>
     </div>
     } @else {
     <p>{{ 'festivalBudget.empty' | translate }}</p>
@@ -211,14 +217,14 @@
     <p>{{ 'festivalBudget.noPosts' | translate }}</p>
     } @else {
     <div class="table-wrap">
-      <nz-table
-        #overview
-        [nzData]="overviewRows()"
-        [nzFrontPagination]="false"
-        [nzShowPagination]="false"
-        nzSize="small"
+      <app-table
+        #overview="fastasysTable"
+        [data]="overviewRows()"
+        [frontPagination]="false"
+        [showPagination]="false"
+        size="small"
       >
-        <thead>
+        <ng-template #tableHead>
           <tr>
             <th scope="col">{{ 'festivalBudget.post' | translate }}</th>
             <th scope="col">{{ 'festivalBudget.area' | translate }}</th>
@@ -230,9 +236,9 @@
             <th scope="col" class="amount">{{ 'festivalBudget.proposedNet' | translate }}</th>
             <th scope="col">{{ 'festivalBudget.actions' | translate }}</th>
           </tr>
-        </thead>
-        <tbody>
-          @for (row of overview.data; track row.scope.id + ':' + row.name) {
+        </ng-template>
+        <ng-template #tableBody>
+          @for (row of overview.displayedRows; track row.scope.id + ':' + row.name) {
           <tr>
             <th scope="row">{{ row.name }}</th>
             <td>
@@ -258,8 +264,8 @@
             </td>
           </tr>
           }
-        </tbody>
-      </nz-table>
+        </ng-template>
+      </app-table>
     </div>
     }
   </section>
@@ -285,13 +291,13 @@
   } } }
 </section>
 
-<nz-drawer
-  [nzVisible]="!!editor"
-  [nzWidth]="'min(100vw, 32rem)'"
-  [nzTitle]="'festivalBudget.editLine' | translate"
-  (nzOnClose)="editor = null"
+<app-drawer
+  [visible]="!!editor"
+  [width]="'min(100vw, 32rem)'"
+  [title]="'festivalBudget.editLine' | translate"
+  (closed)="editor = null"
 >
-  <ng-container *nzDrawerContent>
+  <ng-template>
     @if (editor; as row) { @if (error()) {
     <p role="alert">{{ error() | translate }}</p>
     }
@@ -353,38 +359,38 @@
       >
     </form>
     }
-  </ng-container>
-</nz-drawer>
+  </ng-template>
+</app-drawer>
 
-<nz-modal
-  [nzVisible]="!!remove"
-  [nzTitle]="'festivalBudget.delete' | translate"
-  [nzOkText]="'festivalBudget.delete' | translate"
-  [nzCancelText]="'festivalBudget.cancel' | translate"
-  [nzOkDanger]="true"
-  (nzOnCancel)="remove = null"
-  (nzOnOk)="deleteLine()"
+<app-modal
+  [visible]="!!remove"
+  [title]="'festivalBudget.delete' | translate"
+  [okText]="'festivalBudget.delete' | translate"
+  [cancelText]="'festivalBudget.cancel' | translate"
+  [okDanger]="true"
+  (cancelled)="remove = null"
+  (confirmed)="deleteLine()"
 >
-  <ng-container *nzModalContent>
+  <ng-template>
     <p>{{ remove?.title }} · {{ amount((remove?.unitPrice ?? 0) * (remove?.quantity ?? 1)) }}</p>
     <p>{{ 'festivalBudget.deleteHelp' | translate }}</p>
-  </ng-container>
-</nz-modal>
+  </ng-template>
+</app-modal>
 
-<nz-modal
-  [nzVisible]="!!decision"
-  [nzTitle]="('festivalBudget.' + decision) | translate"
-  [nzOkText]="'festivalBudget.confirm' | translate"
-  [nzCancelText]="'festivalBudget.cancel' | translate"
-  [nzOkDisabled]="busy() || ((decision === 'return' || decision === 'correct') && !note.trim())"
-  [nzOkLoading]="busy()"
-  [nzClosable]="!busy()"
-  [nzMaskClosable]="!busy()"
-  [nzKeyboard]="!busy()"
-  (nzOnCancel)="decision = null"
-  (nzOnOk)="decision && change(decision)"
+<app-modal
+  [visible]="!!decision"
+  [title]="('festivalBudget.' + decision) | translate"
+  [okText]="'festivalBudget.confirm' | translate"
+  [cancelText]="'festivalBudget.cancel' | translate"
+  [okDisabled]="busy() || ((decision === 'return' || decision === 'correct') && !note.trim())"
+  [okLoading]="busy()"
+  [closable]="!busy()"
+  [maskClosable]="!busy()"
+  [keyboard]="!busy()"
+  (cancelled)="decision = null"
+  (confirmed)="decision && change(decision)"
 >
-  <ng-container *nzModalContent>
+  <ng-template>
     <p>{{ ('festivalBudget.help.' + decision) | translate }}</p>
     @if (decision === 'approve' || decision === 'correct' || decision === 'return') {
     <p>
@@ -398,5 +404,5 @@
     } @if (error()) {
     <p role="alert">{{ error() | translate }}</p>
     }
-  </ng-container>
-</nz-modal>
+  </ng-template>
+</app-modal>

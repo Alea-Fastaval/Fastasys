@@ -18,7 +18,7 @@
   } @else if (error(); as errorKey) {
   <section class="notice error" role="alert">
     <p>{{ errorKey | translate }}</p>
-    <button appButton="quiet" type="button" class="quiet-action" (click)="load()">
+    <button appButton appearance="quiet" type="button" class="quiet-action" (click)="load()">
       {{ 'access.retry' | translate }}
     </button>
   </section>

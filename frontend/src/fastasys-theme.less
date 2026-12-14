@@ -156,6 +156,7 @@
   --fs-secondary: light-dark(@navy, @fastaval-blue);
   --fs-secondary-hover: light-dark(#163d50, #e1f4ff);
   --fs-on-secondary: light-dark(@fastaval-white, #103443);
+  --fs-table-stripe: color-mix(in srgb, var(--fs-text) 4%, var(--fs-surface));
   --fs-selected: light-dark(@selected, #23384a);
   --fs-control-border: light-dark(@control-border, #7b93a8);
   --fs-divider: light-dark(@separator, #2d455b);
@@ -384,6 +385,30 @@ a.ant-btn {
   background: var(--fs-selected);
 }
 
+// Each table owns its stripe color; nested Zorro tables keep their own default.
+:where(nz-table, table:not(.ant-table table)) {
+  --fs-active-table-stripe: var(--fs-table-stripe);
+}
+
+:where(nz-table.fs-table-unstriped, table.fs-table-unstriped) {
+  --fs-active-table-stripe: initial;
+}
+
+// Keep existing custom cell backgrounds, row selection and hover above the default stripe.
+:where(
+  .ant-table-tbody > tr:nth-child(even of :not(.ant-table-placeholder, [nz-table-measure-row], [aria-hidden='true'])):not(:hover, :focus-within, .ant-table-row-selected) >
+    :is(td, th[scope='row']):not(.ant-table-cell-row-hover)
+),
+:where(table:not(.ant-table table) > tbody > tr:nth-child(even):not([aria-selected='true'])) {
+  background-color: var(--fs-active-table-stripe);
+}
+
+// Shared tables accept semantic rows supplied by a feature template.
+:where(app-table .ant-table-tbody > tr:not(.ant-table-placeholder, .ant-table-row-selected)):is(:hover, :focus-within)
+  > :where(td, th[scope='row']) {
+  background: @table-row-hover-bg;
+}
+
 // NG Zorro styles body cells as td. Match those styles on the serving row headers.
 .serving-times-table .ant-table-tbody {
   > tr > th {
@@ -393,7 +418,7 @@ a.ant-btn {
     transition: background 0.3s;
   }
 
-  > .ant-table-row:hover > th[scope='row'] {
+  > tr:hover > th[scope='row'] {
     background: @table-row-hover-bg;
   }
 }
