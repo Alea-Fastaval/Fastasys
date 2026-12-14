@@ -1,3 +1,4 @@
+import { BUDGET_PRIVILEGES } from '../../../features/festival-budget/festival-budget';
 import { WEAR_ENTRY_PRIVILEGES } from '../../../features/wear/wear-links';
 
 export interface NavigationLink {
@@ -134,15 +135,18 @@ export const navigation: readonly NavigationItem[] = [
     icon: 'dollar',
     activePaths: ['/economy'],
     links: [
-      { label: 'infosysNav.budgetOverview' },
       {
         label: 'infosysNav.accountingOverview',
-        path: '/economy/accounting-overview',
+        path: '/economy/overview',
         privileges: ['accounting_view', 'accounting_edit'],
         hideWhenUnavailable: true,
       },
-      { label: 'infosysNav.participantOverview' },
-      { label: 'infosysNav.onlinePayments' },
+      {
+        label: 'festivalBudget.title',
+        path: '/economy/budget',
+        privileges: BUDGET_PRIVILEGES,
+        hideWhenUnavailable: true,
+      },
     ],
   },
   {

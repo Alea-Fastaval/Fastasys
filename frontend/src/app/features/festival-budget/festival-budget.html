@@ -1,0 +1,346 @@
+<section class="budget-page">
+  <header class="budget-header">
+    <div>
+      @if (detail(); as data) {
+      <app-button size="small" appearance="quiet" [disabled]="dirty() || busy()" (click)="back()">
+        {{ 'festivalBudget.back' | translate }}
+      </app-button>
+      <h1>{{ 'festivalBudget.title' | translate }} · {{ name(data.scope) }} ({{ year() }})</h1>
+      @if (data.scope.subcategory) {
+      <p>{{ data.scope.subcategory }}</p>
+      } } @else {
+      <h1>{{ 'festivalBudget.title' | translate }}</h1>
+      <p>{{ 'festivalBudget.intro' | translate }}</p>
+      }
+    </div>
+    @if (detail(); as data) {
+    <div class="actions">
+      @if (editable()) {
+      <app-button icon="plus" [disabled]="busy() || working().length >= 500" (click)="edit()"
+        >{{ 'festivalBudget.add' | translate }}</app-button
+      >
+      } @if (data.canDraft && data.stage === 'draft') {
+      <app-button [disabled]="!dirty() || busy()" (click)="change('save')"
+        >{{ 'festivalBudget.save' | translate }}</app-button
+      >
+      <app-button
+        appearance="primary"
+        [disabled]="busy() || (!working().length && !data.version)"
+        (click)="confirm('submit')"
+      >
+        {{ 'festivalBudget.submit' | translate }}
+      </app-button>
+      } @if (data.canDraft && data.stage === 'submitted') {
+      <app-button [disabled]="busy()" (click)="confirm('withdraw')"
+        >{{ 'festivalBudget.withdraw' | translate }}</app-button
+      >
+      } @if (data.canReview && data.stage === 'submitted') {
+      <app-button [disabled]="busy()" (click)="confirm('return')">{{ 'festivalBudget.return' | translate }}</app-button>
+      <app-button appearance="primary" [disabled]="busy()" (click)="confirm('approve')"
+        >{{ 'festivalBudget.approve' | translate }}</app-button
+      >
+      } @if (data.canDraft && data.stage === 'approved' && !correcting()) {
+      <app-button [disabled]="busy()" (click)="confirm('revise')">{{ 'festivalBudget.revise' | translate }}</app-button>
+      @if (data.canReview) {
+      <app-button [disabled]="busy()" (click)="correcting.set(true)"
+        >{{ 'festivalBudget.correct' | translate }}</app-button
+      >
+      } } @if (correcting()) {
+      <app-button appearance="primary" [disabled]="!dirty() || busy()" (click)="confirm('correct')"
+        >{{ 'festivalBudget.approveCorrection' | translate }}</app-button
+      >
+      } @if (dirty() || correcting()) {
+      <app-button appearance="quiet" [disabled]="busy()" (click)="select(data.scope.id)"
+        >{{ 'festivalBudget.discard' | translate }}</app-button
+      >
+      }
+    </div>
+    }
+  </header>
+
+  @if (busy()) {
+  <p role="status">{{ 'festivalBudget.loading' | translate }}</p>
+  } @if (saved()) {
+  <p role="status">{{ 'festivalBudget.saved' | translate }}</p>
+  } @if (error()) {
+  <p role="alert">{{ error() | translate }}</p>
+  @if (!detail()) {
+  <app-button (click)="load()">{{ 'festivalBudget.reload' | translate }}</app-button>
+  } } @if (detail(); as data) {
+  <section class="workflow" aria-labelledby="budget-workflow">
+    <h2 id="budget-workflow">{{ 'festivalBudget.workflow' | translate }}</h2>
+    <ol>
+      @for (step of ['draft', 'submitted', 'approved']; track step) {
+      <li [attr.aria-current]="data.stage === step && !correcting() ? 'step' : null">
+        {{ 'festivalBudget.stage.' + step | translate }}
+      </li>
+      }
+    </ol>
+    <p>
+      @if (data.version) { {{ 'festivalBudget.currentVersion' | translate }} v{{ data.version }} } @if (data.stage !==
+      'approved' || correcting()) { · {{ 'festivalBudget.proposal' | translate }} v{{ data.version + 1 }} } @if
+      (dirty()) { · {{ 'festivalBudget.unsaved' | translate }} }
+    </p>
+  </section>
+
+  <div class="metrics">
+    @for (field of totalsFields; track field) {
+    <app-card [title]="'festivalBudget.' + field | translate">
+      <strong>{{ amount(preview()[field]) }}</strong>
+      <p>
+        {{ 'festivalBudget.approvedAmount' | translate }}: {{ data.version ? amount(data.approved[field]) : '—' }} @if
+        (data.version && data.stage !== 'approved' || correcting()) { · {{ 'festivalBudget.delta' | translate }} {{
+        amount(preview()[field] - data.approved[field]) }} }
+      </p>
+    </app-card>
+    }
+  </div>
+
+  <section class="panel">
+    <h2>{{ 'festivalBudget.lines' | translate }}</h2>
+    @if (working().length) {
+    <div class="table-wrap">
+      <nz-table #lines [nzData]="working()" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="small">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'festivalBudget.kind' | translate }}</th>
+            <th scope="col">{{ 'festivalBudget.postAndNote' | translate }}</th>
+            <th scope="col">{{ 'festivalBudget.calculation' | translate }}</th>
+            <th scope="col">{{ 'festivalBudget.priority' | translate }}</th>
+            <th scope="col" class="amount">{{ 'festivalBudget.amount' | translate }}</th>
+            @if (editable()) {
+            <th scope="col">{{ 'festivalBudget.actions' | translate }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of lines.data; track line.id) {
+          <tr>
+            <td>{{ 'festivalBudget.' + line.kind | translate }}</td>
+            <th scope="row">
+              <strong>{{ line.title }}</strong><small>{{ line.post }}</small> @if (line.note) {
+              <small>{{ line.note }}</small> }
+            </th>
+            <td>{{ line.quantity }} × {{ amount(line.unitPrice) }}</td>
+            <td>{{ 'festivalBudget.' + line.priority | translate }}</td>
+            <td class="amount">{{ amount(line.quantity * line.unitPrice) }}</td>
+            @if (editable()) {
+            <td>
+              <div class="actions">
+                <app-button size="small" [disabled]="busy()" (click)="edit(line)"
+                  >{{ 'festivalBudget.edit' | translate }}</app-button
+                >
+                <app-button size="small" [disabled]="busy() || working().length >= 500" (click)="edit(line, true)"
+                  >{{ 'festivalBudget.duplicate' | translate }}</app-button
+                >
+                <app-button size="small" appearance="danger" [disabled]="busy()" (click)="remove = line"
+                  >{{ 'festivalBudget.delete' | translate }}</app-button
+                >
+              </div>
+            </td>
+            }
+          </tr>
+          }
+        </tbody>
+      </nz-table>
+    </div>
+    } @else {
+    <p>{{ 'festivalBudget.empty' | translate }}</p>
+    }
+  </section>
+
+  @if (data.version && (data.stage !== 'approved' || correcting())) {
+  <section class="panel">
+    <h2>{{ 'festivalBudget.activeLines' | translate }} v{{ data.version }}</h2>
+    <ul class="plain-list">
+      @for (line of data.approvedLines; track line.id) {
+      <li>
+        <span>{{ line.post }} · {{ line.title }}</span>
+        <strong>{{ 'festivalBudget.' + line.kind | translate }} · {{ amount(line.quantity * line.unitPrice) }}</strong>
+      </li>
+      } @empty {
+      <li>{{ 'festivalBudget.empty' | translate }}</li>
+      }
+    </ul>
+  </section>
+  }
+
+  <section class="panel">
+    <h2>{{ 'festivalBudget.history' | translate }}</h2>
+    <ul class="plain-list">
+      @for (entry of data.history ?? []; track entry.number) {
+      <li>
+        <div>
+          <strong>{{ 'festivalBudget.' + entry.action | translate }} · v{{ entry.version }}</strong>
+          <small>{{ time(entry.atUtc) }} · {{ 'festivalBudget.userId' | translate }} {{ entry.actorId }}</small>
+          @if (entry.note) {
+          <p>{{ entry.note }}</p>
+          }
+        </div>
+        <strong>{{ amount(entry.totals.net) }}</strong>
+      </li>
+      } @empty {
+      <li>{{ 'festivalBudget.noHistory' | translate }}</li>
+      }
+    </ul>
+  </section>
+  } @else if (!busy() && !error()) {
+  <section class="panel">
+    <h2>{{ 'festivalBudget.overview' | translate }} {{ year() }}</h2>
+    @if (!scopes().length) {
+    <p>{{ 'festivalBudget.noScopes' | translate }}</p>
+    } @else {
+    <div class="table-wrap">
+      <nz-table #overview [nzData]="scopes()" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="small">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'festivalBudget.area' | translate }}</th>
+            <th scope="col">{{ 'festivalBudget.status' | translate }}</th>
+            @for (field of totalsFields; track field) {
+            <th scope="col" class="amount">{{ 'festivalBudget.' + field | translate }}</th>
+            }
+            <th scope="col">{{ 'festivalBudget.proposedNet' | translate }}</th>
+            <th scope="col">{{ 'festivalBudget.actions' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of overview.data; track row.scope.id) {
+          <tr>
+            <th scope="row">
+              {{ name(row.scope) }} @if (row.scope.subcategory) { <small>{{ row.scope.subcategory }}</small> }
+            </th>
+            <td>{{ 'festivalBudget.stage.' + row.stage | translate }} @if (row.version) { · v{{ row.version }} }</td>
+            @for (field of totalsFields; track field) {
+            <td class="amount">{{ row.version ? amount(row.approved[field]) : '—' }}</td>
+            }
+            <td>{{ row.stage === 'empty' || row.stage === 'approved' ? '—' : amount(row.proposed.net) }}</td>
+            <td>
+              <app-button size="small" (click)="select(row.scope.id)"
+                >{{ 'festivalBudget.open' | translate }}</app-button
+              >
+            </td>
+          </tr>
+          }
+        </tbody>
+      </nz-table>
+    </div>
+    }
+  </section>
+  }
+</section>
+
+<nz-drawer
+  [nzVisible]="!!editor"
+  [nzWidth]="'min(100vw, 32rem)'"
+  [nzTitle]="'festivalBudget.editLine' | translate"
+  (nzOnClose)="editor = null"
+>
+  <ng-container *nzDrawerContent>
+    @if (editor; as row) { @if (error()) {
+    <p role="alert">{{ error() | translate }}</p>
+    }
+    <form class="editor" #lineForm="ngForm" (ngSubmit)="saveLine()">
+      <label
+        >{{ 'festivalBudget.post' | translate }}
+        <input appInput required maxlength="120" name="post" [(ngModel)]="row.post"
+      /></label>
+      <label
+        >{{ 'festivalBudget.lineTitle' | translate }}
+        <input appInput required maxlength="160" name="title" [(ngModel)]="row.title"
+      /></label>
+      <label
+        >{{ 'festivalBudget.kind' | translate }}
+        <select name="kind" [(ngModel)]="row.kind">
+          <option value="expense">{{ 'festivalBudget.expense' | translate }}</option>
+          <option value="income">{{ 'festivalBudget.income' | translate }}</option>
+        </select>
+      </label>
+      <label
+        >{{ 'festivalBudget.quantity' | translate }}
+        <input
+          appInput
+          type="number"
+          name="quantity"
+          required
+          min="1"
+          max="100000"
+          step="1"
+          [(ngModel)]="row.quantity"
+        />
+      </label>
+      <label
+        >{{ 'festivalBudget.unitPrice' | translate }}
+        <input
+          appInput
+          type="number"
+          name="unitPrice"
+          required
+          min="0"
+          max="10000000"
+          step="0.01"
+          [(ngModel)]="row.unitPrice"
+        />
+      </label>
+      <label
+        >{{ 'festivalBudget.priority' | translate }}
+        <select name="priority" [(ngModel)]="row.priority">
+          <option value="required">{{ 'festivalBudget.required' | translate }}</option>
+          <option value="optional">{{ 'festivalBudget.optional' | translate }}</option>
+        </select>
+      </label>
+      <label
+        >{{ 'festivalBudget.note' | translate }}
+        <textarea appInput rows="3" maxlength="1000" name="note" [(ngModel)]="row.note"></textarea>
+      </label>
+      <app-button type="submit" appearance="primary" [disabled]="lineForm.invalid ?? true"
+        >{{ 'festivalBudget.saveLine' | translate }}</app-button
+      >
+    </form>
+    }
+  </ng-container>
+</nz-drawer>
+
+<nz-modal
+  [nzVisible]="!!remove"
+  [nzTitle]="'festivalBudget.delete' | translate"
+  [nzOkText]="'festivalBudget.delete' | translate"
+  [nzCancelText]="'festivalBudget.cancel' | translate"
+  [nzOkDanger]="true"
+  (nzOnCancel)="remove = null"
+  (nzOnOk)="deleteLine()"
+>
+  <ng-container *nzModalContent>
+    <p>{{ remove?.title }} · {{ amount((remove?.unitPrice ?? 0) * (remove?.quantity ?? 1)) }}</p>
+    <p>{{ 'festivalBudget.deleteHelp' | translate }}</p>
+  </ng-container>
+</nz-modal>
+
+<nz-modal
+  [nzVisible]="!!decision"
+  [nzTitle]="('festivalBudget.' + decision) | translate"
+  [nzOkText]="'festivalBudget.confirm' | translate"
+  [nzCancelText]="'festivalBudget.cancel' | translate"
+  [nzOkDisabled]="busy() || ((decision === 'return' || decision === 'correct') && !note.trim())"
+  [nzOkLoading]="busy()"
+  [nzClosable]="!busy()"
+  [nzMaskClosable]="!busy()"
+  [nzKeyboard]="!busy()"
+  (nzOnCancel)="decision = null"
+  (nzOnOk)="decision && change(decision)"
+>
+  <ng-container *nzModalContent>
+    <p>{{ ('festivalBudget.help.' + decision) | translate }}</p>
+    @if (decision === 'approve' || decision === 'correct' || decision === 'return') {
+    <p>
+      {{ 'festivalBudget.approvedAmount' | translate }}: {{ amount(detail()?.approved?.net ?? 0) }} → {{
+      'festivalBudget.proposedNet' | translate }}: {{ amount(preview().net) }}
+    </p>
+    <label class="editor"
+      >{{ 'festivalBudget.note' | translate }}
+      <textarea appInput rows="3" maxlength="1000" [(ngModel)]="note" [required]="decision !== 'approve'"></textarea>
+    </label>
+    } @if (error()) {
+    <p role="alert">{{ error() | translate }}</p>
+    }
+  </ng-container>
+</nz-modal>

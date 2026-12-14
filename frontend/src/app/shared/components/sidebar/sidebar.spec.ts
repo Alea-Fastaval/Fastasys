@@ -21,7 +21,7 @@ describe('Sidebar', () => {
           { path: '', pathMatch: 'full', children: [] },
           { path: 'participants', children: [] },
           { path: 'activities', children: [] },
-          { path: 'economy/accounting-overview', children: [] },
+          { path: 'economy/overview', children: [] },
           { path: 'activities/:id', children: [] },
           { path: 'boardgames', children: [] },
           { path: 'sales-outlets', children: [] },
@@ -130,7 +130,7 @@ describe('Sidebar', () => {
     await fixture.whenStable();
 
     const economy = 'button[data-menu-key="infosysNav.economy"]';
-    const overview = 'a[href="/economy/accounting-overview"]';
+    const overview = 'a[href="/economy/overview"]';
     await click(economy);
     await click(overview);
 

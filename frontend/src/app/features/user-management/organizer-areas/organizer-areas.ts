@@ -1,18 +1,14 @@
-import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Badge, Button, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
+import { FestivalYearService } from '@shared/services/festival-year.service';
 import { NzDrawerModule } from 'ng-zorro-antd/drawer';
+import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { firstValueFrom } from 'rxjs';
 
-interface AreaInput {
-  nameDanish: string;
-  nameEnglish: string | null;
-  subcategory: string | null;
-  areaEmail: string | null;
-}
 interface Contact {
   userId: number | null;
   name: string | null;
@@ -21,65 +17,46 @@ interface Assignment {
   hagContacts: Contact[];
   areaLeads: Contact[];
   notes: string | null;
-  budgetSubmitted: boolean;
+}
+interface Area {
+  nameDanish: string;
+  nameEnglish: string | null;
+  subcategory: string | null;
+  areaEmail: string | null;
 }
 interface AreaRow {
-  area: AreaInput & { id: number; isArchived: boolean };
+  area: Area & { id: number };
   assignment: Assignment | null;
+  budgetStage: 'empty' | 'draft' | 'submitted' | 'approved';
+  approvedRevision: number;
+  canRemove: boolean;
 }
 interface Person {
   id: number;
   name: string;
 }
+
 const endpoint = '/api/organizer-areas';
-const currentYear = Number(new Intl.DateTimeFormat('da', { timeZone: 'Europe/Copenhagen', year: 'numeric' }).format());
 
 @Component({
   selector: 'app-organizer-areas',
-  imports: [FormsModule, Badge, Button, Input, TranslatePipe, NzDrawerModule, NzTableModule],
+  imports: [FormsModule, Badge, Button, Input, TranslatePipe, NzDrawerModule, NzModalModule, NzTableModule],
   templateUrl: './organizer-areas.html',
   styleUrl: './organizer-areas.scss',
 })
 export class OrganizerAreasComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly festivalYear = inject(FestivalYearService);
   readonly rows = signal<AreaRow[]>([]);
   readonly people = signal<Person[]>([]);
   readonly loading = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly year = signal(currentYear);
-  readonly years = Array.from({ length: 101 }, (_, index) => 2100 - index);
-  readonly showArchived = signal(false);
-  readonly visible = computed(() => this.rows().filter(row => this.showArchived() || !row.area.isArchived));
+  readonly year = signal<number | null>(null);
   readonly drawerWidth = 'min(100vw, 36rem)';
-  readonly assignments = computed(() => {
-    const people = this.people();
-    const groups = new Map<string, { key: string; name: string | null; rows: AreaRow[] }>();
-    for (const row of this.rows()) {
-      if (row.area.isArchived) continue;
-      const contacts = row.assignment?.hagContacts ?? [];
-      if (contacts.length === 0) {
-        const unassigned = groups.get('unassigned') ?? { key: 'unassigned', name: null, rows: [] };
-        unassigned.rows.push(row);
-        groups.set(unassigned.key, unassigned);
-      }
-      for (const contact of contacts) {
-        const name = people.find(person => person.id === contact.userId)?.name || contact.name;
-        if (!name) continue;
-        const key = contact.userId === null ? 'name:' + name.toLowerCase() : 'user:' + contact.userId;
-        const group = groups.get(key) ?? { key, name, rows: [] };
-        if (!group.rows.includes(row)) group.rows.push(row);
-        groups.set(key, group);
-      }
-    }
-    return [...groups.values()].sort((a, b) => {
-      if (!a.name) return 1;
-      if (!b.name) return -1;
-      return a.name.localeCompare(b.name, 'da');
-    });
-  });
-  areaEditor: { id: number | null; input: AreaInput } | null = null;
-  yearEditor: { row: AreaRow; input: Assignment } | null = null;
+  editor: { id: number | null; input: Area & Assignment } | null = null;
+  removing: AreaRow | null = null;
+  confirmation = '';
 
   ngOnInit() {
     void this.refresh();
@@ -93,10 +70,17 @@ export class OrganizerAreasComponent implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      this.rows.set(await firstValueFrom(this.http.get<AreaRow[]>(endpoint, { params: { year: this.year() } })));
-    } catch {
+      const result = await firstValueFrom(this.http.get<{ year: number; rows: AreaRow[] }>(endpoint));
+      this.year.set(result.year);
+      this.festivalYear.set(result.year);
+      this.rows.set(result.rows);
+    } catch (error) {
       this.rows.set([]);
-      this.error.set('organizerAreas.loadError');
+      this.error.set(
+        error instanceof HttpErrorResponse && error.status === 409
+          ? 'festivalBudget.noYear'
+          : 'organizerAreas.loadError',
+      );
     } finally {
       this.loading.set(false);
     }
@@ -129,79 +113,83 @@ export class OrganizerAreasComponent implements OnInit {
   }
 
   public editArea(row?: AreaRow) {
-    this.yearEditor = null;
     const { nameDanish = '', nameEnglish = null, subcategory = null, areaEmail = null } = row?.area ?? {};
-    this.areaEditor = { id: row?.area.id ?? null, input: { nameDanish, nameEnglish, subcategory, areaEmail } };
-  }
-
-  public editYear(row: AreaRow) {
-    this.areaEditor = null;
-    this.yearEditor = {
-      row,
-      input: row.assignment
-        ? {
-            ...row.assignment,
-            hagContacts: row.assignment.hagContacts.map(contact => ({ ...contact })),
-            areaLeads: row.assignment.areaLeads.map(contact => ({ ...contact })),
-          }
-        : { hagContacts: [], areaLeads: [], notes: null, budgetSubmitted: false },
+    this.editor = {
+      id: row?.area.id ?? null,
+      input: {
+        nameDanish,
+        nameEnglish,
+        subcategory,
+        areaEmail,
+        hagContacts: row?.assignment?.hagContacts.map(contact => ({ ...contact })) ?? [],
+        areaLeads: row?.assignment?.areaLeads.map(contact => ({ ...contact })) ?? [],
+        notes: row?.assignment?.notes ?? null,
+      },
     };
+    this.error.set('');
   }
 
   public closeEditor() {
     if (this.busy()) return;
-    this.areaEditor = null;
-    this.yearEditor = null;
+    this.editor = null;
     this.error.set('');
   }
 
   public async saveArea() {
-    const editor = this.areaEditor;
-    if (!editor || this.busy()) return;
+    const editor = this.editor;
+    if (!editor || this.busy() || !this.year()) return;
     this.busy.set(true);
     this.error.set('');
     try {
+      const input = { ...editor.input, year: this.year() };
       await firstValueFrom(
-        editor.id === null
-          ? this.http.post(endpoint, editor.input)
-          : this.http.put(endpoint + '/' + editor.id, editor.input),
+        editor.id === null ? this.http.post(endpoint, input) : this.http.put(endpoint + '/' + editor.id, input),
       );
-      this.areaEditor = null;
+      this.editor = null;
       await this.refresh();
-    } catch {
-      this.error.set('organizerAreas.saveError');
+    } catch (error) {
+      this.error.set(
+        error instanceof HttpErrorResponse && error.status === 409
+          ? 'organizerAreas.yearChanged'
+          : 'organizerAreas.saveError',
+      );
     } finally {
       this.busy.set(false);
     }
   }
 
-  public async saveYear() {
-    const editor = this.yearEditor;
-    if (!editor || this.busy()) return;
-    this.busy.set(true);
+  public beginRemoval(row: AreaRow) {
+    this.removing = row;
+    this.confirmation = '';
     this.error.set('');
-    try {
-      await firstValueFrom(this.http.put(endpoint + '/' + editor.row.area.id + '/years/' + this.year(), editor.input));
-      this.yearEditor = null;
-      await this.refresh();
-    } catch {
-      this.error.set('organizerAreas.saveError');
-    } finally {
-      this.busy.set(false);
-    }
   }
 
-  public async archive(row: AreaRow) {
+  public closeRemoval() {
     if (this.busy()) return;
+    this.removing = null;
+    this.error.set('');
+  }
+
+  public async removeArea() {
+    const row = this.removing;
+    if (!row?.canRemove || this.confirmation !== row.area.nameDanish || this.busy() || !this.year()) return;
     this.busy.set(true);
     this.error.set('');
     try {
       await firstValueFrom(
-        this.http.put(endpoint + '/' + row.area.id + '/archive', null, { params: { archived: !row.area.isArchived } }),
+        this.http.post(endpoint + '/' + row.area.id + '/remove', {
+          confirmation: this.confirmation,
+          year: this.year(),
+        }),
       );
+      this.removing = null;
       await this.refresh();
-    } catch {
-      this.error.set('organizerAreas.saveError');
+    } catch (error) {
+      this.error.set(
+        error instanceof HttpErrorResponse && error.status === 409
+          ? 'organizerAreas.removeBlocked'
+          : 'organizerAreas.saveError',
+      );
     } finally {
       this.busy.set(false);
     }

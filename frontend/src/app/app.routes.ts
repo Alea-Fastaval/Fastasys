@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from '@shared/guards';
+import { FestivalBudgetComponent, budgetGuard } from './features/festival-budget/festival-budget';
 import { AccountingOverviewComponent, accountingViewGuard } from './features/accounting-overview/accounting-overview';
 import { OutstandingPaymentsComponent } from './features/outstanding-payments/outstanding-payments';
 import { ActivitiesComponent } from './features/activities/activities';
@@ -443,6 +444,17 @@ export const routes: Routes = [
   { path: 'user-management', redirectTo: 'user-management/users', pathMatch: 'full' },
   {
     path: 'economy/accounting-overview',
+    redirectTo: 'economy/overview',
+    pathMatch: 'full',
+  },
+  {
+    path: 'economy/budget',
+    component: FestivalBudgetComponent,
+    canActivate: [authGuard, budgetGuard],
+    data: { page: ['infosysNav.economy', 'festivalBudget.title'] },
+  },
+  {
+    path: 'economy/overview',
     component: AccountingOverviewComponent,
     canActivate: [authGuard, accountingViewGuard],
     data: { page: ['infosysNav.economy', 'infosysNav.accountingOverview'] },

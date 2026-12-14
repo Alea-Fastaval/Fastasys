@@ -511,7 +511,7 @@ public class ParticipantsController : ControllerBase
         // Sorting by Danish name happens in the browser (Infosys: ORDER BY name_da COLLATE utf8mb4_danish_ci)
         var categories = await _db.ParticipantCategories.AsNoTracking().OrderBy(c => c.Id)
             .Select(c => new ParticipantCategoryDto(c.Id, c.Name)).ToListAsync();
-        var areas = await _db.OrganizerAreas.AsNoTracking().OrderBy(a => a.Id)
+        var areas = await _db.OrganizerAreas.AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Id)
             .Select(a => new OrganizerAreaDto(a.Id, a.NameDanish, a.NameEnglish)).ToListAsync();
         var countries = await _db.Countries.AsNoTracking().OrderBy(c => c.Code)
             .Select(c => new CountryDto(c.Code, c.NameDanish, c.NameEnglish)).ToListAsync();
@@ -709,7 +709,7 @@ public class ParticipantsController : ControllerBase
 
     private Task<bool> IsKnownCountryAsync(string code) => _db.Countries.AnyAsync(c => c.Code == code);
 
-    private Task<bool> IsKnownOrganizerAreaAsync(int id) => _db.OrganizerAreas.AnyAsync(a => a.Id == id);
+    private Task<bool> IsKnownOrganizerAreaAsync(int id) => _db.OrganizerAreas.AnyAsync(a => a.Id == id && !a.IsArchived);
 
     // The participant page and the forms only offer scenarios and board games (Infosys ParticipantModel::getGames)
     private Task<bool> IsKnownGameAsync(int id) =>

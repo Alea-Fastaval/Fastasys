@@ -1,0 +1,127 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Options;
+
+namespace Fastasys.Tests;
+
+public class FestivalBudgetTests
+{
+    [PostgresFact]
+    public async Task BudgetChangesKeepTheApprovedVersionAndAreScopedToActiveAuthorizedUsers()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var db = new InfosysDbContext(database.Options);
+        await db.GetService<IMigrator>().MigrateAsync("20261214123334_AddOrganizerAreaAdministration", ct);
+        var area = new OrganizerArea { NameDanish = "Bar" };
+        var other = new OrganizerArea { NameDanish = "Infostand" };
+        var lead = User("area", "budget_area_edit");
+        var reviewer = User("hag", "budget_approve");
+        var viewer = User("finance-reader", "accounting_view");
+        var unauthorized = User("contact-only", null);
+        db.AddRange(area, other, lead, reviewer, viewer, unauthorized);
+        await db.SaveChangesAsync(ct);
+        db.OrganizerAreaYears.Add(new OrganizerAreaYear
+        {
+            AreaId = area.Id,
+            Year = 2027,
+            Contacts =
+            [
+                new OrganizerAreaAssignment { Name = "Lead", UserId = lead.Id },
+                new OrganizerAreaAssignment { Name = "Contact only", UserId = unauthorized.Id },
+            ],
+        });
+        await db.SaveChangesAsync(ct);
+        await db.Database.MigrateAsync(ct);
+        Assert.True(await db.OrganizerAreaYears.AnyAsync(row => row.AreaId == area.Id && row.Year == 2027, ct));
+
+        var bar = area.Id;
+        var id = Guid.NewGuid();
+        var line = new BudgetLine(id, "Drift", "Varer", "expense", 120, 70m, "required", "Bemærkning");
+        Assert.IsType<ForbidResult>(await As(lead).Get(2027, other.Id, ct));
+        Assert.IsType<ForbidResult>(await As(lead).Get(2028, bar, ct));
+        Assert.IsType<ForbidResult>(await As(lead).Get(2027, 0, ct));
+        Assert.IsType<ForbidResult>(await As(unauthorized).Get(2027, bar, ct));
+        Assert.IsType<ForbidResult>(await As(viewer).Change(2027, bar, new(null, "save", [line], null), ct));
+        Assert.IsType<BadRequestResult>(await As(lead).Change(2027, bar, new(null, "save", [line, line], null), ct));
+
+        var draft = await Act(lead, null, "save", [line]);
+        var submitted = await Act(lead, Stamp(draft), "submit", [line]);
+        Assert.IsType<ConflictResult>(await As(lead).Change(2027, bar, new(Stamp(draft), "save", [line], null), ct));
+        Assert.IsType<ForbidResult>(await As(lead).Change(2027, bar, new(Stamp(submitted), "approve", null, null), ct));
+        var returned = await Act(reviewer, Stamp(submitted), "return", note: "Tjek antallet");
+        var resubmitted = await Act(lead, Stamp(returned), "submit", [line]);
+        var approved = await Act(reviewer, Stamp(resubmitted), "approve");
+        Assert.Equal(8400m, approved.GetProperty("approved").GetProperty("expense").GetDecimal());
+        var catalog = new OrganizerAreasController(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }));
+        Assert.IsType<ConflictResult>(await catalog.Remove(bar, new("Bar", 2027), ct));
+        Assert.False(area.IsArchived);
+
+
+        var proposal = await Act(lead, Stamp(approved), "revise");
+        var amendment = await Act(lead, Stamp(proposal), "submit", [line with { UnitPrice = 80m }]);
+        Assert.Equal(8400m, amendment.GetProperty("approved").GetProperty("expense").GetDecimal());
+        Assert.Equal(9600m, amendment.GetProperty("proposed").GetProperty("expense").GetDecimal());
+        var amended = await Act(reviewer, Stamp(amendment), "approve");
+        var corrected = await Act(reviewer, Stamp(amended), "correct", [], "Fjern en fejlagtig post");
+        Assert.Equal(0m, corrected.GetProperty("approved").GetProperty("expense").GetDecimal());
+
+        db.ChangeTracker.Clear();
+        var plan = await db.FestivalBudgets.Include(row => row.Revisions).SingleAsync(ct);
+        Assert.Equal(3, plan.ApprovedRevision);
+        Assert.Equal(3, plan.Revisions.Count(row => row.Action is "approve" or "correct"));
+        Assert.Contains("Varer", plan.Revisions.Single(row => row.Action == "approve" && row.Version == 1).Lines);
+
+        lead.IsActive = false;
+        db.Attach(lead).Property(user => user.IsActive).IsModified = true;
+        await db.SaveChangesAsync(ct);
+        Assert.IsType<ForbidResult>(await As(lead).Get(2027, bar, ct));
+        return;
+
+        FestivalBudgetController As(User actor) => new(db)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, actor.Id.ToString())], "test")),
+                },
+            },
+        };
+
+        async Task<JsonElement> Act(User actor, Guid? stamp, string action, BudgetLine[]? lines = null, string? note = null)
+        {
+            db.ChangeTracker.Clear();
+            var response = Assert.IsType<OkObjectResult>(await As(actor).Change(2027, bar, new(stamp, action, lines, note), ct));
+            return JsonSerializer.SerializeToElement(response.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        }
+    }
+
+    private static Guid Stamp(JsonElement result) => result.GetProperty("stamp").GetGuid();
+
+    private static User User(string name, string? privilege)
+    {
+        var user = new User { Username = name, Email = name + "@example.test", PasswordHash = "not-a-password" };
+        if (privilege is not null)
+        {
+            user.UserRoles.Add(new UserRole
+            {
+                Role = new Role
+                {
+                    Name = name,
+                    RolePrivileges = [new RolePrivilege { Privilege = new Privilege { Name = privilege, Key = privilege } }],
+                },
+            });
+        }
+        return user;
+    }
+}

@@ -15,6 +15,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<Participant> Participants => Set<Participant>();
     public DbSet<ParticipantCategory> ParticipantCategories => Set<ParticipantCategory>();
     public DbSet<OrganizerArea> OrganizerAreas => Set<OrganizerArea>();
+    public DbSet<FestivalBudget> FestivalBudgets => Set<FestivalBudget>();
     public DbSet<OrganizerAreaYear> OrganizerAreaYears => Set<OrganizerAreaYear>();
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<Activity> Activities => Set<Activity>();
@@ -205,7 +206,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
         modelBuilder.Entity<OrganizerAreaYear>(year =>
         {
             year.HasKey(row => new { row.AreaId, row.Year });
-            year.HasOne<OrganizerArea>().WithMany().HasForeignKey(row => row.AreaId).OnDelete(DeleteBehavior.Restrict);
+            year.HasOne(row => row.Area).WithMany().HasForeignKey(row => row.AreaId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<OrganizerAreaAssignment>(assignment =>
         {
@@ -213,6 +214,23 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             assignment.HasOne<User>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.SetNull);
             assignment.HasOne<OrganizerAreaYear>().WithMany(row => row.Contacts)
                 .HasForeignKey(row => new { row.AreaId, row.Year }).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<FestivalBudget>(budget =>
+        {
+            budget.HasKey(row => new { row.Year, row.ScopeId });
+            budget.Property(row => row.Stamp).IsConcurrencyToken();
+            budget.HasOne<OrganizerArea>().WithMany().HasForeignKey(row => row.AreaId).OnDelete(DeleteBehavior.Restrict);
+            budget.Property(row => row.Stage).HasMaxLength(16);
+            budget.ToTable(table => table.HasCheckConstraint("CK_festival_budgets_scope",
+                """("ScopeId" = 0 AND "AreaId" IS NULL) OR ("ScopeId" > 0 AND "AreaId" IS NOT NULL AND "ScopeId" = "AreaId")"""));
+        });
+        modelBuilder.Entity<FestivalBudgetRevision>(revision =>
+        {
+            revision.HasKey(row => new { row.Year, row.ScopeId, row.Number });
+            revision.HasOne<FestivalBudget>().WithMany(row => row.Revisions)
+                .HasForeignKey(row => new { row.Year, row.ScopeId }).OnDelete(DeleteBehavior.Restrict);
+            revision.Property(row => row.Action).HasMaxLength(20);
+            revision.Property(row => row.Note).HasMaxLength(1000);
         });
         modelBuilder.Entity<Country>().HasData(CountrySeed.All);
 

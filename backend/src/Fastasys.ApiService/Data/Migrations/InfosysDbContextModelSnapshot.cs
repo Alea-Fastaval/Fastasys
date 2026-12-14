@@ -1762,6 +1762,81 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("email_template_overrides", (string)null);
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ScopeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ApprovedRevision")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("AreaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("Stamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WorkingLines")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Year", "ScopeId");
+
+                    b.HasIndex("AreaId");
+
+                    b.ToTable("festival_budgets", t =>
+                        {
+                            t.HasCheckConstraint("CK_festival_budgets_scope", "(\"ScopeId\" = 0 AND \"AreaId\" IS NULL) OR (\"ScopeId\" > 0 AND \"AreaId\" IS NOT NULL AND \"ScopeId\" = \"AreaId\")");
+                        });
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudgetRevision", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ScopeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("ActorId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Year", "ScopeId", "Number");
+
+                    b.ToTable("festival_budget_revisions");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodHandout", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4186,6 +4261,23 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Participant");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerArea", null)
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudgetRevision", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.FestivalBudget", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("Year", "ScopeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodHandout", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.FoodServing", "Serving")
@@ -4781,6 +4873,11 @@ namespace Fastasys.ApiService.Data.Migrations
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Boardgame", b =>
                 {
                     b.Navigation("Loans");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
+                {
+                    b.Navigation("Revisions");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodType", b =>

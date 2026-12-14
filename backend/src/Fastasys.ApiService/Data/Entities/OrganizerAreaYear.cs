@@ -6,6 +6,7 @@ namespace Fastasys.ApiService.Data.Entities;
 public class OrganizerAreaYear
 {
     public int AreaId { get; set; }
+    public OrganizerArea Area { get; set; } = null!;
     public int Year { get; set; }
     public string? Notes { get; set; }
     public bool BudgetSubmitted { get; set; }

@@ -16,6 +16,7 @@ import { Router, RouterLink } from '@angular/router';
 import { serializeSearch, toApiSteps } from '@features/participants/participant-list';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
+import { FestivalYearService } from '@shared/services/festival-year.service';
 import { AppearanceService } from '@shared/services/appearance.service';
 import { ParticipantSearchResult, ParticipantSearchStep } from '@shared/types';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -35,6 +36,7 @@ export class Toolbar {
   @AngularInput() mobileNavigation = false;
   @Output() readonly navigationToggled = new EventEmitter<void>();
 
+  readonly festivalYear = inject(FestivalYearService);
   readonly appearance = inject(AppearanceService);
   readonly trailingMenuPositions: ConnectedPosition[] = [
     { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
@@ -66,6 +68,9 @@ export class Toolbar {
   private readonly http = inject(HttpClient);
 
   constructor() {
+    effect(() => {
+      if (this.authService.isAuthenticated()) void this.festivalYear.refresh();
+    });
     effect(() => {
       if (!this.canSearchParticipants()) this.searchTerm.set('');
     });

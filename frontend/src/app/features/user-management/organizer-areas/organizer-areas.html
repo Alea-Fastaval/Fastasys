@@ -1,43 +1,31 @@
 <section class="page" aria-labelledby="organizer-areas-title">
   <header class="page-heading">
     <div>
-      <h1 id="organizer-areas-title">{{ 'organizerAreas.title' | translate }} (Fastaval {{ year() }})</h1>
+      <h1 id="organizer-areas-title">
+        {{ 'organizerAreas.title' | translate }} @if (year()) { (Fastaval {{ year() }}) }
+      </h1>
       <p>{{ 'organizerAreas.intro' | translate }}</p>
     </div>
     <app-button
       appearance="primary"
       icon="plus"
       [label]="'organizerAreas.new' | translate"
-      [disabled]="busy()"
+      [disabled]="busy() || !year()"
       (click)="editArea()"
     />
   </header>
 
-  @if (error() && !areaEditor && !yearEditor) {
+  @if (error() && !editor && !removing) {
   <p class="feedback" role="alert">{{ error() | translate }}</p>
   }
   <section class="catalog" [attr.aria-label]="'organizerAreas.title' | translate">
-    <div class="filters">
-      <label class="inline"
-        >{{ 'organizerAreas.year' | translate }}
-        <select [disabled]="loading() || busy()" [ngModel]="year()" (ngModelChange)="year.set($event); refresh()">
-          @for (option of years; track option) {
-          <option [ngValue]="option">{{ option }}</option>
-          }
-        </select>
-      </label>
-      <label class="inline"
-        ><input type="checkbox" [ngModel]="showArchived()" (ngModelChange)="showArchived.set($event)" />
-        {{ 'organizerAreas.showArchived' | translate }}
-      </label>
-    </div>
     <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="'organizerAreas.table' | translate">
       <nz-table
         #table
         nzSize="small"
         [nzShowPagination]="false"
         [nzFrontPagination]="false"
-        [nzData]="visible()"
+        [nzData]="rows()"
         [nzLoading]="loading()"
         [nzNoResult]="'organizerAreas.empty' | translate"
       >
@@ -59,35 +47,37 @@
             <td>{{ contactNames(row.assignment?.hagContacts) }}</td>
             <td>@if (row.area.areaEmail; as email) { <a [href]="'mailto:' + email">{{ email }}</a> } @else { – }</td>
             <td class="status-cell">
-              <app-badge [variant]="row.assignment?.budgetSubmitted ? 'success' : 'neutral'">
-                {{ (row.assignment?.budgetSubmitted ? 'organizerAreas.submitted' : 'organizerAreas.notMarked') |
-                translate }}
+              <app-badge
+                [variant]="row.budgetStage === 'approved' ? 'success' : row.budgetStage === 'submitted' ? 'warning' : 'neutral'"
+              >
+                {{ ('festivalBudget.stage.' + row.budgetStage) | translate }}
               </app-badge>
+              @if (row.approvedRevision && row.budgetStage !== 'approved') {
+              <small>{{ 'festivalBudget.currentVersion' | translate }} v{{ row.approvedRevision }}</small>
+              }
             </td>
             <td>
               <div class="row-actions">
-                @if (!row.area.isArchived) {
                 <app-button
                   size="small"
+                  appearance="quiet"
+                  icon="edit"
+                  iconOnly
+                  [ariaLabel]="'organizerAreas.edit' | translate"
+                  [tooltip]="'organizerAreas.edit' | translate"
                   [disabled]="busy()"
-                  [label]="'organizerAreas.edit' | translate"
                   (click)="editArea(row)"
                 />
                 <app-button
                   size="small"
-                  [disabled]="busy() || loading()"
-                  [label]="'organizerAreas.editYear' | translate"
-                  (click)="editYear(row)"
-                />
-                } @if (row.area.id > 2) {
-                <app-button
-                  size="small"
-                  appearance="quiet"
+                  appearance="danger"
+                  icon="delete"
+                  iconOnly
+                  [ariaLabel]="'organizerAreas.remove' | translate"
+                  [tooltip]="'organizerAreas.remove' | translate"
                   [disabled]="busy()"
-                  [label]="(row.area.isArchived ? 'organizerAreas.restore' : 'organizerAreas.archive') | translate"
-                  (click)="archive(row)"
+                  (click)="beginRemoval(row)"
                 />
-                }
               </div>
             </td>
           </tr>
@@ -96,42 +86,10 @@
       </nz-table>
     </div>
   </section>
-
-  <section class="allocation" aria-labelledby="annual-allocation">
-    <h2 id="annual-allocation">{{ 'organizerAreas.allocation' | translate }}</h2>
-    <p>{{ 'organizerAreas.allocationHelp' | translate }}</p>
-    @if (!loading()) {
-    <div class="allocation-grid">
-      @for (group of assignments(); track group.key) {
-      <article class="contact-card">
-        <h3>
-          {{ group.name ? (('organizerAreas.hag' | translate) + ': ' + group.name) : ('organizerAreas.unassigned' |
-          translate) }}
-        </h3>
-        <ul>
-          @for (row of group.rows; track row.area.id) {
-          <li>
-            <span>{{ row.area.nameDanish }}</span>
-            <app-button
-              size="small"
-              [disabled]="busy()"
-              [label]="'organizerAreas.editAssignment' | translate"
-              (click)="editYear(row)"
-            />
-          </li>
-          }
-        </ul>
-      </article>
-      } @empty {
-      <p>{{ 'organizerAreas.empty' | translate }}</p>
-      }
-    </div>
-    }
-  </section>
 </section>
 <nz-drawer
-  [nzVisible]="!!(areaEditor || yearEditor)"
-  [nzTitle]="yearEditor ? (yearEditor.row.area.nameDanish + ' · ' + year()) : ((areaEditor?.id ? 'organizerAreas.edit' : 'organizerAreas.new') | translate)"
+  [nzVisible]="!!editor"
+  [nzTitle]="(editor?.id ? 'organizerAreas.edit' : 'organizerAreas.new') | translate"
   [nzWidth]="drawerWidth"
   [nzMaskClosable]="!busy()"
   [nzKeyboard]="!busy()"
@@ -140,7 +98,7 @@
   <ng-container *nzDrawerContent>
     @if (error()) {
     <p class="feedback" role="alert">{{ error() | translate }}</p>
-    } @if (areaEditor; as editor) {
+    } @if (editor; as editor) {
     <form class="editor" #areaForm="ngForm" (ngSubmit)="saveArea()">
       <label
         >{{ 'organizerAreas.area' | translate }}
@@ -158,23 +116,6 @@
         >{{ 'organizerAreas.email' | translate }}
         <input appInput type="email" email name="areaEmail" maxlength="254" [(ngModel)]="editor.input.areaEmail"
       /></label>
-      <div class="actions">
-        <app-button
-          appearance="primary"
-          type="submit"
-          [disabled]="busy() || areaForm.invalid === true || !editor.input.nameDanish.trim()"
-          [label]="'organizerAreas.save' | translate"
-        />
-        <app-button
-          appearance="quiet"
-          [disabled]="busy()"
-          [label]="'organizerAreas.cancel' | translate"
-          (click)="closeEditor()"
-        />
-      </div>
-    </form>
-    } @if (yearEditor; as editor) {
-    <form class="editor" (ngSubmit)="saveYear()">
       @for (group of contactGroups; track group.key) {
       <fieldset>
         <legend>{{ group.label | translate }}</legend>
@@ -218,15 +159,11 @@
         >{{ 'organizerAreas.notes' | translate }}
         <textarea name="notes" maxlength="4000" [(ngModel)]="editor.input.notes"></textarea>
       </label>
-      <label class="inline"
-        ><input name="budgetSubmitted" type="checkbox" [(ngModel)]="editor.input.budgetSubmitted" /> {{
-        'organizerAreas.budgetSubmitted' | translate }}</label
-      >
       <div class="actions">
         <app-button
           appearance="primary"
           type="submit"
-          [disabled]="busy()"
+          [disabled]="busy() || areaForm.invalid === true || !editor.input.nameDanish.trim()"
           [label]="'organizerAreas.save' | translate"
         />
         <app-button
@@ -240,3 +177,30 @@
     }
   </ng-container>
 </nz-drawer>
+
+<nz-modal
+  [nzVisible]="!!removing"
+  [nzTitle]="'organizerAreas.remove' | translate"
+  [nzOkText]="'organizerAreas.remove' | translate"
+  [nzCancelText]="'organizerAreas.cancel' | translate"
+  [nzOkDanger]="true"
+  [nzOkLoading]="busy()"
+  [nzMaskClosable]="!busy()"
+  [nzKeyboard]="!busy()"
+  [nzClosable]="!busy()"
+  [nzOkDisabled]="!removing?.canRemove || confirmation !== removing?.area?.nameDanish || busy()"
+  (nzOnCancel)="closeRemoval()"
+  (nzOnOk)="removeArea()"
+>
+  <ng-container *nzModalContent>
+    <p><strong>{{ removing?.area?.nameDanish }}</strong></p>
+    @if (removing?.canRemove) {
+    <p>{{ 'organizerAreas.removeWarning' | translate }}</p>
+    <label>{{ 'organizerAreas.typeName' | translate }} <input appInput [(ngModel)]="confirmation" /></label>
+    } @else {
+    <p role="status">{{ 'organizerAreas.removeBlocked' | translate }}</p>
+    } @if (error()) {
+    <p role="alert">{{ error() | translate }}</p>
+    }
+  </ng-container>
+</nz-modal>
