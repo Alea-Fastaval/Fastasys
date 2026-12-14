@@ -30,17 +30,15 @@ public class FestivalBudgetTests
         var unauthorized = User("contact-only", null);
         db.AddRange(area, other, lead, reviewer, viewer, unauthorized);
         await db.SaveChangesAsync(ct);
-        db.OrganizerAreaYears.Add(new OrganizerAreaYear
-        {
-            AreaId = area.Id,
-            Year = 2027,
-            Contacts =
-            [
-                new OrganizerAreaAssignment { Name = "Lead", UserId = lead.Id },
-                new OrganizerAreaAssignment { Name = "Contact only", UserId = unauthorized.Id },
-            ],
-        });
-        await db.SaveChangesAsync(ct);
+        // Seed the old schema before the organizer membership discriminator exists.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""INSERT INTO organizer_area_years ("AreaId", "Year", "BudgetSubmitted") VALUES ({area.Id}, 2027, FALSE)""", ct);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO organizer_area_assignments ("AreaId", "Year", "UserId", "Name", "IsHagContact")
+            VALUES ({area.Id}, 2027, {lead.Id}, 'Lead', FALSE),
+                   ({area.Id}, 2027, {unauthorized.Id}, 'Contact only', FALSE)
+            """, ct);
         await db.Database.MigrateAsync(ct);
         Assert.True(await db.OrganizerAreaYears.AnyAsync(row => row.AreaId == area.Id && row.Year == 2027, ct));
 

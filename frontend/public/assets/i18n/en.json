@@ -2269,6 +2269,9 @@
     "iconGuide": "Icons from the shared Fastasys icon registry. Give icon buttons a text label or an accessible name."
   },
   "organizerAreas": {
+    "organizers": "Organizers",
+    "chooseUser": "Choose a Fastasys user",
+    "organizerHelp": "An organizer with the budget viewing permission can see this area’s proposal but cannot edit or submit it.",
     "title": "Organizer areas",
     "intro": "Create and edit areas, HAG contacts and area leads for the active festival year.",
     "table": "Organizer area overview",

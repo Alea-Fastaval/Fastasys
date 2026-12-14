@@ -119,12 +119,20 @@
       @for (group of contactGroups; track group.key) {
       <fieldset>
         <legend>{{ group.label | translate }}</legend>
-        @for (contact of editor.input[group.key]; track contact; let index = $index) {
+        @if (group.key === 'organizers') {
+        <p>{{ 'organizerAreas.organizerHelp' | translate }}</p>
+        } @for (contact of editor.input[group.key]; track contact; let index = $index) {
         <div class="contact">
           <label
             >{{ 'organizerAreas.account' | translate }}
-            <select [name]="group.key + '-user-' + index" [(ngModel)]="contact.userId">
-              <option [ngValue]="null">{{ 'organizerAreas.noUser' | translate }}</option>
+            <select
+              [name]="group.key + '-user-' + index"
+              [(ngModel)]="contact.userId"
+              [required]="group.key === 'organizers'"
+            >
+              <option [ngValue]="null">
+                {{ (group.key === 'organizers' ? 'organizerAreas.chooseUser' : 'organizerAreas.noUser') | translate }}
+              </option>
               @if (contact.userId !== null && !isListed(contact.userId)) {
               <option [ngValue]="contact.userId">{{ contact.name }}</option>
               } @for (person of people(); track person.id) {
@@ -132,7 +140,7 @@
               }
             </select>
           </label>
-          @if (contact.userId === null) {
+          @if (contact.userId === null && group.key !== 'organizers') {
           <label
             >{{ 'organizerAreas.fallbackName' | translate }}
             <input appInput [name]="group.key + '-name-' + index" maxlength="150" [(ngModel)]="contact.name" />

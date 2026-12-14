@@ -12,7 +12,13 @@ import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { firstValueFrom } from 'rxjs';
 
-export const BUDGET_PRIVILEGES = ['accounting_view', 'accounting_edit', 'budget_area_edit', 'budget_approve'] as const;
+export const BUDGET_PRIVILEGES = [
+  'accounting_view',
+  'accounting_edit',
+  'budget_area_view',
+  'budget_area_edit',
+  'budget_approve',
+] as const;
 export const budgetGuard: CanActivateFn = () =>
   inject(AuthService).hasPrivilege(...BUDGET_PRIVILEGES) || inject(Router).createUrlTree(['/']);
 
@@ -116,7 +122,9 @@ export class FestivalBudgetComponent implements OnInit {
       posts.map(post => ({ ...post, scope, stage, version })),
     ),
   );
-  protected readonly scopeChoices = computed(() => this.scopes().filter(row => row.canDraft || row.stage !== 'empty'));
+  protected readonly scopeChoices = computed(() =>
+    this.scopes().filter(row => !row.scope.archived || row.stage !== 'empty'),
+  );
   protected readonly chosenScope = signal<number | null>(null);
   protected readonly detail = signal<Budget | null>(null);
   protected readonly working = signal<Line[]>([]);

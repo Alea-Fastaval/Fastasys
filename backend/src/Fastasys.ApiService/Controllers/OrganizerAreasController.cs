@@ -20,7 +20,8 @@ public record OrganizerAreaInput(
     [Required, MaxLength(25)] OrganizerAreaContactInput[] HagContacts,
     [Required, MaxLength(25)] OrganizerAreaContactInput[] AreaLeads,
     [StringLength(4000)] string? Notes,
-    [Range(2000, 2100)] int Year
+    [Range(2000, 2100)] int Year,
+    [MaxLength(25)] int[]? OrganizerUserIds = null
 );
 
 [ApiController]
@@ -105,7 +106,10 @@ public class OrganizerAreasController(InfosysDbContext db, IOptions<ConventionOp
             ? await db.OrganizerAreaYears.Include(row => row.Contacts)
                 .SingleOrDefaultAsync(row => row.AreaId == areaId && row.Year == input.Year, ct)
             : null;
-        var ids = input.HagContacts.Concat(input.AreaLeads).Select(contact => contact.UserId).OfType<int>().Distinct().ToArray();
+        var organizerIds = input.OrganizerUserIds?.Distinct().ToArray();
+        if (organizerIds?.Any(userId => userId <= 0) == true) return BadRequest();
+        var ids = input.HagContacts.Concat(input.AreaLeads).Select(contact => contact.UserId).OfType<int>()
+            .Concat(organizerIds ?? []).Distinct().ToArray();
         var existingIds = assignment?.Contacts.Select(contact => contact.UserId).OfType<int>().ToArray() ?? [];
         var users = await db.Users.Where(user => ids.Contains(user.Id) && (user.IsActive || existingIds.Contains(user.Id)))
             .ToDictionaryAsync(user => user.Id, user => user, ct);
@@ -116,9 +120,23 @@ public class OrganizerAreasController(InfosysDbContext db, IOptions<ConventionOp
             assignment = new OrganizerAreaYear { Area = area, Year = input.Year };
             db.OrganizerAreaYears.Add(assignment);
         }
-        foreach (var contact in assignment.Contacts.ToArray()) assignment.Contacts.Remove(contact);
+        foreach (var contact in assignment.Contacts.Where(contact => !contact.IsOrganizer || organizerIds is not null).ToArray())
+            assignment.Contacts.Remove(contact);
         AddContacts(input.HagContacts, true);
         AddContacts(input.AreaLeads, false);
+        if (organizerIds is not null)
+        {
+            foreach (var userId in organizerIds)
+            {
+                var user = users[userId];
+                assignment.Contacts.Add(new OrganizerAreaAssignment
+                {
+                    UserId = userId,
+                    Name = Clean($"{user.FirstName} {user.LastName}") ?? user.Username,
+                    IsOrganizer = true,
+                });
+            }
+        }
         assignment.Notes = Clean(input.Notes);
         area.NameDanish = input.NameDanish.Trim();
         area.NameEnglish = Clean(input.NameEnglish);
@@ -152,8 +170,10 @@ public class OrganizerAreasController(InfosysDbContext db, IOptions<ConventionOp
     {
         hagContacts = assignment.Contacts.Where(contact => contact.IsHagContact).OrderBy(contact => contact.Id)
             .Select(contact => new OrganizerAreaContactInput(contact.UserId, contact.Name)).ToArray(),
-        areaLeads = assignment.Contacts.Where(contact => !contact.IsHagContact).OrderBy(contact => contact.Id)
+        areaLeads = assignment.Contacts.Where(contact => !contact.IsHagContact && !contact.IsOrganizer).OrderBy(contact => contact.Id)
             .Select(contact => new OrganizerAreaContactInput(contact.UserId, contact.Name)).ToArray(),
+        organizers = assignment.Contacts.Where(contact => contact.IsOrganizer && contact.UserId.HasValue)
+            .OrderBy(contact => contact.Id).Select(contact => new OrganizerAreaContactInput(contact.UserId, contact.Name)).ToArray(),
         assignment.Notes,
     };
 

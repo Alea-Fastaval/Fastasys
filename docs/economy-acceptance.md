@@ -13,3 +13,19 @@
 QA uses synthetic data. Do not merge this as a drop-in replacement for the
 existing finance workflow or import existing financial records without agreed
 mappings and reconciled totals.
+
+## Test budget access with FastaQuest
+
+Assign the new roles to three separate, non-admin test users. The migration
+creates unassigned role presets and never modifies a role with the same name.
+
+1. In **Admin → Arrangørområder**, edit FastaQuests for the active year.
+   Link the user with **FastaQuest Områdeansvarlig** as an area lead and the
+   user with **FastaQuest Arrangør** under **Arrangører**.
+2. The organizer sees the area's draft, submitted proposal and approved budget
+   in **Økonomi → Budget**, without edit or approval actions. The area lead can
+   also edit and submit. Both roles require an assignment for the selected year;
+   the role name alone does not grant access to any area.
+3. **HAG** adds cross-area budget access, approval and the finance overview.
+   It does not grant Admin, Alea receipt management or participant-payment
+   recording and reversal. HAG contact assignments do not grant the HAG role.

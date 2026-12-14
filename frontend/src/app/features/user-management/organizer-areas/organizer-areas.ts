@@ -16,6 +16,7 @@ interface Contact {
 interface Assignment {
   hagContacts: Contact[];
   areaLeads: Contact[];
+  organizers?: Contact[];
   notes: string | null;
 }
 interface Area {
@@ -54,7 +55,7 @@ export class OrganizerAreasComponent implements OnInit {
   readonly error = signal('');
   readonly year = signal<number | null>(null);
   readonly drawerWidth = 'min(100vw, 36rem)';
-  editor: { id: number | null; input: Area & Assignment } | null = null;
+  editor: { id: number | null; input: Area & Assignment & { organizers: Contact[] } } | null = null;
   removing: AreaRow | null = null;
   confirmation = '';
 
@@ -89,6 +90,7 @@ export class OrganizerAreasComponent implements OnInit {
   readonly contactGroups = [
     { key: 'hagContacts', label: 'organizerAreas.hag' },
     { key: 'areaLeads', label: 'organizerAreas.lead' },
+    { key: 'organizers', label: 'organizerAreas.organizers' },
   ] as const;
 
   public contactNames(contacts: Contact[] | undefined) {
@@ -123,6 +125,7 @@ export class OrganizerAreasComponent implements OnInit {
         areaEmail,
         hagContacts: row?.assignment?.hagContacts.map(contact => ({ ...contact })) ?? [],
         areaLeads: row?.assignment?.areaLeads.map(contact => ({ ...contact })) ?? [],
+        organizers: row?.assignment?.organizers?.map(contact => ({ ...contact })) ?? [],
         notes: row?.assignment?.notes ?? null,
       },
     };
@@ -141,7 +144,9 @@ export class OrganizerAreasComponent implements OnInit {
     this.busy.set(true);
     this.error.set('');
     try {
-      const input = { ...editor.input, year: this.year() };
+      const { organizers, ...details } = editor.input;
+      const organizerUserIds = organizers.flatMap(contact => (contact.userId === null ? [] : [contact.userId]));
+      const input = { ...details, organizerUserIds, year: this.year() };
       await firstValueFrom(
         editor.id === null ? this.http.post(endpoint, input) : this.http.put(endpoint + '/' + editor.id, input),
       );

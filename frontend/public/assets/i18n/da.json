@@ -2332,6 +2332,9 @@
     "iconGuide": "Ikoner fra Fastasys’ fælles ikonregister. Tilføj en tekst eller et tilgængeligt navn til ikonknapper."
   },
   "organizerAreas": {
+    "organizers": "Arrangører",
+    "chooseUser": "Vælg en Fastasys-bruger",
+    "organizerHelp": "En arrangør med budgetlæseretten kan se områdets forslag, men ikke ændre eller indsende det.",
     "title": "Arrangørområder",
     "intro": "Opret og redigér områder, HAG-kontakter og områdeledere for det aktive Fastaval-år.",
     "table": "Oversigt over arrangørområder",

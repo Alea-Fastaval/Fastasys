@@ -20,6 +20,7 @@ public class OrganizerAreaAssignment
     public int AreaId { get; set; }
     public int Year { get; set; }
     public bool IsHagContact { get; set; }
+    public bool IsOrganizer { get; set; }
     public int? UserId { get; set; }
     public string Name { get; set; } = string.Empty;
 }

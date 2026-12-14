@@ -41,8 +41,11 @@ describe('Organizer areas', () => {
     page.editArea(row);
     if (!page.editor) throw new Error('Editor did not open');
     page.editor.input.hagContacts = [{ userId: 42, name: null }];
+    page.editor.input.organizers = [{ userId: 42, name: null }];
     const save = page.saveArea();
-    http.expectOne({ method: 'PUT', url: endpoint + '/8' }).flush({});
+    const request = http.expectOne({ method: 'PUT', url: endpoint + '/8' });
+    expect(request.request.body.organizerUserIds).toEqual([42]);
+    request.flush({});
     await Promise.resolve();
     http.expectOne({ method: 'GET', url: endpoint }).flush({ year: 2027, rows: [row] });
     await save;

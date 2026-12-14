@@ -193,12 +193,17 @@ public class FestivalBudgetController(InfosysDbContext db, IOptions<ConventionOp
         if (actor is null) return null;
         var review = actor.Admin || actor.Rights.Contains("budget_approve");
         var readAll = review || actor.Rights.Contains("accounting_view") || actor.Rights.Contains("accounting_edit");
-        var areas = actor.Rights.Contains("budget_area_edit")
+        var mayEdit = actor.Rights.Contains("budget_area_edit");
+        var mayView = actor.Rights.Contains("budget_area_view");
+        var assignments = (mayEdit || mayView)
             ? await db.Set<OrganizerAreaAssignment>().AsNoTracking()
-                .Where(row => row.Year == year && row.UserId == id && !row.IsHagContact)
-                .Select(row => row.AreaId).Distinct().ToArrayAsync(ct)
+                .Where(row => row.Year == year && row.UserId == id && !row.IsHagContact &&
+                    (row.IsOrganizer ? mayView : mayEdit))
+                .Select(row => new { row.AreaId, row.IsOrganizer }).Distinct().ToArrayAsync(ct)
             : [];
-        return readAll || areas.Length > 0 || actor.Rights.Contains("budget_area_edit") ? new(id, review, readAll, areas) : null;
+        var areas = assignments.Select(row => row.AreaId).Distinct().ToArray();
+        var editableAreas = assignments.Where(row => !row.IsOrganizer).Select(row => row.AreaId).ToArray();
+        return readAll || mayEdit || mayView ? new(id, review, readAll, areas, editableAreas) : null;
     }
 
     private static object Detail(FestivalBudget? plan, Scope scope, BudgetAccess access)
@@ -267,9 +272,9 @@ public class FestivalBudgetController(InfosysDbContext db, IOptions<ConventionOp
     private static BudgetLine[] Parse(string? json) => json is null ? [] : JsonSerializer.Deserialize<BudgetLine[]>(json, Json) ?? [];
     private static string Pack(BudgetLine[] lines) => JsonSerializer.Serialize(lines, Json);
     private sealed record Scope(int Id, string NameDanish, string? NameEnglish, string? Subcategory, bool Archived);
-    private sealed record BudgetAccess(int ActorId, bool Review, bool ReadAll, int[] Areas)
+    private sealed record BudgetAccess(int ActorId, bool Review, bool ReadAll, int[] Areas, int[] EditableAreas)
     {
         public bool CanRead(int scopeId) => ReadAll || Areas.Contains(scopeId);
-        public bool CanDraft(int scopeId) => Review || Areas.Contains(scopeId);
+        public bool CanDraft(int scopeId) => Review || EditableAreas.Contains(scopeId);
     }
 }

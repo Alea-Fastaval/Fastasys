@@ -2756,6 +2756,9 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<bool>("IsHagContact")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsOrganizer")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
