@@ -47,6 +47,12 @@ nz-table {
   text-align: start;
   font-weight: normal;
   border-block-end: 1px solid var(--fs-divider);
+  transition: background 0.3s;
+}
+
+// NG ZORRO highlights body <td> elements, not the semantic row header.
+.table-wrap tbody > tr.ant-table-row:hover > .area-cell {
+  background: var(--fs-selected);
 }
 .area-cell small {
   display: block;

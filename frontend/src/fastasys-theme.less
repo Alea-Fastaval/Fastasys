@@ -156,6 +156,7 @@
   --fs-secondary: light-dark(@navy, @fastaval-blue);
   --fs-secondary-hover: light-dark(#163d50, #e1f4ff);
   --fs-on-secondary: light-dark(@fastaval-white, #103443);
+  --fs-table-stripe: color-mix(in srgb, var(--fs-text) 4%, var(--fs-surface));
   --fs-selected: light-dark(@selected, #23384a);
   --fs-control-border: light-dark(@control-border, #7b93a8);
   --fs-divider: light-dark(@separator, #2d455b);
@@ -382,6 +383,13 @@ a.ant-btn {
 .ant-table .ant-table-tbody > tr.ant-table-row-selected > td,
 .ant-table .ant-table-tbody > tr.ant-table-row-selected:hover > td {
   background: var(--fs-selected);
+}
+
+// Stripe only real data rows; the table keeps its existing hover and selection colors.
+.fs-table-striped .ant-table-tbody > tr:nth-child(even of .ant-table-row):not(:hover, .ant-table-row-selected) {
+  > :is(td, th[scope='row']):not(.ant-table-cell-row-hover) {
+    background-color: var(--fs-table-stripe);
+  }
 }
 
 // NG Zorro styles body cells as td. Match those styles on the serving row headers.
