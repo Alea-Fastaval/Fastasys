@@ -7,9 +7,10 @@ import { ActivatedRoute, Router } from '@angular/router';
 import type { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 
+import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { User, Role, CreateUserDto, UpdateUserDto } from '@shared/types';
-import { Badge, Card, Button, Input, Checkbox } from '@shared/components';
+import { Badge, Button, Input, Checkbox } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 
 @Component({
@@ -23,7 +24,7 @@ import { TranslatePipe } from '@shared/pipes';
     FormsModule,
     NzTableModule,
     Badge,
-    Card,
+    NzModalModule,
     TranslatePipe,
   ],
   templateUrl: './users.html',
@@ -122,7 +123,6 @@ export class UsersComponent implements OnInit {
     this.showUserModal.set(true);
   }
 
-  // Only an explicit cancel or successful save should discard the editor.
   public closeUserModal(): void {
     this.showUserModal.set(false);
   }

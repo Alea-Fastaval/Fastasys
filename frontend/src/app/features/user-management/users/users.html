@@ -96,80 +96,82 @@
       }
     </tbody>
   </nz-table>
-
-  <!-- Modal Form (User Create/Edit) -->
-  @if (showUserModal()) {
-  <div class="modal-backdrop">
-    <div class="modal-card">
-      <app-card [title]="(editingUserId() ? 'users.editUser' : 'users.createUser') | translate">
-        <form (ngSubmit)="saveUser()" #userForm="ngForm">
-          @if (!editingUserId()) {
-          <div class="form-field full-width">
-            <label for="users-username">{{ 'users.username' | translate }}</label>
-            <input id="users-username" appInput [(ngModel)]="formUser.username" name="username" required />
-          </div>
-          }
-
-          <div class="form-row">
-            <div class="form-field">
-              <label for="users-firstName">{{ 'users.firstName' | translate }}</label>
-              <input id="users-firstName" appInput [(ngModel)]="formUser.firstName" name="firstName" required />
-            </div>
-
-            <div class="form-field">
-              <label for="users-lastName">{{ 'users.lastName' | translate }}</label>
-              <input id="users-lastName" appInput [(ngModel)]="formUser.lastName" name="lastName" required />
-            </div>
-          </div>
-
-          <div class="form-field full-width">
-            <label for="users-email">{{ 'users.email' | translate }}</label>
-            <input id="users-email" appInput type="email" [(ngModel)]="formUser.email" name="email" required />
-          </div>
-
-          <div class="form-field full-width">
-            <label for="users-password"
-              >{{ (editingUserId() ? 'users.passwordPlaceholder' : 'users.password') | translate }}</label
-            >
-            <input
-              id="users-password"
-              appInput
-              type="password"
-              [(ngModel)]="formUser.password"
-              name="password"
-              [required]="!editingUserId()"
-            />
-          </div>
-
-          <div class="form-section">
-            <span class="section-label">{{ 'users.assignedRoles' | translate }}</span>
-            <div class="roles-grid">
-              @for (role of availableRoles(); track role.id) {
-              <app-checkbox
-                [checked]="isRoleSelectedForUser(role.id)"
-                (checkedChange)="toggleUserRoleSelection(role.id, $event)"
-              >
-                {{ role.name }} <span class="role-desc">({{ role.description }})</span>
-              </app-checkbox>
-              }
-            </div>
-          </div>
-
-          <div class="form-section">
-            <label nz-checkbox [(ngModel)]="formUser.isActive" name="isActive"
-              >{{ 'users.activeAccount' | translate }}</label
-            >
-          </div>
-
-          <div class="modal-actions">
-            <app-button appearance="quiet" (click)="closeUserModal()"> {{ 'common.cancel' | translate }} </app-button>
-            <app-button appearance="primary" type="submit" [disabled]="!userForm.form.valid">
-              {{ (editingUserId() ? 'common.save' : 'common.create') | translate }}
-            </app-button>
-          </div>
-        </form>
-      </app-card>
-    </div>
-  </div>
-  }
 </div>
+
+<nz-modal
+  [nzVisible]="showUserModal()"
+  [nzTitle]="(editingUserId() ? 'users.editUser' : 'users.createUser') | translate"
+  [nzWidth]="550"
+  [nzCentered]="true"
+  [nzFooter]="null"
+  (nzOnCancel)="closeUserModal()"
+>
+  <ng-container *nzModalContent>
+    <form (ngSubmit)="saveUser()" #userForm="ngForm">
+      @if (!editingUserId()) {
+      <div class="form-field full-width">
+        <label for="users-username">{{ 'users.username' | translate }}</label>
+        <input id="users-username" appInput [(ngModel)]="formUser.username" name="username" required />
+      </div>
+      }
+
+      <div class="form-row">
+        <div class="form-field">
+          <label for="users-firstName">{{ 'users.firstName' | translate }}</label>
+          <input id="users-firstName" appInput [(ngModel)]="formUser.firstName" name="firstName" required />
+        </div>
+
+        <div class="form-field">
+          <label for="users-lastName">{{ 'users.lastName' | translate }}</label>
+          <input id="users-lastName" appInput [(ngModel)]="formUser.lastName" name="lastName" required />
+        </div>
+      </div>
+
+      <div class="form-field full-width">
+        <label for="users-email">{{ 'users.email' | translate }}</label>
+        <input id="users-email" appInput type="email" [(ngModel)]="formUser.email" name="email" required />
+      </div>
+
+      <div class="form-field full-width">
+        <label for="users-password"
+          >{{ (editingUserId() ? 'users.passwordPlaceholder' : 'users.password') | translate }}</label
+        >
+        <input
+          id="users-password"
+          appInput
+          type="password"
+          [(ngModel)]="formUser.password"
+          name="password"
+          [required]="!editingUserId()"
+        />
+      </div>
+
+      <div class="form-section">
+        <span class="section-label">{{ 'users.assignedRoles' | translate }}</span>
+        <div class="roles-grid">
+          @for (role of availableRoles(); track role.id) {
+          <app-checkbox
+            [checked]="isRoleSelectedForUser(role.id)"
+            (checkedChange)="toggleUserRoleSelection(role.id, $event)"
+          >
+            {{ role.name }} <span class="role-desc">({{ role.description }})</span>
+          </app-checkbox>
+          }
+        </div>
+      </div>
+
+      <div class="form-section">
+        <label nz-checkbox [(ngModel)]="formUser.isActive" name="isActive"
+          >{{ 'users.activeAccount' | translate }}</label
+        >
+      </div>
+
+      <div class="modal-actions">
+        <app-button appearance="quiet" (click)="closeUserModal()"> {{ 'common.cancel' | translate }} </app-button>
+        <app-button appearance="primary" type="submit" [disabled]="!userForm.form.valid">
+          {{ (editingUserId() ? 'common.save' : 'common.create') | translate }}
+        </app-button>
+      </div>
+    </form>
+  </ng-container>
+</nz-modal>
