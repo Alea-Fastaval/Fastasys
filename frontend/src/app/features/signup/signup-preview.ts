@@ -1,3 +1,7 @@
+import { Input } from '../../shared/components/input/input';
+import { CheckboxControl } from '../../shared/components/checkbox/checkbox';
+import { ButtonControl } from '../../shared/components/button/button-control';
+import { Select, SelectChoice } from '@shared/components/select/select';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -58,7 +62,7 @@ interface PreviewConfig {
 
 @Component({
   selector: 'app-signup-preview',
-  imports: [CommonModule],
+  imports: [Input, CheckboxControl, ButtonControl, Select, SelectChoice, CommonModule],
   providers: [ParticipantSignupSession],
   templateUrl: './signup-preview.html',
   styleUrl: './signup-preview.scss',

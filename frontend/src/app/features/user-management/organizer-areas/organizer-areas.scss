@@ -1,0 +1,101 @@
+.page {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.page-heading,
+.filters,
+.inline,
+.actions,
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+.page-heading {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.page-heading h1 {
+  margin: 0 0 0.25rem;
+  font-size: clamp(1.35rem, 3vw, 1.75rem);
+  line-height: 1.25;
+}
+.page-heading p {
+  margin: 0;
+  color: var(--fs-muted);
+}
+.filters {
+  margin-bottom: 0.625rem;
+  gap: 1rem;
+}
+.table-wrap {
+  border: 1px solid var(--fs-divider);
+  border-radius: 0.625rem;
+  background: var(--fs-surface);
+}
+.table-wrap {
+  overflow: auto;
+}
+nz-table {
+  display: block;
+  min-width: 55rem;
+}
+.area-cell {
+  padding-inline: var(--fs-space-2);
+  text-align: start;
+  font-weight: normal;
+  border-block-end: 1px solid var(--fs-divider);
+}
+.area-cell small {
+  display: block;
+}
+.row-actions {
+  gap: 0.3rem;
+  flex-wrap: nowrap;
+}
+.row-actions app-button {
+  flex: 0 0 auto;
+}
+.editor {
+  display: grid;
+  gap: 0.875rem;
+}
+.editor label:not(.inline),
+.contact {
+  display: grid;
+  gap: 0.25rem;
+}
+.contact {
+  padding-block: 0.375rem;
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--fs-divider);
+  border-radius: 0.375rem;
+}
+legend {
+  padding-inline: 0.25rem;
+  width: auto;
+}
+textarea {
+  color: var(--fs-text);
+  background: var(--fs-surface);
+  font: inherit;
+  border: 1px solid var(--fs-control-border);
+  border-radius: 0.375rem;
+  padding: 0.375rem;
+}
+textarea {
+  min-height: 5rem;
+}
+.feedback {
+  font-weight: 600;
+}
+
+.status-cell {
+  white-space: nowrap;
+}

@@ -9,9 +9,9 @@
     <h2 class="question">{{ 'signupReset.question' | translate }}</h2>
     <p class="hint">{{ 'signupReset.description' | translate }}</p>
     <form (ngSubmit)="submit()">
-      <label nz-checkbox name="confirmReset" [(ngModel)]="confirmed" [nzDisabled]="busy()">
+      <app-checkbox name="confirmReset" [(ngModel)]="confirmed" [disabled]="busy()">
         {{ 'signupReset.confirm' | translate }}
-      </label>
+      </app-checkbox>
       <div class="form-actions">
         <app-button appearance="danger" type="submit" [disabled]="busy()">
           {{ 'signupReset.submit' | translate }}

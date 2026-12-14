@@ -1,0 +1,215 @@
+<section class="page" aria-labelledby="organizer-areas-title">
+  <header class="page-heading">
+    <div>
+      <h1 id="organizer-areas-title">
+        {{ 'organizerAreas.title' | translate }} @if (year()) { (Fastaval {{ year() }}) }
+      </h1>
+      <p>{{ 'organizerAreas.intro' | translate }}</p>
+    </div>
+    <app-button
+      appearance="primary"
+      icon="plus"
+      [label]="'organizerAreas.new' | translate"
+      [disabled]="busy() || !year()"
+      (click)="editArea()"
+    />
+  </header>
+
+  @if (error() && !editor && !removing) {
+  <p class="feedback" role="alert">{{ error() | translate }}</p>
+  }
+  <section class="catalog" [attr.aria-label]="'organizerAreas.title' | translate">
+    <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="'organizerAreas.table' | translate">
+      <nz-table
+        #table
+        nzSize="small"
+        [nzShowPagination]="false"
+        [nzFrontPagination]="false"
+        [nzData]="rows()"
+        [nzLoading]="loading()"
+        [nzNoResult]="'organizerAreas.empty' | translate"
+      >
+        <thead>
+          <tr>
+            @for (key of ['areaAndSubcategory', 'lead', 'hag', 'email', 'budgetStatus', 'actions']; track key) {
+            <th scope="col">{{ ('organizerAreas.' + key) | translate }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of table.data; track row.area.id) {
+          <tr>
+            <th class="area-cell" scope="row">
+              <strong>{{ row.area.nameDanish }}</strong>
+              @if (row.area.subcategory) { <small>{{ row.area.subcategory }}</small> }
+            </th>
+            <td>{{ contactNames(row.assignment?.areaLeads) }}</td>
+            <td>{{ contactNames(row.assignment?.hagContacts) }}</td>
+            <td>@if (row.area.areaEmail; as email) { <a [href]="'mailto:' + email">{{ email }}</a> } @else { – }</td>
+            <td class="status-cell">
+              <app-badge
+                [variant]="row.budgetStage === 'approved' ? 'success' : row.budgetStage === 'submitted' ? 'warning' : 'neutral'"
+              >
+                {{ ('festivalBudget.stage.' + row.budgetStage) | translate }}
+              </app-badge>
+              @if (row.approvedRevision && row.budgetStage !== 'approved') {
+              <small>{{ 'festivalBudget.currentVersion' | translate }} v{{ row.approvedRevision }}</small>
+              }
+            </td>
+            <td>
+              <div class="row-actions">
+                <app-button
+                  size="small"
+                  appearance="quiet"
+                  icon="edit"
+                  iconOnly
+                  [ariaLabel]="'organizerAreas.edit' | translate"
+                  [tooltip]="'organizerAreas.edit' | translate"
+                  [disabled]="busy()"
+                  (click)="editArea(row)"
+                />
+                <app-button
+                  size="small"
+                  appearance="danger"
+                  icon="delete"
+                  iconOnly
+                  [ariaLabel]="'organizerAreas.remove' | translate"
+                  [tooltip]="'organizerAreas.remove' | translate"
+                  [disabled]="busy()"
+                  (click)="beginRemoval(row)"
+                />
+              </div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </nz-table>
+    </div>
+  </section>
+</section>
+<nz-drawer
+  [nzVisible]="!!editor"
+  [nzTitle]="(editor?.id ? 'organizerAreas.edit' : 'organizerAreas.new') | translate"
+  [nzWidth]="drawerWidth"
+  [nzMaskClosable]="!busy()"
+  [nzKeyboard]="!busy()"
+  (nzOnClose)="closeEditor()"
+>
+  <ng-container *nzDrawerContent>
+    @if (error()) {
+    <p class="feedback" role="alert">{{ error() | translate }}</p>
+    } @if (editor; as editor) {
+    <form class="editor" #areaForm="ngForm" (ngSubmit)="saveArea()">
+      <label
+        >{{ 'organizerAreas.area' | translate }}
+        <input appInput name="nameDanish" required maxlength="150" [(ngModel)]="editor.input.nameDanish"
+      /></label>
+      <label
+        >{{ 'organizerAreas.englishName' | translate }}
+        <input appInput name="nameEnglish" maxlength="150" [(ngModel)]="editor.input.nameEnglish"
+      /></label>
+      <label
+        >{{ 'organizerAreas.subcategory' | translate }}
+        <input appInput name="subcategory" maxlength="150" [(ngModel)]="editor.input.subcategory"
+      /></label>
+      <label
+        >{{ 'organizerAreas.email' | translate }}
+        <input appInput type="email" email name="areaEmail" maxlength="254" [(ngModel)]="editor.input.areaEmail"
+      /></label>
+      @for (group of contactGroups; track group.key) {
+      <fieldset>
+        <legend>{{ group.label | translate }}</legend>
+        @if (group.key === 'organizers') {
+        <p>{{ 'organizerAreas.organizerHelp' | translate }}</p>
+        } @for (contact of editor.input[group.key]; track contact; let index = $index) {
+        <div class="contact">
+          <label
+            >{{ 'organizerAreas.account' | translate }}
+            <app-select
+              [name]="group.key + '-user-' + index"
+              [(ngModel)]="contact.userId"
+              [required]="group.key === 'organizers'"
+            >
+              <app-select-option
+                [value]="null"
+                [label]="(group.key === 'organizers' ? 'organizerAreas.chooseUser' : 'organizerAreas.noUser') | translate"
+              />
+              @if (contact.userId !== null && !isListed(contact.userId)) {
+              <app-select-option [value]="contact.userId" [label]="contact.name" />
+              } @for (person of people(); track person.id) {
+              <app-select-option [value]="person.id" [label]="person.name" />
+              }
+            </app-select>
+          </label>
+          @if (contact.userId === null && group.key !== 'organizers') {
+          <label
+            >{{ 'organizerAreas.fallbackName' | translate }}
+            <input appInput [name]="group.key + '-name-' + index" maxlength="150" [(ngModel)]="contact.name" />
+          </label>
+          }
+          <app-button
+            appearance="quiet"
+            [disabled]="busy()"
+            [label]="'organizerAreas.removeContact' | translate"
+            (click)="removeContact(editor.input[group.key], index)"
+          />
+        </div>
+        }
+        <app-button
+          appearance="quiet"
+          icon="plus"
+          [disabled]="busy() || editor.input[group.key].length >= 25"
+          [label]="'organizerAreas.addContact' | translate"
+          (click)="addContact(editor.input[group.key])"
+        />
+      </fieldset>
+      }
+      <label
+        >{{ 'organizerAreas.notes' | translate }}
+        <textarea appInput name="notes" maxlength="4000" [(ngModel)]="editor.input.notes"></textarea>
+      </label>
+      <div class="actions">
+        <app-button
+          appearance="primary"
+          type="submit"
+          [disabled]="busy() || areaForm.invalid === true || !editor.input.nameDanish.trim()"
+          [label]="'organizerAreas.save' | translate"
+        />
+        <app-button
+          appearance="quiet"
+          [disabled]="busy()"
+          [label]="'organizerAreas.cancel' | translate"
+          (click)="closeEditor()"
+        />
+      </div>
+    </form>
+    }
+  </ng-container>
+</nz-drawer>
+
+<nz-modal
+  [nzVisible]="!!removing"
+  [nzTitle]="'organizerAreas.remove' | translate"
+  [nzOkText]="'organizerAreas.remove' | translate"
+  [nzCancelText]="'organizerAreas.cancel' | translate"
+  [nzOkDanger]="true"
+  [nzOkLoading]="busy()"
+  [nzMaskClosable]="!busy()"
+  [nzKeyboard]="!busy()"
+  [nzClosable]="!busy()"
+  [nzOkDisabled]="!removing?.canRemove || confirmation !== removing?.area?.nameDanish || busy()"
+  (nzOnCancel)="closeRemoval()"
+  (nzOnOk)="removeArea()"
+>
+  <ng-container *nzModalContent>
+    <p><strong>{{ removing?.area?.nameDanish }}</strong></p>
+    @if (removing?.canRemove) {
+    <p>{{ 'organizerAreas.removeWarning' | translate }}</p>
+    <label>{{ 'organizerAreas.typeName' | translate }} <input appInput [(ngModel)]="confirmation" /></label>
+    } @else {
+    <p role="status">{{ 'organizerAreas.removeBlocked' | translate }}</p>
+    } @if (error()) {
+    <p role="alert">{{ error() | translate }}</p>
+    }
+  </ng-container>
+</nz-modal>

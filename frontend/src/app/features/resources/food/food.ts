@@ -1,12 +1,12 @@
+import { Input } from '../../../shared/components/input/input';
 import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
-import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { Card, Button } from '@shared/components';
+import { Card, Button, Select, SelectChoice, SelectGroup } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FoodType } from '@shared/types';
@@ -25,8 +25,12 @@ interface OrderChoice {
 @Component({
   selector: 'app-food',
   imports: [
+    Input,
+    Select,
+    SelectChoice,
+    SelectGroup,
     NzModalModule,
-    NzInputNumberModule,
+
     NzPopconfirmModule,
     NzTableModule,
     Button,
@@ -198,7 +202,7 @@ export class FoodComponent implements OnInit {
 
   public setOrder(): void {
     const { orderParticipant, orderDish, quantity } = this;
-    if (!orderParticipant || !orderDish || quantity === null) return;
+    if (!orderParticipant || !orderDish || quantity === null || !Number.isInteger(quantity) || quantity < 0) return;
     void this.run(async () => {
       await this.api.setOrder(orderDish.serving.id, orderParticipant, orderDish.foodTypeId, quantity);
       this.notifySuccess('orderSaved');

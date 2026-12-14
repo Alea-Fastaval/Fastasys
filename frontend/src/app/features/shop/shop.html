@@ -39,11 +39,11 @@
     </div>
     <label class="form-field outlet-picker">
       <span>{{ 'salesOutlets.chooseOutlet' | translate }}</span>
-      <select [ngModel]="outlet.id" (ngModelChange)="selectOutlet($event)">
+      <app-select [ngModel]="outlet.id" (ngModelChange)="selectOutlet($event)">
         @for (choice of outlets(); track choice.id) {
-        <option [ngValue]="choice.id">{{ choice.name }}</option>
+        <app-select-option [value]="choice.id" [label]="choice.name" />
         }
-      </select>
+      </app-select>
     </label>
     @if (canCreateOutlet()) {
     <app-button (click)="editOutlet(outlet)">{{ 'salesOutlets.editOutlet' | translate }}</app-button>
@@ -375,30 +375,32 @@
         } @case ('member') { @if (!current.member) {
         <label class="form-field">
           <span>{{ 'salesOutlets.memberUser' | translate }}</span>
-          <select
+          <app-select
+            native
             autofocus
             name="userId"
             required
             [ngModel]="memberUserId()"
             (ngModelChange)="memberUserId.set($event)"
           >
-            <option [ngValue]="null">{{ 'salesOutlets.chooseUser' | translate }}</option>
+            <app-select-option [value]="null" [label]="'salesOutlets.chooseUser' | translate" />
             @for (user of availableUsers(); track user.userId) {
-            <option [ngValue]="user.userId">
-              {{ user.displayName ? user.displayName + ' (' + user.username + ')' : user.username }}
-            </option>
+            <app-select-option
+              [value]="user.userId"
+              [label]="user.displayName ? user.displayName + ' (' + user.username + ')' : user.username"
+            />
             }
-          </select>
+          </app-select>
         </label>
         } @else {
         <p>{{ current.member.displayName || current.member.username }}</p>
         }
         <label class="form-field">
           <span>{{ 'salesOutlets.memberRole' | translate }}</span>
-          <select name="role" required [ngModel]="memberRole()" (ngModelChange)="memberRole.set($event)">
-            <option value="Viewer">{{ 'salesOutlets.role.Viewer' | translate }}</option>
-            <option value="Manager">{{ 'salesOutlets.role.Manager' | translate }}</option>
-          </select>
+          <app-select native name="role" required [ngModel]="memberRole()" (ngModelChange)="memberRole.set($event)">
+            <app-select-option value="Viewer" [label]="'salesOutlets.role.Viewer' | translate" />
+            <app-select-option value="Manager" [label]="'salesOutlets.role.Manager' | translate" />
+          </app-select>
         </label>
         } @case ('removeMember') {
         <p>

@@ -1,3 +1,5 @@
+import { Input } from '../../shared/components/input/input';
+import { ButtonControl } from '../../shared/components/button/button-control';
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -7,7 +9,7 @@ import { Badge, Card } from '@shared/components';
 
 @Component({
   selector: 'app-boardgames',
-  imports: [CommonModule, FormsModule, Card, Badge],
+  imports: [Input, ButtonControl, CommonModule, FormsModule, Card, Badge],
   templateUrl: './boardgames.html',
   styleUrl: './boardgames.scss',
 })

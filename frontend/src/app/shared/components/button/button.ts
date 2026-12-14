@@ -6,13 +6,14 @@ import { RouterLink, UrlTree } from '@angular/router';
 import { NzButtonComponent, NzButtonSize, NzButtonType } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 
+import { ButtonControl } from './button-control';
 export type ButtonAppearance = 'primary' | 'secondary' | 'quiet' | 'danger';
 
 @Component({
   selector: 'app-button',
   templateUrl: './button.html',
   styleUrl: './button.scss',
-  imports: [CdkMenuTrigger, NgTemplateOutlet, NzButtonComponent, NzIconModule, RouterLink],
+  imports: [ButtonControl, CdkMenuTrigger, NgTemplateOutlet, NzButtonComponent, NzIconModule, RouterLink],
 })
 export class Button {
   @Input() appearance: ButtonAppearance = 'secondary';

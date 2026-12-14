@@ -14,7 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Badge, Button, Checkbox, Input } from '@shared/components';
+import { Badge, Button, Checkbox, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { Observable, Subscription, forkJoin } from 'rxjs';
@@ -49,7 +49,7 @@ const validStock = (value: number | null): boolean =>
 
 @Component({
   selector: 'app-sales-outlets',
-  imports: [Badge, Button, Checkbox, FormsModule, Input, RouterLink, TranslatePipe],
+  imports: [Select, SelectChoice, Badge, Button, Checkbox, FormsModule, Input, RouterLink, TranslatePipe],
   templateUrl: './shop.html',
   styleUrl: './shop.scss',
 })

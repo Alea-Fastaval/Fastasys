@@ -33,7 +33,9 @@ describe('SignupResetComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('.question')?.textContent?.trim()).toBe('signupReset.question');
-    expect(element.querySelector('label[nz-checkbox]')?.textContent?.trim()).toBe('signupReset.confirm');
+    const checkbox = element.querySelector<HTMLInputElement>('input[type=checkbox]');
+    expect(checkbox?.labels?.[0]?.textContent?.trim()).toBe('signupReset.confirm');
+    expect(checkbox?.checked).toBe(false);
     expect(fixture.componentInstance.confirmed).toBe(false);
     expect(flash(element)).toBeNull();
   });

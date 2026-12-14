@@ -46,6 +46,7 @@
           <strong>{{ searchLabel() }}</strong>}</span
         >
         <button
+          appButton="bare"
           type="button"
           class="link"
           [attr.aria-label]="'participants.list.resetSearch' | translate"
@@ -58,6 +59,7 @@
       <span class="filter-chip">
         <span>{{ 'participants.list.filterResults' | translate }}: <strong>{{ term }}</strong></span>
         <button
+          appButton="bare"
           type="button"
           class="link"
           [attr.aria-label]="'participants.list.resetFilter' | translate"
@@ -83,6 +85,7 @@
   <app-card class="participant-results">
     <div class="list-helpers">
       <button
+        appButton="bare"
         type="button"
         class="link more-columns"
         (click)="showColumns.set(!showColumns())"
@@ -90,7 +93,7 @@
       >
         <span nz-icon nzType="plus" aria-hidden="true"></span> {{ 'participants.list.moreColumns' | translate }}
       </button>
-      <button type="button" class="link reset-columns" (click)="resetColumns()">
+      <button appButton="bare" type="button" class="link reset-columns" (click)="resetColumns()">
         <span nz-icon nzType="close" aria-hidden="true"></span> {{ 'participants.list.resetColumns' | translate }}
       </button>
     </div>
@@ -99,6 +102,7 @@
     <div class="available-columns">
       @for (c of availableColumns(); track c.column) {
       <button
+        appButton="bare"
         type="button"
         class="addable-column"
         [class.active]="isShown(c.column)"

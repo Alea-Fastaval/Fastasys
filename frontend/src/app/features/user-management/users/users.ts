@@ -1,4 +1,3 @@
-import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { Component, DestroyRef, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -7,23 +6,26 @@ import { ActivatedRoute, Router } from '@angular/router';
 import type { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 
+import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { User, Role, CreateUserDto, UpdateUserDto } from '@shared/types';
-import { Badge, Card, Button, Input, Checkbox } from '@shared/components';
+import { Badge, Button, Input, Checkbox, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 
 @Component({
   selector: 'app-users',
   imports: [
+    Select,
+    SelectChoice,
     Button,
     Input,
     Checkbox,
-    NzCheckboxModule,
+
     CommonModule,
     FormsModule,
     NzTableModule,
     Badge,
-    Card,
+    NzModalModule,
     TranslatePipe,
   ],
   templateUrl: './users.html',
@@ -64,10 +66,10 @@ export class UsersComponent implements OnInit {
     this.loadRoles();
   }
 
-  public setRoleFilter(role: string): void {
+  public setRoleFilter(role: number | null): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { roleId: role || null },
+      queryParams: { roleId: role },
       queryParamsHandling: 'merge',
     });
   }

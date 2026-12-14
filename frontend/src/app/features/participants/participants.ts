@@ -1,3 +1,4 @@
+import { ButtonControl } from '../../shared/components/button/button-control';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -50,6 +51,7 @@ interface SearchRequest {
 @Component({
   selector: 'app-participants',
   imports: [
+    ButtonControl,
     NzIconModule,
     FormsModule,
     RouterLink,

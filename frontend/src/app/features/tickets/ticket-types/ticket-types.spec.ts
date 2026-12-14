@@ -1,3 +1,4 @@
+import { selectLabel } from '@shared/components/select/select.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -89,10 +90,15 @@ describe('TicketTypesComponent', () => {
     fixture.detectChanges();
   };
   const filter = (fixture: ReturnType<typeof render>, selector: string, value: string) => {
-    const input = el(fixture).querySelector<HTMLInputElement | HTMLSelectElement>(selector);
+    const input = el(fixture).querySelector<HTMLElement>(selector);
     if (!input) throw Error('No filter ' + selector);
+    if (input.tagName === 'APP-SELECT') {
+      selectLabel(fixture, input, value);
+      return;
+    }
+    if (!(input instanceof HTMLInputElement)) throw Error('Expected an input filter');
     input.value = value;
-    input.dispatchEvent(new Event(input.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
   };
 
@@ -139,10 +145,10 @@ describe('TicketTypesComponent', () => {
     );
     filter(fixture, 'input[type=search]', 'fælles');
     expect(el(fixture).querySelectorAll('.ticket-row')).toHaveLength(2);
-    filter(fixture, '.filters select:first-of-type', 'Sleeping');
+    filter(fixture, '.filters app-select', 'tickets.kinds.Sleeping');
     expect(row(fixture, 2)).not.toBeNull();
     expect(row(fixture, 1)).toBeNull();
-    filter(fixture, '.filters label:nth-child(3) select', 'offered');
+    filter(fixture, '.filters label:nth-child(3) app-select', 'tickets.workspace.offered');
     expect(el(fixture).textContent).toContain('tickets.workspace.noMatches');
     click(fixture, '.filters app-button button');
     expect(el(fixture).querySelectorAll('.ticket-row')).toHaveLength(3);
@@ -189,7 +195,7 @@ describe('TicketTypesComponent', () => {
     expect(row(fixture, 110)?.querySelector('.variant-price')?.textContent).toContain('500 DKK');
     expect(row(fixture, 125)?.querySelector('.view-ticket button')?.getAttribute('aria-label')).not.toBeNull();
     expect(row(fixture, 100)).toBeNull();
-    filter(fixture, '.filters label:nth-child(3) select', 'not-offered');
+    filter(fixture, '.filters label:nth-child(3) app-select', 'tickets.workspace.notOffered');
     expect(el(fixture).textContent).toContain('tickets.workspace.noMatches');
     expect(fixture.componentInstance.stats().donations).toBe(4);
   });
@@ -245,9 +251,9 @@ describe('TicketTypesComponent', () => {
     );
     const ids = () => [...el(fixture).querySelectorAll('.ticket-row')].map(node => node.getAttribute('data-id'));
     expect(ids()).toEqual(['1', '2', '3']);
-    filter(fixture, '.filters label:nth-child(4) select', 'price');
+    filter(fixture, '.filters label:nth-child(4) app-select', 'tickets.workspace.sortPrice');
     expect(ids()).toEqual(['3', '2', '1']);
-    filter(fixture, '.filters label:nth-child(4) select', 'sold');
+    filter(fixture, '.filters label:nth-child(4) app-select', 'tickets.workspace.sortSold');
     expect(ids()).toEqual(['3', '1', '2']);
   });
 

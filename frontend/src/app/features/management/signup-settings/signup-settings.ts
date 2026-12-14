@@ -1,3 +1,4 @@
+import { FestivalYearService } from '@shared/services/festival-year.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -32,6 +33,7 @@ export const signupLocalInput = (value: string | null): string =>
 })
 export class SignupSettingsComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly festivalYear = inject(FestivalYearService);
   private readonly url = '/api/management/signup-settings';
   public readonly loaded = signal(false);
   public readonly loading = signal(false);
@@ -105,6 +107,9 @@ export class SignupSettingsComponent implements OnInit {
     this.http.put<SignupSettings>(this.url + '/dates', request).subscribe({
       next: settings => {
         this.settings.set(settings);
+        this.festivalYear.set(
+          settings.status.conventionStart ? Number(settings.status.conventionStart.slice(0, 4)) : null,
+        );
         this.dates = this.dateValues(settings);
         this.busy.set(false);
         this.datesUpdated.set(true);

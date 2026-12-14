@@ -1,3 +1,4 @@
+import { selectOptions } from '@shared/components/select/select.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -84,7 +85,7 @@ describe('ParticipantActivitySignupsComponent (Infosys Aktivitetstilmeldinger)',
       .match('/assets/i18n/en.json')
       .forEach(req => req.flush({ common: { weekdays: { Wednesday: 'Onsdag', Thursday: 'Torsdag' } } }));
     fixture.detectChanges();
-    return { element: fixture.nativeElement as HTMLElement, component: fixture.componentInstance, changed };
+    return { fixture, element: fixture.nativeElement as HTMLElement, component: fixture.componentInstance, changed };
   };
   const rows = (element: HTMLElement) =>
     [...element.querySelectorAll('tbody tr.signup')].map(tr =>
@@ -140,15 +141,16 @@ describe('ParticipantActivitySignupsComponent (Infosys Aktivitetstilmeldinger)',
   });
 
   it("turns a clicked row into an editor with the activity's schedules and saves it", async () => {
-    const { element, component, changed } = await render([player]);
+    const { element, component, changed, fixture } = await render([player]);
     openEditor(element);
-
-    const times = [...element.querySelectorAll('tr.editor select[name=scheduleId] option')].map(o =>
-      o.textContent?.trim(),
-    );
+    const schedule = element.querySelector('tr.editor app-select[name=scheduleId]');
+    const times = selectOptions(fixture, schedule).map(o => o.label);
     expect(times).toEqual(['Onsdag 10:00-14:00', 'Torsdag 10:00-14:00']);
     // The activity has no game masters, so the wish can't become a game master wish
-    expect(element.querySelector<HTMLOptionElement>('tr.editor option[value=GameMaster]')?.disabled).toBe(true);
+    const role = element.querySelector('tr.editor app-select[name=role]');
+    const roleOptions = selectOptions(fixture, role);
+    const gameMaster = roleOptions.find(option => option.value === 'GameMaster');
+    expect(gameMaster?.disabled).toBe(true);
 
     const editor = component.editor();
     if (!editor) throw new Error('No editor');

@@ -1,5 +1,5 @@
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input as AngularInput, Output, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -14,7 +14,7 @@ import {
   SignupUpdateResult,
   UpdateSignupDto,
 } from '@shared/types';
-import { Card, Button } from '@shared/components';
+import { Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 
@@ -52,6 +52,9 @@ export interface SignupEditor {
 @Component({
   selector: 'app-participant-activity-signups',
   imports: [
+    Input,
+    Select,
+    SelectChoice,
     Button,
     NzIconModule,
     FormsModule,
@@ -71,10 +74,10 @@ export class ParticipantActivitySignupsComponent {
   private readonly translation = inject(TranslationService);
 
   // Decorator inputs, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @Input({ required: true }) public signups: ParticipantActivitySignup[] = [];
-  @Input({ required: true }) public participantId = 0;
+  @AngularInput({ required: true }) public signups: ParticipantActivitySignup[] = [];
+  @AngularInput({ required: true }) public participantId = 0;
   // The participant page allows changes unless the participant is activity-locked
-  @Input() public canEdit = false;
+  @AngularInput() public canEdit = false;
 
   // A wish was changed or deleted; the page reloads the participant (Infosys reloads the page). A decorator output:
   // the JIT-mode unit tests don't know output() either, so a template's (changed) would never fire there.

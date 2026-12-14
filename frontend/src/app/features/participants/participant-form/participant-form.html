@@ -41,16 +41,24 @@
 
         <div class="form-field">
           <label for="participant-form-categoryId">{{ 'participants.fields.category' | translate }}</label>
-          <nz-select nzId="participant-form-categoryId" name="categoryId" [(ngModel)]="f.categoryId">
+          <app-select inputId="participant-form-categoryId" name="categoryId" [(ngModel)]="f.categoryId">
             @for (category of categories(); track category.id) {
-            <nz-option [nzValue]="category.id" [nzLabel]="(category.name)" />
+            <app-select-option [value]="category.id" [label]="(category.name)" />
             }
-          </nz-select>
+          </app-select>
         </div>
 
         <div class="form-field">
           <label for="participant-form-amountPaid">{{ 'participants.fields.amountPaid' | translate }}</label>
-          <input id="participant-form-amountPaid" appInput type="number" name="amountPaid" [(ngModel)]="f.amountPaid" />
+          <input
+            id="participant-form-amountPaid"
+            appInput
+            type="number"
+            name="amountPaid"
+            [(ngModel)]="f.amountPaid"
+            [readOnly]="f.hasAuditedPayments === true"
+          />
+          @if (f.hasAuditedPayments) { <small>{{ 'participantPayments.locked' | translate }}</small> }
         </div>
 
         <div class="form-field">
@@ -102,11 +110,11 @@
 
         <div class="form-field">
           <label for="participant-form-countryCode">{{ 'participants.fields.country' | translate }}</label>
-          <nz-select nzId="participant-form-countryCode" name="countryCode" [(ngModel)]="f.countryCode">
+          <app-select inputId="participant-form-countryCode" name="countryCode" [(ngModel)]="f.countryCode">
             @for (country of countries(); track country.code) {
-            <nz-option [nzValue]="country.code" [nzLabel]="(country.nameDanish)" />
+            <app-select-option [value]="country.code" [label]="(country.nameDanish)" />
             }
-          </nz-select>
+          </app-select>
         </div>
 
         <div class="form-field">
@@ -128,18 +136,18 @@
           <label for="participant-form-preferredLanguage"
             >{{ 'participants.fields.preferredLanguage' | translate }}</label
           >
-          <nz-select
-            nzId="participant-form-preferredLanguage"
+          <app-select
+            inputId="participant-form-preferredLanguage"
             name="preferredLanguage"
             [(ngModel)]="f.preferredLanguage"
           >
             @for (language of preferredLanguages; track language) {
-            <nz-option
-              [nzValue]="language"
-              [nzLabel]="('participants.preferredLanguageCodes.' + language | translate)"
+            <app-select-option
+              [value]="language"
+              [label]="('participants.preferredLanguageCodes.' + language | translate)"
             />
             }
-          </nz-select>
+          </app-select>
         </div>
 
         <fieldset class="languages wide">
@@ -228,42 +236,42 @@
 
         <div class="form-field wide">
           <label for="participant-form-organizerAreaId">{{ 'participants.fields.organizerArea' | translate }}</label>
-          <nz-select
-            nzId="participant-form-organizerAreaId"
+          <app-select
+            inputId="participant-form-organizerAreaId"
             name="organizerAreaId"
             [(ngModel)]="f.organizerAreaId"
-            [nzPlaceHolder]="('participants.noOrganizerArea' | translate)"
+            [placeholder]="('participants.noOrganizerArea' | translate)"
           >
-            <nz-option [nzValue]="null" [nzLabel]="('participants.noOrganizerArea' | translate)" />
+            <app-select-option [value]="null" [label]="('participants.noOrganizerArea' | translate)" />
             @for (area of organizerAreas(); track area.id) {
-            <nz-option [nzValue]="area.id" [nzLabel]="(area.nameDanish)" />
+            <app-select-option [value]="area.id" [label]="(area.nameDanish)" />
             }
-          </nz-select>
+          </app-select>
         </div>
 
         <div class="form-field wide">
           <label for="participant-form-gameActivityId">{{ 'participants.fields.game' | translate }}</label>
-          <nz-select
-            nzId="participant-form-gameActivityId"
+          <app-select
+            inputId="participant-form-gameActivityId"
             name="gameActivityId"
             [(ngModel)]="f.gameActivityId"
-            [nzPlaceHolder]="('participants.noGame' | translate)"
+            [placeholder]="('participants.noGame' | translate)"
           >
-            <nz-option [nzValue]="null" [nzLabel]="('participants.noGame' | translate)" />
+            <app-select-option [value]="null" [label]="('participants.noGame' | translate)" />
             @for (game of games(); track game.id) {
-            <nz-option [nzValue]="game.id" [nzLabel]="(game.title)" />
+            <app-select-option [value]="game.id" [label]="(game.title)" />
             }
-          </nz-select>
+          </app-select>
         </div>
       </div>
 
       <ng-template #yesNo let-name="name" let-label="label">
         <div class="form-field">
           <label [attr.for]="'participant-form-flag-' + name">{{ label | translate }}</label>
-          <nz-select [nzId]="'participant-form-flag-' + name" [name]="name" [(ngModel)]="$any(f)[name]">
-            <nz-option [nzValue]="false" [nzLabel]="('participants.no' | translate)" />
-            <nz-option [nzValue]="true" [nzLabel]="('participants.yes' | translate)" />
-          </nz-select>
+          <app-select [inputId]="'participant-form-flag-' + name" [name]="name" [(ngModel)]="$any(f)[name]">
+            <app-select-option [value]="false" [label]="('participants.no' | translate)" />
+            <app-select-option [value]="true" [label]="('participants.yes' | translate)" />
+          </app-select>
         </div>
       </ng-template>
 

@@ -1,0 +1,231 @@
+<section class="page">
+  <header class="heading">
+    <div>
+      <h1>{{ 'receipts.title' | translate }}</h1>
+      <p>{{ 'receipts.intro' | translate }}</p>
+    </div>
+    <app-button icon="plus" appearance="primary" [disabled]="busy() || !!error()" (click)="open()">
+      {{ 'receipts.new' | translate }}
+    </app-button>
+  </header>
+  @if (busy()) {
+  <p role="status">{{ 'festivalBudget.loading' | translate }}</p>
+  } @if (error() && !editor && !decision) {
+  <p role="alert">{{ error() | translate }}</p>
+  <app-button (click)="load()">{{ 'festivalBudget.reload' | translate }}</app-button>
+  }
+  <div class="metrics">
+    <app-card [title]="'receipts.bookedExpense' | translate"><strong>{{ label(booked()) }}</strong></app-card>
+    <app-card [title]="'receipts.outstanding' | translate"><strong>{{ label(owed()) }}</strong></app-card>
+  </div>
+  <section class="panel">
+    <h2>{{ 'receipts.register' | translate }}</h2>
+    <div class="scroll">
+      <nz-table
+        #table
+        [nzData]="rows()"
+        [nzShowPagination]="rows().length > 20"
+        [nzPageSize]="20"
+        nzSize="small"
+        [nzNoResult]="'receipts.empty' | translate"
+      >
+        <thead>
+          <tr>
+            @for (header of ['reference', 'description', 'date', 'amount', 'status', 'actions']; track header) {
+            <th scope="col">{{ ('receipts.' + header) | translate }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of table.data; track row.id) {
+          <tr>
+            <th scope="row">{{ row.reference }}</th>
+            <td>
+              <strong>{{ row.description }}</strong><small>{{ row.purchaser }}</small> @for (item of row.allocations;
+              track targetKey(item)) {
+              <small>{{ item.post }} · {{ item.lineTitle }} · {{ label(item.amount) }}</small> } @if (row.voidReason) {
+              <small>{{ row.voidReason }}</small> }
+            </td>
+            <td>{{ row.date }}</td>
+            <td>{{ label(row.amount) }}</td>
+            <td>
+              <app-badge [variant]="row.voidedAtUtc ? 'danger' : 'neutral'"
+                >{{ ('receipts.' + status(row)) | translate }}</app-badge
+              >
+              @if (row.reimbursedOn) { <small>{{ row.reimbursedOn }}</small> }
+            </td>
+            <td class="actions">
+              @if (row.attachment) {
+              <app-button size="small" (click)="download(row)">{{ 'receipts.download' | translate }}</app-button> } @if
+              (!row.postedAtUtc) {
+              <app-button size="small" (click)="open(row)">{{ 'festivalBudget.edit' | translate }}</app-button>
+              <app-button size="small" [disabled]="!canPost(row)" (click)="begin(row, 'post')"
+                >{{ 'receipts.post' | translate }}</app-button
+              >
+              } @else if (!row.voidedAtUtc && !row.reimbursedOn) { @if (row.isPersonalExpense) {
+              <app-button size="small" (click)="begin(row, 'reimburse')"
+                >{{ 'receipts.reimburse' | translate }}</app-button
+              >
+              }
+              <app-button size="small" appearance="danger" (click)="begin(row, 'void')"
+                >{{ 'receipts.void' | translate }}</app-button
+              >
+              }
+            </td>
+          </tr>
+          }
+        </tbody>
+      </nz-table>
+    </div>
+  </section>
+</section>
+<nz-drawer
+  [nzVisible]="!!editor"
+  nzWidth="min(100vw, 36rem)"
+  [nzTitle]="(editor?.row?.reference || ('receipts.new' | translate))"
+  [nzKeyboard]="!busy()"
+  [nzMaskClosable]="!busy()"
+  (nzOnClose)="close()"
+>
+  <ng-container *nzDrawerContent>
+    @if (editor; as form) {
+    <form class="editor" #receiptForm="ngForm" (ngSubmit)="save()">
+      @if (error()) {
+      <p role="alert">{{ error() | translate }}</p>
+      }
+      <label
+        >{{ 'receipts.description' | translate }}<input
+          appInput
+          name="description"
+          required
+          maxlength="200"
+          [(ngModel)]="form.description"
+      /></label>
+      <label
+        >{{ 'receipts.purchaser' | translate }}<input
+          appInput
+          name="purchaser"
+          required
+          maxlength="150"
+          [(ngModel)]="form.purchaser"
+      /></label>
+      <div class="editor-pair">
+        <label
+          >{{ 'receipts.date' | translate }}<input appInput type="date" name="date" required [(ngModel)]="form.date"
+        /></label>
+        <label
+          >{{ 'receipts.amount' | translate }}<input
+            appInput
+            type="number"
+            step="0.01"
+            min="0.01"
+            name="amount"
+            required
+            [(ngModel)]="form.amount"
+        /></label>
+      </div>
+      <label
+        >{{ 'festivalBudget.note' | translate }}<textarea
+          appInput
+          name="note"
+          rows="2"
+          maxlength="1000"
+          [(ngModel)]="form.note"
+        ></textarea>
+      </label>
+      <app-checkbox class="inline" name="personal" [(ngModel)]="form.isPersonalExpense">
+        {{ 'receipts.personal' | translate }}
+      </app-checkbox>
+      <label
+        >{{ 'receipts.attachment' | translate }}
+        <input type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="chooseFile($event)" />
+        @if (form.row?.attachment) { <small>{{ 'receipts.attached' | translate }}</small> }
+      </label>
+      <fieldset class="editor">
+        <legend>{{ 'receipts.allocation' | translate }}</legend>
+        @if (!choices().length) {
+        <p>{{ 'receipts.noTargets' | translate }}</p>
+        } @for (item of form.allocations; track item; let index = $index) {
+        <div class="editor-pair">
+          <label
+            >{{ 'festivalBudget.post' | translate }}
+            <app-select [name]="'target' + index" required [(ngModel)]="item.key">
+              <app-select-option value="" [label]="'festivalBudget.chooseScope' | translate" />
+              @for (target of choices(); track targetKey(target)) {
+              <app-select-option
+                [value]="targetKey(target)"
+                label="{{ target.post }} · {{ target.title }} · {{ target.owner || ('festivalBudget.sharedOwner' | translate) }}"
+              />
+              }
+            </app-select>
+          </label>
+          <label
+            >{{ 'receipts.amount' | translate }}
+            <input
+              appInput
+              [name]="'amount' + index"
+              type="number"
+              min="0.01"
+              step="0.01"
+              required
+              [(ngModel)]="item.amount"
+            />
+          </label>
+        </div>
+        <app-button size="small" appearance="quiet" (click)="form.allocations.splice(index, 1)"
+          >{{ 'receipts.removeLine' | translate }}</app-button
+        >
+        }
+        <app-button
+          appearance="quiet"
+          icon="plus"
+          [disabled]="!choices().length || form.allocations.length >= 50"
+          (click)="form.allocations.push({key: '', amount: 0})"
+        >
+          {{ 'receipts.addLine' | translate }}
+        </app-button>
+        <p>{{ 'receipts.unallocated' | translate }}: {{ label(differences(form)) }}</p>
+      </fieldset>
+      <div class="actions">
+        <app-button
+          appearance="primary"
+          type="submit"
+          [disabled]="!!receiptForm.invalid || differences(form) < 0 || busy()"
+          >{{ 'festivalBudget.save' | translate }}</app-button
+        >
+        <app-button appearance="quiet" [disabled]="busy()" (click)="close()"
+          >{{ 'festivalBudget.cancel' | translate }}</app-button
+        >
+      </div>
+    </form>
+    }
+  </ng-container>
+</nz-drawer>
+<nz-modal
+  [nzVisible]="!!decision"
+  [nzTitle]="('receipts.' + decision?.action) | translate"
+  [nzCancelText]="'festivalBudget.cancel' | translate"
+  [nzOkText]="'festivalBudget.confirm' | translate"
+  [nzMaskClosable]="!busy()"
+  [nzKeyboard]="!busy()"
+  [nzClosable]="!busy()"
+  [nzOkLoading]="busy()"
+  [nzOkDisabled]="!decision || (decision.action === 'void' && !reason.trim()) || (decision.action === 'reimburse' && !paymentDate)"
+  (nzOnCancel)="decision = null; error.set('')"
+  (nzOnOk)="apply()"
+>
+  <ng-container *nzModalContent>
+    @if (decision; as item) {
+    <p>{{ item.row.reference }} · {{ label(item.row.amount) }}</p>
+    <p>{{ ('receipts.help.' + item.action) | translate }}</p>
+    @if (item.action === 'void') {
+    <label
+      >{{ 'receipts.reason' | translate }} <textarea appInput maxlength="1000" [(ngModel)]="reason"></textarea>
+    </label>
+    } @if (item.action === 'reimburse') {
+    <label>{{ 'receipts.paymentDate' | translate }} <input appInput type="date" [(ngModel)]="paymentDate" /></label>
+    } @if (error()) {
+    <p role="alert">{{ error() | translate }}</p>
+    } }
+  </ng-container>
+</nz-modal>

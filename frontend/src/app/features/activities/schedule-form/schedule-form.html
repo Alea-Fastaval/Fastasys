@@ -28,11 +28,11 @@
       </div>
       <div class="form-field">
         <label for="schedule-form-roomId">{{ 'activities.scheduleFields.meetingRoom' | translate }}</label>
-        <nz-select nzId="schedule-form-roomId" name="roomId" [(ngModel)]="f.roomId">
+        <app-select inputId="schedule-form-roomId" name="roomId" [(ngModel)]="f.roomId">
           @for (room of rooms(); track room.id) {
-          <nz-option [nzValue]="room.id" [nzLabel]="(room.name)" />
+          <app-select-option [value]="room.id" [label]="(room.name)" />
           }
-        </nz-select>
+        </app-select>
       </div>
       <div class="form-actions">
         <app-button appearance="primary" type="submit" [disabled]="busy() || editScheduleForm.invalid">

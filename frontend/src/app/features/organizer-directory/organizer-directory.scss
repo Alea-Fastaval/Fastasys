@@ -4,8 +4,7 @@
   max-width: 32rem;
   margin-block-end: 1rem;
 
-  input,
-  select {
+  input {
     width: 100%;
     min-height: 2rem;
     color: inherit;
@@ -13,11 +12,6 @@
     border: 1px solid currentColor;
     border-radius: 0.35rem;
     padding: 0.4rem;
-  }
-
-  select option {
-    color: CanvasText;
-    background: Canvas;
   }
 }
 

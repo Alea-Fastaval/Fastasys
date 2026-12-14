@@ -1,3 +1,4 @@
+import { Select } from '@shared/components';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
@@ -647,9 +648,9 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
 
     component.startEdit(def, shown(component));
     fixture.detectChanges();
-    const first = element.querySelector<HTMLSelectElement>('select[name="first"]');
-    expect(Array.from(first?.options ?? []).map(o => o.value)).toEqual(['', 'ns', 'no', 'fs', 'fo', 'ms', 'mo', 'ask']);
-    expect(element.querySelector('select[name="second"]')).toBeNull();
+    const first = fixture.debugElement.query(By.css('app-select[name="first"]')).componentInstance as Select<string>;
+    expect(first.zorroOptions().map(option => option.value)).toEqual(['', 'ns', 'no', 'fs', 'fo', 'ms', 'mo', 'ask']);
+    expect(element.querySelector('app-select[name="second"]')).toBeNull();
     expect(component.canSubmit(def, editing())).toBe(false);
     component.submitEdit(def);
     httpMock.expectNone('/api/participants/7/fields/pronouns');

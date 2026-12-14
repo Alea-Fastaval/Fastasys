@@ -1,3 +1,5 @@
+import { Checkbox } from '../../../shared/components/checkbox/checkbox';
+import { ButtonControl } from '../../../shared/components/button/button-control';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -16,9 +18,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
-import { NzSelectModule } from 'ng-zorro-antd/select';
-import { Button, Input } from '@shared/components';
+import { Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { SignupFormPage, SignupFormPageSummary, SignupTexts, UpdateSignupFormPage } from '@shared/types';
@@ -94,6 +94,10 @@ interface LoadedPage {
 @Component({
   selector: 'app-signup-pages',
   imports: [
+    Checkbox,
+    ButtonControl,
+    Select,
+    SelectChoice,
     Button,
     CdkDrag,
     CdkDragHandle,
@@ -103,8 +107,7 @@ interface LoadedPage {
     FormsModule,
     Input,
     NgTemplateOutlet,
-    NzCheckboxModule,
-    NzSelectModule,
+
     RouterLink,
     TranslatePipe,
   ],

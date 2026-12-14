@@ -15,6 +15,11 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<Participant> Participants => Set<Participant>();
     public DbSet<ParticipantCategory> ParticipantCategories => Set<ParticipantCategory>();
     public DbSet<OrganizerArea> OrganizerAreas => Set<OrganizerArea>();
+    public DbSet<FestivalBudget> FestivalBudgets => Set<FestivalBudget>();
+    public DbSet<FestivalReceipt> FestivalReceipts => Set<FestivalReceipt>();
+    public DbSet<FestivalReceiptAllocation> FestivalReceiptAllocations => Set<FestivalReceiptAllocation>();
+    public DbSet<FestivalReceiptAttachment> FestivalReceiptAttachments => Set<FestivalReceiptAttachment>();
+    public DbSet<OrganizerAreaYear> OrganizerAreaYears => Set<OrganizerAreaYear>();
     public DbSet<AnnualCalendarEntry> AnnualCalendarEntries => Set<AnnualCalendarEntry>();
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<Activity> Activities => Set<Activity>();
@@ -31,6 +36,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<ParticipantPhoto> ParticipantPhotos => Set<ParticipantPhoto>();
 
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<ParticipantBankPayment> ParticipantBankPayments => Set<ParticipantBankPayment>();
 
     public DbSet<HeroForceCategory> HeroForceCategories => Set<HeroForceCategory>();
     public DbSet<HeroForceShift> HeroForceShifts => Set<HeroForceShift>();
@@ -124,10 +130,24 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
 
         modelBuilder.Entity<RolePrivilege>().HasKey(rp => new { rp.RoleId, rp.PrivilegeId });
 
+        modelBuilder.Entity<ParticipantBankPayment>(payment =>
+        {
+            payment.HasOne<Participant>().WithMany().HasForeignKey(row => row.ParticipantId).OnDelete(DeleteBehavior.Restrict);
+            payment.HasIndex(row => new { row.FestivalYear, row.NormalizedReference }).IsUnique().HasFilter("\"ReversedAt\" IS NULL");
+            payment.Property(row => row.ReversedAt).IsConcurrencyToken();
+            payment.Property(row => row.BankReference).HasMaxLength(120);
+            payment.Property(row => row.NormalizedReference).HasMaxLength(120);
+            payment.Property(row => row.BankFee).HasPrecision(12, 2);
+            payment.Property(row => row.Note).HasMaxLength(1000);
+            payment.Property(row => row.ReversalReason).HasMaxLength(1000);
+        });
+
         // Infosys deltagere: brugerkategori_id, country and game_id have foreign keys without ON DELETE CASCADE;
         // work_area has ON UPDATE CASCADE only
         modelBuilder.Entity<Participant>(participant =>
         {
+            // Both the legacy check-in and audited bank records update the same whole-DKK balance.
+            participant.Property(p => p.AmountPaid).IsConcurrencyToken();
             participant.Property(p => p.PreferredLanguage).HasConversion<string>();
             participant.PrimitiveCollection(p => p.ActivityLanguages).ElementType().HasConversion<string>();
             participant.PrimitiveCollection(p => p.SleepingAreas).ElementType().HasConversion<string>();
@@ -202,6 +222,61 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
 
         modelBuilder.Entity<ParticipantCategory>().HasData(ParticipantLookupSeed.Categories);
         modelBuilder.Entity<OrganizerArea>().HasData(ParticipantLookupSeed.OrganizerAreas);
+        modelBuilder.Entity<OrganizerAreaYear>(year =>
+        {
+            year.HasKey(row => new { row.AreaId, row.Year });
+            year.HasOne(row => row.Area).WithMany().HasForeignKey(row => row.AreaId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<OrganizerAreaAssignment>(assignment =>
+        {
+            assignment.Property(row => row.Name).HasMaxLength(150);
+            assignment.HasOne<User>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.SetNull);
+            assignment.HasOne<OrganizerAreaYear>().WithMany(row => row.Contacts)
+                .HasForeignKey(row => new { row.AreaId, row.Year }).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<FestivalBudget>(budget =>
+        {
+            budget.HasKey(row => new { row.Year, row.ScopeId });
+            budget.Property(row => row.Stamp).IsConcurrencyToken();
+            budget.HasOne<OrganizerArea>().WithMany().HasForeignKey(row => row.AreaId).OnDelete(DeleteBehavior.Restrict);
+            budget.Property(row => row.Stage).HasMaxLength(16);
+            budget.ToTable(table => table.HasCheckConstraint("CK_festival_budgets_scope",
+                """("ScopeId" = 0 AND "AreaId" IS NULL) OR ("ScopeId" > 0 AND "AreaId" IS NOT NULL AND "ScopeId" = "AreaId")"""));
+        });
+        modelBuilder.Entity<FestivalBudgetRevision>(revision =>
+        {
+            revision.HasKey(row => new { row.Year, row.ScopeId, row.Number });
+            revision.HasOne<FestivalBudget>().WithMany(row => row.Revisions)
+                .HasForeignKey(row => new { row.Year, row.ScopeId }).OnDelete(DeleteBehavior.Restrict);
+            revision.Property(row => row.Action).HasMaxLength(20);
+            revision.Property(row => row.Note).HasMaxLength(1000);
+        });
+        modelBuilder.Entity<FestivalReceipt>(receipt =>
+        {
+            receipt.HasIndex(row => new { row.Year, row.Date });
+            receipt.Property(row => row.Stamp).IsConcurrencyToken();
+            receipt.Property(row => row.Description).HasMaxLength(200);
+            receipt.Property(row => row.Purchaser).HasMaxLength(150);
+            receipt.Property(row => row.Note).HasMaxLength(1000);
+            receipt.Property(row => row.VoidReason).HasMaxLength(1000);
+            receipt.Property(row => row.Amount).HasPrecision(12, 2);
+        });
+        modelBuilder.Entity<FestivalReceiptAllocation>(allocation =>
+        {
+            allocation.HasKey(row => new { row.ReceiptId, row.ScopeId, row.BudgetLineId });
+            allocation.HasOne(row => row.Receipt).WithMany(row => row.Allocations)
+                .HasForeignKey(row => row.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+            allocation.Property(row => row.Post).HasMaxLength(120);
+            allocation.Property(row => row.LineTitle).HasMaxLength(160);
+            allocation.Property(row => row.Amount).HasPrecision(12, 2);
+        });
+        modelBuilder.Entity<FestivalReceiptAttachment>(attachment =>
+        {
+            attachment.HasKey(row => row.ReceiptId);
+            attachment.HasOne<FestivalReceipt>().WithOne().HasForeignKey<FestivalReceiptAttachment>(row => row.ReceiptId)
+                .OnDelete(DeleteBehavior.Restrict);
+            attachment.Property(row => row.Extension).HasMaxLength(5);
+        });
         modelBuilder.Entity<Country>().HasData(CountrySeed.All);
 
         modelBuilder.Entity<Activity>(activity =>

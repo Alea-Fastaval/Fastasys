@@ -36,16 +36,6 @@ app-card {
   border-radius: 4px;
   margin: 0 0 1.25rem;
   min-inline-size: 0;
-
-  select {
-    min-block-size: 2rem;
-    max-inline-size: 100%;
-    padding: 0.25rem 0.5rem;
-    background: Canvas;
-    color: CanvasText;
-    border: 1px solid var(--fs-divider);
-    border-radius: 4px;
-  }
 }
 
 .ticket-picker,
@@ -56,7 +46,7 @@ app-card {
   gap: 0.4rem 0.7rem;
 }
 
-.ticket-picker select {
+.ticket-picker app-select {
   min-inline-size: 0;
   inline-size: min(100%, 22rem);
 }

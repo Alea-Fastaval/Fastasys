@@ -1,5 +1,4 @@
-import { NzSelectModule } from 'ng-zorro-antd/select';
-import { Button, Input } from '@shared/components';
+import { Button, Input, Select, SelectChoice, SelectGroup } from '@shared/components';
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -18,7 +17,7 @@ export interface FoodTypeDialogData {
 
 @Component({
   selector: 'app-food-type-dialog',
-  imports: [Button, Input, NzSelectModule, DatePipe, FormsModule, TranslatePipe],
+  imports: [Select, SelectChoice, SelectGroup, Button, Input, DatePipe, FormsModule, TranslatePipe],
   templateUrl: './food-type-dialog.html',
   styles: `
     .dialog-fields {

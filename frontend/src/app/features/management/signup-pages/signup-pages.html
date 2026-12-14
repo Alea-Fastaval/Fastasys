@@ -44,6 +44,7 @@
         @if (pages().length > 1) {
         <div class="edit-page-order">
           <button
+            appButton="secondary"
             type="button"
             [attr.aria-expanded]="pendingOrder() !== null"
             [disabled]="busy()"
@@ -245,17 +246,17 @@
           @if (loaded.page.sections.length) {
           <div class="question-palette">
             <label for="signup-question-type">{{ 'signupPages.questionType' | translate }}</label>
-            <nz-select
+            <app-select
               class="question-type"
-              nzId="signup-question-type"
+              inputId="signup-question-type"
               [ngModel]="paletteType()"
               (ngModelChange)="paletteType.set($event)"
-              [nzDisabled]="busy()"
+              [disabled]="busy()"
             >
               @for (type of itemTypes; track type) {
-              <nz-option [nzValue]="type" [nzLabel]="'signupPages.addItem.' + type | translate" />
+              <app-select-option [value]="type" [label]="'signupPages.addItem.' + type | translate" />
               }
-            </nz-select>
+            </app-select>
             <div
               cdkDropList
               [cdkDropListData]="null"
@@ -309,25 +310,23 @@
                   @if (hasTicks(item)) { @if (mayBeRequired(item)) {
                   <span class="tick may-be-required">{{ 'signupPages.mayBeRequired' | translate }}</span>
                   } @else {
-                  <label
-                    nz-checkbox
+                  <app-checkbox
                     class="tick required"
                     [ngModel]="item.required"
-                    [nzDisabled]="busy()"
+                    [disabled]="busy()"
                     (ngModelChange)="updateFlag(item.uid, 'required', $event)"
                   >
                     {{ 'signupPages.required' | translate }}
-                  </label>
+                  </app-checkbox>
                   }
-                  <label
-                    nz-checkbox
+                  <app-checkbox
                     class="tick disabled"
                     [ngModel]="item.disabled"
-                    [nzDisabled]="busy()"
+                    [disabled]="busy()"
                     (ngModelChange)="updateFlag(item.uid, 'disabled', $event)"
                   >
                     {{ 'signupPages.disabled' | translate }}
-                  </label>
+                  </app-checkbox>
                   }
                 </legend>
                 <span
@@ -344,15 +343,14 @@
                     *ngTemplateOutlet="text; context: { node: item, field: 'infosys_id', multiline: false, label: 'infosysId' }"
                   />
                   } @if (item.type === 'text_input') {
-                  <label
-                    nz-checkbox
+                  <app-checkbox
                     class="tick digits-only"
                     [ngModel]="item.advanced['digits_only'] === true"
-                    [nzDisabled]="busy() || isChanged(item.uid, 'advanced')"
+                    [disabled]="busy() || isChanged(item.uid, 'advanced')"
                     (ngModelChange)="updateDigitsOnly(item, $event)"
                   >
                     {{ 'signupPages.digitsOnly' | translate }}
-                  </label>
+                  </app-checkbox>
                   } @if (item.advanced['display_logic'] || item.advanced['required_if']) {
                   <p class="hint">{{ 'signupPages.hasConditionalRules' | translate }}</p>
                   }

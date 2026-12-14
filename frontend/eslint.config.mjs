@@ -51,10 +51,11 @@ export default defineConfig(
     files: ['src/**/*.html'],
     extends: [...angular.configs.templateRecommended, ...angular.configs.templateAccessibility],
     rules: {
-      // These NG Zorro label directives render their own native input.
+      // NG Zorro label directives and app-select render their own native controls.
       '@angular-eslint/template/label-has-associated-control': [
         'error',
         {
+          controlComponents: ['app-select'],
           labelComponents: [
             { selector: 'label', inputs: ['for', 'htmlFor', 'nz-radio', 'nz-radio-button', 'nz-checkbox'] },
           ],

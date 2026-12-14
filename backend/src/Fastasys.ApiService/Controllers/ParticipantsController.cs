@@ -53,7 +53,8 @@ public record ParticipantDto(
     ParticipantPriceDto Price,
     // The boxes below the notes. null for users who may neither edit participants nor view activities.
     ParticipantProgrammeDto? Programme,
-    ParticipantDetailsDto? Details
+    ParticipantDetailsDto? Details,
+    bool HasAuditedPayments = false
 );
 
 // The two rows of boxes below the notes on the Infosys participant page (visdeltager.phtml, .middleboxes): Aktiviteter
@@ -511,7 +512,7 @@ public class ParticipantsController : ControllerBase
         // Sorting by Danish name happens in the browser (Infosys: ORDER BY name_da COLLATE utf8mb4_danish_ci)
         var categories = await _db.ParticipantCategories.AsNoTracking().OrderBy(c => c.Id)
             .Select(c => new ParticipantCategoryDto(c.Id, c.Name)).ToListAsync();
-        var areas = await _db.OrganizerAreas.AsNoTracking().OrderBy(a => a.Id)
+        var areas = await _db.OrganizerAreas.AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Id)
             .Select(a => new OrganizerAreaDto(a.Id, a.NameDanish, a.NameEnglish)).ToListAsync();
         var countries = await _db.Countries.AsNoTracking().OrderBy(c => c.Code)
             .Select(c => new CountryDto(c.Code, c.NameDanish, c.NameEnglish)).ToListAsync();
@@ -576,11 +577,22 @@ public class ParticipantsController : ControllerBase
         var (isValid, error) = await ValidateAsync(dto);
         if (!isValid) return BadRequest(new { message = error });
 
+        var amountPaid = participant.AmountPaid;
+        var hasAuditedPayments = await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == id);
         Apply(participant, dto);
+        // Existing profile forms still work, but cannot overwrite an audited balance (including stale forms).
+        if (hasAuditedPayments) participant.AmountPaid = amountPaid;
         participant.IsAnnulled = dto.IsAnnulled;
         Normalize(participant);
         participant.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { message = "The participant balance changed. Reload and retry." });
+        }
 
         _logger.LogInformation("Participant {ParticipantId} updated by user {UserId}", id, CurrentUserId());
 
@@ -596,12 +608,22 @@ public class ParticipantsController : ControllerBase
         var participant = await _db.Participants.FindAsync(id);
         if (participant == null) return NotFound(new { message = NotFoundMessage });
 
+        if (field == "amountPaid" && await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == id))
+            return Conflict(new { message = "Audited payments must be corrected through Payments." });
+
         var (isValid, error) = await ApplyFieldAsync(participant, field, dto.Value);
         if (!isValid) return BadRequest(new { message = error });
 
         Normalize(participant);
         participant.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { message = "The participant balance changed. Reload and retry." });
+        }
 
         _logger.LogInformation("Participant {ParticipantId} field {Field} updated by user {UserId}", id, field, CurrentUserId());
 
@@ -622,6 +644,9 @@ public class ParticipantsController : ControllerBase
         {
             return Conflict(new { message = "Only annulled participants can be deleted" });
         }
+
+        if (await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == id))
+            return Conflict(new { message = "Participant has an audited payment history and cannot be deleted." });
 
         _db.RunSeats.RemoveRange(_db.RunSeats.Where(s => s.ParticipantId == id));
         _db.ScheduleSignups.RemoveRange(_db.ScheduleSignups.Where(s => s.ParticipantId == id));
@@ -709,7 +734,7 @@ public class ParticipantsController : ControllerBase
 
     private Task<bool> IsKnownCountryAsync(string code) => _db.Countries.AnyAsync(c => c.Code == code);
 
-    private Task<bool> IsKnownOrganizerAreaAsync(int id) => _db.OrganizerAreas.AnyAsync(a => a.Id == id);
+    private Task<bool> IsKnownOrganizerAreaAsync(int id) => _db.OrganizerAreas.AnyAsync(a => a.Id == id && !a.IsArchived);
 
     // The participant page and the forms only offer scenarios and board games (Infosys ParticipantModel::getGames)
     private Task<bool> IsKnownGameAsync(int id) =>
@@ -1062,7 +1087,8 @@ public class ParticipantsController : ControllerBase
             canEdit,
             Price: await ParticipantPrices.LoadAsync(_db, p),
             programme,
-            details);
+            details,
+            await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == p.Id));
     }
 
     private async Task<IReadOnlyList<ParticipantMealDto>> LoadMealsAsync(int participantId)

@@ -1,3 +1,4 @@
+import { Input } from '../../shared/components/input/input';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +22,7 @@ interface OutstandingReport {
 
 @Component({
   selector: 'app-outstanding-payments',
-  imports: [FormsModule, RouterLink, NzTableModule, Button, Card, TranslatePipe],
+  imports: [Input, FormsModule, RouterLink, NzTableModule, Button, Card, TranslatePipe],
   templateUrl: './outstanding-payments.html',
   styleUrl: './outstanding-payments.scss',
 })

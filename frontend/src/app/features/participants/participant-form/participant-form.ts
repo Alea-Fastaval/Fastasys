@@ -1,4 +1,3 @@
-import { NzSelectModule } from 'ng-zorro-antd/select';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -18,7 +17,7 @@ import {
   PreferredLanguage,
   UpdateParticipantDto,
 } from '@shared/types';
-import { Card, Button, Input, Checkbox } from '@shared/components';
+import { Card, Button, Input, Checkbox, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { ParticipantFlashService } from '../participant-flash.service';
 import { sortByDanish } from '../participant-format';
@@ -28,6 +27,7 @@ export interface ParticipantForm {
   birthDate: string;
   categoryId: number;
   amountPaid: number | null;
+  hasAuditedPayments?: boolean;
   firstName: string;
   lastName: string;
   email: string;
@@ -95,6 +95,7 @@ export function toForm(p: Participant): ParticipantForm {
     birthDate: p.birthDate ?? '',
     categoryId: p.categoryId,
     amountPaid: p.amountPaid,
+    hasAuditedPayments: p.hasAuditedPayments,
     firstName: p.firstName,
     lastName: p.lastName,
     email: p.email,
@@ -161,7 +162,7 @@ export function toUpdateDto(form: ParticipantForm): UpdateParticipantDto {
 // Scenarie and (on create) the activity languages in these forms; they are saved here (fixed 2026-11-11).
 @Component({
   selector: 'app-participant-form',
-  imports: [Button, Input, Checkbox, NzSelectModule, FormsModule, NgTemplateOutlet, Card, TranslatePipe],
+  imports: [Select, SelectChoice, Button, Input, Checkbox, FormsModule, NgTemplateOutlet, Card, TranslatePipe],
   templateUrl: './participant-form.html',
   styleUrl: './participant-form.scss',
 })

@@ -223,9 +223,9 @@ describe('ParticipantFormComponent', () => {
   it('shows the activity languages, Land, Arrangørområde and Scenarie on the create form', async () => {
     const { element } = await setup(null);
     expect(element.querySelector('.languages')).not.toBeNull();
-    expect(element.querySelector('nz-select[name=countryCode]')).not.toBeNull();
-    expect(element.querySelector('nz-select[name=organizerAreaId]')).not.toBeNull();
-    expect(element.querySelector('nz-select[name=gameActivityId]')).not.toBeNull();
+    expect(element.querySelector('app-select[name=countryCode]')).not.toBeNull();
+    expect(element.querySelector('app-select[name=organizerAreaId]')).not.toBeNull();
+    expect(element.querySelector('app-select[name=gameActivityId]')).not.toBeNull();
   });
 
   it('sorts the countries, areas and games in Danish order', async () => {

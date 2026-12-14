@@ -115,6 +115,7 @@ export interface Participant {
   categoryId: number;
   categoryName: string;
   amountPaid: number;
+  hasAuditedPayments?: boolean;
   // "Afregnet ved check-in": the difference check-in settled (positive paid, negative paid back); null until checked
   // in. Check-in sets amountPaid to the check-in total, so amountPaid - checkInBalance was paid before.
   checkInBalance: number | null;

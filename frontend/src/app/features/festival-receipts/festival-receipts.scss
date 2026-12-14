@@ -1,0 +1,66 @@
+.page,
+.editor {
+  display: grid;
+  gap: var(--fs-space-3);
+  min-width: 0;
+}
+.page {
+  grid-template-columns: minmax(0, 1fr);
+}
+.heading,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+}
+.heading {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.metrics,
+.editor-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--fs-space-3);
+}
+.panel {
+  min-width: 0;
+  background: var(--fs-surface);
+  border: 1px solid var(--fs-divider);
+  border-radius: 0.625rem;
+  padding: var(--fs-space-3);
+}
+.scroll {
+  max-inline-size: 100%;
+  overflow: auto;
+}
+nz-table {
+  display: block;
+  min-width: 48rem;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+.panel h2 {
+  font-size: 1.125rem;
+  margin-block-end: var(--fs-space-2);
+}
+small {
+  display: block;
+  color: var(--fs-muted);
+}
+.editor label {
+  display: grid;
+  gap: var(--fs-space-1);
+  min-width: 0;
+}
+.editor label.inline {
+  display: flex;
+  align-items: center;
+}
+fieldset {
+  min-width: 0;
+  border: 1px solid var(--fs-divider);
+}

@@ -1,5 +1,8 @@
+import { FestivalEconomyComponent } from './features/festival-economy/festival-economy';
+import { FestivalReceiptsComponent, receiptGuard } from './features/festival-receipts/festival-receipts';
 import { Routes } from '@angular/router';
 import { authGuard } from '@shared/guards';
+import { FestivalBudgetComponent, budgetGuard } from './features/festival-budget/festival-budget';
 import { AccountingOverviewComponent, accountingViewGuard } from './features/accounting-overview/accounting-overview';
 import { OutstandingPaymentsComponent } from './features/outstanding-payments/outstanding-payments';
 import { ActivitiesComponent } from './features/activities/activities';
@@ -429,6 +432,15 @@ export const routes: Routes = [
     data: { page: ['infosysNav.admin', 'emailTemplates.title'] },
   },
   {
+    path: 'user-management/organizer-areas',
+    loadComponent: () =>
+      import('./features/user-management/organizer-areas/organizer-areas').then(
+        module => module.OrganizerAreasComponent,
+      ),
+    canActivate: [authGuard, adminManagementGuard],
+    data: { page: ['infosysNav.admin', 'organizerAreas.title'] },
+  },
+  {
     path: 'user-management/components',
     loadComponent: () =>
       import('./features/user-management/component-catalog/component-catalog').then(
@@ -450,6 +462,24 @@ export const routes: Routes = [
     component: AccountingOverviewComponent,
     canActivate: [authGuard, accountingViewGuard],
     data: { page: ['infosysNav.economy', 'infosysNav.accountingOverview'] },
+  },
+  {
+    path: 'economy/budget',
+    component: FestivalBudgetComponent,
+    canActivate: [authGuard, budgetGuard],
+    data: { page: ['infosysNav.economy', 'festivalBudget.title'] },
+  },
+  {
+    path: 'economy/receipts',
+    component: FestivalReceiptsComponent,
+    canActivate: [authGuard, receiptGuard],
+    data: { page: ['infosysNav.economy', 'receipts.title'] },
+  },
+  {
+    path: 'economy/overview',
+    component: FestivalEconomyComponent,
+    canActivate: [authGuard, accountingViewGuard],
+    data: { page: ['infosysNav.economy', 'economyDashboard.title'] },
   },
   { path: '**', redirectTo: 'participants' },
 ];
