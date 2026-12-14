@@ -1,0 +1,76 @@
+<div class="calendar">
+  <div class="timeline-width">
+    <header class="hero">
+      <h1>Fastaval · {{ 'annualCalendar.title' | translate }} @if (data()?.year; as year) { {{ year }} }</h1>
+      <p>{{ 'annualCalendar.publicIntro' | translate }}</p>
+    </header>
+
+    @if (busy()) {
+    <p role="status">{{ 'annualCalendar.loading' | translate }}</p>
+    } @else if (failed()) {
+    <p role="alert">{{ 'annualCalendar.loadFailed' | translate }}</p>
+    <button class="pill" type="button" (click)="load()">{{ 'annualCalendar.tryAgain' | translate }}</button>
+    } @else if (data()?.entries?.length) { @if (nextDeadline(); as next) {
+    <aside class="highlight" aria-labelledby="annual-next">
+      <div>
+        <h2 class="eyebrow" id="annual-next">{{ 'annualCalendar.next' | translate }}</h2>
+        <strong>{{ title(next) }}</strong>
+        @if (description(next); as note) {
+        <p>{{ note }}</p>
+        }
+      </div>
+      <time [attr.datetime]="next.startDate"
+        >{{ date(next) }} @if (next.startTime) { · {{ next.startTime.slice(0, 5) }} }</time
+      >
+    </aside>
+    }
+
+    <div class="filters" role="group" [attr.aria-label]="'annualCalendar.categories' | translate">
+      <button class="pill" type="button" [attr.aria-pressed]="filter() === 'all'" (click)="filter.set('all')">
+        {{ 'annualCalendar.all' | translate }}
+      </button>
+      @for (category of filters; track category) {
+      <button class="pill" type="button" [attr.aria-pressed]="filter() === category" (click)="filter.set(category)">
+        {{ ('annualCalendar.category.' + category) | translate }}
+      </button>
+      }
+    </div>
+
+    @if (groups().length > 1) {
+    <nav class="months" [attr.aria-label]="'annualCalendar.monthJump' | translate">
+      @for (group of groups(); track group.month) {
+      <a [attr.href]="'#month-' + group.month">{{ monthName(group.month) }}</a>
+      }
+    </nav>
+    } @for (group of groups(); track group.month) {
+    <section class="month" [attr.aria-labelledby]="'month-' + group.month">
+      <h2 [id]="'month-' + group.month">{{ monthName(group.month) }}</h2>
+      <ol>
+        @for (entry of group.entries; track entry.id) {
+        <li>
+          <div class="event-date">
+            <time [attr.datetime]="entry.startDate">{{ date(entry) }}</time>
+            @if (entry.startTime) {
+            <small>{{ 'annualCalendar.at' | translate }} {{ entry.startTime.slice(0, 5) }}</small>
+            }
+          </div>
+          <div class="event">
+            <h3>{{ title(entry) }}</h3>
+            @if (description(entry); as note) {
+            <p>{{ note }}</p>
+            }
+          </div>
+          <span class="category">{{ ('annualCalendar.category.' + entry.category) | translate }}</span>
+        </li>
+        }
+      </ol>
+    </section>
+    } @empty {
+    <p role="status">{{ 'annualCalendar.noCategory' | translate }}</p>
+    }
+    <p class="zone">{{ 'annualCalendar.timezone' | translate }}</p>
+    } @else {
+    <p role="status">{{ 'annualCalendar.noPublic' | translate }}</p>
+    }
+  </div>
+</div>

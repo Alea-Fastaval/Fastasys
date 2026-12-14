@@ -9,6 +9,49 @@ namespace Fastasys.Tests;
 public class OrganizerAreaMigrationPostgresTests
 {
     [PostgresFact]
+    public async Task UpgradeAfterTheCalendarDeploymentPreservesPublishedEntriesAndAppliesFinance()
+    {
+        const string preCalendarMain = "20261212192731_LinkHeroForceAvailability";
+        const string lastFinance = "20261214160318_AddScopedOrganizerBudgetAccess";
+        const string calendar = "20261214181739_AddAnnualCalendar";
+        var ct = TestContext.Current.CancellationToken;
+        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var db = new InfosysDbContext(database.Options);
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(preCalendarMain, ct);
+
+        // Model main as deployed: the calendar migration is already recorded,
+        // but the earlier-dated, unmerged finance migrations are not.
+        var calendarSql = migrator.GenerateScript(lastFinance, calendar);
+        await db.Database.ExecuteSqlRawAsync(calendarSql, ct);
+        var entry = new AnnualCalendarEntry
+        {
+            Year = 2027,
+            Category = "deadline",
+            TitleDa = "Før økonomiopgraderingen",
+            StartDate = new DateOnly(2027, 2, 1),
+            IsPublic = true,
+            Stamp = Guid.NewGuid(),
+        };
+        db.AnnualCalendarEntries.Add(entry);
+        await db.SaveChangesAsync(ct);
+        Assert.Contains(calendar, await db.Database.GetAppliedMigrationsAsync(ct));
+        Assert.Contains(lastFinance, await db.Database.GetPendingMigrationsAsync(ct));
+
+        await migrator.MigrateAsync(cancellationToken: ct);
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync(ct));
+        Assert.False(db.Database.HasPendingModelChanges());
+        Assert.Empty(await db.FestivalBudgets.ToArrayAsync(ct));
+        Assert.Empty(await db.FestivalReceipts.ToArrayAsync(ct));
+
+        var preserved = await db.AnnualCalendarEntries.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(entry.Id, preserved.Id);
+        Assert.Equal(entry.TitleDa, preserved.TitleDa);
+        Assert.Equal(entry.Stamp, preserved.Stamp);
+        Assert.True(preserved.IsPublic);
+    }
+
+    [PostgresFact]
     public async Task UpgradePreservesExistingAreasAndStoresEachFestivalYearSeparately()
     {
         var ct = TestContext.Current.CancellationToken;

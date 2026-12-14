@@ -1,0 +1,52 @@
+.admin-page,
+.editor {
+  display: grid;
+  gap: var(--fs-space-3);
+}
+header,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+}
+header {
+  align-items: flex-start;
+  justify-content: space-between;
+}
+h1,
+p {
+  margin: 0;
+}
+.panel {
+  background: var(--fs-surface);
+  border: 1px solid var(--fs-divider);
+  border-radius: 0.625rem;
+  padding: var(--fs-space-3);
+  min-width: 0;
+}
+label,
+.select-field {
+  display: grid;
+  gap: var(--fs-space-1);
+  min-width: 0;
+}
+.filter {
+  max-width: 15rem;
+  margin-bottom: var(--fs-space-2);
+}
+.scroll {
+  overflow: auto;
+}
+.dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--fs-space-2);
+}
+.publish {
+  padding: var(--fs-space-2);
+  border: 1px solid var(--fs-divider);
+  border-radius: 0.4rem;
+}
+small {
+  color: var(--fs-muted);
+}
