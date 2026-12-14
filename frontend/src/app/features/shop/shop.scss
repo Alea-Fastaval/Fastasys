@@ -117,9 +117,8 @@
     font-weight: 600;
   }
 
-  input,
-  app-select,
-  textarea {
+  app-input,
+  app-select {
     min-width: 0;
     width: 100%;
   }
@@ -177,12 +176,6 @@
     border-inline-start-color: var(--fs-danger);
     color: var(--fs-danger);
     background: var(--fs-danger-bg);
-  }
-
-  &.success {
-    border-inline-start-color: var(--fs-success);
-    color: var(--fs-success);
-    background: var(--fs-success-bg);
   }
 
   p {

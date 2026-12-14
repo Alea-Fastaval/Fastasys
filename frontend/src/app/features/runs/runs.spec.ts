@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { UnknownQueryParamError } from '@shared/services';
 import { ActivityType, RunSummary } from '@shared/types';
-import { RunFlashService } from './run-flash.service';
+import { Notifications } from '@shared/components';
 import { RunSortColumn, RunsComponent, filterByType, sortRuns, toRunSort } from './runs';
 
 const summary = (id: number, activityType: ActivityType, activityTitle: string, number = 1): RunSummary => ({
@@ -202,15 +202,17 @@ describe('RunsComponent', () => {
     expect(element.querySelector('nz-radio-group')).toBeNull();
   });
 
-  it('shows the message left by the previous page', async () => {
-    TestBed.inject(RunFlashService).set('success', 'deleted');
+  it('does not replay a notification after navigation', async () => {
+    const show = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
     const { element } = await open('/runs', runs);
 
-    expect(element.textContent).toContain('runs.messages.deleted');
+    expect(element.querySelector('app-notification')).toBeNull();
+    expect(show).not.toHaveBeenCalled();
   });
 
   it('offers "Alle" and every activity type, with "Alle" chosen when the URL has no type', async () => {
-    const { component, element } = await open('/runs', runs);
+    const { harness, component, element } = await open('/runs', runs);
+    await settle(harness);
 
     const labels = Array.from(element.querySelectorAll('label[nz-radio-button]')).map(t => t.textContent?.trim());
     expect(labels).toEqual([
@@ -227,7 +229,8 @@ describe('RunsComponent', () => {
   });
 
   it('shows only the runs of the type in the URL, and counts only those', async () => {
-    const { component, element } = await open('/runs?type=BoardGame', runs);
+    const { harness, component, element } = await open('/runs?type=BoardGame', runs);
+    await settle(harness);
 
     expect(rowIds(element)).toEqual(['4', '6']);
     expect(component.visibleRuns().length).toBe(2);

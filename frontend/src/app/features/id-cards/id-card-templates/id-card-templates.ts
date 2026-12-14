@@ -12,7 +12,7 @@ import {
   IdCardTemplate,
   IdCardTemplateItem,
 } from '@shared/types';
-import { Card, Button, Select, SelectChoice } from '@shared/components';
+import { NotificationOutlet, Card, Button, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { blobToDataUrl, fetchImageUrl } from '../auth-images';
@@ -33,7 +33,7 @@ type Message = 'saveFailed' | 'createFailed' | 'copyFailed' | 'removeFailed' | '
 // Infosys. "Kategori-skabeloner" gives each participant category its template.
 @Component({
   selector: 'app-id-card-templates',
-  imports: [Input, ButtonControl, Select, SelectChoice, Button, FormsModule, Card, TranslatePipe],
+  imports: [NotificationOutlet, Input, ButtonControl, Select, SelectChoice, Button, FormsModule, Card, TranslatePipe],
   templateUrl: './id-card-templates.html',
   styleUrl: './id-card-templates.scss',
 })

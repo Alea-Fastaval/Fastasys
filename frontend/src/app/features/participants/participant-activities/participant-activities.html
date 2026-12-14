@@ -1,11 +1,11 @@
 <app-card [title]="'participants.activities.title' | translate">
-  @if (canEdit) {
+  @if (canEdit()) {
   <div class="card-actions">
-    <app-button class="edit-seats" [route]="['/participants', participantId, 'activities']" icon="edit">
+    <app-button class="edit-seats" [route]="['/participants', participantId(), 'activities']" icon="edit">
       {{ 'participants.activities.editDelete' | translate }}
     </app-button>
   </div>
-  } @if (activities.length) {
+  } @if (activities().length) {
   <table class="activity-table">
     <thead>
       <tr>
@@ -17,7 +17,7 @@
       </tr>
     </thead>
     <tbody>
-      @for (activity of activities; track $index) {
+      @for (activity of activities(); track $index) {
       <tr>
         <td class="title">
           <a

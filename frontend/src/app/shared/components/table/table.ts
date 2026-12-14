@@ -1,17 +1,16 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
-  ContentChild,
-  ContentChildren,
+  contentChild,
   Directive,
   ElementRef,
-  Input,
-  QueryList,
   TemplateRef,
   afterEveryRender,
   booleanAttribute,
   inject,
   signal,
+  input,
+  contentChildren,
 } from '@angular/core';
 import { NzCellAlignDirective, NzTableComponent, NzTbodyComponent } from 'ng-zorro-antd/table';
 
@@ -22,24 +21,24 @@ import { NzCellAlignDirective, NzTableComponent, NzTbodyComponent } from 'ng-zor
   styles: ':host { display: block; }',
   template: `
     <nz-table
-      [nzData]="data"
+      [nzData]="data()"
       (nzCurrentPageDataChange)="page.set($event)"
-      [nzSize]="size"
-      [nzPageSize]="pageSize"
-      [nzNoResult]="noResult"
-      [nzTableLayout]="tableLayout"
-      [nzFrontPagination]="frontPagination"
-      [nzShowPagination]="showPagination"
-      [nzTemplateMode]="templateMode"
-      [nzLoading]="loading"
-      [class.fs-table-unstriped]="disableStripedRows"
+      [nzSize]="size()"
+      [nzPageSize]="pageSize()"
+      [nzNoResult]="noResult()"
+      [nzTableLayout]="tableLayout()"
+      [nzFrontPagination]="frontPagination()"
+      [nzShowPagination]="showPagination()"
+      [nzTemplateMode]="templateMode()"
+      [nzLoading]="loading()"
+      [class.fs-table-unstriped]="disableStripedRows()"
     >
-      @if (head) {
+      @if (head(); as header) {
         <thead class="ant-table-thead">
-          <ng-container [ngTemplateOutlet]="head" />
+          <ng-container [ngTemplateOutlet]="header" />
         </thead>
       }
-      @for (body of bodies; track body) {
+      @for (body of bodies(); track body) {
         <tbody>
           <ng-container [ngTemplateOutlet]="body" />
         </tbody>
@@ -50,19 +49,19 @@ import { NzCellAlignDirective, NzTableComponent, NzTbodyComponent } from 'ng-zor
   `,
 })
 export class Table<T> {
-  @Input() data: readonly T[] = [];
-  @Input() size: 'middle' | 'small' | 'default' = 'default';
-  @Input() pageSize = 10;
-  @Input() noResult?: string | TemplateRef<unknown>;
-  @Input() tableLayout: 'auto' | 'fixed' = 'auto';
-  @Input({ transform: booleanAttribute }) frontPagination = true;
-  @Input({ transform: booleanAttribute }) showPagination = true;
-  @Input({ transform: booleanAttribute }) templateMode = false;
-  @Input({ transform: booleanAttribute }) loading = false;
-  @Input({ transform: booleanAttribute }) disableStripedRows = false;
+  readonly data = input<readonly T[]>([]);
+  readonly size = input<'middle' | 'small' | 'default'>('default');
+  readonly pageSize = input(10);
+  readonly noResult = input<string | TemplateRef<unknown>>();
+  readonly tableLayout = input<'auto' | 'fixed'>('auto');
+  readonly frontPagination = input(true, { transform: booleanAttribute });
+  readonly showPagination = input(true, { transform: booleanAttribute });
+  readonly templateMode = input(false, { transform: booleanAttribute });
+  readonly loading = input(false, { transform: booleanAttribute });
+  readonly disableStripedRows = input(false, { transform: booleanAttribute });
 
-  @ContentChild('tableHead', { read: TemplateRef }) protected head?: TemplateRef<unknown>;
-  @ContentChildren('tableBody', { read: TemplateRef }) protected bodies?: QueryList<TemplateRef<unknown>>;
+  protected readonly head = contentChild('tableHead', { read: TemplateRef });
+  protected readonly bodies = contentChildren('tableBody', { read: TemplateRef });
 
   protected readonly page = signal<readonly T[]>([]);
 
@@ -81,7 +80,7 @@ export class Table<T> {
   }
 
   public get displayedRows(): readonly T[] {
-    return this.frontPagination && this.showPagination ? this.page() : this.data;
+    return this.frontPagination() && this.showPagination() ? this.page() : this.data();
   }
 }
 

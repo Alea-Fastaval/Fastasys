@@ -149,7 +149,7 @@ const iconDefinitions: IconDefinition[] = [
   UsergroupAddOutline,
 ];
 
-export const fastasysIconExamples = iconDefinitions.map(({ name, theme }) => ({ name, theme }));
+export const fastasysIconExamples = [...new Set(iconDefinitions.map(({ name }) => name))];
 
 export const fastasysIcons = makeEnvironmentProviders([
   provideNzIcons(iconDefinitions),

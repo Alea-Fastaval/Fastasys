@@ -1,10 +1,10 @@
 import { CdkMenuTrigger } from '@angular/cdk/menu';
 import { ConnectedPosition } from '@angular/cdk/overlay';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, Input, TemplateRef, booleanAttribute } from '@angular/core';
+import { Component, TemplateRef, booleanAttribute, input } from '@angular/core';
 import { RouterLink, UrlTree } from '@angular/router';
 import { NzButtonComponent, NzButtonSize, NzButtonType } from 'ng-zorro-antd/button';
-import { NzIconModule } from 'ng-zorro-antd/icon';
+import { Icon } from '../icon/icon';
 
 import { ButtonControl } from './button-control';
 export type ButtonAppearance = 'primary' | 'secondary' | 'quiet' | 'danger';
@@ -13,34 +13,35 @@ export type ButtonAppearance = 'primary' | 'secondary' | 'quiet' | 'danger';
   selector: 'app-button',
   templateUrl: './button.html',
   styleUrl: './button.scss',
-  imports: [ButtonControl, CdkMenuTrigger, NgTemplateOutlet, NzButtonComponent, NzIconModule, RouterLink],
+  imports: [ButtonControl, CdkMenuTrigger, NgTemplateOutlet, NzButtonComponent, Icon, RouterLink],
 })
 export class Button {
-  @Input() appearance: ButtonAppearance = 'secondary';
-  @Input() type: 'button' | 'submit' | 'reset' = 'button';
-  @Input() size: NzButtonSize = 'default';
-  @Input({ transform: booleanAttribute }) disabled = false;
-  @Input({ transform: booleanAttribute }) iconOnly = false;
-  @Input() pressed: boolean | null = null;
-  @Input() expanded: boolean | null = null;
-  @Input() icon?: string;
-  @Input() label?: string;
-  @Input() ariaLabel?: string;
-  @Input() ariaDescription?: string;
-  @Input() tooltip?: string;
-  @Input() route: string | readonly unknown[] | UrlTree | null = null;
-  @Input() href: string | null = null;
-  @Input() target?: string;
-  @Input() menu: TemplateRef<unknown> | null = null;
-  @Input() menuPositions?: ConnectedPosition[];
+  readonly appearance = input<ButtonAppearance>('secondary');
+  readonly type = input<'button' | 'submit' | 'reset'>('button');
+  readonly size = input<NzButtonSize>('default');
+  readonly disabled = input(false, { transform: booleanAttribute });
+  readonly iconOnly = input(false, { transform: booleanAttribute });
+  readonly pressed = input<boolean | null>(null);
+  readonly expanded = input<boolean | null>(null);
+  readonly icon = input<string>();
+  readonly label = input<string>();
+  readonly ariaLabel = input<string>();
+  readonly ariaDescription = input<string>();
+  readonly tooltip = input<string>();
+  readonly route = input<string | readonly unknown[] | UrlTree | null>(null);
+  readonly href = input<string | null>(null);
+  readonly target = input<string>();
+  readonly menu = input<TemplateRef<unknown> | null>(null);
+  readonly menuPositions = input<ConnectedPosition[]>();
 
   public get accessibleLabel(): string | undefined {
-    return this.ariaLabel ?? (this.iconOnly ? this.tooltip : undefined);
+    return this.ariaLabel() ?? (this.iconOnly() ? this.tooltip() : undefined);
   }
 
   public get nzType(): NzButtonType {
-    if (this.appearance === 'primary') return 'primary';
-    if (this.appearance === 'quiet') return 'text';
+    const appearance = this.appearance();
+    if (appearance === 'primary') return 'primary';
+    if (appearance === 'quiet') return 'text';
     return 'default';
   }
 }

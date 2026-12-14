@@ -30,14 +30,26 @@ implement it. Label any prototype behavior that the PR does not implement.
    when keeping an existing native form or structural control. Reserve the
    `bare` variant for controls whose layout is part of their parent
    (for example a step indicator or a table disclosure).
-   Use `appInput` on standard inputs and textareas and `app-checkbox` for
-   checkbox fields; use `input[type=checkbox][appCheckbox]` when native
+   Use `app-input` for text, number, date and time fields, and set `multiline`
+   for longer text. Pass the visible label as `label` (for example
+   `<app-input label="Navn" />`); the component associates it with the native
+   field automatically. Use `inputId` only if you need an explicit native field ID,
+   such as for an external `<label for="…">`. For an intentionally visually
+   unlabeled field, supply `ariaLabel` instead. Use `app-checkbox` for checkbox fields; use `input[type=checkbox][appCheckbox]` when native
    constraint validation or native events are needed.
    Use `app-card`, `app-badge` and the date controls in the catalog. Use `app-select` for dropdowns that select a value; keep
-   action menus separate. Give the input a label via `inputId` and
+   action menus separate. Give the select a label via `inputId` and
    `for`, or wrap the control in its label. Use its `native` variant
    only in a native modal dialog or when the form relies on browser
    validation. Show status in text, not color alone.
+   Use the shared `Notifications` service for the result of an action (including
+   actions that navigate to another page), or `app-notification` to show a
+   message already bound in a template. Do not add a page-specific flash service
+   or an inline banner for an operation result. Notifications use NG ZORRO's
+   default duration (4.5 seconds); `duration` is in milliseconds, and `persist`
+   keeps the notice open until dismissed. Keep field errors, empty states,
+   blocking page errors with retry, and information that must remain available
+   (such as a newly generated password or Undo) in context.
 4. **Tables.** Use the shared `app-table`, compact where there are many
    records. Supply header rows through `<ng-template #tableHead>` and one
    `<ng-template #tableBody>` per semantic row group. Use
@@ -62,6 +74,31 @@ Name public inputs for what they do: `data`, `loading`, `size`,
 `showPagination`, `frontPagination`, `noResult`, and so on. Component
 selectors and marker directives identify the control but are not inputs.
 
+Use `<app-icon type="dashboard" />` for a literal icon name, and
+`<app-icon [type]="item.icon" />` for a value from a template expression.
+Use `ariaLabel` only if a standalone icon conveys information not already named
+by its surrounding control or text. It names the image for screen readers
+without adding visible text or a tooltip. Label an icon-only button on
+`app-button`, not on its glyph. The icon registry selects glyph variants;
+`app-icon` does not expose a per-use theme.
+
+Angular 22 supplies OnPush by default. Omit the redundant setting; keep any
+intentional `Eager` opt-in. Declare shared and feature inputs with `input()`
+or `input.required()` and read them as signals. Use `output()` for events.
+Use signal queries such as `viewChild()` and `contentChildren()` for component
+or template references. Mark signal properties `readonly` so their reference
+stays stable; writable signal values still change through `.set()` and `.update()`.
+Do not read a required view or content query before the matching view or
+content has rendered. Forwarded library inputs declared in `hostDirectives`
+keep their mappings.
+Use built-in template control flow (`@if`, `@for`, `@switch`) and `inject()` for
+Angular dependencies. Ordinary constructors that initialize state or take
+non-injected arguments do not need to be removed. ESLint enforces both Angular
+conventions.
+
+Run tests through `ng test` so Angular compiles these bindings before Vitest
+runs them.
+
 ## Before asking for review
 
 - Add Danish and English strings under [`frontend/public/assets/i18n`](../frontend/public/assets/i18n) and give the route the right sidebar active state.
@@ -69,6 +106,10 @@ selectors and marker directives identify the control but are not inputs.
   long Danish labels, a narrow viewport and light/dark mode.
 - Check access rules server-side, not just menu visibility. Confirm
   destructive actions name the affected item; preserve referenced records.
+- When changing a component or swapping a control for a shared one, check its
+  consumers for stale inputs and outputs. Angular accepts native host bindings
+  such as `title` even if they are not component inputs. Keep intentional DOM
+  attributes and companion-directive bindings; remove accidental leftovers.
 - Run frontend format, lint, test and build checks. For a meaningful
   visual change, show screenshots of the rendered Fastasys build with
   synthetic data, not just the design mock.

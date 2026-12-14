@@ -2,10 +2,9 @@
   <app-card [title]="'checkIn.title' | translate">
     <label for="user-id">{{ 'checkIn.scan' | translate }}</label>
     <div class="scan">
-      <input
-        appInput
+      <app-input
         #userIdInput
-        id="user-id"
+        inputId="user-id"
         type="text"
         name="userId"
         autocomplete="off"

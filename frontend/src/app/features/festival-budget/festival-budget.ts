@@ -9,13 +9,8 @@ import { AuthService, TranslationService } from '@shared/services';
 import { BudgetScenariosComponent } from './budget-scenarios';
 import { firstValueFrom } from 'rxjs';
 
-export const BUDGET_PRIVILEGES = [
-  'accounting_view',
-  'accounting_edit',
-  'budget_area_view',
-  'budget_area_edit',
-  'budget_approve',
-] as const;
+import { BUDGET_PRIVILEGES } from '@shared/types/finance-privileges';
+
 export const budgetGuard: CanActivateFn = () =>
   inject(AuthService).hasPrivilege(...BUDGET_PRIVILEGES) || inject(Router).createUrlTree(['/']);
 

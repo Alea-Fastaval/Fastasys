@@ -14,13 +14,6 @@
   }
 }
 
-.flash.error {
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  background: var(--fs-danger-bg);
-  color: var(--fs-danger);
-}
-
 // Infosys: the editor on the left, the templates and category templates on the right
 .layout {
   display: grid;
@@ -116,7 +109,7 @@
     gap: 0.5rem;
   }
 
-  input[type='number'] {
+  app-input[data-input-type='number'] {
     width: 4.5rem;
   }
 }
@@ -160,9 +153,10 @@
   }
 }
 
-.add-template input {
+.add-template app-input {
   flex: 1;
-  padding: 0.3rem 0.5rem;
+  --fs-input-padding: 0.3rem 0.5rem;
+  --fs-input-padding-start: 0.5rem;
 }
 
 .categories li {

@@ -2,7 +2,7 @@ import { Checkbox } from '../../../shared/components/checkbox/checkbox';
 import { Component, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { Button, Card } from '@shared/components';
+import { NotificationOutlet, Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { ResetSignup, ResetSignupResult } from '@shared/types';
 
@@ -13,7 +13,7 @@ type Message = 'reset' | 'notConfirmed' | 'resetFailed' | 'forbidden';
 // checkbox, and then nothing is deleted.
 @Component({
   selector: 'app-signup-reset',
-  imports: [Checkbox, Button, Card, FormsModule, TranslatePipe],
+  imports: [NotificationOutlet, Checkbox, Button, Card, FormsModule, TranslatePipe],
   templateUrl: './signup-reset.html',
   styleUrl: './signup-reset.scss',
 })

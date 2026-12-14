@@ -255,6 +255,8 @@ describe('IdCardTemplatesComponent (Infosys id-templates)', () => {
     httpMock.expectOne('/api/id-card-templates/1').flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(element.querySelector('.flash.error')?.textContent).toContain('idCardTemplates.messages.saveFailed');
+    expect(document.querySelector('.fastasys-notification [role=alert]')?.textContent).toContain(
+      'idCardTemplates.messages.saveFailed',
+    );
   });
 });

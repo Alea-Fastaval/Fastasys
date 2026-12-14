@@ -16,9 +16,8 @@
     <div class="form-field search-field">
       <label for="users-searchQuery">{{ 'users.searchPlaceholder' | translate }}</label>
       <div class="user-search-control">
-        <input
-          id="users-searchQuery"
-          appInput
+        <app-input
+          inputId="users-searchQuery"
           [(ngModel)]="searchQuery"
           (keyup.enter)="loadUsers()"
           placeholder="e.g. admin"
@@ -117,34 +116,33 @@
       @if (!editingUserId()) {
       <div class="form-field full-width">
         <label for="users-username">{{ 'users.username' | translate }}</label>
-        <input id="users-username" appInput [(ngModel)]="formUser.username" name="username" required />
+        <app-input inputId="users-username" [(ngModel)]="formUser.username" name="username" required />
       </div>
       }
 
       <div class="form-row">
         <div class="form-field">
           <label for="users-firstName">{{ 'users.firstName' | translate }}</label>
-          <input id="users-firstName" appInput [(ngModel)]="formUser.firstName" name="firstName" required />
+          <app-input inputId="users-firstName" [(ngModel)]="formUser.firstName" name="firstName" required />
         </div>
 
         <div class="form-field">
           <label for="users-lastName">{{ 'users.lastName' | translate }}</label>
-          <input id="users-lastName" appInput [(ngModel)]="formUser.lastName" name="lastName" required />
+          <app-input inputId="users-lastName" [(ngModel)]="formUser.lastName" name="lastName" required />
         </div>
       </div>
 
       <div class="form-field full-width">
         <label for="users-email">{{ 'users.email' | translate }}</label>
-        <input id="users-email" appInput type="email" [(ngModel)]="formUser.email" name="email" required />
+        <app-input inputId="users-email" type="email" [(ngModel)]="formUser.email" name="email" required />
       </div>
 
       <div class="form-field full-width">
         <label for="users-password"
           >{{ (editingUserId() ? 'users.passwordPlaceholder' : 'users.password') | translate }}</label
         >
-        <input
-          id="users-password"
-          appInput
+        <app-input
+          inputId="users-password"
           type="password"
           [(ngModel)]="formUser.password"
           name="password"

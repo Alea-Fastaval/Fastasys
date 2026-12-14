@@ -5,7 +5,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { describe, afterEach, it, expect, vi } from 'vitest';
 import { Activity, ActivitySettings } from '@shared/types';
-import { ActivityFlashService } from '../activity-flash.service';
+import { Notifications } from '@shared/components';
 import { ActivityFormComponent, newActivityForm, toDto, toForm } from './activity-form';
 
 const existing: Activity = {
@@ -110,7 +110,7 @@ describe('ActivityFormComponent', () => {
 
     httpMock = TestBed.inject(HttpTestingController);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const flash = TestBed.inject(ActivityFlashService);
+    const flash = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(ActivityFormComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
@@ -165,7 +165,7 @@ describe('ActivityFormComponent', () => {
     req.flush({ ...existing, id: 42 });
 
     expect(navigate).toHaveBeenCalledWith(['/activities', 42]);
-    expect(flash.take()).toEqual({ type: 'success', key: 'created' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'activities.messages.created');
   });
 
   it('stays on the form with an error when the create fails', async () => {
@@ -185,7 +185,7 @@ describe('ActivityFormComponent', () => {
     component.cancel();
 
     expect(navigate).toHaveBeenCalledWith(['/activities']);
-    expect(flash.take()).toEqual({ type: 'error', key: 'notUpdated' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.notUpdated');
   });
 
   it('loads an existing activity and updates it', async () => {
@@ -202,7 +202,7 @@ describe('ActivityFormComponent', () => {
     req.flush({ ...existing, title: 'Ny titel' });
 
     expect(navigate).toHaveBeenCalledWith(['/activities', 5]);
-    expect(flash.take()).toEqual({ type: 'success', key: 'updated' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'activities.messages.updated');
   });
 
   it('cancelling an edit goes back to the activity with "not updated"', async () => {
@@ -212,7 +212,7 @@ describe('ActivityFormComponent', () => {
     component.cancel();
 
     expect(navigate).toHaveBeenCalledWith(['/activities', 5]);
-    expect(flash.take()).toEqual({ type: 'error', key: 'notUpdated' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.notUpdated');
   });
 
   it('deletes after confirmation and goes to the list', async () => {
@@ -228,7 +228,7 @@ describe('ActivityFormComponent', () => {
     req.flush({ message: 'Activity deleted successfully' });
 
     expect(navigate).toHaveBeenCalledWith(['/activities']);
-    expect(flash.take()).toEqual({ type: 'success', key: 'deleted' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'activities.messages.deleted');
   });
 
   it('goes to the list with an error when the delete is refused', async () => {
@@ -242,7 +242,7 @@ describe('ActivityFormComponent', () => {
       .flush({ message: 'Activity has schedules and cannot be deleted' }, { status: 409, statusText: 'Conflict' });
 
     expect(navigate).toHaveBeenCalledWith(['/activities']);
-    expect(flash.take()).toEqual({ type: 'error', key: 'deleteFailed' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.deleteFailed');
   });
 
   it('cancelling the delete confirmation goes to the list without a message', async () => {
@@ -253,7 +253,7 @@ describe('ActivityFormComponent', () => {
     component.cancelDelete();
 
     expect(navigate).toHaveBeenCalledWith(['/activities']);
-    expect(flash.take()).toBeNull();
+    expect(flash).not.toHaveBeenCalled();
   });
 
   it('shows the not-found text when the activity does not exist', async () => {

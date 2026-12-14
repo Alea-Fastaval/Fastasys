@@ -1,6 +1,6 @@
 <div class="page-container">
   @if (notFound()) {
-  <p class="flash error">{{ 'participants.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'participants.messages.notFound' | translate }}</p>
   } @if (confirmingDelete()) {
   <app-card [title]="'participants.deleteConfirm.title' | translate">
     <p>
@@ -25,7 +25,7 @@
     "
   >
     @if (errorKey(); as key) {
-    <p class="flash error">{{ 'participants.messages.' + key | translate }}</p>
+    <app-notification variant="error" [message]="'participants.messages.' + key | translate" />
     }
 
     <form #participantForm="ngForm" (ngSubmit)="submit()">
@@ -36,7 +36,7 @@
       <div class="form-grid">
         <div class="form-field">
           <label for="participant-form-birthDate">{{ 'participants.fields.birthDate' | translate }}</label>
-          <input id="participant-form-birthDate" appInput type="date" name="birthDate" [(ngModel)]="f.birthDate" />
+          <app-input inputId="participant-form-birthDate" type="date" name="birthDate" [(ngModel)]="f.birthDate" />
         </div>
 
         <div class="form-field">
@@ -50,9 +50,8 @@
 
         <div class="form-field">
           <label for="participant-form-amountPaid">{{ 'participants.fields.amountPaid' | translate }}</label>
-          <input
-            id="participant-form-amountPaid"
-            appInput
+          <app-input
+            inputId="participant-form-amountPaid"
             type="number"
             name="amountPaid"
             [(ngModel)]="f.amountPaid"
@@ -63,24 +62,23 @@
 
         <div class="form-field">
           <label for="participant-form-firstName">{{ 'participants.fields.firstName' | translate }}</label>
-          <input id="participant-form-firstName" appInput name="firstName" [(ngModel)]="f.firstName" maxlength="128" />
+          <app-input inputId="participant-form-firstName" name="firstName" [(ngModel)]="f.firstName" maxlength="128" />
         </div>
 
         <div class="form-field">
           <label for="participant-form-lastName">{{ 'participants.fields.lastName' | translate }}</label>
-          <input id="participant-form-lastName" appInput name="lastName" [(ngModel)]="f.lastName" maxlength="256" />
+          <app-input inputId="participant-form-lastName" name="lastName" [(ngModel)]="f.lastName" maxlength="256" />
         </div>
 
         <div class="form-field">
           <label for="participant-form-email">{{ 'participants.fields.email' | translate }}</label>
-          <input id="participant-form-email" appInput name="email" [(ngModel)]="f.email" maxlength="512" />
+          <app-input inputId="participant-form-email" name="email" [(ngModel)]="f.email" maxlength="512" />
         </div>
 
         <div class="form-field">
           <label for="participant-form-addressLine1">{{ 'participants.fields.addressLine1' | translate }}</label>
-          <input
-            id="participant-form-addressLine1"
-            appInput
+          <app-input
+            inputId="participant-form-addressLine1"
             name="addressLine1"
             [(ngModel)]="f.addressLine1"
             maxlength="128"
@@ -89,9 +87,8 @@
 
         <div class="form-field">
           <label for="participant-form-addressLine2">{{ 'participants.fields.addressLine2' | translate }}</label>
-          <input
-            id="participant-form-addressLine2"
-            appInput
+          <app-input
+            inputId="participant-form-addressLine2"
             name="addressLine2"
             [(ngModel)]="f.addressLine2"
             maxlength="128"
@@ -100,12 +97,12 @@
 
         <div class="form-field">
           <label for="participant-form-zipCode">{{ 'participants.fields.zipCode' | translate }}</label>
-          <input id="participant-form-zipCode" appInput name="zipCode" [(ngModel)]="f.zipCode" maxlength="32" />
+          <app-input inputId="participant-form-zipCode" name="zipCode" [(ngModel)]="f.zipCode" maxlength="32" />
         </div>
 
         <div class="form-field">
           <label for="participant-form-city">{{ 'participants.fields.city' | translate }}</label>
-          <input id="participant-form-city" appInput name="city" [(ngModel)]="f.city" maxlength="128" />
+          <app-input inputId="participant-form-city" name="city" [(ngModel)]="f.city" maxlength="128" />
         </div>
 
         <div class="form-field">
@@ -119,9 +116,8 @@
 
         <div class="form-field">
           <label for="participant-form-phoneNumber">{{ 'participants.fields.phoneNumber' | translate }}</label>
-          <input
-            id="participant-form-phoneNumber"
-            appInput
+          <app-input
+            inputId="participant-form-phoneNumber"
             name="phoneNumber"
             [(ngModel)]="f.phoneNumber"
             maxlength="32"
@@ -187,9 +183,8 @@
           <label for="participant-form-desiredActivities"
             >{{ 'participants.fields.desiredActivities' | translate }}</label
           >
-          <input
-            id="participant-form-desiredActivities"
-            appInput
+          <app-input
+            inputId="participant-form-desiredActivities"
             type="number"
             name="desiredActivities"
             [min]="desiredMin"
@@ -203,9 +198,8 @@
           <label for="participant-form-desiredHeroTasks"
             >{{ 'participants.fields.desiredHeroTasks' | translate }}</label
           >
-          <input
-            id="participant-form-desiredHeroTasks"
-            appInput
+          <app-input
+            inputId="participant-form-desiredHeroTasks"
             type="number"
             name="desiredHeroTasks"
             [min]="desiredMin"
@@ -226,7 +220,7 @@
 
         <div class="form-field wide">
           <label for="participant-form-youthClub">{{ 'participants.fields.youthClub' | translate }}</label>
-          <input id="participant-form-youthClub" appInput name="youthClub" [(ngModel)]="f.youthClub" maxlength="128" />
+          <app-input inputId="participant-form-youthClub" name="youthClub" [(ngModel)]="f.youthClub" maxlength="128" />
         </div>
 
         <div class="form-field wide">

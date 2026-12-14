@@ -71,7 +71,7 @@ describe('RolesComponent', () => {
   function fill(selector: string, value: string): void {
     const field = query<HTMLInputElement>(selector);
     field.value = value;
-    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
   }
 
@@ -114,7 +114,7 @@ describe('RolesComponent', () => {
       privileges: [catalog[0], catalog[2]],
     });
     flushMembers(organizer.id, [member]);
-    expect(query('[role="status"]').textContent).toContain('Changes saved.');
+    expect(document.querySelector('.fastasys-notification--success')?.textContent).toContain('Changes saved.');
   });
 
   it('retains the unsaved draft after a failed save and requires a decision before switching roles', () => {
@@ -124,7 +124,7 @@ describe('RolesComponent', () => {
     click('button[type="submit"]');
     http.expectOne({ method: 'PUT', url: '/api/users/roles/2' }).flush({}, { status: 500, statusText: 'Server error' });
     fixture.detectChanges();
-    expect(query('[role="alert"]').textContent).toContain('roles.saveFailed');
+    expect(document.querySelector('.fastasys-notification--error')?.textContent).toContain('roles.saveFailed');
     expect(query<HTMLInputElement>('#access-right-2').checked).toBe(true);
     click('.role-link:not([aria-current])');
     expect(query('.notice.warning').textContent).toContain('roles.discardWarning');

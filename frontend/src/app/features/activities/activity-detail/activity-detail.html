@@ -5,12 +5,10 @@
     >
   </header>
 
-  @if (flash) {
-  <p class="flash" [class.error]="flash.type === 'error'">{{ 'activities.messages.' + flash.key | translate }}</p>
-  } @if (message(); as m) {
-  <p class="flash" [class.error]="m.type === 'error'">{{ m.key | translate }}</p>
+  @if (message(); as m) {
+  <app-notification [variant]="m.type" [message]="m.key | translate" />
   } @if (notFound()) {
-  <p class="flash error">{{ 'activities.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'activities.messages.notFound' | translate }}</p>
   } @if (activity(); as a) {
   <app-card [title]="'activities.detailTitle' | translate">
     <div class="card-actions">
@@ -138,9 +136,8 @@
     <form class="schedule-form" #newScheduleForm="ngForm" (ngSubmit)="createSchedule()">
       <div class="form-field">
         <label for="activity-detail-start">{{ 'activities.scheduleFields.start' | translate }}</label>
-        <input
-          id="activity-detail-start"
-          appInput
+        <app-input
+          inputId="activity-detail-start"
           type="datetime-local"
           name="start"
           required
@@ -149,7 +146,7 @@
       </div>
       <div class="form-field">
         <label for="activity-detail-end">{{ 'activities.scheduleFields.end' | translate }}</label>
-        <input id="activity-detail-end" appInput type="datetime-local" name="end" required [(ngModel)]="form.end" />
+        <app-input inputId="activity-detail-end" type="datetime-local" name="end" required [(ngModel)]="form.end" />
       </div>
       <div class="form-field">
         <label for="activity-detail-roomId">{{ 'activities.scheduleFields.meetingRoom' | translate }}</label>
@@ -235,7 +232,7 @@
                   [attr.aria-label]="'runs.fields.karma' | translate"
                   [title]="'runs.fields.karma' | translate"
                 >
-                  <span appIcon type="dashboard" aria-hidden="true"></span>
+                  <app-icon type="dashboard" />
                 </th>
               </tr>
             </thead>
@@ -267,22 +264,24 @@
           <thead>
             <tr>
               <th class="icon">
-                <span appIcon type="trophy" [title]="'activities.signups.gameMaster' | translate"></span>
+                <app-icon type="trophy" [ariaLabel]="'activities.signups.gameMaster' | translate" />
               </th>
               <th class="name">{{ 'activities.signups.name' | translate }}</th>
               <th>{{ 'activities.signups.priority' | translate }}</th>
               <th class="icon">
-                <span appIcon type="dashboard" [title]="'activities.signups.karma' | translate"></span>
-              </th>
-              <th class="icon"><span appIcon type="gift" [title]="'activities.signups.age' | translate"></span></th>
-              <th class="icon">
-                <span appIcon type="heart" [title]="'participants.fields.desiredActivities' | translate"></span>
+                <app-icon type="dashboard" [ariaLabel]="'activities.signups.karma' | translate" />
               </th>
               <th class="icon">
-                <span appIcon type="flag" [title]="'activities.signups.language' | translate"></span>
+                <app-icon type="gift" [ariaLabel]="'activities.signups.age' | translate" />
               </th>
               <th class="icon">
-                <span appIcon type="message" [title]="'participants.notes.commentNote' | translate"></span>
+                <app-icon type="heart" [ariaLabel]="'participants.fields.desiredActivities' | translate" />
+              </th>
+              <th class="icon">
+                <app-icon type="flag" [ariaLabel]="'activities.signups.language' | translate" />
+              </th>
+              <th class="icon">
+                <app-icon type="message" [ariaLabel]="'participants.notes.commentNote' | translate" />
               </th>
             </tr>
           </thead>
@@ -302,7 +301,7 @@
             >
               <td class="icon">
                 @if (row.role === 'GameMaster') {
-                <span appIcon type="trophy" [title]="'activities.signups.gameMaster' | translate"></span>
+                <app-icon type="trophy" [ariaLabel]="'activities.signups.gameMaster' | translate" />
                 }
               </td>
               <td class="name">
@@ -318,12 +317,7 @@
               <td>{{ row.age }}</td>
               <td class="icon">
                 @if (row.desiredActivitiesReached !== null) {
-                <span
-                  appIcon
-                  [type]="row.desiredActivitiesReached ? 'heart' : 'minus-circle'"
-                  aria-hidden="true"
-                  class="heart"
-                ></span>
+                <app-icon [type]="row.desiredActivitiesReached ? 'heart' : 'minus-circle'" class="heart" />
                 }
               </td>
               <td class="language">
@@ -333,7 +327,7 @@
               </td>
               <td class="icon">
                 @if (row.note) {
-                <span appIcon type="message" aria-hidden="true"></span>
+                <app-icon type="message" />
                 }
               </td>
             </tr>

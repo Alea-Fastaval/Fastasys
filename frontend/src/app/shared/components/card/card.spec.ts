@@ -21,8 +21,8 @@ describe('Card Component', () => {
   });
 
   it('should render title and subtitle when provided', () => {
-    component.title = 'Test Title';
-    component.subtitle = 'Test Subtitle';
+    fixture.componentRef.setInput('title', 'Test Title');
+    fixture.componentRef.setInput('subtitle', 'Test Subtitle');
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
@@ -31,7 +31,7 @@ describe('Card Component', () => {
   });
 
   it('should toggle hoverable class', () => {
-    component.hoverable = true;
+    fixture.componentRef.setInput('hoverable', true);
     fixture.detectChanges();
 
     const cardElement = (fixture.nativeElement as HTMLElement).querySelector('.atom-card');

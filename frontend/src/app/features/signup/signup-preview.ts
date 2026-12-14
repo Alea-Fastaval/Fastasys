@@ -222,16 +222,16 @@ export class SignupPreviewComponent {
       });
   }
 
-  protected loadFrom(event: Event, id: HTMLInputElement, code: HTMLInputElement): void {
+  protected loadFrom(event: Event, id: Input, code: Input): void {
     event.preventDefault();
     if (this.staffPreview || this.busy() || this.finished()) return;
     this.prior.set({});
     this.draft.set(draftFrom(this.pages()));
     this.editId.set(null);
     this.resetProgress();
-    const value = code.value;
-    code.value = '';
-    this.session.load(id.value.trim(), value);
+    const value = code.currentValue;
+    code.writeValue('');
+    this.session.load(id.currentValue.trim(), value);
   }
 
   protected reset(): void {

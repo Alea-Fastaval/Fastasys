@@ -74,7 +74,7 @@ describe('Email template editor', () => {
   function input(selector: string, value: string) {
     const field = fixture.nativeElement.querySelector(selector) as HTMLInputElement | HTMLTextAreaElement;
     field.value = value;
-    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
     return field;
   }

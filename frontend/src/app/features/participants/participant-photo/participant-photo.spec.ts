@@ -78,7 +78,9 @@ describe('ParticipantPhotoComponent (Infosys photo/form, "Foto upload")', () => 
     fixture.detectChanges();
 
     // Infosys hides the cropper and shows the success message
-    expect(element.querySelector('.upload-success')).not.toBeNull();
+    expect(document.querySelector('.fastasys-notification--success')?.textContent).toContain(
+      'participantPhoto.success',
+    );
     expect(element.querySelector('.cropper')).toBeNull();
   });
 

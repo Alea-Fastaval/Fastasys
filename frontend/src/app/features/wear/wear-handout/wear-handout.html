@@ -9,10 +9,9 @@
     <form class="scan" (ngSubmit)="lookup()">
       <div>
         <label for="user-id">{{ 'wear.handout.scan' | translate }}</label>
-        <input
-          appInput
+        <app-input
           #userIdInput
-          id="user-id"
+          inputId="user-id"
           type="text"
           inputmode="numeric"
           maxlength="32"

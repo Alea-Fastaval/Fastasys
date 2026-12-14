@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 
 @Component({
@@ -9,5 +9,5 @@ import { NzTagModule } from 'ng-zorro-antd/tag';
   styleUrl: './badge.scss',
 })
 export class Badge {
-  @Input() variant: 'primary' | 'success' | 'warning' | 'danger' | 'neutral' = 'neutral';
+  readonly variant = input<'primary' | 'success' | 'warning' | 'danger' | 'neutral'>('neutral');
 }

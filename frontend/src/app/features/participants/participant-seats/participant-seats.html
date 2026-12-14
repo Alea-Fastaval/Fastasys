@@ -6,7 +6,7 @@
   </header>
 
   @if (notFound()) {
-  <p class="flash error">{{ 'participants.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'participants.messages.notFound' | translate }}</p>
   } @if (page(); as p) {
   <app-card [title]="'participants.seats.title' | translate">
     <form (ngSubmit)="submit()">

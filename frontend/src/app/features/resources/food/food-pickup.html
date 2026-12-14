@@ -6,7 +6,7 @@
   @if (!allowed) {
   <p role="alert">{{ 'foodManagement.errors.forbidden' | translate }}</p>
   } @else { @if (actionError(); as error) {
-  <app-alert variant="error" role="alert" [message]="error | translate" />
+  <app-notification variant="error" [message]="error | translate" />
   }
   <app-card>
     <div class="pickup-heading">
@@ -38,15 +38,14 @@
       }
       <label>
         {{ 'foodManagement.participantNumber' | translate }}
-        <input
-          appInput
+        <app-input
           #lookupInput
           name="lookup"
           inputmode="numeric"
           autocomplete="off"
           [ngModel]="lookup()"
           (ngModelChange)="changeLookup($event)"
-          [readonly]="busy()"
+          [readOnly]="busy()"
           [disabled]="!servingId()"
         />
       </label>

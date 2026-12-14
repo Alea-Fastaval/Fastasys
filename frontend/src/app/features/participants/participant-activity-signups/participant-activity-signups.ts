@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input as AngularInput, Output, inject, signal } from '@angular/core';
+import { Component, inject, signal, input, output } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -13,7 +13,7 @@ import {
   SignupUpdateResult,
   UpdateSignupDto,
 } from '@shared/types';
-import { IconControl, Card, Button, Input, Select, SelectChoice } from '@shared/components';
+import { Icon, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 
@@ -51,7 +51,7 @@ export interface SignupEditor {
 @Component({
   selector: 'app-participant-activity-signups',
   imports: [
-    IconControl,
+    Icon,
     Input,
     Select,
     SelectChoice,
@@ -72,15 +72,13 @@ export class ParticipantActivitySignupsComponent {
   private readonly http = inject(HttpClient);
   private readonly translation = inject(TranslationService);
 
-  // Decorator inputs, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @AngularInput({ required: true }) public signups: ParticipantActivitySignup[] = [];
-  @AngularInput({ required: true }) public participantId = 0;
+  public readonly signups = input.required<ParticipantActivitySignup[]>();
+  public readonly participantId = input.required<number>();
   // The participant page allows changes unless the participant is activity-locked
-  @AngularInput() public canEdit = false;
+  public readonly canEdit = input(false);
 
-  // A wish was changed or deleted; the page reloads the participant (Infosys reloads the page). A decorator output:
-  // the JIT-mode unit tests don't know output() either, so a template's (changed) would never fire there.
-  @Output() public readonly changed = new EventEmitter<void>();
+  // A wish was changed or deleted; the page reloads the participant (Infosys reloads the page).
+  public readonly changed = output();
 
   public readonly options = signal<ParticipantSignups | null>(null);
   public readonly editor = signal<SignupEditor | null>(null);
@@ -89,7 +87,7 @@ export class ParticipantActivitySignupsComponent {
   public readonly busy = signal(false);
 
   public startEdit(signup: ParticipantActivitySignup): void {
-    if (!this.canEdit || this.busy()) return;
+    if (!this.canEdit() || this.busy()) return;
     this.errorKey.set(null);
     const open = (): void => {
       this.editor.set({
@@ -103,7 +101,7 @@ export class ParticipantActivitySignupsComponent {
       open();
       return;
     }
-    this.http.get<ParticipantSignups>(`/api/participants/${this.participantId}/signups`).subscribe({
+    this.http.get<ParticipantSignups>(`/api/participants/${this.participantId()}/signups`).subscribe({
       next: options => {
         this.options.set(options);
         open();
@@ -210,6 +208,6 @@ export class ParticipantActivitySignupsComponent {
   }
 
   private signupsUrl(): string {
-    return `/api/participants/${this.participantId}/signups`;
+    return `/api/participants/${this.participantId()}/signups`;
   }
 }

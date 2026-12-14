@@ -2,20 +2,19 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  Input,
   OnInit,
   afterRenderEffect,
   inject,
   signal,
   viewChild,
+  input,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { MoveWearTypeDto, WearTypeSummary } from '@shared/types';
-import { Table, Button } from '@shared/components';
+import { Notifications, Table, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
-import { WearFlash, WearFlashService } from '../wear-flash.service';
 import { WearTypeDetailComponent } from '../wear-type-detail/wear-type-detail';
 import { WearTypeFormComponent } from '../wear-type-form/wear-type-form';
 
@@ -30,15 +29,15 @@ const api = '/api/wear-types';
   styleUrl: './wear-types.scss',
 })
 export class WearTypesComponent implements OnInit {
+  private readonly notifications = inject(Notifications);
   private readonly http = inject(HttpClient);
   private readonly destroy = inject(DestroyRef);
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('catalogDialog');
   private readonly title = viewChild<ElementRef<HTMLElement>>('dialogTitle');
   private readonly catalogTitle = viewChild<ElementRef<HTMLElement>>('catalogTitle');
 
-  @Input() public embedded = false;
+  public readonly embedded = input(false);
 
-  public readonly flash = signal<WearFlash | null>(inject(WearFlashService).take());
   public readonly mayEdit = inject(AuthService).hasPrivilege('wear_edit');
   public readonly types = signal<WearTypeSummary[] | null>(null);
   public readonly failed = signal(false);
@@ -100,7 +99,7 @@ export class WearTypesComponent implements OnInit {
 
   public saved(): void {
     const isNew = this.panel()?.mode === 'new';
-    this.flash.set({ type: 'success', key: isNew ? 'created' : 'updated' });
+    this.notifications.showTranslated('success', 'wear.messages.' + (isNew ? 'created' : 'updated'));
     this.close();
     this.load();
   }
@@ -117,7 +116,7 @@ export class WearTypesComponent implements OnInit {
         next: () => {
           this.saving.set(false);
           this.types.update(rows => rows?.filter(row => row.id !== panel.type.id) ?? null);
-          this.flash.set({ type: 'success', key: 'deleted' });
+          this.notifications.showTranslated('success', 'wear.messages.deleted');
           this.close();
           this.load();
         },

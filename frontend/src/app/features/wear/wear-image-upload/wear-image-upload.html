@@ -4,11 +4,11 @@
   </header>
 
   @if (uploaded(); as image) {
-  <p class="flash uploaded">{{ 'wear.messages.uploaded' | translate: { name: image.fileName } }}</p>
+  <app-notification variant="success" [message]="'wear.messages.uploaded' | translate: { name: image.fileName }" />
   @if (imageUrl(); as url) {
   <img class="uploaded-image" [src]="url" [alt]="image.fileName" />
   } } @if (errorKey(); as key) {
-  <p class="flash error">{{ 'wear.messages.' + key | translate }}</p>
+  <app-notification variant="error" [message]="'wear.messages.' + key | translate" />
   }
 
   <app-card [title]="'wear.uploadTitle' | translate">

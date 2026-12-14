@@ -74,7 +74,7 @@ describe('WearAttributesComponent (Infosys wear/attributes)', () => {
   });
 
   it('says when saving fails', async () => {
-    const { fixture, component, element } = await render();
+    const { fixture, component } = await render();
 
     const row = component.rowsOf('Size')[0];
     row.nameDanish = 'Small';
@@ -82,7 +82,9 @@ describe('WearAttributesComponent (Infosys wear/attributes)', () => {
     http.expectOne('/api/wear-attributes/12').flush({}, { status: 500, statusText: 'Server error' });
     fixture.detectChanges();
 
-    expect(element.querySelector('.save-failed')).not.toBeNull();
+    expect(document.querySelector('.fastasys-notification--error')?.textContent).toContain(
+      'wear.messages.attributeSaveFailed',
+    );
     expect(isChanged(component.rowsOf('Size')[0])).toBe(true);
   });
 

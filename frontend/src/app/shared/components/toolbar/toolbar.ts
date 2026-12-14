@@ -1,16 +1,7 @@
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { ConnectedPosition } from '@angular/cdk/overlay';
 import { HttpClient } from '@angular/common/http';
-import {
-  Component,
-  EventEmitter,
-  Input as AngularInput,
-  Output,
-  computed,
-  effect,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, effect, inject, signal, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { serializeSearch, toApiSteps } from '@features/participants/participant-list';
@@ -19,22 +10,22 @@ import { AuthService, TranslationService } from '@shared/services';
 import { FestivalYearService } from '@shared/services/festival-year.service';
 import { AppearanceService } from '@shared/services/appearance.service';
 import { ParticipantSearchResult, ParticipantSearchStep } from '@shared/types';
-import { NzIconModule } from 'ng-zorro-antd/icon';
+import { Icon } from '../icon/icon';
 import { Button } from '../button/button';
 import { Divider } from '../divider/divider';
 import { Input } from '../input/input';
 
 @Component({
   selector: 'app-toolbar',
-  imports: [FormsModule, RouterLink, CdkMenuModule, Divider, NzIconModule, Button, Input, TranslatePipe],
+  imports: [FormsModule, RouterLink, CdkMenuModule, Divider, Icon, Button, Input, TranslatePipe],
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.scss',
 })
 export class Toolbar {
-  @AngularInput() page: readonly string[] = [];
-  @AngularInput() navigationExpanded = false;
-  @AngularInput() mobileNavigation = false;
-  @Output() readonly navigationToggled = new EventEmitter<void>();
+  readonly page = input<readonly string[]>([]);
+  readonly navigationExpanded = input(false);
+  readonly mobileNavigation = input(false);
+  readonly navigationToggled = output();
 
   readonly festivalYear = inject(FestivalYearService);
   readonly appearance = inject(AppearanceService);

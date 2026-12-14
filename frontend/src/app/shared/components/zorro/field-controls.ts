@@ -1,14 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
-  ContentChildren,
   Directive,
-  Input,
-  QueryList,
+  OnChanges,
   TemplateRef,
   booleanAttribute,
   forwardRef,
   inject,
+  input,
+  contentChildren,
 } from '@angular/core';
 import { ControlValueAccessor, FormControl, NG_VALUE_ACCESSOR, ReactiveFormsModule } from '@angular/forms';
 import { NativeDateAdapter, NzDateAdapter } from 'ng-zorro-antd/core/time';
@@ -19,12 +19,12 @@ import { NzRadioModule } from 'ng-zorro-antd/radio';
 import { NzTimePickerModule } from 'ng-zorro-antd/time-picker';
 
 @Directive()
-abstract class FieldValue<T> implements ControlValueAccessor {
+abstract class FieldValue<T> implements ControlValueAccessor, OnChanges {
   protected readonly control = new FormControl<T | null>(null);
   private formDisabled = false;
-  private inputDisabled = false;
-  @Input({ transform: booleanAttribute }) public set disabled(value: boolean) {
-    this.inputDisabled = value;
+  readonly disabled = input(false, { transform: booleanAttribute });
+
+  public ngOnChanges(): void {
     this.updateDisabled();
   }
 
@@ -54,14 +54,14 @@ abstract class FieldValue<T> implements ControlValueAccessor {
   }
 
   private updateDisabled(): void {
-    if (this.formDisabled || this.inputDisabled) this.control.disable({ emitEvent: false });
+    if (this.formDisabled || this.disabled()) this.control.disable({ emitEvent: false });
     else this.control.enable({ emitEvent: false });
   }
 }
 
 @Directive({ selector: 'ng-template[radioChoice]' })
 export class RadioChoice<T> {
-  @Input({ required: true }) value!: T;
+  readonly value = input.required<T>();
   readonly content = inject<TemplateRef<unknown>>(TemplateRef);
 }
 
@@ -70,14 +70,14 @@ export class RadioChoice<T> {
   imports: [ReactiveFormsModule, NgTemplateOutlet, NzRadioModule],
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => RadioGroup), multi: true }],
   template: `
-    <nz-radio-group [nzName]="name ?? null" [formControl]="control" (focusout)="touched()">
-      @for (choice of choices; track choice) {
-        @if (appearance === 'button') {
-          <label nz-radio-button [nzValue]="choice.value">
+    <nz-radio-group [nzName]="name() ?? null" [formControl]="control" (focusout)="touched()">
+      @for (choice of choices(); track choice) {
+        @if (appearance() === 'button') {
+          <label nz-radio-button [nzValue]="choice.value()">
             <ng-container [ngTemplateOutlet]="choice.content" />
           </label>
         } @else {
-          <label nz-radio [nzValue]="choice.value">
+          <label nz-radio [nzValue]="choice.value()">
             <ng-container [ngTemplateOutlet]="choice.content" />
           </label>
         }
@@ -86,9 +86,9 @@ export class RadioChoice<T> {
   `,
 })
 export class RadioGroup extends FieldValue<unknown> {
-  @Input() name?: string;
-  @Input() appearance: 'button' | 'radio' = 'radio';
-  @ContentChildren(RadioChoice, { descendants: true }) protected choices?: QueryList<RadioChoice<unknown>>;
+  readonly name = input<string>();
+  readonly appearance = input<'button' | 'radio'>('radio');
+  protected readonly choices = contentChildren(RadioChoice, { descendants: true });
 }
 
 @Component({
@@ -102,22 +102,22 @@ export class RadioGroup extends FieldValue<unknown> {
   styles: ':host { display: inline-block; } nz-date-picker { width: 100%; }',
   template: `
     <nz-date-picker
-      [nzAllowClear]="allowClear"
-      [nzFormat]="format"
-      [nzId]="inputId ?? null"
-      [nzInputReadOnly]="inputReadOnly"
-      [nzPlaceHolder]="placeholder"
+      [nzAllowClear]="allowClear()"
+      [nzFormat]="format()"
+      [nzId]="inputId() ?? null"
+      [nzInputReadOnly]="inputReadOnly()"
+      [nzPlaceHolder]="placeholder()"
       [formControl]="control"
       (focusout)="touched()"
     />
   `,
 })
 export class DatePicker extends FieldValue<Date> {
-  @Input({ transform: booleanAttribute }) allowClear = true;
-  @Input({ transform: booleanAttribute }) inputReadOnly = false;
-  @Input() format = 'yyyy-MM-dd';
-  @Input() inputId?: string;
-  @Input() placeholder = '';
+  readonly allowClear = input(true, { transform: booleanAttribute });
+  readonly inputReadOnly = input(false, { transform: booleanAttribute });
+  readonly format = input('yyyy-MM-dd');
+  readonly inputId = input<string>();
+  readonly placeholder = input('');
 }
 
 @Component({
@@ -130,20 +130,20 @@ export class DatePicker extends FieldValue<Date> {
   styles: ':host { display: inline-block; } nz-time-picker { width: 100%; }',
   template: `
     <nz-time-picker
-      [nzAllowEmpty]="allowEmpty"
-      [nzFormat]="format"
-      [nzId]="inputId ?? null"
-      [nzMinuteStep]="minuteStep"
-      [nzPopupClassName]="popupClassName"
+      [nzAllowEmpty]="allowEmpty()"
+      [nzFormat]="format()"
+      [nzId]="inputId() ?? null"
+      [nzMinuteStep]="minuteStep()"
+      [nzPopupClassName]="popupClassName()"
       [formControl]="control"
       (focusout)="touched()"
     />
   `,
 })
 export class TimePicker extends FieldValue<Date> {
-  @Input({ transform: booleanAttribute }) allowEmpty = true;
-  @Input() format = 'HH:mm:ss';
-  @Input() inputId?: string;
-  @Input() minuteStep = 1;
-  @Input() popupClassName = '';
+  readonly allowEmpty = input(true, { transform: booleanAttribute });
+  readonly format = input('HH:mm:ss');
+  readonly inputId = input<string>();
+  readonly minuteStep = input(1);
+  readonly popupClassName = input('');
 }

@@ -23,6 +23,12 @@ export default defineConfig(
     ],
     processor: angular.processInlineTemplates,
     rules: {
+      '@angular-eslint/prefer-signals': [
+        'error',
+        { preferInputSignals: true, preferQuerySignals: true, preferReadonlySignalProperties: true },
+      ],
+      '@angular-eslint/prefer-output-emitter-ref': 'error',
+      '@angular-eslint/prefer-inject': 'error',
       '@typescript-eslint/unbound-method': 'off',
       '@typescript-eslint/no-unused-vars': 'error',
       '@typescript-eslint/no-explicit-any': 'off',
@@ -69,7 +75,7 @@ export default defineConfig(
       '@angular-eslint/template/label-has-associated-control': [
         'error',
         {
-          controlComponents: ['app-select', 'app-date-picker', 'app-time-picker'],
+          controlComponents: ['app-input', 'app-select', 'app-date-picker', 'app-time-picker'],
           labelComponents: [
             { selector: 'label', inputs: ['for', 'htmlFor', 'nz-radio', 'nz-radio-button', 'nz-checkbox'] },
           ],
@@ -77,6 +83,7 @@ export default defineConfig(
       ],
       '@angular-eslint/template/no-negated-async': 'error',
       '@angular-eslint/template/prefer-self-closing-tags': 'error',
+      '@angular-eslint/template/prefer-control-flow': 'error',
       '@angular-eslint/template/interactive-supports-focus': 'off',
       '@angular-eslint/template/click-events-have-key-events': 'off',
     },

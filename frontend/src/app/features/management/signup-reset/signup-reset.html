@@ -1,9 +1,10 @@
 <div class="page-container">
   <h1>{{ 'signupReset.title' | translate }}</h1>
   @if (message(); as message) {
-  <p class="flash" [class.error]="isError(message)" [attr.role]="isError(message) ? 'alert' : 'status'">
-    {{ 'signupReset.' + message | translate }}
-  </p>
+  <app-notification
+    [variant]="isError(message) ? 'error' : 'success'"
+    [message]="'signupReset.' + message | translate"
+  />
   }
   <app-card>
     <h2 class="question">{{ 'signupReset.question' | translate }}</h2>

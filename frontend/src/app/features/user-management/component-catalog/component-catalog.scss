@@ -134,12 +134,8 @@ code {
   width: 100%;
 }
 
-.form-field > input {
+.form-field > app-input {
   min-width: 0;
-}
-
-#catalog-invalid {
-  border-color: var(--fs-danger);
 }
 
 .error-hint {
@@ -173,6 +169,6 @@ app-table {
   border-radius: var(--fs-radius);
 }
 
-.icon-grid [appIcon] {
+.icon-grid app-icon {
   font-size: 1.25rem;
 }

@@ -10,9 +10,8 @@ import {
   SignupScheduleOption,
   UpdateParticipantSignupsDto,
 } from '@shared/types';
-import { Card, Button, Select, SelectChoice } from '@shared/components';
+import { Notifications, Card, Button, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
-import { ParticipantFlashService } from '../participant-flash.service';
 import { signupErrorKey } from '../participant-activity-signups/participant-activity-signups';
 
 // Infosys offers priorities 1-4 for a player wish
@@ -54,7 +53,7 @@ export class ParticipantSignupsComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly flash = inject(ParticipantFlashService);
+  private readonly notifications = inject(Notifications);
 
   public readonly participantId = Number(this.route.snapshot.paramMap.get('id'));
   public readonly page = signal<ParticipantSignups | null>(null);
@@ -149,7 +148,7 @@ export class ParticipantSignupsComponent implements OnInit {
   }
 
   private backToParticipant(type: 'success' | 'error', key: string): void {
-    this.flash.set(type, key);
+    this.notifications.showTranslated(type, 'participants.messages.' + key);
     void this.router.navigate(['/participants', this.participantId]);
   }
 }

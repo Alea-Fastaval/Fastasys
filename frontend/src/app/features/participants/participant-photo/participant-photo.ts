@@ -1,5 +1,5 @@
-import { IconControl, Button } from '@shared/components';
-import { Component, ElementRef, HostListener, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { NotificationOutlet, Icon, Button } from '@shared/components';
+import { Component, ElementRef, HostListener, OnInit, inject, signal, viewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -27,15 +27,15 @@ type Status = 'success' | 'failure' | null;
 // later. The texts are Infosys's, which speak to the participant.
 @Component({
   selector: 'app-participant-photo',
-  imports: [IconControl, Button, TranslatePipe],
+  imports: [NotificationOutlet, Icon, Button, TranslatePipe],
   templateUrl: './participant-photo.html',
   styleUrl: './participant-photo.scss',
 })
 export class ParticipantPhotoComponent implements OnInit {
   private readonly http = inject(HttpClient);
 
-  @ViewChild('preview') private readonly previewCanvas?: ElementRef<HTMLCanvasElement>;
-  @ViewChild('fileInput') private readonly fileInput?: ElementRef<HTMLInputElement>;
+  private readonly previewCanvas = viewChild<ElementRef<HTMLCanvasElement>>('preview');
+  private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
 
   public readonly width = PHOTO_WIDTH;
   public readonly height = PHOTO_HEIGHT;
@@ -55,7 +55,7 @@ export class ParticipantPhotoComponent implements OnInit {
   }
 
   public chooseImage(): void {
-    this.fileInput?.nativeElement.click();
+    this.fileInput()?.nativeElement.click();
   }
 
   public async imageChosen(event: Event): Promise<void> {
@@ -118,7 +118,7 @@ export class ParticipantPhotoComponent implements OnInit {
 
   // The cut-out as a PNG data URL (cropit's export), or null when there is nothing to cut out
   public exportCrop(): string | null {
-    return this.image() && this.crop() ? (this.previewCanvas?.nativeElement.toDataURL('image/png') ?? null) : null;
+    return this.image() && this.crop() ? (this.previewCanvas()?.nativeElement.toDataURL('image/png') ?? null) : null;
   }
 
   // Infosys PhotoModel::getExistingImage: the participant's earlier original, if any
@@ -153,7 +153,7 @@ export class ParticipantPhotoComponent implements OnInit {
   private redraw(): void {
     const image = this.image();
     const crop = this.crop();
-    const context = this.previewCanvas?.nativeElement.getContext('2d');
+    const context = this.previewCanvas()?.nativeElement.getContext('2d');
     if (image && crop && context) drawCrop(context, image, crop);
   }
 }

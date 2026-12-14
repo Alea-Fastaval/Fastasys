@@ -14,7 +14,7 @@ import { TranslatePipe } from '@shared/pipes';
 export class RoomsComponent implements OnInit {
   private readonly http = inject(HttpClient);
 
-  public rooms = signal<Room[]>([]);
+  public readonly rooms = signal<Room[]>([]);
 
   ngOnInit(): void {
     this.loadData();

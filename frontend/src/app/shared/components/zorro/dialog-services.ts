@@ -1,7 +1,6 @@
 import { Injectable, Type, inject } from '@angular/core';
 import { da_DK, en_GB, NZ_DATE_LOCALE, NZ_I18N, NzI18nService } from 'ng-zorro-antd/i18n';
 import { NZ_MODAL_DATA, NzModalRef, NzModalService } from 'ng-zorro-antd/modal';
-import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { TranslationService } from '../../services/translation.service';
 
 interface DialogOptions<C, D> {
@@ -36,19 +35,6 @@ export function injectDialogData<T>(): T {
 export function injectDialogClose<T>(): (value?: T) => void {
   const ref = inject(NzModalRef<unknown, T>);
   return value => ref.close(value);
-}
-
-@Injectable({ providedIn: 'root' })
-export class Notifications {
-  private readonly service = inject(NzNotificationService);
-
-  public error(text: string): void {
-    this.service.error(text, '');
-  }
-
-  public success(text: string): void {
-    this.service.success(text, '');
-  }
 }
 
 @Injectable({ providedIn: 'root' })

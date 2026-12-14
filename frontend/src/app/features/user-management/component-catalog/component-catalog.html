@@ -14,7 +14,7 @@
   <nav class="section-nav" [attr.aria-label]="'catalog.contents' | translate">
     @for (section of sections; track section.id) {
     <a [routerLink]="[]" [fragment]="section.id">
-      <span appIcon [type]="section.icon" aria-hidden="true"></span>
+      <app-icon [type]="section.icon" />
       {{ ('catalog.' + section.id) | translate }}
     </a>
     }
@@ -69,7 +69,7 @@
       <h2 id="forms-title">
         {{ 'catalog.forms' | translate }}
         <span class="component-names"
-          >(<code>[appInput]</code>, <code>app-select</code>, <code>app-checkbox</code>,
+          >(<code>app-input</code>, <code>app-select</code>, <code>app-checkbox</code>,
           <code>app-date-picker</code>)</span
         >
       </h2>
@@ -77,17 +77,13 @@
     <div class="specimen-body">
       <div class="form-grid">
         <div class="form-field">
-          <label for="catalog-text">{{ 'catalog.text' | translate }}</label>
-          <input appInput id="catalog-text" [placeholder]="'catalog.textHint' | translate" />
+          <app-input [label]="'catalog.text' | translate" [placeholder]="'catalog.textHint' | translate" />
         </div>
         <div class="form-field">
-          <label for="catalog-invalid">{{ 'catalog.invalid' | translate }}</label>
-          <input
-            appInput
-            id="catalog-invalid"
-            class="ant-input-status-error"
-            aria-invalid="true"
-            aria-describedby="catalog-invalid-hint"
+          <app-input
+            [label]="'catalog.invalid' | translate"
+            ariaInvalid="true"
+            ariaDescribedBy="catalog-invalid-hint"
           />
           <span id="catalog-invalid-hint" class="error-hint">{{ 'catalog.required' | translate }}</span>
         </div>
@@ -105,17 +101,14 @@
           <app-select inputId="catalog-select-disabled" [options]="options()" value="room" [disabled]="true" />
         </div>
         <div class="form-field">
-          <label for="catalog-date">{{ 'catalog.date' | translate }}</label>
-          <input appInput type="date" id="catalog-date" value="2027-03-24" />
+          <app-input type="date" [label]="'catalog.date' | translate" value="2027-03-24" />
         </div>
         <div class="form-field">
-          <label for="catalog-date-time">{{ 'catalog.dateTime' | translate }}</label>
-          <input
-            appInput
+          <app-input
             type="datetime-local"
-            id="catalog-date-time"
+            [label]="'catalog.dateTime' | translate"
             value="2027-03-24T10:00"
-            aria-describedby="catalog-date-time-zone"
+            ariaDescribedBy="catalog-date-time-zone"
           />
           <small id="catalog-date-time-zone" class="hint">{{ 'catalog.timezone' | translate }}</small>
         </div>
@@ -131,8 +124,7 @@
           />
         </div>
         <div class="form-field">
-          <label for="catalog-notes">{{ 'catalog.notes' | translate }}</label>
-          <textarea appInput id="catalog-notes" rows="2"></textarea>
+          <app-input multiline [label]="'catalog.notes' | translate" rows="2" />
         </div>
       </div>
       <app-divider [compact]="true" />
@@ -217,13 +209,18 @@
     <header>
       <h2 id="feedback-title">
         {{ 'catalog.feedback' | translate }}
-        <span class="component-names">(<code>app-alert</code>, <code>app-badge</code>)</span>
+        <span class="component-names">(<code>app-notification</code>, <code>app-badge</code>)</span>
       </h2>
     </header>
     <div class="specimen-body">
+      <app-checkbox [checked]="persistentPreview()" (checkedChange)="persistentPreview.set($event)">
+        {{ 'catalog.persistNotification' | translate }}
+      </app-checkbox>
       <div class="card-grid">
-        @for (variant of alerts; track variant) {
-        <app-alert [variant]="variant" [message]="('catalog.alert.' + variant) | translate" />
+        @for (variant of notificationVariants; track variant) {
+        <app-button appearance="secondary" (click)="previewNotification(variant)">
+          {{ ('catalog.alert.' + variant) | translate }}
+        </app-button>
         }
       </div>
       <app-divider [compact]="true" />
@@ -238,17 +235,14 @@
   <section id="icons" aria-labelledby="icons-title" class="specimen">
     <header>
       <h2 id="icons-title">
-        {{ 'catalog.icons' | translate }} <span class="component-names">(<code>[appIcon]</code>)</span>
+        {{ 'catalog.icons' | translate }} <span class="component-names">(<code>app-icon</code>)</span>
       </h2>
     </header>
     <div class="specimen-body">
       <p class="hint">{{ 'catalog.iconGuide' | translate }}</p>
       <ul class="icon-grid">
-        @for (icon of icons; track icon.name + icon.theme) {
-        <li>
-          <span appIcon [type]="icon.name" [theme]="icon.theme" aria-hidden="true"></span
-          ><code>{{ icon.name }}{{ icon.theme ? " · " + icon.theme : "" }}</code>
-        </li>
+        @for (icon of icons; track icon) {
+        <li><app-icon [type]="icon" /><code>{{ icon }}</code></li>
         }
       </ul>
     </div>

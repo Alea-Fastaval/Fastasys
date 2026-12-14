@@ -25,12 +25,11 @@
         <legend class="hint">{{ 'signupSettings.danishTime' | translate }}</legend>
         @for (field of dateFields; track field.key) {
         <label [for]="field.key">{{ 'signupSettings.' + field.label | translate }}</label>
-        <input
-          appInput
-          [id]="field.key"
+        <app-input
+          [inputId]="field.key"
           [name]="field.key"
           [type]="field.type"
-          [attr.step]="field.type === 'datetime-local' ? 1 : null"
+          [step]="field.type === 'datetime-local' ? 1 : null"
           [(ngModel)]="dates[field.key]"
           (ngModelChange)="datesUpdated.set(false)"
         />

@@ -1,8 +1,8 @@
 <div class="page-container">
   @if (isCancelled()) {
-  <p class="flash">{{ 'activities.messages.cancelledHelp' | translate }}</p>
+  <p class="page-message">{{ 'activities.messages.cancelledHelp' | translate }}</p>
   } @if (notFound()) {
-  <p class="flash error">{{ 'activities.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'activities.messages.notFound' | translate }}</p>
   } @if (confirmingDelete()) {
   <app-card [title]="'activities.scheduleDeleteConfirmTitle' | translate">
     <p>{{ 'activities.scheduleDeleteConfirm' | translate }}</p>
@@ -20,11 +20,11 @@
     <form class="schedule-form" #editScheduleForm="ngForm" (ngSubmit)="submit()">
       <div class="form-field">
         <label for="schedule-form-start">{{ 'activities.scheduleFields.start' | translate }}</label>
-        <input id="schedule-form-start" appInput type="datetime-local" name="start" required [(ngModel)]="f.start" />
+        <app-input inputId="schedule-form-start" type="datetime-local" name="start" required [(ngModel)]="f.start" />
       </div>
       <div class="form-field">
         <label for="schedule-form-end">{{ 'activities.scheduleFields.end' | translate }}</label>
-        <input id="schedule-form-end" appInput type="datetime-local" name="end" required [(ngModel)]="f.end" />
+        <app-input inputId="schedule-form-end" type="datetime-local" name="end" required [(ngModel)]="f.end" />
       </div>
       <div class="form-field">
         <label for="schedule-form-roomId">{{ 'activities.scheduleFields.meetingRoom' | translate }}</label>

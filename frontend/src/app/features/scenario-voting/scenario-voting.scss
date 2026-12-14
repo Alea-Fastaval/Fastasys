@@ -9,14 +9,14 @@
   max-width: 32rem;
   margin-block-end: 1rem;
 
-  input,
-  textarea {
-    color: CanvasText;
-    background: Canvas;
+  app-input {
+    --fs-input-color: CanvasText;
+    --fs-input-background: Canvas;
     width: 100%;
-    padding: 0.5rem;
-    border: 1px solid currentColor;
-    border-radius: 0.25rem;
+    --fs-input-padding: 0.5rem;
+    --fs-input-padding-start: 0.5rem;
+    --fs-input-border-color: var(--fs-input-color, var(--fs-text));
+    --fs-input-radius: 0.25rem;
   }
 }
 

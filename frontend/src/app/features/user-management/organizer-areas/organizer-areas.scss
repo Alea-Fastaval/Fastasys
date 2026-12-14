@@ -83,16 +83,16 @@ legend {
   padding-inline: 0.25rem;
   width: auto;
 }
-textarea {
-  color: var(--fs-text);
-  background: var(--fs-surface);
-  font: inherit;
-  border: 1px solid var(--fs-control-border);
-  border-radius: 0.375rem;
-  padding: 0.375rem;
+app-input[data-multiline] {
+  --fs-input-color: var(--fs-text);
+  --fs-input-background: var(--fs-surface);
+  --fs-input-border-color: var(--fs-control-border);
+  --fs-input-radius: 0.375rem;
+  --fs-input-padding: 0.375rem;
+  --fs-input-padding-start: 0.375rem;
 }
-textarea {
-  min-height: 5rem;
+app-input[data-multiline] {
+  --fs-input-min-height: 5rem;
 }
 .feedback {
   font-weight: 600;

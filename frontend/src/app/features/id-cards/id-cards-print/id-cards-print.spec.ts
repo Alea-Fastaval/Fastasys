@@ -99,7 +99,7 @@ describe('IdCardsPrintComponent (Infosys id-card/render)', () => {
     httpMock.expectOne(r => r.url === '/api/id-cards').flush(null, { status: 500, statusText: 'Server Error' });
     await settle(harness);
 
-    expect(element.querySelector('.flash.error')?.textContent).toContain('idCards.failed');
+    expect(element.querySelector('.page-message.error')?.textContent).toContain('idCards.failed');
     expect(render).not.toHaveBeenCalled();
   });
 });

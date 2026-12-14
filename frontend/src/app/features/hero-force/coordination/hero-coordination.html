@@ -78,7 +78,7 @@
         </label>
         <label class="field"
           >{{ 'heroCoordination.participantId' | translate }}
-          <input appInput name="participantId" type="number" min="1" [(ngModel)]="participantId" />
+          <app-input name="participantId" type="number" min="1" [(ngModel)]="participantId" />
         </label>
         <app-button type="submit" appearance="primary" [disabled]="saving() || !participantId || remaining(row) === 0">
           {{ 'heroCoordination.assign' | translate }}
@@ -91,7 +91,7 @@
   <app-card [title]="'heroCoordination.availability' | translate">
     <label class="field"
       >{{ 'heroCoordination.dateFilter' | translate }}
-      <input appInput type="date" [ngModel]="day()" (ngModelChange)="day.set($event)" />
+      <app-input type="date" [ngModel]="day()" (ngModelChange)="day.set($event)" />
     </label>
     <app-table
       #availabilityTable="fastasysTable"
@@ -123,11 +123,11 @@
       <form (ngSubmit)="createCategory()">
         <label class="field"
           >{{ 'heroCoordination.nameDanish' | translate }}
-          <input appInput name="nameDanish" maxlength="64" [(ngModel)]="nameDanish" required />
+          <app-input name="nameDanish" maxlength="64" [(ngModel)]="nameDanish" required />
         </label>
         <label class="field"
           >{{ 'heroCoordination.nameEnglish' | translate }}
-          <input appInput name="nameEnglish" maxlength="64" [(ngModel)]="nameEnglish" />
+          <app-input name="nameEnglish" maxlength="64" [(ngModel)]="nameEnglish" />
         </label>
         <app-button type="submit" appearance="primary" [disabled]="saving() || !nameDanish.trim()"
           >{{ 'heroCoordination.save' | translate }}</app-button
@@ -146,32 +146,28 @@
           </app-select>
         </label>
         <label class="field"
-          >{{ 'heroCoordination.shift' | translate }}<input
-            appInput
+          >{{ 'heroCoordination.shift' | translate }}<app-input
             name="title"
             maxlength="120"
             [(ngModel)]="title"
             required
         /></label>
         <label class="field"
-          >{{ 'heroCoordination.starts' | translate }}<input
-            appInput
+          >{{ 'heroCoordination.starts' | translate }}<app-input
             name="starts"
             type="datetime-local"
             [(ngModel)]="starts"
             required
         /></label>
         <label class="field"
-          >{{ 'heroCoordination.ends' | translate }}<input
-            appInput
+          >{{ 'heroCoordination.ends' | translate }}<app-input
             name="ends"
             type="datetime-local"
             [(ngModel)]="ends"
             required
         /></label>
         <label class="field"
-          >{{ 'heroCoordination.capacity' | translate }}<input
-            appInput
+          >{{ 'heroCoordination.capacity' | translate }}<app-input
             name="capacity"
             type="number"
             min="1"

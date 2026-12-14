@@ -5,10 +5,8 @@
     </app-button>
   </header>
 
-  @if (flash) {
-  <p class="flash" [class.error]="flash.type === 'error'">{{ 'tickets.messages.' + flash.key | translate }}</p>
-  } @if (notFound()) {
-  <p class="flash error">{{ 'tickets.messages.notFound' | translate }}</p>
+  @if (notFound()) {
+  <p class="page-message error" role="alert">{{ 'tickets.messages.notFound' | translate }}</p>
   } @if (type(); as t) {
   <app-card [title]="('tickets.fields.name' | translate) + ': ' + t.name">
     @if (mayEdit) {

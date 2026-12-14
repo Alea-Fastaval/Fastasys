@@ -9,10 +9,8 @@
     </div>
   </header>
 
-  @if (flash) {
-  <p class="flash" [class.error]="flash.type === 'error'">{{ 'activities.messages.' + flash.key | translate }}</p>
-  } @if (activities(); as list) { @if (list.length === 0) {
-  <p class="flash error">{{ 'activities.messages.notFound' | translate }}</p>
+  @if (activities(); as list) { @if (list.length === 0) {
+  <p class="page-message error" role="alert">{{ 'activities.messages.notFound' | translate }}</p>
   }
   <div class="groups">
     @for (group of groups(); track group.type) {

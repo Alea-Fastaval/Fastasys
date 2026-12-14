@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, Input, OnChanges, inject, signal } from '@angular/core';
+import { Component, OnChanges, inject, signal, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { Button, Card } from '@shared/components';
@@ -57,7 +57,7 @@ export class ParticipantSheetPreviewComponent implements OnChanges {
   private readonly untilDestroyed = takeUntilDestroyed<ParticipantSheet>();
   private request?: Subscription;
 
-  @Input({ required: true }) public participantId!: number;
+  public readonly participantId = input.required<number>();
   public readonly isOpen = signal(false);
   public readonly sheet = signal<ParticipantSheet | null>(null);
   public readonly error = signal<'unavailable' | 'failed' | null>(null);
@@ -84,7 +84,7 @@ export class ParticipantSheetPreviewComponent implements OnChanges {
     this.sheet.set(null);
     this.error.set(null);
     this.request = this.http
-      .get<ParticipantSheet>(`/api/participants/${this.participantId}/sheet`)
+      .get<ParticipantSheet>(`/api/participants/${this.participantId()}/sheet`)
       .pipe(this.untilDestroyed)
       .subscribe({
         next: sheet => this.sheet.set(sheet),

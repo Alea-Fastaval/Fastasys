@@ -40,10 +40,9 @@
   } @case ('number') {
   <div class="setting number" [attr.data-path]="node.path.join('::')" [class.changed]="isChanged(node)">
     <label [for]="fieldId(node)">{{ node.name }}</label>
-    <input
-      appInput
+    <app-input
       type="number"
-      [id]="fieldId(node)"
+      [inputId]="fieldId(node)"
       [value]="shownValue(node)"
       (input)="change(node, $event)"
       (keydown)="keydown($event, node)"
@@ -57,14 +56,14 @@
       <ng-container *ngTemplateOutlet="flag; context: { $implicit: node.name }" />
       } @else { {{ node.name }} }
     </label>
-    <textarea
-      appInput
-      [id]="fieldId(node)"
+    <app-input
+      multiline
+      [inputId]="fieldId(node)"
       [rows]="rows(node)"
       [value]="shownValue(node)"
       (input)="change(node, $event)"
       (keydown)="keydown($event, node)"
-    ></textarea>
+    />
     <ng-container *ngTemplateOutlet="save; context: { $implicit: node }" />
   </div>
   } @case ('boolean') {

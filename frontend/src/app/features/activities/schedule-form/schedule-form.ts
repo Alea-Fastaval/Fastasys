@@ -4,10 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { Activity, ActivitySchedule, Room, UpdateScheduleDto } from '@shared/types';
-import { Card, Button, Input, Select, SelectChoice } from '@shared/components';
+import { Notifications, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { conventionLocalToIso, toConventionLocalInput } from '@shared/utils';
-import { ActivityFlashService } from '../activity-flash.service';
 import { ScheduleForm } from '../activity-detail/activity-detail';
 
 // The message after a failed delete. The API refuses a schedule with runs or signups with 409; "signups" says which.
@@ -45,7 +44,7 @@ export class ScheduleFormComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly flash = inject(ActivityFlashService);
+  private readonly notifications = inject(Notifications);
 
   public readonly activityTitle = signal('');
   public readonly form = signal<ScheduleForm | null>(null);
@@ -132,7 +131,7 @@ export class ScheduleFormComponent implements OnInit {
   }
 
   private returnToActivity(type: 'success' | 'error', key: string): void {
-    this.flash.set(type, key);
+    this.notifications.showTranslated(type, 'activities.messages.' + key);
     this.router.navigate(['/activities', this.activityId]);
   }
 

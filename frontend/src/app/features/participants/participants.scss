@@ -45,18 +45,6 @@ h1 {
   font-size: 1.75rem;
 }
 
-.flash {
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  background: var(--fs-success-bg);
-  color: var(--fs-success);
-
-  &.error {
-    background: var(--fs-danger-bg);
-    color: var(--fs-danger);
-  }
-}
-
 .list-helpers {
   display: flex;
   flex-wrap: wrap;
@@ -87,7 +75,7 @@ app-participant-search-form {
   color: var(--fs-link);
   font: inherit;
 
-  [appIcon] {
+  app-icon {
     font-size: 1.1rem;
     width: 1.1rem;
     height: 1.1rem;

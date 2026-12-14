@@ -1,4 +1,4 @@
-export * from './alert/alert';
+export * from './notification/notification';
 export * from './badge/badge';
 export * from './button/button';
 export * from './card/card';
@@ -16,3 +16,4 @@ export * from './zorro/field-controls';
 export * from './zorro/layout-controls';
 export * from './zorro/overlay-controls';
 export * from './zorro/dialog-services';
+export * from './icon/icon';

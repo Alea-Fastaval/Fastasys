@@ -210,7 +210,7 @@
       <fieldset class="field-form order-fields" [disabled]="busy()">
         <label>
           {{ 'foodManagement.participantNumber' | translate }}
-          <input appInput name="participant" type="number" min="1" step="1" [(ngModel)]="orderParticipant" required />
+          <app-input name="participant" type="number" min="1" step="1" [(ngModel)]="orderParticipant" required />
         </label>
         <label>
           {{ 'foodManagement.dish' | translate }}
@@ -226,10 +226,9 @@
         </label>
         <div class="form-field portion-field">
           <label for="food-order-quantity">{{ 'foodManagement.totalPortions' | translate }}</label>
-          <input
-            appInput
+          <app-input
             type="number"
-            id="food-order-quantity"
+            inputId="food-order-quantity"
             name="quantity"
             min="0"
             step="1"
@@ -276,7 +275,7 @@
             <fieldset class="field-form" [disabled]="busy()">
               <label
                 >{{ 'foodManagement.buyerNumber' | translate }}
-                <input appInput name="buyer" type="number" min="1" step="1" [(ngModel)]="buyerNumber" required />
+                <app-input name="buyer" type="number" min="1" step="1" [(ngModel)]="buyerNumber" required />
               </label>
               <app-button appearance="primary" type="submit" [disabled]="busy() || buyerForm.invalid">
                 {{ 'foodManagement.confirmTransfer' | translate }}
@@ -298,13 +297,12 @@
       <form class="field-form" (ngSubmit)="searchSeller()">
         <label
           >{{ 'foodManagement.sellerNumber' | translate }}
-          <input
-            appInput
+          <app-input
             name="seller"
             inputmode="numeric"
             [ngModel]="sellerNumber"
             (ngModelChange)="sellerNumber = $event; seller.set(null)"
-            [readonly]="busy()"
+            [readOnly]="busy()"
           />
         </label>
         <app-button type="submit" [disabled]="busy() || !sellerNumber.trim()">

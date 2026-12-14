@@ -157,7 +157,7 @@ describe('Toolbar Component', () => {
       if (!search) throw new Error('Expected the participant search form');
       form = search;
       expect(form.querySelector('input[type="search"]')).not.toBeNull();
-      expect(form.querySelector('[nz-icon]')).not.toBeNull();
+      expect(form.querySelector('app-icon')).not.toBeNull();
       expect(form.querySelector('button')).toBeNull();
     });
 

@@ -9,7 +9,8 @@ import { AuthService, TranslationService } from '@shared/services';
 import { FestivalYearService } from '@shared/services/festival-year.service';
 import { firstValueFrom } from 'rxjs';
 
-export const RECEIPT_MANAGE = 'finance_receipt_manage';
+import { RECEIPT_MANAGE } from '@shared/types/finance-privileges';
+
 export const receiptGuard: CanActivateFn = () =>
   inject(AuthService).hasPrivilege(RECEIPT_MANAGE) || inject(Router).createUrlTree(['/']);
 

@@ -102,19 +102,19 @@
     <form class="editor" #areaForm="ngForm" (ngSubmit)="saveArea()">
       <label
         >{{ 'organizerAreas.area' | translate }}
-        <input appInput name="nameDanish" required maxlength="150" [(ngModel)]="editor.input.nameDanish"
+        <app-input name="nameDanish" required maxlength="150" [(ngModel)]="editor.input.nameDanish"
       /></label>
       <label
         >{{ 'organizerAreas.englishName' | translate }}
-        <input appInput name="nameEnglish" maxlength="150" [(ngModel)]="editor.input.nameEnglish"
+        <app-input name="nameEnglish" maxlength="150" [(ngModel)]="editor.input.nameEnglish"
       /></label>
       <label
         >{{ 'organizerAreas.subcategory' | translate }}
-        <input appInput name="subcategory" maxlength="150" [(ngModel)]="editor.input.subcategory"
+        <app-input name="subcategory" maxlength="150" [(ngModel)]="editor.input.subcategory"
       /></label>
       <label
         >{{ 'organizerAreas.email' | translate }}
-        <input appInput type="email" email name="areaEmail" maxlength="254" [(ngModel)]="editor.input.areaEmail"
+        <app-input type="email" email name="areaEmail" maxlength="254" [(ngModel)]="editor.input.areaEmail"
       /></label>
       @for (group of contactGroups; track group.key) {
       <fieldset>
@@ -144,7 +144,7 @@
           @if (contact.userId === null && group.key !== 'organizers') {
           <label
             >{{ 'organizerAreas.fallbackName' | translate }}
-            <input appInput [name]="group.key + '-name-' + index" maxlength="150" [(ngModel)]="contact.name" />
+            <app-input [name]="group.key + '-name-' + index" maxlength="150" [(ngModel)]="contact.name" />
           </label>
           }
           <app-button
@@ -166,7 +166,7 @@
       }
       <label
         >{{ 'organizerAreas.notes' | translate }}
-        <textarea appInput name="notes" maxlength="4000" [(ngModel)]="editor.input.notes"></textarea>
+        <app-input multiline name="notes" maxlength="4000" [(ngModel)]="editor.input.notes" />
       </label>
       <div class="actions">
         <app-button
@@ -205,7 +205,7 @@
     <p><strong>{{ removing?.area?.nameDanish }}</strong></p>
     @if (removing?.canRemove) {
     <p>{{ 'organizerAreas.removeWarning' | translate }}</p>
-    <label>{{ 'organizerAreas.typeName' | translate }} <input appInput [(ngModel)]="confirmation" /></label>
+    <label>{{ 'organizerAreas.typeName' | translate }} <app-input [(ngModel)]="confirmation" /></label>
     } @else {
     <p role="status">{{ 'organizerAreas.removeBlocked' | translate }}</p>
     } @if (error()) {

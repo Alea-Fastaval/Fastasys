@@ -9,8 +9,8 @@
     "start-hmr": "ng serve --proxy-config proxy.conf.json",
     "lint": "ng lint",
     "lint:fix": "ng lint --fix",
-    "test": "vitest --run --coverage",
-    "test:watch": "vitest",
+    "test": "ng test --watch=false --coverage",
+    "test:watch": "ng test --watch=true",
     "validate": "npm audit --audit-level=high",
     "format": "prettier --write \"src/**/*.{ts,js,json,css,scss,html,md}\"",
     "format:check": "prettier --check \"src/**/*.{ts,js,json,css,scss,html,md}\""

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, Input, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
@@ -7,7 +7,6 @@ import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
 import { priceText } from '../../participants/participant-price/participant-price';
-import { WearFlashService } from '../wear-flash.service';
 import { KindGroup, byKind, kindKey } from '../wear-texts';
 
 // Infosys wear/viswear/:id: (showwear.phtml): "Wear: {navn} - ret/slet", Id, Navn, Engelsk titel, Beskrivelse,
@@ -24,9 +23,8 @@ export class WearTypeDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
 
-  @Input() public inlineId?: number;
+  public readonly inlineId = input<number>();
 
-  public readonly flash = inject(WearFlashService).take();
   public readonly mayEdit = inject(AuthService).hasPrivilege('wear_edit');
   public readonly wear = signal<WearTypeDetail | null>(null);
   public readonly notFound = signal(false);
@@ -34,7 +32,7 @@ export class WearTypeDetailComponent implements OnInit {
   public readonly kindKey = kindKey;
 
   public ngOnInit(): void {
-    const id = this.inlineId ?? this.route.snapshot.paramMap.get('id');
+    const id = this.inlineId() ?? this.route.snapshot.paramMap.get('id');
     this.http
       .get<WearTypeDetail>(`/api/wear-types/${id}`)
       .pipe(takeUntilDestroyed(this.destroy))

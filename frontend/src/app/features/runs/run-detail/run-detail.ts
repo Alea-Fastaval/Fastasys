@@ -3,34 +3,22 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CreateRunSeatDto, RUN_SEAT_ROLES, Run, RunSeatRole } from '@shared/types';
-import { IconControl, Card, Button, Input, Select, SelectChoice } from '@shared/components';
+import { Notifications, Icon, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
-import { RunFlashService } from '../run-flash.service';
 
 // Infosys hold/vis/:id:, plus adding and removing participants (Infosys groups/scheduleparticipant)
 @Component({
   selector: 'app-run-detail',
-  imports: [
-    IconControl,
-    Select,
-    SelectChoice,
-    Button,
-    Input,
-    FormsModule,
-    RouterLink,
-    Card,
-    TimeSpanPipe,
-    TranslatePipe,
-  ],
+  imports: [Icon, Select, SelectChoice, Button, Input, FormsModule, RouterLink, Card, TimeSpanPipe, TranslatePipe],
   templateUrl: './run-detail.html',
   styleUrl: './run-detail.scss',
 })
 export class RunDetailComponent implements OnInit {
+  private readonly notifications = inject(Notifications);
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
 
   public readonly roles = RUN_SEAT_ROLES;
-  public readonly flash = signal(inject(RunFlashService).take());
   public readonly run = signal<Run | null>(null);
   public readonly notFound = signal(false);
   public readonly busy = signal(false);
@@ -63,7 +51,6 @@ export class RunDetailComponent implements OnInit {
         this.participantId = null;
         this.role = null;
         this.busy.set(false);
-        this.flash.set(null);
       },
       error: () => this.fail('participantAddFailed'),
     });
@@ -78,7 +65,6 @@ export class RunDetailComponent implements OnInit {
       next: updated => {
         this.run.set(updated);
         this.busy.set(false);
-        this.flash.set(null);
       },
       error: () => this.fail('participantRemoveFailed'),
     });
@@ -86,6 +72,6 @@ export class RunDetailComponent implements OnInit {
 
   private fail(key: string): void {
     this.busy.set(false);
-    this.flash.set({ type: 'error', key });
+    this.notifications.showTranslated('error', 'runs.messages.' + key);
   }
 }

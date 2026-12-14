@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { AuthService } from '@shared/services';
 import { ParticipantRow } from '@shared/types';
-import { ParticipantFlashService } from './participant-flash.service';
+import { Notifications } from '@shared/components';
 import { ParticipantsComponent } from './participants';
 
 const rows: ParticipantRow[] = Array.from({ length: 30 }, (_, i) => ({
@@ -202,11 +202,12 @@ describe('ParticipantsComponent (Infosys deltager/visalle and search_result)', (
     expect(component.unknownQueryValues()).toBe('search=nonsense');
   });
 
-  it('shows the message from the page it came from', async () => {
-    TestBed.inject(ParticipantFlashService).set('error', 'createFailed');
+  it('does not replay a notification after navigation', async () => {
+    const show = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
     const { harness, element } = await open('/participants');
     await answer(harness, search());
 
-    expect(element.querySelector('.flash.error')).not.toBeNull();
+    expect(element.querySelector('app-notification')).toBeNull();
+    expect(show).not.toHaveBeenCalled();
   });
 });

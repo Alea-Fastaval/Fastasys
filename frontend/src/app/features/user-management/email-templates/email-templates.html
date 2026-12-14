@@ -73,33 +73,32 @@
           <form aria-labelledby="email-editor-heading" (submit)="$event.preventDefault(); save()">
             <h3 id="email-editor-heading">{{ 'emailTemplates.editor' | translate }}</h3>
             <label for="email-template-subject">{{ 'emailTemplates.subject' | translate }}</label>
-            <input
+            <app-input
               #subjectInput
-              appInput
-              id="email-template-subject"
+              inputId="email-template-subject"
               name="subject"
-              [attr.maxlength]="maxSubject"
+              [maxlength]="maxSubject"
               [value]="subject()"
-              (input)="edit('subject', subjectInput.value)"
+              (input)="edit('subject', subjectInput.currentValue)"
               (focusin)="focusedField.set('subject')"
-              [readonly]="saving()"
+              [readOnly]="saving()"
               required
             />
             <label for="email-template-body">{{ 'emailTemplates.body' | translate }}</label>
-            <textarea
+            <app-input
+              multiline
               #bodyInput
-              appInput
-              id="email-template-body"
+              inputId="email-template-body"
               name="body"
               rows="14"
-              [attr.maxlength]="maxBody"
+              [maxlength]="maxBody"
               [value]="body()"
-              (input)="edit('body', bodyInput.value)"
+              (input)="edit('body', bodyInput.currentValue)"
               (focusin)="focusedField.set('body')"
-              [readonly]="saving()"
-              aria-describedby="email-template-body-help"
+              [readOnly]="saving()"
+              ariaDescribedBy="email-template-body-help"
               required
-            ></textarea>
+            />
             <p class="hint" id="email-template-body-help">{{ 'emailTemplates.bodyHelp' | translate }}</p>
 
             @if (currentTemplate.placeholders.length) {

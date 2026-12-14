@@ -437,7 +437,7 @@ describe('ActivityDetailComponent', () => {
     ]);
     const anna = shown[0];
     expect(anna.querySelector('a')?.getAttribute('href')).toBe('/participants/30');
-    expect(anna.querySelector('.heart')?.classList.contains('anticon-minus-circle')).toBe(true);
+    expect(anna.querySelector('.heart .anticon-minus-circle') !== null).toBe(true);
     expect(anna.querySelector('.flag')?.textContent).toBe('DK');
     expect(anna.getAttribute('title')).toContain('participants.notes.commentNote: Glæder mig');
     expect(anna.getAttribute('draggable')).toBe('true');

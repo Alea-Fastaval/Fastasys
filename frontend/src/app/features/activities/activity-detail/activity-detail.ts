@@ -15,11 +15,10 @@ import {
   ScheduleSignups,
   SignupPoolRow,
 } from '@shared/types';
-import { IconControl, Card, Button, Input, Select, SelectChoice } from '@shared/components';
+import { NotificationOutlet, Icon, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso } from '@shared/utils';
-import { ActivityFlashService } from '../activity-flash.service';
 import { DragItem, SeatChange, canDragRow, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
 
 // datetime-local values in Copenhagen time
@@ -38,7 +37,8 @@ export interface PageMessage {
 @Component({
   selector: 'app-activity-detail',
   imports: [
-    IconControl,
+    NotificationOutlet,
+    Icon,
     Select,
     SelectChoice,
     Button,
@@ -59,7 +59,6 @@ export class ActivityDetailComponent implements OnInit {
   private readonly auth = inject(AuthService);
   public readonly canManage = computed(() => this.auth.hasPrivilege('activity_edit'));
 
-  public readonly flash = inject(ActivityFlashService).take();
   public readonly activity = signal<Activity | null>(null);
   public readonly notFound = signal(false);
   public readonly schedules = signal<ActivitySchedule[]>([]);

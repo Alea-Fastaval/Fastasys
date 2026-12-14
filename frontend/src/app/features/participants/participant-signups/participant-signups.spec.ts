@@ -4,7 +4,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { describe, afterEach, it, expect, vi } from 'vitest';
 import { ParticipantSignups } from '@shared/types';
-import { ParticipantFlashService } from '../participant-flash.service';
+import { Notifications } from '@shared/components';
 import { ParticipantSignupsComponent, canAddSignup, newSignupPriority } from './participant-signups';
 
 // 24 March 2027 is a Wednesday; Copenhagen is UTC+1 that week
@@ -90,7 +90,7 @@ describe('ParticipantSignupsComponent (Infosys deltager/updatetilmelding)', () =
 
     httpMock = TestBed.inject(HttpTestingController);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const set = vi.spyOn(TestBed.inject(ParticipantFlashService), 'set');
+    const set = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(ParticipantSignupsComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req =>
@@ -145,7 +145,7 @@ describe('ParticipantSignupsComponent (Infosys deltager/updatetilmelding)', () =
     });
     req.flush(null, { status: 204, statusText: 'No Content' });
 
-    expect(set).toHaveBeenCalledWith('success', 'updated');
+    expect(set).toHaveBeenCalledWith('success', 'participants.messages.updated');
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
@@ -169,7 +169,7 @@ describe('ParticipantSignupsComponent (Infosys deltager/updatetilmelding)', () =
       .expectOne({ method: 'PUT', url: '/api/participants/7/signups' })
       .flush({ reason: 'noGameMasters' }, { status: 400, statusText: 'Bad Request' });
 
-    expect(set).toHaveBeenCalledWith('error', 'signupNoGameMasters');
+    expect(set).toHaveBeenCalledWith('error', 'participants.messages.signupNoGameMasters');
   });
 
   it('sends an activity-locked participant back with "Deltagerens aktiviteter kan ikke ændres."', async () => {
@@ -180,7 +180,7 @@ describe('ParticipantSignupsComponent (Infosys deltager/updatetilmelding)', () =
       .expectOne('/api/participants/7/signups')
       .flush({ reason: 'locked' }, { status: 409, statusText: 'Conflict' });
 
-    expect(set).toHaveBeenCalledWith('error', 'activitiesLocked');
+    expect(set).toHaveBeenCalledWith('error', 'participants.messages.activitiesLocked');
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 });

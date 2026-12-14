@@ -1,14 +1,4 @@
-import {
-  Component,
-  EventEmitter,
-  Input,
-  OnChanges,
-  OnDestroy,
-  Output,
-  SimpleChanges,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, OnChanges, OnDestroy, SimpleChanges, inject, signal, input, output } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { IdCardTemplateOption, ParticipantIdCard } from '@shared/types';
@@ -41,14 +31,13 @@ export class ParticipantIdCardComponent implements OnChanges, OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly translationService = inject(TranslationService);
 
-  // Decorator inputs, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @Input({ required: true }) public idCard!: ParticipantIdCard;
-  @Input({ required: true }) public participantId = 0;
+  public readonly idCard = input.required<ParticipantIdCard>();
+  public readonly participantId = input.required<number>();
   // The choices of "Skabelon:"
-  @Input() public templates: IdCardTemplateOption[] = [];
+  public readonly templates = input<IdCardTemplateOption[]>([]);
 
   // A template was chosen; the page loads the participant again
-  @Output() public readonly changed = new EventEmitter<void>();
+  public readonly changed = output();
 
   // The photo as a blob URL (the API's address needs login, which an <img src> can't send)
   public readonly photo = signal<string | null>(null);
@@ -56,7 +45,7 @@ export class ParticipantIdCardComponent implements OnChanges, OnDestroy {
   public readonly failed = signal(false);
 
   public ngOnChanges(changes: SimpleChanges): void {
-    if (changes['idCard']) void this.loadPhoto(this.idCard.photoUrl);
+    if (changes['idCard']) void this.loadPhoto(this.idCard().photoUrl);
   }
 
   public ngOnDestroy(): void {
@@ -91,13 +80,15 @@ export class ParticipantIdCardComponent implements OnChanges, OnDestroy {
   }
 
   public chooseTemplate(templateId: number | null): void {
-    this.http.put(`/api/participants/${this.participantId}/fields/idCardTemplateId`, { value: templateId }).subscribe({
-      next: () => {
-        this.editing.set(false);
-        this.changed.emit();
-      },
-      error: () => this.failed.set(true),
-    });
+    this.http
+      .put(`/api/participants/${this.participantId()}/fields/idCardTemplateId`, { value: templateId })
+      .subscribe({
+        next: () => {
+          this.editing.set(false);
+          this.changed.emit();
+        },
+        error: () => this.failed.set(true),
+      });
   }
 
   private async loadPhoto(url: string | null): Promise<void> {

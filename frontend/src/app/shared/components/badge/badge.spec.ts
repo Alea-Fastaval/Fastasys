@@ -28,7 +28,7 @@ describe('Badge Component', () => {
   });
 
   it('should update variant class when set', () => {
-    component.variant = 'primary';
+    fixture.componentRef.setInput('variant', 'primary');
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;

@@ -1,5 +1,5 @@
 <app-card [title]="'participants.heroTasks.title' | translate">
-  @if (tasks; as list) {
+  @if (tasks(); as list) {
   <!-- Infosys shows no rows when the participant has no shifts -->
   <table class="hero-table">
     <tbody>

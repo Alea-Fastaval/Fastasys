@@ -2,10 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { describe, beforeEach, afterEach, it, expect } from 'vitest';
+import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { ActivitySummary } from '@shared/types';
 import { ActivitiesComponent, groupByType } from './activities';
-import { ActivityFlashService } from './activity-flash.service';
+import { Notifications } from '@shared/components';
 
 describe('groupByType', () => {
   it('groups in the configured type order and keeps the API order inside each group', () => {
@@ -74,14 +74,13 @@ describe('ActivitiesComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('activities.messages.notFound');
   });
 
-  it('shows the message left by the previous page once', () => {
-    const flash = TestBed.inject(ActivityFlashService);
-    flash.set('success', 'deleted');
+  it('does not replay a notification after navigation', () => {
+    const show = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
 
     const fixture = render();
     httpMock.expectOne('/api/activities').flush([]);
 
-    expect(fixture.componentInstance.flash).toEqual({ type: 'success', key: 'deleted' });
-    expect(flash.take()).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-notification')).toBeNull();
+    expect(show).not.toHaveBeenCalled();
   });
 });

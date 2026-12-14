@@ -35,7 +35,7 @@
     @if (codes().length) {
     <label class="field" for="scenario-generated">
       {{ 'scenarioVoting.saveCodes' | translate }}
-      <textarea appInput id="scenario-generated" rows="8" [value]="codes().join('\n')" readonly></textarea>
+      <app-input multiline inputId="scenario-generated" rows="8" [value]="codes().join('\n')" readOnly />
     </label>
     <div class="actions">
       <app-button appearance="primary" icon="printer" (click)="printBallots()">
@@ -59,11 +59,11 @@
       </label>
       <label class="field" for="scenario-count"
         >{{ 'scenarioVoting.count' | translate }}
-        <input appInput id="scenario-count" name="count" type="number" min="1" max="200" [(ngModel)]="count" required />
+        <app-input inputId="scenario-count" name="count" type="number" min="1" max="200" [(ngModel)]="count" required />
       </label>
       <label class="field" for="scenario-expires"
         >{{ 'scenarioVoting.expires' | translate }}
-        <input appInput id="scenario-expires" name="expires" type="datetime-local" [(ngModel)]="expires" required />
+        <app-input inputId="scenario-expires" name="expires" type="datetime-local" [(ngModel)]="expires" required />
       </label>
       <app-button
         type="submit"

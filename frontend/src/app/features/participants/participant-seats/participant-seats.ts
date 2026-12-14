@@ -13,9 +13,8 @@ import {
   UpdateParticipantSeatsDto,
   UpdateParticipantSeatsResult,
 } from '@shared/types';
-import { Card, Button, Select, SelectChoice } from '@shared/components';
+import { Notifications, Card, Button, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
-import { ParticipantFlash, ParticipantFlashService } from '../participant-flash.service';
 
 // The API refuses an activity-locked participant with 409 and reason "locked" (409 alone can also mean that a seat
 // was taken at the same time)
@@ -36,7 +35,7 @@ export function roleOptionDisabled(run: SeatRunOption, role: RunSeatRole): boole
 
 // The message "Opdater" goes back to the participant with. Infosys always said "Deltageren blev opdateret.", even when
 // a run had no room or nothing changed (fixed 2026-11-21).
-export function updateMessage(result: UpdateParticipantSeatsResult): ParticipantFlash {
+export function updateMessage(result: UpdateParticipantSeatsResult): { type: 'success' | 'error'; key: string } {
   if (result.fullRunIds.length > 0) {
     return { type: 'error', key: result.isChanged ? 'activitiesUpdatedRunFull' : 'activitiesNotUpdatedRunFull' };
   }
@@ -69,7 +68,7 @@ export class ParticipantSeatsComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly flash = inject(ParticipantFlashService);
+  private readonly notifications = inject(Notifications);
 
   public readonly participantId = Number(this.route.snapshot.paramMap.get('id'));
   public readonly page = signal<ParticipantSeats | null>(null);
@@ -200,7 +199,7 @@ export class ParticipantSeatsComponent implements OnInit {
   }
 
   private backToParticipant(type: 'success' | 'error', key: string): void {
-    this.flash.set(type, key);
+    this.notifications.showTranslated(type, 'participants.messages.' + key);
     void this.router.navigate(['/participants', this.participantId]);
   }
 }

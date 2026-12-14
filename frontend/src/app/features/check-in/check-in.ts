@@ -1,5 +1,5 @@
 import { Input } from '../../shared/components/input/input';
-import { AfterViewInit, Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, inject, signal, viewChild } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { CheckInInputDto, CheckInResult, CheckInUndoResult } from '@shared/types';
@@ -46,7 +46,7 @@ export class CheckInComponent implements AfterViewInit {
 
   // Not named "userId": in the template a reference with that name would hide the property, so [(ngModel)] would
   // never fill it
-  @ViewChild('userIdInput') private readonly userIdInput?: ElementRef<HTMLInputElement>;
+  private readonly userIdInput = viewChild<Input>('userIdInput');
 
   public userId = '';
   public readonly busy = signal(false);
@@ -148,6 +148,6 @@ export class CheckInComponent implements AfterViewInit {
   }
 
   private focus(): void {
-    this.userIdInput?.nativeElement.focus();
+    this.userIdInput()?.focus();
   }
 }

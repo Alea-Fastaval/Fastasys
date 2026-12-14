@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { ParticipantHeroTask } from '@shared/types';
 import { Card } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
@@ -22,7 +22,6 @@ export function heroTaskText(task: ParticipantHeroTask): string {
   styleUrl: './participant-hero-tasks.scss',
 })
 export class ParticipantHeroTasksComponent {
-  // A decorator input, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @Input({ required: true }) public tasks: ParticipantHeroTask[] | null = null;
+  public readonly tasks = input.required<ParticipantHeroTask[] | null>();
   public readonly taskText = heroTaskText;
 }

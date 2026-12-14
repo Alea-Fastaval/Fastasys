@@ -1,10 +1,8 @@
 <div class="page-container">
-  @if (flash) {
-  <p class="flash" [class.error]="flash.type === 'error'">{{ 'runs.messages.' + flash.key | translate }}</p>
-  } @if (unknownQueryValues(); as values) {
-  <p class="flash error unknown-query">{{ 'common.unknownQueryValues' | translate: { values } }}</p>
+  @if (unknownQueryValues(); as values) {
+  <p class="page-message error unknown-query" role="alert">{{ 'common.unknownQueryValues' | translate: { values } }}</p>
   } @if (runs(); as list) { @if (list.length === 0) {
-  <p class="flash error">{{ 'runs.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'runs.messages.notFound' | translate }}</p>
   } @else {
   <h1>{{ 'runs.listTitle' | translate: { count: visibleRuns().length.toString() } }}</h1>
   <app-radio-group
@@ -22,7 +20,7 @@
     }
   </app-radio-group>
   @if (visibleRuns().length === 0) {
-  <p class="flash error">{{ 'runs.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'runs.messages.notFound' | translate }}</p>
   } @else {
   <table class="runs-table">
     <thead>
@@ -36,7 +34,7 @@
             [ariaDescription]="'runs.sortAction' | translate"
           >
             {{ c.label | translate }}
-            <span appIcon [type]="sortIcon(c.column)" aria-hidden="true"></span>
+            <app-icon [type]="sortIcon(c.column)" />
           </app-button>
         </th>
         }

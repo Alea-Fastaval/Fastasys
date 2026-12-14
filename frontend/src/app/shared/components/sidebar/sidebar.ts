@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, booleanAttribute, computed, inject } from '@angular/core';
+import { Component, booleanAttribute, computed, inject, input, output } from '@angular/core';
 import { Router, UrlTree, containsTree } from '@angular/router';
 import { AuthService, TranslationService } from '@shared/services';
 import { TranslatePipe } from '@shared/pipes';
@@ -10,7 +10,7 @@ import { NavigationLink, navigation } from './navigation';
   imports: [Menu, TranslatePipe],
   template: `
     <nav [attr.aria-label]="'nav.menu' | translate">
-      <app-menu [items]="items()" [collapsed]="collapsed" (navigated)="navigated.emit()" />
+      <app-menu [items]="items()" [collapsed]="collapsed()" (navigated)="navigated.emit()" />
     </nav>
   `,
   styles: `
@@ -22,8 +22,8 @@ import { NavigationLink, navigation } from './navigation';
   `,
 })
 export class Sidebar {
-  @Input({ transform: booleanAttribute }) collapsed = false;
-  @Output() readonly navigated = new EventEmitter<void>();
+  readonly collapsed = input(false, { transform: booleanAttribute });
+  readonly navigated = output();
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly translation = inject(TranslationService);

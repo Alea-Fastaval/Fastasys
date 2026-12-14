@@ -22,18 +22,6 @@
   gap: var(--fs-space-2);
 }
 
-.flash {
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  background: var(--fs-success-bg);
-  color: var(--fs-success);
-
-  &.error {
-    background: var(--fs-danger-bg);
-    color: var(--fs-danger);
-  }
-}
-
 .groups {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));

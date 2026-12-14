@@ -4,7 +4,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { describe, afterEach, it, expect, vi } from 'vitest';
 import { Participant, ParticipantOptions } from '@shared/types';
-import { ParticipantFlashService } from '../participant-flash.service';
+import { Notifications } from '@shared/components';
 import { ParticipantFormComponent, newParticipantForm, toFieldsDto, toForm, toUpdateDto } from './participant-form';
 
 const options: ParticipantOptions = {
@@ -175,7 +175,7 @@ describe('ParticipantFormComponent', () => {
 
     httpMock = TestBed.inject(HttpTestingController);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const flash = TestBed.inject(ParticipantFlashService);
+    const flash = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(ParticipantFormComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
@@ -200,7 +200,7 @@ describe('ParticipantFormComponent', () => {
     req.flush({ ...existing, id: 3 });
 
     expect(navigate).toHaveBeenCalledWith(['/participants', 3]);
-    expect(flash.take()).toEqual({ type: 'success', key: 'created' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'participants.messages.created');
   });
 
   it('goes to the overview with an error when the create fails, and when it is cancelled', async () => {
@@ -209,11 +209,12 @@ describe('ParticipantFormComponent', () => {
     component.submit();
     httpMock.expectOne('/api/participants').flush({ message: 'bad' }, { status: 400, statusText: 'Bad Request' });
     expect(navigate).toHaveBeenCalledWith(['/participants']);
-    expect(flash.take()).toEqual({ type: 'error', key: 'createFailed' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'participants.messages.createFailed');
+    flash.mockClear();
 
     // Infosys "Fortryd" posts the form without "Opret deltager", which gives the same message
     component.cancel();
-    expect(flash.take()).toEqual({ type: 'error', key: 'createFailed' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'participants.messages.createFailed');
   });
 
   it('shows the activity languages, Land, Arrangørområde and Scenarie on the create form', async () => {
@@ -259,7 +260,7 @@ describe('ParticipantFormComponent', () => {
     req.flush(existing);
 
     expect(navigate).toHaveBeenCalledWith(['/participants', 12]);
-    expect(flash.take()).toEqual({ type: 'success', key: 'updated' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'participants.messages.updated');
   });
 
   it('stays on the form with an error when the update fails', async () => {
@@ -282,7 +283,7 @@ describe('ParticipantFormComponent', () => {
     req.flush(existing);
 
     expect(navigate).toHaveBeenCalledWith(['/participants', 12]);
-    expect(flash.take()).toEqual({ type: 'success', key: 'annulled' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'participants.messages.annulled');
   });
 
   it('asks before deleting an annulled participant and then goes to the overview', async () => {
@@ -307,6 +308,6 @@ describe('ParticipantFormComponent', () => {
     httpMock.expectOne('/api/participants/12').flush({ message: 'no' }, { status: 409, statusText: 'Conflict' });
 
     expect(navigate).toHaveBeenCalledWith(['/participants', 12]);
-    expect(flash.take()).toEqual({ type: 'error', key: 'deleteFailed' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'participants.messages.deleteFailed');
   });
 });

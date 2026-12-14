@@ -3,12 +3,10 @@
     <app-button appearance="quiet" route="/runs" icon="arrow-left"> {{ 'runs.allRuns' | translate }}</app-button>
   </header>
 
-  @if (flash(); as f) {
-  <p class="flash" [class.error]="f.type === 'error'">{{ 'runs.messages.' + f.key | translate }}</p>
-  } @if (notFound()) {
-  <p class="flash error">{{ 'runs.messages.notFound' | translate }}</p>
+  @if (notFound()) {
+  <p class="page-message error" role="alert">{{ 'runs.messages.notFound' | translate }}</p>
   } @if (run(); as r) { @if (r.isCancelled) {
-  <p class="flash">{{ 'activities.messages.cancelledHelp' | translate }}</p>
+  <p class="page-message">{{ 'activities.messages.cancelledHelp' | translate }}</p>
   }
   <app-card [title]="'runs.detailTitle' | translate">
     <app-button class="edit-link" [route]="['/runs', r.id, 'edit']" icon="edit">
@@ -65,7 +63,7 @@
             [attr.aria-label]="'runs.fields.karma' | translate"
             [title]="'runs.fields.karma' | translate"
           >
-            <span appIcon type="dashboard" aria-hidden="true"></span>
+            <app-icon type="dashboard" />
           </th>
           <th>{{ 'runs.fields.role' | translate }}</th>
           <th><span class="visually-hidden">{{ 'runs.buttons.remove' | translate }}</span></th>
@@ -93,9 +91,8 @@
       <h4>{{ 'runs.addParticipant' | translate }}</h4>
       <div class="form-field">
         <label for="run-detail-participantId">{{ 'runs.fields.participantId' | translate }}</label>
-        <input
-          id="run-detail-participantId"
-          appInput
+        <app-input
+          inputId="run-detail-participantId"
           type="number"
           name="participantId"
           min="1"

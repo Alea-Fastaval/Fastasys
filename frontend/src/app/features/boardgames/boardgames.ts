@@ -16,8 +16,8 @@ import { Badge, Card } from '@shared/components';
 export class BoardgamesComponent implements OnInit {
   private readonly http = inject(HttpClient);
 
-  public games = signal<Boardgame[]>([]);
-  public loans = signal<BoardgameLoan[]>([]);
+  public readonly games = signal<Boardgame[]>([]);
+  public readonly loans = signal<BoardgameLoan[]>([]);
   public searchQuery = '';
 
   public ngOnInit(): void {

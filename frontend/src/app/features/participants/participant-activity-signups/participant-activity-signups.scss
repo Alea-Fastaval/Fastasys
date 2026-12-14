@@ -48,7 +48,7 @@ app-card {
     color: inherit;
   }
 
-  input[type='number'] {
+  app-input[data-input-type='number'] {
     width: 3.5rem;
   }
 

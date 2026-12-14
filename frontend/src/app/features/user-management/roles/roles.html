@@ -28,9 +28,8 @@
         {{ 'roles.addRole' | translate }}
       </button>
       <label for="access-role-search">{{ 'roles.search' | translate }}</label>
-      <input
-        appInput
-        id="access-role-search"
+      <app-input
+        inputId="access-role-search"
         type="search"
         [value]="roleQuery()"
         (input)="roleQuery.set($any($event.target).value)"
@@ -82,9 +81,9 @@
         </div>
       </section>
       } @if (message(); as status) {
-      <p class="notice success" role="status">{{ status | translate }}</p>
+      <app-notification variant="success" [message]="status | translate" />
       } @if (saveError(); as error) {
-      <p class="notice error" role="alert">{{ error | translate }}</p>
+      <app-notification variant="error" [message]="error | translate" />
       } @if (creating() || (selected() && !systemRole(selected()!))) {
       <form class="editor" (submit)="save($event)">
         <section class="access-card access-form">
@@ -96,28 +95,27 @@
           <p class="muted">{{ 'roles.newRoleHint' | translate }}</p>
           }
           <label for="access-role-name">{{ 'roles.roleName' | translate }}</label>
-          <input
-            appInput
-            id="access-role-name"
+          <app-input
+            inputId="access-role-name"
             type="text"
             required
             [disabled]="busy()"
             [value]="draft().name"
-            [attr.aria-invalid]="nameError() ? 'true' : null"
-            [attr.aria-describedby]="nameError() ? 'access-name-error' : null"
+            [ariaInvalid]="nameError() ? 'true' : null"
+            [ariaDescribedBy]="nameError() ? 'access-name-error' : null"
             (input)="setMetadata('name', $any($event.target).value)"
           />
           @if (nameError(); as error) {
           <p class="field-error" id="access-name-error">{{ error | translate }}</p>
           }
           <label for="access-role-description">{{ 'roles.description' | translate }}</label>
-          <textarea
-            appInput
-            id="access-role-description"
+          <app-input
+            multiline
+            inputId="access-role-description"
             [disabled]="busy()"
             [value]="draft().description"
             (input)="setMetadata('description', $any($event.target).value)"
-          ></textarea>
+          />
         </section>
 
         @if (!creating()) {
@@ -128,9 +126,8 @@
           </header>
           <p class="muted">{{ 'roles.editRightsHint' | translate }}</p>
           <label for="access-role-rights-search">{{ 'access.search' | translate }}</label>
-          <input
-            appInput
-            id="access-role-rights-search"
+          <app-input
+            inputId="access-role-rights-search"
             type="search"
             [value]="rightsQuery()"
             (input)="rightsQuery.set($any($event.target).value)"

@@ -33,11 +33,7 @@
     (refresh)="loadCategories()"
     (changed)="categoryChanged($event)"
   />
-  } @else { @if (flash(); as message) {
-  <p class="notice" [class.error]="message.type === 'error'" role="status">
-    {{ 'tickets.messages.' + message.key | translate }}
-  </p>
-  } @if (failed(); as error) {
+  } @else { @if (failed(); as error) {
   <div class="notice error" role="alert">
     <p>{{ 'tickets.messages.' + error | translate }}</p>
     @if (error === 'loadFailed') {
@@ -81,7 +77,7 @@
     <div class="filters">
       <label>
         {{ 'tickets.workspace.search' | translate }}
-        <input appInput type="search" [value]="query()" (input)="filter($any($event.target).value, 'query')" />
+        <app-input type="search" [value]="query()" (input)="filter($any($event.target).value, 'query')" />
       </label>
       <label>
         {{ 'tickets.fields.kind' | translate }}

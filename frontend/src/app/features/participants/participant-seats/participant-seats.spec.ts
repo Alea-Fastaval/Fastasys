@@ -4,7 +4,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { describe, afterEach, it, expect, vi } from 'vitest';
 import { ParticipantSeats, SeatRunOption } from '@shared/types';
-import { ParticipantFlashService } from '../participant-flash.service';
+import { Notifications } from '@shared/components';
 import {
   ParticipantSeatsComponent,
   canAddSeat,
@@ -143,7 +143,7 @@ describe('ParticipantSeatsComponent (Infosys deltager/updateaktivitet)', () => {
 
     httpMock = TestBed.inject(HttpTestingController);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const flash = TestBed.inject(ParticipantFlashService);
+    const flash = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(ParticipantSeatsComponent);
     fixture.detectChanges();
     httpMock
@@ -264,54 +264,54 @@ describe('ParticipantSeatsComponent (Infosys deltager/updateaktivitet)', () => {
     const { fixture, component, navigate, flash } = await setup();
     httpMock.expectOne('/api/participants/7/seats').flush(page);
     fixture.detectChanges();
-    const set = vi.spyOn(flash, 'set');
+    const set = flash;
 
     component.submit();
     const req = httpMock.expectOne({ method: 'PUT', url: '/api/participants/7/seats' });
     expect(req.request.body).toEqual({ seats: [{ runId: 100, role: 'Player' }] });
     req.flush({ isChanged: true, fullRunIds: [] });
 
-    expect(set).toHaveBeenCalledWith('success', 'updated');
+    expect(set).toHaveBeenCalledWith('success', 'participants.messages.updated');
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
   it('goes back to the participant with a warning when a run had no room', async () => {
     const { component, navigate, flash } = await setup();
     httpMock.expectOne('/api/participants/7/seats').flush(page);
-    const set = vi.spyOn(flash, 'set');
+    const set = flash;
 
     component.submit();
     httpMock
       .expectOne({ method: 'PUT', url: '/api/participants/7/seats' })
       .flush({ isChanged: false, fullRunIds: [100] });
 
-    expect(set).toHaveBeenCalledWith('error', 'activitiesNotUpdatedRunFull');
+    expect(set).toHaveBeenCalledWith('error', 'participants.messages.activitiesNotUpdatedRunFull');
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
   it('goes back to the participant with an error when the save fails', async () => {
     const { component, navigate, flash } = await setup();
     httpMock.expectOne('/api/participants/7/seats').flush(page);
-    const set = vi.spyOn(flash, 'set');
+    const set = flash;
 
     component.submit();
     httpMock
       .expectOne({ method: 'PUT', url: '/api/participants/7/seats' })
       .flush({ message: 'Unknown run' }, { status: 400, statusText: 'Bad Request' });
 
-    expect(set).toHaveBeenCalledWith('error', 'activitiesUpdateFailed');
+    expect(set).toHaveBeenCalledWith('error', 'participants.messages.activitiesUpdateFailed');
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
   it('sends an activity-locked participant back with "Deltagerens aktiviteter kan ikke ændres."', async () => {
     const { navigate, flash } = await setup();
-    const set = vi.spyOn(flash, 'set');
+    const set = flash;
 
     httpMock
       .expectOne('/api/participants/7/seats')
       .flush({ reason: 'locked' }, { status: 409, statusText: 'Conflict' });
 
-    expect(set).toHaveBeenCalledWith('error', 'activitiesLocked');
+    expect(set).toHaveBeenCalledWith('error', 'participants.messages.activitiesLocked');
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
@@ -320,6 +320,6 @@ describe('ParticipantSeatsComponent (Infosys deltager/updateaktivitet)', () => {
     httpMock.expectOne('/api/participants/7/seats').flush({}, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
 
-    expect(element.querySelector('.flash.error')?.textContent).toContain('participants.messages.notFound');
+    expect(element.querySelector('.page-message.error')?.textContent).toContain('participants.messages.notFound');
   });
 });

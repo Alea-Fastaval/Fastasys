@@ -8,7 +8,6 @@ import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TicketType } from '@shared/types';
 import { AuthService } from '@shared/services';
-import { TicketFlashService } from '../ticket-flash.service';
 import { TicketTypeFormComponent } from '../ticket-type-form/ticket-type-form';
 import { TicketTypesComponent } from './ticket-types';
 
@@ -360,11 +359,9 @@ describe('TicketTypesComponent', () => {
     expect(dialog?.open).toBe(false);
   });
 
-  it('shows distinct empty, load failure and success states', () => {
-    TestBed.inject(TicketFlashService).set('success', 'deleted');
+  it('shows distinct empty and load failure states', () => {
     const empty = render(['entrance_view'], []);
     expect(el(empty).textContent).toContain('tickets.workspace.empty');
-    expect(el(empty).textContent).toContain('tickets.messages.deleted');
     const broken = render(['entrance_view'], null);
     expect(el(broken).textContent).toContain('tickets.messages.loadFailed');
     click(broken, '[role=alert] button');

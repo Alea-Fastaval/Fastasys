@@ -2243,6 +2243,14 @@
       "da": "Danish"
     }
   },
+  "notification": {
+    "kind": {
+      "success": "Success",
+      "info": "Information",
+      "warning": "Warning",
+      "error": "Error"
+    }
+  },
   "catalog": {
     "title": "Component catalog",
     "eyebrow": "Fastasys design system",
@@ -2305,6 +2313,7 @@
       "warning": "Pending",
       "danger": "Stopped"
     },
+    "persistNotification": "Keep the notification open until dismissed",
     "alert": {
       "info": "Info: The room plan was updated.",
       "success": "Success: The example was saved.",

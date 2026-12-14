@@ -6,7 +6,7 @@
   </header>
 
   @if (notFound()) {
-  <p class="flash error">{{ 'participants.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'participants.messages.notFound' | translate }}</p>
   } @else if (isLoaded()) {
   <app-card [title]="'participants.entranceFoodWear.editTitle' | translate">
     <form (ngSubmit)="submit()">
@@ -66,13 +66,12 @@
             <tr>
               <td class="food-order">{{ foodText(row) }}</td>
               <td class="portions">
-                <input
-                  appInput
+                <app-input
                   type="number"
                   step="1"
                   [min]="minimumPortions(row)"
                   [name]="'foodPortions-' + foodKey(row)"
-                  [attr.aria-label]="('participants.entranceFoodWear.amount' | translate) + ' · ' + foodText(row)"
+                  [ariaLabel]="('participants.entranceFoodWear.amount' | translate) + ' · ' + foodText(row)"
                   [ngModel]="row.quantity"
                   (ngModelChange)="setPortions(row, $event)"
                 />
@@ -140,9 +139,8 @@
           } }
           <div class="form-field narrow">
             <label for="entrance-food-wear-amount">{{ 'participants.entranceFoodWear.amount' | translate }}</label>
-            <input
-              id="entrance-food-wear-amount"
-              appInput
+            <app-input
+              inputId="entrance-food-wear-amount"
               type="number"
               min="1"
               step="1"

@@ -1,4 +1,4 @@
-import { Component, Input, inject } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { ParticipantHeroSignup } from '@shared/types';
 import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
@@ -33,10 +33,9 @@ export function heroSignupPeriodText(
 export class ParticipantHeroSignupsComponent {
   private readonly translationService = inject(TranslationService);
 
-  // Decorator inputs, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @Input({ required: true }) public signups: ParticipantHeroSignup[] = [];
-  @Input({ required: true }) public participantId = 0;
-  @Input() public canEdit = false;
+  public readonly signups = input.required<ParticipantHeroSignup[]>();
+  public readonly participantId = input.required<number>();
+  public readonly canEdit = input(false);
 
   public periodText(signup: ParticipantHeroSignup): string {
     // Reading the signal makes the template update when the language changes, like the translate pipe

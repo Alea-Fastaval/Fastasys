@@ -12,13 +12,18 @@
   @if (loading()) {
   <p role="status">{{ 'signupSubmissions.loading' | translate }}</p>
   } @if (message(); as message) {
-  <p class="flash" role="status">{{ 'signupSubmissions.' + message | translate: { count: '' + deletedCount() } }}</p>
-  } @if (error(); as error) {
-  <p class="flash error" role="alert">{{ 'signupSubmissions.' + error | translate }}</p>
+  <app-notification
+    variant="success"
+    [message]="'signupSubmissions.' + message | translate: { count: '' + deletedCount() }"
+  />
+  } @if (error(); as error) { @if (error === 'loadFailed' || error === 'forbidden') {
+  <p class="page-message error" role="alert">{{ 'signupSubmissions.' + error | translate }}</p>
   @if (error === 'loadFailed') {
   <app-button class="retry" appearance="quiet" (click)="load()" [disabled]="loading()">
     {{ 'signupSubmissions.retry' | translate }}
   </app-button>
+  } } @else {
+  <app-notification variant="error" [message]="'signupSubmissions.' + error | translate" />
   } } @if (submissions(); as list) { @if (list.length === 0) {
   <p class="empty">{{ 'signupSubmissions.empty' | translate }}</p>
   } @else {

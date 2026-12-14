@@ -1,6 +1,6 @@
 <div class="page-container">
   @if (notFound()) {
-  <p class="flash error">{{ 'runs.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'runs.messages.notFound' | translate }}</p>
   } @if (run(); as r) { @if (confirmingDelete()) {
   <app-card [title]="'runs.deleteConfirmTitle' | translate">
     <p>{{ 'runs.deleteConfirm' | translate: { number: r.number.toString() } }} <i>{{ r.activityTitle }}</i>?</p>

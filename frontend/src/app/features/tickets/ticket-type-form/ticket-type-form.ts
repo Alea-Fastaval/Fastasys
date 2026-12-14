@@ -1,5 +1,6 @@
+import { NotificationOutlet, Notifications, Button, Card, Input, Select, SelectChoice } from '@shared/components';
 import { Checkbox } from '../../../shared/components/checkbox/checkbox';
-import { Component, EventEmitter, Input as NgInput, OnInit, Output, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, input, output } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -15,10 +16,8 @@ import {
   TicketTypeFieldsDto,
   UpdateTicketTypeDto,
 } from '@shared/types';
-import { Button, Card, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { TicketFlashService } from '../ticket-flash.service';
 import { dayWithDate, hasAudience, hasOwnDay, ticketDayOptions, translatedLongDay } from '../ticket-texts';
 
 // indgang.type is varchar(64)
@@ -113,7 +112,7 @@ export function canSubmitTicketType(form: TicketTypeForm): boolean {
 // 2026-11-25), read from the signup status.
 @Component({
   selector: 'app-ticket-type-form',
-  imports: [Checkbox, Select, SelectChoice, Button, Input, FormsModule, Card, TranslatePipe],
+  imports: [NotificationOutlet, Checkbox, Select, SelectChoice, Button, Input, FormsModule, Card, TranslatePipe],
   templateUrl: './ticket-type-form.html',
   styleUrl: './ticket-type-form.scss',
 })
@@ -121,14 +120,14 @@ export class TicketTypeFormComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly flash = inject(TicketFlashService);
+  private readonly notifications = inject(Notifications);
 
   // Undefined keeps the standalone form compatible; null starts a new type inside the drawer.
-  @NgInput() public inlineType?: TicketType | null;
-  @NgInput() public categories: TicketCategory[] | null = null;
-  @Output() public readonly completed = new EventEmitter<TicketType>();
-  @Output() public readonly canceled = new EventEmitter<void>();
-  @Output() public readonly saving = new EventEmitter<boolean>();
+  public readonly inlineType = input<TicketType | null>();
+  public readonly categories = input<TicketCategory[] | null>(null);
+  public readonly completed = output<TicketType>();
+  public readonly canceled = output();
+  public readonly saving = output<boolean>();
 
   public readonly kinds = TICKET_KINDS;
   public readonly ageGroups = TICKET_AGE_GROUPS;
@@ -172,7 +171,7 @@ export class TicketTypeFormComponent implements OnInit {
       error: () => this.datesLoaded.set(true),
     });
 
-    const inline = this.inlineType;
+    const inline = this.inlineType();
     if (inline !== undefined) {
       this.typeId.set(inline?.id ?? null);
       this.originalDay.set(inline?.day ?? null);
@@ -233,11 +232,11 @@ export class TicketTypeFormComponent implements OnInit {
 
   // Infosys "Fortryd" on the edit form reports "indgangs-typen blev ikke opdateret." on the type's page
   public cancel(): void {
-    if (this.inlineType !== undefined) {
+    if (this.inlineType() !== undefined) {
       this.canceled.emit();
       return;
     }
-    this.flash.set('error', 'notUpdated');
+    this.notifications.showTranslated('error', 'tickets.messages.notUpdated');
     void this.router.navigate(['/resources/tickets', this.typeId()]);
   }
 
@@ -253,11 +252,11 @@ export class TicketTypeFormComponent implements OnInit {
     this.busy.set(true);
     this.http.delete(`/api/ticket-types/${id}`).subscribe({
       next: () => {
-        this.flash.set('success', 'deleted');
+        this.notifications.showTranslated('success', 'tickets.messages.deleted');
         void this.router.navigate(['/resources/tickets']);
       },
       error: () => {
-        this.flash.set('error', 'deleteFailed');
+        this.notifications.showTranslated('error', 'tickets.messages.deleteFailed');
         void this.router.navigate(['/resources/tickets', id]);
       },
     });
@@ -271,11 +270,11 @@ export class TicketTypeFormComponent implements OnInit {
   private create(dto: CreateTicketTypeDto): void {
     this.http.post<TicketType>('/api/ticket-types', dto).subscribe({
       next: created => {
-        if (this.inlineType !== undefined) {
+        if (this.inlineType() !== undefined) {
           this.savedInline(created);
           return;
         }
-        this.flash.set('success', 'created');
+        this.notifications.showTranslated('success', 'tickets.messages.created');
         void this.router.navigate(['/resources/tickets', created.id]);
       },
       error: error => this.fail(error.error?.reason === 'categoryUnavailable' ? 'categoryUnavailable' : 'createFailed'),
@@ -285,11 +284,11 @@ export class TicketTypeFormComponent implements OnInit {
   private update(id: number, dto: UpdateTicketTypeDto): void {
     this.http.put<TicketType>(`/api/ticket-types/${id}`, dto).subscribe({
       next: updated => {
-        if (this.inlineType !== undefined) {
+        if (this.inlineType() !== undefined) {
           this.savedInline(updated);
           return;
         }
-        this.flash.set('success', 'updated');
+        this.notifications.showTranslated('success', 'tickets.messages.updated');
         void this.router.navigate(['/resources/tickets', id]);
       },
       error: error => this.fail(error.error?.reason === 'categoryUnavailable' ? 'categoryUnavailable' : 'updateFailed'),

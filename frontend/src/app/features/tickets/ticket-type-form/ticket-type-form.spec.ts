@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TicketType } from '@shared/types';
-import { TicketFlashService } from '../ticket-flash.service';
+import { Notifications } from '@shared/components';
 import { TicketTypeFormComponent, canSubmitTicketType, newTicketTypeForm, toDto } from './ticket-type-form';
 
 const complete = {
@@ -145,7 +145,12 @@ describe('TicketTypeFormComponent', () => {
     http.expectOne('/api/signup/status').flush(dates);
     if (id) http.expectOne(`/api/ticket-types/${id}`).flush(type);
     fixture.detectChanges();
-    return { fixture, component: fixture.componentInstance, navigate, flash: TestBed.inject(TicketFlashService) };
+    return {
+      fixture,
+      component: fixture.componentInstance,
+      navigate,
+      flash: vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined),
+    };
   };
 
   it("offers the convention's days in the Dag dropdown", async () => {
@@ -271,7 +276,7 @@ describe('TicketTypeFormComponent', () => {
     expect(request.request.body).toEqual({ ...toDto(complete), isAllConvention: true, day: null });
     request.flush({ ...existing, id: 9 });
 
-    expect(flash.take()).toEqual({ type: 'success', key: 'created' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'tickets.messages.created');
     expect(navigate).toHaveBeenCalledWith(['/resources/tickets', 9]);
   });
 
@@ -297,7 +302,7 @@ describe('TicketTypeFormComponent', () => {
     expect(request.request.body.price).toBe(80);
     request.flush({ ...existing, price: 80 });
 
-    expect(flash.take()).toEqual({ type: 'success', key: 'updated' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'tickets.messages.updated');
     expect(navigate).toHaveBeenCalledWith(['/resources/tickets', 4]);
   });
 
@@ -306,7 +311,7 @@ describe('TicketTypeFormComponent', () => {
 
     component.cancel();
 
-    expect(flash.take()).toEqual({ type: 'error', key: 'notUpdated' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'tickets.messages.notUpdated');
     expect(navigate).toHaveBeenCalledWith(['/resources/tickets', 4]);
   });
 
@@ -321,7 +326,7 @@ describe('TicketTypeFormComponent', () => {
     expect(request.request.method).toBe('DELETE');
     request.flush({});
 
-    expect(flash.take()).toEqual({ type: 'success', key: 'deleted' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'tickets.messages.deleted');
     expect(navigate).toHaveBeenCalledWith(['/resources/tickets']);
   });
 
@@ -330,7 +335,7 @@ describe('TicketTypeFormComponent', () => {
     component.confirmDelete();
     http.expectOne('/api/ticket-types/4').flush({ reason: 'inUse' }, { status: 409, statusText: 'Conflict' });
 
-    expect(flash.take()).toEqual({ type: 'error', key: 'deleteFailed' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'tickets.messages.deleteFailed');
     expect(navigate).toHaveBeenCalledWith(['/resources/tickets', 4]);
   });
 });

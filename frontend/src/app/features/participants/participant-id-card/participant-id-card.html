@@ -3,11 +3,11 @@
   <img class="photo" [src]="src" alt="" />
   }
   <div class="actions">
-    <app-button appearance="primary" class="photo-upload" [route]="['/participants', participantId, 'photo']"
+    <app-button appearance="primary" class="photo-upload" [route]="['/participants', participantId(), 'photo']"
       >{{ 'participants.idCard.photoUpload' | translate }}</app-button
     >
     <!-- Infosys opens the card in a new tab -->
-    <app-button class="show-id-card" [href]="'/id-cards?ids=' + participantId" target="_blank"
+    <app-button class="show-id-card" [href]="'/id-cards?ids=' + participantId()" target="_blank"
       >{{ 'participants.idCard.idCard' | translate }}</app-button
     >
   </div>
@@ -18,12 +18,12 @@
       <app-select
         class="template-select"
         [ariaLabel]="'participants.idCard.template' | translate"
-        [ngModel]="idCard.templateId"
+        [ngModel]="idCard().templateId"
         (ngModelChange)="chooseTemplate($event)"
         (keydown.escape)="cancelEdit()"
       >
-        <app-select-option [value]="null" [label]="defaultText(idCard)" />
-        @for (template of templates; track template.id) {
+        <app-select-option [value]="null" [label]="defaultText(idCard())" />
+        @for (template of templates(); track template.id) {
         <app-select-option [value]="template.id" [label]="template.name" />
         }
       </app-select>
@@ -37,7 +37,7 @@
       [title]="'participants.clickToEdit' | translate"
       (click)="startEdit()"
       (keydown.enter)="startEdit()"
-      >{{ templateText(idCard) }}</span
+      >{{ templateText(idCard()) }}</span
     >
     }
   </div>

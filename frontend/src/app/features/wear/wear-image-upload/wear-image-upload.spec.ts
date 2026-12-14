@@ -55,7 +55,9 @@ describe('WearImageUploadComponent (Infosys wear/upload-image)', () => {
     request.flush({ id: 7, fileName: 'shirt.png' });
     fixture.detectChanges();
 
-    expect(element.querySelector('.uploaded')?.textContent).toContain('wear.messages.uploaded');
+    expect(document.querySelector('.fastasys-notification [role=status]')?.textContent).toContain(
+      'wear.messages.uploaded',
+    );
     expect(element.querySelector('img.uploaded-image')?.getAttribute('src')).toBe('blob:uploaded');
   });
 

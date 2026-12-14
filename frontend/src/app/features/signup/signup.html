@@ -6,7 +6,7 @@
   <app-card>
     @if (submitted()) {
     <div class="success-box">
-      <span appIcon type="check-circle" aria-hidden="true" class="big-icon"></span>
+      <app-icon type="check-circle" class="big-icon" />
       <h2>Signup Request Received!</h2>
       <p>Please check your email <strong>{{ formData.email }}</strong> to confirm your registration.</p>
     </div>
@@ -16,17 +16,17 @@
     <form class="step-form" (ngSubmit)="step.set(1)">
       <div class="form-field">
         <label for="signup-firstName">First Name</label>
-        <input id="signup-firstName" appInput [(ngModel)]="formData.firstName" name="firstName" required />
+        <app-input inputId="signup-firstName" [(ngModel)]="formData.firstName" name="firstName" required />
       </div>
 
       <div class="form-field">
         <label for="signup-lastName">Last Name</label>
-        <input id="signup-lastName" appInput [(ngModel)]="formData.lastName" name="lastName" required />
+        <app-input inputId="signup-lastName" [(ngModel)]="formData.lastName" name="lastName" required />
       </div>
 
       <div class="form-field">
         <label for="signup-email">Email Address</label>
-        <input id="signup-email" appInput type="email" [(ngModel)]="formData.email" name="email" required />
+        <app-input inputId="signup-email" type="email" [(ngModel)]="formData.email" name="email" required />
       </div>
 
       <div>
@@ -37,12 +37,12 @@
     <form class="step-form" (ngSubmit)="submitSignup()">
       <div class="form-field">
         <label for="signup-phone">Phone Number</label>
-        <input id="signup-phone" appInput [(ngModel)]="formData.phone" name="phone" />
+        <app-input inputId="signup-phone" [(ngModel)]="formData.phone" name="phone" />
       </div>
 
       <div class="form-field">
         <label for="signup-city">City / Country</label>
-        <input id="signup-city" appInput [(ngModel)]="formData.city" name="city" />
+        <app-input inputId="signup-city" [(ngModel)]="formData.city" name="city" />
       </div>
 
       <div class="stepper-actions">

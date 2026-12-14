@@ -25,9 +25,8 @@
   } @else {
   <section class="access-card access-form">
     <label for="access-catalog-search">{{ 'access.search' | translate }}</label>
-    <input
-      appInput
-      id="access-catalog-search"
+    <app-input
+      inputId="access-catalog-search"
       type="search"
       [value]="query()"
       (input)="query.set($any($event.target).value)"

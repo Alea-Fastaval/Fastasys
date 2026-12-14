@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { UpdateWearOrderReceivedDto, WearOrderLine, WearOrderListParticipant } from '@shared/types';
-import { Button } from '@shared/components';
+import { NotificationOutlet, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
 
@@ -15,7 +15,7 @@ import { AuthService } from '@shared/services';
 // 2026-11-26).
 @Component({
   selector: 'app-wear-orders',
-  imports: [Button, RouterLink, TranslatePipe],
+  imports: [NotificationOutlet, Button, RouterLink, TranslatePipe],
   templateUrl: './wear-orders.html',
   styleUrl: './wear-orders.scss',
 })

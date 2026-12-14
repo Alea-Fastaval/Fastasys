@@ -1,14 +1,14 @@
 import {
-  Component,
-  DestroyRef,
-  EventEmitter,
-  Input as NgInput,
-  OnDestroy,
-  OnInit,
-  Output,
-  inject,
-  signal,
-} from '@angular/core';
+  NotificationOutlet,
+  Notifications,
+  Button,
+  Card,
+  Checkbox,
+  Input,
+  Select,
+  SelectChoice,
+} from '@shared/components';
+import { Component, DestroyRef, OnDestroy, OnInit, inject, signal, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -22,9 +22,7 @@ import {
   WearTypeDetail,
   WearTypeFieldsDto,
 } from '@shared/types';
-import { Button, Card, Checkbox, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { WearFlashService } from '../wear-flash.service';
 import { KindGroup, byKind, kindKey } from '../wear-texts';
 
 // wear.navn and title_en are varchar(64)
@@ -137,7 +135,7 @@ export function linkedImageIds(links: WearImageLink[]): number[] {
 // until "Fold ud" was clicked; here they are always shown.
 @Component({
   selector: 'app-wear-type-form',
-  imports: [Select, SelectChoice, Button, Checkbox, Input, FormsModule, Card, TranslatePipe],
+  imports: [NotificationOutlet, Select, SelectChoice, Button, Checkbox, Input, FormsModule, Card, TranslatePipe],
   templateUrl: './wear-type-form.html',
   styleUrl: './wear-type-form.scss',
 })
@@ -145,15 +143,15 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly flash = inject(WearFlashService);
+  private readonly notifications = inject(Notifications);
   private readonly objectUrls: string[] = [];
   private readonly destroy = inject(DestroyRef);
 
   // undefined keeps the bookmarked standalone form; null opens a new type in the catalog.
-  @NgInput() public inlineId?: number | null;
-  @Output() public readonly completed = new EventEmitter<WearTypeDetail>();
-  @Output() public readonly canceled = new EventEmitter<void>();
-  @Output() public readonly saving = new EventEmitter<boolean>();
+  public readonly inlineId = input<number | null>();
+  public readonly completed = output<WearTypeDetail>();
+  public readonly canceled = output();
+  public readonly saving = output<boolean>();
 
   public readonly maxNameLength = MAX_WEAR_NAME_LENGTH;
   public readonly kindKey = kindKey;
@@ -180,7 +178,8 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   public readonly previewUrls = signal<Record<number, string>>({});
 
   public ngOnInit(): void {
-    const id = this.inlineId === undefined ? this.route.snapshot.paramMap.get('id') : this.inlineId;
+    const inlineId = this.inlineId();
+    const id = inlineId === undefined ? this.route.snapshot.paramMap.get('id') : inlineId;
     if (id) this.wearId.set(Number(id));
 
     forkJoin({
@@ -340,17 +339,17 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   // the type's page
   public cancel(): void {
     if (this.busy()) return;
-    if (this.inlineId !== undefined) {
+    if (this.inlineId() !== undefined) {
       this.canceled.emit();
       return;
     }
 
     const id = this.wearId();
     if (id === null) {
-      this.flash.set('error', 'notCreated');
+      this.notifications.showTranslated('error', 'wear.messages.notCreated');
       void this.router.navigate(['/wear']);
     } else {
-      this.flash.set('error', 'notUpdated');
+      this.notifications.showTranslated('error', 'wear.messages.notUpdated');
       void this.router.navigate(['/wear/types', id]);
     }
   }
@@ -367,14 +366,14 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
     this.busy.set(true);
     this.http.delete(`/api/wear-types/${id}`).subscribe({
       next: () => {
-        this.flash.set('success', 'deleted');
+        this.notifications.showTranslated('success', 'wear.messages.deleted');
         void this.router.navigate(['/wear']);
       },
       error: (err: HttpErrorResponse) => {
         if (err.error?.reason === 'inUse') {
-          this.flash.set('error', 'inUse', { count: String(err.error.orderCount) });
+          this.notifications.showTranslated('error', 'wear.messages.inUse', { count: String(err.error.orderCount) });
         } else {
-          this.flash.set('error', 'deleteFailed');
+          this.notifications.showTranslated('error', 'wear.messages.deleteFailed');
         }
         void this.router.navigate(['/wear/types', id]);
       },
@@ -389,11 +388,11 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   private create(dto: WearTypeFieldsDto): void {
     this.http.post<WearTypeDetail>('/api/wear-types', dto).subscribe({
       next: created => {
-        if (this.inlineId !== undefined) {
+        if (this.inlineId() !== undefined) {
           this.savedInCatalog(created);
           return;
         }
-        this.flash.set('success', 'created');
+        this.notifications.showTranslated('success', 'wear.messages.created');
         void this.router.navigate(['/wear/types', created.id]);
       },
       error: () => this.fail('createFailed'),
@@ -403,11 +402,11 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   private update(id: number, dto: WearTypeFieldsDto): void {
     this.http.put<WearTypeDetail>(`/api/wear-types/${id}`, dto).subscribe({
       next: updated => {
-        if (this.inlineId !== undefined) {
+        if (this.inlineId() !== undefined) {
           this.savedInCatalog(updated);
           return;
         }
-        this.flash.set('success', 'updated');
+        this.notifications.showTranslated('success', 'wear.messages.updated');
         void this.router.navigate(['/wear/types', id]);
       },
       error: (err: HttpErrorResponse) => {

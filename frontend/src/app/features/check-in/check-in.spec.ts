@@ -44,12 +44,12 @@ describe('CheckInComponent (Infosys participant/checkin)', () => {
     const input = element.querySelector<HTMLInputElement>('input#user-id');
     if (!input) throw new Error('No id field');
     input.value = '4';
-    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
     if (how === 'button') {
       element.querySelector<HTMLButtonElement>('app-button.check-in button')?.click();
     } else {
-      input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+      input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
     }
 
     const request = http.expectOne('/api/check-in');

@@ -35,7 +35,7 @@ describe('Rights catalog', () => {
     const search = host.querySelector<HTMLInputElement>('#access-catalog-search');
     if (!search) throw Error('Missing catalog search field');
     search.value = 'new_system';
-    search.dispatchEvent(new Event('input'));
+    search.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
     expect(host.querySelectorAll('.catalog-right')).toHaveLength(1);
     expect(host.querySelector('.catalog-right')?.textContent).toContain('Custom system capability');

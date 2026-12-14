@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HeroAvailability, ParticipantHeroAvailability } from '@shared/types';
-import { ParticipantFlashService } from '../participant-flash.service';
+import { Notifications } from '@shared/components';
 import {
   ANY_CATEGORY,
   ParticipantHeroAvailabilityComponent,
@@ -77,7 +77,12 @@ describe('ParticipantHeroAvailabilityComponent (Infosys deltager/updategdstilmel
     if (found) request.flush(page);
     else request.flush({}, { status: 404, statusText: 'Not found' });
     fixture.detectChanges();
-    return { fixture, component: fixture.componentInstance, navigate, flash: TestBed.inject(ParticipantFlashService) };
+    return {
+      fixture,
+      component: fixture.componentInstance,
+      navigate,
+      flash: vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined),
+    };
   };
 
   it('lists the periods with the category, or "Alle" for any category', async () => {
@@ -118,7 +123,7 @@ describe('ParticipantHeroAvailabilityComponent (Infosys deltager/updategdstilmel
     });
     request.flush(null);
 
-    expect(flash.take()).toEqual({ type: 'success', key: 'updated' });
+    expect(flash).toHaveBeenLastCalledWith('success', 'participants.messages.updated');
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
@@ -128,7 +133,7 @@ describe('ParticipantHeroAvailabilityComponent (Infosys deltager/updategdstilmel
     component.submit();
     http.expectOne('/api/participants/7/hero-availability').flush({}, { status: 500, statusText: 'Server error' });
 
-    expect(flash.take()).toEqual({ type: 'error', key: 'heroAvailabilityUpdateFailed' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'participants.messages.heroAvailabilityUpdateFailed');
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
@@ -137,7 +142,7 @@ describe('ParticipantHeroAvailabilityComponent (Infosys deltager/updategdstilmel
 
     component.cancel();
 
-    expect(flash.take()).toEqual({ type: 'error', key: 'heroAvailabilityNotUpdated' });
+    expect(flash).toHaveBeenLastCalledWith('error', 'participants.messages.heroAvailabilityNotUpdated');
   });
 
   it('says so for an unknown participant', async () => {

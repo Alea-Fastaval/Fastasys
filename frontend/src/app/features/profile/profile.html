@@ -15,40 +15,37 @@
     <form #profileForm="ngForm" (ngSubmit)="profileForm.valid && save(fields)">
       <div class="form-field">
         <label for="profile-firstName">{{ 'users.firstName' | translate }}</label>
-        <input
-          id="profile-firstName"
-          appInput
+        <app-input
+          inputId="profile-firstName"
           name="firstName"
           autocomplete="given-name"
           [(ngModel)]="fields.firstName"
-          [readonly]="saving()"
+          [readOnly]="saving()"
           (ngModelChange)="saved.set(false)"
         />
       </div>
       <div class="form-field">
         <label for="profile-lastName">{{ 'users.lastName' | translate }}</label>
-        <input
-          id="profile-lastName"
-          appInput
+        <app-input
+          inputId="profile-lastName"
           name="lastName"
           autocomplete="family-name"
           [(ngModel)]="fields.lastName"
-          [readonly]="saving()"
+          [readOnly]="saving()"
           (ngModelChange)="saved.set(false)"
         />
       </div>
       <div class="form-field">
         <label for="profile-email">{{ 'users.email' | translate }}</label>
-        <input
-          id="profile-email"
-          appInput
+        <app-input
+          inputId="profile-email"
           name="email"
           type="email"
           autocomplete="email"
           required
           email
           [(ngModel)]="fields.email"
-          [readonly]="saving()"
+          [readOnly]="saving()"
           (ngModelChange)="saved.set(false)"
         />
       </div>

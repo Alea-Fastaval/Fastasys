@@ -20,12 +20,10 @@
   <app-participant-payments [participantId]="p.id" (updated)="refresh()" />
   } @if (p.canEdit && !p.details?.isAnnulled) {
   <app-participant-sheet-preview [participantId]="p.id" />
-  } } @if (flash(); as f) {
-  <p class="flash" [class.error]="f.type === 'error'">{{ 'participants.messages.' + f.key | translate }}</p>
-  } @if (errorKey(); as key) {
-  <p class="flash error">{{ 'participants.messages.' + key | translate }}</p>
+  } } @if (errorKey(); as key) {
+  <app-notification variant="error" [message]="'participants.messages.' + key | translate" />
   } @if (notFound()) {
-  <p class="flash error">{{ 'participants.messages.notFound' | translate }}</p>
+  <p class="page-message error" role="alert">{{ 'participants.messages.notFound' | translate }}</p>
   }
 
   <ng-template #cell let-def let-p="participant">
@@ -46,11 +44,11 @@
             }
           </app-select>
           } @case ('date') {
-          <input appInput type="date" name="value" [(ngModel)]="e.value" />
+          <app-input type="date" name="value" [(ngModel)]="e.value" />
           } @case ('number') {
-          <input appInput type="number" name="value" [(ngModel)]="e.value" />
+          <app-input type="number" name="value" [(ngModel)]="e.value" />
           } @case ('optionalNumber') {
-          <input appInput type="number" name="value" [(ngModel)]="e.value" />
+          <app-input type="number" name="value" [(ngModel)]="e.value" />
           } @case ('pronouns') {
           <app-select name="first" [ngModel]="e.pronouns.first" (ngModelChange)="changeFirstPronoun($event)">
             @if (!e.pronouns.first) {
@@ -76,7 +74,7 @@
             }
           </app-select>
           } } @default {
-          <input appInput type="text" name="value" [(ngModel)]="e.value" />
+          <app-input type="text" name="value" [(ngModel)]="e.value" />
           } }
           <app-button type="submit" [disabled]="!canSubmit(def, e)">{{ 'participants.ok' | translate }}</app-button>
           <app-button appearance="quiet" (click)="cancelEdit()"> {{ 'participants.cancel' | translate }} </app-button>
@@ -128,7 +126,7 @@
       </span>
     </div>
     @if (newPassword(); as password) {
-    <p class="flash new-password-shown">{{ 'participants.newPassword.shown' | translate: { password } }}</p>
+    <p class="page-message new-password-shown">{{ 'participants.newPassword.shown' | translate: { password } }}</p>
     }
 
     <dl class="field-list">
@@ -237,15 +235,15 @@
       <div class="note" [class.saved]="saved() === note.field" [class.failed]="failed() === note.field">
         @if (editor()?.field === note.field && editor(); as e) {
         <form class="note-editor" (ngSubmit)="submitEdit(note)" (keydown.escape)="cancelEdit()">
-          <textarea
-            appInput
-            appFocusOnShow
+          <app-input
+            multiline
+            focusAtEnd
             name="value"
             rows="6"
             class="note-box"
-            [attr.aria-label]="note.label | translate"
+            [ariaLabel]="note.label | translate"
             [(ngModel)]="e.value"
-          ></textarea>
+          />
           <div class="note-actions">
             <app-button appearance="primary" type="submit" [disabled]="busy()"
               >{{ 'participants.ok' | translate }}</app-button

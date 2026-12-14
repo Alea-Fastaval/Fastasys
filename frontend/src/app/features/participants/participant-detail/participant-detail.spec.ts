@@ -14,7 +14,6 @@ import {
   ParticipantProgramme,
 } from '@shared/types';
 import { AuthService } from '@shared/services';
-import { ParticipantFlashService } from '../participant-flash.service';
 import { ParticipantDetailComponent, editorValue } from './participant-detail';
 import { ParticipantActivitySignupsComponent } from '../participant-activity-signups/participant-activity-signups';
 import { ParticipantPriceComponent } from '../participant-price/participant-price';
@@ -331,7 +330,9 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     const { fixture, element } = await setup();
 
     expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('participants.notCheckedIn');
-    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid).toBe(450);
+    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid()).toBe(
+      450,
+    );
   });
 
   // Infosys participant.js checkIn: the participant owes 150, so the page asks first, then checks in and reloads
@@ -365,7 +366,9 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(element.querySelector('.action[data-action="checkIn"]')).toBeNull();
     expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('150 DKK');
     // "Forudbetalt" stays what was paid before check-in
-    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid).toBe(450);
+    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid()).toBe(
+      450,
+    );
   });
 
   it('shows "Med i Heltestyrken" from the hero force signups', async () => {
@@ -460,7 +463,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
 
     element.querySelectorAll<HTMLElement>('.notes .note-box')[1].click();
     fixture.detectChanges();
-    const textarea = element.querySelector<HTMLTextAreaElement>('.notes textarea.note-box');
+    const textarea = element.querySelector<HTMLTextAreaElement>('.notes app-input.note-box textarea');
     expect(textarea).not.toBeNull();
     expect(document.activeElement).toBe(textarea);
 
@@ -730,7 +733,6 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
       ],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
-    TestBed.inject(ParticipantFlashService);
     const fixture = TestBed.createComponent(ParticipantDetailComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));

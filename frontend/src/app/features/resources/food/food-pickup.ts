@@ -1,8 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal, viewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Alert, Card, Input, Button, Select, SelectChoice, SelectGroup } from '@shared/components';
+import { NotificationOutlet, Card, Input, Button, Select, SelectChoice, SelectGroup } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FoodType } from '@shared/types';
@@ -18,14 +18,25 @@ interface Receipt {
 
 @Component({
   selector: 'app-food-pickup',
-  imports: [Select, SelectChoice, SelectGroup, Alert, Card, DatePipe, FormsModule, Input, Button, TranslatePipe],
+  imports: [
+    NotificationOutlet,
+    Select,
+    SelectChoice,
+    SelectGroup,
+    Card,
+    DatePipe,
+    FormsModule,
+    Input,
+    Button,
+    TranslatePipe,
+  ],
   templateUrl: './food-pickup.html',
   styleUrl: './food-pickup.scss',
 })
 export class FoodPickupComponent implements OnInit {
   private readonly api = inject(FoodApi);
   private readonly translation = inject(TranslationService);
-  private readonly lookupInput = viewChild<ElementRef<HTMLInputElement>>('lookupInput');
+  private readonly lookupInput = viewChild<Input>('lookupInput');
   private pendingPortion: FoodPortion | null = null;
 
   readonly allowed = inject(AuthService).hasPrivilege('food_distribute_edit');
@@ -141,7 +152,7 @@ export class FoodPickupComponent implements OnInit {
   }
 
   private focusLookup(): void {
-    const input = this.lookupInput()?.nativeElement;
+    const input = this.lookupInput();
     setTimeout(() => {
       input?.focus();
       input?.select();

@@ -6,13 +6,6 @@
   margin-bottom: 1rem;
 }
 
-.flash {
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  background: var(--fs-danger-bg);
-  color: var(--fs-danger);
-}
-
 .form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
@@ -194,7 +187,7 @@ h4 {
       width: 100%;
     }
 
-    .prices .price input {
+    .prices .price app-input {
       min-width: 0;
     }
 

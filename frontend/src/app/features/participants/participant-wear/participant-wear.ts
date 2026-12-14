@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { ParticipantWearOrder } from '@shared/types';
 import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
@@ -23,9 +23,8 @@ export function wearOrderText(order: ParticipantWearOrder, pieces: string, size:
   styleUrl: './participant-wear.scss',
 })
 export class ParticipantWearComponent {
-  // Decorator inputs, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @Input({ required: true }) public orders: ParticipantWearOrder[] = [];
-  @Input({ required: true }) public participantId = 0;
-  @Input() public canEdit = false;
+  public readonly orders = input.required<ParticipantWearOrder[]>();
+  public readonly participantId = input.required<number>();
+  public readonly canEdit = input(false);
   public readonly wearOrderText = wearOrderText;
 }
