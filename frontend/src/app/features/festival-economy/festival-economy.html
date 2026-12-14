@@ -1,0 +1,287 @@
+<section class="page">
+  <header class="heading">
+    <div>
+      <h1>{{ 'economyDashboard.title' | translate }}</h1>
+      <p>{{ 'economyDashboard.intro' | translate }}</p>
+    </div>
+    <app-button route="/economy/accounting-overview">{{ 'economyDashboard.legacy' | translate }}</app-button>
+  </header>
+  @if (loading()) {
+  <p role="status">{{ 'economyDashboard.loading' | translate }}</p>
+  } @if (failed()) {
+  <p role="alert">{{ 'economyDashboard.failure' | translate }}</p>
+  <app-button (click)="load()">{{ 'festivalBudget.reload' | translate }}</app-button>
+  } @else if (data()) {
+  <div class="filters">
+    <label
+      >{{ 'economyDashboard.year' | translate }}
+      <select [ngModel]="selectedYear()" (ngModelChange)="changeYear($event)" [disabled]="rows().length > 0">
+        @for (option of data()?.years ?? []; track option.year) {
+        <option [ngValue]="option.year">{{ option.year }}</option>
+        }
+      </select>
+    </label>
+    @if (rows().length) { <small>{{ 'economyDashboard.clearBeforeYearChange' | translate }}</small> }
+    <nav class="actions" [attr.aria-label]="'economyDashboard.title' | translate">
+      @for (tab of panels; track tab) {
+      <app-button
+        [appearance]="panel() === tab ? 'primary' : 'secondary'"
+        [pressed]="panel() === tab"
+        (click)="panel.set(tab)"
+        >{{ ('economyDashboard.' + tab) | translate }}</app-button
+      >
+      }
+    </nav>
+  </div>
+  @if (year(); as period) { @if (panel() === 'overview') {
+  <div class="metrics">
+    <app-card [title]="'economyDashboard.approvedIncome' | translate"
+      ><strong>{{ amount(total(period, 'budgetIncome')) }}</strong></app-card
+    >
+    <app-card [title]="'economyDashboard.approvedExpense' | translate"
+      ><strong>{{ amount(total(period, 'budgetExpense')) }}</strong></app-card
+    >
+    <app-card [title]="'receipts.bookedExpense' | translate"
+      ><strong>{{ amount(total(period, 'bookedExpense')) }}</strong>
+      <p>{{ period.receiptCount }} {{ 'economyDashboard.postedReceipts' | translate }}</p></app-card
+    >
+    <app-card [title]="'economyDashboard.approvedNet' | translate"
+      ><strong
+        >{{ amount(difference(total(period, 'budgetIncome'), total(period, 'budgetExpense'))) }}</strong
+      ></app-card
+    >
+  </div>
+  <section class="panel">
+    <h2>{{ 'economyDashboard.budgetActual' | translate }}</h2>
+    <p>{{ 'economyDashboard.coverage' | translate }}</p>
+    <div class="scroll">
+      <nz-table
+        #overview
+        [nzData]="period.posts"
+        nzSize="small"
+        [nzShowPagination]="period.posts.length > 20"
+        [nzPageSize]="20"
+        [nzNoResult]="'economyDashboard.empty' | translate"
+      >
+        <thead>
+          <tr>
+            <th scope="col">{{ 'festivalBudget.post' | translate }}</th>
+            <th scope="col">{{ 'festivalBudget.area' | translate }}</th>
+            <th scope="col">{{ 'economyDashboard.approvedIncome' | translate }}</th>
+            <th scope="col">{{ 'economyDashboard.approvedExpense' | translate }}</th>
+            <th scope="col">{{ 'receipts.bookedExpense' | translate }}</th>
+            <th scope="col">{{ 'economyDashboard.expenseRemaining' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (post of overview.data; track post.scopeId + ':' + post.name) {
+          <tr>
+            <th scope="row">{{ post.name }}</th>
+            <td>{{ owner(post.owner) }}</td>
+            <td>{{ amount(post.budgetIncome) }}</td>
+            <td>{{ amount(post.budgetExpense) }}</td>
+            <td>{{ amount(post.bookedExpense) }}</td>
+            <td>{{ amount(difference(post.budgetExpense, post.bookedExpense)) }}</td>
+          </tr>
+          }
+        </tbody>
+      </nz-table>
+    </div>
+  </section>
+  } @else if (panel() === 'history') {
+  <section class="panel">
+    <h2>{{ 'economyDashboard.history' | translate }}</h2>
+    <p>{{ 'economyDashboard.historyHelp' | translate }}</p>
+    @if (!comparisonYears().length) {
+    <p>{{ 'economyDashboard.noHistory' | translate }}</p>
+    } @else {
+    <div class="filters">
+      <label
+        >{{ 'economyDashboard.compareYear' | translate }}
+        <select [ngModel]="comparisonYear()" (ngModelChange)="comparisonYear.set($event); rightPost.set(null)">
+          <option [ngValue]="null">{{ 'economyDashboard.selectYear' | translate }}</option>
+          @for (option of comparisonYears(); track option.year) {
+          <option [ngValue]="option.year">{{ option.year }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    @if (otherYear(); as older) {
+    <div class="scroll">
+      <table class="comparison">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'economyDashboard.measure' | translate }}</th>
+            <th scope="col">{{ older.year }}</th>
+            <th scope="col">{{ period.year }}</th>
+            <th scope="col">{{ 'festivalBudget.delta' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (field of comparisonFields; track field) {
+          <tr>
+            <th scope="row">{{ ('economyDashboard.' + field) | translate }}</th>
+            <td>{{ amount(total(older, field)) }}</td>
+            <td>{{ amount(total(period, field)) }}</td>
+            <td>{{ amount(difference(total(period, field), total(older, field))) }}</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <h3>{{ 'economyDashboard.comparePosts' | translate }}</h3>
+    <div class="filters">
+      <label
+        >{{ period.year }}
+        <select [ngModel]="leftPost()" (ngModelChange)="leftPost.set($event)">
+          <option [ngValue]="null">{{ 'economyDashboard.selectPost' | translate }}</option>
+          @for (post of period.posts; track $index) {
+          <option [ngValue]="$index">{{ post.name }} · {{ owner(post.owner) }}</option>
+          }
+        </select>
+      </label>
+      <label
+        >{{ older.year }}
+        <select [ngModel]="rightPost()" (ngModelChange)="rightPost.set($event)">
+          <option [ngValue]="null">{{ 'economyDashboard.selectPost' | translate }}</option>
+          @for (post of older.posts; track $index) {
+          <option [ngValue]="$index">{{ post.name }} · {{ owner(post.owner) }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    @if (left(); as currentPost) { @if (right(); as olderPost) {
+    <div class="scroll">
+      <table class="comparison">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'economyDashboard.measure' | translate }}</th>
+            <th scope="col">{{ older.year }}</th>
+            <th scope="col">{{ period.year }}</th>
+            <th scope="col">{{ 'festivalBudget.delta' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (field of comparisonFields; track field) {
+          <tr>
+            <th scope="row">{{ ('economyDashboard.' + field) | translate }}</th>
+            <td>{{ amount(olderPost[field]) }}</td>
+            <td>{{ amount(currentPost[field]) }}</td>
+            <td>{{ amount(difference(currentPost[field], olderPost[field])) }}</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="metrics">
+      @for (sample of [{ event: older, post: olderPost }, { event: period, post: currentPost }]; track
+      sample.event.year) {
+      <app-card [title]="sample.event.year + ' · ' + sample.post.name">
+        @for (item of lineHistory(sample.event, sample.post); track item.id) {
+        <p>{{ item.title }}: {{ item.quantity }} × {{ amount(item.unitPrice) }}</p>
+        } @empty {
+        <p>{{ 'economyDashboard.noLines' | translate }}</p>
+        }
+      </app-card>
+      }
+    </div>
+
+    } } } }
+  </section>
+  } @else {
+  <section class="panel">
+    <h2>{{ 'economyDashboard.scenario' | translate }}</h2>
+    <p>{{ 'economyDashboard.scenarioHelp' | translate }}</p>
+    <div class="filters">
+      <label
+        >{{ 'economyDashboard.approvedLine' | translate }}
+        <select [ngModel]="selectedBaseline()" (ngModelChange)="selectedBaseline.set($event)">
+          <option [ngValue]="null">{{ 'economyDashboard.selectPost' | translate }}</option>
+          @for (line of period.scenarioLines; track line.scopeId + ':' + line.id; let i = $index) {
+          <option [ngValue]="i" [disabled]="alreadyIncluded(line)">
+            {{ line.post }} · {{ line.title }} · {{ owner(line.owner) }}
+          </option>
+          }
+        </select>
+      </label>
+      <app-button icon="plus" [disabled]="selectedBaseline() === null || rows().length >= 100" (click)="addScenario()"
+        >{{ 'economyDashboard.addLine' | translate }}</app-button
+      >
+      @if (rows().length) {
+      <app-button appearance="quiet" (click)="rows.set([])">{{ 'economyDashboard.reset' | translate }}</app-button> }
+    </div>
+    @for (row of rows(); track row.key) {
+    <div class="scenario-line">
+      <strong>{{ row.title }}</strong>
+      <p>{{ 'economyDashboard.baseline' | translate }}: {{ row.baseQuantity }} × {{ amount(row.basePrice) }}</p>
+      <div class="filters">
+        <label
+          >{{ 'festivalBudget.quantity' | translate }}
+          <input
+            appInput
+            type="number"
+            step="1"
+            min="0"
+            [ngModel]="row.quantity"
+            (ngModelChange)="update(row.key, 'quantity', $event)"
+        /></label>
+        <label
+          >{{ 'festivalBudget.unitPrice' | translate }}
+          <input
+            appInput
+            type="number"
+            step="0.01"
+            min="0"
+            [ngModel]="row.price"
+            (ngModelChange)="update(row.key, 'price', $event)"
+        /></label>
+        @if (row.kind === 'income') {
+        <label
+          >{{ 'economyDashboard.discount' | translate }}
+          <select [ngModel]="row.discountKind" (ngModelChange)="update(row.key, 'discountKind', $event)">
+            @for (kind of ['none', 'alea', 'organizer', 'youth']; track kind) {
+            <option [ngValue]="kind">{{ ('economyDashboard.discountKind.' + kind) | translate }}</option>
+            }
+          </select>
+        </label>
+        @if (row.discountKind !== 'none') {
+        <label
+          >{{ 'economyDashboard.discountValue' | translate }}<input
+            appInput
+            type="number"
+            min="0"
+            step="0.01"
+            [ngModel]="row.discount"
+            (ngModelChange)="update(row.key, 'discount', $event)"
+        /></label>
+        <label
+          >{{ 'economyDashboard.discountQuantity' | translate }}<input
+            appInput
+            type="number"
+            min="0"
+            step="1"
+            [ngModel]="row.discountedQuantity"
+            (ngModelChange)="update(row.key, 'discountedQuantity', $event)"
+        /></label>
+        } }
+        <app-button appearance="quiet" (click)="remove(row.key)">{{ 'receipts.removeLine' | translate }}</app-button>
+      </div>
+    </div>
+    } @if (rows().length) { @if (sum() === null) {
+    <p role="alert">{{ 'economyDashboard.invalid' | translate }}</p>
+    }
+    <div class="metrics">
+      <app-card [title]="'economyDashboard.baseline' | translate"
+        ><strong>{{ amount(baselineSum()) }}</strong></app-card
+      >
+      <app-card [title]="'economyDashboard.scenarioNet' | translate"><strong>{{ amount(sum()) }}</strong></app-card>
+      <app-card [title]="'festivalBudget.delta' | translate"
+        ><strong>{{ amount(difference(sum(), baselineSum())) }}</strong></app-card
+      >
+    </div>
+    }
+  </section>
+  } } @else {
+  <p>{{ 'economyDashboard.empty' | translate }}</p>
+  } }
+</section>

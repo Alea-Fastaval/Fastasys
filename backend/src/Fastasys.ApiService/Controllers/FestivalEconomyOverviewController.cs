@@ -1,0 +1,93 @@
+using System.Data;
+using System.Security.Claims;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace Fastasys.ApiService.Controllers;
+
+[ApiController]
+[Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[Route("api/economy/overview")]
+public sealed class FestivalEconomyOverviewController(InfosysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Get(CancellationToken ct)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ||
+            !await db.Users.AnyAsync(user => user.Id == id && user.IsActive && user.UserRoles.Any(role =>
+                role.Role.Name == "Admin" || role.Role.RolePrivileges.Any(grant =>
+                    grant.Privilege.Key == "accounting_view" || grant.Privilege.Key == "accounting_edit")), ct))
+            return Forbid();
+
+        await using var tx = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)
+            : null;
+        var active = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
+        var budgets = await db.FestivalBudgets.AsNoTracking().Where(row => row.ApprovedRevision > 0)
+            .Include(row => row.Revisions.Where(item => item.Action == "approve" || item.Action == "correct")).ToListAsync(ct);
+        var owners = await db.OrganizerAreas.AsNoTracking().ToDictionaryAsync(area => area.Id,
+            area => new { da = area.NameDanish, en = area.NameEnglish }, ct);
+        var allocations = await db.FestivalReceiptAllocations.AsNoTracking()
+            .Where(item => item.Receipt.PostedAtUtc.HasValue && !item.Receipt.VoidedAtUtc.HasValue)
+            .GroupBy(item => new { item.Receipt.Year, item.ScopeId, item.BudgetLineId, item.Post })
+            .Select(group => new { group.Key.Year, group.Key.ScopeId, group.Key.BudgetLineId, group.Key.Post, Amount = group.Sum(item => item.Amount) })
+            .ToListAsync(ct);
+        var expenses = await db.FestivalReceipts.AsNoTracking().Where(row => row.PostedAtUtc.HasValue && !row.VoidedAtUtc.HasValue)
+            .GroupBy(row => row.Year).Select(group => new { Year = group.Key, Count = group.Count() }).ToDictionaryAsync(row => row.Year, ct);
+
+        var results = budgets.Select(row => row.Year).Concat(allocations.Select(row => row.Year))
+            .Concat(active.HasValue ? [active.Value] : Array.Empty<int>()).Distinct().OrderDescending().Select(year =>
+        {
+            var approved = budgets.Where(row => row.Year == year)
+                .SelectMany(row => FestivalBudgetController.Approved(row).Select(line => (row.ScopeId, Line: line))).ToArray();
+            var currentNames = approved.ToDictionary(item => (item.ScopeId, item.Line.Id), item => item.Line.Post);
+            var forYear = allocations.Where(row => row.Year == year)
+                .Select(row => (row.ScopeId, Name: currentNames.GetValueOrDefault((row.ScopeId, row.BudgetLineId)) ?? row.Post, row.Amount))
+                .ToArray();
+            var names = approved.Select(item => (item.ScopeId, Name: item.Line.Post)).Concat(forYear.Select(item => (item.ScopeId, item.Name)))
+                .GroupBy(item => (item.ScopeId, item.Name.ToUpperInvariant())).Select(group => group.First());
+            var posts = names.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(item => item.ScopeId)
+                .Select(item =>
+                {
+                    var lines = approved.Where(row => row.ScopeId == item.ScopeId &&
+                        string.Equals(row.Line.Post, item.Name, StringComparison.OrdinalIgnoreCase)).Select(row => row.Line).ToArray();
+                    var actual = forYear.Where(row => row.ScopeId == item.ScopeId &&
+                        string.Equals(row.Name, item.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
+                    return new
+                    {
+                        item.ScopeId,
+                        item.Name,
+                        owner = owners.GetValueOrDefault(item.ScopeId),
+                        budgetIncome = lines.Length > 0 ? lines.Where(line => line.Kind == "income").Sum(line => line.Quantity * line.UnitPrice) : (decimal?)null,
+                        budgetExpense = lines.Length > 0 ? lines.Where(line => line.Kind == "expense").Sum(line => line.Quantity * line.UnitPrice) : (decimal?)null,
+                        bookedExpense = actual.Length > 0 ? actual.Sum(row => row.Amount) : (decimal?)null,
+                    };
+                }).ToArray();
+            return new
+            {
+                year,
+                hasApprovedBudget = budgets.Any(row => row.Year == year),
+                receiptCount = expenses.GetValueOrDefault(year)?.Count ?? 0,
+                posts,
+                scenarioLines = approved.Select(item => new
+                {
+                    item.ScopeId,
+                    item.Line.Id,
+                    item.Line.Title,
+                    item.Line.Post,
+                    item.Line.Kind,
+                    item.Line.Quantity,
+                    item.Line.UnitPrice,
+                    owner = owners.GetValueOrDefault(item.ScopeId),
+                }).ToArray(),
+            };
+        }).ToArray();
+        if (tx is not null) await tx.CommitAsync(ct);
+        return Ok(new { activeYear = active, years = results });
+    }
+}

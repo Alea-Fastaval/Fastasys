@@ -1,3 +1,4 @@
+import { FestivalEconomyComponent } from './features/festival-economy/festival-economy';
 import { FestivalReceiptsComponent, receiptGuard } from './features/festival-receipts/festival-receipts';
 import { Routes } from '@angular/router';
 import { authGuard } from '@shared/guards';
@@ -445,8 +446,9 @@ export const routes: Routes = [
   { path: 'user-management', redirectTo: 'user-management/users', pathMatch: 'full' },
   {
     path: 'economy/accounting-overview',
-    redirectTo: 'economy/overview',
-    pathMatch: 'full',
+    component: AccountingOverviewComponent,
+    canActivate: [authGuard, accountingViewGuard],
+    data: { page: ['infosysNav.economy', 'infosysNav.accountingOverview'] },
   },
   {
     path: 'economy/budget',
@@ -462,9 +464,9 @@ export const routes: Routes = [
   },
   {
     path: 'economy/overview',
-    component: AccountingOverviewComponent,
+    component: FestivalEconomyComponent,
     canActivate: [authGuard, accountingViewGuard],
-    data: { page: ['infosysNav.economy', 'infosysNav.accountingOverview'] },
+    data: { page: ['infosysNav.economy', 'economyDashboard.title'] },
   },
   { path: '**', redirectTo: 'participants' },
 ];

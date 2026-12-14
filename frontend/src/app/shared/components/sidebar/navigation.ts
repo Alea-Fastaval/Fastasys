@@ -137,8 +137,9 @@ export const navigation: readonly NavigationItem[] = [
     activePaths: ['/economy'],
     links: [
       {
-        label: 'infosysNav.accountingOverview',
+        label: 'economyDashboard.title',
         path: '/economy/overview',
+        activePaths: ['/economy/accounting-overview'],
         privileges: ['accounting_view', 'accounting_edit'],
         hideWhenUnavailable: true,
       },
