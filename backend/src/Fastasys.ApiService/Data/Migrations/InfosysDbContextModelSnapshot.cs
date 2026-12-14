@@ -1837,6 +1837,132 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("festival_budget_revisions");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceipt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsPersonalExpense")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("PostedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("PostedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Purchaser")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<DateOnly?>("ReimbursedOn")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("ReimbursementRecordedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("Stamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("VoidedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("VoidedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Year", "Date");
+
+                    b.ToTable("festival_receipts");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceiptAllocation", b =>
+                {
+                    b.Property<int>("ReceiptId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ScopeId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("BudgetLineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<int>("BudgetVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LineTitle")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("Post")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("ReceiptId", "ScopeId", "BudgetLineId");
+
+                    b.ToTable("festival_receipt_allocations");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceiptAttachment", b =>
+                {
+                    b.Property<int>("ReceiptId")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("Bytes")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.HasKey("ReceiptId");
+
+                    b.ToTable("festival_receipt_attachments");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodHandout", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4278,6 +4404,26 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceiptAllocation", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.FestivalReceipt", "Receipt")
+                        .WithMany("Allocations")
+                        .HasForeignKey("ReceiptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Receipt");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceiptAttachment", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.FestivalReceipt", null)
+                        .WithOne()
+                        .HasForeignKey("Fastasys.ApiService.Data.Entities.FestivalReceiptAttachment", "ReceiptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodHandout", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.FoodServing", "Serving")
@@ -4375,11 +4521,13 @@ namespace Fastasys.ApiService.Data.Migrations
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
                 {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerArea", null)
+                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerArea", "Area")
                         .WithMany()
                         .HasForeignKey("AreaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Area");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>
@@ -4878,6 +5026,11 @@ namespace Fastasys.ApiService.Data.Migrations
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
                 {
                     b.Navigation("Revisions");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceipt", b =>
+                {
+                    b.Navigation("Allocations");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodType", b =>

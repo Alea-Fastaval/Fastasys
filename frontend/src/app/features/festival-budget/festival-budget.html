@@ -207,6 +207,7 @@
             @for (field of totalsFields; track field) {
             <th scope="col" class="amount">{{ 'festivalBudget.' + field | translate }}</th>
             }
+            <th scope="col" class="amount">{{ 'receipts.bookedExpense' | translate }}</th>
             <th scope="col" class="amount">{{ 'festivalBudget.proposedNet' | translate }}</th>
             <th scope="col">{{ 'festivalBudget.actions' | translate }}</th>
           </tr>
@@ -223,6 +224,7 @@
             @for (field of totalsFields; track field) {
             <td class="amount">{{ row.approved ? amount(row.approved[field]) : '—' }}</td>
             }
+            <td class="amount">{{ amount(row.bookedExpense ?? 0) }}</td>
             <td class="amount">
               @if (row.stage === 'approved') { — } @else if (row.proposed) { {{ amount(row.proposed.net) }} } @else { {{
               'festivalBudget.removedInProposal' | translate }} }

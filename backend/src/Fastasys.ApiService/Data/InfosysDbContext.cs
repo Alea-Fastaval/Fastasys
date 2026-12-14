@@ -16,6 +16,9 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<ParticipantCategory> ParticipantCategories => Set<ParticipantCategory>();
     public DbSet<OrganizerArea> OrganizerAreas => Set<OrganizerArea>();
     public DbSet<FestivalBudget> FestivalBudgets => Set<FestivalBudget>();
+    public DbSet<FestivalReceipt> FestivalReceipts => Set<FestivalReceipt>();
+    public DbSet<FestivalReceiptAllocation> FestivalReceiptAllocations => Set<FestivalReceiptAllocation>();
+    public DbSet<FestivalReceiptAttachment> FestivalReceiptAttachments => Set<FestivalReceiptAttachment>();
     public DbSet<OrganizerAreaYear> OrganizerAreaYears => Set<OrganizerAreaYear>();
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<Activity> Activities => Set<Activity>();
@@ -231,6 +234,32 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 .HasForeignKey(row => new { row.Year, row.ScopeId }).OnDelete(DeleteBehavior.Restrict);
             revision.Property(row => row.Action).HasMaxLength(20);
             revision.Property(row => row.Note).HasMaxLength(1000);
+        });
+        modelBuilder.Entity<FestivalReceipt>(receipt =>
+        {
+            receipt.HasIndex(row => new { row.Year, row.Date });
+            receipt.Property(row => row.Stamp).IsConcurrencyToken();
+            receipt.Property(row => row.Description).HasMaxLength(200);
+            receipt.Property(row => row.Purchaser).HasMaxLength(150);
+            receipt.Property(row => row.Note).HasMaxLength(1000);
+            receipt.Property(row => row.VoidReason).HasMaxLength(1000);
+            receipt.Property(row => row.Amount).HasPrecision(12, 2);
+        });
+        modelBuilder.Entity<FestivalReceiptAllocation>(allocation =>
+        {
+            allocation.HasKey(row => new { row.ReceiptId, row.ScopeId, row.BudgetLineId });
+            allocation.HasOne(row => row.Receipt).WithMany(row => row.Allocations)
+                .HasForeignKey(row => row.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+            allocation.Property(row => row.Post).HasMaxLength(120);
+            allocation.Property(row => row.LineTitle).HasMaxLength(160);
+            allocation.Property(row => row.Amount).HasPrecision(12, 2);
+        });
+        modelBuilder.Entity<FestivalReceiptAttachment>(attachment =>
+        {
+            attachment.HasKey(row => row.ReceiptId);
+            attachment.HasOne<FestivalReceipt>().WithOne().HasForeignKey<FestivalReceiptAttachment>(row => row.ReceiptId)
+                .OnDelete(DeleteBehavior.Restrict);
+            attachment.Property(row => row.Extension).HasMaxLength(5);
         });
         modelBuilder.Entity<Country>().HasData(CountrySeed.All);
 

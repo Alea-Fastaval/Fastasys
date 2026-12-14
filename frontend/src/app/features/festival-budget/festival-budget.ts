@@ -43,6 +43,7 @@ interface PostSummary {
   name: string;
   approved: Totals | null;
   proposed: Totals | null;
+  bookedExpense: number;
 }
 interface Summary {
   scope: Scope;
@@ -168,9 +169,7 @@ export class FestivalBudgetComponent implements OnInit {
   }
 
   protected back(): void {
-    this.reset(null);
-    this.error.set('');
-    this.conflict.set(false);
+    void this.load();
   }
 
   protected edit(line?: Line, duplicate = false): void {
@@ -238,7 +237,6 @@ export class FestivalBudgetComponent implements OnInit {
       );
       this.reset(updated);
       this.saved.set(true);
-      this.scopes.update(scopes => scopes.map(row => (row.scope.id === updated.scope.id ? updated : row)));
       this.decision = null;
       this.note = '';
     });

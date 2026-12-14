@@ -49,6 +49,11 @@ public class FestivalBudgetController(InfosysDbContext db) : ControllerBase
         var plans = await db.FestivalBudgets.AsNoTracking().Where(plan => plan.Year == year && visible.Contains(plan.ScopeId))
             .Include(plan => plan.Revisions.Where(revision => revision.Action == "approve" || revision.Action == "correct"))
             .ToDictionaryAsync(plan => plan.ScopeId, ct);
+        var booked = await db.FestivalReceiptAllocations.AsNoTracking()
+            .Where(item => visible.Contains(item.ScopeId) && item.Receipt.Year == year &&
+                item.Receipt.PostedAtUtc.HasValue && !item.Receipt.VoidedAtUtc.HasValue)
+            .GroupBy(item => new { item.ScopeId, item.Post })
+            .Select(group => new { group.Key.ScopeId, group.Key.Post, Amount = group.Sum(item => item.Amount) }).ToListAsync(ct);
         var scopes = areas.Where(area => !area.IsArchived || plans.ContainsKey(area.Id)).Select(area =>
             new Scope(area.Id, area.NameDanish, area.NameEnglish, area.Subcategory, area.IsArchived)).ToList();
         if (access.ReadAll) scopes.Insert(0, new Scope(0, "Fælles poster", "Shared entries", null, false));
@@ -61,7 +66,8 @@ public class FestivalBudgetController(InfosysDbContext db) : ControllerBase
                 stage = plan?.Stage ?? "empty",
                 version = plan?.ApprovedRevision ?? 0,
                 canDraft = !scope.Archived && access.CanDraft(scope.Id),
-                posts = SummarizePosts(Approved(plan), Parse(plan?.WorkingLines)),
+                posts = SummarizePosts(Approved(plan), Parse(plan?.WorkingLines),
+                    booked.Where(item => item.ScopeId == scope.Id).Select(item => (item.Post, item.Amount))),
             };
         }));
     }
@@ -211,7 +217,7 @@ public class FestivalBudgetController(InfosysDbContext db) : ControllerBase
         };
     }
 
-    private static BudgetLine[] Approved(FestivalBudget? plan) =>
+    internal static BudgetLine[] Approved(FestivalBudget? plan) =>
         Parse(plan?.Revisions.SingleOrDefault(row => row.Version == plan.ApprovedRevision && row.Action is "approve" or "correct")?.Lines);
 
     private static BudgetTotals Totals(BudgetLine[] lines)
@@ -221,20 +227,22 @@ public class FestivalBudgetController(InfosysDbContext db) : ControllerBase
         return new BudgetTotals(income, expense, income - expense);
     }
 
-    private static PostSummary[] SummarizePosts(BudgetLine[] approved, BudgetLine[] working)
+    private static PostSummary[] SummarizePosts(BudgetLine[] approved, BudgetLine[] working, IEnumerable<(string Post, decimal Amount)>? actual = null)
     {
         // Display grouping within a single scope and year, not a financial or cross-year identity.
         var comparer = StringComparer.OrdinalIgnoreCase;
         var approvedPosts = approved.GroupBy(line => line.Post, comparer).ToDictionary(group => group.Key, group => Totals(group.ToArray()), comparer);
         var workingPosts = working.GroupBy(line => line.Post, comparer).ToDictionary(group => group.Key, group => Totals(group.ToArray()), comparer);
-        return approvedPosts.Keys.Concat(workingPosts.Keys).Distinct(comparer)
+        var bookedPosts = (actual ?? []).GroupBy(item => item.Post, comparer)
+            .ToDictionary(group => group.Key, group => group.Sum(item => item.Amount), comparer);
+        return approvedPosts.Keys.Concat(workingPosts.Keys).Concat(bookedPosts.Keys).Distinct(comparer)
             .Order(StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("da-DK"), true))
-            .Select(name => new PostSummary(name, approvedPosts.GetValueOrDefault(name), workingPosts.GetValueOrDefault(name)))
+            .Select(name => new PostSummary(name, approvedPosts.GetValueOrDefault(name), workingPosts.GetValueOrDefault(name), bookedPosts.GetValueOrDefault(name)))
             .ToArray();
     }
 
     private sealed record BudgetTotals(decimal Income, decimal Expense, decimal Net);
-    private sealed record PostSummary(string Name, BudgetTotals? Approved, BudgetTotals? Proposed);
+    private sealed record PostSummary(string Name, BudgetTotals? Approved, BudgetTotals? Proposed, decimal BookedExpense);
 
     private static bool TryNormalize(BudgetLine[]? input, out BudgetLine[] lines)
     {

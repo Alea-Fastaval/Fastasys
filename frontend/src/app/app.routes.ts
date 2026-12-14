@@ -1,3 +1,4 @@
+import { FestivalReceiptsComponent, receiptGuard } from './features/festival-receipts/festival-receipts';
 import { Routes } from '@angular/router';
 import { authGuard } from '@shared/guards';
 import { FestivalBudgetComponent, budgetGuard } from './features/festival-budget/festival-budget';
@@ -452,6 +453,12 @@ export const routes: Routes = [
     component: FestivalBudgetComponent,
     canActivate: [authGuard, budgetGuard],
     data: { page: ['infosysNav.economy', 'festivalBudget.title'] },
+  },
+  {
+    path: 'economy/receipts',
+    component: FestivalReceiptsComponent,
+    canActivate: [authGuard, receiptGuard],
+    data: { page: ['infosysNav.economy', 'receipts.title'] },
   },
   {
     path: 'economy/overview',

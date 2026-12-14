@@ -1,3 +1,4 @@
+import { RECEIPT_MANAGE } from '../../../features/festival-receipts/festival-receipts';
 import { BUDGET_PRIVILEGES } from '../../../features/festival-budget/festival-budget';
 import { WEAR_ENTRY_PRIVILEGES } from '../../../features/wear/wear-links';
 
@@ -145,6 +146,12 @@ export const navigation: readonly NavigationItem[] = [
         label: 'festivalBudget.title',
         path: '/economy/budget',
         privileges: BUDGET_PRIVILEGES,
+        hideWhenUnavailable: true,
+      },
+      {
+        label: 'receipts.title',
+        path: '/economy/receipts',
+        privileges: [RECEIPT_MANAGE],
         hideWhenUnavailable: true,
       },
     ],

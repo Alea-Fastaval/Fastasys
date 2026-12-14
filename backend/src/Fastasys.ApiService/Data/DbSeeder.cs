@@ -35,6 +35,7 @@ public static class DbSeeder
             ("Edit Budget and accounting", "accounting_edit"),
             ("Edit proposals for assigned areas", "budget_area_edit"),
             ("Approve festival budgets", "budget_approve"),
+            ("Manage festival receipts and expense claims", "finance_receipt_manage"),
             ("Edit Roles and privileges", "role_edit"),
             ("Assign Roles and privileges", "role_user_edit"),
             ("Edit Activity", "activity_edit"),

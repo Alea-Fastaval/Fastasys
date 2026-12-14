@@ -25,10 +25,10 @@ design are not available in the application.
   from any earlier submitted or approved version. A version stamp protects
   against replacing newer edits. There are no writes to the participant,
   payment or sales tables.
-- The budget has no purchase, posting or payout action. Receipts, advances,
+- The budget has no payout action. Booked expenses from [receipts and claims](receipt-workflow.md) are shown separately. Advances,
   manual payments on participant profiles, Alea reconciliation, historical
   series/scenarios, year close and exports remain future work; the current
-  totals are budget figures, not booked actuals. No Google Sheet data were
+  income, expense and net columns are approved budget figures. No Google Sheet data were
   imported, and the catalog displays the real current-year workflow state. Do not remove the remaining read-only
   reports until comparable figures are available in the new accounting module.
 
