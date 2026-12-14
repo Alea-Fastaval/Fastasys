@@ -1,13 +1,12 @@
-import { NzIconModule } from 'ng-zorro-antd/icon';
 import { Component, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { NzStepsModule } from 'ng-zorro-antd/steps';
-import { Card, Button, Input } from '@shared/components';
+import { IconControl, StepControls, StepsControls, Card, Button, Input } from '@shared/components';
 
 @Component({
   selector: 'app-signup',
-  imports: [Input, NzIconModule, FormsModule, Card, NzStepsModule, Button],
+  imports: [IconControl, StepControls, StepsControls, Input, FormsModule, Card, NzStepsModule, Button],
   templateUrl: './signup.html',
   styleUrl: './signup.scss',
 })

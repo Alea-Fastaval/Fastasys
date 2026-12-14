@@ -8,16 +8,17 @@
   } @else {
   <h1>{{ 'runs.listTitle' | translate: { count: visibleRuns().length.toString() } }}</h1>
   <nz-radio-group
-    nzName="runType"
+    appRadioGroup
+    name="runType"
     role="radiogroup"
     class="type-filter"
     [attr.aria-label]="'activities.fields.type' | translate"
     [ngModel]="typeFilter()"
     (ngModelChange)="filterBy($event)"
   >
-    <label nz-radio-button [nzValue]="allTypes">{{ 'runs.allTypes' | translate }}</label>
+    <label appRadioChoice nz-radio-button [value]="allTypes">{{ 'runs.allTypes' | translate }}</label>
     @for (type of activityTypes; track type) {
-    <label nz-radio-button [nzValue]="type">{{ 'activities.types.' + type | translate }}</label>
+    <label appRadioChoice nz-radio-button [value]="type">{{ 'activities.types.' + type | translate }}</label>
     }
   </nz-radio-group>
   @if (visibleRuns().length === 0) {
@@ -35,7 +36,7 @@
             [ariaDescription]="'runs.sortAction' | translate"
           >
             {{ c.label | translate }}
-            <span nz-icon [nzType]="sortIcon(c.column)" aria-hidden="true"></span>
+            <span appIcon [type]="sortIcon(c.column)" aria-hidden="true"></span>
           </app-button>
         </th>
         }

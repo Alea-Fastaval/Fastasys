@@ -139,14 +139,16 @@
             >{{ 'activities.fields.playerLanguage' | translate }}</span
           >
           <nz-radio-group
+            appRadioGroup
             role="radiogroup"
             aria-labelledby="player-language-label"
             name="playerLanguage"
-            nzName="playerLanguage"
             [(ngModel)]="f.playerLanguage"
           >
             @for (language of languages; track language) {
-            <label nz-radio [nzValue]="language">{{ 'activities.languages.' + language | translate }}</label>
+            <label appRadioChoice nz-radio [value]="language"
+              >{{ 'activities.languages.' + language | translate }}</label
+            >
             }
           </nz-radio-group>
         </div>
@@ -156,14 +158,16 @@
             >{{ 'activities.fields.gameMasterLanguage' | translate }}</span
           >
           <nz-radio-group
+            appRadioGroup
             role="radiogroup"
             aria-labelledby="gm-language-label"
             name="gameMasterLanguage"
-            nzName="gameMasterLanguage"
             [(ngModel)]="f.gameMasterLanguage"
           >
             @for (language of languages; track language) {
-            <label nz-radio [nzValue]="language">{{ 'activities.languages.' + language | translate }}</label>
+            <label appRadioChoice nz-radio [value]="language"
+              >{{ 'activities.languages.' + language | translate }}</label
+            >
             }
           </nz-radio-group>
         </div>

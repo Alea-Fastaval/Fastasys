@@ -18,7 +18,7 @@ import {
   KarmaType,
   UpdateActivityDto,
 } from '@shared/types';
-import { Card, Button, Input, Select, SelectChoice } from '@shared/components';
+import { RadioChoiceControls, RadioGroupControls, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { ActivityFlashService } from '../activity-flash.service';
 
@@ -128,7 +128,18 @@ export function toDto(form: ActivityForm): ActivityFieldsDto {
 
 @Component({
   selector: 'app-activity-form',
-  imports: [Select, SelectChoice, Button, Input, NzRadioModule, FormsModule, Card, TranslatePipe],
+  imports: [
+    RadioChoiceControls,
+    RadioGroupControls,
+    Select,
+    SelectChoice,
+    Button,
+    Input,
+    NzRadioModule,
+    FormsModule,
+    Card,
+    TranslatePipe,
+  ],
   templateUrl: './activity-form.html',
   styleUrl: './activity-form.scss',
 })

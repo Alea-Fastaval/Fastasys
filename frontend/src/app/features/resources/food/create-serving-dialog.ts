@@ -1,4 +1,4 @@
-import { Button, Select, SelectChoice } from '@shared/components';
+import { DatePickerControls, TimePickerControls, Button, Select, SelectChoice } from '@shared/components';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NativeDateAdapter, NzDateAdapter } from 'ng-zorro-antd/core/time';
@@ -22,7 +22,17 @@ function clockTime(value: Date): string {
 
 @Component({
   selector: 'app-create-serving-dialog',
-  imports: [Select, SelectChoice, Button, FormsModule, NzDatePickerModule, NzTimePickerModule, TranslatePipe],
+  imports: [
+    DatePickerControls,
+    TimePickerControls,
+    Select,
+    SelectChoice,
+    Button,
+    FormsModule,
+    NzDatePickerModule,
+    NzTimePickerModule,
+    TranslatePipe,
+  ],
   providers: [
     NzI18nService,
     { provide: NzDateAdapter, useClass: NativeDateAdapter },

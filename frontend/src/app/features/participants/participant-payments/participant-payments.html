@@ -20,11 +20,12 @@
     @if (state.entries.length) {
     <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="'participantPayments.title' | translate">
       <nz-table
-        #payments
-        [nzData]="state.entries"
-        [nzShowPagination]="state.entries.length > 10"
-        [nzPageSize]="10"
-        nzSize="small"
+        appTable
+        #payments="fastasysTable"
+        [data]="state.entries"
+        [showPagination]="state.entries.length > 10"
+        [pageSize]="10"
+        size="small"
       >
         <thead>
           <tr>
@@ -34,7 +35,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (entry of payments.data; track entry.id) {
+          @for (entry of payments.displayedRows; track entry.id) {
           <tr>
             <th scope="row">{{ entry.bankReference }} @if (entry.note) { <small>{{ entry.note }}</small> }</th>
             <td>{{ entry.bookingDate }}<small>Fastaval {{ entry.festivalYear }}</small></td>
@@ -128,16 +129,17 @@
   }
 </app-card>
 <nz-modal
-  [nzVisible]="!!reversing"
-  [nzTitle]="'participantPayments.reverse' | translate"
-  [nzOkText]="'participantPayments.reverse' | translate"
-  [nzCancelText]="'participants.cancel' | translate"
-  [nzOkDanger]="true"
-  [nzOkLoading]="busy()"
-  [nzOkDisabled]="!reason.trim() || busy()"
-  [nzMaskClosable]="!busy()"
-  [nzKeyboard]="!busy()"
-  [nzClosable]="!busy()"
+  appModal
+  [visible]="!!reversing"
+  [title]="'participantPayments.reverse' | translate"
+  [okText]="'participantPayments.reverse' | translate"
+  [cancelText]="'participants.cancel' | translate"
+  [okDanger]="true"
+  [okLoading]="busy()"
+  [okDisabled]="!reason.trim() || busy()"
+  [maskClosable]="!busy()"
+  [keyboard]="!busy()"
+  [closable]="!busy()"
   (nzOnCancel)="reversing = null"
   (nzOnOk)="reverse()"
 >

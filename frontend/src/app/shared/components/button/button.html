@@ -36,7 +36,8 @@
 </a>
 } @else if (menu; as template) {
 <button
-  [appButton]="appearance"
+  appButton
+  [appearance]="appearance"
   type="button"
   [size]="size"
   [class.icon-only]="iconOnly"
@@ -51,7 +52,8 @@
 </button>
 } @else {
 <button
-  [appButton]="appearance"
+  appButton
+  [appearance]="appearance"
   [type]="type"
   [size]="size"
   [class.icon-only]="iconOnly"

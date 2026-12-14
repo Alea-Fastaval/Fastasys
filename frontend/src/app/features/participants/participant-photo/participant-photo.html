@@ -55,7 +55,7 @@
             icon="rotate-right"
           />
           <span class="zoom">
-            <span nz-icon nzType="picture" aria-hidden="true" class="smaller"></span>
+            <span appIcon type="picture" aria-hidden="true" class="smaller"></span>
             @if (zoomRange(); as range) {
             <input
               type="range"
@@ -70,7 +70,7 @@
             } @else {
             <input type="range" class="zoom-input" disabled [attr.aria-label]="'participantPhoto.zoom' | translate" />
             }
-            <span nz-icon nzType="picture" aria-hidden="true" class="larger"></span>
+            <span appIcon type="picture" aria-hidden="true" class="larger"></span>
           </span>
         </div>
       </div>

@@ -31,12 +31,13 @@
     </div>
     <div class="scroll" tabindex="0" role="region" [attr.aria-label]="'annualCalendar.title' | translate">
       <nz-table
-        #table
-        nzSize="small"
-        [nzData]="rows()"
-        [nzShowPagination]="rows().length > 20"
-        [nzPageSize]="20"
-        [nzNoResult]="'annualCalendar.noEntries' | translate"
+        appTable
+        #table="fastasysTable"
+        size="small"
+        [data]="rows()"
+        [showPagination]="rows().length > 20"
+        [pageSize]="20"
+        [noResult]="'annualCalendar.noEntries' | translate"
       >
         <thead>
           <tr>
@@ -46,7 +47,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (entry of table.data; track entry.id) {
+          @for (entry of table.displayedRows; track entry.id) {
           <tr>
             <td>{{ displayDate(entry) }}</td>
             <th scope="row">{{ entry.titleDa }}</th>
@@ -90,12 +91,13 @@
 </section>
 
 <nz-drawer
-  [nzVisible]="!!editing"
-  [nzWidth]="'min(100vw, 35rem)'"
-  [nzTitle]="(editing?.id ? 'annualCalendar.edit' : 'annualCalendar.create') | translate"
-  [nzMaskClosable]="!busy()"
-  [nzKeyboard]="!busy()"
-  [nzClosable]="!busy()"
+  appDrawer
+  [visible]="!!editing"
+  [width]="'min(100vw, 35rem)'"
+  [title]="(editing?.id ? 'annualCalendar.edit' : 'annualCalendar.create') | translate"
+  [maskClosable]="!busy()"
+  [keyboard]="!busy()"
+  [closable]="!busy()"
   (nzOnClose)="close()"
 >
   <ng-container *nzDrawerContent>
@@ -167,15 +169,16 @@
 </nz-drawer>
 
 <nz-modal
-  [nzVisible]="!!removing"
-  [nzTitle]="'annualCalendar.remove' | translate"
-  [nzOkText]="'annualCalendar.remove' | translate"
-  [nzCancelText]="'common.cancel' | translate"
-  [nzOkDanger]="true"
-  [nzOkLoading]="busy()"
-  [nzKeyboard]="!busy()"
-  [nzMaskClosable]="!busy()"
-  [nzClosable]="!busy()"
+  appModal
+  [visible]="!!removing"
+  [title]="'annualCalendar.remove' | translate"
+  [okText]="'annualCalendar.remove' | translate"
+  [cancelText]="'common.cancel' | translate"
+  [okDanger]="true"
+  [okLoading]="busy()"
+  [keyboard]="!busy()"
+  [maskClosable]="!busy()"
+  [closable]="!busy()"
   (nzOnCancel)="removing = null; error.set('')"
   (nzOnOk)="remove()"
 >

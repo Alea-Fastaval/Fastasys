@@ -22,12 +22,13 @@
     <h2>{{ 'receipts.register' | translate }}</h2>
     <div class="scroll">
       <nz-table
-        #table
-        [nzData]="rows()"
-        [nzShowPagination]="rows().length > 20"
-        [nzPageSize]="20"
-        nzSize="small"
-        [nzNoResult]="'receipts.empty' | translate"
+        appTable
+        #table="fastasysTable"
+        [data]="rows()"
+        [showPagination]="rows().length > 20"
+        [pageSize]="20"
+        size="small"
+        [noResult]="'receipts.empty' | translate"
       >
         <thead>
           <tr>
@@ -37,7 +38,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (row of table.data; track row.id) {
+          @for (row of table.displayedRows; track row.id) {
           <tr>
             <th scope="row">{{ row.reference }}</th>
             <td>
@@ -80,11 +81,12 @@
   </section>
 </section>
 <nz-drawer
-  [nzVisible]="!!editor"
-  nzWidth="min(100vw, 36rem)"
-  [nzTitle]="(editor?.row?.reference || ('receipts.new' | translate))"
-  [nzKeyboard]="!busy()"
-  [nzMaskClosable]="!busy()"
+  appDrawer
+  [visible]="!!editor"
+  width="min(100vw, 36rem)"
+  [title]="(editor?.row?.reference || ('receipts.new' | translate))"
+  [keyboard]="!busy()"
+  [maskClosable]="!busy()"
   (nzOnClose)="close()"
 >
   <ng-container *nzDrawerContent>
@@ -202,15 +204,16 @@
   </ng-container>
 </nz-drawer>
 <nz-modal
-  [nzVisible]="!!decision"
-  [nzTitle]="('receipts.' + decision?.action) | translate"
-  [nzCancelText]="'festivalBudget.cancel' | translate"
-  [nzOkText]="'festivalBudget.confirm' | translate"
-  [nzMaskClosable]="!busy()"
-  [nzKeyboard]="!busy()"
-  [nzClosable]="!busy()"
-  [nzOkLoading]="busy()"
-  [nzOkDisabled]="!decision || (decision.action === 'void' && !reason.trim()) || (decision.action === 'reimburse' && !paymentDate)"
+  appModal
+  [visible]="!!decision"
+  [title]="('receipts.' + decision?.action) | translate"
+  [cancelText]="'festivalBudget.cancel' | translate"
+  [okText]="'festivalBudget.confirm' | translate"
+  [maskClosable]="!busy()"
+  [keyboard]="!busy()"
+  [closable]="!busy()"
+  [okLoading]="busy()"
+  [okDisabled]="!decision || (decision.action === 'void' && !reason.trim()) || (decision.action === 'reimburse' && !paymentDate)"
   (nzOnCancel)="decision = null; error.set('')"
   (nzOnOk)="apply()"
 >

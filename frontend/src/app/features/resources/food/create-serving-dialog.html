@@ -6,14 +6,15 @@
     <div class="form-field">
       <label for="serving-date">{{ 'foodManagement.date' | translate }}</label>
       <nz-date-picker
-        nzId="serving-date"
+        appDatePicker
+        inputId="serving-date"
         name="date"
-        nzFormat="dd/MM/yyyy"
-        nzInputReadOnly
-        [nzAllowClear]="false"
-        [nzPlaceHolder]="'foodManagement.date' | translate"
+        format="dd/MM/yyyy"
+        inputReadOnly
+        [allowClear]="false"
+        [placeholder]="'foodManagement.date' | translate"
         [(ngModel)]="date"
-        [nzDisabled]="saving()"
+        [disabled]="saving()"
         required
       />
     </div>
@@ -34,28 +35,30 @@
     <div class="form-field">
       <label for="serving-startsAt">{{ 'foodManagement.startsAt' | translate }}</label>
       <nz-time-picker
-        nzId="serving-startsAt"
+        appTimePicker
+        inputId="serving-startsAt"
         name="startsAt"
-        nzFormat="HH:mm"
-        nzPopupClassName="fs-time-panel"
-        [nzMinuteStep]="15"
-        [nzAllowEmpty]="false"
+        format="HH:mm"
+        popupClassName="fs-time-panel"
+        [minuteStep]="15"
+        [allowEmpty]="false"
         [(ngModel)]="startsAt"
-        [nzDisabled]="saving()"
+        [disabled]="saving()"
         required
       />
     </div>
     <div class="form-field">
       <label for="serving-endsAt">{{ 'foodManagement.endsAt' | translate }}</label>
       <nz-time-picker
-        nzId="serving-endsAt"
+        appTimePicker
+        inputId="serving-endsAt"
         name="endsAt"
-        nzFormat="HH:mm"
-        nzPopupClassName="fs-time-panel"
-        [nzMinuteStep]="15"
-        [nzAllowEmpty]="false"
+        format="HH:mm"
+        popupClassName="fs-time-panel"
+        [minuteStep]="15"
+        [allowEmpty]="false"
         [(ngModel)]="endsAt"
-        [nzDisabled]="saving()"
+        [disabled]="saving()"
         required
       />
     </div>

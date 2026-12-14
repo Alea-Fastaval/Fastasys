@@ -50,6 +50,15 @@ For a staff table with a drawer, see
 [Arrangørområder](../frontend/src/app/features/user-management/organizer-areas/organizer-areas.html).
 It's a concrete example, not a component to copy and fork.
 
+## Component inputs
+
+In feature templates, name inputs for what they do: `data`, `loading`,
+`size`, `showPagination`, `frontPagination`, `noResult`, and so on. Use
+Fastasys' shared controls and adapters rather than wiring prefixed vendor
+inputs at each call site. Component selectors and marker directives are not
+inputs and still identify the control. For tables, use `nz-table appTable`
+and `#table="fastasysTable"` to read `table.displayedRows` after pagination.
+
 ## Before asking for review
 
 - Add Danish and English strings under [`frontend/public/assets/i18n`](../frontend/public/assets/i18n) and give the route the right sidebar active state.

@@ -1,4 +1,3 @@
-import { NzIconModule } from 'ng-zorro-antd/icon';
 import { Component, EventEmitter, Input as AngularInput, Output, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -14,7 +13,7 @@ import {
   SignupUpdateResult,
   UpdateSignupDto,
 } from '@shared/types';
-import { Card, Button, Input, Select, SelectChoice } from '@shared/components';
+import { IconControl, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 
@@ -52,11 +51,11 @@ export interface SignupEditor {
 @Component({
   selector: 'app-participant-activity-signups',
   imports: [
+    IconControl,
     Input,
     Select,
     SelectChoice,
     Button,
-    NzIconModule,
     FormsModule,
     RouterLink,
     CdkDropList,

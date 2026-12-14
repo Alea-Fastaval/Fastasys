@@ -32,7 +32,7 @@
   } @if (moveFailed()) {
   <p class="flash error move-failed" role="alert">{{ 'wear.messages.moveFailed' | translate }}</p>
   } @if (types(); as list) { @if (list.length) {
-  <nz-table class="wear-table" nzTemplateMode nzSize="small" nzTableLayout="fixed" [nzShowPagination]="false">
+  <nz-table appTable class="wear-table" templateMode size="small" tableLayout="fixed" [showPagination]="false">
     <thead role="rowgroup">
       <tr role="row">
         <th scope="col" role="columnheader">{{ 'wear.fields.nameDanish' | translate }}</th>

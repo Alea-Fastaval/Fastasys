@@ -4,7 +4,21 @@ import { Component, Injector, afterNextRender, computed, effect, inject, signal 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Alert, Badge, Button, Card, Checkbox, Divider, Input, Select, DisableStripedRows } from '@shared/components';
+import {
+  CellAlignment,
+  DatePickerControls,
+  IconControl,
+  TableControls,
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Divider,
+  Input,
+  Select,
+  DisableStripedRows,
+} from '@shared/components';
 import { fastasysIconExamples } from '@shared/components/icons';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
@@ -17,6 +31,10 @@ import { NzTableModule } from 'ng-zorro-antd/table';
 @Component({
   selector: 'app-component-catalog',
   imports: [
+    CellAlignment,
+    DatePickerControls,
+    IconControl,
+    TableControls,
     Alert,
     Badge,
     Button,

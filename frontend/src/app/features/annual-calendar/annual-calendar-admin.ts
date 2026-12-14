@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Button, Input, Badge, Select } from '@shared/components';
+import { DrawerControls, ModalControls, TableControls, Button, Input, Badge, Select } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { NzDrawerModule } from 'ng-zorro-antd/drawer';
@@ -19,7 +19,20 @@ const endpoint = '/api/annual-calendar';
 
 @Component({
   selector: 'app-annual-calendar-admin',
-  imports: [FormsModule, Button, Input, Badge, Select, TranslatePipe, NzDrawerModule, NzModalModule, NzTableModule],
+  imports: [
+    DrawerControls,
+    ModalControls,
+    TableControls,
+    FormsModule,
+    Button,
+    Input,
+    Badge,
+    Select,
+    TranslatePipe,
+    NzDrawerModule,
+    NzModalModule,
+    NzTableModule,
+  ],
   templateUrl: './annual-calendar-admin.html',
   styleUrl: './annual-calendar-admin.scss',
 })

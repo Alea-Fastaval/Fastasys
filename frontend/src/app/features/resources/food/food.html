@@ -57,7 +57,7 @@
     </header>
     @if (servings().length || unassignedTypes().length) {
     <div class="table-scroll">
-      <nz-table class="serving-times-table" nzTemplateMode nzSize="small" [nzShowPagination]="false">
+      <nz-table appTable class="serving-times-table" templateMode size="small" [showPagination]="false">
         <thead>
           <tr>
             <th scope="col">{{ 'foodManagement.day' | translate }}</th>
@@ -111,16 +111,17 @@
                   iconOnly
                   [tooltip]="'common.delete' | translate"
                   [disabled]="busy()"
-                  nz-popconfirm
-                  nzPopconfirmPlacement="topRight"
-                  [nzPopconfirmTitle]="
+                  appConfirmAction
+                  placement="topRight"
+                  [confirmTitle]="
                     (serving.foodTypeIds.length ? 'foodManagement.errors.servingHasDishes' : 'foodManagement.confirmDeleteServing') | translate
                   "
-                  [nzOkText]="'common.delete' | translate"
-                  [nzCancelText]="'common.cancel' | translate"
-                  [nzOkButtonProps]="{ nzDanger: true, nzDisabled: serving.foodTypeIds.length > 0 }"
-                  nzAutofocus="cancel"
-                  (nzOnConfirm)="deleteServing(serving)"
+                  [okText]="'common.delete' | translate"
+                  [cancelText]="'common.cancel' | translate"
+                  [okDanger]="true"
+                  [okDisabled]="serving.foodTypeIds.length > 0"
+                  autofocus="cancel"
+                  (confirmed)="deleteServing(serving)"
                   [ariaLabel]="('common.delete' | translate) + ' ' + servingLabel"
                 />
               </div>
@@ -181,14 +182,14 @@
                 [tooltip]="'common.delete' | translate"
                 [ariaLabel]="('common.delete' | translate) + ' ' + name"
                 [disabled]="busy()"
-                nz-popconfirm
-                nzPopconfirmPlacement="topRight"
-                [nzPopconfirmTitle]="('foodManagement.confirmDeleteType' | translate) + ' ' + name"
-                [nzOkText]="'common.delete' | translate"
-                [nzCancelText]="'common.cancel' | translate"
-                [nzOkButtonProps]="{ nzDanger: true }"
-                nzAutofocus="cancel"
-                (nzOnConfirm)="deleteType(type)"
+                appConfirmAction
+                placement="topRight"
+                [confirmTitle]="('foodManagement.confirmDeleteType' | translate) + ' ' + name"
+                [okText]="'common.delete' | translate"
+                [cancelText]="'common.cancel' | translate"
+                [okDanger]="true"
+                autofocus="cancel"
+                (confirmed)="deleteType(type)"
               />
             </div>
             }

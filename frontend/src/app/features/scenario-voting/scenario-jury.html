@@ -5,7 +5,7 @@
     @if (loadError()) {
     <p role="alert">{{ 'scenarioVoting.' + loadError() | translate }}</p>
     } @else {
-    <nz-table #table [nzData]="results()" nzSize="small">
+    <nz-table appTable #table="fastasysTable" [data]="results()" size="small">
       <thead>
         <tr>
           <th scope="col">{{ 'scenarioVoting.scenario' | translate }}</th>
@@ -16,7 +16,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of table.data; track row.id) {
+        @for (row of table.displayedRows; track row.id) {
         <tr>
           <td>{{ i18n.currentLang() === 'en' ? row.titleEnglish || row.title : row.title }}</td>
           <td>{{ row.issued }}</td>

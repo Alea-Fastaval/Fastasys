@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, EventEmitter, inject, Input as NgInput, OnChanges, Output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Button, Card, Input } from '@shared/components';
+import { ModalControls, TableControls, Button, Card, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { NzModalModule } from 'ng-zorro-antd/modal';
@@ -43,7 +43,17 @@ export const PARTICIPANT_BANK_PAYMENT_PERMISSION = 'finance_participant_payment_
 
 @Component({
   selector: 'app-participant-payments',
-  imports: [Button, Card, Input, FormsModule, TranslatePipe, NzModalModule, NzTableModule],
+  imports: [
+    ModalControls,
+    TableControls,
+    Button,
+    Card,
+    Input,
+    FormsModule,
+    TranslatePipe,
+    NzModalModule,
+    NzTableModule,
+  ],
   templateUrl: './participant-payments.html',
   styleUrl: './participant-payments.scss',
 })

@@ -10,3 +10,8 @@ export * from './select/select';
 export * from './sidebar/sidebar';
 export * from './table/disable-striped-rows';
 export * from './toolbar/toolbar';
+export * from './table/table-controls';
+export * from './zorro/action-controls';
+export * from './zorro/field-controls';
+export * from './zorro/layout-controls';
+export * from './zorro/overlay-controls';

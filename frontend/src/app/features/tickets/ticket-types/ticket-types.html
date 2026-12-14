@@ -115,7 +115,7 @@
       }
     </div>
     @if (catalog().sections.length) {
-    <nz-table class="ticket-catalog" nzTemplateMode nzSize="small" [nzShowPagination]="false">
+    <nz-table appTable class="ticket-catalog" templateMode size="small" [showPagination]="false">
       <thead role="rowgroup">
         <tr role="row">
           <th scope="col" role="columnheader">{{ 'tickets.fields.name' | translate }}</th>
@@ -131,7 +131,8 @@
         <tr class="group-heading" role="row" [attr.data-section]="section.key">
           <th scope="rowgroup" role="rowheader" colspan="6">
             <button
-              appButton="bare"
+              appButton
+              appearance="bare"
               type="button"
               class="section-toggle"
               [attr.aria-expanded]="isGroupOpen(section.key)"
@@ -148,7 +149,8 @@
         <tr role="row" class="donation-summary" [attr.data-donation-kind]="group.kind">
           <th scope="row" role="rowheader" class="variant-identity">
             <button
-              appButton="bare"
+              appButton
+              appearance="bare"
               class="donation-toggle"
               type="button"
               [attr.aria-expanded]="isGroupOpen(group.kind)"

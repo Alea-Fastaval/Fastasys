@@ -100,7 +100,14 @@
     <h2>{{ 'festivalBudget.lines' | translate }}</h2>
     @if (working().length) {
     <div class="table-wrap">
-      <nz-table #lines [nzData]="working()" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="small">
+      <nz-table
+        appTable
+        #lines="fastasysTable"
+        [data]="working()"
+        [frontPagination]="false"
+        [showPagination]="false"
+        size="small"
+      >
         <thead>
           <tr>
             <th scope="col">{{ 'festivalBudget.kind' | translate }}</th>
@@ -114,7 +121,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (line of lines.data; track line.id) {
+          @for (line of lines.displayedRows; track line.id) {
           <tr>
             <td>{{ 'festivalBudget.' + line.kind | translate }}</td>
             <th scope="row">
@@ -212,11 +219,12 @@
     } @else {
     <div class="table-wrap">
       <nz-table
-        #overview
-        [nzData]="overviewRows()"
-        [nzFrontPagination]="false"
-        [nzShowPagination]="false"
-        nzSize="small"
+        appTable
+        #overview="fastasysTable"
+        [data]="overviewRows()"
+        [frontPagination]="false"
+        [showPagination]="false"
+        size="small"
       >
         <thead>
           <tr>
@@ -232,7 +240,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (row of overview.data; track row.scope.id + ':' + row.name) {
+          @for (row of overview.displayedRows; track row.scope.id + ':' + row.name) {
           <tr>
             <th scope="row">{{ row.name }}</th>
             <td>
@@ -286,9 +294,10 @@
 </section>
 
 <nz-drawer
-  [nzVisible]="!!editor"
-  [nzWidth]="'min(100vw, 32rem)'"
-  [nzTitle]="'festivalBudget.editLine' | translate"
+  appDrawer
+  [visible]="!!editor"
+  [width]="'min(100vw, 32rem)'"
+  [title]="'festivalBudget.editLine' | translate"
   (nzOnClose)="editor = null"
 >
   <ng-container *nzDrawerContent>
@@ -357,11 +366,12 @@
 </nz-drawer>
 
 <nz-modal
-  [nzVisible]="!!remove"
-  [nzTitle]="'festivalBudget.delete' | translate"
-  [nzOkText]="'festivalBudget.delete' | translate"
-  [nzCancelText]="'festivalBudget.cancel' | translate"
-  [nzOkDanger]="true"
+  appModal
+  [visible]="!!remove"
+  [title]="'festivalBudget.delete' | translate"
+  [okText]="'festivalBudget.delete' | translate"
+  [cancelText]="'festivalBudget.cancel' | translate"
+  [okDanger]="true"
   (nzOnCancel)="remove = null"
   (nzOnOk)="deleteLine()"
 >
@@ -372,15 +382,16 @@
 </nz-modal>
 
 <nz-modal
-  [nzVisible]="!!decision"
-  [nzTitle]="('festivalBudget.' + decision) | translate"
-  [nzOkText]="'festivalBudget.confirm' | translate"
-  [nzCancelText]="'festivalBudget.cancel' | translate"
-  [nzOkDisabled]="busy() || ((decision === 'return' || decision === 'correct') && !note.trim())"
-  [nzOkLoading]="busy()"
-  [nzClosable]="!busy()"
-  [nzMaskClosable]="!busy()"
-  [nzKeyboard]="!busy()"
+  appModal
+  [visible]="!!decision"
+  [title]="('festivalBudget.' + decision) | translate"
+  [okText]="'festivalBudget.confirm' | translate"
+  [cancelText]="'festivalBudget.cancel' | translate"
+  [okDisabled]="busy() || ((decision === 'return' || decision === 'correct') && !note.trim())"
+  [okLoading]="busy()"
+  [closable]="!busy()"
+  [maskClosable]="!busy()"
+  [keyboard]="!busy()"
   (nzOnCancel)="decision = null"
   (nzOnOk)="decision && change(decision)"
 >

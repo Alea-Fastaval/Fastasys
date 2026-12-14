@@ -4,9 +4,8 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
-import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { Card, Button, Select, SelectChoice, SelectGroup } from '@shared/components';
+import { ConfirmAction, TableControls, Card, Button, Select, SelectChoice, SelectGroup } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FoodType } from '@shared/types';
@@ -25,13 +24,14 @@ interface OrderChoice {
 @Component({
   selector: 'app-food',
   imports: [
+    ConfirmAction,
+    TableControls,
     Input,
     Select,
     SelectChoice,
     SelectGroup,
     NzModalModule,
 
-    NzPopconfirmModule,
     NzTableModule,
     Button,
     Card,

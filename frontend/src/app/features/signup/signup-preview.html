@@ -35,7 +35,8 @@
       @for (step of activePages(); track step.key; let i = $index) {
       <li>
         <button
-          appButton="bare"
+          appButton
+          appearance="bare"
           type="button"
           class="step-link"
           [attr.aria-current]="step.key === currentPage()?.key ? 'step' : null"
@@ -53,7 +54,7 @@
   @if (failed()) {
   <section class="summary notice" role="alert">
     <h2>{{ copy('Formularen kunne ikke hentes.', 'The form could not be loaded.') }}</h2>
-    <button appButton="primary" class="primary" type="button" (click)="fetchConfig()">
+    <button appButton appearance="primary" class="primary" type="button" (click)="fetchConfig()">
       {{ copy('Prøv igen', 'Try again') }}
     </button>
   </section>
@@ -77,7 +78,7 @@
     <input appInput id="preview-id" #id required />
     <label for="preview-code">{{ copy('Tilmeldingskode', 'Signup code') }}</label>
     <input appInput id="preview-code" #code type="password" inputmode="numeric" autocomplete="off" required />
-    <button appButton="secondary" type="submit" [disabled]="busy()">
+    <button appButton appearance="secondary" type="submit" [disabled]="busy()">
       {{ copy('Hent eksisterende tilmelding', 'Load existing signup') }}
     </button>
   </form>
@@ -89,7 +90,8 @@
       <li>
         @if (message.page && hasStep(message.page)) {
         <button
-          appButton="bare"
+          appButton
+          appearance="bare"
           type="button"
           class="error-link"
           (click)="goToStep(message.page, $any(message.issue['id']))"
@@ -112,7 +114,7 @@
     {{ copy('Ingen tilmelding er indlæst til redigering. Ret koden og prøv igen, eller start bevidst en ny kladde.', 'No
     existing signup is active. Check your code and try again, or deliberately start a new draft.') }}
   </p>
-  <button appButton="secondary" type="button" (click)="reset()">
+  <button appButton appearance="secondary" type="button" (click)="reset()">
     {{ copy('Start ny kladde', 'Start new draft') }}
   </button>
   } @else if (current.kind === 'confirmed') {
@@ -123,7 +125,7 @@
     <p>{{ copy('Tilmeldingskode, som vises én gang:', 'Signup code, shown once:') }} <strong>{{ password }}</strong></p>
     }
     <p>{{ copy('I alt:', 'Total:') }} {{ current.receipt.result.total | currency: 'DKK' : 'code' : '1.0-2' }}</p>
-    <button appButton="secondary" type="button" (click)="reset()">
+    <button appButton appearance="secondary" type="button" (click)="reset()">
       {{ copy('Tilbage til hent tilmelding', 'Back to load signup') }}
     </button>
   </section>
@@ -297,7 +299,8 @@
           <div class="step-actions">
             @if (previousPage(); as previous) {
             <button
-              appButton="secondary"
+              appButton
+              appearance="secondary"
               class="back"
               type="button"
               [disabled]="busy()"
@@ -307,7 +310,8 @@
             </button>
             } @if (nextPage(); as next) { @if (staffPreview) {
             <button
-              appButton="primary"
+              appButton
+              appearance="primary"
               class="primary advance"
               type="button"
               [disabled]="busy()"
@@ -316,11 +320,11 @@
               {{ copy('Fortsæt til', 'Continue to') }} {{ pageTitle(next) }}
             </button>
             } @else {
-            <button appButton="primary" class="primary advance" type="submit" [disabled]="busy()">
+            <button appButton appearance="primary" class="primary advance" type="submit" [disabled]="busy()">
               {{ copy('Fortsæt til', 'Continue to') }} {{ pageTitle(next) }}
             </button>
             } } @else if (!staffPreview) {
-            <button appButton="primary" class="primary" type="submit" [disabled]="busy() || !canWrite()">
+            <button appButton appearance="primary" class="primary" type="submit" [disabled]="busy() || !canWrite()">
               {{ copy('Gennemgå prisen', 'Review signup price') }}
             </button>
             }
@@ -347,7 +351,8 @@
             <div class="review-step">
               <strong>{{ pageTitle(step) }}</strong>
               <button
-                appButton="secondary"
+                appButton
+                appearance="secondary"
                 type="button"
                 class="back"
                 (click)="goToStep(step.key)"
@@ -388,7 +393,14 @@
         <p>
           {{ copy('Allerede betalt:', 'Already paid:') }} {{ current.result.paid | currency: 'DKK' : 'code' : '1.0-2' }}
         </p>
-        <button appButton="primary" class="primary" type="button" [disabled]="!canWrite()" (click)="confirm()">
+        <button
+          appButton
+          appearance="primary"
+          class="primary"
+          type="button"
+          [disabled]="!canWrite()"
+          (click)="confirm()"
+        >
           {{ copy('Bekræft tilmeldingen', 'Confirm signup') }}
         </button>
       </section>

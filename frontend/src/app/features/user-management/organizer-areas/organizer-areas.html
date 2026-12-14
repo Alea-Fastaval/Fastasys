@@ -21,13 +21,14 @@
   <section class="catalog" [attr.aria-label]="'organizerAreas.title' | translate">
     <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="'organizerAreas.table' | translate">
       <nz-table
-        #table
-        nzSize="small"
-        [nzShowPagination]="false"
-        [nzFrontPagination]="false"
-        [nzData]="rows()"
-        [nzLoading]="loading()"
-        [nzNoResult]="'organizerAreas.empty' | translate"
+        appTable
+        #table="fastasysTable"
+        size="small"
+        [showPagination]="false"
+        [frontPagination]="false"
+        [data]="rows()"
+        [loading]="loading()"
+        [noResult]="'organizerAreas.empty' | translate"
       >
         <thead>
           <tr>
@@ -37,7 +38,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (row of table.data; track row.area.id) {
+          @for (row of table.displayedRows; track row.area.id) {
           <tr>
             <th class="area-cell" scope="row">
               <strong>{{ row.area.nameDanish }}</strong>
@@ -88,11 +89,12 @@
   </section>
 </section>
 <nz-drawer
-  [nzVisible]="!!editor"
-  [nzTitle]="(editor?.id ? 'organizerAreas.edit' : 'organizerAreas.new') | translate"
-  [nzWidth]="drawerWidth"
-  [nzMaskClosable]="!busy()"
-  [nzKeyboard]="!busy()"
+  appDrawer
+  [visible]="!!editor"
+  [title]="(editor?.id ? 'organizerAreas.edit' : 'organizerAreas.new') | translate"
+  [width]="drawerWidth"
+  [maskClosable]="!busy()"
+  [keyboard]="!busy()"
   (nzOnClose)="closeEditor()"
 >
   <ng-container *nzDrawerContent>
@@ -188,16 +190,17 @@
 </nz-drawer>
 
 <nz-modal
-  [nzVisible]="!!removing"
-  [nzTitle]="'organizerAreas.remove' | translate"
-  [nzOkText]="'organizerAreas.remove' | translate"
-  [nzCancelText]="'organizerAreas.cancel' | translate"
-  [nzOkDanger]="true"
-  [nzOkLoading]="busy()"
-  [nzMaskClosable]="!busy()"
-  [nzKeyboard]="!busy()"
-  [nzClosable]="!busy()"
-  [nzOkDisabled]="!removing?.canRemove || confirmation !== removing?.area?.nameDanish || busy()"
+  appModal
+  [visible]="!!removing"
+  [title]="'organizerAreas.remove' | translate"
+  [okText]="'organizerAreas.remove' | translate"
+  [cancelText]="'organizerAreas.cancel' | translate"
+  [okDanger]="true"
+  [okLoading]="busy()"
+  [maskClosable]="!busy()"
+  [keyboard]="!busy()"
+  [closable]="!busy()"
+  [okDisabled]="!removing?.canRemove || confirmation !== removing?.area?.nameDanish || busy()"
   (nzOnCancel)="closeRemoval()"
   (nzOnOk)="removeArea()"
 >

@@ -13,7 +13,7 @@
   } @else if (loadError(); as error) {
   <section class="notice error" role="alert">
     <p>{{ error | translate }}</p>
-    <button appButton="quiet" type="button" class="quiet-action" (click)="load()">
+    <button appButton appearance="quiet" type="button" class="quiet-action" (click)="load()">
       {{ 'access.retry' | translate }}
     </button>
   </section>
@@ -24,7 +24,7 @@
         <h2>{{ 'roles.systemRoles' | translate }}</h2>
         <span class="badge">{{ roles().length }}</span>
       </div>
-      <button appButton="primary" type="button" class="primary" [disabled]="busy()" (click)="select('new')">
+      <button appButton appearance="primary" type="button" class="primary" [disabled]="busy()" (click)="select('new')">
         {{ 'roles.addRole' | translate }}
       </button>
       <label for="access-role-search">{{ 'roles.search' | translate }}</label>
@@ -39,7 +39,8 @@
         @for (role of filteredRoles(); track role.id) {
         <li>
           <button
-            appButton="bare"
+            appButton
+            appearance="bare"
             type="button"
             class="role-link"
             [disabled]="busy()"
@@ -65,11 +66,12 @@
       <section class="notice warning" role="alert">
         <p>{{ 'roles.discardWarning' | translate }}</p>
         <div class="inline-actions">
-          <button appButton="quiet" type="button" class="quiet-action" (click)="pendingSwitch.set(null)">
+          <button appButton appearance="quiet" type="button" class="quiet-action" (click)="pendingSwitch.set(null)">
             {{ 'roles.keepEditing' | translate }}
           </button>
           <button
-            appButton="danger"
+            appButton
+            appearance="danger"
             type="button"
             class="danger-action"
             [disabled]="busy()"
@@ -159,7 +161,8 @@
 
         <div class="inline-actions save-bar">
           <button
-            appButton="quiet"
+            appButton
+            appearance="quiet"
             type="button"
             class="quiet-action"
             [disabled]="busy() || (!creating() && !dirty())"
@@ -168,7 +171,8 @@
             {{ 'roles.cancelEdits' | translate }}
           </button>
           <button
-            appButton="primary"
+            appButton
+            appearance="primary"
             type="submit"
             class="primary"
             [disabled]="busy() || !draft().name.trim() || !!nameError() || (!creating() && !dirty())"
@@ -198,7 +202,7 @@
         <p role="status">{{ 'access.loading' | translate }}</p>
         } @case ('error') {
         <p role="alert">{{ 'roles.membersError' | translate }}</p>
-        <button appButton="quiet" type="button" class="quiet-action" (click)="loadMembers(role.id)">
+        <button appButton appearance="quiet" type="button" class="quiet-action" (click)="loadMembers(role.id)">
           {{ 'access.retry' | translate }}
         </button>
         } @case ('loaded') {
@@ -225,7 +229,8 @@
         <p class="notice warning">{{ 'roles.deletePrompt' | translate }} <strong>{{ role.name }}</strong></p>
         <div class="inline-actions">
           <button
-            appButton="quiet"
+            appButton
+            appearance="quiet"
             type="button"
             class="quiet-action"
             [disabled]="busy()"
@@ -233,13 +238,21 @@
           >
             {{ 'roles.keepRole' | translate }}
           </button>
-          <button appButton="danger" type="button" class="danger-action" [disabled]="busy()" (click)="deleteRole()">
+          <button
+            appButton
+            appearance="danger"
+            type="button"
+            class="danger-action"
+            [disabled]="busy()"
+            (click)="deleteRole()"
+          >
             {{ 'roles.confirmDelete' | translate }}
           </button>
         </div>
         } @else {
         <button
-          appButton="danger"
+          appButton
+          appearance="danger"
           type="button"
           class="danger-action"
           [disabled]="busy() || dirty()"

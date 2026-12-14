@@ -6,7 +6,7 @@ import { NzDrawerModule } from 'ng-zorro-antd/drawer';
 import { NzLayoutModule } from 'ng-zorro-antd/layout';
 import { da_DK, en_GB, NzI18nService } from 'ng-zorro-antd/i18n';
 import { map } from 'rxjs';
-import { Sidebar, Toolbar } from '@shared/components';
+import { DrawerControls, SiderControls, Sidebar, Toolbar } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 
@@ -14,7 +14,16 @@ const narrowScreen = '(max-width: 767px)';
 
 @Component({
   selector: 'app-root',
-  imports: [NzDrawerModule, NzLayoutModule, RouterOutlet, Sidebar, Toolbar, TranslatePipe],
+  imports: [
+    DrawerControls,
+    SiderControls,
+    NzDrawerModule,
+    NzLayoutModule,
+    RouterOutlet,
+    Sidebar,
+    Toolbar,
+    TranslatePipe,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })

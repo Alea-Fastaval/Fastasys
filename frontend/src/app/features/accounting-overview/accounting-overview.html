@@ -33,7 +33,14 @@
   @for (group of charges(); track group.category) {
   <section>
     <h3>{{ 'accountingOverview.group.' + group.category | translate }} · {{ amount(group.sum) }}</h3>
-    <nz-table #chargeTable [nzData]="group.rows" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="small">
+    <nz-table
+      appTable
+      #chargeTable="fastasysTable"
+      [data]="group.rows"
+      [frontPagination]="false"
+      [showPagination]="false"
+      size="small"
+    >
       <thead>
         <tr>
           <th scope="col">{{ 'accountingOverview.name' | translate }}</th>
@@ -42,7 +49,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of chargeTable.data; track $index) {
+        @for (row of chargeTable.displayedRows; track $index) {
         <tr>
           <td>{{ i18n.currentLang() === 'en' ? row.nameEnglish || row.name : row.name }}</td>
           <td>{{ row.quantity }}</td>
@@ -60,7 +67,14 @@
   @for (group of sales(); track group.category) {
   <section>
     <h3>{{ group.category }} · {{ amount(group.sum) }}</h3>
-    <nz-table #salesTable [nzData]="group.rows" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="small">
+    <nz-table
+      appTable
+      #salesTable="fastasysTable"
+      [data]="group.rows"
+      [frontPagination]="false"
+      [showPagination]="false"
+      size="small"
+    >
       <thead>
         <tr>
           <th scope="col">{{ 'accountingOverview.name' | translate }}</th>
@@ -69,7 +83,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of salesTable.data; track $index) {
+        @for (row of salesTable.displayedRows; track $index) {
         <tr>
           <td>{{ row.name }}</td>
           <td>{{ row.quantity }}</td>

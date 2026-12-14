@@ -8,13 +8,14 @@
 <nz-layout class="app-layout">
   @if (showNavigation() && !narrow()) {
   <nz-sider
+    appSider
     class="app-sider"
-    nzTheme="light"
-    [nzWidth]="224"
-    [nzCollapsedWidth]="64"
-    [nzCollapsed]="sidebarCollapsed()"
-    [nzTrigger]="null"
-    nzCollapsible
+    theme="light"
+    [width]="224"
+    [collapsedWidth]="64"
+    [collapsed]="sidebarCollapsed()"
+    [trigger]="null"
+    collapsible
   >
     <app-sidebar [collapsed]="sidebarCollapsed()" />
   </nz-sider>
@@ -27,11 +28,12 @@
 
 @if (showNavigation() && narrow()) {
 <nz-drawer
-  nzPlacement="left"
-  [nzTitle]="'nav.menu' | translate"
-  [nzWidth]="260"
-  [nzBodyStyle]="{ padding: '0' }"
-  [nzVisible]="drawerOpen()"
+  appDrawer
+  placement="left"
+  [title]="'nav.menu' | translate"
+  [width]="260"
+  [bodyStyle]="{ padding: '0' }"
+  [visible]="drawerOpen()"
   (nzOnClose)="drawerOpen.set(false)"
 >
   <ng-container *nzDrawerContent>

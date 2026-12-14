@@ -32,9 +32,11 @@
           </div>
           <div class="action-bar">
             @if (game.isPresent) {
-            <button appButton="primary" type="button" class="btn btn-primary" (click)="checkout(game)">Checkout</button>
+            <button appButton appearance="primary" type="button" class="btn btn-primary" (click)="checkout(game)">
+              Checkout
+            </button>
             } @else {
-            <button appButton="secondary" type="button" class="btn btn-secondary" (click)="returnGame(game)">
+            <button appButton appearance="secondary" type="button" class="btn btn-secondary" (click)="returnGame(game)">
               Return
             </button>
             }

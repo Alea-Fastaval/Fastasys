@@ -14,7 +14,7 @@
   <nav class="section-nav" [attr.aria-label]="'catalog.contents' | translate">
     @for (section of sections; track section.id) {
     <a [routerLink]="[]" [fragment]="section.id">
-      <span nz-icon [nzType]="section.icon" aria-hidden="true"></span>
+      <span appIcon [type]="section.icon" aria-hidden="true"></span>
       {{ ('catalog.' + section.id) | translate }}
     </a>
     }
@@ -116,10 +116,11 @@
         <div class="form-field">
           <label for="catalog-calendar">{{ 'catalog.calendar' | translate }}</label>
           <nz-date-picker
-            nzId="catalog-calendar"
-            nzFormat="dd/MM/yyyy"
-            nzInputReadOnly
-            [nzAllowClear]="false"
+            appDatePicker
+            inputId="catalog-calendar"
+            format="dd/MM/yyyy"
+            inputReadOnly
+            [allowClear]="false"
             [ngModel]="exampleDate()"
             (ngModelChange)="exampleDate.set($event)"
           />
@@ -160,26 +161,27 @@
         </app-checkbox>
       </div>
       <nz-table
-        #sampleTable
+        appTable
+        #sampleTable="fastasysTable"
         [disableStripedRows]="disableStriping()"
-        [nzData]="tableRows()"
-        [nzShowPagination]="false"
-        [nzLoading]="tableState() === 'loading'"
+        [data]="tableRows()"
+        [showPagination]="false"
+        [loading]="tableState() === 'loading'"
         [attr.aria-busy]="tableState() === 'loading'"
-        nzSize="small"
+        size="small"
       >
         <thead>
           <tr>
             <th scope="col">{{ 'catalog.name' | translate }}</th>
-            <th scope="col" nzAlign="right">{{ 'catalog.capacity' | translate }}</th>
+            <th appCellAlign scope="col" align="right">{{ 'catalog.capacity' | translate }}</th>
             <th scope="col">{{ 'catalog.status' | translate }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (row of sampleTable.data; track row.id) {
+          @for (row of sampleTable.displayedRows; track row.id) {
           <tr>
             <td>{{ row.name | translate }}</td>
-            <td nzAlign="right">{{ row.quantity }}</td>
+            <td appCellAlign align="right">{{ row.quantity }}</td>
             <td><app-badge [variant]="row.status">{{ ('catalog.badge.' + row.status) | translate }}</app-badge></td>
           </tr>
           }
@@ -235,7 +237,7 @@
       <ul class="icon-grid">
         @for (icon of icons; track icon.name + icon.theme) {
         <li>
-          <span nz-icon [nzType]="icon.name" [nzTheme]="icon.theme" aria-hidden="true"></span
+          <span appIcon [type]="icon.name" [theme]="icon.theme" aria-hidden="true"></span
           ><code>{{ icon.name }}{{ icon.theme ? " · " + icon.theme : "" }}</code>
         </li>
         }

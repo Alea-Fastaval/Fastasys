@@ -14,7 +14,7 @@
   <p role="alert">{{ 'tickets.categories.loadFailed' | translate }}</p>
   <app-button (click)="refresh.emit()">{{ 'tickets.workspace.retry' | translate }}</app-button>
   } @else if (categories; as list) { @if (list.length) {
-  <nz-table nzTemplateMode nzSize="small" [nzShowPagination]="false">
+  <nz-table appTable templateMode size="small" [showPagination]="false">
     <thead>
       <tr>
         <th scope="col">{{ 'tickets.fields.name' | translate }}</th>

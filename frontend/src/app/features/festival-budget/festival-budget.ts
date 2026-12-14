@@ -2,7 +2,16 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
-import { Button, Card, Input, Select, SelectChoice } from '@shared/components';
+import {
+  DrawerControls,
+  ModalControls,
+  TableControls,
+  Button,
+  Card,
+  Input,
+  Select,
+  SelectChoice,
+} from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { FestivalYearService } from '@shared/services/festival-year.service';
 import { AuthService, TranslationService } from '@shared/services';
@@ -92,6 +101,9 @@ export function budgetTotals(lines: readonly Line[]): Totals {
 @Component({
   selector: 'app-festival-budget',
   imports: [
+    DrawerControls,
+    ModalControls,
+    TableControls,
     Select,
     SelectChoice,
     FormsModule,

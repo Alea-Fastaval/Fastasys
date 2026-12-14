@@ -16,7 +16,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { ActivatedRoute, RedirectFunction, Router } from '@angular/router';
 import { ENTRANCE_KINDS, TICKET_KINDS, TicketCategory, TicketKind, TicketType } from '@shared/types';
-import { Button, Input, Select, SelectChoice } from '@shared/components';
+import { TableControls, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { priceText } from '../../participants/participant-price/participant-price';
@@ -56,6 +56,7 @@ const api = '/api/ticket-types';
 @Component({
   selector: 'app-ticket-types',
   imports: [
+    TableControls,
     ButtonControl,
     Select,
     SelectChoice,

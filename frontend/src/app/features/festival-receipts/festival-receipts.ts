@@ -3,7 +3,17 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
-import { Badge, Button, Card, Input, Select, SelectChoice } from '@shared/components';
+import {
+  DrawerControls,
+  ModalControls,
+  TableControls,
+  Badge,
+  Button,
+  Card,
+  Input,
+  Select,
+  SelectChoice,
+} from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FestivalYearService } from '@shared/services/festival-year.service';
@@ -59,6 +69,9 @@ type Action = 'post' | 'void' | 'reimburse';
 @Component({
   selector: 'app-festival-receipts',
   imports: [
+    DrawerControls,
+    ModalControls,
+    TableControls,
     Checkbox,
     Select,
     SelectChoice,
