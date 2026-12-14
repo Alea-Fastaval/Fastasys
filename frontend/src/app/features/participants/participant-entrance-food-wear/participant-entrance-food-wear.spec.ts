@@ -1,14 +1,27 @@
+import { selectLabel } from '@shared/components/select/select.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ParticipantTickets, ParticipantWear, TicketTypeOption, WearAttribute } from '@shared/types';
+import {
+  ParticipantFood,
+  ParticipantFoodChoice,
+  ParticipantTickets,
+  ParticipantWear,
+  TicketTypeOption,
+  WearAttribute,
+} from '@shared/types';
 import { AuthService } from '@shared/services';
 import { ParticipantFlashService } from '../participant-flash.service';
 import {
+  FoodTexts,
   ParticipantEntranceFoodWearComponent,
+  addFood,
   addTicket,
+  foodText,
+  isPortionsValid,
+  minimumPortions,
   newWearRow,
   toWearDto,
 } from './participant-entrance-food-wear';
@@ -98,6 +111,73 @@ describe('addTicket (imwedit.js setupIndgang)', () => {
   });
 });
 
+// Main's food orders: Thursday's breakfast, Thursday's Lasagne (3 portions, 2 handed out) and Friday's sandwich
+const breakfast: ParticipantFoodChoice = {
+  foodTypeId: 10,
+  date: '2027-03-25',
+  nameDanish: 'Morgenmad',
+  nameEnglish: '',
+  mealPeriod: 'Breakfast',
+  diet: null,
+};
+const lasagne: ParticipantFoodChoice = {
+  foodTypeId: 11,
+  date: '2027-03-25',
+  nameDanish: 'Lasagne',
+  nameEnglish: 'Lasagna',
+  mealPeriod: 'Dinner',
+  diet: 'Vegetarian',
+};
+const sandwich: ParticipantFoodChoice = {
+  foodTypeId: 15,
+  date: '2027-03-26',
+  nameDanish: 'Sandwich',
+  nameEnglish: 'Sandwich',
+  mealPeriod: 'Lunch',
+  diet: 'Vegan',
+};
+const foodPage: ParticipantFood = {
+  participantId: 7,
+  orders: [{ ...lasagne, quantity: 3, allocated: 2 }],
+  choices: [breakfast, lasagne, sandwich],
+};
+
+describe('the food rows (imwedit.js setupMad, on main food orders)', () => {
+  const danish: FoodTexts = {
+    shortDay: weekday => (({ Thursday: 'Tor', Friday: 'Fre' }) as Record<string, string>)[weekday] ?? weekday,
+    meal: period => ({ Breakfast: 'Morgenmad', Lunch: 'Frokost', Dinner: 'Aftensmad' })[period],
+    diet: diet => (diet === 'Vegetarian' ? 'Vegetarisk' : (diet ?? 'Uklassificeret')),
+    isEnglish: false,
+  };
+
+  it('shows a dish on a day with its day, meal and diet, and the Danish name when there is no English one', () => {
+    expect(foodText(lasagne, danish)).toBe('Tor · Aftensmad · Lasagne (Vegetarisk)');
+    expect(foodText(lasagne, { ...danish, isEnglish: true })).toBe('Tor · Aftensmad · Lasagna (Vegetarisk)');
+    expect(foodText(breakfast, { ...danish, isEnglish: true })).toBe('Tor · Morgenmad · Morgenmad (Uklassificeret)');
+    expect(foodText({ ...sandwich, mealPeriod: null }, danish)).toBe('Fre · Sandwich (Vegan)');
+  });
+
+  it('adds the chosen dish on a day with 1 portion, unless it is already listed', () => {
+    const rows = [{ ...lasagne, quantity: 3, allocated: 2 }];
+
+    expect(addFood(rows, sandwich)).toEqual([...rows, { ...sandwich, quantity: 1, allocated: 0 }]);
+    expect(addFood(rows, lasagne)).toBe(rows);
+    // The same dish on another day is another order
+    expect(addFood(rows, { ...lasagne, date: '2027-03-26' })).toHaveLength(2);
+    expect(addFood(rows, undefined)).toBe(rows);
+  });
+
+  it('keeps the portions at 1 or more and at least what is handed out or offered', () => {
+    expect(minimumPortions({ ...sandwich, quantity: 1, allocated: 0 })).toBe(1);
+    expect(minimumPortions({ ...lasagne, quantity: 3, allocated: 2 })).toBe(2);
+    expect(isPortionsValid({ ...lasagne, quantity: 2, allocated: 2 })).toBe(true);
+    expect(isPortionsValid({ ...lasagne, quantity: 1, allocated: 2 })).toBe(false);
+    expect(isPortionsValid({ ...sandwich, quantity: 0, allocated: 0 })).toBe(false);
+    expect(isPortionsValid({ ...sandwich, quantity: 1.5, allocated: 0 })).toBe(false);
+    expect(isPortionsValid({ ...sandwich, quantity: Number.NaN, allocated: 0 })).toBe(false);
+  });
+});
+
 describe('ParticipantEntranceFoodWearComponent', () => {
   let http: HttpTestingController;
 
@@ -139,6 +219,11 @@ describe('ParticipantEntranceFoodWearComponent', () => {
       if (found) request.flush(ticketsPage);
       else request.flush({}, notFound);
     }
+    if (privileges.includes('food_participant_edit')) {
+      const request = http.expectOne('/api/participants/7/food');
+      if (found) request.flush(foodPage);
+      else request.flush({}, notFound);
+    }
     if (privileges.includes('wear_participant_edit')) {
       const request = http.expectOne('/api/participants/7/wear');
       if (found) request.flush(wearPage);
@@ -161,14 +246,98 @@ describe('ParticipantEntranceFoodWearComponent', () => {
     expect(component.chosenTicketId).toBe(1);
   });
 
-  it('shows only the parts the user may change, and no Mad part (the meals are changed on the food pages)', async () => {
+  it('shows only the parts the user may change, Indgang, Mad and Wear in Infosys order', async () => {
     const { fixture } = await render(['wear_participant_edit', 'food_participant_edit']);
     const element = fixture.nativeElement as HTMLElement;
 
-    // No request for meals either (afterEach verifies that)
+    // No request for tickets either (afterEach verifies that)
     expect(element.querySelector('section.entrance')).toBeNull();
-    expect(element.querySelector('section.food')).toBeNull();
-    expect(element.querySelector('section.wear')).not.toBeNull();
+    expect([...element.querySelectorAll('section')].map(section => section.className)).toEqual(['food', 'wear']);
+  });
+
+  it('lists the food orders; a row with portions handed out or offered keeps "Slet" disabled and says why', async () => {
+    const { fixture, component } = await render(['food_participant_edit']);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(cells(element, '.food-list .food-order')).toEqual([
+      'common.weekdaysShort.Thursday · foodManagement.periods.Dinner · Lasagna (foodManagement.diets.Vegetarian)',
+    ]);
+    expect(element.querySelector<HTMLInputElement>('.food-list .portions input')?.min).toBe('2');
+    expect(element.querySelector('.food-list .actions button')?.hasAttribute('disabled')).toBe(true);
+    expect(element.querySelector('.allocated-food')?.textContent).toContain(
+      'foodManagement.errors.orderAlreadyAllocated',
+    );
+    // The food select starts on "Vælg"
+    expect(component.chosenFoodKey).toBeNull();
+
+    component.removeFood(component.foodRows()[0]);
+    expect(component.foodRows()).toHaveLength(1);
+  });
+
+  it('adds a dish, changes portions, removes a new row, and "Opdater" saves the food', async () => {
+    const { fixture, component, navigate, flash } = await render(['food_participant_edit']);
+    const element = fixture.nativeElement as HTMLElement;
+
+    const foodSelect = element.querySelector('app-select[name="chosenFoodKey"]');
+    const add = element.querySelector<HTMLButtonElement>('.add-food button');
+    expect(add?.disabled).toBe(true);
+    selectLabel(fixture, foodSelect, component.foodText(sandwich));
+    expect(component.chosenFoodKey).toBe('15:2027-03-26');
+    expect(add?.disabled).toBe(false);
+    add?.click();
+    fixture.detectChanges();
+    component.chosenFoodKey = '10:2027-03-25';
+    component.addFood();
+    // Already listed: nothing is added
+    component.chosenFoodKey = '11:2027-03-25';
+    component.addFood();
+    component.setPortions(component.foodRows()[1], 2);
+    component.removeFood(component.foodRows()[2]);
+    fixture.detectChanges();
+    expect(cells(element, '.food-list .food-order')).toHaveLength(2);
+
+    component.submit();
+    const food = http.expectOne('/api/participants/7/food');
+    expect(food.request.method).toBe('PUT');
+    expect(food.request.body).toEqual({
+      orders: [
+        { foodTypeId: 11, date: '2027-03-25', quantity: 3 },
+        { foodTypeId: 15, date: '2027-03-26', quantity: 2 },
+      ],
+    });
+    food.flush(null);
+
+    expect(flash.take()).toEqual({ type: 'success', key: 'updated' });
+    expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
+  });
+
+  it('keeps "Opdater" disabled and sends nothing while a row has fewer portions than allowed', async () => {
+    const { fixture, component } = await render(['food_participant_edit']);
+    const element = fixture.nativeElement as HTMLElement;
+
+    component.setPortions(component.foodRows()[0], 1);
+    fixture.detectChanges();
+    expect(element.querySelector('.form-actions button')?.hasAttribute('disabled')).toBe(true);
+
+    component.setPortions(component.foodRows()[0], null);
+    component.submit();
+    // No request (afterEach verifies that)
+    expect(component.isFoodValid()).toBe(false);
+  });
+
+  it('saves tickets, food and wear together', async () => {
+    const { component, navigate } = await render([
+      'entrance_participant_edit',
+      'food_participant_edit',
+      'wear_participant_edit',
+    ]);
+
+    component.submit();
+    const requests = ['tickets', 'food', 'wear'].map(part => http.expectOne(`/api/participants/7/${part}`));
+    expect(requests.map(request => request.request.method)).toEqual(['PUT', 'PUT', 'PUT']);
+    requests.forEach(request => request.flush(null));
+
+    expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
   it('adds and removes tickets, and "Opdater" saves the list', async () => {

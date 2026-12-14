@@ -142,9 +142,11 @@ export class ParticipantDetailComponent {
   // The seat editor (Aktiviteter "Ret/slet") also needs the right to edit activities. Infosys: Activity-admin,
   // Infonaut or admin.
   private readonly mayEditSeats = inject(AuthService).hasPrivilege('activity_edit');
-  // The Indgang/Mad box's "Ret/slet" link to the participant's tickets. The meals are main's food orders, which are
-  // changed on the food pages.
-  public readonly mayEditEntranceFood = inject(AuthService).hasPrivilege('entrance_participant_edit');
+  // The Indgang/Mad box's "Ret/slet" link to the edit page's Indgang and Mad parts, for users who may change either
+  public readonly mayEditEntranceFood = inject(AuthService).hasPrivilege(
+    'entrance_participant_edit',
+    'food_participant_edit',
+  );
   // The Wear box's "Ret/slet" link to the same page, for the participant's wear
   public readonly mayEditWear = inject(AuthService).hasPrivilege('wear_participant_edit');
   // The Heltestyrken, Tilmeldinger box's "Ret/slet" link

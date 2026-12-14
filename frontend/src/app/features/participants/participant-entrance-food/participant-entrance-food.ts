@@ -38,8 +38,7 @@ export function mealText(meal: ParticipantMeal, shortDay: (weekday: Weekday) => 
 //
 // The meals are the participant's food orders with their current handout counts.
 // Infosys's "Ret/slet" link goes to its Indgang/Mad/Wear edit page (deltager/updatemadwear), here
-// /participants/:id/entrance-food-wear, shown to users who may change a participant's tickets. The meals are changed
-// on the food pages.
+// /participants/:id/entrance-food-wear, shown to users who may change a participant's tickets or food.
 @Component({
   selector: 'app-participant-entrance-food',
   imports: [Button, Card, TranslatePipe],

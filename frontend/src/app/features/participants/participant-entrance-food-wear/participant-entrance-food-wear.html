@@ -42,6 +42,60 @@
           </tbody>
         </table>
       </section>
+      } @if (foodPage(); as p) {
+      <section class="food">
+        <h4>{{ 'participants.entranceFood.meals' | translate }}</h4>
+        <div class="choose">
+          <div class="form-field">
+            <label for="entrance-food-wear-food">{{ 'participants.entranceFood.meals' | translate }}</label>
+            <app-select inputId="entrance-food-wear-food" name="chosenFoodKey" [(ngModel)]="chosenFoodKey">
+              <app-select-option [value]="null" [label]="'participants.entranceFoodWear.choose' | translate" />
+              @for (choice of p.choices; track foodKey(choice)) {
+              <app-select-option [value]="foodKey(choice)" [label]="foodText(choice)" />
+              }
+            </app-select>
+          </div>
+          <app-button class="add-food" [disabled]="chosenFoodKey === null" (click)="addFood()" icon="plus">
+            {{ 'participants.entranceFoodWear.add' | translate }}
+          </app-button>
+        </div>
+
+        <table class="row-list food-list">
+          <tbody>
+            @for (row of foodRows(); track foodKey(row)) {
+            <tr>
+              <td class="food-order">{{ foodText(row) }}</td>
+              <td class="portions">
+                <input
+                  appInput
+                  type="number"
+                  step="1"
+                  [min]="minimumPortions(row)"
+                  [name]="'foodPortions-' + foodKey(row)"
+                  [attr.aria-label]="('participants.entranceFoodWear.amount' | translate) + ' · ' + foodText(row)"
+                  [ngModel]="row.quantity"
+                  (ngModelChange)="setPortions(row, $event)"
+                />
+              </td>
+              <td class="actions">
+                <app-button
+                  appearance="danger"
+                  [disabled]="row.allocated > 0"
+                  [tooltip]="row.allocated > 0 ? ('foodManagement.errors.orderAlreadyAllocated' | translate) : undefined"
+                  (click)="removeFood(row)"
+                >
+                  {{ 'participants.seats.delete' | translate }}
+                </app-button>
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+        @if (hasAllocatedFood()) {
+        <!-- Why a row's Slet is disabled and its portions can't go lower -->
+        <p class="hint allocated-food">{{ 'foodManagement.errors.orderAlreadyAllocated' | translate }}</p>
+        }
+      </section>
       } @if (wearPage(); as p) {
       <section class="wear">
         <h4>{{ 'participants.entranceFoodWear.wear' | translate }}</h4>
@@ -119,7 +173,7 @@
       }
 
       <div class="form-actions">
-        <app-button appearance="primary" type="submit" [disabled]="busy()">
+        <app-button appearance="primary" type="submit" [disabled]="busy() || !isFoodValid()">
           {{ 'participants.seats.update' | translate }}
         </app-button>
       </div>
