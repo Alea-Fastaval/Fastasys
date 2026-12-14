@@ -59,7 +59,7 @@ export class OrganizerAreasComponent implements OnInit {
     );
   }
 
-  async refresh() {
+  public async refresh() {
     this.loading.set(true);
     this.error.set('');
     try {
@@ -72,17 +72,17 @@ export class OrganizerAreasComponent implements OnInit {
     }
   }
 
-  contact(id: number | null | undefined, fallback: string | null | undefined) {
+  public contact(id: number | null | undefined, fallback: string | null | undefined) {
     return this.people().find(person => person.id === id)?.name || fallback || '–';
   }
 
-  editArea(row?: AreaRow) {
+  public editArea(row?: AreaRow) {
     this.yearEditor = null;
     const { nameDanish = '', nameEnglish = null, subcategory = null, areaEmail = null } = row?.area ?? {};
     this.areaEditor = { id: row?.area.id ?? null, input: { nameDanish, nameEnglish, subcategory, areaEmail } };
   }
 
-  editYear(row: AreaRow) {
+  public editYear(row: AreaRow) {
     this.areaEditor = null;
     this.yearEditor = {
       row,
@@ -99,7 +99,7 @@ export class OrganizerAreasComponent implements OnInit {
     };
   }
 
-  async saveArea() {
+  public async saveArea() {
     const editor = this.areaEditor;
     if (!editor || this.busy()) return;
     this.busy.set(true);
@@ -119,7 +119,7 @@ export class OrganizerAreasComponent implements OnInit {
     }
   }
 
-  async saveYear() {
+  public async saveYear() {
     const editor = this.yearEditor;
     if (!editor || this.busy()) return;
     this.busy.set(true);
@@ -135,7 +135,7 @@ export class OrganizerAreasComponent implements OnInit {
     }
   }
 
-  async archive(row: AreaRow) {
+  public async archive(row: AreaRow) {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');

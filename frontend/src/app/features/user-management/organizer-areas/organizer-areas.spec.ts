@@ -35,7 +35,9 @@ describe('Organizer areas', () => {
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Baren');
     component.editYear(row);
-    component.yearEditor!.input.leadUserId = 42;
+    const editor = component.yearEditor;
+    if (!editor) throw new Error('The year editor did not open');
+    editor.input.leadUserId = 42;
     const save = component.saveYear();
     const update = http.expectOne({ method: 'PUT', url: endpoint + '/8/years/2027' });
     expect(update.request.body).toMatchObject({ leadUserId: 42, budgetSubmitted: false });
