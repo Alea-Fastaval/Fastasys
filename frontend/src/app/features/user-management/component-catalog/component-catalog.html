@@ -22,8 +22,9 @@
 
   <section id="buttons" aria-labelledby="buttons-title" class="specimen">
     <header>
-      <h2 id="buttons-title">{{ 'catalog.buttons' | translate }}</h2>
-      <code>app-button</code>
+      <h2 id="buttons-title">
+        {{ 'catalog.buttons' | translate }} <span class="component-names">(<code>app-button</code>)</span>
+      </h2>
     </header>
     <div class="specimen-body">
       <p class="hint">{{ 'catalog.buttonGuide' | translate }}</p>
@@ -65,8 +66,13 @@
 
   <section id="forms" aria-labelledby="forms-title" class="specimen">
     <header>
-      <h2 id="forms-title">{{ 'catalog.forms' | translate }}</h2>
-      <code>appInput · app-select · app-checkbox</code>
+      <h2 id="forms-title">
+        {{ 'catalog.forms' | translate }}
+        <span class="component-names"
+          >(<code>[appInput]</code>, <code>app-select</code>, <code>app-checkbox</code>,
+          <code>app-date-picker</code>)</span
+        >
+      </h2>
     </header>
     <div class="specimen-body">
       <div class="form-grid">
@@ -123,7 +129,6 @@
             [ngModel]="exampleDate()"
             (ngModelChange)="exampleDate.set($event)"
           />
-          <code>app-date-picker</code>
         </div>
         <div class="form-field">
           <label for="catalog-notes">{{ 'catalog.notes' | translate }}</label>
@@ -142,8 +147,9 @@
 
   <section id="tables" aria-labelledby="tables-title" class="specimen">
     <header>
-      <h2 id="tables-title">{{ 'catalog.tables' | translate }}</h2>
-      <code>app-table · disableStripedRows</code>
+      <h2 id="tables-title">
+        {{ 'catalog.tables' | translate }} <span class="component-names">(<code>app-table</code>)</span>
+      </h2>
     </header>
     <div class="specimen-body">
       <div class="inline-samples">
@@ -190,8 +196,10 @@
 
   <section id="cards" aria-labelledby="cards-title" class="specimen">
     <header>
-      <h2 id="cards-title">{{ 'catalog.cards' | translate }}</h2>
-      <code>app-card · app-divider</code>
+      <h2 id="cards-title">
+        {{ 'catalog.cards' | translate }}
+        <span class="component-names">(<code>app-card</code>, <code>app-divider</code>)</span>
+      </h2>
     </header>
     <div class="specimen-body card-grid">
       <app-card [title]="'catalog.sampleRoom' | translate" [subtitle]="'catalog.cardSubtitle' | translate">
@@ -207,8 +215,10 @@
 
   <section id="feedback" aria-labelledby="feedback-title" class="specimen">
     <header>
-      <h2 id="feedback-title">{{ 'catalog.feedback' | translate }}</h2>
-      <code>app-alert · app-badge</code>
+      <h2 id="feedback-title">
+        {{ 'catalog.feedback' | translate }}
+        <span class="component-names">(<code>app-alert</code>, <code>app-badge</code>)</span>
+      </h2>
     </header>
     <div class="specimen-body">
       <div class="card-grid">
@@ -227,8 +237,9 @@
 
   <section id="icons" aria-labelledby="icons-title" class="specimen">
     <header>
-      <h2 id="icons-title">{{ 'catalog.icons' | translate }}</h2>
-      <code>appIcon</code>
+      <h2 id="icons-title">
+        {{ 'catalog.icons' | translate }} <span class="component-names">(<code>[appIcon]</code>)</span>
+      </h2>
     </header>
     <div class="specimen-body">
       <p class="hint">{{ 'catalog.iconGuide' | translate }}</p>

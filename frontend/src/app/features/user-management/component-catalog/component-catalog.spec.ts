@@ -36,6 +36,24 @@ describe('Component catalog', () => {
     expect(root.querySelector('#cards app-card')).not.toBeNull();
   });
 
+  it('names the public selectors next to each example heading, not its inputs', () => {
+    const selectors = {
+      buttons: ['app-button'],
+      forms: ['[appInput]', 'app-select', 'app-checkbox', 'app-date-picker'],
+      tables: ['app-table'],
+      cards: ['app-card', 'app-divider'],
+      feedback: ['app-alert', 'app-badge'],
+      icons: ['[appIcon]'],
+    };
+    for (const [section, names] of Object.entries(selectors)) {
+      const header = root.querySelector(`#${section} > header`);
+      const heading = header?.querySelector('h2');
+      expect([...(heading?.querySelectorAll('code') ?? [])].map(code => code.textContent)).toEqual(names);
+      expect(header?.querySelector(':scope > code')).toBeNull();
+    }
+    expect(root.querySelector('#tables-title')?.textContent).not.toContain('disableStripedRows');
+  });
+
   it('uses striped table rows by default and lets you turn them off', async () => {
     const table = root.querySelector('#tables nz-table');
     const checkbox = root.querySelector<HTMLInputElement>('#tables input[type="checkbox"]');

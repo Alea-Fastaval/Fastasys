@@ -298,6 +298,39 @@ a.ant-btn {
   border-color: var(--fs-danger);
 }
 
+// Keep the select border and its reserved icon space within the shared control's width.
+app-select .ant-select {
+  .ant-select-selector,
+  .ant-select-selection-item,
+  .ant-select-selection-search,
+  .ant-select-selection-placeholder {
+    box-sizing: border-box;
+    min-inline-size: 0;
+  }
+}
+
+// The wrapped calendar and clock remain clickable even when text entry is disabled.
+app-date-picker,
+app-time-picker {
+  .ant-picker:not(.ant-picker-disabled),
+  .ant-picker:not(.ant-picker-disabled) .ant-picker-input > input:not(:disabled) {
+    cursor: pointer;
+  }
+
+  .ant-picker-disabled,
+  .ant-picker-input > input:disabled {
+    cursor: not-allowed;
+  }
+}
+
+input.ant-input:is([type='date'], [type='datetime-local'], [type='time']):not(:disabled, [readonly]) {
+  cursor: pointer;
+
+  &::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+}
+
 .ant-select-arrow,
 .ant-select-clear,
 .ant-picker-suffix,
