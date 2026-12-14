@@ -84,7 +84,6 @@
   nzWidth="min(100vw, 36rem)"
   [nzTitle]="(editor?.row?.reference || ('receipts.new' | translate))"
   [nzKeyboard]="!busy()"
-  [nzMaskClosable]="!busy()"
   (nzOnClose)="close()"
 >
   <ng-container *nzDrawerContent>
@@ -207,7 +206,6 @@
   [nzTitle]="('receipts.' + decision?.action) | translate"
   [nzCancelText]="'festivalBudget.cancel' | translate"
   [nzOkText]="'festivalBudget.confirm' | translate"
-  [nzMaskClosable]="!busy()"
   [nzKeyboard]="!busy()"
   [nzClosable]="!busy()"
   [nzOkLoading]="busy()"

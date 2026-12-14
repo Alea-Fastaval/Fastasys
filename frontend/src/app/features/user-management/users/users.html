@@ -99,8 +99,8 @@
 
   <!-- Modal Form (User Create/Edit) -->
   @if (showUserModal()) {
-  <div class="modal-backdrop" (click)="closeUserModal()">
-    <div class="modal-card" (click)="$event.stopPropagation()">
+  <div class="modal-backdrop">
+    <div class="modal-card">
       <app-card [title]="(editingUserId() ? 'users.editUser' : 'users.createUser') | translate">
         <form (ngSubmit)="saveUser()" #userForm="ngForm">
           @if (!editingUserId()) {
