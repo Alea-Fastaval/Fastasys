@@ -95,7 +95,12 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
 
             using var assigned = await client.PutAsJsonAsync(
                 $"/api/organizer-areas/{id}/years/2027",
-                new { hagUserId = userId, leadName = "Uden bruger", budgetSubmitted = true },
+                new
+                {
+                    hagContacts = new[] { new { userId = (int?)userId, name = (string?)null }, new { userId = (int?)null, name = (string?)"Anden HA" } },
+                    areaLeads = new[] { new { name = "Uden bruger" } },
+                    budgetSubmitted = true,
+                },
                 Ct
             );
             Assert.Equal(HttpStatusCode.OK, assigned.StatusCode);
@@ -106,8 +111,10 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
             var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
             var area = await db.OrganizerAreas.SingleAsync(a => a.Id == id, Ct);
             Assert.True(area.IsArchived);
-            var assignment = await db.OrganizerAreaYears.SingleAsync(a => a.AreaId == id && a.Year == 2027, Ct);
-            Assert.Equal(userId, assignment.HagUserId);
+            var assignment = await db.OrganizerAreaYears.Include(a => a.Contacts).SingleAsync(a => a.AreaId == id && a.Year == 2027, Ct);
+            Assert.Equal(2, assignment.Contacts.Count(contact => contact.IsHagContact));
+            Assert.Contains(assignment.Contacts, contact => contact.IsHagContact && contact.UserId == userId);
+            Assert.Contains(assignment.Contacts, contact => contact.IsHagContact && contact.Name == "Anden HA");
             Assert.True(assignment.BudgetSubmitted);
         }
     }

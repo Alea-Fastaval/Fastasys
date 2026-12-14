@@ -10,8 +10,9 @@ granting roles or depending on Keycloak. An organizer area may be archived in
 this catalog without removing participant history. Legacy participant pickers
 are unchanged.
 
-This is an admin-only catalog. Multiple assignments, contact visibility and
-the annual wishes/allocation flow are separate follow-ups. No spreadsheet
+Each festival year supports multiple HA contacts and area leads. This is an
+admin-only catalog; broader contact visibility and annual wishes/allocation
+are separate follow-ups. No spreadsheet
 rows or production data are imported by this change.
 
 ## Next slices
@@ -28,7 +29,10 @@ rows or production data are imported by this change.
    and channel, and check in without granting treasury rights. Only
    authorized Alea finance users reconcile cash, card and MobilePay/Vipps
    or correct an erroneous/duplicate payment. Preserve the original and a
-   traceable correction. Do not expose individual payments as a Finance
+   traceable correction. Replace the existing check-in balance adjustment when real payment entry is
+   enabled: checking in or undoing check-in must not create or undo a payment.
+   Confirm the payment methods permitted at the door before enabling cash.
+   Do not expose individual payments as a Finance
    menu item. Distinguish paying, checking in and receiving bank settlement.
 3. **Dashboards and import:** Budget versus actual and daily sales.
    Provider-neutral participant matching and duplicate protection. Import

@@ -15,11 +15,11 @@ public record OrganizerAreaInput(
     [StringLength(254), EmailAddress] string? AreaEmail
 );
 
+public record OrganizerAreaContactInput(int? UserId, [StringLength(150)] string? Name);
+
 public record OrganizerAreaYearInput(
-    int? HagUserId,
-    int? LeadUserId,
-    [StringLength(150)] string? HagName,
-    [StringLength(150)] string? LeadName,
+    [Required, MaxLength(25)] OrganizerAreaContactInput[] HagContacts,
+    [Required, MaxLength(25)] OrganizerAreaContactInput[] AreaLeads,
     [StringLength(4000)] string? Notes,
     bool BudgetSubmitted
 );
@@ -34,17 +34,18 @@ public class OrganizerAreasController(InfosysDbContext db) : ControllerBase
     public async Task<IActionResult> List([FromQuery, Range(2000, 2100)] int year, CancellationToken ct)
     {
         var areas = await db.OrganizerAreas.AsNoTracking().OrderBy(row => row.NameDanish).ToListAsync(ct);
-        var assignments = await db.OrganizerAreaYears.AsNoTracking().Where(row => row.Year == year)
+        var assignments = await db.OrganizerAreaYears.AsNoTracking().Include(row => row.Contacts).Where(row => row.Year == year)
             .ToDictionaryAsync(row => row.AreaId, ct);
-        return Ok(areas.Select(area => new { area, assignment = assignments.GetValueOrDefault(area.Id) }));
+        return Ok(areas.Select(area => new { area, assignment = assignments.TryGetValue(area.Id, out var assignment) ? Map(assignment) : null }));
     }
 
     [HttpGet("people")]
     public async Task<IActionResult> People(CancellationToken ct) =>
         Ok(await db.Users.AsNoTracking().Where(u => u.IsActive)
             .OrderBy(u => u.FirstName).ThenBy(u => u.LastName).ThenBy(u => u.Username)
-            .Select(u => new { u.Id, Name = (u.FirstName + " " + u.LastName).Trim() == ""
-                ? u.Username : (u.FirstName + " " + u.LastName).Trim() }).ToListAsync(ct));
+            .Select(u => new { u.Id, u.Username, Name = (u.FirstName + " " + u.LastName).Trim() })
+            .Select(u => new { u.Id, Name = u.Name == "" ? u.Username : u.Name })
+            .ToListAsync(ct));
 
     [HttpPost]
     public async Task<IActionResult> Create(OrganizerAreaInput input, CancellationToken ct)
@@ -85,10 +86,17 @@ public class OrganizerAreasController(InfosysDbContext db) : ControllerBase
         if (area is null) return NotFound();
         if (area.IsArchived) return Conflict();
 
-        var assignment = await db.OrganizerAreaYears.FindAsync([id, year], ct);
-        var ids = new[] { input.HagUserId, input.LeadUserId }.OfType<int>().Distinct().ToArray();
-        if (await db.Users.CountAsync(u => ids.Contains(u.Id) && u.IsActive, ct) != ids.Length)
-            return BadRequest(new { message = "Only active Fastasys users can be assigned." });
+        if (input.HagContacts.Any(contact => contact is null) || input.AreaLeads.Any(contact => contact is null))
+            return BadRequest();
+
+        var assignment = await db.OrganizerAreaYears.Include(row => row.Contacts)
+            .SingleOrDefaultAsync(row => row.AreaId == id && row.Year == year, ct);
+        var ids = input.HagContacts.Concat(input.AreaLeads).Select(contact => contact.UserId).OfType<int>().Distinct().ToArray();
+        var existingIds = assignment?.Contacts.Select(contact => contact.UserId).OfType<int>().ToArray() ?? [];
+        var users = await db.Users.Where(user => ids.Contains(user.Id) && (user.IsActive || existingIds.Contains(user.Id)))
+            .ToDictionaryAsync(user => user.Id, user => user, ct);
+        if (users.Count != ids.Length)
+            return BadRequest(new { message = "Only active Fastasys users can be newly assigned." });
 
         if (assignment is null)
         {
@@ -96,15 +104,42 @@ public class OrganizerAreasController(InfosysDbContext db) : ControllerBase
             db.OrganizerAreaYears.Add(assignment);
         }
 
-        assignment.HagUserId = input.HagUserId;
-        assignment.LeadUserId = input.LeadUserId;
-        assignment.HagName = Clean(input.HagName);
-        assignment.LeadName = Clean(input.LeadName);
+        foreach (var contact in assignment.Contacts.ToArray())
+            assignment.Contacts.Remove(contact);
+
+        AddContacts(input.HagContacts, true);
+        AddContacts(input.AreaLeads, false);
         assignment.Notes = Clean(input.Notes);
         assignment.BudgetSubmitted = input.BudgetSubmitted;
         await db.SaveChangesAsync(ct);
-        return Ok(assignment);
+        return Ok(Map(assignment));
+
+        void AddContacts(OrganizerAreaContactInput[] contacts, bool isHagContact)
+        {
+            foreach (var contact in contacts.DistinctBy(contact => contact.UserId is int userId
+                ? $"user:{userId}" : $"name:{Clean(contact.Name)?.ToUpperInvariant()}"))
+            {
+                var name = Clean(contact.Name);
+                if (contact.UserId is int userId)
+                {
+                    var user = users[userId];
+                    name = Clean($"{user.FirstName} {user.LastName}") ?? user.Username;
+                }
+                if (name is null) continue;
+                assignment.Contacts.Add(new OrganizerAreaAssignment { UserId = contact.UserId, Name = name, IsHagContact = isHagContact });
+            }
+        }
     }
+
+    private static OrganizerAreaYearInput Map(OrganizerAreaYear assignment) =>
+        new(
+            assignment.Contacts.Where(contact => contact.IsHagContact).OrderBy(contact => contact.Id)
+                .Select(contact => new OrganizerAreaContactInput(contact.UserId, contact.Name)).ToArray(),
+            assignment.Contacts.Where(contact => !contact.IsHagContact).OrderBy(contact => contact.Id)
+                .Select(contact => new OrganizerAreaContactInput(contact.UserId, contact.Name)).ToArray(),
+            assignment.Notes,
+            assignment.BudgetSubmitted
+        );
 
     private static void Copy(OrganizerArea area, OrganizerAreaInput input)
     {

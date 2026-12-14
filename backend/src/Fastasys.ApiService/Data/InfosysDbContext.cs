@@ -206,8 +206,13 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
         {
             year.HasKey(row => new { row.AreaId, row.Year });
             year.HasOne<OrganizerArea>().WithMany().HasForeignKey(row => row.AreaId).OnDelete(DeleteBehavior.Restrict);
-            year.HasOne<User>().WithMany().HasForeignKey(row => row.HagUserId).OnDelete(DeleteBehavior.SetNull);
-            year.HasOne<User>().WithMany().HasForeignKey(row => row.LeadUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+        modelBuilder.Entity<OrganizerAreaAssignment>(assignment =>
+        {
+            assignment.Property(row => row.Name).HasMaxLength(150);
+            assignment.HasOne<User>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.SetNull);
+            assignment.HasOne<OrganizerAreaYear>().WithMany(row => row.Contacts)
+                .HasForeignKey(row => new { row.AreaId, row.Year }).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<Country>().HasData(CountrySeed.All);
 

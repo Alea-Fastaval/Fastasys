@@ -7,10 +7,18 @@ public class OrganizerAreaYear
 {
     public int AreaId { get; set; }
     public int Year { get; set; }
-    public int? HagUserId { get; set; }
-    public int? LeadUserId { get; set; }
-    public string? HagName { get; set; }
-    public string? LeadName { get; set; }
     public string? Notes { get; set; }
     public bool BudgetSubmitted { get; set; }
+    public ICollection<OrganizerAreaAssignment> Contacts { get; set; } = new List<OrganizerAreaAssignment>();
+}
+
+[Table("organizer_area_assignments")]
+public class OrganizerAreaAssignment
+{
+    public int Id { get; set; }
+    public int AreaId { get; set; }
+    public int Year { get; set; }
+    public bool IsHagContact { get; set; }
+    public int? UserId { get; set; }
+    public string Name { get; set; } = string.Empty;
 }

@@ -44,32 +44,45 @@
   } @if (yearEditor; as editor) {
   <form class="editor" (ngSubmit)="saveYear()">
     <h2>{{ editor.row.area.nameDanish }} · {{ year() }}</h2>
-    <label
-      >{{ 'organizerAreas.hag' | translate }}
-      <select name="hagUser" [(ngModel)]="editor.input.hagUserId">
-        <option [ngValue]="null">{{ 'organizerAreas.noUser' | translate }}</option>
-        @for (person of people(); track person.id) {
-        <option [ngValue]="person.id">{{ person.name }}</option>
+    @for (group of contactGroups; track group.key) {
+    <fieldset>
+      <legend>{{ group.label | translate }}</legend>
+      @for (contact of editor.input[group.key]; track contact; let index = $index) {
+      <div class="contact">
+        <label
+          >{{ 'organizerAreas.account' | translate }}
+          <select [name]="group.key + '-user-' + index" [(ngModel)]="contact.userId">
+            <option [ngValue]="null">{{ 'organizerAreas.noUser' | translate }}</option>
+            @if (contact.userId !== null && !isListed(contact.userId)) {
+            <option [ngValue]="contact.userId">{{ contact.name }}</option>
+            } @for (person of people(); track person.id) {
+            <option [ngValue]="person.id">{{ person.name }}</option>
+            }
+          </select>
+        </label>
+        @if (contact.userId === null) {
+        <label
+          >{{ 'organizerAreas.fallbackName' | translate }}
+          <input appInput [name]="group.key + '-name-' + index" maxlength="150" [(ngModel)]="contact.name" />
+        </label>
         }
-      </select>
-    </label>
-    <label
-      >{{ 'organizerAreas.fallbackName' | translate }}
-      <input appInput name="hagName" maxlength="150" [(ngModel)]="editor.input.hagName"
-    /></label>
-    <label
-      >{{ 'organizerAreas.lead' | translate }}
-      <select name="leadUser" [(ngModel)]="editor.input.leadUserId">
-        <option [ngValue]="null">{{ 'organizerAreas.noUser' | translate }}</option>
-        @for (person of people(); track person.id) {
-        <option [ngValue]="person.id">{{ person.name }}</option>
-        }
-      </select>
-    </label>
-    <label
-      >{{ 'organizerAreas.fallbackName' | translate }}
-      <input appInput name="leadName" maxlength="150" [(ngModel)]="editor.input.leadName"
-    /></label>
+        <app-button
+          appearance="quiet"
+          [disabled]="busy()"
+          [label]="'organizerAreas.removeContact' | translate"
+          (click)="removeContact(editor.input[group.key], index)"
+        />
+      </div>
+      }
+      <app-button
+        appearance="quiet"
+        icon="plus"
+        [disabled]="busy() || editor.input[group.key].length >= 25"
+        [label]="'organizerAreas.addContact' | translate"
+        (click)="addContact(editor.input[group.key])"
+      />
+    </fieldset>
+    }
     <label
       >{{ 'organizerAreas.notes' | translate }}
       <textarea name="notes" maxlength="4000" [(ngModel)]="editor.input.notes"></textarea>
@@ -122,8 +135,8 @@
           <th scope="row">{{ row.area.nameDanish }}</th>
           <td>{{ row.area.subcategory || '–' }}</td>
           <td>@if (row.area.areaEmail; as email) { <a [href]="'mailto:' + email">{{ email }}</a> } @else { – }</td>
-          <td>{{ contact(row.assignment?.hagUserId, row.assignment?.hagName) }}</td>
-          <td>{{ contact(row.assignment?.leadUserId, row.assignment?.leadName) }}</td>
+          <td>{{ contactNames(row.assignment?.hagContacts) }}</td>
+          <td>{{ contactNames(row.assignment?.areaLeads) }}</td>
           <td>{{ (row.assignment?.budgetSubmitted ? 'organizerAreas.yes' : 'organizerAreas.no') | translate }}</td>
           <td>
             <div class="actions">

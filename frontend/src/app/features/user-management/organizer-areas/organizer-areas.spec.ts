@@ -37,10 +37,16 @@ describe('Organizer areas', () => {
     component.editYear(row);
     const editor = component.yearEditor;
     if (!editor) throw new Error('The year editor did not open');
-    editor.input.leadUserId = 42;
+    editor.input.areaLeads = [
+      { userId: 42, name: null },
+      { userId: null, name: 'Anden ansvarlig' },
+    ];
     const save = component.saveYear();
     const update = http.expectOne({ method: 'PUT', url: endpoint + '/8/years/2027' });
-    expect(update.request.body).toMatchObject({ leadUserId: 42, budgetSubmitted: false });
+    expect(update.request.body).toMatchObject({
+      areaLeads: [{ userId: 42 }, { name: 'Anden ansvarlig' }],
+      budgetSubmitted: false,
+    });
     expect(update.request.body).not.toHaveProperty('nameDanish');
     update.flush({});
     await Promise.resolve();

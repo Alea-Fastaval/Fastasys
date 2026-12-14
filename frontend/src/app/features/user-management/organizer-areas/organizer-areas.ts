@@ -12,11 +12,13 @@ interface AreaInput {
   subcategory: string | null;
   areaEmail: string | null;
 }
+interface Contact {
+  userId: number | null;
+  name: string | null;
+}
 interface Assignment {
-  hagUserId: number | null;
-  leadUserId: number | null;
-  hagName: string | null;
-  leadName: string | null;
+  hagContacts: Contact[];
+  areaLeads: Contact[];
   notes: string | null;
   budgetSubmitted: boolean;
 }
@@ -72,8 +74,30 @@ export class OrganizerAreasComponent implements OnInit {
     }
   }
 
-  public contact(id: number | null | undefined, fallback: string | null | undefined) {
-    return this.people().find(person => person.id === id)?.name || fallback || '–';
+  readonly contactGroups = [
+    { key: 'hagContacts', label: 'organizerAreas.hag' },
+    { key: 'areaLeads', label: 'organizerAreas.lead' },
+  ] as const;
+
+  public contactNames(contacts: Contact[] | undefined) {
+    return (
+      contacts
+        ?.map(contact => this.people().find(person => person.id === contact.userId)?.name || contact.name)
+        .filter(Boolean)
+        .join(', ') || '–'
+    );
+  }
+
+  public isListed(id: number) {
+    return this.people().some(person => person.id === id);
+  }
+
+  public addContact(contacts: Contact[]) {
+    contacts.push({ userId: null, name: null });
+  }
+
+  public removeContact(contacts: Contact[], index: number) {
+    contacts.splice(index, 1);
   }
 
   public editArea(row?: AreaRow) {
@@ -87,15 +111,12 @@ export class OrganizerAreasComponent implements OnInit {
     this.yearEditor = {
       row,
       input: row.assignment
-        ? { ...row.assignment }
-        : {
-            hagUserId: null,
-            leadUserId: null,
-            hagName: null,
-            leadName: null,
-            notes: null,
-            budgetSubmitted: false,
-          },
+        ? {
+            ...row.assignment,
+            hagContacts: row.assignment.hagContacts.map(contact => ({ ...contact })),
+            areaLeads: row.assignment.areaLeads.map(contact => ({ ...contact })),
+          }
+        : { hagContacts: [], areaLeads: [], notes: null, budgetSubmitted: false },
     };
   }
 

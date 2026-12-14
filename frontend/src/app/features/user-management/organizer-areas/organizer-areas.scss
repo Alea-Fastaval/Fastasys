@@ -43,3 +43,14 @@ textarea {
 .table-wrap {
   overflow-x: auto;
 }
+
+fieldset {
+  min-width: 0;
+  border: 1px solid var(--ant-color-border, GrayText);
+  border-radius: 0.375rem;
+}
+.contact {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 0.5rem;
+}
