@@ -48,12 +48,12 @@
         <div class="choose">
           <div class="form-field">
             <label for="entrance-food-wear-food">{{ 'participants.entranceFood.meals' | translate }}</label>
-            <nz-select nzId="entrance-food-wear-food" name="chosenFoodKey" [(ngModel)]="chosenFoodKey">
-              <nz-option [nzValue]="null" [nzLabel]="('participants.entranceFoodWear.choose' | translate)" />
+            <app-select inputId="entrance-food-wear-food" name="chosenFoodKey" [(ngModel)]="chosenFoodKey">
+              <app-select-option [value]="null" [label]="'participants.entranceFoodWear.choose' | translate" />
               @for (choice of p.choices; track foodKey(choice)) {
-              <nz-option [nzValue]="foodKey(choice)" [nzLabel]="foodText(choice)" />
+              <app-select-option [value]="foodKey(choice)" [label]="foodText(choice)" />
               }
-            </nz-select>
+            </app-select>
           </div>
           <app-button class="add-food" [disabled]="chosenFoodKey === null" (click)="addFood()" icon="plus">
             {{ 'participants.entranceFoodWear.add' | translate }}

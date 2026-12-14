@@ -32,7 +32,7 @@ section + section {
   gap: 0 1rem;
 
   .form-field {
-    min-width: 320px;
+    min-width: min(100%, 320px);
   }
 
   .narrow {
@@ -47,7 +47,7 @@ section + section {
 
 // The wear section has more selects; they wrap onto more lines
 .wear .choose .form-field:not(.narrow) {
-  min-width: 240px;
+  min-width: min(100%, 240px);
 }
 
 .row-list {

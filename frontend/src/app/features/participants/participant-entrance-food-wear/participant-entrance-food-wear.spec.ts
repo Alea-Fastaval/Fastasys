@@ -1,3 +1,4 @@
+import { selectLabel } from '@shared/components/select/select.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -277,8 +278,14 @@ describe('ParticipantEntranceFoodWearComponent', () => {
     const { fixture, component, navigate, flash } = await render(['food_participant_edit']);
     const element = fixture.nativeElement as HTMLElement;
 
-    component.chosenFoodKey = '15:2027-03-26';
-    component.addFood();
+    const foodSelect = element.querySelector('app-select[name="chosenFoodKey"]');
+    const add = element.querySelector<HTMLButtonElement>('.add-food button');
+    expect(add?.disabled).toBe(true);
+    selectLabel(fixture, foodSelect, component.foodText(sandwich));
+    expect(component.chosenFoodKey).toBe('15:2027-03-26');
+    expect(add?.disabled).toBe(false);
+    add?.click();
+    fixture.detectChanges();
     component.chosenFoodKey = '10:2027-03-25';
     component.addFood();
     // Already listed: nothing is added
