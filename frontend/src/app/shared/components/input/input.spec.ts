@@ -83,3 +83,37 @@ it('keeps the native field IDs, browser validation, numeric model, form reset an
   focus.click();
   expect(document.activeElement).toBe(notes);
 });
+
+@Component({
+  imports: [Input],
+  template: `
+    <app-input [label]="label()" />
+    <app-input multiline label="Notes" />
+    <app-input label="Explicit" inputId="known-field" />
+    <app-input ariaLabel="Search" />
+  `,
+})
+class LabelsHost {
+  readonly label = signal('Name');
+}
+
+it('links visible labels to distinct native fields and supports translated labels and explicit IDs', () => {
+  const fixture = TestBed.createComponent(LabelsHost);
+  fixture.detectChanges();
+  const el = fixture.nativeElement as HTMLElement;
+  const [name, notes, explicit] = Array.from(el.querySelectorAll('label'));
+  const [nameInput, notesInput, explicitInput, search] = Array.from(el.querySelectorAll('input, textarea'));
+  expect(name.textContent?.trim()).toBe('Name');
+  expect(name.control).toBe(nameInput);
+  expect(notes.control).toBe(notesInput);
+  expect(name.htmlFor).not.toBe(notes.htmlFor);
+  expect(explicit.htmlFor).toBe('known-field');
+  expect(explicit.control).toBe(explicitInput);
+  expect(search.getAttribute('aria-label')).toBe('Search');
+  const id = name.htmlFor;
+  fixture.componentInstance.label.set('Navn');
+  fixture.detectChanges();
+  expect(name.textContent?.trim()).toBe('Navn');
+  expect(name.htmlFor).toBe(id);
+  expect(name.control).toBe(nameInput);
+});

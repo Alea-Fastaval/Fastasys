@@ -31,11 +31,14 @@ implement it. Label any prototype behavior that the PR does not implement.
    `bare` variant for controls whose layout is part of their parent
    (for example a step indicator or a table disclosure).
    Use `app-input` for text, number, date and time fields, and set `multiline`
-   for longer text. Set `inputId` to match the label’s `for`. Use
-   `app-checkbox` for checkbox fields; use `input[type=checkbox][appCheckbox]` when native
+   for longer text. Pass the visible label as `label` (for example
+   `<app-input label="Navn" />`); the component associates it with the native
+   field automatically. Use `inputId` only if you need an explicit native field ID,
+   such as for an external `<label for="…">`. For an intentionally visually
+   unlabeled field, supply `ariaLabel` instead. Use `app-checkbox` for checkbox fields; use `input[type=checkbox][appCheckbox]` when native
    constraint validation or native events are needed.
    Use `app-card`, `app-badge` and the date controls in the catalog. Use `app-select` for dropdowns that select a value; keep
-   action menus separate. Give the input a label via `inputId` and
+   action menus separate. Give the select a label via `inputId` and
    `for`, or wrap the control in its label. Use its `native` variant
    only in a native modal dialog or when the form relies on browser
    validation. Show status in text, not color alone.

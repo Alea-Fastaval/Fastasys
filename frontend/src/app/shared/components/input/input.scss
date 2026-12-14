@@ -4,6 +4,12 @@
   min-inline-size: 0;
 }
 
+label {
+  display: block;
+  margin-block-end: var(--fs-space-1);
+  font-weight: 600;
+}
+
 input,
 textarea {
   box-sizing: border-box;

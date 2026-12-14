@@ -23,6 +23,8 @@ import { NzInputDirective } from 'ng-zorro-antd/input';
 type NativeField = HTMLInputElement | HTMLTextAreaElement;
 type InputValue = string | number | null;
 
+let nextInputId = 0;
+
 @Component({
   selector: 'app-input',
   imports: [NzInputDirective],
@@ -39,6 +41,7 @@ type InputValue = string | number | null;
 })
 export class Input implements AfterViewInit, ControlValueAccessor, Validator {
   @Bind() type = 'text';
+  @Bind() label: string | null = null;
   @Bind() inputId: string | null = null;
   @Bind() name: string | null = null;
   @Bind() placeholder = '';
@@ -77,6 +80,11 @@ export class Input implements AfterViewInit, ControlValueAccessor, Validator {
 
   @ViewChild('field', { read: ElementRef }) private readonly field?: ElementRef<NativeField>;
   private readonly cdr = inject(ChangeDetectorRef);
+  protected readonly generatedId = `fastasys-input-${nextInputId++}`;
+
+  protected get fieldId(): string | null {
+    return this.inputId || (this.label ? this.generatedId : null);
+  }
   protected displayValue = '';
   protected formDisabled = false;
   protected composing = false;

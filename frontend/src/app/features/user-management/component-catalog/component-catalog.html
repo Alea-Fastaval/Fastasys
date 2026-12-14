@@ -77,12 +77,14 @@
     <div class="specimen-body">
       <div class="form-grid">
         <div class="form-field">
-          <label for="catalog-text">{{ 'catalog.text' | translate }}</label>
-          <app-input inputId="catalog-text" [placeholder]="'catalog.textHint' | translate" />
+          <app-input [label]="'catalog.text' | translate" [placeholder]="'catalog.textHint' | translate" />
         </div>
         <div class="form-field">
-          <label for="catalog-invalid">{{ 'catalog.invalid' | translate }}</label>
-          <app-input inputId="catalog-invalid" ariaInvalid="true" ariaDescribedBy="catalog-invalid-hint" />
+          <app-input
+            [label]="'catalog.invalid' | translate"
+            ariaInvalid="true"
+            ariaDescribedBy="catalog-invalid-hint"
+          />
           <span id="catalog-invalid-hint" class="error-hint">{{ 'catalog.required' | translate }}</span>
         </div>
         <div class="form-field">
@@ -99,14 +101,12 @@
           <app-select inputId="catalog-select-disabled" [options]="options()" value="room" [disabled]="true" />
         </div>
         <div class="form-field">
-          <label for="catalog-date">{{ 'catalog.date' | translate }}</label>
-          <app-input type="date" inputId="catalog-date" value="2027-03-24" />
+          <app-input type="date" [label]="'catalog.date' | translate" value="2027-03-24" />
         </div>
         <div class="form-field">
-          <label for="catalog-date-time">{{ 'catalog.dateTime' | translate }}</label>
           <app-input
             type="datetime-local"
-            inputId="catalog-date-time"
+            [label]="'catalog.dateTime' | translate"
             value="2027-03-24T10:00"
             ariaDescribedBy="catalog-date-time-zone"
           />
@@ -124,8 +124,7 @@
           />
         </div>
         <div class="form-field">
-          <label for="catalog-notes">{{ 'catalog.notes' | translate }}</label>
-          <app-input multiline inputId="catalog-notes" rows="2" />
+          <app-input multiline [label]="'catalog.notes' | translate" rows="2" />
         </div>
       </div>
       <app-divider [compact]="true" />
