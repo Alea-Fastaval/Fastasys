@@ -13,52 +13,52 @@
       <div class="choose">
         <div class="form-field">
           <label for="participant-signups-activityId">{{ 'participants.activities.activity' | translate }}</label>
-          <nz-select
-            nzId="participant-signups-activityId"
+          <app-select
+            inputId="participant-signups-activityId"
             name="activityId"
             [(ngModel)]="activityId"
             (ngModelChange)="activityChanged()"
           >
             @for (activity of activities(p); track activity.id) {
-            <nz-option [nzValue]="activity.id" [nzLabel]="(activity.title) + ' / ' + (activity.titleEnglish)" />
+            <app-select-option [value]="activity.id" [label]="(activity.title) + ' / ' + (activity.titleEnglish)" />
             }
-          </nz-select>
+          </app-select>
         </div>
 
         @if (activity(); as a) {
         <div class="form-field">
           <label for="participant-signups-scheduleId">{{ 'participants.activities.time' | translate }}</label>
-          <nz-select nzId="participant-signups-scheduleId" name="scheduleId" [(ngModel)]="scheduleId">
+          <app-select inputId="participant-signups-scheduleId" name="scheduleId" [(ngModel)]="scheduleId">
             @for (schedule of a.schedules; track schedule.id) {
-            <nz-option [nzValue]="schedule.id" [nzLabel]="(schedule.start | timeSpan: schedule.end)" />
+            <app-select-option [value]="schedule.id" [label]="(schedule.start | timeSpan: schedule.end)" />
             } @empty {
-            <nz-option [nzValue]="null" nzDisabled [nzLabel]="('participants.seats.noSchedules' | translate)" />
+            <app-select-option [value]="null" disabled [label]="('participants.seats.noSchedules' | translate)" />
             }
-          </nz-select>
+          </app-select>
         </div>
         } @if (schedule() && activity(); as a) {
         <div class="form-field narrow">
           <label for="participant-signups-role">{{ 'participants.activities.role' | translate }}</label>
-          <nz-select nzId="participant-signups-role" name="role" [(ngModel)]="role">
-            <nz-option nzValue="Player" [nzLabel]="('runs.roleOptions.Player' | translate)" />
-            <nz-option
-              nzValue="GameMaster"
-              [nzDisabled]="!a.hasGameMasters"
-              [nzLabel]="('runs.roleOptions.GameMaster' | translate)"
+          <app-select inputId="participant-signups-role" name="role" [(ngModel)]="role">
+            <app-select-option value="Player" [label]="('runs.roleOptions.Player' | translate)" />
+            <app-select-option
+              value="GameMaster"
+              [disabled]="!a.hasGameMasters"
+              [label]="('runs.roleOptions.GameMaster' | translate)"
             />
-          </nz-select>
+          </app-select>
         </div>
         } @if (role === 'Player') {
         <div class="form-field narrow">
           <label for="participant-signups-priority">{{ 'participants.signups.priority' | translate }}</label>
-          <nz-select nzId="participant-signups-priority" name="priority" [(ngModel)]="priority">
+          <app-select inputId="participant-signups-priority" name="priority" [(ngModel)]="priority">
             @for (value of priorities; track value) {
-            <nz-option
-              [nzValue]="value"
-              [nzLabel]="('participants.signups.priorityText' | translate: { priority: value.toString() })"
+            <app-select-option
+              [value]="value"
+              [label]="('participants.signups.priorityText' | translate: { priority: value.toString() })"
             />
             }
-          </nz-select>
+          </app-select>
         </div>
         }
 

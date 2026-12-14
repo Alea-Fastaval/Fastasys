@@ -1,11 +1,11 @@
-import { NzIconModule } from 'ng-zorro-antd/icon';
+import { ButtonControl } from '../../shared/components/button/button-control';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
-import { Card, Input, Button, Select } from '@shared/components';
+import { IconControl, Card, Input, Button, Select } from '@shared/components';
 import {
   CriteriaSearchStep,
   OrganizerArea,
@@ -50,7 +50,8 @@ interface SearchRequest {
 @Component({
   selector: 'app-participants',
   imports: [
-    NzIconModule,
+    IconControl,
+    ButtonControl,
     FormsModule,
     RouterLink,
     Button,

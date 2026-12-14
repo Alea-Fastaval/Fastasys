@@ -1,3 +1,4 @@
+import { Input } from '../../shared/components/input/input';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -14,8 +15,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router, RouterLink } from '@angular/router';
-import { NzTableModule } from 'ng-zorro-antd/table';
-import { Button } from '@shared/components';
+import { Table, Button, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 
@@ -34,7 +34,7 @@ interface Organizer {
 
 @Component({
   selector: 'app-organizer-directory',
-  imports: [FormsModule, RouterLink, NzTableModule, Button, TranslatePipe],
+  imports: [Table, Input, Select, SelectChoice, FormsModule, RouterLink, Button, TranslatePipe],
   templateUrl: './organizer-directory.html',
   styleUrl: './organizer-directory.scss',
 })

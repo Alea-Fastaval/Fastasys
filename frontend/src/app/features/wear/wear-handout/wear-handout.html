@@ -10,6 +10,7 @@
       <div>
         <label for="user-id">{{ 'wear.handout.scan' | translate }}</label>
         <input
+          appInput
           #userIdInput
           id="user-id"
           type="text"
@@ -98,7 +99,15 @@
     <p>{{ 'wear.handout.confirmHint' | translate: { count: '' + totalItems() } }}</p>
     } }
     <div class="dialog-actions">
-      <button type="button" class="cancel-dialog" autofocus [disabled]="busy()" (click)="closeConfirmation()">
+      <button
+        appButton
+        appearance="secondary"
+        type="button"
+        class="cancel-dialog"
+        autofocus
+        [disabled]="busy()"
+        (click)="closeConfirmation()"
+      >
         {{ 'common.cancel' | translate }}
       </button>
       <app-button appearance="primary" class="decide" [disabled]="busy()" (click)="decide()">

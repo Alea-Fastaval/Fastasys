@@ -149,7 +149,7 @@ describe('WearTypeFormComponent', () => {
     component.addVariant(form(component));
     fixture.detectChanges();
     await fixture.whenStable();
-    const category = element.querySelector<HTMLSelectElement>('select.new-category');
+    const category = element.querySelector<HTMLSelectElement>('app-select.new-category select');
     assert(category);
     const organizer = [...category.options].find(option => option.textContent?.trim() === 'Arrangør');
     assert(organizer);

@@ -61,24 +61,6 @@
   color: var(--fs-muted);
   font-size: 0.85rem;
 }
-.modal-backdrop {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background: rgba(0, 0, 0, 0.4);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1100;
-}
-.modal-card {
-  width: 100%;
-  max-width: 550px;
-  background: var(--fs-surface);
-  border-radius: 12px;
-}
 .full-width {
   width: 100%;
 }
@@ -124,13 +106,6 @@
   max-inline-size: 15rem;
 }
 
-.role-filter select {
+.role-filter app-select {
   inline-size: 100%;
-  min-block-size: 2.75rem;
-  padding-inline: var(--fs-space-2);
-  border-radius: var(--fs-radius);
-  border: 1px solid var(--fs-control-border);
-  background: var(--fs-raised);
-  color: var(--fs-text);
-  font: inherit;
 }

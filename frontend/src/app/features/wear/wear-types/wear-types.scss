@@ -47,8 +47,8 @@ h2 {
   align-items: center;
 }
 
-.wear-table thead > tr > th,
-.wear-table tbody > tr > :is(th, td) {
+:host ::ng-deep .wear-table thead > tr > th,
+:host ::ng-deep .wear-table tbody > tr > :is(th, td) {
   padding: var(--fs-space-2);
   border-block-start: 0;
   border-block-end: 1px solid var(--fs-divider);
@@ -56,12 +56,12 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.wear-table tbody > tr:last-child > :is(th, td) {
+:host ::ng-deep .wear-table tbody > tr:last-child > :is(th, td) {
   border-block-end: 0;
 }
 
-.wear-table tbody > tr:is(:hover, :focus-within) > :is(th, td),
-.wear-table tbody > tr > :is(th, td).ant-table-cell-row-hover {
+:host ::ng-deep .wear-table tbody > tr:is(:hover, :focus-within) > :is(th, td),
+:host ::ng-deep .wear-table tbody > tr > :is(th, td).ant-table-cell-row-hover {
   background: color-mix(in srgb, var(--fs-selected), var(--fs-surface) 20%);
 }
 
@@ -99,7 +99,7 @@ h2 {
 }
 
 @container (max-width: 37rem) {
-  .wear-table thead {
+  :host ::ng-deep .wear-table thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -107,35 +107,35 @@ h2 {
     overflow: hidden;
   }
 
-  .wear-table tbody {
+  :host ::ng-deep .wear-table tbody {
     display: block;
   }
 
-  .wear-table tbody > tr {
+  :host ::ng-deep .wear-table tbody > tr {
     display: grid;
     gap: var(--fs-space-1);
     padding: var(--fs-space-2);
     border-block-end: 1px solid var(--fs-divider);
   }
 
-  .wear-table tbody > tr:last-child {
+  :host ::ng-deep .wear-table tbody > tr:last-child {
     border-block-end: 0;
   }
 
-  .wear-table tbody > tr > :is(th, td),
-  .wear-table tbody > tr:last-child > :is(th, td) {
+  :host ::ng-deep .wear-table tbody > tr > :is(th, td),
+  :host ::ng-deep .wear-table tbody > tr:last-child > :is(th, td) {
     padding: 0;
     border: 0;
     min-width: 0;
     width: auto;
   }
 
-  .wear-table tbody > tr:is(:hover, :focus-within) {
+  :host ::ng-deep .wear-table tbody > tr:is(:hover, :focus-within) {
     background: color-mix(in srgb, var(--fs-selected), var(--fs-surface) 20%);
   }
 
-  .wear-table tbody > tr:is(:hover, :focus-within) > :is(th, td),
-  .wear-table tbody > tr > :is(th, td).ant-table-cell-row-hover {
+  :host ::ng-deep .wear-table tbody > tr:is(:hover, :focus-within) > :is(th, td),
+  :host ::ng-deep .wear-table tbody > tr > :is(th, td).ant-table-cell-row-hover {
     background: transparent;
   }
 

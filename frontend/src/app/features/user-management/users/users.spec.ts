@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { NzModalComponent } from 'ng-zorro-antd/modal';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -84,6 +86,20 @@ describe('UsersComponent', () => {
     expect(component.formUser.roleIds).toEqual([]);
     component.openEditUserModal(mockUsers[0]);
     expect(component.formUser.roleIds).toEqual([1]);
+  });
+
+  it('uses the standard cancellable modal for the user form', () => {
+    handleInit();
+    httpMock.expectOne('/api/users').flush(mockUsers);
+    httpMock.expectOne('/api/users/roles').flush(mockRoles);
+
+    component.openEditUserModal(mockUsers[0]);
+    fixture.detectChanges();
+
+    const modal = fixture.debugElement.query(By.directive(NzModalComponent)).injector.get(NzModalComponent);
+    expect(component.showUserModal()).toBe(true);
+    modal.nzOnCancel.emit();
+    expect(component.showUserModal()).toBe(false);
   });
 
   it('should toggle active status for a user', () => {

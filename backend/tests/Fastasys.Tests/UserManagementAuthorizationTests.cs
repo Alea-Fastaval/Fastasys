@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
@@ -24,6 +26,11 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
         (HttpMethod.Post, "/api/users/roles"),
         (HttpMethod.Put, "/api/users/roles/1234"),
         (HttpMethod.Delete, "/api/users/roles/1234"),
+        (HttpMethod.Get, "/api/organizer-areas"),
+        (HttpMethod.Get, "/api/organizer-areas/people"),
+        (HttpMethod.Post, "/api/organizer-areas"),
+        (HttpMethod.Put, "/api/organizer-areas/1234"),
+        (HttpMethod.Post, "/api/organizer-areas/1234/remove"),
     ];
 
     [Fact]
@@ -56,6 +63,52 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
                 using var response = await client.GetAsync(path, Ct);
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             }
+        }
+    }
+
+    [Fact]
+    public async Task AdminSavesAllAreaDetailsTogetherAndCanOnlyRemoveUnusedAreas()
+    {
+        var (client, userId) = await AdminClientAsync();
+        using (client)
+        {
+            using var created = await client.PostAsJsonAsync("/api/organizer-areas", new
+            {
+                nameDanish = "Testområde",
+                subcategory = "Økonomi",
+                year = 2027,
+                hagContacts = new[] { new { userId = (int?)userId, name = (string?)null }, new { userId = (int?)null, name = (string?)"Anden HA" } },
+                areaLeads = new[] { new { name = "Uden bruger" } },
+            }, Ct);
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            var id = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetInt32();
+
+            using var used = await client.PostAsJsonAsync($"/api/organizer-areas/{id}/remove",
+                new { confirmation = "Testområde", year = 2027 }, Ct);
+            Assert.Equal(HttpStatusCode.Conflict, used.StatusCode);
+
+            using var empty = await client.PostAsJsonAsync("/api/organizer-areas", new
+            {
+                nameDanish = "Tomt område",
+                year = 2027,
+                hagContacts = Array.Empty<object>(),
+                areaLeads = Array.Empty<object>(),
+            }, Ct);
+            Assert.Equal(HttpStatusCode.Created, empty.StatusCode);
+            var emptyId = (await empty.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetInt32();
+            using var wrong = await client.PostAsJsonAsync($"/api/organizer-areas/{emptyId}/remove",
+                new { confirmation = "Forkert navn", year = 2027 }, Ct);
+            Assert.Equal(HttpStatusCode.Conflict, wrong.StatusCode);
+            using var removed = await client.PostAsJsonAsync($"/api/organizer-areas/{emptyId}/remove",
+                new { confirmation = "Tomt område", year = 2027 }, Ct);
+            Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+            Assert.True((await db.OrganizerAreas.SingleAsync(a => a.Id == emptyId, Ct)).IsArchived);
+            var assignment = await db.OrganizerAreaYears.Include(a => a.Contacts).SingleAsync(a => a.AreaId == id && a.Year == 2027, Ct);
+            Assert.Equal(2, assignment.Contacts.Count(contact => contact.IsHagContact));
+            Assert.Contains(assignment.Contacts, contact => contact.IsHagContact && contact.UserId == userId);
         }
     }
 

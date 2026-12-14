@@ -49,7 +49,10 @@ describe('Accounting overview', () => {
       'DKK750.00',
       'DKK46.50',
     ]);
-    expect(page.textContent).toContain('Rig onkel 500');
+    const tables = [...page.querySelectorAll('app-table')];
+    expect(tables).toHaveLength(2);
+    expect(tables[0].querySelector('tbody')?.textContent).toContain('Rig onkel 500');
+    expect(tables[1].querySelector('tbody')?.textContent).toContain('Cake');
     expect(page.textContent).toContain('Cafe');
     expect(page.textContent).toContain('Cake');
     http

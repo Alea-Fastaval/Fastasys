@@ -1,0 +1,156 @@
+<app-card [title]="'participantPayments.title' | translate">
+  <app-button [expanded]="isOpen()" (click)="toggle()">
+    {{ (isOpen() ? 'participantPayments.close' : 'participantPayments.open') | translate }}
+  </app-button>
+
+  @if (isOpen()) {
+  <section class="payments">
+    @if (busy()) {
+    <p role="status">{{ 'participantPayments.loading' | translate }}</p>
+    } @if (saved()) {
+    <p role="status">{{ saved() | translate }}</p>
+    } @if (error() && !reversing) {
+    <p role="alert">{{ error() | translate }}</p>
+    <app-button appearance="quiet" [disabled]="busy()" (click)="load()"
+      >{{ 'participantPayments.reload' | translate }}</app-button
+    >
+    } @if (register(); as state) {
+    <p><strong>{{ 'participantPayments.balance' | translate }}:</strong> {{ amount(state.amountPaid) }}</p>
+    <p>{{ 'participantPayments.scopeHelp' | translate }}</p>
+    @if (state.entries.length) {
+    <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="'participantPayments.title' | translate">
+      <app-table
+        #payments="fastasysTable"
+        [data]="state.entries"
+        [showPagination]="state.entries.length > 10"
+        [pageSize]="10"
+        size="small"
+      >
+        <ng-template #tableHead>
+          <tr>
+            @for (column of ['reference', 'date', 'amount', 'fee', 'history']; track column) {
+            <th scope="col">{{ ('participantPayments.' + column) | translate }}</th>
+            }
+          </tr>
+        </ng-template>
+        <ng-template #tableBody>
+          @for (entry of payments.displayedRows; track entry.id) {
+          <tr>
+            <th scope="row">{{ entry.bankReference }} @if (entry.note) { <small>{{ entry.note }}</small> }</th>
+            <td>{{ entry.bookingDate }}<small>Fastaval {{ entry.festivalYear }}</small></td>
+            <td>{{ amount(entry.amount) }}</td>
+            <td>{{ amount(entry.bankFee) }}</td>
+            <td>
+              <small
+                >{{ 'participantPayments.auditUser' | translate }} {{ entry.recordedBy }} · {{
+                formatDateTime(entry.recordedAt) }}</small
+              >
+              @if (entry.reversedAt) {
+              <strong>{{ 'participantPayments.reversed' | translate }}</strong>
+              <small
+                >{{ 'participantPayments.auditUser' | translate }} {{ entry.reversedBy }} · {{
+                formatDateTime(entry.reversedAt) }}</small
+              >
+              <small>{{ entry.reversalReason }}</small>
+              } @else if (entry.festivalYear === state.festivalYear) {
+              <app-button appearance="danger" size="small" [disabled]="busy()" (click)="beginReverse(entry)">
+                {{ 'participantPayments.reverse' | translate }}
+              </app-button>
+              }
+            </td>
+          </tr>
+          }
+        </ng-template>
+      </app-table>
+    </div>
+    } @else {
+    <p>{{ 'participantPayments.empty' | translate }}</p>
+    } @if (state.canRecord) {
+    <form class="editor" #transfer="ngForm" (ngSubmit)="record()">
+      <h3>{{ 'participantPayments.manual' | translate }} · Fastaval {{ state.festivalYear }}</h3>
+      <p>{{ 'participantPayments.manualHelp' | translate }}</p>
+      <div class="fields">
+        <label
+          >{{ 'participantPayments.date' | translate }}<input
+            appInput
+            type="date"
+            name="bookingDate"
+            required
+            [(ngModel)]="draft.bookingDate"
+        /></label>
+        <label
+          >{{ 'participantPayments.reference' | translate }}<input
+            appInput
+            name="bankReference"
+            maxlength="120"
+            required
+            [(ngModel)]="draft.bankReference"
+        /></label>
+        <label
+          >{{ 'participantPayments.amount' | translate }}<input
+            appInput
+            type="number"
+            step="1"
+            min="1"
+            max="10000000"
+            name="amount"
+            required
+            [(ngModel)]="draft.amount"
+        /></label>
+        <label
+          >{{ 'participantPayments.fee' | translate }}<input
+            appInput
+            type="number"
+            step="0.01"
+            min="0"
+            max="10000000"
+            name="fee"
+            [(ngModel)]="draft.bankFee"
+        /></label>
+      </div>
+      <label
+        >{{ 'participantPayments.note' | translate }}<textarea
+          appInput
+          name="note"
+          maxlength="1000"
+          rows="2"
+          [(ngModel)]="draft.note"
+        ></textarea>
+      </label>
+      <app-button type="submit" appearance="primary" [disabled]="!!transfer.invalid || busy()">
+        {{ 'participantPayments.record' | translate }}
+      </app-button>
+    </form>
+    } @else {
+    <p>{{ 'participantPayments.unavailable' | translate }}</p>
+    } }
+  </section>
+  }
+</app-card>
+<app-modal
+  [visible]="!!reversing"
+  [title]="'participantPayments.reverse' | translate"
+  [okText]="'participantPayments.reverse' | translate"
+  [cancelText]="'participants.cancel' | translate"
+  [okDanger]="true"
+  [okLoading]="busy()"
+  [okDisabled]="!reason.trim() || busy()"
+  [maskClosable]="!busy()"
+  [keyboard]="!busy()"
+  [closable]="!busy()"
+  (cancelled)="reversing = null"
+  (confirmed)="reverse()"
+>
+  <ng-template>
+    @if (reversing; as entry) {
+    <p>{{ entry.bankReference }} · {{ amount(entry.amount) }}</p>
+    <p>{{ 'participantPayments.reverseHelp' | translate }}</p>
+    <label class="reason"
+      >{{ 'participantPayments.reason' | translate }}
+      <textarea appInput [(ngModel)]="reason" maxlength="1000" required></textarea>
+    </label>
+    @if (error()) {
+    <p role="alert">{{ error() | translate }}</p>
+    } }
+  </ng-template>
+</app-modal>

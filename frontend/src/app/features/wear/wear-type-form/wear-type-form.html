@@ -80,9 +80,9 @@
           />
         </div>
         <div class="checkboxes">
-          <label nz-checkbox name="isRequired" [(ngModel)]="f.isRequired">
+          <app-checkbox name="isRequired" [(ngModel)]="f.isRequired">
             {{ 'wear.fields.isRequired' | translate }}
-          </label>
+          </app-checkbox>
         </div>
       </div>
 
@@ -225,19 +225,20 @@
           <tr>
             <td>
               <!-- Native options remain interactive inside the catalog's modal dialog. -->
-              <select
+              <app-select
+                native
                 class="new-category"
-                id="wear-type-form-new-category"
+                inputId="wear-type-form-new-category"
                 name="newCategoryId"
-                [attr.aria-label]="'wear.fields.category' | translate"
+                [ariaLabel]="'wear.fields.category' | translate"
                 [(ngModel)]="newCategoryId"
                 [disabled]="!freeCategories(f).length"
               >
-                <option [ngValue]="null">{{ 'wear.fields.category' | translate }}</option>
+                <app-select-option [value]="null" [label]="'wear.fields.category' | translate" />
                 @for (category of freeCategories(f); track category.id) {
-                <option [ngValue]="category.id">{{ category.name }}</option>
+                <app-select-option [value]="category.id" [label]="category.name" />
                 }
-              </select>
+              </app-select>
             </td>
             <td>
               <div class="price">

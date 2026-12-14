@@ -18,12 +18,20 @@
   } @else if (error(); as errorKey) {
   <section class="notice error" role="alert">
     <p>{{ errorKey | translate }}</p>
-    <button type="button" class="quiet-action" (click)="load()">{{ 'access.retry' | translate }}</button>
+    <button appButton appearance="quiet" type="button" class="quiet-action" (click)="load()">
+      {{ 'access.retry' | translate }}
+    </button>
   </section>
   } @else {
   <section class="access-card access-form">
     <label for="access-catalog-search">{{ 'access.search' | translate }}</label>
-    <input id="access-catalog-search" type="search" [value]="query()" (input)="query.set($any($event.target).value)" />
+    <input
+      appInput
+      id="access-catalog-search"
+      type="search"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+    />
     <p class="muted" role="status">{{ count() }} / {{ catalog().length }} {{ 'access.rightsCount' | translate }}</p>
   </section>
   <div class="catalog-groups">

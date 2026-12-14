@@ -1,0 +1,137 @@
+.budget-page,
+.editor {
+  display: grid;
+  gap: var(--fs-space-3);
+  min-width: 0;
+}
+
+.budget-header,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+  align-items: flex-start;
+}
+
+.budget-header {
+  justify-content: space-between;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+.budget-header p,
+small {
+  color: var(--fs-muted);
+}
+
+small {
+  display: block;
+}
+
+.scope-selector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--fs-space-2);
+  margin-block-start: var(--fs-space-2);
+}
+
+.scope-selector label {
+  display: grid;
+  gap: var(--fs-space-1);
+}
+
+.panel > p {
+  margin-block-end: var(--fs-space-2);
+}
+
+.panel,
+.workflow {
+  border-radius: 0.625rem;
+  padding: var(--fs-space-3);
+  border: 1px solid var(--fs-divider);
+  background: var(--fs-surface);
+}
+
+.workflow {
+  background: var(--fs-canvas);
+}
+
+.panel h2,
+.workflow h2 {
+  font-size: 1.125rem;
+  margin-bottom: var(--fs-space-2);
+}
+
+.workflow ol {
+  margin: 0 0 var(--fs-space-2);
+  padding-inline-start: 1.2rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--fs-space-3);
+}
+
+.workflow li[aria-current='step'] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.metrics {
+  display: grid;
+  gap: var(--fs-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.metrics strong {
+  font-size: 1.25rem;
+}
+
+.table-wrap {
+  overflow: auto;
+}
+
+app-table {
+  display: block;
+  min-width: 46rem;
+}
+
+th[scope='row'] {
+  padding: var(--fs-space-2);
+  text-align: start;
+  border-block-end: 1px solid var(--fs-divider);
+}
+
+.amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plain-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.plain-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: var(--fs-space-2);
+  gap: var(--fs-space-2);
+  border-block-start: 1px solid var(--fs-divider);
+}
+
+.editor label {
+  display: grid;
+  gap: var(--fs-space-1);
+}
+
+.scope-selector app-select {
+  min-width: min(100%, 12rem);
+}

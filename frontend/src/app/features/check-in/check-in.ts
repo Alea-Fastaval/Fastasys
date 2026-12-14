@@ -1,3 +1,4 @@
+import { Input } from '../../shared/components/input/input';
 import { AfterViewInit, Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -35,7 +36,7 @@ const ERROR_KEYS: Record<string, string> = {
 // request runs, new scans are ignored. Infosys's sounds aren't ported (agreed 2026-12-08).
 @Component({
   selector: 'app-check-in',
-  imports: [Button, FormsModule, Card, TranslatePipe],
+  imports: [Input, Button, FormsModule, Card, TranslatePipe],
   templateUrl: './check-in.html',
   styleUrl: './check-in.scss',
 })

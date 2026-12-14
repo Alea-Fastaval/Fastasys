@@ -2,6 +2,7 @@
 
 import '@angular/compiler';
 import { fastasysIcons } from './app/shared/components/icons';
+import { provideNzConfig } from 'ng-zorro-antd/core/config';
 import { NgModule } from '@angular/core';
 import { getTestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -20,7 +21,7 @@ beforeEach(() => {
   localStorage.setItem('fastasys_lang', 'en');
 });
 
-@NgModule({ providers: [fastasysIcons] })
+@NgModule({ providers: [fastasysIcons, provideNzConfig({ icon: { nzTheme: 'fill' } })] })
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- keep the providers across TestBed resets
 class FastasysIconTestingModule {}
 

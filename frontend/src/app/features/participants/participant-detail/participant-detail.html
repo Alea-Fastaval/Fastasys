@@ -13,10 +13,12 @@
   </header>
 
   <!-- Infosys's buttons above the page: Print spillerseddel, Check in, Send tilmeldings email and the payment mode. Only
-       Check in is ported; see ParticipantActionsComponent for the others. -->
+       Check in is ported here; audited bank transfers are handled on the Payments card. -->
   @if (participant(); as p) {
   <app-participant-actions [participant]="p" (checkedIn)="refresh()" />
-  @if (p.canEdit && !p.details?.isAnnulled) {
+  @if (mayManageBankPayments()) {
+  <app-participant-payments [participantId]="p.id" (updated)="refresh()" />
+  } @if (p.canEdit && !p.details?.isAnnulled) {
   <app-participant-sheet-preview [participantId]="p.id" />
   } } @if (flash(); as f) {
   <p class="flash" [class.error]="f.type === 'error'">{{ 'participants.messages.' + f.key | translate }}</p>
@@ -33,44 +35,48 @@
       <dd class="editing">
         <form class="inline-editor" (ngSubmit)="submitEdit(def)" (keydown.escape)="cancelEdit()">
           @switch (def.kind) { @case ('yesNo') {
-          <select name="value" [(ngModel)]="e.value">
-            <option [ngValue]="true">{{ 'participants.yes' | translate }}</option>
-            <option [ngValue]="false">{{ 'participants.no' | translate }}</option>
-          </select>
+          <app-select name="value" [(ngModel)]="e.value">
+            <app-select-option [value]="true" [label]="'participants.yes' | translate" />
+            <app-select-option [value]="false" [label]="'participants.no' | translate" />
+          </app-select>
           } @case ('select') {
-          <select name="value" [(ngModel)]="e.value">
+          <app-select name="value" [(ngModel)]="e.value">
             @for (option of def.options(); track option.value) {
-            <option [ngValue]="option.value">{{ option.label ?? (option.labelKey | translate) }}</option>
+            <app-select-option [value]="option.value" [label]="option.label ?? (option.labelKey | translate)" />
             }
-          </select>
+          </app-select>
           } @case ('date') {
-          <input type="date" name="value" [(ngModel)]="e.value" />
+          <input appInput type="date" name="value" [(ngModel)]="e.value" />
           } @case ('number') {
-          <input type="number" name="value" [(ngModel)]="e.value" />
+          <input appInput type="number" name="value" [(ngModel)]="e.value" />
           } @case ('optionalNumber') {
-          <input type="number" name="value" [(ngModel)]="e.value" />
+          <input appInput type="number" name="value" [(ngModel)]="e.value" />
           } @case ('pronouns') {
-          <select name="first" [ngModel]="e.pronouns.first" (ngModelChange)="changeFirstPronoun($event)">
+          <app-select name="first" [ngModel]="e.pronouns.first" (ngModelChange)="changeFirstPronoun($event)">
             @if (!e.pronouns.first) {
-            <option value="" disabled></option>
+            <app-select-option value="" disabled label="" />
             } @for (code of pronounFirstChoices; track code) {
-            <option [value]="code" [disabled]="code === e.pronouns.second">
-              {{ pronounWord(code, p.preferredLanguage) }}
-            </option>
+            <app-select-option
+              [value]="code"
+              [disabled]="code === e.pronouns.second"
+              [label]="pronounWord(code, p.preferredLanguage)"
+            />
             }
-          </select>
+          </app-select>
           @if (hasSecondPronoun(e.pronouns)) {
           <span>/</span>
-          <select name="second" [ngModel]="e.pronouns.second" (ngModelChange)="changeSecondPronoun($event)">
-            <option value=""></option>
+          <app-select name="second" [ngModel]="e.pronouns.second" (ngModelChange)="changeSecondPronoun($event)">
+            <app-select-option value="" label="" />
             @for (code of pronounCodes; track code) {
-            <option [value]="code" [disabled]="code === e.pronouns.first">
-              {{ pronounWord(code, p.preferredLanguage) }}
-            </option>
+            <app-select-option
+              [value]="code"
+              [disabled]="code === e.pronouns.first"
+              [label]="pronounWord(code, p.preferredLanguage)"
+            />
             }
-          </select>
+          </app-select>
           } } @default {
-          <input type="text" name="value" [(ngModel)]="e.value" />
+          <input appInput type="text" name="value" [(ngModel)]="e.value" />
           } }
           <app-button type="submit" [disabled]="!canSubmit(def, e)">{{ 'participants.ok' | translate }}</app-button>
           <app-button appearance="quiet" (click)="cancelEdit()"> {{ 'participants.cancel' | translate }} </app-button>
@@ -78,11 +84,11 @@
       </dd>
       } @else {
       <dd
-        [class.editable]="p.canEdit"
-        [attr.tabindex]="p.canEdit ? 0 : null"
+        [class.editable]="p.canEdit && !(def.field === 'amountPaid' && p.hasAuditedPayments)"
+        [attr.tabindex]="p.canEdit && !(def.field === 'amountPaid' && p.hasAuditedPayments) ? 0 : null"
         [attr.title]="p.canEdit ? ('participants.clickToEdit' | translate) : null"
-        (click)="startEdit(def, p)"
-        (keydown.enter)="startEdit(def, p)"
+        (click)="!(def.field === 'amountPaid' && p.hasAuditedPayments) && startEdit(def, p)"
+        (keydown.enter)="!(def.field === 'amountPaid' && p.hasAuditedPayments) && startEdit(def, p)"
       >
         @switch (def.kind) { @case ('yesNo') { @if (def.field === 'isAnnulled') {
         <!-- Infosys writes Annulleret with a capital and marks it red when it is ja -->
@@ -232,6 +238,7 @@
         @if (editor()?.field === note.field && editor(); as e) {
         <form class="note-editor" (ngSubmit)="submitEdit(note)" (keydown.escape)="cancelEdit()">
           <textarea
+            appInput
             appFocusOnShow
             name="value"
             rows="6"

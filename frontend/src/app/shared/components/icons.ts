@@ -67,7 +67,6 @@ import {
 import diceFiveBold from '@phosphor-icons/core/bold/dice-five-bold.svg' with { loader: 'text' };
 import forkKnifeFill from '@phosphor-icons/core/fill/fork-knife-fill.svg' with { loader: 'text' };
 import ticketFill from '@phosphor-icons/core/fill/ticket-fill.svg' with { loader: 'text' };
-import { provideNzConfig } from 'ng-zorro-antd/core/config';
 import { NzIconService, provideNzIcons } from 'ng-zorro-antd/icon';
 
 @Injectable()
@@ -153,7 +152,6 @@ const iconDefinitions: IconDefinition[] = [
 export const fastasysIconExamples = iconDefinitions.map(({ name, theme }) => ({ name, theme }));
 
 export const fastasysIcons = makeEnvironmentProviders([
-  provideNzConfig({ icon: { nzTheme: 'fill' } }),
   provideNzIcons(iconDefinitions),
   { provide: NzIconService, useClass: FastasysIconService },
 ]);

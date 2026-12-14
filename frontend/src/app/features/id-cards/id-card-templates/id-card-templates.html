@@ -16,6 +16,7 @@
       <app-card>
         <div class="name-row">
           <input
+            appInput
             type="text"
             class="template-name"
             [attr.aria-label]="'idCardTemplates.name' | translate"
@@ -67,20 +68,27 @@
             <p class="item-type">{{ 'idCardTemplates.type' | translate }}: {{ itemTypeKey(item.type) | translate }}</p>
             <div class="pair">
               <label
-                >X: <input type="number" [ngModel]="item.x" (change)="setPosition('x', $any($event.target).value)"
+                >X:
+                <input appInput type="number" [ngModel]="item.x" (change)="setPosition('x', $any($event.target).value)"
               /></label>
               <label
-                >Y: <input type="number" [ngModel]="item.y" (change)="setPosition('y', $any($event.target).value)"
+                >Y:
+                <input appInput type="number" [ngModel]="item.y" (change)="setPosition('y', $any($event.target).value)"
               /></label>
             </div>
             <div class="pair">
               <label
                 >W:
-                <input type="number" [ngModel]="item.width" (change)="setPosition('width', $any($event.target).value)"
+                <input
+                  appInput
+                  type="number"
+                  [ngModel]="item.width"
+                  (change)="setPosition('width', $any($event.target).value)"
               /></label>
               <label
                 >H:
                 <input
+                  appInput
                   type="number"
                   [ngModel]="item.height"
                   (change)="setPosition('height', $any($event.target).value)"
@@ -89,21 +97,22 @@
             <label
               >{{ 'idCardTemplates.rotation' | translate }}:
               <input
+                appInput
                 type="number"
                 [ngModel]="item.rotation"
                 (change)="setPosition('rotation', $any($event.target).value)"
             /></label>
             @if (item.type === 'Text') {
-            <select
+            <app-select
               class="data-source"
-              [attr.aria-label]="'idCardTemplates.dataSource' | translate"
+              [ariaLabel]="'idCardTemplates.dataSource' | translate"
               [ngModel]="item.dataSource"
               (ngModelChange)="setDataSource($event)"
             >
               @for (source of dataSources; track source) {
-              <option [ngValue]="source">{{ 'idCardTemplates.dataSources.' + source | translate }}</option>
+              <app-select-option [value]="source" [label]="'idCardTemplates.dataSources.' + source | translate" />
               }
-            </select>
+            </app-select>
             }
             <app-button appearance="quiet" class="remove-item" (click)="removeSelected()" icon="minus-circle">
               {{ 'idCardTemplates.removeItem' | translate }}
@@ -159,7 +168,9 @@
               (click)="remove(template)"
               icon="minus-circle"
             />
-            <button type="button" class="template-name-button" (click)="activate(template)">{{ template.name }}</button>
+            <button appButton appearance="bare" type="button" class="template-name-button" (click)="activate(template)">
+              {{ template.name }}
+            </button>
             <app-button
               appearance="quiet"
               class="copy-template"
@@ -172,6 +183,7 @@
           }
           <li class="add-template">
             <input
+              appInput
               type="text"
               name="newName"
               [attr.aria-label]="'idCardTemplates.newTemplate' | translate"
@@ -196,12 +208,12 @@
           <li>
             <label
               >{{ category.name }}
-              <select [ngModel]="category.templateId" (ngModelChange)="setCategoryTemplate(category, $event)">
-                <option [ngValue]="null"></option>
+              <app-select [ngModel]="category.templateId" (ngModelChange)="setCategoryTemplate(category, $event)">
+                <app-select-option [value]="null" label="" />
                 @for (template of templates(); track template.id) {
-                <option [ngValue]="template.id">{{ template.name }}</option>
+                <app-select-option [value]="template.id" [label]="template.name" />
                 }
-              </select>
+              </app-select>
             </label>
           </li>
           }

@@ -1,5 +1,3 @@
-import { NzRadioModule } from 'ng-zorro-antd/radio';
-import { NzSelectModule } from 'ng-zorro-antd/select';
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -19,7 +17,7 @@ import {
   KarmaType,
   UpdateActivityDto,
 } from '@shared/types';
-import { Card, Button, Input } from '@shared/components';
+import { RadioChoice, RadioGroup, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { ActivityFlashService } from '../activity-flash.service';
 
@@ -129,7 +127,7 @@ export function toDto(form: ActivityForm): ActivityFieldsDto {
 
 @Component({
   selector: 'app-activity-form',
-  imports: [Button, Input, NzSelectModule, NzRadioModule, FormsModule, Card, TranslatePipe],
+  imports: [RadioChoice, RadioGroup, Select, SelectChoice, Button, Input, FormsModule, Card, TranslatePipe],
   templateUrl: './activity-form.html',
   styleUrl: './activity-form.scss',
 })

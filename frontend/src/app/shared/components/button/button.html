@@ -36,11 +36,10 @@
 </a>
 } @else if (menu; as template) {
 <button
-  nz-button
+  appButton
+  [appearance]="appearance"
   type="button"
-  [nzType]="nzType"
-  [nzDanger]="appearance === 'danger'"
-  [nzSize]="size"
+  [size]="size"
   [class.icon-only]="iconOnly"
   [disabled]="disabled"
   [cdkMenuTriggerFor]="template"
@@ -53,11 +52,10 @@
 </button>
 } @else {
 <button
-  nz-button
+  appButton
+  [appearance]="appearance"
   [type]="type"
-  [nzType]="nzType"
-  [nzDanger]="appearance === 'danger'"
-  [nzSize]="size"
+  [size]="size"
   [class.icon-only]="iconOnly"
   [class.is-active]="pressed"
   [disabled]="disabled"

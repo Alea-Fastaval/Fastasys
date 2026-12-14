@@ -15,18 +15,18 @@
     <span class="template-label">{{ 'participants.idCard.template' | translate }}</span>
     @if (editing()) {
     <span class="template-editor">
-      <select
+      <app-select
         class="template-select"
-        [attr.aria-label]="'participants.idCard.template' | translate"
+        [ariaLabel]="'participants.idCard.template' | translate"
         [ngModel]="idCard.templateId"
         (ngModelChange)="chooseTemplate($event)"
         (keydown.escape)="cancelEdit()"
       >
-        <option [ngValue]="null">{{ defaultText(idCard) }}</option>
+        <app-select-option [value]="null" [label]="defaultText(idCard)" />
         @for (template of templates; track template.id) {
-        <option [ngValue]="template.id">{{ template.name }}</option>
+        <app-select-option [value]="template.id" [label]="template.name" />
         }
-      </select>
+      </app-select>
       <app-button appearance="quiet" (click)="cancelEdit()">{{ 'participants.cancel' | translate }}</app-button>
     </span>
     } @else {

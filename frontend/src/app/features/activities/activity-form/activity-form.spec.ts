@@ -1,9 +1,8 @@
+import { selectOptions } from '@shared/components/select/select.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { By } from '@angular/platform-browser';
-import { NzSelectComponent } from 'ng-zorro-antd/select';
 import { describe, afterEach, it, expect, vi } from 'vitest';
 import { Activity, ActivitySettings } from '@shared/types';
 import { ActivityFlashService } from '../activity-flash.service';
@@ -137,12 +136,9 @@ describe('ActivityFormComponent', () => {
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
     await fixture.whenStable();
-    const dropdown = fixture.debugElement.query(By.css('nz-select[name="karmaType"]'))
-      .componentInstance as NzSelectComponent;
-    dropdown.setOpenState(true);
-    fixture.detectChanges();
-
-    expect(dropdown.listOfNzOptionComponent.map(option => option.nzLabel)).toEqual([
+    const page = fixture.nativeElement as HTMLElement;
+    const options = selectOptions(fixture, page.querySelector('app-select[name="karmaType"]'));
+    expect(options.map(option => option.label)).toEqual([
       'activities.karmaTypes.None (0)',
       'activities.karmaTypes.Small (2)',
       'activities.karmaTypes.Medium (0)',

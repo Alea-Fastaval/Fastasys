@@ -1,12 +1,19 @@
+import {
+  Button,
+  Card,
+  ConfirmAction,
+  Dialogs,
+  dialogProviders,
+  Notifications,
+  Select,
+  SelectChoice,
+  SelectGroup,
+  Table,
+} from '@shared/components';
+import { Input } from '../../../shared/components/input/input';
 import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
-import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
-import { NzNotificationService } from 'ng-zorro-antd/notification';
-import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
-import { NzTableModule } from 'ng-zorro-antd/table';
-import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FoodType } from '@shared/types';
@@ -25,10 +32,12 @@ interface OrderChoice {
 @Component({
   selector: 'app-food',
   imports: [
-    NzModalModule,
-    NzInputNumberModule,
-    NzPopconfirmModule,
-    NzTableModule,
+    ConfirmAction,
+    Table,
+    Input,
+    Select,
+    SelectChoice,
+    SelectGroup,
     Button,
     Card,
     CurrencyPipe,
@@ -37,6 +46,7 @@ interface OrderChoice {
     NgTemplateOutlet,
     TranslatePipe,
   ],
+  providers: dialogProviders,
   templateUrl: './food.html',
   styleUrl: './food.scss',
 })
@@ -44,8 +54,8 @@ export class FoodComponent implements OnInit {
   private readonly api = inject(FoodApi);
   private readonly auth = inject(AuthService);
   private readonly translation = inject(TranslationService);
-  private readonly dialog = inject(NzModalService);
-  private readonly notification = inject(NzNotificationService);
+  private readonly dialog = inject(Dialogs);
+  private readonly notification = inject(Notifications);
   private pendingOffer: FoodPortion | null = null;
 
   readonly canEdit = this.auth.hasPrivilege('food_edit');
@@ -137,12 +147,11 @@ export class FoodComponent implements OnInit {
 
   public openTypeDialog(type: FoodType | null = null, initialServingId?: number): void {
     this.dialog
-      .create<FoodTypeDialog, FoodTypeDialogData, FoodType>({
-        nzContent: FoodTypeDialog,
-        nzData: { type, servings: this.servings(), initialServingId },
-        nzTitle: this.translation.translate(type ? 'foodManagement.editType' : 'foodManagement.addType'),
-        nzFooter: null,
-        nzOnCancel: dialog => (dialog.saving() ? false : undefined),
+      .open<FoodTypeDialog, FoodTypeDialogData, FoodType>({
+        content: FoodTypeDialog,
+        data: { type, servings: this.servings(), initialServingId },
+        title: this.translation.translate(type ? 'foodManagement.editType' : 'foodManagement.addType'),
+        canClose: dialog => !dialog.saving(),
       })
       .afterClose.subscribe(savedType => {
         if (!savedType) return;
@@ -174,12 +183,11 @@ export class FoodComponent implements OnInit {
 
   public openServingDialog(existing: FoodServing | null = null): void {
     this.dialog
-      .create<CreateServingDialog, FoodServing | null, FoodServing>({
-        nzContent: CreateServingDialog,
-        nzData: existing,
-        nzTitle: this.translation.translate(existing ? 'foodManagement.editServing' : 'foodManagement.addServing'),
-        nzFooter: null,
-        nzOnCancel: dialog => (dialog.saving() ? false : undefined),
+      .open<CreateServingDialog, FoodServing | null, FoodServing>({
+        content: CreateServingDialog,
+        data: existing,
+        title: this.translation.translate(existing ? 'foodManagement.editServing' : 'foodManagement.addServing'),
+        canClose: dialog => !dialog.saving(),
       })
       .afterClose.subscribe(serving => {
         if (!serving) return;
@@ -198,7 +206,7 @@ export class FoodComponent implements OnInit {
 
   public setOrder(): void {
     const { orderParticipant, orderDish, quantity } = this;
-    if (!orderParticipant || !orderDish || quantity === null) return;
+    if (!orderParticipant || !orderDish || quantity === null || !Number.isInteger(quantity) || quantity < 0) return;
     void this.run(async () => {
       await this.api.setOrder(orderDish.serving.id, orderParticipant, orderDish.foodTypeId, quantity);
       this.notifySuccess('orderSaved');
@@ -308,13 +316,13 @@ export class FoodComponent implements OnInit {
     try {
       await action();
     } catch (error) {
-      this.notification.error(this.translation.translate(foodError(error)), '');
+      this.notification.error(this.translation.translate(foodError(error)));
     } finally {
       this.busy.set(false);
     }
   }
 
   private notifySuccess(message: string): void {
-    this.notification.success(this.translation.translate('foodManagement.' + message), '');
+    this.notification.success(this.translation.translate('foodManagement.' + message));
   }
 }

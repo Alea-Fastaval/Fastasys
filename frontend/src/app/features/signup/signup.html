@@ -6,15 +6,12 @@
   <app-card>
     @if (submitted()) {
     <div class="success-box">
-      <span nz-icon nzType="check-circle" aria-hidden="true" class="big-icon"></span>
+      <span appIcon type="check-circle" aria-hidden="true" class="big-icon"></span>
       <h2>Signup Request Received!</h2>
       <p>Please check your email <strong>{{ formData.email }}</strong> to confirm your registration.</p>
     </div>
     } @else {
-    <nz-steps [nzCurrent]="step()" nzSize="small">
-      <nz-step nzTitle="Personal Information" />
-      <nz-step nzTitle="Contact &amp; Preferences" />
-    </nz-steps>
+    <app-steps [titles]="['Personal Information', 'Contact &amp; Preferences']" [current]="step()" size="small" />
     @if (step() === 0) {
     <form class="step-form" (ngSubmit)="step.set(1)">
       <div class="form-field">

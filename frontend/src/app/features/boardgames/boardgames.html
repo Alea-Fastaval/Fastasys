@@ -6,6 +6,7 @@
 
   <div class="search-bar">
     <input
+      appInput
       type="text"
       [(ngModel)]="searchQuery"
       (input)="onSearch()"
@@ -31,9 +32,13 @@
           </div>
           <div class="action-bar">
             @if (game.isPresent) {
-            <button class="btn btn-primary" (click)="checkout(game)">Checkout</button>
+            <button appButton appearance="primary" type="button" class="btn btn-primary" (click)="checkout(game)">
+              Checkout
+            </button>
             } @else {
-            <button class="btn btn-secondary" (click)="returnGame(game)">Return</button>
+            <button appButton appearance="secondary" type="button" class="btn btn-secondary" (click)="returnGame(game)">
+              Return
+            </button>
             }
           </div>
         </app-card>

@@ -5,8 +5,8 @@
     @if (loadError()) {
     <p role="alert">{{ 'scenarioVoting.' + loadError() | translate }}</p>
     } @else {
-    <nz-table #table [nzData]="results()" nzSize="small">
-      <thead>
+    <app-table #table="fastasysTable" [data]="results()" size="small">
+      <ng-template #tableHead>
         <tr>
           <th scope="col">{{ 'scenarioVoting.scenario' | translate }}</th>
           <th scope="col">{{ 'scenarioVoting.issued' | translate }}</th>
@@ -14,9 +14,9 @@
           <th scope="col">{{ 'scenarioVoting.no' | translate }}</th>
           <th scope="col">{{ 'scenarioVoting.uncast' | translate }}</th>
         </tr>
-      </thead>
-      <tbody>
-        @for (row of table.data; track row.id) {
+      </ng-template>
+      <ng-template #tableBody>
+        @for (row of table.displayedRows; track row.id) {
         <tr>
           <td>{{ i18n.currentLang() === 'en' ? row.titleEnglish || row.title : row.title }}</td>
           <td>{{ row.issued }}</td>
@@ -25,8 +25,8 @@
           <td>{{ row.issued - row.yes - row.no }}</td>
         </tr>
         }
-      </tbody>
-    </nz-table>
+      </ng-template>
+    </app-table>
     }
   </app-card>
   @if (mayIssue) {
@@ -35,7 +35,7 @@
     @if (codes().length) {
     <label class="field" for="scenario-generated">
       {{ 'scenarioVoting.saveCodes' | translate }}
-      <textarea id="scenario-generated" rows="8" [value]="codes().join('\n')" readonly></textarea>
+      <textarea appInput id="scenario-generated" rows="8" [value]="codes().join('\n')" readonly></textarea>
     </label>
     <div class="actions">
       <app-button appearance="primary" icon="printer" (click)="printBallots()">
@@ -47,23 +47,23 @@
     <form (ngSubmit)="issue()">
       <label class="field" for="scenario-schedule"
         >{{ 'scenarioVoting.session' | translate }}
-        <select id="scenario-schedule" name="session" [(ngModel)]="scheduleId" required>
-          <option [ngValue]="null">{{ 'scenarioVoting.selectSession' | translate }}</option>
+        <app-select inputId="scenario-schedule" name="session" [(ngModel)]="scheduleId" required>
+          <app-select-option [value]="null" [label]="'scenarioVoting.selectSession' | translate" />
           @for (session of sessions(); track session.id) {
-          <option [ngValue]="session.id">
-            {{ i18n.currentLang() === 'en' ? session.titleEnglish || session.title : session.title }} ({{
-            formatSessionTime(session.startTime).replace('T', ' ') }}, #{{ session.id }})
-          </option>
+          <app-select-option
+            [value]="session.id"
+            label="{{ i18n.currentLang() === 'en' ? session.titleEnglish || session.title : session.title }} ({{ formatSessionTime(session.startTime).replace('T', ' ') }}, #{{ session.id }})"
+          />
           }
-        </select>
+        </app-select>
       </label>
       <label class="field" for="scenario-count"
         >{{ 'scenarioVoting.count' | translate }}
-        <input id="scenario-count" name="count" type="number" min="1" max="200" [(ngModel)]="count" required />
+        <input appInput id="scenario-count" name="count" type="number" min="1" max="200" [(ngModel)]="count" required />
       </label>
       <label class="field" for="scenario-expires"
         >{{ 'scenarioVoting.expires' | translate }}
-        <input id="scenario-expires" name="expires" type="datetime-local" [(ngModel)]="expires" required />
+        <input appInput id="scenario-expires" name="expires" type="datetime-local" [(ngModel)]="expires" required />
       </label>
       <app-button
         type="submit"

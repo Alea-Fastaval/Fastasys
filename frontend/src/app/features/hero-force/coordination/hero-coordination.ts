@@ -1,9 +1,10 @@
+import { Input } from '../../../shared/components/input/input';
+import { Checkbox } from '../../../shared/components/checkbox/checkbox';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
-import { NzTableModule } from 'ng-zorro-antd/table';
-import { Button, Card } from '@shared/components';
+import { Table, Button, Card, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso, toConventionLocalInput } from '@shared/utils';
@@ -50,7 +51,7 @@ const api = '/api/hero-force/coordination';
 
 @Component({
   selector: 'app-hero-coordination',
-  imports: [FormsModule, NzTableModule, Button, Card, TranslatePipe],
+  imports: [Table, Input, Checkbox, Select, SelectChoice, FormsModule, Button, Card, TranslatePipe],
   templateUrl: './hero-coordination.html',
   styleUrl: './hero-coordination.scss',
 })

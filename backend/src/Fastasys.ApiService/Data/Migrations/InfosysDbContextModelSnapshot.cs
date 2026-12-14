@@ -160,6 +160,62 @@ namespace Fastasys.ApiService.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.AnnualCalendarEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("DescriptionDa")
+                        .HasMaxLength(1200)
+                        .HasColumnType("character varying(1200)");
+
+                    b.Property<string>("DescriptionEn")
+                        .HasMaxLength(1200)
+                        .HasColumnType("character varying(1200)");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsPublic")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("Stamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly?>("StartTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("TitleDa")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("TitleEn")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Year", "IsPublic", "StartDate");
+
+                    b.ToTable("annual_calendar_entries");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Boardgame", b =>
                 {
                     b.Property<int>("Id")
@@ -1762,6 +1818,207 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("email_template_overrides", (string)null);
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ScopeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ApprovedRevision")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("AreaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("Stamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WorkingLines")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Year", "ScopeId");
+
+                    b.HasIndex("AreaId");
+
+                    b.ToTable("festival_budgets", t =>
+                        {
+                            t.HasCheckConstraint("CK_festival_budgets_scope", "(\"ScopeId\" = 0 AND \"AreaId\" IS NULL) OR (\"ScopeId\" > 0 AND \"AreaId\" IS NOT NULL AND \"ScopeId\" = \"AreaId\")");
+                        });
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudgetRevision", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ScopeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("ActorId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Year", "ScopeId", "Number");
+
+                    b.ToTable("festival_budget_revisions");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceipt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsPersonalExpense")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("PostedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("PostedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Purchaser")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<DateOnly?>("ReimbursedOn")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("ReimbursementRecordedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("Stamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("VoidedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("VoidedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Year", "Date");
+
+                    b.ToTable("festival_receipts");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceiptAllocation", b =>
+                {
+                    b.Property<int>("ReceiptId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ScopeId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("BudgetLineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<int>("BudgetVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LineTitle")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("Post")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("ReceiptId", "ScopeId", "BudgetLineId");
+
+                    b.ToTable("festival_receipt_allocations");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceiptAttachment", b =>
+                {
+                    b.Property<int>("ReceiptId")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("Bytes")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.HasKey("ReceiptId");
+
+                    b.ToTable("festival_receipt_attachments");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodHandout", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2182,11 +2439,20 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AreaEmail")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("NameDanish")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("NameEnglish")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Subcategory")
                         .HasColumnType("text");
 
                     b.HasKey("Id");
@@ -2197,283 +2463,395 @@ namespace Fastasys.ApiService.Data.Migrations
                         new
                         {
                             Id = 1,
+                            IsArchived = false,
                             NameDanish = "Scenarieforfatter"
                         },
                         new
                         {
                             Id = 2,
+                            IsArchived = false,
                             NameDanish = "Brætspilsdesigner"
                         },
                         new
                         {
                             Id = 3,
+                            IsArchived = false,
                             NameDanish = "Arrangørkærlighed"
                         },
                         new
                         {
                             Id = 4,
+                            IsArchived = false,
                             NameDanish = "Arrangørmessen"
                         },
                         new
                         {
                             Id = 5,
+                            IsArchived = false,
                             NameDanish = "AV & Tech"
                         },
                         new
                         {
                             Id = 6,
+                            IsArchived = false,
                             NameDanish = "Bar"
                         },
                         new
                         {
                             Id = 7,
+                            IsArchived = false,
                             NameDanish = "Brætspilscafé"
                         },
                         new
                         {
                             Id = 8,
+                            IsArchived = false,
                             NameDanish = "Brætspilsdesignansvarlig"
                         },
                         new
                         {
                             Id = 9,
+                            IsArchived = false,
                             NameDanish = "Opsætning/nedpilning"
                         },
                         new
                         {
                             Id = 10,
+                            IsArchived = false,
                             NameDanish = "Butikker"
                         },
                         new
                         {
                             Id = 11,
+                            IsArchived = false,
                             NameDanish = "DirtBuster"
                         },
                         new
                         {
                             Id = 12,
+                            IsArchived = false,
                             NameDanish = "Brætspilsdommer"
                         },
                         new
                         {
                             Id = 13,
+                            IsArchived = false,
                             NameDanish = "Scenariedommer"
                         },
                         new
                         {
                             Id = 14,
+                            IsArchived = false,
                             NameDanish = "Fastafamily"
                         },
                         new
                         {
                             Id = 15,
+                            IsArchived = false,
                             NameDanish = "FastaQuests"
                         },
                         new
                         {
                             Id = 16,
+                            IsArchived = false,
                             NameDanish = "Fastaval Junior"
                         },
                         new
                         {
                             Id = 17,
+                            IsArchived = false,
                             NameDanish = "FTTF (Fastaval-translator-task-force)"
                         },
                         new
                         {
                             Id = 18,
+                            IsArchived = false,
                             NameDanish = "Game Rush"
                         },
                         new
                         {
                             Id = 19,
+                            IsArchived = false,
                             NameDanish = "TV"
                         },
                         new
                         {
                             Id = 20,
+                            IsArchived = false,
                             NameDanish = "Heltestyrken"
                         },
                         new
                         {
                             Id = 21,
+                            IsArchived = false,
                             NameDanish = "Holdlægning"
                         },
                         new
                         {
                             Id = 22,
+                            IsArchived = false,
                             NameDanish = "Hovedarrangørgruppe"
                         },
                         new
                         {
                             Id = 23,
+                            IsArchived = false,
                             NameDanish = "Indkøb & Transport"
                         },
                         new
                         {
                             Id = 24,
+                            IsArchived = false,
                             NameDanish = "Infoen"
                         },
                         new
                         {
                             Id = 25,
+                            IsArchived = false,
                             NameDanish = "International"
                         },
                         new
                         {
                             Id = 26,
+                            IsArchived = false,
                             NameDanish = "IT"
                         },
                         new
                         {
                             Id = 27,
+                            IsArchived = false,
                             NameDanish = "Kaffekro"
                         },
                         new
                         {
                             Id = 28,
+                            IsArchived = false,
                             NameDanish = "Kiosk"
                         },
                         new
                         {
                             Id = 29,
+                            IsArchived = false,
                             NameDanish = "Kommunikation"
                         },
                         new
                         {
                             Id = 30,
+                            IsArchived = false,
                             NameDanish = "Køkken"
                         },
                         new
                         {
                             Id = 31,
+                            IsArchived = false,
                             NameDanish = "Levnedsmiddel"
                         },
                         new
                         {
                             Id = 32,
+                            IsArchived = false,
                             NameDanish = "Madudlevering"
                         },
                         new
                         {
                             Id = 33,
+                            IsArchived = false,
                             NameDanish = "Miljø/affaldshåndtering"
                         },
                         new
                         {
                             Id = 34,
+                            IsArchived = false,
                             NameDanish = "Morgenmad"
                         },
                         new
                         {
                             Id = 35,
+                            IsArchived = false,
                             NameDanish = "Økonomi"
                         },
                         new
                         {
                             Id = 36,
+                            IsArchived = false,
                             NameDanish = "Opvask"
                         },
                         new
                         {
                             Id = 37,
+                            IsArchived = false,
                             NameDanish = "Otto-produktion"
                         },
                         new
                         {
                             Id = 38,
+                            IsArchived = false,
                             NameDanish = "Ottofest"
                         },
                         new
                         {
                             Id = 39,
+                            IsArchived = false,
                             NameDanish = "Ottos stue"
                         },
                         new
                         {
                             Id = 40,
+                            IsArchived = false,
                             NameDanish = "Receptioner"
                         },
                         new
                         {
                             Id = 41,
+                            IsArchived = false,
                             NameDanish = "Regelformidleransvarlig"
                         },
                         new
                         {
                             Id = 42,
+                            IsArchived = false,
                             NameDanish = "Scenarieansvarlig"
                         },
                         new
                         {
                             Id = 43,
+                            IsArchived = false,
                             NameDanish = "Sildesalat"
                         },
                         new
                         {
                             Id = 44,
+                            IsArchived = false,
                             NameDanish = "SoMe"
                         },
                         new
                         {
                             Id = 45,
+                            IsArchived = false,
                             NameDanish = "Spillederansvarlig"
                         },
                         new
                         {
                             Id = 46,
+                            IsArchived = false,
                             NameDanish = "Spilstart (scenarier + brætspil)"
                         },
                         new
                         {
                             Id = 47,
+                            IsArchived = false,
                             NameDanish = "Streaming (under Fastaval)"
                         },
                         new
                         {
                             Id = 48,
+                            IsArchived = false,
                             NameDanish = "Streaming (under Ottoshow)"
                         },
                         new
                         {
                             Id = 49,
+                            IsArchived = false,
                             NameDanish = "Super Søndag"
                         },
                         new
                         {
                             Id = 50,
+                            IsArchived = false,
                             NameDanish = "Synopseakademiet"
                         },
                         new
                         {
                             Id = 51,
+                            IsArchived = false,
                             NameDanish = "Tema og Wear"
                         },
                         new
                         {
                             Id = 52,
+                            IsArchived = false,
                             NameDanish = "Tryghed & Tryghedsvært"
                         },
                         new
                         {
                             Id = 53,
+                            IsArchived = false,
                             NameDanish = "Ungdom og Efterskolerne"
                         },
                         new
                         {
                             Id = 54,
+                            IsArchived = false,
                             NameDanish = "Æresgæst"
                         },
                         new
                         {
                             Id = 55,
+                            IsArchived = false,
                             NameDanish = "Æresotto"
                         },
                         new
                         {
                             Id = 56,
+                            IsArchived = false,
                             NameDanish = "Grafik"
                         });
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AreaId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsHagContact")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsOrganizer")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("AreaId", "Year");
+
+                    b.ToTable("organizer_area_assignments");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
+                {
+                    b.Property<int>("AreaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("BudgetSubmitted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.HasKey("AreaId", "Year");
+
+                    b.ToTable("organizer_area_years");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>
@@ -2503,6 +2881,7 @@ namespace Fastasys.ApiService.Data.Migrations
                         .HasColumnType("text");
 
                     b.Property<int>("AmountPaid")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<DateOnly?>("BirthDate")
@@ -2711,6 +3090,72 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("ReportsToOrganizerId");
 
                     b.ToTable("participants");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantBankPayment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("BankFee")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("BankReference")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateOnly>("BookingDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FestivalYear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NormalizedReference")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RecordedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ReversedBy")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParticipantId");
+
+                    b.HasIndex("FestivalYear", "NormalizedReference")
+                        .IsUnique()
+                        .HasFilter("\"ReversedAt\" IS NULL");
+
+                    b.ToTable("participant_bank_payments");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantCategory", b =>
@@ -4068,6 +4513,43 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Participant");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerArea", null)
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudgetRevision", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.FestivalBudget", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("Year", "ScopeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceiptAllocation", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.FestivalReceipt", "Receipt")
+                        .WithMany("Allocations")
+                        .HasForeignKey("ReceiptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Receipt");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceiptAttachment", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.FestivalReceipt", null)
+                        .WithOne()
+                        .HasForeignKey("Fastasys.ApiService.Data.Entities.FestivalReceiptAttachment", "ReceiptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodHandout", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.FoodServing", "Serving")
@@ -4149,6 +4631,31 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Template");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaAssignment", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", null)
+                        .WithMany("Contacts")
+                        .HasForeignKey("AreaId", "Year")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerArea", "Area")
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Area");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.ParticipantCategory", "Category")
@@ -4194,6 +4701,15 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("OrganizerArea");
 
                     b.Navigation("ReportsToOrganizer");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantBankPayment", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Participant", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantCategory", b =>
@@ -4642,6 +5158,16 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Loans");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
+                {
+                    b.Navigation("Revisions");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceipt", b =>
+                {
+                    b.Navigation("Allocations");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodType", b =>
                 {
                     b.Navigation("ParticipantFoodOrders");
@@ -4660,6 +5186,11 @@ namespace Fastasys.ApiService.Data.Migrations
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.IdCardTemplate", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
+                {
+                    b.Navigation("Contacts");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>

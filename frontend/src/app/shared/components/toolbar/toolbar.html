@@ -4,7 +4,7 @@
       <span class="brand-logo" aria-hidden="true"></span>
       {{ 'nav.brand' | translate }}
     </a>
-    <span class="fastival-badge">2026</span>
+    @if (festivalYear.year(); as year) { <span class="fastival-badge">{{ year }}</span> }
   </div>
 
   <div class="page-context">

@@ -149,3 +149,12 @@ app-toolbar .account-trigger > .ant-btn {
     min-height: 0 !important;
   }
 }
+
+.fs-checkbox-control {
+  accent-color: var(--fs-primary);
+  flex-shrink: 0;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0.15rem 0 0;
+  cursor: inherit;
+}

@@ -1,8 +1,9 @@
+import { selectLabel } from '@shared/components/select/select.testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { AuthService, TranslationService } from '@shared/services';
-import { assert, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FoodComponent } from './food';
 import { FoodApi, FoodServing } from './food-api';
 
@@ -56,22 +57,19 @@ describe('Participant food orders', () => {
     const root = fixture.nativeElement as HTMLElement;
     await vi.waitFor(() => expect(page.busy()).toBe(false));
     fixture.detectChanges();
-    expect(root.querySelector('select')).toBeNull();
-    const days = root.querySelectorAll('nz-table tbody.ant-table-tbody');
+    expect(root.querySelector('app-select')).toBeNull();
+    const days = root.querySelectorAll('app-table tbody');
     expect(days, root.textContent ?? '').toHaveLength(2);
     expect(days[0].textContent).toMatch(/Thursday.*Lunch.*Falafel.*Vegan.*0.*0/s);
     expect(days[1].textContent).toMatch(/Friday.*Lunch.*Falafel.*Vegan.*7.*2/s);
-    expect(days[0].querySelectorAll('tr.ant-table-row')).toHaveLength(2);
+    expect(days[0].querySelectorAll('tr:not(.ant-table-placeholder)')).toHaveLength(2);
     page.selectSection('orders');
     page.orderParticipant = 42;
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const menu = root.querySelector<HTMLSelectElement>('select[name="orderDish"]');
-    assert(menu);
-    expect(menu.options[2].textContent?.trim()).toBe('Friday · Lunch · Falafel (Vegan)');
-    menu.selectedIndex = 2;
-    menu.dispatchEvent(new Event('change'));
+    const menu = root.querySelector('app-select[name="orderDish"]');
+    selectLabel(fixture, menu, 'Friday · Lunch · Falafel (Vegan)');
     page.setOrder();
     await fixture.whenStable();
     expect(setOrder).toHaveBeenCalledExactlyOnceWith(2, 42, 9, 1);

@@ -14,16 +14,16 @@
   <p role="alert">{{ 'tickets.categories.loadFailed' | translate }}</p>
   <app-button (click)="refresh.emit()">{{ 'tickets.workspace.retry' | translate }}</app-button>
   } @else if (categories; as list) { @if (list.length) {
-  <nz-table nzTemplateMode nzSize="small" [nzShowPagination]="false">
-    <thead>
+  <app-table templateMode size="small" [showPagination]="false">
+    <ng-template #tableHead>
       <tr>
         <th scope="col">{{ 'tickets.fields.name' | translate }}</th>
         <th scope="col">{{ 'tickets.categories.usage' | translate }}</th>
         <th scope="col">{{ 'tickets.categories.status' | translate }}</th>
         <th scope="col">{{ 'tickets.workspace.actions' | translate }}</th>
       </tr>
-    </thead>
-    <tbody>
+    </ng-template>
+    <ng-template #tableBody>
       @for (category of list; track category.id) {
       <tr [attr.data-category-id]="category.id">
         <th scope="row">{{ name(category) }}</th>
@@ -51,8 +51,8 @@
         </td>
       </tr>
       }
-    </tbody>
-  </nz-table>
+    </ng-template>
+  </app-table>
   } @else {
   <p>{{ 'tickets.categories.empty' | translate }}</p>
   } } @else {
@@ -87,10 +87,9 @@
       <input appInput name="nameEn" [(ngModel)]="form.fields.nameEn" required [maxlength]="maxLength" />
     </label>
     @if (form.id !== null) {
-    <label class="inline">
-      <input type="checkbox" name="archived" [(ngModel)]="form.fields.isArchived" />
+    <app-checkbox class="inline" name="archived" [(ngModel)]="form.fields.isArchived">
       {{ 'tickets.categories.archived' | translate }}
-    </label>
+    </app-checkbox>
     <p>{{ 'tickets.categories.archiveHelp' | translate }}</p>
     }
     <div class="actions">

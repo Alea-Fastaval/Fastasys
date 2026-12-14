@@ -5,37 +5,29 @@
   (navigationToggled)="toggleNavigation()"
 />
 
-<nz-layout class="app-layout">
+<app-layout class="app-layout">
   @if (showNavigation() && !narrow()) {
-  <nz-sider
-    class="app-sider"
-    nzTheme="light"
-    [nzWidth]="224"
-    [nzCollapsedWidth]="64"
-    [nzCollapsed]="sidebarCollapsed()"
-    [nzTrigger]="null"
-    nzCollapsible
-  >
+  <app-sider class="app-sider" [width]="224" [collapsedWidth]="64" [collapsed]="sidebarCollapsed()">
     <app-sidebar [collapsed]="sidebarCollapsed()" />
-  </nz-sider>
+  </app-sider>
   }
 
   <main class="content" [class.content--staff]="!standalonePage()">
     <router-outlet />
   </main>
-</nz-layout>
+</app-layout>
 
 @if (showNavigation() && narrow()) {
-<nz-drawer
-  nzPlacement="left"
-  [nzTitle]="'nav.menu' | translate"
-  [nzWidth]="260"
-  [nzBodyStyle]="{ padding: '0' }"
-  [nzVisible]="drawerOpen()"
-  (nzOnClose)="drawerOpen.set(false)"
+<app-drawer
+  placement="left"
+  [title]="'nav.menu' | translate"
+  [width]="260"
+  [bodyStyle]="{ padding: '0' }"
+  [visible]="drawerOpen()"
+  (closed)="drawerOpen.set(false)"
 >
-  <ng-container *nzDrawerContent>
+  <ng-template>
     <app-sidebar (navigated)="drawerOpen.set(false)" />
-  </ng-container>
-</nz-drawer>
+  </ng-template>
+</app-drawer>
 }

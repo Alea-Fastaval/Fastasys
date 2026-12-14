@@ -2,7 +2,6 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { NzSelectModule } from 'ng-zorro-antd/select';
 import { Observable, forkJoin } from 'rxjs';
 import {
   FoodDiet,
@@ -21,7 +20,7 @@ import {
   WearPriceOption,
   WearTypeOption,
 } from '@shared/types';
-import { Button, Card, Input } from '@shared/components';
+import { Button, Card, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { Weekday, weekdayOfDate } from '@shared/utils';
@@ -145,7 +144,7 @@ export function isPortionsValid(row: ParticipantFoodOrder): boolean {
 // (when main's food model came in) until 2026-12-13, when it came back with Infosys's title.
 @Component({
   selector: 'app-participant-entrance-food-wear',
-  imports: [Button, Input, NzSelectModule, FormsModule, Card, TranslatePipe],
+  imports: [Select, SelectChoice, Button, Input, FormsModule, Card, TranslatePipe],
   templateUrl: './participant-entrance-food-wear.html',
   styleUrl: './participant-entrance-food-wear.scss',
 })

@@ -1,3 +1,4 @@
+import { Input } from '../../../shared/components/input/input';
 import { Component, HostListener, WritableSignal, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -5,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Participant, ParticipantDetails, ParticipantOptions } from '@shared/types';
-import { Card, Button } from '@shared/components';
+import { Card, Button, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { ParticipantFlashService } from '../participant-flash.service';
@@ -20,6 +21,10 @@ import { ParticipantIdCardComponent } from '../participant-id-card/participant-i
 import { ParticipantHeroTasksComponent } from '../participant-hero-tasks/participant-hero-tasks';
 import { ParticipantHeroSignupsComponent } from '../participant-hero-signups/participant-hero-signups';
 import { ParticipantActionsComponent } from '../participant-actions/participant-actions';
+import {
+  PARTICIPANT_BANK_PAYMENT_PERMISSION,
+  ParticipantPaymentsComponent,
+} from '../participant-payments/participant-payments';
 import { ParticipantSheetPreviewComponent } from '../participant-sheet-preview/participant-sheet-preview';
 import {
   PRONOUN_CODES,
@@ -99,6 +104,9 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
 @Component({
   selector: 'app-participant-detail',
   imports: [
+    Input,
+    Select,
+    SelectChoice,
     Button,
     FormsModule,
     NgTemplateOutlet,
@@ -116,6 +124,7 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
     ParticipantHeroSignupsComponent,
     ParticipantActionsComponent,
     ParticipantSheetPreviewComponent,
+    ParticipantPaymentsComponent,
   ],
   templateUrl: './participant-detail.html',
   styleUrl: './participant-detail.scss',
@@ -126,6 +135,10 @@ export class ParticipantDetailComponent {
   private readonly router = inject(Router);
   private readonly flashService = inject(ParticipantFlashService);
   private readonly translation = inject(TranslationService);
+  private readonly auth = inject(AuthService);
+  public readonly mayManageBankPayments = computed(
+    () => this.auth.currentUser()?.privileges.includes(PARTICIPANT_BANK_PAYMENT_PERMISSION) === true,
+  );
   // The seat editor (Aktiviteter "Ret/slet") also needs the right to edit activities. Infosys: Activity-admin,
   // Infonaut or admin.
   private readonly mayEditSeats = inject(AuthService).hasPrivilege('activity_edit');
@@ -545,7 +558,7 @@ export class ParticipantDetailComponent {
   public onKeyUp(event: KeyboardEvent): void {
     if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.altKey || event.ctrlKey) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest('textarea, input, select, nz-select') || this.editor()) return;
+    if (target?.closest('textarea, input, select, app-select') || this.editor()) return;
 
     const participant = this.participant();
     const id = event.key === 'ArrowLeft' ? participant?.previousId : participant?.nextId;

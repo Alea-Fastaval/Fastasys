@@ -1,3 +1,5 @@
+import { RECEIPT_MANAGE } from '../../../features/festival-receipts/festival-receipts';
+import { BUDGET_PRIVILEGES } from '../../../features/festival-budget/festival-budget';
 import { WEAR_ENTRY_PRIVILEGES } from '../../../features/wear/wear-links';
 
 export interface NavigationLink {
@@ -27,6 +29,7 @@ const entranceView = ['entrance_view', 'entrance_edit'] as const;
 
 export const navigation: readonly NavigationItem[] = [
   { label: 'infosysNav.overview', icon: 'dashboard', path: '/' },
+  { label: 'annualCalendar.title', icon: 'calendar', path: '/aarshjul' },
   {
     label: 'nav.participants',
     icon: 'team',
@@ -134,15 +137,25 @@ export const navigation: readonly NavigationItem[] = [
     icon: 'dollar',
     activePaths: ['/economy'],
     links: [
-      { label: 'infosysNav.budgetOverview' },
       {
-        label: 'infosysNav.accountingOverview',
-        path: '/economy/accounting-overview',
+        label: 'economyDashboard.title',
+        path: '/economy/overview',
+        activePaths: ['/economy/accounting-overview'],
         privileges: ['accounting_view', 'accounting_edit'],
         hideWhenUnavailable: true,
       },
-      { label: 'infosysNav.participantOverview' },
-      { label: 'infosysNav.onlinePayments' },
+      {
+        label: 'festivalBudget.title',
+        path: '/economy/budget',
+        privileges: BUDGET_PRIVILEGES,
+        hideWhenUnavailable: true,
+      },
+      {
+        label: 'receipts.title',
+        path: '/economy/receipts',
+        privileges: [RECEIPT_MANAGE],
+        hideWhenUnavailable: true,
+      },
     ],
   },
   {
@@ -177,8 +190,10 @@ export const navigation: readonly NavigationItem[] = [
       { label: 'nav.users', path: '/user-management/users', adminOnly: true },
       { label: 'infosysNav.roles', path: '/user-management/roles', adminOnly: true },
       { label: 'infosysNav.privileges', path: '/user-management/rights', adminOnly: true },
+      { label: 'annualCalendar.title', path: '/user-management/aarshjul', adminOnly: true },
       { label: 'infosysNav.generateNameBadges' },
       { label: 'infosysNav.evaluationEmail' },
+      { label: 'organizerAreas.title', path: '/user-management/organizer-areas', adminOnly: true },
       {
         label: 'emailTemplates.title',
         path: '/user-management/email-templates',

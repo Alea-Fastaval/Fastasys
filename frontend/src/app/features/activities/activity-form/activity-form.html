@@ -53,11 +53,11 @@
 
         <div class="form-field">
           <label for="activity-form-type">{{ 'activities.fields.type' | translate }}</label>
-          <nz-select nzId="activity-form-type" name="type" [(ngModel)]="f.type">
+          <app-select inputId="activity-form-type" name="type" [(ngModel)]="f.type">
             @for (type of types; track type) {
-            <nz-option [nzValue]="type" [nzLabel]="('activities.types.' + type | translate)" />
+            <app-select-option [value]="type" [label]="('activities.types.' + type | translate)" />
             }
-          </nz-select>
+          </app-select>
         </div>
 
         <div class="form-field">
@@ -112,89 +112,91 @@
 
         <div class="form-field">
           <label for="activity-form-canSignUp">{{ 'activities.fields.canSignUp' | translate }}</label>
-          <nz-select nzId="activity-form-canSignUp" name="canSignUp" [(ngModel)]="f.canSignUp">
-            <nz-option [nzValue]="true" [nzLabel]="('activities.yes' | translate)" />
-            <nz-option [nzValue]="false" [nzLabel]="('activities.no' | translate)" />
-          </nz-select>
+          <app-select inputId="activity-form-canSignUp" name="canSignUp" [(ngModel)]="f.canSignUp">
+            <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
+            <app-select-option [value]="false" [label]="('activities.no' | translate)" />
+          </app-select>
         </div>
 
         <div class="form-field">
           <label for="activity-form-isRoomExclusive">{{ 'activities.fields.roomExclusive' | translate }}</label>
-          <nz-select nzId="activity-form-isRoomExclusive" name="isRoomExclusive" [(ngModel)]="f.isRoomExclusive">
-            <nz-option [nzValue]="true" [nzLabel]="('activities.yes' | translate)" />
-            <nz-option [nzValue]="false" [nzLabel]="('activities.no' | translate)" />
-          </nz-select>
+          <app-select inputId="activity-form-isRoomExclusive" name="isRoomExclusive" [(ngModel)]="f.isRoomExclusive">
+            <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
+            <app-select-option [value]="false" [label]="('activities.no' | translate)" />
+          </app-select>
         </div>
 
         <div class="form-field">
           <label for="activity-form-isTimeExclusive">{{ 'activities.fields.timeExclusive' | translate }}</label>
-          <nz-select nzId="activity-form-isTimeExclusive" name="isTimeExclusive" [(ngModel)]="f.isTimeExclusive">
-            <nz-option [nzValue]="true" [nzLabel]="('activities.yes' | translate)" />
-            <nz-option [nzValue]="false" [nzLabel]="('activities.no' | translate)" />
-          </nz-select>
+          <app-select inputId="activity-form-isTimeExclusive" name="isTimeExclusive" [(ngModel)]="f.isTimeExclusive">
+            <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
+            <app-select-option [value]="false" [label]="('activities.no' | translate)" />
+          </app-select>
         </div>
 
         <div class="radio-field wide">
           <span class="field-label" id="player-language-label"
             >{{ 'activities.fields.playerLanguage' | translate }}</span
           >
-          <nz-radio-group
+          <app-radio-group
             role="radiogroup"
             aria-labelledby="player-language-label"
             name="playerLanguage"
-            nzName="playerLanguage"
             [(ngModel)]="f.playerLanguage"
           >
             @for (language of languages; track language) {
-            <label nz-radio [nzValue]="language">{{ 'activities.languages.' + language | translate }}</label>
+            <ng-template radioChoice [value]="language"
+              >{{ 'activities.languages.' + language | translate }}</ng-template
+            >
             }
-          </nz-radio-group>
+          </app-radio-group>
         </div>
 
         <div class="radio-field wide">
           <span class="field-label" id="gm-language-label"
             >{{ 'activities.fields.gameMasterLanguage' | translate }}</span
           >
-          <nz-radio-group
+          <app-radio-group
             role="radiogroup"
             aria-labelledby="gm-language-label"
             name="gameMasterLanguage"
-            nzName="gameMasterLanguage"
             [(ngModel)]="f.gameMasterLanguage"
           >
             @for (language of languages; track language) {
-            <label nz-radio [nzValue]="language">{{ 'activities.languages.' + language | translate }}</label>
+            <ng-template radioChoice [value]="language"
+              >{{ 'activities.languages.' + language | translate }}</ng-template
+            >
             }
-          </nz-radio-group>
+          </app-radio-group>
         </div>
 
         <div class="form-field">
           <label for="activity-form-isReplayable">{{ 'activities.fields.replayable' | translate }}</label>
-          <nz-select nzId="activity-form-isReplayable" name="isReplayable" [(ngModel)]="f.isReplayable">
-            <nz-option [nzValue]="true" [nzLabel]="('activities.yes' | translate)" />
-            <nz-option [nzValue]="false" [nzLabel]="('activities.no' | translate)" />
-          </nz-select>
+          <app-select inputId="activity-form-isReplayable" name="isReplayable" [(ngModel)]="f.isReplayable">
+            <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
+            <app-select-option [value]="false" [label]="('activities.no' | translate)" />
+          </app-select>
         </div>
 
         <div class="form-field">
           <label for="activity-form-isHidden">{{ 'activities.fields.hidden' | translate }}</label>
-          <nz-select nzId="activity-form-isHidden" name="isHidden" [(ngModel)]="f.isHidden">
-            <nz-option [nzValue]="true" [nzLabel]="('activities.yes' | translate)" />
-            <nz-option [nzValue]="false" [nzLabel]="('activities.no' | translate)" />
-          </nz-select>
+          <app-select inputId="activity-form-isHidden" name="isHidden" [(ngModel)]="f.isHidden">
+            <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
+            <app-select-option [value]="false" [label]="('activities.no' | translate)" />
+          </app-select>
         </div>
 
         <div class="form-field">
           <label for="activity-form-karmaType">{{ 'activities.fields.karmaType' | translate }}</label>
           @let points = karmaPoints();
-          <nz-select nzId="activity-form-karmaType" name="karmaType" [(ngModel)]="f.karmaType">
+          <app-select inputId="activity-form-karmaType" name="karmaType" [(ngModel)]="f.karmaType">
             @for (karmaType of karmaTypes; track karmaType) {
-            <nz-option
-              [nzValue]="karmaType"
-              [nzLabel]="('activities.karmaTypes.' + karmaType | translate) + (points ? ' (' + points[karmaType] + ')' : '')"
+            <app-select-option
+              [value]="karmaType"
+              [label]="('activities.karmaTypes.' + karmaType | translate) + (points ? ' (' + points[karmaType] + ')' : '')"
             />
             }
-          </nz-select>
+          </app-select>
         </div>
 
         <div class="form-field">
@@ -227,15 +229,18 @@
 
         <div class="form-field">
           <label for="activity-form-autoSignupCategory">{{ 'activities.fields.autoSignup' | translate }}</label>
-          <nz-select
-            nzId="activity-form-autoSignupCategory"
+          <app-select
+            inputId="activity-form-autoSignupCategory"
             name="autoSignupCategory"
             [(ngModel)]="f.autoSignupCategory"
           >
             @for (category of autoSignupCategories; track category) {
-            <nz-option [nzValue]="category" [nzLabel]="('activities.autoSignupCategories.' + category | translate)" />
+            <app-select-option
+              [value]="category"
+              [label]="('activities.autoSignupCategories.' + category | translate)"
+            />
             }
-          </nz-select>
+          </app-select>
         </div>
 
         <div class="form-field wide">

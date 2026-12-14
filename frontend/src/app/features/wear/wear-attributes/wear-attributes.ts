@@ -1,3 +1,4 @@
+import { Input } from '../../../shared/components/input/input';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -45,7 +46,7 @@ export function isChanged(row: AttributeRow): boolean {
 // keeps its id here. Its "Tilføj Kategori" (a new kind) isn't ported: the kinds are fixed (agreed 2026-11-26).
 @Component({
   selector: 'app-wear-attributes',
-  imports: [Button, FormsModule, Card, TranslatePipe],
+  imports: [Input, Button, FormsModule, Card, TranslatePipe],
   templateUrl: './wear-attributes.html',
   styleUrl: './wear-attributes.scss',
 })

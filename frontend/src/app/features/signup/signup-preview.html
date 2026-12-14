@@ -6,15 +6,15 @@
         'Internal signup preview') }}
       </h1>
       <label for="preview-language">{{ copy('Sprog', 'Language') }}</label>
-      <select
-        id="preview-language"
+      <app-select
+        inputId="preview-language"
         [value]="lang()"
         [disabled]="busy()"
-        (change)="changeLanguage($any($event.target).value)"
+        (valueChange)="changeLanguage($event)"
       >
-        <option value="da">Dansk</option>
-        <option value="en">English</option>
-      </select>
+        <app-select-option value="da" label="Dansk" />
+        <app-select-option value="en" label="English" />
+      </app-select>
     </div>
     @if (staffPreview) {
     <p>
@@ -35,6 +35,8 @@
       @for (step of activePages(); track step.key; let i = $index) {
       <li>
         <button
+          appButton
+          appearance="bare"
           type="button"
           class="step-link"
           [attr.aria-current]="step.key === currentPage()?.key ? 'step' : null"
@@ -52,7 +54,9 @@
   @if (failed()) {
   <section class="summary notice" role="alert">
     <h2>{{ copy('Formularen kunne ikke hentes.', 'The form could not be loaded.') }}</h2>
-    <button class="primary" type="button" (click)="fetchConfig()">{{ copy('Prøv igen', 'Try again') }}</button>
+    <button appButton appearance="primary" class="primary" type="button" (click)="fetchConfig()">
+      {{ copy('Prøv igen', 'Try again') }}
+    </button>
   </section>
   } @else if (fetched(); as content) { @let current = state(); @if (!staffPreview && !content.status.isSignupOpen) {
   <p class="notice" role="status">
@@ -71,10 +75,10 @@
   } @if (!staffPreview && !finished()) {
   <form class="load form-row" autocomplete="off" (submit)="loadFrom($event, id, code)">
     <label for="preview-id">{{ copy('Deltagernummer eller e-mail', 'Participant number or email') }}</label>
-    <input id="preview-id" #id required />
+    <input appInput id="preview-id" #id required />
     <label for="preview-code">{{ copy('Tilmeldingskode', 'Signup code') }}</label>
-    <input id="preview-code" #code type="password" inputmode="numeric" autocomplete="off" required />
-    <button type="submit" [disabled]="busy()">
+    <input appInput id="preview-code" #code type="password" inputmode="numeric" autocomplete="off" required />
+    <button appButton appearance="secondary" type="submit" [disabled]="busy()">
       {{ copy('Hent eksisterende tilmelding', 'Load existing signup') }}
     </button>
   </form>
@@ -85,7 +89,13 @@
       @for (message of messageRows(); track $index) {
       <li>
         @if (message.page && hasStep(message.page)) {
-        <button type="button" class="error-link" (click)="goToStep(message.page, $any(message.issue['id']))">
+        <button
+          appButton
+          appearance="bare"
+          type="button"
+          class="error-link"
+          (click)="goToStep(message.page, $any(message.issue['id']))"
+        >
           {{ warning(message.page, message.issue) }}
           <span class="sr-only">{{ copy(' – gå til feltet', ' – go to the field') }}</span>
         </button>
@@ -104,7 +114,9 @@
     {{ copy('Ingen tilmelding er indlæst til redigering. Ret koden og prøv igen, eller start bevidst en ny kladde.', 'No
     existing signup is active. Check your code and try again, or deliberately start a new draft.') }}
   </p>
-  <button type="button" (click)="reset()">{{ copy('Start ny kladde', 'Start new draft') }}</button>
+  <button appButton appearance="secondary" type="button" (click)="reset()">
+    {{ copy('Start ny kladde', 'Start new draft') }}
+  </button>
   } @else if (current.kind === 'confirmed') {
   <section class="summary" aria-live="polite">
     <h2 id="signup-confirmed" tabindex="-1">{{ copy('Tilmeldingen er bekræftet', 'Signup confirmed') }}</h2>
@@ -113,7 +125,9 @@
     <p>{{ copy('Tilmeldingskode, som vises én gang:', 'Signup code, shown once:') }} <strong>{{ password }}</strong></p>
     }
     <p>{{ copy('I alt:', 'Total:') }} {{ current.receipt.result.total | currency: 'DKK' : 'code' : '1.0-2' }}</p>
-    <button type="button" (click)="reset()">{{ copy('Tilbage til hent tilmelding', 'Back to load signup') }}</button>
+    <button appButton appearance="secondary" type="button" (click)="reset()">
+      {{ copy('Tilbage til hent tilmelding', 'Back to load signup') }}
+    </button>
   </section>
   } @else if (current.kind === 'confirmation-unknown' || current.kind === 'already-confirmed') {
   <p class="messages" role="alert">
@@ -164,6 +178,7 @@
                 @switch (field.type) { @case ('checkbox') {
                 <label class="inline-choice" [for]="inputId">
                   <input
+                    appCheckbox
                     [id]="inputId"
                     [attr.aria-invalid]="issues.length ? 'true' : null"
                     [attr.aria-describedby]="issues.length ? inputId + '-errors' : null"
@@ -201,32 +216,30 @@
                 </fieldset>
                 } @case ('select') {
                 <label [for]="inputId">{{ caption }} @if (field.detail) { ({{ field.detail }}) }</label>
-                <select
-                  [id]="inputId"
-                  [attr.aria-invalid]="issues.length ? 'true' : null"
-                  [attr.aria-describedby]="issues.length ? inputId + '-errors' : null"
+                <app-select
+                  native
+                  [inputId]="inputId"
+                  [ariaInvalid]="issues.length ? 'true' : null"
+                  [ariaDescribedBy]="issues.length ? inputId + '-errors' : null"
                   [value]="fieldValue(page.key, field.id)"
                   [required]="required(field)"
                   [disabled]="disabled"
-                  (change)="update(page.key, field.id, $any($event.target).value)"
+                  (valueChange)="update(page.key, field.id, $event)"
                 >
                   @if (!field.options.length || field.options[0].value !== '') {
-                  <option value="" [selected]="fieldValue(page.key, field.id) === ''">
-                    {{ copy('Ingen valgt', 'No selection') }}
-                  </option>
+                  <app-select-option value="" [label]="copy('Ingen valgt', 'No selection')" />
                   } @for (option of field.options; track $index) { @if (choiceVisibility(option, field) !== 'hidden') {
-                  <option
+                  <app-select-option
                     [value]="option.value"
-                    [selected]="fieldValue(page.key, field.id) === option.value"
                     [disabled]="choiceVisibility(option, field) === 'disabled'"
-                  >
-                    {{ label(option.text) }}
-                  </option>
+                    [label]="label(option.text)"
+                  />
                   } }
-                </select>
+                </app-select>
                 } @case ('text_area') {
                 <label [for]="inputId">{{ caption }}</label>
                 <textarea
+                  appInput
                   [id]="inputId"
                   [attr.aria-invalid]="issues.length ? 'true' : null"
                   [attr.aria-describedby]="issues.length ? inputId + '-errors' : null"
@@ -238,6 +251,7 @@
                 } @default {
                 <label [for]="inputId">{{ caption }}</label>
                 <input
+                  appInput
                   [id]="inputId"
                   [attr.aria-invalid]="issues.length ? 'true' : null"
                   [attr.aria-describedby]="issues.length ? inputId + '-errors' : null"
@@ -284,19 +298,33 @@
           } }
           <div class="step-actions">
             @if (previousPage(); as previous) {
-            <button class="back" type="button" [disabled]="busy()" (click)="goToStep(previous.key)">
+            <button
+              appButton
+              appearance="secondary"
+              class="back"
+              type="button"
+              [disabled]="busy()"
+              (click)="goToStep(previous.key)"
+            >
               {{ copy('Tilbage til', 'Back to') }} {{ pageTitle(previous) }}
             </button>
             } @if (nextPage(); as next) { @if (staffPreview) {
-            <button class="primary advance" type="button" [disabled]="busy()" (click)="advance($event)">
+            <button
+              appButton
+              appearance="primary"
+              class="primary advance"
+              type="button"
+              [disabled]="busy()"
+              (click)="advance($event)"
+            >
               {{ copy('Fortsæt til', 'Continue to') }} {{ pageTitle(next) }}
             </button>
             } @else {
-            <button class="primary advance" type="submit" [disabled]="busy()">
+            <button appButton appearance="primary" class="primary advance" type="submit" [disabled]="busy()">
               {{ copy('Fortsæt til', 'Continue to') }} {{ pageTitle(next) }}
             </button>
             } } @else if (!staffPreview) {
-            <button class="primary" type="submit" [disabled]="busy() || !canWrite()">
+            <button appButton appearance="primary" class="primary" type="submit" [disabled]="busy() || !canWrite()">
               {{ copy('Gennemgå prisen', 'Review signup price') }}
             </button>
             }
@@ -323,6 +351,8 @@
             <div class="review-step">
               <strong>{{ pageTitle(step) }}</strong>
               <button
+                appButton
+                appearance="secondary"
                 type="button"
                 class="back"
                 (click)="goToStep(step.key)"
@@ -363,7 +393,14 @@
         <p>
           {{ copy('Allerede betalt:', 'Already paid:') }} {{ current.result.paid | currency: 'DKK' : 'code' : '1.0-2' }}
         </p>
-        <button class="primary" type="button" [disabled]="!canWrite()" (click)="confirm()">
+        <button
+          appButton
+          appearance="primary"
+          class="primary"
+          type="button"
+          [disabled]="!canWrite()"
+          (click)="confirm()"
+        >
           {{ copy('Bekræft tilmeldingen', 'Confirm signup') }}
         </button>
       </section>

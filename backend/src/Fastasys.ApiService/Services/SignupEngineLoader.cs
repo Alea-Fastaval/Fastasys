@@ -208,6 +208,7 @@ public static class SignupEngineLoader
     {
         var organizerAreas = await db
             .OrganizerAreas.AsNoTracking()
+            .Where(area => !area.IsArchived)
             .OrderBy(area => area.Id)
             .Select(area => new
             {

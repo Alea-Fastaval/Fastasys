@@ -9,15 +9,15 @@
       <div class="birth-date">
         <div class="form-field range">
           <label for="participant-search-form-birthDateRange">{{ 'participants.search.birthDate' | translate }}</label>
-          <nz-select
-            nzId="participant-search-form-birthDateRange"
+          <app-select
+            inputId="participant-search-form-birthDateRange"
             name="birthDateRange"
             [(ngModel)]="form().birthDateRange"
           >
             @for (range of birthDateRanges; track range) {
-            <nz-option [nzValue]="range" [nzLabel]="('participants.search.birthDateRanges.' + range | translate)" />
+            <app-select-option [value]="range" [label]="('participants.search.birthDateRanges.' + range | translate)" />
             }
-          </nz-select>
+          </app-select>
         </div>
         <div class="form-field">
           <label for="participant-search-form-birthDate"
@@ -29,12 +29,12 @@
 
       <div class="form-field">
         <label for="participant-search-form-categoryId">{{ 'participants.search.category' | translate }}</label>
-        <nz-select nzId="participant-search-form-categoryId" name="categoryId" [(ngModel)]="form().categoryId">
-          <nz-option [nzValue]="null" [nzLabel]="''" />
+        <app-select inputId="participant-search-form-categoryId" name="categoryId" [(ngModel)]="form().categoryId">
+          <app-select-option [value]="null" [label]="''" />
           @for (category of categories; track category.id) {
-          <nz-option [nzValue]="category.id" [nzLabel]="(category.name)" />
+          <app-select-option [value]="category.id" [label]="(category.name)" />
           }
-        </nz-select>
+        </app-select>
       </div>
 
       @for (field of personalTextFields; track field) {
@@ -66,15 +66,15 @@
       @for (field of yesNoFields; track field.name) {
       <div class="form-field">
         <label [attr.for]="'participant-search-form-flag-' + field.name">{{ field.label | translate }}</label>
-        <nz-select
-          [nzId]="'participant-search-form-flag-' + field.name"
+        <app-select
+          [inputId]="'participant-search-form-flag-' + field.name"
           [name]="field.name"
           [(ngModel)]="form()[field.name]"
         >
-          <nz-option nzValue="" [nzLabel]="''" />
-          <nz-option nzValue="nej" [nzLabel]="('participants.no' | translate)" />
-          <nz-option nzValue="ja" [nzLabel]="('participants.yes' | translate)" />
-        </nz-select>
+          <app-select-option value="" [label]="''" />
+          <app-select-option value="nej" [label]="('participants.no' | translate)" />
+          <app-select-option value="ja" [label]="('participants.yes' | translate)" />
+        </app-select>
       </div>
       }
 
@@ -119,16 +119,16 @@
         <label for="participant-search-form-organizerAreaId"
           >{{ 'participants.search.organizerArea' | translate }}</label
         >
-        <nz-select
-          nzId="participant-search-form-organizerAreaId"
+        <app-select
+          inputId="participant-search-form-organizerAreaId"
           name="organizerAreaId"
           [(ngModel)]="form().organizerAreaId"
         >
-          <nz-option [nzValue]="null" [nzLabel]="''" />
+          <app-select-option [value]="null" [label]="''" />
           @for (area of organizerAreas; track area.id) {
-          <nz-option [nzValue]="area.id" [nzLabel]="(area.nameDanish)" />
+          <app-select-option [value]="area.id" [label]="(area.nameDanish)" />
           }
-        </nz-select>
+        </app-select>
       </div>
 
       @for (field of otherTextFields; track field) {
@@ -151,17 +151,17 @@
       <legend>{{ 'participants.search.tickets' | translate }}</legend>
       <div class="ticket-picker">
         <label for="participant-search-ticket-type">{{ 'participants.search.ticketType' | translate }}</label>
-        <select
-          id="participant-search-ticket-type"
+        <app-select
+          inputId="participant-search-ticket-type"
           name="nextTicketId"
           [(ngModel)]="nextTicketId"
           [disabled]="!availableTickets().length"
         >
-          <option [ngValue]="null">{{ 'participants.search.chooseTicket' | translate }}</option>
+          <app-select-option [value]="null" [label]="'participants.search.chooseTicket' | translate" />
           @for (type of availableTickets(); track type.id) {
-          <option [ngValue]="type.id">{{ ticketText(type) }}</option>
+          <app-select-option [value]="type.id" [label]="ticketText(type)" />
           }
-        </select>
+        </app-select>
         <app-button class="add-ticket-filter" [disabled]="nextTicketId === null" (click)="addTicket()">
           {{ 'participants.search.addTicketFilter' | translate }}
         </app-button>
@@ -171,15 +171,15 @@
         @for (type of selectedTickets(); track type.id) {
         <li>
           <label class="ticket-name" [for]="'participant-search-form-ticket-' + type.id">{{ ticketText(type) }}</label>
-          <select
+          <app-select
             class="ticket-choice"
-            [id]="'participant-search-form-ticket-' + type.id"
+            [inputId]="'participant-search-form-ticket-' + type.id"
             [name]="'ticket' + type.id"
             [(ngModel)]="form().tickets[type.id]"
           >
-            <option [ngValue]="'ja'">{{ 'participants.yes' | translate }}</option>
-            <option [ngValue]="'nej'">{{ 'participants.no' | translate }}</option>
-          </select>
+            <app-select-option [value]="'ja'" [label]="'participants.yes' | translate" />
+            <app-select-option [value]="'nej'" [label]="'participants.no' | translate" />
+          </app-select>
           <app-button
             appearance="quiet"
             class="remove-ticket-filter"
@@ -198,25 +198,19 @@
     <div class="logic">
       <div class="form-field">
         <label for="participant-search-form-logic">{{ 'participants.search.logic' | translate }}</label>
-        <nz-select nzId="participant-search-form-logic" name="logic" [(ngModel)]="form().logic">
+        <app-select inputId="participant-search-form-logic" name="logic" [(ngModel)]="form().logic">
           @for (logic of logics; track logic) {
-          <nz-option [nzValue]="logic" [nzLabel]="('participants.search.logics.' + logic | translate)" />
+          <app-select-option [value]="logic" [label]="('participants.search.logics.' + logic | translate)" />
           }
-        </nz-select>
+        </app-select>
       </div>
-      <nz-radio-group
-        role="radiogroup"
-        name="combination"
-        nzName="combination"
-        [(ngModel)]="form().combination"
-        class="combinations"
-      >
+      <app-radio-group role="radiogroup" name="combination" [(ngModel)]="form().combination" class="combinations">
         @for (combination of combinations; track combination) {
-        <label nz-radio [nzValue]="combination">
+        <ng-template radioChoice [value]="combination">
           {{ 'participants.search.combinations.' + combination | translate }}
-        </label>
+        </ng-template>
         }
-      </nz-radio-group>
+      </app-radio-group>
     </div>
 
     <div class="form-actions">

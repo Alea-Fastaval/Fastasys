@@ -1,3 +1,5 @@
+import { Input } from '../../../shared/components/input/input';
+import { ButtonControl } from '../../../shared/components/button/button-control';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, DestroyRef, computed, inject, OnInit, signal } from '@angular/core';
@@ -9,7 +11,7 @@ import { accessGroups, privilegeName } from '../access-catalog';
 
 @Component({
   selector: 'app-rights-catalog',
-  imports: [RouterLink, TranslatePipe],
+  imports: [Input, ButtonControl, RouterLink, TranslatePipe],
   templateUrl: './rights.html',
   styleUrl: './rights.scss',
 })

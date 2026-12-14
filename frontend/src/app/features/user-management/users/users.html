@@ -34,17 +34,23 @@
     </div>
     <div class="form-field role-filter">
       <label for="users-role-filter">{{ 'access.filterRole' | translate }}</label>
-      <select id="users-role-filter" appInput (change)="setRoleFilter($any($event.target).value)">
-        <option value="" [selected]="roleFilter() === null">{{ 'access.allRoles' | translate }}</option>
+      <app-select inputId="users-role-filter" [value]="roleFilter()" (valueChange)="setRoleFilter($event)">
+        <app-select-option [value]="null" [label]="'access.allRoles' | translate" />
         @for (role of availableRoles(); track role.id) {
-        <option [value]="role.id" [selected]="roleFilter() === role.id">{{ role.name }}</option>
+        <app-select-option [value]="role.id" [label]="role.name" />
         }
-      </select>
+      </app-select>
     </div>
   </div>
 
-  <nz-table #userTable [nzData]="users()" [nzFrontPagination]="false" [nzShowPagination]="false" class="full-table">
-    <thead>
+  <app-table
+    #userTable="fastasysTable"
+    [data]="users()"
+    [frontPagination]="false"
+    [showPagination]="false"
+    class="full-table"
+  >
+    <ng-template #tableHead>
       <tr>
         <th>{{ 'common.id' | translate }}</th>
         <th>{{ 'users.username' | translate }}</th>
@@ -54,9 +60,9 @@
         <th>{{ 'common.status' | translate }}</th>
         <th>{{ 'common.actions' | translate }}</th>
       </tr>
-    </thead>
-    <tbody>
-      @for (u of userTable.data; track u.id) {
+    </ng-template>
+    <ng-template #tableBody>
+      @for (u of userTable.displayedRows; track u.id) {
       <tr>
         <td>{{ u.id }}</td>
         <td>
@@ -94,82 +100,84 @@
         </td>
       </tr>
       }
-    </tbody>
-  </nz-table>
-
-  <!-- Modal Form (User Create/Edit) -->
-  @if (showUserModal()) {
-  <div class="modal-backdrop" (click)="closeUserModal()">
-    <div class="modal-card" (click)="$event.stopPropagation()">
-      <app-card [title]="(editingUserId() ? 'users.editUser' : 'users.createUser') | translate">
-        <form (ngSubmit)="saveUser()" #userForm="ngForm">
-          @if (!editingUserId()) {
-          <div class="form-field full-width">
-            <label for="users-username">{{ 'users.username' | translate }}</label>
-            <input id="users-username" appInput [(ngModel)]="formUser.username" name="username" required />
-          </div>
-          }
-
-          <div class="form-row">
-            <div class="form-field">
-              <label for="users-firstName">{{ 'users.firstName' | translate }}</label>
-              <input id="users-firstName" appInput [(ngModel)]="formUser.firstName" name="firstName" required />
-            </div>
-
-            <div class="form-field">
-              <label for="users-lastName">{{ 'users.lastName' | translate }}</label>
-              <input id="users-lastName" appInput [(ngModel)]="formUser.lastName" name="lastName" required />
-            </div>
-          </div>
-
-          <div class="form-field full-width">
-            <label for="users-email">{{ 'users.email' | translate }}</label>
-            <input id="users-email" appInput type="email" [(ngModel)]="formUser.email" name="email" required />
-          </div>
-
-          <div class="form-field full-width">
-            <label for="users-password"
-              >{{ (editingUserId() ? 'users.passwordPlaceholder' : 'users.password') | translate }}</label
-            >
-            <input
-              id="users-password"
-              appInput
-              type="password"
-              [(ngModel)]="formUser.password"
-              name="password"
-              [required]="!editingUserId()"
-            />
-          </div>
-
-          <div class="form-section">
-            <span class="section-label">{{ 'users.assignedRoles' | translate }}</span>
-            <div class="roles-grid">
-              @for (role of availableRoles(); track role.id) {
-              <app-checkbox
-                [checked]="isRoleSelectedForUser(role.id)"
-                (checkedChange)="toggleUserRoleSelection(role.id, $event)"
-              >
-                {{ role.name }} <span class="role-desc">({{ role.description }})</span>
-              </app-checkbox>
-              }
-            </div>
-          </div>
-
-          <div class="form-section">
-            <label nz-checkbox [(ngModel)]="formUser.isActive" name="isActive"
-              >{{ 'users.activeAccount' | translate }}</label
-            >
-          </div>
-
-          <div class="modal-actions">
-            <app-button appearance="quiet" (click)="closeUserModal()"> {{ 'common.cancel' | translate }} </app-button>
-            <app-button appearance="primary" type="submit" [disabled]="!userForm.form.valid">
-              {{ (editingUserId() ? 'common.save' : 'common.create') | translate }}
-            </app-button>
-          </div>
-        </form>
-      </app-card>
-    </div>
-  </div>
-  }
+    </ng-template>
+  </app-table>
 </div>
+
+<app-modal
+  [visible]="showUserModal()"
+  [title]="(editingUserId() ? 'users.editUser' : 'users.createUser') | translate"
+  [width]="550"
+  [centered]="true"
+  [footer]="null"
+  (cancelled)="closeUserModal()"
+>
+  <ng-template>
+    <form (ngSubmit)="saveUser()" #userForm="ngForm">
+      @if (!editingUserId()) {
+      <div class="form-field full-width">
+        <label for="users-username">{{ 'users.username' | translate }}</label>
+        <input id="users-username" appInput [(ngModel)]="formUser.username" name="username" required />
+      </div>
+      }
+
+      <div class="form-row">
+        <div class="form-field">
+          <label for="users-firstName">{{ 'users.firstName' | translate }}</label>
+          <input id="users-firstName" appInput [(ngModel)]="formUser.firstName" name="firstName" required />
+        </div>
+
+        <div class="form-field">
+          <label for="users-lastName">{{ 'users.lastName' | translate }}</label>
+          <input id="users-lastName" appInput [(ngModel)]="formUser.lastName" name="lastName" required />
+        </div>
+      </div>
+
+      <div class="form-field full-width">
+        <label for="users-email">{{ 'users.email' | translate }}</label>
+        <input id="users-email" appInput type="email" [(ngModel)]="formUser.email" name="email" required />
+      </div>
+
+      <div class="form-field full-width">
+        <label for="users-password"
+          >{{ (editingUserId() ? 'users.passwordPlaceholder' : 'users.password') | translate }}</label
+        >
+        <input
+          id="users-password"
+          appInput
+          type="password"
+          [(ngModel)]="formUser.password"
+          name="password"
+          [required]="!editingUserId()"
+        />
+      </div>
+
+      <div class="form-section">
+        <span class="section-label">{{ 'users.assignedRoles' | translate }}</span>
+        <div class="roles-grid">
+          @for (role of availableRoles(); track role.id) {
+          <app-checkbox
+            [checked]="isRoleSelectedForUser(role.id)"
+            (checkedChange)="toggleUserRoleSelection(role.id, $event)"
+          >
+            {{ role.name }} <span class="role-desc">({{ role.description }})</span>
+          </app-checkbox>
+          }
+        </div>
+      </div>
+
+      <div class="form-section">
+        <app-checkbox [(ngModel)]="formUser.isActive" name="isActive"
+          >{{ 'users.activeAccount' | translate }}</app-checkbox
+        >
+      </div>
+
+      <div class="modal-actions">
+        <app-button appearance="quiet" (click)="closeUserModal()"> {{ 'common.cancel' | translate }} </app-button>
+        <app-button appearance="primary" type="submit" [disabled]="!userForm.form.valid">
+          {{ (editingUserId() ? 'common.save' : 'common.create') | translate }}
+        </app-button>
+      </div>
+    </form>
+  </ng-template>
+</app-modal>

@@ -48,13 +48,28 @@ export default defineConfig(
     },
   },
   {
+    files: ['src/app/**/*.ts'],
+    ignores: ['src/app/shared/**', 'src/app/app.config.ts', '**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['ng-zorro-antd', 'ng-zorro-antd/**'], message: 'Use a Fastasys shared UI component or service.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['src/**/*.html'],
     extends: [...angular.configs.templateRecommended, ...angular.configs.templateAccessibility],
     rules: {
-      // These NG Zorro label directives render their own native input.
+      // NG Zorro label directives and app-select render their own native controls.
       '@angular-eslint/template/label-has-associated-control': [
         'error',
         {
+          controlComponents: ['app-select', 'app-date-picker', 'app-time-picker'],
           labelComponents: [
             { selector: 'label', inputs: ['for', 'htmlFor', 'nz-radio', 'nz-radio-button', 'nz-checkbox'] },
           ],

@@ -1,0 +1,189 @@
+<section class="admin-page">
+  <header>
+    <div>
+      <h1>{{ 'annualCalendar.title' | translate }} @if (data()?.year; as year) { · {{ year }} }</h1>
+      <p>{{ 'annualCalendar.adminIntro' | translate }}</p>
+    </div>
+    <div class="actions">
+      <app-button route="/aarshjul">{{ 'annualCalendar.publicView' | translate }}</app-button>
+      <app-button appearance="primary" icon="plus" [disabled]="!data()?.year || busy()" (click)="open()">
+        {{ 'annualCalendar.create' | translate }}
+      </app-button>
+    </div>
+  </header>
+  @if (notice()) {
+  <p role="status">{{ notice() | translate }}</p>
+  } @if (busy() && !data()) {
+  <p role="status">{{ 'annualCalendar.loading' | translate }}</p>
+  } @if (error() && !editing && !removing) {
+  <p role="alert">{{ error() | translate }}</p>
+  <app-button (click)="load()">{{ 'annualCalendar.tryAgain' | translate }}</app-button>
+  } @if (data(); as season) { @if (season.year) {
+  <div class="panel">
+    <div class="filter select-field">
+      <label for="annual-calendar-visibility"> {{ 'annualCalendar.visibility' | translate }}</label>
+      <app-select
+        inputId="annual-calendar-visibility"
+        [options]="visibilityOptions()"
+        [value]="visibility()"
+        (valueChange)="visibility.set($event ?? 'all')"
+      />
+    </div>
+    <div class="scroll" tabindex="0" role="region" [attr.aria-label]="'annualCalendar.title' | translate">
+      <app-table
+        #table="fastasysTable"
+        size="small"
+        [data]="rows()"
+        [showPagination]="rows().length > 20"
+        [pageSize]="20"
+        [noResult]="'annualCalendar.noEntries' | translate"
+      >
+        <ng-template #tableHead>
+          <tr>
+            @for (column of ['date', 'entryTitle', 'type', 'visibility', 'actions']; track column) {
+            <th scope="col">{{ ('annualCalendar.' + column) | translate }}</th>
+            }
+          </tr>
+        </ng-template>
+        <ng-template #tableBody>
+          @for (entry of table.displayedRows; track entry.id) {
+          <tr>
+            <td>{{ displayDate(entry) }}</td>
+            <th scope="row">{{ entry.titleDa }}</th>
+            <td>{{ ('annualCalendar.category.' + entry.category) | translate }}</td>
+            <td>
+              <app-badge [variant]="entry.isPublic ? 'success' : 'neutral'">
+                {{ (entry.isPublic ? 'annualCalendar.public' : 'annualCalendar.draft') | translate }}
+              </app-badge>
+            </td>
+            <td>
+              <div class="actions">
+                <app-button
+                  appearance="quiet"
+                  size="small"
+                  icon="edit"
+                  iconOnly
+                  [ariaLabel]="('annualCalendar.edit' | translate) + ': ' + entry.titleDa"
+                  [disabled]="busy()"
+                  (click)="open(entry)"
+                />
+                <app-button
+                  appearance="danger"
+                  size="small"
+                  icon="delete"
+                  iconOnly
+                  [ariaLabel]="('annualCalendar.remove' | translate) + ': ' + entry.titleDa"
+                  [disabled]="busy()"
+                  (click)="askRemove(entry)"
+                />
+              </div>
+            </td>
+          </tr>
+          }
+        </ng-template>
+      </app-table>
+    </div>
+  </div>
+  } @else {
+  <p role="status">{{ 'annualCalendar.noYear' | translate }}</p>
+  } }
+</section>
+
+<app-drawer
+  [visible]="!!editing"
+  [width]="'min(100vw, 35rem)'"
+  [title]="(editing?.id ? 'annualCalendar.edit' : 'annualCalendar.create') | translate"
+  [maskClosable]="!busy()"
+  [keyboard]="!busy()"
+  [closable]="!busy()"
+  (closed)="close()"
+>
+  <ng-template>
+    @if (editing; as form) {
+    <form #entryForm="ngForm" (ngSubmit)="save()" class="editor">
+      @if (error()) {
+      <p role="alert">{{ error() | translate }}</p>
+      }
+      <label
+        >{{ 'annualCalendar.titleDa' | translate }}
+        <input appInput required name="titleDa" [(ngModel)]="form.titleDa" maxlength="160" />
+      </label>
+      <label
+        >{{ 'annualCalendar.titleEn' | translate }}
+        <input appInput name="titleEn" [(ngModel)]="form.titleEn" maxlength="160" />
+      </label>
+      <div class="select-field">
+        <label for="annual-calendar-category">{{ 'annualCalendar.type' | translate }}</label>
+        <app-select
+          inputId="annual-calendar-category"
+          [options]="categoryOptions()"
+          [value]="form.category"
+          (valueChange)="form.category = $event ?? form.category"
+        />
+      </div>
+      <div class="dates">
+        <label
+          >{{ 'annualCalendar.startDate' | translate }}
+          <input appInput required type="date" name="startDate" [(ngModel)]="form.startDate" />
+        </label>
+        <label
+          >{{ 'annualCalendar.endDate' | translate }}
+          <input appInput type="date" name="endDate" [min]="form.startDate" [(ngModel)]="form.endDate" />
+        </label>
+      </div>
+      @if (invalidRange(form)) { <small role="alert">{{ 'annualCalendar.invalidRange' | translate }}</small> }
+      <label
+        >{{ 'annualCalendar.startTime' | translate }}
+        <input appInput type="time" name="startTime" [(ngModel)]="form.startTime" />
+      </label>
+      <label
+        >{{ 'annualCalendar.descriptionDa' | translate }}
+        <textarea appInput name="descriptionDa" [(ngModel)]="form.descriptionDa" maxlength="1200"></textarea>
+      </label>
+      <label
+        >{{ 'annualCalendar.descriptionEn' | translate }}
+        <textarea appInput name="descriptionEn" [(ngModel)]="form.descriptionEn" maxlength="1200"></textarea>
+      </label>
+      <label class="publish">
+        <span
+          ><input type="checkbox" name="isPublic" [(ngModel)]="form.isPublic" /> {{ 'annualCalendar.publish' | translate
+          }}</span
+        >
+        <small>{{ 'annualCalendar.publishHelp' | translate }}</small>
+      </label>
+      <div class="actions">
+        <app-button [disabled]="busy()" (click)="close()">{{ 'common.cancel' | translate }}</app-button>
+        <app-button
+          appearance="primary"
+          type="submit"
+          [disabled]="busy() || !!entryForm.invalid || !form.titleDa.trim() || invalidRange(form)"
+        >
+          {{ 'common.save' | translate }}
+        </app-button>
+      </div>
+    </form>
+    }
+  </ng-template>
+</app-drawer>
+
+<app-modal
+  [visible]="!!removing"
+  [title]="'annualCalendar.remove' | translate"
+  [okText]="'annualCalendar.remove' | translate"
+  [cancelText]="'common.cancel' | translate"
+  [okDanger]="true"
+  [okLoading]="busy()"
+  [keyboard]="!busy()"
+  [maskClosable]="!busy()"
+  [closable]="!busy()"
+  (cancelled)="removing = null; error.set('')"
+  (confirmed)="remove()"
+>
+  <ng-template>
+    <p><strong>{{ removing?.titleDa }}</strong></p>
+    <p>{{ 'annualCalendar.removeHelp' | translate }}</p>
+    @if (error()) {
+    <p role="alert">{{ error() | translate }}</p>
+    }
+  </ng-template>
+</app-modal>

@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { FestivalYearService } from '@shared/services/festival-year.service';
 import { AppearanceService } from '@shared/services/appearance.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Toolbar } from './toolbar';
@@ -25,6 +26,7 @@ describe('Toolbar Component', () => {
   });
 
   afterEach(() => {
+    httpMock.match('/api/signup/status').forEach(req => req.flush({ conventionStart: '2027-03-24' }));
     httpMock.verify();
     vi.unstubAllGlobals();
     localStorage.removeItem('fastasys.appearance');
@@ -35,6 +37,7 @@ describe('Toolbar Component', () => {
   const handleInit = () => {
     fixture.detectChanges();
     httpMock.expectOne('/assets/i18n/en.json').flush({});
+    httpMock.match('/api/signup/status').forEach(req => req.flush({ conventionStart: '2027-03-24' }));
   };
 
   const english = { nav: { english: 'English', danish: 'Danish', switchToDanish: 'Switch to Danish' } };
@@ -57,7 +60,19 @@ describe('Toolbar Component', () => {
     expect(toolbar.querySelector('.lang-switcher-btn')).not.toBeNull();
     expect(toolbar.querySelector('.account-trigger')).toBeNull();
     expect(toolbar.querySelector('.toolbar-search')).toBeNull();
-    expect(toolbar.querySelector('.fastival-badge')?.textContent?.trim()).toBe('2026');
+    expect(toolbar.querySelector('.fastival-badge')).toBeNull();
+  });
+
+  it('updates the displayed festival year from the centralized setting', () => {
+    handleInit();
+    const year = TestBed.inject(FestivalYearService);
+    const toolbar: HTMLElement = fixture.nativeElement;
+    year.set(2027);
+    fixture.detectChanges();
+    expect(toolbar.querySelector('.fastival-badge')?.textContent?.trim()).toBe('2027');
+    year.set(2028);
+    fixture.detectChanges();
+    expect(toolbar.querySelector('.fastival-badge')?.textContent?.trim()).toBe('2028');
   });
 
   it('toggles the language directly and ignores a late dictionary for the previous language', async () => {

@@ -2,9 +2,7 @@ import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { NzRadioModule } from 'ng-zorro-antd/radio';
-import { NzIconModule } from 'ng-zorro-antd/icon';
-import { Button } from '@shared/components';
+import { IconControl, RadioChoice, RadioGroup, Button } from '@shared/components';
 import { ACTIVITY_TYPES, ActivityType, RunSummary } from '@shared/types';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { QueryParamsService } from '@shared/services';
@@ -69,7 +67,7 @@ export function sortRuns(runs: RunSummary[], sort: RunSort | null): RunSummary[]
 // The type filter and the sortable columns are new; Infosys has neither on this list.
 @Component({
   selector: 'app-runs',
-  imports: [RouterLink, FormsModule, NzRadioModule, NzIconModule, Button, TimeSpanPipe, TranslatePipe],
+  imports: [IconControl, RadioChoice, RadioGroup, RouterLink, FormsModule, Button, TimeSpanPipe, TranslatePipe],
   providers: [QueryParamsService],
   templateUrl: './runs.html',
   styleUrl: './runs.scss',

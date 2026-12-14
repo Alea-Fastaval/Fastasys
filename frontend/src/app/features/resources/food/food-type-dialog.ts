@@ -1,9 +1,15 @@
-import { NzSelectModule } from 'ng-zorro-antd/select';
-import { Button, Input } from '@shared/components';
+import {
+  Button,
+  Input,
+  Select,
+  SelectChoice,
+  SelectGroup,
+  injectDialogClose,
+  injectDialogData,
+} from '@shared/components';
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NZ_MODAL_DATA, NzModalRef } from 'ng-zorro-antd/modal';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { FoodType } from '@shared/types';
@@ -18,7 +24,7 @@ export interface FoodTypeDialogData {
 
 @Component({
   selector: 'app-food-type-dialog',
-  imports: [Button, Input, NzSelectModule, DatePipe, FormsModule, TranslatePipe],
+  imports: [Select, SelectChoice, SelectGroup, Button, Input, DatePipe, FormsModule, TranslatePipe],
   templateUrl: './food-type-dialog.html',
   styles: `
     .dialog-fields {
@@ -29,9 +35,9 @@ export interface FoodTypeDialogData {
 })
 export class FoodTypeDialog {
   private readonly api = inject(FoodApi);
-  private readonly dialog = inject(NzModalRef<FoodTypeDialog, FoodType>);
+  private readonly dialog = injectDialogClose<FoodType>();
   private readonly translation = inject(TranslationService);
-  readonly data = inject<FoodTypeDialogData>(NZ_MODAL_DATA);
+  readonly data = injectDialogData<FoodTypeDialogData>();
   readonly diets = foodDiets;
   readonly servingsByDay = groupServingsByDay(this.data.servings);
   readonly saving = signal(false);
@@ -67,7 +73,7 @@ export class FoodTypeDialog {
   }
 
   public cancel(): void {
-    if (!this.saving()) this.dialog.close();
+    if (!this.saving()) this.dialog();
   }
 
   public async save(): Promise<void> {
@@ -76,7 +82,7 @@ export class FoodTypeDialog {
     this.saving.set(true);
 
     try {
-      this.dialog.close(await this.api.saveType(this.fields, this.data.type?.id ?? null));
+      this.dialog(await this.api.saveType(this.fields, this.data.type?.id ?? null));
     } catch (error) {
       this.error.set(foodError(error));
       this.saving.set(false);
