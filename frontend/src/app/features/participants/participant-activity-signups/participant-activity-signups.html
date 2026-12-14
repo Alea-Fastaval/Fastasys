@@ -1,7 +1,7 @@
 <app-card [title]="'participants.signups.title' | translate">
-  @if (canEdit) {
+  @if (canEdit()) {
   <div class="card-actions">
-    <app-button class="edit-signups" [route]="['/participants', participantId, 'signups']" icon="edit">
+    <app-button class="edit-signups" [route]="['/participants', participantId(), 'signups']" icon="edit">
       {{ 'participants.activities.editDelete' | translate }}
     </app-button>
   </div>
@@ -10,7 +10,7 @@
   }
 
   <!-- Infosys shows the headers even when the participant has no wishes -->
-  <table class="signup-table" [class.editable]="canEdit">
+  <table class="signup-table" [class.editable]="canEdit()">
     <thead>
       <tr>
         <th>{{ 'participants.activities.activity' | translate }}</th>
@@ -20,7 +20,7 @@
       </tr>
     </thead>
     <tbody>
-      @for (signup of signups; track signup.scheduleId + signup.role) { @if (isEditing(signup) && editor(); as e) {
+      @for (signup of signups(); track signup.scheduleId + signup.role) { @if (isEditing(signup) && editor(); as e) {
       <tr class="editor">
         <td>{{ signup.title }} / {{ signup.titleEnglish }}</td>
         <td>
@@ -69,8 +69,8 @@
       } @else {
       <tr
         class="signup"
-        [attr.tabindex]="canEdit ? 0 : null"
-        [title]="canEdit ? ('participants.clickToEdit' | translate) : ''"
+        [attr.tabindex]="canEdit() ? 0 : null"
+        [title]="canEdit() ? ('participants.clickToEdit' | translate) : ''"
         (click)="startEdit(signup)"
         (keydown.enter)="startEdit(signup)"
       >

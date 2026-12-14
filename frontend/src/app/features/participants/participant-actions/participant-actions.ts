@@ -1,5 +1,5 @@
 import { Button } from '@shared/components';
-import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
+import { Component, inject, signal, input, output } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { CheckInResult, Participant, ParticipantCheckInDto } from '@shared/types';
 import { TranslatePipe } from '@shared/pipes';
@@ -98,10 +98,9 @@ export class ParticipantActionsComponent {
   private readonly http = inject(HttpClient);
   private readonly translation = inject(TranslationService);
 
-  // A decorator input, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @Input({ required: true }) public participant!: Participant;
+  public readonly participant = input.required<Participant>();
   // After a check-in, so the page loads the participant again
-  @Output() public readonly checkedIn = new EventEmitter<void>();
+  public readonly checkedIn = output();
 
   public readonly busy = signal(false);
   // While the page asks whether the outstanding amount was paid: the amount (negative when the participant gets money
@@ -110,7 +109,7 @@ export class ParticipantActionsComponent {
   public readonly message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
 
   public actions(): ParticipantAction[] {
-    return participantActions(this.participant);
+    return participantActions(this.participant());
   }
 
   public isPorted(action: ParticipantAction): boolean {
@@ -133,7 +132,7 @@ export class ParticipantActionsComponent {
   public startCheckIn(): void {
     if (this.busy() || this.outstanding() !== null) return;
     this.message.set(null);
-    const difference = checkInDifference(this.participant);
+    const difference = checkInDifference(this.participant());
     if (difference !== 0) {
       this.outstanding.set(difference);
       return;
@@ -156,7 +155,7 @@ export class ParticipantActionsComponent {
   private checkIn(addPaymentNote: boolean): void {
     this.busy.set(true);
     const dto: ParticipantCheckInDto = { addPaymentNote };
-    this.http.post<CheckInResult>(`/api/participants/${this.participant.id}/check-in`, dto).subscribe({
+    this.http.post<CheckInResult>(`/api/participants/${this.participant().id}/check-in`, dto).subscribe({
       next: () => {
         this.busy.set(false);
         this.message.set({ type: 'success', text: this.translation.translate('participants.checkIn.done') });
@@ -167,7 +166,7 @@ export class ParticipantActionsComponent {
         const key = CHECK_IN_ERROR_KEYS[err.error?.reason] ?? 'unknown';
         const reason = `${this.translation.translate('checkIn.error')} ${this.translation.translate(
           `checkIn.errors.${key}`,
-          { id: String(err.error?.participantId ?? this.participant.id) },
+          { id: String(err.error?.participantId ?? this.participant().id) },
         )}`;
         this.message.set({
           type: 'error',

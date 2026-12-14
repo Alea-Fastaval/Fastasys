@@ -1,6 +1,6 @@
 import { NotificationOutlet, Notifications, Button, Card, Input, Select, SelectChoice } from '@shared/components';
 import { Checkbox } from '../../../shared/components/checkbox/checkbox';
-import { Component, EventEmitter, Input as NgInput, OnInit, Output, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, input, output } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -123,11 +123,11 @@ export class TicketTypeFormComponent implements OnInit {
   private readonly notifications = inject(Notifications);
 
   // Undefined keeps the standalone form compatible; null starts a new type inside the drawer.
-  @NgInput() public inlineType?: TicketType | null;
-  @NgInput() public categories: TicketCategory[] | null = null;
-  @Output() public readonly completed = new EventEmitter<TicketType>();
-  @Output() public readonly canceled = new EventEmitter<void>();
-  @Output() public readonly saving = new EventEmitter<boolean>();
+  public readonly inlineType = input<TicketType | null>();
+  public readonly categories = input<TicketCategory[] | null>(null);
+  public readonly completed = output<TicketType>();
+  public readonly canceled = output();
+  public readonly saving = output<boolean>();
 
   public readonly kinds = TICKET_KINDS;
   public readonly ageGroups = TICKET_AGE_GROUPS;
@@ -171,7 +171,7 @@ export class TicketTypeFormComponent implements OnInit {
       error: () => this.datesLoaded.set(true),
     });
 
-    const inline = this.inlineType;
+    const inline = this.inlineType();
     if (inline !== undefined) {
       this.typeId.set(inline?.id ?? null);
       this.originalDay.set(inline?.day ?? null);
@@ -232,7 +232,7 @@ export class TicketTypeFormComponent implements OnInit {
 
   // Infosys "Fortryd" on the edit form reports "indgangs-typen blev ikke opdateret." on the type's page
   public cancel(): void {
-    if (this.inlineType !== undefined) {
+    if (this.inlineType() !== undefined) {
       this.canceled.emit();
       return;
     }
@@ -270,7 +270,7 @@ export class TicketTypeFormComponent implements OnInit {
   private create(dto: CreateTicketTypeDto): void {
     this.http.post<TicketType>('/api/ticket-types', dto).subscribe({
       next: created => {
-        if (this.inlineType !== undefined) {
+        if (this.inlineType() !== undefined) {
           this.savedInline(created);
           return;
         }
@@ -284,7 +284,7 @@ export class TicketTypeFormComponent implements OnInit {
   private update(id: number, dto: UpdateTicketTypeDto): void {
     this.http.put<TicketType>(`/api/ticket-types/${id}`, dto).subscribe({
       next: updated => {
-        if (this.inlineType !== undefined) {
+        if (this.inlineType() !== undefined) {
           this.savedInline(updated);
           return;
         }

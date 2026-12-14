@@ -5,13 +5,12 @@ import {
   computed,
   ContentChildren,
   ElementRef,
-  EventEmitter,
   forwardRef,
   inject,
-  Input,
-  Output,
   signal,
   type QueryList,
+  input,
+  output,
 } from '@angular/core';
 import { type ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { NzSelectModule } from 'ng-zorro-antd/select';
@@ -31,10 +30,7 @@ export interface SelectOption<T> {
   template: '<ng-content />',
 })
 export class SelectGroup {
-  readonly groupLabel = signal('');
-  @Input({ required: true }) public set label(value: string) {
-    this.groupLabel.set(value);
-  }
+  readonly label = input.required<string>();
 }
 
 @Component({
@@ -42,18 +38,11 @@ export class SelectGroup {
   template: '',
 })
 export class SelectChoice<T> {
-  readonly optionValue = signal<T | null>(null);
-  readonly optionLabel = signal('');
-  readonly optionDisabled = signal(false);
-  @Input({ required: true }) public set value(value: T | null) {
-    this.optionValue.set(value);
-  }
-  @Input({ required: true }) public set label(value: string | number | null) {
-    this.optionLabel.set(String(value ?? ''));
-  }
-  @Input({ transform: booleanAttribute }) public set disabled(value: boolean) {
-    this.optionDisabled.set(value);
-  }
+  readonly value = input.required<T | null>();
+  readonly label = input.required<string, string | number | null>({
+    transform: value => String(value ?? ''),
+  });
+  readonly disabled = input(false, { transform: booleanAttribute });
   readonly group = inject(SelectGroup, { optional: true });
 }
 
@@ -63,13 +52,13 @@ export class SelectChoice<T> {
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => Select), multi: true }],
   host: { '(click)': 'preventLabelRetoggle($event)' },
   template: `
-    @if (native) {
+    @if (native()) {
       <select
-        [attr.id]="inputId"
-        [attr.aria-label]="ariaLabel"
-        [attr.aria-invalid]="ariaInvalid"
-        [attr.aria-describedby]="ariaDescribedBy"
-        [required]="required"
+        [attr.id]="inputId()"
+        [attr.aria-label]="ariaLabel()"
+        [attr.aria-invalid]="ariaInvalid()"
+        [attr.aria-describedby]="ariaDescribedBy()"
+        [required]="required()"
         [disabled]="isDisabled"
         (change)="chooseNative($event)"
         (blur)="markTouched()"
@@ -80,7 +69,7 @@ export class SelectChoice<T> {
               @for (option of group.options; track option.key) {
                 <option
                   [value]="option.key"
-                  [selected]="compareWith(displayValue(), option.value)"
+                  [selected]="compareWith()(displayValue(), option.value)"
                   [disabled]="!!option.disabled"
                 >
                   {{ option.label }}
@@ -91,7 +80,7 @@ export class SelectChoice<T> {
             @for (option of group.options; track option.key) {
               <option
                 [value]="option.key"
-                [selected]="compareWith(displayValue(), option.value)"
+                [selected]="compareWith()(displayValue(), option.value)"
                 [disabled]="!!option.disabled"
               >
                 {{ option.label }}
@@ -102,14 +91,14 @@ export class SelectChoice<T> {
       </select>
     } @else {
       <nz-select
-        [nzId]="inputId"
+        [nzId]="inputId()"
         [nzDisabled]="isDisabled"
-        [nzPlaceHolder]="placeholder ?? blankOption()?.label ?? null"
+        [nzPlaceHolder]="placeholder() ?? blankOption()?.label ?? null"
         [nzOptions]="zorroOptions()"
-        [nzShowSearch]="searchable"
-        [nzAllowClear]="clearable"
-        [nzAutoFocus]="autofocus"
-        [nzStatus]="ariaInvalid === 'true' ? 'error' : ''"
+        [nzShowSearch]="searchable()"
+        [nzAllowClear]="clearable()"
+        [nzAutoFocus]="autofocus()"
+        [nzStatus]="ariaInvalid() === 'true' ? 'error' : ''"
         [compareWith]="compareZorroValues"
         [ngModel]="zorroValue()"
         [ngModelOptions]="{ standalone: true }"
@@ -146,31 +135,24 @@ export class SelectChoice<T> {
   `,
 })
 export class Select<T> implements ControlValueAccessor, AfterViewChecked {
-  @Input() inputId: string | null = null;
-  @Input({ transform: booleanAttribute }) disabled = false;
-  @Input({ transform: booleanAttribute }) required = false;
+  readonly inputId = input<string | null>(null);
+  readonly disabled = input(false, { transform: booleanAttribute });
+  readonly required = input(false, { transform: booleanAttribute });
   // Real modal dialogs need an in-dialog control; signup uses the browser’s native form validation.
-  @Input({ transform: booleanAttribute }) native = false;
-  @Input({ transform: booleanAttribute }) autofocus = false;
-  @Input() placeholder: string | null = null;
-  @Input({ transform: booleanAttribute }) searchable = false;
-  @Input({ transform: booleanAttribute }) clearable = false;
-  @Input() ariaLabel: string | null = null;
-  @Input() ariaInvalid: string | null = null;
-  @Input() ariaDescribedBy: string | null = null;
-  @Input() compareWith: (a: any, b: any) => boolean = Object.is;
+  readonly native = input(false, { transform: booleanAttribute });
+  readonly autofocus = input(false, { transform: booleanAttribute });
+  readonly placeholder = input<string | null>(null);
+  readonly searchable = input(false, { transform: booleanAttribute });
+  readonly clearable = input(false, { transform: booleanAttribute });
+  readonly ariaLabel = input<string | null>(null);
+  readonly ariaInvalid = input<string | null>(null);
+  readonly ariaDescribedBy = input<string | null>(null);
+  readonly compareWith = input<(a: any, b: any) => boolean>(Object.is);
   // Template-driven forms use the CVA; existing lightweight filters can still use value/valueChange.
-  @Output() readonly valueChange = new EventEmitter<any>();
+  readonly valueChange = output<any>();
 
-  private readonly providedOptions = signal<readonly SelectOption<T>[]>([]);
-  @Input() public set options(options: readonly SelectOption<T>[]) {
-    this.providedOptions.set(options);
-  }
-
-  private readonly providedValue = signal<T | null>(null);
-  @Input() public set value(value: T | null) {
-    this.providedValue.set(value);
-  }
+  readonly options = input<readonly SelectOption<T>[]>([]);
+  readonly value = input<T | null>(null);
 
   private readonly choices = signal<readonly SelectChoice<T>[]>([]);
   @ContentChildren(SelectChoice, { descendants: true })
@@ -181,17 +163,17 @@ export class Select<T> implements ControlValueAccessor, AfterViewChecked {
   private readonly formValue = signal<T | null | undefined>(undefined);
   private readonly formDisabled = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  readonly displayValue = computed(() => (this.formValue() === undefined ? this.providedValue() : this.formValue()));
+  readonly displayValue = computed(() => (this.formValue() === undefined ? this.value() : this.formValue()));
   public get isDisabled(): boolean {
-    return this.disabled || this.formDisabled();
+    return this.disabled() || this.formDisabled();
   }
   private readonly allOptions = computed(() => [
-    ...this.providedOptions(),
+    ...this.options(),
     ...this.choices().map(choice => ({
-      value: choice.optionValue(),
-      label: choice.optionLabel(),
-      disabled: choice.optionDisabled(),
-      groupLabel: choice.group?.groupLabel(),
+      value: choice.value(),
+      label: choice.label(),
+      disabled: choice.disabled(),
+      groupLabel: choice.group?.label(),
     })),
   ]);
   readonly blankOption = computed(() => this.allOptions().find(option => option.value === null));
@@ -205,7 +187,7 @@ export class Select<T> implements ControlValueAccessor, AfterViewChecked {
     this.displayValue() === null && this.blankOption() ? emptyValue : this.displayValue(),
   );
   readonly compareZorroValues = (a: unknown, b: unknown): boolean =>
-    a === emptyValue || b === emptyValue ? a === b : this.compareWith(a, b);
+    a === emptyValue || b === emptyValue ? a === b : this.compareWith()(a, b);
   private readonly nativeOptions = computed(() => {
     const options = this.allOptions();
     const keys = new Set(options.flatMap(option => (typeof option.value === 'string' ? [String(option.value)] : [])));
@@ -237,14 +219,14 @@ export class Select<T> implements ControlValueAccessor, AfterViewChecked {
 
   public ngAfterViewChecked(): void {
     // NG-ZORRO exposes the native input's id, but does not forward these attributes to it.
-    if (this.native) return;
+    if (this.native()) return;
     const inputElement = this.host.nativeElement.querySelector('nz-select input');
     if (!inputElement) return;
     const attributes = {
-      'aria-label': this.ariaLabel,
-      'aria-invalid': this.ariaInvalid,
-      'aria-describedby': this.ariaDescribedBy,
-      'aria-required': this.required ? 'true' : null,
+      'aria-label': this.ariaLabel(),
+      'aria-invalid': this.ariaInvalid(),
+      'aria-describedby': this.ariaDescribedBy(),
+      'aria-required': this.required() ? 'true' : null,
     };
     for (const [attribute, value] of Object.entries(attributes)) {
       if (value === null) inputElement.removeAttribute(attribute);
@@ -285,7 +267,7 @@ export class Select<T> implements ControlValueAccessor, AfterViewChecked {
 
   public preventLabelRetoggle(event: MouseEvent): void {
     const target = event.target;
-    if (!this.native && target instanceof Element && target.closest('label') && !target.matches('input')) {
+    if (!this.native() && target instanceof Element && target.closest('label') && !target.matches('input')) {
       // The Zorro surface already toggles the popup; don't let the enclosing label click the input again.
       event.preventDefault();
     }

@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { NzCardModule } from 'ng-zorro-antd/card';
 
 @Component({
@@ -8,7 +8,7 @@ import { NzCardModule } from 'ng-zorro-antd/card';
   styleUrl: './card.scss',
 })
 export class Card {
-  @Input() title?: string;
-  @Input() subtitle?: string;
-  @Input() hoverable = false;
+  readonly title = input<string>();
+  readonly subtitle = input<string>();
+  readonly hoverable = input(false);
 }

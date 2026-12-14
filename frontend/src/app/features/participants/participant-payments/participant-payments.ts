@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, EventEmitter, inject, Input as NgInput, OnChanges, Output, signal } from '@angular/core';
+import { Component, computed, inject, OnChanges, signal, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Modal, Table, Button, Card, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
@@ -48,8 +48,8 @@ export const PARTICIPANT_BANK_PAYMENT_PERMISSION = 'finance_participant_payment_
 export class ParticipantPaymentsComponent implements OnChanges {
   private readonly http = inject(HttpClient);
   private readonly translation = inject(TranslationService);
-  @NgInput({ required: true }) public participantId = 0;
-  @Output() public readonly updated = new EventEmitter<number>();
+  public readonly participantId = input.required<number>();
+  public readonly updated = output<number>();
   protected readonly isOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly register = signal<Register | null>(null);
@@ -87,7 +87,7 @@ export class ParticipantPaymentsComponent implements OnChanges {
   protected async load(): Promise<void> {
     await this.perform(async id => {
       const result = await firstValueFrom(this.http.get<Register>(this.path(id)));
-      if (id === this.participantId) this.register.set(result);
+      if (id === this.participantId()) this.register.set(result);
     });
   }
 
@@ -95,7 +95,7 @@ export class ParticipantPaymentsComponent implements OnChanges {
     if (!this.register()?.canRecord || this.draft.amount === null || !Number.isInteger(this.draft.amount)) return;
     await this.perform(async id => {
       await firstValueFrom(this.http.post(this.path(id), { ...this.draft, bankFee: this.draft.bankFee ?? 0 }));
-      if (id !== this.participantId) return;
+      if (id !== this.participantId()) return;
       this.saved.set('participantPayments.recorded');
       this.draft = this.blank();
       this.updated.emit(id);
@@ -115,7 +115,7 @@ export class ParticipantPaymentsComponent implements OnChanges {
     if (!row || !this.reason.trim()) return;
     await this.perform(async id => {
       await firstValueFrom(this.http.post(this.path(id) + '/' + row.id + '/reverse', { reason: this.reason }));
-      if (id !== this.participantId) return;
+      if (id !== this.participantId()) return;
       this.reversing = null;
       this.reason = '';
       this.saved.set('participantPayments.reversed');
@@ -137,18 +137,19 @@ export class ParticipantPaymentsComponent implements OnChanges {
 
   private async refresh(id: number): Promise<void> {
     const register = await firstValueFrom(this.http.get<Register>(this.path(id)));
-    if (id === this.participantId) this.register.set(register);
+    if (id === this.participantId()) this.register.set(register);
   }
 
   private async perform(task: (id: number) => Promise<void>): Promise<void> {
-    if (this.busy() || this.participantId <= 0) return;
-    const id = this.participantId;
+    if (this.busy() || this.participantId() <= 0) return;
+    const id = this.participantId();
     this.error.set('');
     this.busy.set(true);
+    const participantId = this.participantId();
     try {
       await task(id);
     } catch (error) {
-      if (id !== this.participantId) return;
+      if (id !== participantId) return;
       const specific = error instanceof HttpErrorResponse ? error.error?.reason : null;
       this.error.set(
         specific === 'duplicateBankReference'
@@ -162,7 +163,7 @@ export class ParticipantPaymentsComponent implements OnChanges {
                 : 'participantPayments.failed',
       );
     } finally {
-      if (id === this.participantId) this.busy.set(false);
+      if (id === participantId) this.busy.set(false);
     }
   }
 }

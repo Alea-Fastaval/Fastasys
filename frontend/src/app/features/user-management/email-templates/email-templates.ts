@@ -151,7 +151,7 @@ export class EmailTemplatesComponent implements OnInit {
     this.edit(field, value);
     if (input) {
       // ngModel will write the same value next; set it now so the caret can be restored.
-      input.value = value;
+      input.writeValue(value);
       input.focus();
       input.setSelectionRange(start + token.length, start + token.length);
     }

@@ -1,9 +1,9 @@
-<nz-card class="atom-card" [class.hoverable]="hoverable" [nzHoverable]="hoverable">
-  @if (title) {
+<nz-card class="atom-card" [class.hoverable]="hoverable()" [nzHoverable]="hoverable()">
+  @if (title(); as heading) {
   <div class="atom-card-header">
-    <h3 class="atom-card-title">{{ title }}</h3>
-    @if (subtitle) {
-    <span class="atom-card-subtitle">{{ subtitle }}</span>
+    <h3 class="atom-card-title">{{ heading }}</h3>
+    @if (subtitle(); as subheading) {
+    <span class="atom-card-subtitle">{{ subheading }}</span>
     }
   </div>
   }

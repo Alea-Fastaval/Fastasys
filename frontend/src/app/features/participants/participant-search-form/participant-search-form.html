@@ -31,7 +31,7 @@
         <label for="participant-search-form-categoryId">{{ 'participants.search.category' | translate }}</label>
         <app-select inputId="participant-search-form-categoryId" name="categoryId" [(ngModel)]="form().categoryId">
           <app-select-option [value]="null" [label]="''" />
-          @for (category of categories; track category.id) {
+          @for (category of categories(); track category.id) {
           <app-select-option [value]="category.id" [label]="(category.name)" />
           }
         </app-select>
@@ -118,7 +118,7 @@
           [(ngModel)]="form().organizerAreaId"
         >
           <app-select-option [value]="null" [label]="''" />
-          @for (area of organizerAreas; track area.id) {
+          @for (area of organizerAreas(); track area.id) {
           <app-select-option [value]="area.id" [label]="(area.nameDanish)" />
           }
         </app-select>
@@ -134,7 +134,7 @@
       }
     </div>
 
-    @if (ticketTypes.length > 0) {
+    @if (ticketTypes().length > 0) {
     <fieldset class="tickets">
       <legend>{{ 'participants.search.tickets' | translate }}</legend>
       <div class="ticket-picker">

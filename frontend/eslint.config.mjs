@@ -23,6 +23,11 @@ export default defineConfig(
     ],
     processor: angular.processInlineTemplates,
     rules: {
+      '@angular-eslint/prefer-signals': [
+        'error',
+        { preferInputSignals: true, preferQuerySignals: false, preferReadonlySignalProperties: false },
+      ],
+      '@angular-eslint/prefer-output-emitter-ref': 'error',
       '@typescript-eslint/unbound-method': 'off',
       '@typescript-eslint/no-unused-vars': 'error',
       '@typescript-eslint/no-explicit-any': 'off',

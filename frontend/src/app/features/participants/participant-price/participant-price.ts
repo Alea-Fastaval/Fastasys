@@ -1,4 +1,4 @@
-import { Component, Input, inject } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { ParticipantPrice } from '@shared/types';
 import { Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
@@ -55,10 +55,9 @@ export function priceDifferences(price: ParticipantPrice, amountPaid: number): P
 export class ParticipantPriceComponent {
   private readonly translation = inject(TranslationService);
 
-  // Decorator inputs, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @Input({ required: true }) public price!: ParticipantPrice;
+  public readonly price = input.required<ParticipantPrice>();
   // "Forudbetalt", which the box shows and subtracts
-  @Input({ required: true }) public amountPaid = 0;
+  public readonly amountPaid = input.required<number>();
 
   // An amount in the user's language
   public priceText(amount: number): string {
@@ -66,12 +65,12 @@ export class ParticipantPriceComponent {
   }
 
   public differences(price: ParticipantPrice): PriceDifferences {
-    return priceDifferences(price, this.amountPaid);
+    return priceDifferences(price, this.amountPaid());
   }
 
   // Infosys writes both amounts into the label: "Difference ved check-ind (905 - 450):"
   public checkInLabelParams(price: ParticipantPrice): Record<string, string> {
     const lang = this.translation.currentLang();
-    return { total: amountText(price.checkInTotal, lang), paid: amountText(this.amountPaid, lang) };
+    return { total: amountText(price.checkInTotal, lang), paid: amountText(this.amountPaid(), lang) };
   }
 }

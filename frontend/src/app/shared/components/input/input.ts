@@ -3,11 +3,13 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
-  Input as Bind,
+  OnChanges,
+  SimpleChanges,
   ViewChild,
   booleanAttribute,
   forwardRef,
   inject,
+  input,
 } from '@angular/core';
 import {
   AbstractControl,
@@ -31,79 +33,71 @@ let nextInputId = 0;
   templateUrl: './input.html',
   styleUrl: './input.scss',
   host: {
-    '[attr.data-input-type]': 'type',
-    '[attr.data-multiline]': 'multiline ? "" : null',
+    '[attr.data-input-type]': 'type()',
+    '[attr.data-multiline]': 'multiline() ? "" : null',
   },
   providers: [
     { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => Input), multi: true },
     { provide: NG_VALIDATORS, useExisting: forwardRef(() => Input), multi: true },
   ],
 })
-export class Input implements AfterViewInit, ControlValueAccessor, Validator {
-  @Bind() type = 'text';
-  @Bind() label: string | null = null;
-  @Bind() inputId: string | null = null;
-  @Bind() name: string | null = null;
-  @Bind() placeholder = '';
-  @Bind() autocomplete: string | null = null;
-  @Bind() autocapitalize: string | null = null;
-  @Bind() inputmode: string | null = null;
-  @Bind() enterkeyhint: string | null = null;
-  @Bind() spellcheck: boolean | string | null = null;
-  @Bind() rows: string | number | null = null;
-  @Bind() maxlength: number | string | null = null;
-  @Bind() public set min(value: number | string | null) {
-    this.minimum = value;
-    this.onValidatorChange();
-  }
-  public get min(): number | string | null {
-    return this.minimum;
-  }
-  @Bind() public set max(value: number | string | null) {
-    this.maximum = value;
-    this.onValidatorChange();
-  }
-  public get max(): number | string | null {
-    return this.maximum;
-  }
-  @Bind() step: number | string | null = null;
-  @Bind() pattern: string | null = null;
-  @Bind() ariaLabel: string | null = null;
-  @Bind() ariaDescribedBy: string | null = null;
-  @Bind() ariaInvalid: string | null = null;
-  @Bind({ transform: booleanAttribute }) disabled = false;
-  @Bind({ transform: booleanAttribute }) required = false;
-  @Bind({ transform: booleanAttribute }) readOnly = false;
-  @Bind({ transform: booleanAttribute }) multiline = false;
-  @Bind({ transform: booleanAttribute }) autofocus = false;
-  @Bind({ transform: booleanAttribute }) focusAtEnd = false;
+export class Input implements AfterViewInit, OnChanges, ControlValueAccessor, Validator {
+  readonly type = input('text');
+  readonly label = input<string | null>(null);
+  readonly inputId = input<string | null>(null);
+  readonly name = input<string | null>(null);
+  readonly placeholder = input('');
+  readonly autocomplete = input<string | null>(null);
+  readonly autocapitalize = input<string | null>(null);
+  readonly inputmode = input<string | null>(null);
+  readonly enterkeyhint = input<string | null>(null);
+  readonly spellcheck = input<boolean | string | null>(null);
+  readonly rows = input<string | number | null>(null);
+  readonly maxlength = input<number | string | null>(null);
+  readonly min = input<number | string | null>(null);
+  readonly max = input<number | string | null>(null);
+  readonly step = input<number | string | null>(null);
+  readonly pattern = input<string | null>(null);
+  readonly ariaLabel = input<string | null>(null);
+  readonly ariaDescribedBy = input<string | null>(null);
+  readonly ariaInvalid = input<string | null>(null);
+  readonly disabled = input(false, { transform: booleanAttribute });
+  readonly required = input(false, { transform: booleanAttribute });
+  readonly readOnly = input(false, { transform: booleanAttribute });
+  readonly multiline = input(false, { transform: booleanAttribute });
+  readonly autofocus = input(false, { transform: booleanAttribute });
+  readonly focusAtEnd = input(false, { transform: booleanAttribute });
 
   @ViewChild('field', { read: ElementRef }) private readonly field?: ElementRef<NativeField>;
   private readonly cdr = inject(ChangeDetectorRef);
   protected readonly generatedId = `fastasys-input-${nextInputId++}`;
 
   protected get fieldId(): string | null {
-    return this.inputId || (this.label ? this.generatedId : null);
+    return this.inputId() || (this.label() ? this.generatedId : null);
   }
   protected displayValue = '';
   protected formDisabled = false;
   protected composing = false;
-  private minimum: number | string | null = null;
-  private maximum: number | string | null = null;
   private onChange: (value: InputValue) => void = () => undefined;
   private onTouched: () => void = () => undefined;
   private onValidatorChange: () => void = () => undefined;
 
   public ngAfterViewInit(): void {
-    if (!this.focusAtEnd && !this.autofocus) return;
+    const focusAtEnd = this.focusAtEnd();
+    if (!focusAtEnd && !this.autofocus()) return;
     this.focus();
-    if (this.focusAtEnd) this.setSelectionRange(this.value.length, this.value.length);
+    if (focusAtEnd) this.setSelectionRange(this.currentValue.length, this.currentValue.length);
   }
 
-  @Bind() public set value(value: InputValue) {
-    this.writeValue(value);
+  readonly value = input<InputValue>(null);
+
+  public ngOnChanges(changes: SimpleChanges<Input>): void {
+    if (changes.value) this.writeValue(this.value());
+    if (changes.min || changes.max || changes.type || changes.multiline) this.onValidatorChange();
   }
-  public get value(): string {
+
+  // The field's live value can differ from its last bound value while editing.
+  public get currentValue(): string {
     return this.field?.nativeElement.value ?? this.displayValue;
   }
 
@@ -143,9 +137,11 @@ export class Input implements AfterViewInit, ControlValueAccessor, Validator {
     this.onValidatorChange = fn;
   }
   public validate(control: AbstractControl): ValidationErrors | null {
-    if (this.type !== 'number' || this.multiline) return null;
-    const min = this.min === null ? null : Validators.min(Number(this.min))(control);
-    const max = this.max === null ? null : Validators.max(Number(this.max))(control);
+    if (this.type() !== 'number' || this.multiline()) return null;
+    const minimum = this.min();
+    const maximum = this.max();
+    const min = minimum === null ? null : Validators.min(Number(minimum))(control);
+    const max = maximum === null ? null : Validators.max(Number(maximum))(control);
     return min ?? max;
   }
 

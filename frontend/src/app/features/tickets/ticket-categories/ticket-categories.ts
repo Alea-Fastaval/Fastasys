@@ -3,13 +3,12 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  EventEmitter,
-  Input as NgInput,
-  Output,
   afterRenderEffect,
   inject,
   signal,
   viewChild,
+  input,
+  output,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -28,10 +27,10 @@ type CategoryEdit = Pick<TicketCategory, 'nameDa' | 'nameEn' | 'isArchived'>;
   styleUrl: './ticket-categories.scss',
 })
 export class TicketCategoriesComponent {
-  @NgInput({ required: true }) public categories: TicketCategory[] | null = null;
-  @NgInput({ required: true }) public failed = false;
-  @Output() public readonly refresh = new EventEmitter<void>();
-  @Output() public readonly changed = new EventEmitter<TicketCategory | number>();
+  public readonly categories = input.required<TicketCategory[] | null>();
+  public readonly failed = input.required<boolean>();
+  public readonly refresh = output();
+  public readonly changed = output<TicketCategory | number>();
 
   private readonly http = inject(HttpClient);
   private readonly destroy = inject(DestroyRef);

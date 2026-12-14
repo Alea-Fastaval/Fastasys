@@ -1,9 +1,9 @@
-import { Directive, Input, booleanAttribute } from '@angular/core';
+import { Directive, booleanAttribute, input } from '@angular/core';
 
 @Directive({
   selector: 'table[disableStripedRows]',
-  host: { '[class.fs-table-unstriped]': 'disableStripedRows' },
+  host: { '[class.fs-table-unstriped]': 'disableStripedRows()' },
 })
 export class DisableStripedRows {
-  @Input({ transform: booleanAttribute }) disableStripedRows = false;
+  readonly disableStripedRows = input(false, { transform: booleanAttribute });
 }

@@ -1,15 +1,15 @@
-import { Component, Input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 
 @Component({
   selector: 'app-icon',
   imports: [NzIconDirective],
   host: {
-    '[attr.aria-hidden]': 'ariaLabel ? null : "true"',
-    '[attr.aria-label]': 'ariaLabel || null',
-    '[attr.role]': 'ariaLabel ? "img" : null',
+    '[attr.aria-hidden]': 'ariaLabel() ? null : "true"',
+    '[attr.aria-label]': 'ariaLabel() || null',
+    '[attr.role]': 'ariaLabel() ? "img" : null',
   },
-  template: `<span nz-icon [nzType]="type" aria-hidden="true"></span>`,
+  template: `<span nz-icon [nzType]="type()" aria-hidden="true"></span>`,
   styles: `
     :host {
       display: inline-flex;
@@ -22,6 +22,6 @@ import { NzIconDirective } from 'ng-zorro-antd/icon';
   `,
 })
 export class Icon {
-  @Input({ required: true }) type!: string;
-  @Input() ariaLabel?: string;
+  readonly type = input.required<string>();
+  readonly ariaLabel = input<string>();
 }

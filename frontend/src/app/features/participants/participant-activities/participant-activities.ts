@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ParticipantActivity } from '@shared/types';
 import { Card, Button } from '@shared/components';
@@ -30,9 +30,8 @@ export function activityRoomText(activity: ParticipantActivity): string {
   styleUrl: './participant-activities.scss',
 })
 export class ParticipantActivitiesComponent {
-  // Decorator inputs, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @Input({ required: true }) public activities: ParticipantActivity[] = [];
-  @Input({ required: true }) public participantId = 0;
-  @Input() public canEdit = false;
+  public readonly activities = input.required<ParticipantActivity[]>();
+  public readonly participantId = input.required<number>();
+  public readonly canEdit = input(false);
   public readonly roomText = activityRoomText;
 }

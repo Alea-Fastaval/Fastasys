@@ -1,5 +1,4 @@
-import { RECEIPT_MANAGE } from '../../../features/festival-receipts/festival-receipts';
-import { BUDGET_PRIVILEGES } from '../../../features/festival-budget/festival-budget';
+import { BUDGET_PRIVILEGES, RECEIPT_MANAGE } from '@shared/types/finance-privileges';
 import { WEAR_ENTRY_PRIVILEGES } from '../../../features/wear/wear-links';
 
 export interface NavigationLink {

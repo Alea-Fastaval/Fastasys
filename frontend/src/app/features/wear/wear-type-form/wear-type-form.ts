@@ -8,17 +8,7 @@ import {
   Select,
   SelectChoice,
 } from '@shared/components';
-import {
-  Component,
-  DestroyRef,
-  EventEmitter,
-  Input as NgInput,
-  OnDestroy,
-  OnInit,
-  Output,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, inject, signal, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -158,10 +148,10 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   private readonly destroy = inject(DestroyRef);
 
   // undefined keeps the bookmarked standalone form; null opens a new type in the catalog.
-  @NgInput() public inlineId?: number | null;
-  @Output() public readonly completed = new EventEmitter<WearTypeDetail>();
-  @Output() public readonly canceled = new EventEmitter<void>();
-  @Output() public readonly saving = new EventEmitter<boolean>();
+  public readonly inlineId = input<number | null>();
+  public readonly completed = output<WearTypeDetail>();
+  public readonly canceled = output();
+  public readonly saving = output<boolean>();
 
   public readonly maxNameLength = MAX_WEAR_NAME_LENGTH;
   public readonly kindKey = kindKey;
@@ -188,7 +178,8 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   public readonly previewUrls = signal<Record<number, string>>({});
 
   public ngOnInit(): void {
-    const id = this.inlineId === undefined ? this.route.snapshot.paramMap.get('id') : this.inlineId;
+    const inlineId = this.inlineId();
+    const id = inlineId === undefined ? this.route.snapshot.paramMap.get('id') : inlineId;
     if (id) this.wearId.set(Number(id));
 
     forkJoin({
@@ -348,7 +339,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   // the type's page
   public cancel(): void {
     if (this.busy()) return;
-    if (this.inlineId !== undefined) {
+    if (this.inlineId() !== undefined) {
       this.canceled.emit();
       return;
     }
@@ -397,7 +388,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   private create(dto: WearTypeFieldsDto): void {
     this.http.post<WearTypeDetail>('/api/wear-types', dto).subscribe({
       next: created => {
-        if (this.inlineId !== undefined) {
+        if (this.inlineId() !== undefined) {
           this.savedInCatalog(created);
           return;
         }
@@ -411,7 +402,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   private update(id: number, dto: WearTypeFieldsDto): void {
     this.http.put<WearTypeDetail>(`/api/wear-types/${id}`, dto).subscribe({
       next: updated => {
-        if (this.inlineId !== undefined) {
+        if (this.inlineId() !== undefined) {
           this.savedInCatalog(updated);
           return;
         }

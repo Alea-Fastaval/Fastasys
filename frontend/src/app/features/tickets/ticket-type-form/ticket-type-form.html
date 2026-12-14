@@ -1,5 +1,5 @@
-<div class="page-container" [class.embedded]="inlineType !== undefined">
-  @if (inlineType === undefined) {
+<div class="page-container" [class.embedded]="inlineType() !== undefined">
+  @if (inlineType() === undefined) {
   <header class="page-header">
     <app-button appearance="quiet" route="/resources/tickets" icon="arrow-left">
       {{ 'tickets.allTitle' | translate }}
@@ -18,9 +18,9 @@
   </app-card>
   } @else if (form(); as f) {
   <app-card
-    [title]="inlineType === undefined ? ((typeId() === null ? 'tickets.createTitle' : 'tickets.editTitle') | translate) : undefined"
+    [title]="inlineType() === undefined ? ((typeId() === null ? 'tickets.createTitle' : 'tickets.editTitle') | translate) : undefined"
   >
-    @if (errorKey(); as key) { @if (inlineType !== undefined) {
+    @if (errorKey(); as key) { @if (inlineType() !== undefined) {
     <p class="page-message error" role="alert">{{ 'tickets.messages.' + key | translate }}</p>
     } @else {
     <app-notification variant="error" [message]="'tickets.messages.' + key | translate" />
@@ -57,7 +57,7 @@
 
         <div class="form-field">
           <label for="ticket-type-form-kind">{{ 'tickets.fields.kind' | translate }}</label>
-          @if (inlineType !== undefined) {
+          @if (inlineType() !== undefined) {
           <app-select
             native
             inputId="ticket-type-form-kind"
@@ -69,7 +69,7 @@
             <app-select-option [value]="''" disabled [label]="'tickets.workspace.choose' | translate" />
             @for (kind of kinds; track kind) {
             <app-select-option [value]="kind" [label]="'tickets.kinds.' + kind | translate" />
-            } @for (category of categories; track category.id) { @if (!category.isArchived || category.id ===
+            } @for (category of categories(); track category.id) { @if (!category.isArchived || category.id ===
             f.ticketCategoryId) {
             <app-select-option
               [value]="'category:' + category.id"
@@ -103,7 +103,7 @@
         @if (hasAudience(f)) {
         <div class="form-field">
           <label for="ticket-type-form-age-group">{{ 'tickets.fields.ageGroup' | translate }}</label>
-          @if (inlineType !== undefined) {
+          @if (inlineType() !== undefined) {
           <app-select native inputId="ticket-type-form-age-group" name="ageGroup" [(ngModel)]="f.ageGroup">
             @for (group of ageGroups; track group) {
             <app-select-option [value]="group" [label]="'tickets.ageGroups.' + group | translate" />
@@ -138,7 +138,7 @@
         @if (hasOwnDay(f)) {
         <div class="form-field">
           <label for="ticket-type-form-day">{{ 'tickets.fields.day' | translate }}</label>
-          @if (inlineType !== undefined) {
+          @if (inlineType() !== undefined) {
           <app-select native inputId="ticket-type-form-day" name="day" required [(ngModel)]="f.day">
             <app-select-option [value]="''" disabled [label]="'tickets.workspace.choose' | translate" />
             @for (day of days(); track day) {
@@ -160,11 +160,11 @@
         <app-button appearance="primary" type="submit" [disabled]="!canSubmit(f)">
           {{ (typeId() === null ? 'tickets.buttons.create' : 'tickets.buttons.update') | translate }}
         </app-button>
-        @if (typeId() !== null || inlineType !== undefined) {
+        @if (typeId() !== null || inlineType() !== undefined) {
         <app-button appearance="quiet" [disabled]="busy()" (click)="cancel()">
           {{ 'tickets.buttons.cancel' | translate }}
         </app-button>
-        } @if (typeId() !== null && inlineType === undefined) {
+        } @if (typeId() !== null && inlineType() === undefined) {
         <app-button appearance="danger" (click)="askDelete()"> {{ 'tickets.buttons.delete' | translate }} </app-button>
         }
       </div>

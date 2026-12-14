@@ -13,15 +13,15 @@
       class="sidebar-toggle"
       appearance="quiet"
       iconOnly
-      [icon]="mobileNavigation ? 'menu' : navigationExpanded ? 'menu-fold' : 'menu-unfold'"
-      [expanded]="navigationExpanded"
-      [ariaLabel]="(navigationExpanded ? 'nav.collapseMenu' : 'nav.expandMenu') | translate"
-      [tooltip]="(navigationExpanded ? 'nav.collapseMenu' : 'nav.expandMenu') | translate"
+      [icon]="mobileNavigation() ? 'menu' : navigationExpanded() ? 'menu-fold' : 'menu-unfold'"
+      [expanded]="navigationExpanded()"
+      [ariaLabel]="(navigationExpanded() ? 'nav.collapseMenu' : 'nav.expandMenu') | translate"
+      [tooltip]="(navigationExpanded() ? 'nav.collapseMenu' : 'nav.expandMenu') | translate"
       (click)="navigationToggled.emit()"
     />
-    } @if (page[0]; as title) {
+    } @if (page()[0]; as title) {
     <div class="page-heading">
-      @if (page[1]; as subpage) {
+      @if (page()[1]; as subpage) {
       <p class="page-breadcrumb">{{ title | translate }} / {{ subpage | translate }}</p>
       }
       <p class="page-title">{{ title | translate }}</p>

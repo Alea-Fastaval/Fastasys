@@ -2,12 +2,12 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  Input,
   OnInit,
   afterRenderEffect,
   inject,
   signal,
   viewChild,
+  input,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -36,7 +36,7 @@ export class WearTypesComponent implements OnInit {
   private readonly title = viewChild<ElementRef<HTMLElement>>('dialogTitle');
   private readonly catalogTitle = viewChild<ElementRef<HTMLElement>>('catalogTitle');
 
-  @Input() public embedded = false;
+  public readonly embedded = input(false);
 
   public readonly mayEdit = inject(AuthService).hasPrivilege('wear_edit');
   public readonly types = signal<WearTypeSummary[] | null>(null);

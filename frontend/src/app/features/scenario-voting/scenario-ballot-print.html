@@ -1,22 +1,22 @@
-@if (content; as batch) { @for (page of pages; track $index) {
+@let ballot = batch(); @for (page of pages(); track $index) {
 <section class="sheet">
   @for (code of page; track code) {
   <article class="ballot">
     <div class="label">{{ 'scenarioVoting.ballotTitle' | translate }}</div>
-    <h2>{{ batch.title }}</h2>
-    @if (batch.englishTitle && batch.englishTitle !== batch.title) {
-    <p class="alternate" lang="en">{{ batch.englishTitle }}</p>
+    <h2>{{ ballot.title }}</h2>
+    @if (ballot.englishTitle && ballot.englishTitle !== ballot.title) {
+    <p class="alternate" lang="en">{{ ballot.englishTitle }}</p>
     }
     <div class="credentials">
       <div>
         <p>{{ 'scenarioVoting.code' | translate }}</p>
         <strong class="code">{{ code }}</strong>
-        <p class="url">{{ batch.votingUrl }}</p>
-        <p>{{ 'scenarioVoting.expires' | translate }}: {{ batch.expires.replace('T', ' ') }}</p>
+        <p class="url">{{ ballot.votingUrl }}</p>
+        <p>{{ 'scenarioVoting.expires' | translate }}: {{ ballot.expires.replace('T', ' ') }}</p>
       </div>
-      <img class="qr" [src]="qr" alt="" width="96" height="96" />
+      <img class="qr" [src]="qr()" alt="" width="96" height="96" />
     </div>
   </article>
   }
 </section>
-} }
+}

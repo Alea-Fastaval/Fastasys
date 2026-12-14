@@ -3,14 +3,13 @@ import {
   Component,
   Directive,
   ElementRef,
-  EventEmitter,
-  Input,
-  Output,
   Renderer2,
   booleanAttribute,
   forwardRef,
   inject,
   ViewChild,
+  input,
+  output,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
@@ -48,9 +47,9 @@ export class CheckboxControl {}
         #nativeCheckbox
         appCheckbox
         type="checkbox"
-        [attr.name]="name"
-        [checked]="formValue ?? checked"
-        [disabled]="disabled || formDisabled"
+        [attr.name]="name()"
+        [checked]="formValue ?? checked()"
+        [disabled]="disabled() || formDisabled"
         (change)="change($any($event.target).checked)"
         (blur)="touch()"
       />
@@ -59,10 +58,10 @@ export class CheckboxControl {}
   `,
 })
 export class Checkbox implements ControlValueAccessor {
-  @Input({ transform: booleanAttribute }) checked = false;
-  @Input({ transform: booleanAttribute }) disabled = false;
-  @Input() name: string | null = null;
-  @Output() readonly checkedChange = new EventEmitter<boolean>();
+  readonly checked = input(false, { transform: booleanAttribute });
+  readonly disabled = input(false, { transform: booleanAttribute });
+  readonly name = input<string | null>(null);
+  readonly checkedChange = output<boolean>();
 
   @ViewChild('nativeCheckbox', { static: true, read: ElementRef })
   private readonly nativeCheckbox?: ElementRef<HTMLInputElement>;

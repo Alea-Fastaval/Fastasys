@@ -2,17 +2,16 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ElementRef,
-  EventEmitter,
   Injector,
-  Input,
   OnChanges,
-  Output,
   SimpleChanges,
   ViewEncapsulation,
   afterNextRender,
   booleanAttribute,
   inject,
   signal,
+  input,
+  output,
 } from '@angular/core';
 import { Params, RouterLink } from '@angular/router';
 import { Icon } from '../icon/icon';
@@ -43,9 +42,9 @@ export interface MenuGroup extends MenuEntry {
   encapsulation: ViewEncapsulation.None,
 })
 export class Menu implements OnChanges {
-  @Input({ required: true }) items: readonly (MenuLink | MenuGroup)[] = [];
-  @Input({ transform: booleanAttribute }) collapsed = false;
-  @Output() readonly navigated = new EventEmitter<void>();
+  readonly items = input.required<readonly (MenuLink | MenuGroup)[]>();
+  readonly collapsed = input(false, { transform: booleanAttribute });
+  readonly navigated = output();
 
   readonly openGroup = signal<string | null>(null);
   private readonly injector = inject(Injector);
@@ -53,9 +52,9 @@ export class Menu implements OnChanges {
   private activeGroup: string | null = null;
 
   ngOnChanges(changes: SimpleChanges): void {
-    const nextGroup = this.items.find(item => 'children' in item && item.selected)?.key ?? null;
+    const nextGroup = this.items().find(item => 'children' in item && item.selected)?.key ?? null;
     if (changes['collapsed'] || this.activeGroup !== nextGroup) {
-      this.openGroup.set(this.collapsed ? null : nextGroup);
+      this.openGroup.set(this.collapsed() ? null : nextGroup);
     }
     this.activeGroup = nextGroup;
   }

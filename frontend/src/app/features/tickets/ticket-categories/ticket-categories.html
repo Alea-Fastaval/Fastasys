@@ -10,10 +10,10 @@
   </header>
   @if (notice(); as message) {
   <p role="status">{{ 'tickets.categories.' + message | translate }}</p>
-  } @if (failed) {
+  } @if (failed()) {
   <p role="alert">{{ 'tickets.categories.loadFailed' | translate }}</p>
   <app-button (click)="refresh.emit()">{{ 'tickets.workspace.retry' | translate }}</app-button>
-  } @else if (categories; as list) { @if (list.length) {
+  } @else if (categories(); as list) { @if (list.length) {
   <app-table templateMode size="small" [showPagination]="false">
     <ng-template #tableHead>
       <tr>

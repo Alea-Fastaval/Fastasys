@@ -1,5 +1,5 @@
-<div class="page-container" [class.embedded]="inlineId !== undefined">
-  @if (inlineId === undefined) {
+<div class="page-container" [class.embedded]="inlineId() !== undefined">
+  @if (inlineId() === undefined) {
   <header class="page-header">
     <app-button appearance="quiet" route="/wear/types" icon="arrow-left">
       {{ 'wear.typesTitle' | translate }}
@@ -8,8 +8,8 @@
   } @if (notFound()) {
   <p class="page-message error" role="alert">{{ 'wear.messages.notFound' | translate }}</p>
   } @if (wear(); as w) {
-  <app-card [title]="inlineId === undefined ? (('wear.detailTitle' | translate) + ': ' + w.nameDanish) : undefined">
-    @if (mayEdit && inlineId === undefined) {
+  <app-card [title]="inlineId() === undefined ? (('wear.detailTitle' | translate) + ': ' + w.nameDanish) : undefined">
+    @if (mayEdit && inlineId() === undefined) {
     <div class="card-actions">
       <app-button [route]="['/wear/types', w.id, 'edit']" icon="edit"> {{ 'wear.editDelete' | translate }} </app-button>
     </div>

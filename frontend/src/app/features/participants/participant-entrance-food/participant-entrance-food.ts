@@ -1,4 +1,4 @@
-import { Component, Input, inject } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { ParticipantMeal, ParticipantTicket, TicketLine } from '@shared/types';
 import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
@@ -48,11 +48,10 @@ export function mealText(meal: ParticipantMeal, shortDay: (weekday: Weekday) => 
 export class ParticipantEntranceFoodComponent {
   private readonly translationService = inject(TranslationService);
 
-  // Decorator inputs, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @Input({ required: true }) public tickets: ParticipantTicket[] = [];
-  @Input({ required: true }) public meals: ParticipantMeal[] = [];
-  @Input({ required: true }) public participantId = 0;
-  @Input() public canEdit = false;
+  public readonly tickets = input.required<ParticipantTicket[]>();
+  public readonly meals = input.required<ParticipantMeal[]>();
+  public readonly participantId = input.required<number>();
+  public readonly canEdit = input(false);
 
   public lineText(tickets: ParticipantTicket[], line: TicketLine): string {
     return ticketLineText(tickets, line, {

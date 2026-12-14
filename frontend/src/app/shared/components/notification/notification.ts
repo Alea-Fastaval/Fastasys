@@ -1,4 +1,4 @@
-import { Component, Injectable, Input, OnChanges, booleanAttribute, inject, numberAttribute } from '@angular/core';
+import { Component, Injectable, OnChanges, booleanAttribute, inject, numberAttribute, input } from '@angular/core';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { TranslationService } from '../../services/translation.service';
 
@@ -59,14 +59,14 @@ export class Notifications {
   host: { style: 'display: none' },
 })
 export class NotificationOutlet implements OnChanges {
-  @Input() public variant: NotificationVariant = 'info';
-  @Input({ required: true }) public message = '';
-  @Input({ transform: numberAttribute }) public duration?: number;
-  @Input({ transform: booleanAttribute }) public persist = false;
+  public readonly variant = input<NotificationVariant>('info');
+  public readonly message = input.required<string>();
+  public readonly duration = input<number, unknown>(undefined, { transform: numberAttribute });
+  public readonly persist = input(false, { transform: booleanAttribute });
 
   private readonly notifications = inject(Notifications);
 
   public ngOnChanges(): void {
-    this.notifications.show(this.variant, this.message, { duration: this.duration, persist: this.persist });
+    this.notifications.show(this.variant(), this.message(), { duration: this.duration(), persist: this.persist() });
   }
 }

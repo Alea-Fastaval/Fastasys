@@ -79,7 +79,7 @@
               name="subject"
               [maxlength]="maxSubject"
               [value]="subject()"
-              (input)="edit('subject', subjectInput.value)"
+              (input)="edit('subject', subjectInput.currentValue)"
               (focusin)="focusedField.set('subject')"
               [readOnly]="saving()"
               required
@@ -93,7 +93,7 @@
               rows="14"
               [maxlength]="maxBody"
               [value]="body()"
-              (input)="edit('body', bodyInput.value)"
+              (input)="edit('body', bodyInput.currentValue)"
               (focusin)="focusedField.set('body')"
               [readOnly]="saving()"
               ariaDescribedBy="email-template-body-help"

@@ -332,7 +332,9 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     const { fixture, element } = await setup();
 
     expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('participants.notCheckedIn');
-    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid).toBe(450);
+    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid()).toBe(
+      450,
+    );
   });
 
   // Infosys participant.js checkIn: the participant owes 150, so the page asks first, then checks in and reloads
@@ -366,7 +368,9 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(element.querySelector('.action[data-action="checkIn"]')).toBeNull();
     expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('150 DKK');
     // "Forudbetalt" stays what was paid before check-in
-    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid).toBe(450);
+    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid()).toBe(
+      450,
+    );
   });
 
   it('shows "Med i Heltestyrken" from the hero force signups', async () => {

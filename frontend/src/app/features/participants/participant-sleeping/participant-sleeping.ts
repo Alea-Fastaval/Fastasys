@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { ParticipantSleepingPlace } from '@shared/types';
 import { Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
@@ -25,7 +25,6 @@ export function sleepingDayText(instant: string): string {
   styleUrl: './participant-sleeping.scss',
 })
 export class ParticipantSleepingComponent {
-  // A decorator input, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @Input({ required: true }) public places: ParticipantSleepingPlace[] | null = null;
+  public readonly places = input.required<ParticipantSleepingPlace[] | null>();
   public readonly sleepingDayText = sleepingDayText;
 }

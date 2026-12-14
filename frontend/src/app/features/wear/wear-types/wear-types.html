@@ -1,6 +1,6 @@
-<div class="page-container" [class.embedded]="embedded">
+<div class="page-container" [class.embedded]="embedded()">
   <header class="page-header">
-    @if (embedded) {
+    @if (embedded()) {
     <h2 #catalogTitle tabindex="-1">{{ 'wear.typesTitle' | translate }}</h2>
     } @else {
     <h1 #catalogTitle tabindex="-1">{{ 'wear.typesTitle' | translate }}</h1>

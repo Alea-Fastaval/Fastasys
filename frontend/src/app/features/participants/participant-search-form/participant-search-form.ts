@@ -1,4 +1,4 @@
-import { Component, Input, inject, output, signal } from '@angular/core';
+import { Component, inject, output, signal, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   BIRTH_DATE_RANGES,
@@ -182,12 +182,11 @@ export function toSearchStep(form: SearchForm): CriteriaSearchStep {
   styleUrl: './participant-search-form.scss',
 })
 export class ParticipantSearchFormComponent {
-  // Decorator inputs, like Card's: the unit tests run Angular in JIT mode, which doesn't know signal inputs
-  @Input() public categories: ParticipantCategory[] = [];
+  public readonly categories = input<ParticipantCategory[]>([]);
   // Sorted by Danish name
-  @Input() public organizerAreas: OrganizerArea[] = [];
+  public readonly organizerAreas = input<OrganizerArea[]>([]);
   // In id order (Infosys getAllIndgang)
-  @Input() public ticketTypes: TicketTypeOption[] = [];
+  public readonly ticketTypes = input<TicketTypeOption[]>([]);
   public readonly searched = output<CriteriaSearchStep>();
   private readonly shortDay = translatedShortDay(inject(TranslationService));
 
@@ -196,12 +195,12 @@ export class ParticipantSearchFormComponent {
 
   public availableTickets(): TicketTypeOption[] {
     const tickets = this.form().tickets;
-    return this.ticketTypes.filter(ticket => !Object.hasOwn(tickets, ticket.id));
+    return this.ticketTypes().filter(ticket => !Object.hasOwn(tickets, ticket.id));
   }
 
   public selectedTickets(): TicketTypeOption[] {
     const tickets = this.form().tickets;
-    return this.ticketTypes.filter(ticket => Object.hasOwn(tickets, ticket.id));
+    return this.ticketTypes().filter(ticket => Object.hasOwn(tickets, ticket.id));
   }
 
   public addTicket(): void {

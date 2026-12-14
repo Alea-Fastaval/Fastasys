@@ -23,6 +23,7 @@
             },
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
+            "loader": { ".svg": "text" },
             "stylePreprocessorOptions": {
               "includePaths": ["node_modules"]
             },
@@ -86,7 +87,14 @@
           "options": {
             "tsConfig": "tsconfig.spec.json",
             "runner": "vitest",
-            "buildTarget": "::development"
+            "isolate": true,
+            "buildTarget": "::development",
+            "runnerConfig": "vitest.config.ts",
+            "providersFile": "src/test-providers.ts",
+            "setupFiles": ["src/test-setup.ts"],
+            "coverageInclude": ["src/app/**/*.ts"],
+            "coverageExclude": ["src/app/**/*.spec.ts", "src/app/**/index.ts", "src/**/*routes.ts"],
+            "coverageReporters": ["text", "lcov", "cobertura"]
           }
         },
         "lint": {

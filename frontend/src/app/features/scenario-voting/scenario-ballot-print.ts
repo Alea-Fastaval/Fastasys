@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { TranslatePipe } from '@shared/pipes';
 import qrcode from 'qrcode-generator';
 
@@ -32,14 +32,8 @@ export function ballotUrlQr(url: string): string {
   styleUrl: './scenario-ballot-print.scss',
 })
 export class ScenarioBallotPrint {
-  protected pages: readonly (readonly string[])[] = [];
-  protected qr = '';
-  protected content: ScenarioPrintBatch | null = null;
-
-  @Input({ required: true }) public set batch(value: ScenarioPrintBatch) {
-    this.content = value;
-    this.pages = printBallotPages(value.codes);
-    // The QR contains only the shared public voting page, never the uniquely redeemable code.
-    this.qr = ballotUrlQr(value.votingUrl);
-  }
+  readonly batch = input.required<ScenarioPrintBatch>();
+  protected readonly pages = computed(() => printBallotPages(this.batch().codes));
+  // The QR contains only the shared public voting page, never the uniquely redeemable code.
+  protected readonly qr = computed(() => ballotUrlQr(this.batch().votingUrl));
 }
