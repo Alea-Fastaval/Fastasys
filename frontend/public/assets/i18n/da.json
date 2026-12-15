@@ -220,7 +220,6 @@
     "startTime": "Klokkeslæt i Danmark (valgfrit)",
     "publish": "Vis i det offentlige årshjul",
     "publishHelp": "Alle kan se danske og engelske tekster uden login, når du gemmer med dette felt slået til.",
-    "timezone": "Alle klokkeslæt er dansk tid.",
     "at": "kl.",
     "category": {
       "deadline": "Frister",
