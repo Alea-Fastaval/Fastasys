@@ -13,7 +13,18 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, CanActivateFn, ParamMap, Router, UrlTree } from '@angular/router';
-import { Button, Checkbox, Drawer, Icon, Input, Notifications, Select, Table, Tooltip } from '@shared/components';
+import {
+  Button,
+  Checkbox,
+  Drawer,
+  Icon,
+  Input,
+  Modal,
+  Notifications,
+  Select,
+  Table,
+  Tooltip,
+} from '@shared/components';
 import { ButtonControl } from '../../../shared/components/button/button-control';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
@@ -80,6 +91,7 @@ const emptyDraft: RoomDraft = {
     FormsModule,
     Icon,
     Input,
+    Modal,
     RoomAttributeCatalog,
     RoomMapPan,
     Select,
@@ -221,9 +233,12 @@ export class RoomsComponent implements OnInit, OnDestroy {
     );
   });
   protected readonly editingId = signal<number | null>(null);
+  protected readonly editingRoom = computed(() => {
+    const id = this.editingId();
+    return id === null ? undefined : this.rooms().find(room => room.id === id);
+  });
   protected readonly deleteTarget = signal<Room | null>(null);
   protected readonly saving = signal(false);
-  protected readonly saveFailed = signal(false);
   protected readonly deleteError = signal<string | null>(null);
   protected readonly attributeLimitExceeded = computed(() => Object.keys(this.draft()?.attributes ?? {}).length > 64);
   protected readonly validDraft = computed(() => {
@@ -665,12 +680,10 @@ export class RoomsComponent implements OnInit, OnDestroy {
 
   protected openCreate(): void {
     this.editingId.set(null);
-    this.saveFailed.set(false);
     this.draft.set(emptyDraft);
   }
 
   protected openEdit(room: Room): void {
-    this.saveFailed.set(false);
     this.editingId.set(room.id);
     this.draft.set({
       name: room.name,
@@ -695,7 +708,6 @@ export class RoomsComponent implements OnInit, OnDestroy {
     const draft = this.draft();
     if (!draft || !this.validDraft() || this.saving()) return;
     this.saving.set(true);
-    this.saveFailed.set(false);
     const id = this.editingId();
     const data = {
       name: draft.name.trim(),
@@ -729,13 +741,14 @@ export class RoomsComponent implements OnInit, OnDestroy {
         this.notifications.showTranslated('success', id === null ? 'resources.roomCreated' : 'resources.roomUpdated');
       },
       error: () => {
-        this.saveFailed.set(true);
         this.saving.set(false);
+        this.notifications.showTranslated('error', 'resources.roomSaveFailed');
       },
     });
   }
 
   protected confirmDelete(room: Room): void {
+    if (!this.mayEditRooms() || this.saving()) return;
     this.deleteError.set(null);
     this.deleteTarget.set(room);
   }
@@ -746,12 +759,18 @@ export class RoomsComponent implements OnInit, OnDestroy {
 
   protected deleteRoom(): void {
     const room = this.deleteTarget();
-    if (!room || this.saving()) return;
+    if (!room || !this.mayEditRooms() || this.saving()) return;
     this.saving.set(true);
     this.deleteError.set(null);
     this.http.delete(`/api/rooms/${room.id}`).subscribe({
       next: () => {
+        const deletedSelectedRoom = this.activePoint()?.room?.id === room.id || this.linkRoomId === room.id;
         this.rooms.update(rooms => rooms.filter(current => current.id !== room.id));
+        if (this.editingId() === room.id) {
+          this.draft.set(null);
+          this.editingId.set(null);
+        }
+        if (deletedSelectedRoom) this.choosePoint(null);
         this.saving.set(false);
         this.deleteTarget.set(null);
         this.notifications.showTranslated('success', 'resources.roomDeleted');

@@ -323,10 +323,14 @@
         <ng-template #tableHead>
           <tr>
             <th scope="col">{{ 'resources.roomName' | translate }}</th>
-            <th scope="col">{{ 'resources.capacity' | translate }}</th>
             <th scope="col">{{ 'resources.roomDescription' | translate }}</th>
             <th scope="col">{{ 'resources.location' | translate }}</th>
-            @for (attribute of tableAttributes(); track attribute.id) {
+            @for (key of ['resources.capacity', 'resources.roomSleepingCapacity']; track key) { @let label = key |
+            translate;
+            <th scope="col" class="attribute-heading">
+              <span [appTooltip]="label" tooltipOnlyWhenClipped>{{ label }}</span>
+            </th>
+            } @for (attribute of tableAttributes(); track attribute.id) {
             <th scope="col" class="attribute-heading">
               <span [appTooltip]="attribute.name" tooltipOnlyWhenClipped>{{ attribute.name }}</span>
             </th>
@@ -335,12 +339,13 @@
           </tr>
         </ng-template>
         <ng-template #tableBody>
-          @for (room of roomTable.displayedRows; track room.id) {
+          @for (room of roomTable.displayedRows; track room.id) { @let venue = venueMapFor(room);
           <tr>
             <th scope="row">{{ room.name }}</th>
-            <td>{{ room.capacity }}</td>
             <td class="room-description">{{ room.description || '—' }}</td>
-            <td>{{ room.location || '—' }}</td>
+            <td>{{ venue ? (venue.siteLabelKey | translate) : room.location || '—' }}</td>
+            <td>{{ room.capacity }}</td>
+            <td>{{ room.allowsSleeping ? room.sleepingCapacity ?? '—' : '—' }}</td>
             @let values = tableAttributeValues().get(room.id); @for (attribute of tableAttributes(); track attribute.id)
             { @let value = values?.get(attribute.id);
             <td class="attribute-cell">
@@ -349,14 +354,14 @@
             }
             <td>
               <div class="actions room-actions">
-                @if (venueMapFor(room); as map) {
+                @if (venue) {
                 <app-button
                   size="small"
                   appearance="quiet"
                   icon="environment"
                   iconOnly
                   [tooltip]="('resources.roomMapShow' | translate) + ': ' + room.name"
-                  [route]="mapUrl(map, room.id)"
+                  [route]="mapUrl(venue, room.id)"
                 />
                 } @if (mayEditRooms()) {
                 <app-button
@@ -390,6 +395,7 @@
 
 <app-drawer
   [visible]="!!draft()"
+  [keyboard]="!deleteTarget()"
   [title]="(editingId() === null ? 'resources.roomCreate' : 'resources.roomEdit') | translate"
   width="min(32rem, 100vw)"
   (closed)="closeCreate()"
@@ -514,44 +520,47 @@
       </fieldset>
       } } @else if (definitionsFailed()) {
       <p role="alert">{{ 'resources.roomAttributesLoadFailed' | translate }}</p>
-      } @if (saveFailed()) {
-      <p role="alert">{{ 'resources.roomSaveFailed' | translate }}</p>
       }
       <div class="actions">
         <app-button [disabled]="saving()" (click)="closeCreate()">{{ 'resources.roomCancel' | translate }}</app-button>
         <app-button appearance="primary" [disabled]="!validDraft() || saving()" (click)="saveRoom()"
           >{{ 'resources.roomSave' | translate }}</app-button
         >
+        @if (mayEditRooms() && editingRoom(); as target) {
+        <app-button class="room-delete-action" appearance="danger" [disabled]="saving()" (click)="confirmDelete(target)"
+          >{{ 'resources.roomDelete' | translate }}</app-button
+        >
+        }
       </div>
     </div>
     }
   </ng-template>
 </app-drawer>
 
-<app-drawer
+<app-modal
   [visible]="!!deleteTarget()"
   [title]="'resources.roomDelete' | translate"
-  width="min(32rem, 100vw)"
-  (closed)="closeDelete()"
+  [okText]="'resources.roomDelete' | translate"
+  [cancelText]="'resources.roomCancel' | translate"
+  [okLoading]="saving()"
+  [okDisabled]="saving()"
+  [closable]="!saving()"
+  [keyboard]="!saving()"
+  [maskClosable]="false"
+  [centered]="true"
+  [okDanger]="true"
+  (cancelled)="closeDelete()"
+  (confirmed)="deleteRoom()"
 >
   <ng-template>
     @if (deleteTarget(); as room) {
-    <div class="room-form">
-      <p><strong>{{ room.name }}</strong></p>
-      <p>{{ 'resources.roomDeleteWarning' | translate }}</p>
-      @if (deleteError(); as error) {
-      <p role="alert">{{ error | translate }}</p>
-      }
-      <div class="actions">
-        <app-button [disabled]="saving()" (click)="closeDelete()">{{ 'resources.roomCancel' | translate }}</app-button>
-        <app-button appearance="danger" [disabled]="saving()" (click)="deleteRoom()"
-          >{{ 'resources.roomDelete' | translate }}</app-button
-        >
-      </div>
-    </div>
-    }
+    <p><strong>{{ room.name }}</strong></p>
+    <p>{{ 'resources.roomDeleteWarning' | translate }}</p>
+    @if (deleteError(); as error) {
+    <p role="alert">{{ error | translate }}</p>
+    } }
   </ng-template>
-</app-drawer>
+</app-modal>
 
 <app-drawer
   [visible]="editingDefinitions()"

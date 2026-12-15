@@ -83,6 +83,9 @@ p {
 .table-scroll th[scope='col'] {
   vertical-align: bottom;
 }
+.table-scroll th[scope='col']::before {
+  display: none;
+}
 .table-scroll .room-description {
   min-width: 12rem;
   white-space: pre-line;
@@ -280,6 +283,9 @@ p {
 .room-form {
   display: grid;
   gap: 12px;
+}
+.room-delete-action {
+  margin-inline-start: auto;
 }
 @media (max-width: 660px) {
   .map-grid,
