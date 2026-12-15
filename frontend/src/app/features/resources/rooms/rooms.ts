@@ -207,6 +207,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
     this.zoom.set(1);
     this.pendingImage.set(null);
     this.mapSaved.set(null);
+    this.notice.set(null);
   }
 
   protected closeMap(): void {
@@ -249,6 +250,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
   }
 
   protected choosePoint(id: string | null, reveal = false): void {
+    if (this.selectedPointId() !== id) this.notice.set(null);
     this.selectedPointId.set(id);
     this.hoveredPointId.set(null);
     const pin = reveal ? this.activePoint()?.pin : undefined;
@@ -455,6 +457,8 @@ export class RoomsComponent implements OnInit, OnDestroy {
         if (id === null) {
           this.query.set('');
           this.filter.set(null);
+        } else if (this.selectedMap()) {
+          this.choosePoint(this.points().find(point => point.room?.id === room.id)?.id ?? null);
         }
         this.notice.set(id === null ? 'resources.roomCreated' : 'resources.roomUpdated');
       },

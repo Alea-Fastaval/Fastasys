@@ -123,10 +123,15 @@ export class SelectChoice<T> {
       min-height: var(--app-select-native-height, var(--fs-control-height, 32px));
       padding-inline: 10px;
       color: var(--fs-text);
-      background: var(--fs-surface);
+      background: var(--fs-select-background);
       border: 1px solid var(--fs-control-border);
       border-radius: var(--fs-radius, 6px);
       font: inherit;
+    }
+    select:disabled {
+      background: var(--fs-select-disabled-background);
+      color: var(--fs-muted);
+      opacity: 1;
     }
     select[aria-invalid='true'] {
       border-color: var(--fs-danger, #b42318);

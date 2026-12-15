@@ -99,7 +99,8 @@
 @divider-color: var(--fs-divider);
 @select-item-selected-bg: var(--fs-selected);
 @select-item-active-bg: var(--fs-selected);
-@select-dropdown-bg: var(--fs-raised);
+@select-background: var(--fs-select-background);
+@select-dropdown-bg: var(--fs-select-background);
 @modal-content-bg: var(--fs-raised);
 @modal-header-bg: var(--fs-raised);
 @drawer-bg: var(--fs-raised);
@@ -114,6 +115,8 @@
   --fs-canvas: light-dark(@canvas, #101d2a);
   --fs-surface: light-dark(#ffedda, #192b3b);
   --fs-raised: light-dark(#ffedda, #23384a);
+  --fs-select-background: light-dark(#fff9f1, #34536a);
+  --fs-select-disabled-background: color-mix(in srgb, var(--fs-select-background) 55%, var(--fs-canvas));
   --fs-masthead: light-dark(#e7aa65, #152534);
   --fs-on-masthead-muted: light-dark(#513824, #b8c7d6);
   --fs-sidebar: light-dark(var(--fs-surface), var(--fs-masthead));
@@ -278,6 +281,10 @@ app-select .ant-select {
     box-sizing: border-box;
     min-inline-size: 0;
   }
+
+  &.ant-select-disabled:not(.ant-select-customize-input) .ant-select-selector {
+    background: var(--fs-select-disabled-background);
+  }
 }
 
 // The wrapped calendar and clock remain clickable even when text entry is disabled.
@@ -311,7 +318,10 @@ input.ant-input:is([type='date'], [type='datetime-local'], [type='time']):not(:d
   color: var(--fs-muted);
 }
 
-.ant-select-clear,
+.ant-select-clear {
+  background: var(--fs-select-background);
+}
+
 .ant-picker-clear {
   background: var(--fs-surface);
 }

@@ -6,9 +6,6 @@
   <header class="page-header">
     <div>
       <h1>{{ 'resources.roomMapTitle' | translate }} - {{ map.name }}</h1>
-      @if (!snapshot(map.id)?.hasCustomImage) {
-      <p>{{ 'resources.roomMapArchive' | translate }}</p>
-      }
     </div>
     <app-select
       [ariaLabel]="'resources.roomMapSite' | translate"
@@ -30,7 +27,7 @@
   <p role="status">{{ status | translate }}</p>
   }
   <div class="map-grid">
-    <section class="room-panel map-panel" [attr.aria-label]="'resources.roomMapTitle' | translate">
+    <section class="map-panel" [attr.aria-label]="'resources.roomMapTitle' | translate">
       <div
         #mapViewport
         class="map-viewport"
@@ -91,9 +88,16 @@
             (click)="changeZoom(0.5)"
             >+</app-button
           >
-          <app-button size="small" (click)="zoom.set(1)">{{ 'resources.roomMapReset' | translate }}</app-button>
+          <app-button
+            size="small"
+            icon="rollback"
+            iconOnly
+            [ariaLabel]="'resources.roomMapReset' | translate"
+            [tooltip]="'resources.roomMapReset' | translate"
+            (click)="zoom.set(1)"
+          />
         </div>
-        <p class="panel-info">
+        <p class="map-help">
           {{ (positionsDraft() ? 'resources.roomMapDragHelp' : 'resources.roomMapHelp') | translate }}
         </p>
         @if (mayEditMaps() && mapDataReady()) {
@@ -127,26 +131,6 @@
       </div>
     </section>
     <div class="map-side">
-      <section
-        class="room-panel panel-info"
-        [attr.aria-label]="'resources.roomMapSelected' | translate"
-        aria-live="polite"
-      >
-        @if (activePoint(); as point) {
-        <h2>{{ point.label }}</h2>
-        @if (point.room; as room) {
-        <p>{{ room.name }} · {{ room.location }}</p>
-        <p>{{ 'resources.capacity' | translate }}: {{ room.capacity }}</p>
-        @if (room.description) {
-        <p>{{ room.description }}</p>
-        } @if (!point.pin) {
-        <p>{{ 'resources.roomMapUnplaced' | translate }}</p>
-        } } @else {
-        <p>{{ 'resources.roomMapNoLink' | translate }}</p>
-        } } @else {
-        <h2>{{ 'resources.roomMapChoosePin' | translate }}</h2>
-        }
-      </section>
       <section class="room-panel panel-info">
         <h2>{{ 'resources.roomMapPoints' | translate }}</h2>
         <div class="map-point-picker">
@@ -188,6 +172,30 @@
           }
         </ul>
       </section>
+      <section class="room-panel panel-info room-details" [attr.aria-label]="'resources.roomMapSelected' | translate">
+        <div aria-live="polite">
+          @if (activePoint(); as point) { @if (point.room; as room) {
+          <h2>{{ room.name }} @if (room.location) { · {{ room.location }} }</h2>
+          <p>{{ 'resources.capacity' | translate }}: {{ room.capacity }}</p>
+          @if (room.description) {
+          <p class="room-description">{{ room.description }}</p>
+          } @if (!point.pin) {
+          <p>{{ 'resources.roomMapUnplaced' | translate }}</p>
+          } } @else {
+          <h2>{{ point.label }}</h2>
+          <p>{{ 'resources.roomMapNoLink' | translate }}</p>
+          } } @else {
+          <h2>{{ 'resources.roomMapChoosePin' | translate }}</h2>
+          } @if (notice(); as message) {
+          <p role="status">{{ message | translate }}</p>
+          }
+        </div>
+        @if (mayEditRooms() && activePoint()?.room; as room) {
+        <app-button size="small" icon="edit" [disabled]="saving() || mapBusy()" (click)="openEdit(room)">
+          {{ 'resources.roomEdit' | translate }}
+        </app-button>
+        }
+      </section>
     </div>
   </div>
   } @else {
@@ -217,9 +225,6 @@
       <div class="venue-info">
         <div>
           <h2>{{ map.name }}</h2>
-          @if (!snapshot(map.id)?.hasCustomImage) {
-          <p>{{ 'resources.roomMapArchive' | translate }}</p>
-          }
         </div>
         <app-button [ariaLabel]="('resources.roomMapOpen' | translate) + ': ' + map.name" (click)="open(map)">
           {{ 'resources.roomMapOpen' | translate }}
