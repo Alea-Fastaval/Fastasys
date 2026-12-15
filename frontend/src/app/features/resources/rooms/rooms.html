@@ -423,6 +423,14 @@
           />
         </div>
       </div>
+      <app-input
+        [label]="'resources.roomDescription' | translate"
+        [multiline]="true"
+        [rows]="2"
+        [maxlength]="1200"
+        [ngModel]="room.description"
+        (ngModelChange)="patchDraft({description: $event})"
+      />
       <div class="room-capacity-fields">
         <app-input
           class="room-capacity-input"
@@ -451,16 +459,7 @@
       </div>
       @if (invalidCapacity()) {
       <p class="room-capacity-error" role="alert">{{ 'resources.roomCapacityRange' | translate }}</p>
-      }
-      <app-input
-        [label]="'resources.roomDescription' | translate"
-        [multiline]="true"
-        [rows]="2"
-        [maxlength]="1200"
-        [ngModel]="room.description"
-        (ngModelChange)="patchDraft({description: $event})"
-      />
-      @if (definitions(); as attributes) { @if (attributes.length) {
+      } @if (definitions(); as attributes) { @if (attributes.length) {
       <fieldset class="room-attribute-fields">
         <legend>{{ 'resources.roomAttributes' | translate }}</legend>
         <p class="room-attributes-help">{{ 'resources.roomAttributesHelp' | translate }}</p>
