@@ -220,7 +220,6 @@
     "startTime": "Local time in Denmark (optional)",
     "publish": "Show in the public calendar",
     "publishHelp": "Anyone can see both language versions without login when you save with this box checked.",
-    "timezone": "All times are local to Denmark.",
     "at": "at",
     "category": {
       "deadline": "Deadlines",

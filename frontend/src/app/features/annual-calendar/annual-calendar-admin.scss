@@ -37,6 +37,11 @@ label,
 .scroll {
   overflow: auto;
 }
+th[scope='row'] {
+  border-bottom: 1px solid var(--fs-divider);
+  padding: 8px;
+  text-align: start;
+}
 .dates {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
