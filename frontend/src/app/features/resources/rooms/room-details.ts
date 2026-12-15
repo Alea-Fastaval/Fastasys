@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Button, Table } from '@shared/components';
+import { Button, Table, Tabs } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { CONVENTION_TIME_ZONE } from '../../../shared/utils/convention-time';
@@ -18,7 +18,7 @@ interface RoomActivity {
 
 @Component({
   selector: 'app-room-details',
-  imports: [Button, RoomFiles, Table, TranslatePipe],
+  imports: [Button, RoomFiles, Table, Tabs, TranslatePipe],
   templateUrl: './room-details.html',
   styleUrl: './room-details.scss',
 })
@@ -39,7 +39,6 @@ export class RoomDetails implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(TranslationService);
-  protected readonly section = signal<'overview' | 'files'>('overview');
   protected readonly fileInteractionLocked = signal(false);
 
   protected onFileInteractionLock(locked: boolean): void {

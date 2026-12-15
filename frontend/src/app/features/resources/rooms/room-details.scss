@@ -1,10 +1,10 @@
-.room-details {
+.room-details,
+.room-overview {
   display: grid;
   gap: 16px;
   min-inline-size: 0;
 }
-.details-heading,
-.detail-views {
+.details-heading {
   display: flex;
   align-items: flex-start;
   flex-wrap: wrap;
@@ -23,10 +23,6 @@
 .details-heading p,
 .room-summary dt {
   color: var(--fs-muted);
-}
-.detail-views {
-  padding-block-end: 10px;
-  border-block-end: 1px solid var(--fs-divider);
 }
 .room-summary {
   display: grid;
@@ -71,8 +67,17 @@
 .activity-scroll {
   max-block-size: 17rem;
   overflow: auto;
-  border: 1px solid var(--fs-divider);
-  border-radius: var(--fs-radius);
+  background: var(--fs-surface);
+}
+.activity-scroll th {
+  text-align: start;
+}
+.activity-scroll th[scope='col']::before {
+  display: none;
+}
+.activity-link {
+  display: inline-flex;
+  margin-inline-start: -8px;
 }
 .activity-scroll td:first-child {
   min-inline-size: 6rem;

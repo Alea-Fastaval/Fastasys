@@ -12,6 +12,20 @@
     </app-checkbox>
   </div>
 
+  <div class="room-jump">
+    <label for="room-photo-jump">{{ 'resources.roomPhotoJump' | translate }}</label>
+    <app-select
+      inputId="room-photo-jump"
+      [ariaLabel]="'resources.roomPhotoJump' | translate"
+      [placeholder]="'resources.roomPhotoJump' | translate"
+      [options]="roomOptions()"
+      [value]="room()?.id ?? null"
+      [disabled]="locked() || !roomOptions().length"
+      searchable
+      (valueChange)="jumpToRoom($event)"
+    />
+  </div>
+
   @if (room(); as current) {
   <section class="active-room" aria-live="polite">
     <p class="progress-label">{{ progressText() }}</p>

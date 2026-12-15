@@ -86,6 +86,16 @@ p {
 .table-scroll th[scope='col']::before {
   display: none;
 }
+.table-scroll :is(.room-compact-column, .room-action-column) {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+.table-scroll .room-action-column {
+  text-align: end;
+}
+.table-scroll .room-description-heading {
+  inline-size: 30%;
+}
 .table-scroll .room-description {
   min-width: 12rem;
   white-space: pre-line;
@@ -98,6 +108,7 @@ p {
 }
 .attribute-heading > span {
   position: absolute;
+  z-index: 1;
   inset-block-end: var(--fs-row-header-padding-block);
   inset-inline-start: var(--fs-row-header-padding-inline);
   max-inline-size: 9.5rem;
@@ -108,7 +119,7 @@ p {
 }
 .attribute-cell > span {
   display: block;
-  max-inline-size: 8rem;
+  max-inline-size: clamp(8rem, 22vw, 16rem);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -336,6 +347,8 @@ p {
 
 .room-actions {
   flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 .map-preview-note {
@@ -400,31 +413,16 @@ p {
 }
 .room-capacity-fields {
   justify-content: space-between;
+  align-items: flex-end;
   flex-wrap: wrap;
 }
 .room-capacity-input {
   inline-size: 8rem;
 }
-.room-sleep-field {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 12px;
-}
-.room-sleep-field app-checkbox {
-  margin-block-end: 4px;
-}
 .room-booking-field {
-  display: grid;
-  gap: 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--fs-divider);
-  border-radius: var(--fs-radius);
-  background: var(--fs-raised);
-}
-.room-booking-field p {
-  margin: 0;
-  color: var(--fs-muted);
+  min-block-size: var(--fs-control-height);
+  display: flex;
+  align-items: center;
 }
 .room-name-link {
   display: inline-flex;

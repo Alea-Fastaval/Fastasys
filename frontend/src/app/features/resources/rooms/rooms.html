@@ -326,11 +326,11 @@
         <ng-template #tableHead>
           <tr>
             <th scope="col">{{ 'resources.roomName' | translate }}</th>
-            <th scope="col">{{ 'resources.roomDescription' | translate }}</th>
-            <th scope="col">{{ 'resources.location' | translate }}</th>
+            <th scope="col" class="room-description-heading">{{ 'resources.roomDescription' | translate }}</th>
+            <th scope="col" class="room-compact-column">{{ 'resources.location' | translate }}</th>
             @for (key of ['resources.capacity', 'resources.roomSleepingCapacity']; track key) { @let label = key |
             translate;
-            <th scope="col" class="attribute-heading">
+            <th scope="col" class="attribute-heading room-compact-column">
               <span [appTooltip]="label" tooltipOnlyWhenClipped>{{ label }}</span>
             </th>
             } @for (attribute of tableAttributes(); track attribute.id) {
@@ -338,7 +338,7 @@
               <span [appTooltip]="attribute.name" tooltipOnlyWhenClipped>{{ attribute.name }}</span>
             </th>
             }
-            <th scope="col">{{ 'resources.roomActions' | translate }}</th>
+            <th scope="col" class="room-action-column">{{ 'resources.roomActions' | translate }}</th>
           </tr>
         </ng-template>
         <ng-template #tableBody>
@@ -350,7 +350,7 @@
               >
             </th>
             <td class="room-description">{{ room.description || '—' }}</td>
-            <td>{{ roomLocationLabel(room, venue) || '—' }}</td>
+            <td class="room-compact-column">{{ roomLocationLabel(room, venue) || '—' }}</td>
             <td>{{ room.capacity }}</td>
             <td>{{ roomSleepingCapacity(room) ?? '—' }}</td>
             @let values = tableAttributeValues().get(room.id); @for (attribute of tableAttributes(); track attribute.id)
@@ -359,7 +359,7 @@
               <span [appTooltip]="value ?? null" tooltipOnlyWhenClipped>{{ value ?? '—' }}</span>
             </td>
             }
-            <td>
+            <td class="room-action-column">
               <div class="actions room-actions">
                 @if (venue) {
                 <app-button
@@ -497,36 +497,27 @@
           [ngModel]="room.capacity"
           (ngModelChange)="setCapacity($event)"
         />
-        <div class="room-sleep-field">
-          <app-input
-            class="room-capacity-input"
-            type="number"
-            [label]="'resources.roomSleepingCapacity' | translate"
-            [min]="0"
-            [max]="maxRoomCapacity"
-            [disabled]="!room.allowsSleeping"
-            [ngModel]="room.allowsSleeping ? room.sleepingCapacity : null"
-            (ngModelChange)="setSleepingCapacity($event)"
-          />
-          <app-checkbox [checked]="room.allowsSleeping" (checkedChange)="changeAllowsSleeping($event)">
-            {{ 'resources.roomAllowsSleeping' | translate }}
-          </app-checkbox>
-        </div>
-      </div>
-      @if (invalidCapacity()) {
-      <p class="room-capacity-error" role="alert">{{ 'resources.roomCapacityRange' | translate }}</p>
-      }
-      <div class="room-booking-field">
+        <app-input
+          class="room-capacity-input"
+          type="number"
+          [label]="'resources.roomSleepingCapacity' | translate"
+          [min]="0"
+          [max]="maxRoomCapacity"
+          [ngModel]="room.sleepingCapacity"
+          (ngModelChange)="patchDraft({sleepingCapacity: $event})"
+        />
         <app-checkbox
+          class="room-booking-field"
           [checked]="room.isBookable"
           [disabled]="saving()"
           (checkedChange)="patchDraft({ isBookable: $event })"
         >
           {{ 'resources.roomBookable' | translate }}
         </app-checkbox>
-        <p>{{ 'resources.roomBookableHelp' | translate }}</p>
       </div>
-      @if (definitions(); as attributes) { @if (attributes.length) {
+      @if (invalidCapacity()) {
+      <p class="room-capacity-error" role="alert">{{ 'resources.roomCapacityRange' | translate }}</p>
+      } @if (definitions(); as attributes) { @if (attributes.length) {
       <fieldset class="room-attribute-fields">
         <legend>{{ 'resources.roomAttributes' | translate }}</legend>
         <p class="room-attributes-help">{{ 'resources.roomAttributesHelp' | translate }}</p>

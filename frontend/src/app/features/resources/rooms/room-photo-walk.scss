@@ -10,6 +10,16 @@
   gap: 12px;
 }
 
+.room-jump {
+  display: grid;
+  gap: var(--fs-space-1);
+  min-inline-size: 0;
+}
+
+.room-jump label {
+  font-weight: 600;
+}
+
 .filters {
   padding-block-end: 10px;
   border-block-end: 1px solid var(--fs-divider);

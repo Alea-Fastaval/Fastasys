@@ -75,6 +75,12 @@ export class RoomPhotoWalk {
           a.id - b.id,
       ),
   );
+  protected readonly roomOptions = computed(() =>
+    this.eligible().map(room => ({
+      value: room.id,
+      label: this.location() === null && room.location ? `${room.name} · ${room.location}` : room.name,
+    })),
+  );
   private readonly queue = computed(() => this.queueIds() ?? this.eligible().map(room => room.id));
   protected readonly room = computed(() => {
     if (this.complete()) return null;
@@ -116,6 +122,12 @@ export class RoomPhotoWalk {
     if (this.locked()) return;
     this.missingOnly.set(missing);
     this.restart();
+  }
+
+  protected jumpToRoom(id: number | null): void {
+    if (this.locked() || id === null || !this.eligible().some(room => room.id === id)) return;
+    this.rememberQueue();
+    this.selectNext(id, 1);
   }
 
   protected restart(): void {
@@ -211,7 +223,8 @@ export class RoomPhotoWalk {
           this.savedRoomIds.update(saved => new Set([...saved, draft.room.id]));
           this.saving.set(false);
           this.clearDraft();
-          this.selectNext(nextRoom, 1);
+          const remaining = this.missingOnly() ? this.eligible()[0]?.id : undefined;
+          this.selectNext(nextRoom ?? remaining, 1);
           this.photoSaved.emit({ roomId: draft.room.id });
         },
         error: (error: unknown) => {

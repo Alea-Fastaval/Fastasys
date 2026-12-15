@@ -70,7 +70,6 @@ interface RoomDraft {
   readonly name: string;
   readonly location: string;
   readonly capacity: number | null;
-  readonly allowsSleeping: boolean;
   readonly sleepingCapacity: number | null;
   readonly isBookable: boolean;
   readonly description: string;
@@ -80,7 +79,6 @@ const emptyDraft: RoomDraft = {
   name: '',
   location: roomMaps[0].name,
   capacity: 0,
-  allowsSleeping: false,
   sleepingCapacity: null,
   isBookable: true,
   description: '',
@@ -266,7 +264,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
     if (!draft) return false;
     return (
       (draft.capacity !== null && !this.roomCapacityValid(draft.capacity)) ||
-      (draft.allowsSleeping && draft.sleepingCapacity !== null && !this.roomCapacityValid(draft.sleepingCapacity))
+      (draft.sleepingCapacity !== null && !this.roomCapacityValid(draft.sleepingCapacity))
     );
   });
   protected readonly editingId = signal<number | null>(null);
@@ -284,7 +282,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
       !!draft?.name.trim() &&
       !!this.draftSite() &&
       this.roomCapacityValid(draft.capacity) &&
-      (!draft.allowsSleeping || this.roomCapacityValid(draft.sleepingCapacity)) &&
+      (draft.sleepingCapacity === null || this.roomCapacityValid(draft.sleepingCapacity)) &&
       !this.attributeLimitExceeded() &&
       (this.definitions() ?? []).every(def => this.validAttribute(def, draft.attributes[def.id]))
     );
@@ -629,14 +627,6 @@ export class RoomsComponent implements OnInit, OnDestroy {
     this.patchDraft({ location: roomMaps.find(map => map.id === id)?.name ?? '' });
   }
 
-  protected changeAllowsSleeping(allowsSleeping: boolean): void {
-    this.patchDraft({ allowsSleeping });
-  }
-
-  protected setSleepingCapacity(value: string | number | null): void {
-    this.patchDraft({ sleepingCapacity: value === '' || value === null ? null : Number(value) });
-  }
-
   private roomCapacityValid(value: number | null): boolean {
     return value !== null && Number.isInteger(value) && value >= 0 && value <= MAX_ROOM_CAPACITY;
   }
@@ -755,8 +745,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
       name: room.name,
       location: room.location,
       capacity: room.capacity,
-      allowsSleeping: room.allowsSleeping ?? false,
-      sleepingCapacity: room.sleepingCapacity ?? null,
+      sleepingCapacity: this.roomSleepingCapacity(room),
       isBookable: room.isBookable ?? true,
       description: room.description,
       attributes: Object.fromEntries((room.attributes ?? []).map(a => [a.definitionId, a.value])),
@@ -780,8 +769,8 @@ export class RoomsComponent implements OnInit, OnDestroy {
       name: draft.name.trim(),
       location: draft.location.trim(),
       capacity: draft.capacity,
-      allowsSleeping: draft.allowsSleeping,
-      sleepingCapacity: draft.allowsSleeping ? draft.sleepingCapacity : null,
+      allowsSleeping: draft.sleepingCapacity !== null,
+      sleepingCapacity: draft.sleepingCapacity,
       isBookable: draft.isBookable,
       description: draft.description.trim(),
       attributes:
