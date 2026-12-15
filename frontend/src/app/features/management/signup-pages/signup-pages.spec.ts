@@ -626,6 +626,14 @@ describe('SignupPagesComponent', () => {
       'signupPages.advancedErrors.reserved',
     );
 
+    type(fixture, advanced, '{"infosys_id": "size"}');
+    key(advanced, 'Enter', { ctrlKey: true });
+    fixture.detectChanges();
+    http.expectNone(`${url}/practical`);
+    expect(element(fixture).querySelector('.advanced-error')?.textContent?.trim()).toBe(
+      'signupPages.advancedErrors.fieldKeyReserved',
+    );
+
     type(fixture, advanced, '{"maxlength": 0}');
     key(advanced, 's', { ctrlKey: true });
     const put = expectPut();

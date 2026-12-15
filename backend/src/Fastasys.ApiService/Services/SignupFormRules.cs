@@ -127,7 +127,7 @@ public static class SignupFormRules
 
         if (item.Type != null && !TextItemTypes.Contains(item.Type) && string.IsNullOrWhiteSpace(item.InfosysId))
         {
-            errors.Add($"{path}.infosys_id: an input needs one");
+            errors.Add($"{path}: an input needs a field key");
         }
 
         if (item.Options != null)
@@ -202,8 +202,8 @@ public static class SignupFormRules
             ? CheckRules(value, at, displayStatus: false)
             : CheckRule(value, at, displayStatus: false),
         "require_one_if" => CheckRequireOneIf(value, at),
-        "excludes" => IsText(value) || IsTextList(value) ? null : $"{at}: must be an infosys_id or a list of them",
-        "require_one" => IsTextList(value) ? null : $"{at}: must be a list of infosys_ids",
+        "excludes" => IsText(value) || IsTextList(value) ? null : $"{at}: must be a field key or a list of field keys",
+        "require_one" => IsTextList(value) ? null : $"{at}: must be a list of field keys",
         "section_id" or "special_require_error" or "text_id" or "equals" =>
             IsText(value) ? null : $"{at}: must be a text",
         "folding" => CheckFolding(value, at),
@@ -308,7 +308,7 @@ public static class SignupFormRules
         }
 
         return CheckRules(rules, $"{at}.rules", displayStatus: false)
-            ?? (IsTextList(required) ? null : $"{at}.required: must be a list of infosys_ids");
+            ?? (IsTextList(required) ? null : $"{at}.required: must be a list of field keys");
     }
 
     // {"show": texts, "hide": texts}

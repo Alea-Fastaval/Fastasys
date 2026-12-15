@@ -173,8 +173,8 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
                 PageJson(items: Item("select", extra: $", \"options\": [{Option}]")),
                 null
             },
-            { "an input needs an infosys_id", PageJson(items: Item("text_input", id: null)), "sections[0].items[0].infosys_id: an input needs one" },
-            { "an empty infosys_id", PageJson(items: Item("email", id: " ")), "sections[0].items[0].infosys_id: an input needs one" },
+            { "an input needs an infosys_id", PageJson(items: Item("text_input", id: null)), "sections[0].items[0]: an input needs a field key" },
+            { "an empty infosys_id", PageJson(items: Item("email", id: " ")), "sections[0].items[0]: an input needs a field key" },
             { "an unknown type", PageJson(items: Item("slider")), "sections[0].items[0].type: must be one of paragraph," },
             { "a missing type", PageJson(items: """{"text": {"en": "", "da": ""}, "infosys_id": "x"}"""), "sections[0].items[0].type: must be one of" },
             {
@@ -270,7 +270,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
                 null
             },
             { "require_one_if without its required list", PageJson(section: $"\"require_one_if\": {{\"rules\": [{CheckboxRule}]}}, "), "sections[0].require_one_if: must have \"rules\" and \"required\"" },
-            { "require_one with a number", PageJson(section: "\"require_one\": [\"a\", 2], "), "sections[0].require_one: must be a list of infosys_ids" },
+            { "require_one with a number", PageJson(section: "\"require_one\": [\"a\", 2], "), "sections[0].require_one: must be a list of field keys" },
             { "folding", PageJson(section: $"\"folding\": {{\"show\": {Texts}, \"hide\": {Texts}}}, "), null },
             { "folding without hide", PageJson(section: $"\"folding\": {{\"show\": {Texts}}}, "), "sections[0].folding: must have \"show\" and \"hide\", each with \"en\" and \"da\"" },
             { "a disabled section", PageJson(section: "\"disabled\": \"true\", "), null },
@@ -278,7 +278,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
             // Item keys
             { "excludes as one id", PageJson(items: Item("checkbox", extra: """, "excludes": "other" """)), null },
             { "excludes as a list", PageJson(items: Item("checkbox", extra: """, "excludes": ["a", "b"] """)), null },
-            { "excludes as a number", PageJson(items: Item("checkbox", extra: """, "excludes": 3 """)), "sections[0].items[0].excludes: must be an infosys_id or a list of them" },
+            { "excludes as a number", PageJson(items: Item("checkbox", extra: """, "excludes": 3 """)), "sections[0].items[0].excludes: must be a field key or a list of field keys" },
             { "a range", PageJson(items: Item("select", extra: """, "range": {"start": 0, "end": 10, "step": 2} """)), null },
             { "a range without a step", PageJson(items: Item("select", extra: """, "range": {"start": 1, "end": 1} """)), null },
             { "a range that ends before it starts", PageJson(items: Item("select", extra: """, "range": {"start": 5, "end": 4} """)), "sections[0].items[0].range: \"end\" is below \"start\"" },
@@ -476,7 +476,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
 
         var invalid = await controller.UpdatePage("practical", Update(0, PageJson(items: Item("text_input", id: null))), Ct);
         Assert.Equal(
-            "sections[0].items[0].infosys_id: an input needs one",
+            "sections[0].items[0]: an input needs a field key",
             Message(Assert.IsType<BadRequestObjectResult>(invalid.Result))
         );
 
@@ -594,7 +594,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         var refused = await client.PutAsJsonAsync($"{Url}/pages/{key}", new { revision = 1, definition = invalid }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Equal(
-            "sections[0].items[0].infosys_id: an input needs one",
+            "sections[0].items[0]: an input needs a field key",
             (await refused.Content.ReadFromJsonAsync<JsonObject>(Ct))!["message"]!.GetValue<string>()
         );
 

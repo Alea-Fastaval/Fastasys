@@ -506,10 +506,7 @@ export class SignupPagesComponent implements OnInit {
       if (!node) return;
       const result = parseAdvanced(draft, levelOf(node));
       if (!('advanced' in result)) {
-        const message =
-          'reserved' in result
-            ? this.translation.translate('signupPages.advancedErrors.reserved', { key: result.reserved })
-            : this.translation.translate(`signupPages.advancedErrors.${result.error}`);
+        const message = this.advancedErrorMessage(result);
         this.advancedErrors.update(errors => ({ ...errors, [uid]: message }));
         return;
       }
@@ -521,6 +518,14 @@ export class SignupPagesComponent implements OnInit {
       if (this.drafts()[draftKey] === draft) this.dropDraft(draftKey);
       this.clearAdvancedError(uid);
     });
+  }
+
+  private advancedErrorMessage(result: Exclude<ReturnType<typeof parseAdvanced>, { advanced: unknown }>): string {
+    if ('error' in result) return this.translation.translate(`signupPages.advancedErrors.${result.error}`);
+    if (result.reserved === 'infosys_id') {
+      return this.translation.translate('signupPages.advancedErrors.fieldKeyReserved');
+    }
+    return this.translation.translate('signupPages.advancedErrors.reserved', { key: result.reserved });
   }
 
   public savePageDrafts(): void {
@@ -540,10 +545,7 @@ export class SignupPagesComponent implements OnInit {
         const result = parseAdvanced(value, levelOf(node));
         if (!('advanced' in result)) {
           invalid = true;
-          const message =
-            'reserved' in result
-              ? this.translation.translate('signupPages.advancedErrors.reserved', { key: result.reserved })
-              : this.translation.translate(`signupPages.advancedErrors.${result.error}`);
+          const message = this.advancedErrorMessage(result);
           this.advancedErrors.update(errors => ({ ...errors, [uid]: message }));
           continue;
         }

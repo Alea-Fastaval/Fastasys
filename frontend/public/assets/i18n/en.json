@@ -302,7 +302,7 @@
     "no": "No",
     "submit": "Cast vote",
     "back": "Back",
-    "help": "Enter the Fastasys code you received after playing. A code can only be used once. Older Infosys codes cannot be used here.",
+    "help": "Enter the code you received after playing. Only codes issued by Fastasys work here, and each code can be used once.",
     "code": "Ballot code",
     "review": "Find scenario",
     "cannotInspect": "This code could not be used. It may be expired, used, invalid or not open yet.",
@@ -1667,6 +1667,7 @@
     "roomMapPoints": "Places on this map",
     "roomMapNoLink": "No room is linked to this pin.",
     "roomName": "Room",
+    "roomFormName": "Name",
     "roomDescription": "Description",
     "roomSearch": "Search by name, location or description",
     "roomCreate": "Add room",
@@ -1858,7 +1859,7 @@
       "moveFailed": "Couldn't move the wear type.",
       "attributeSaveFailed": "Couldn't save the attribute.",
       "uploaded": "The image {{name}} was uploaded.",
-      "notImage": "Infosys couldn't recognise the file as an image",
+      "notImage": "The file could not be read as an image.",
       "nameTaken": "There is already a file with the same name",
       "tooLarge": "The image is too large. It can be at most 10 MB.",
       "uploadFailed": "An unknown error happened during the upload",
@@ -2050,7 +2051,7 @@
   },
   "emailTemplates": {
     "title": "Email templates",
-    "description": "Edit email templates imported from Infosys. Preview and save do not send email.",
+    "description": "Edit the default text in Fastaval emails. Preview and save do not send email.",
     "library": "Template library",
     "language": "Template language",
     "editor": "Edit message",
@@ -2265,6 +2266,7 @@
     "advancedErrors": {
       "invalidJson": "This isn't valid JSON.",
       "notAnObject": "This must be a JSON object: { … }.",
+      "fieldKeyReserved": "Use the Field key box above to change the key.",
       "reserved": "\"{{key}}\" is edited in the fields above and can't be here."
     },
     "communicationError": "Something went wrong communicating with Fastasys",
