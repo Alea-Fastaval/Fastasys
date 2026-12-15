@@ -128,13 +128,24 @@ export class RoomsComponent implements OnInit, OnDestroy {
   ]);
   protected readonly filtered = computed(() => {
     const query = this.query().trim().toLocaleLowerCase();
+    const site = this.filter();
+    const attributes = query ? this.tableAttributeValues() : null;
     return this.rooms()
-      .filter(
-        room =>
-          (!this.filter() || mapForRoom(room)?.id === this.filter()) &&
-          (!query ||
-            [room.name, room.location, room.description].some(value => value.toLocaleLowerCase().includes(query))),
-      )
+      .filter(room => {
+        const venue = mapForRoom(room);
+        if (site && venue?.id !== site) return false;
+        if (!query) return true;
+        const values = [
+          room.name,
+          room.description,
+          room.location,
+          this.roomLocationLabel(room, venue),
+          room.capacity,
+          this.roomSleepingCapacity(room),
+          ...(attributes?.get(room.id)?.values() ?? []),
+        ];
+        return values.some(value => value != null && String(value).toLocaleLowerCase().includes(query));
+      })
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   });
   protected readonly selectedMap = signal<RoomMap | null>(null);
@@ -388,6 +399,14 @@ export class RoomsComponent implements OnInit, OnDestroy {
   }
 
   protected readonly venueMapFor = mapForRoom;
+
+  protected roomLocationLabel(room: Room, venue: RoomMap | undefined): string {
+    return venue ? this.i18n.translate(venue.siteLabelKey) : room.location;
+  }
+
+  protected roomSleepingCapacity(room: Room): number | null {
+    return room.allowsSleeping ? (room.sleepingCapacity ?? null) : null;
+  }
 
   protected changeMap(id: string | null): void {
     const map = roomMaps.find(candidate => candidate.id === id);

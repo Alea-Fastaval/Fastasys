@@ -1659,7 +1659,7 @@
     "roomMapPoints": "Places on this map",
     "roomName": "Room",
     "roomDescription": "Description",
-    "roomSearch": "Search by name, location or description",
+    "roomSearch": "Search all room fields",
     "roomCreate": "Add room",
     "roomSave": "Save room",
     "roomCancel": "Cancel",

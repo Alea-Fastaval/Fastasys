@@ -1,0 +1,120 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { fastasysIcons } from '@shared/components/icons';
+import { selectLabel } from '@shared/components/select/select.testing';
+import { AuthService, TranslationService } from '@shared/services';
+import { describe, expect, it } from 'vitest';
+import { RoomsComponent } from './rooms';
+
+async function setup() {
+  const labels: Record<string, string> = {
+    'resources.roomSearch': 'Søg i alle lokalefelter',
+    'resources.roomSiteSchool': 'Gymnasiet',
+    'resources.roomSiteSportsCentre': 'Idrætscenteret',
+    'resources.roomAttributeNo': 'Nej',
+    'resources.roomAttributeYes': 'Ja',
+  };
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      fastasysIcons,
+      { provide: AuthService, useValue: { hasPrivilege: () => false } },
+      {
+        provide: TranslationService,
+        useValue: {
+          currentLang: signal('da'),
+          translations: signal(labels),
+          translate: (key: string) => labels[key] ?? key,
+        },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(RoomsComponent);
+  const page = fixture.nativeElement as HTMLElement;
+  fixture.detectChanges();
+  const http = TestBed.inject(HttpTestingController);
+  http.expectOne('/api/rooms').flush([
+    {
+      id: 1,
+      name: 'Alfa',
+      description: 'Musikøvelokale',
+      location: 'Mariagerfjord Gymnasium',
+      capacity: 42,
+      allowsSleeping: true,
+      sleepingCapacity: 18,
+      attributes: [
+        { definitionId: 1, value: 'rpg-id' },
+        { definitionId: 2, value: false },
+        { definitionId: 3, value: 27 },
+        { definitionId: 4, value: 'Ekstra\n projektorvægbeslag' },
+      ],
+    },
+    {
+      id: 2,
+      name: 'Beta',
+      description: '',
+      location: 'Hobro Idrætscenter',
+      capacity: 0,
+      allowsSleeping: false,
+      sleepingCapacity: 88,
+      attributes: [{ definitionId: 1, value: 'rpg-id' }],
+    },
+  ]);
+  http.expectOne('/api/room-maps').flush([]);
+  http.expectOne('/api/room-attributes').flush([
+    { id: 1, name: 'Type', type: 'dropdown', options: [{ id: 'rpg-id', label: 'Spillokale (rollespil)' }] },
+    { id: 2, name: 'Strøm', type: 'boolean', options: [] },
+    { id: 3, name: 'Stole', type: 'integer', options: [] },
+    { id: 4, name: 'Praktisk', type: 'longText', options: [] },
+  ]);
+  http.verify();
+  fixture.detectChanges();
+  await fixture.whenStable();
+
+  async function search(value: string) {
+    const input = page.querySelector<HTMLInputElement>('input[aria-label="Søg i alle lokalefelter"]');
+    if (!input) throw new Error('Room search input not found');
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return Array.from(page.querySelectorAll('tbody th[scope="row"]'), row => row.textContent?.trim());
+  }
+
+  return { fixture, page, search };
+}
+
+describe('Room table search', () => {
+  it('finds the name, description, short and full venue labels, and capacities', async () => {
+    const { search } = await setup();
+    for (const query of [' Alfa ', 'MUSIKØVELOKALE', 'Gymnasiet', 'Mariagerfjord', '42', '18']) {
+      expect(await search(query)).toEqual(['Alfa']);
+    }
+    for (const query of ['Idrætscenteret', '0']) {
+      expect(await search(query)).toEqual(['Beta']);
+    }
+    expect(await search('88')).toEqual([]); // Not a visible capacity if overnight stays are disabled.
+  });
+
+  it('finds formatted attribute values rather than internal dropdown IDs', async () => {
+    const { search } = await setup();
+    expect(await search('rolLEspil')).toEqual(['Alfa', 'Beta']);
+    for (const query of ['nej', '27', 'projektorvægbeslag']) {
+      expect(await search(query)).toEqual(['Alfa']);
+    }
+    expect(await search('rpg-id')).toEqual([]);
+  });
+
+  it('combines the search with the location filter and resets on an empty query', async () => {
+    const { fixture, page, search } = await setup();
+    selectLabel(fixture, page.querySelector('app-select'), 'Hobro Idrætscenter');
+    expect(await search('rollespil')).toEqual(['Beta']);
+    expect(await search('alfa')).toEqual([]);
+    expect(await search('   ')).toEqual(['Beta']);
+  });
+});
