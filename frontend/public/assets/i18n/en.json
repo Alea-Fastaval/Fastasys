@@ -1614,6 +1614,7 @@
     "roomMapDiscardAndReload": "Discard changes and reload",
     "roomMapConflict": "Someone changed the map. Load the latest version before trying again.",
     "roomMapDragHelp": "Drag a pin or move it with the arrow keys. Changes only take effect when you choose Save markers.",
+    "roomMapUnplaced": "No pin on the map yet",
     "roomMapSelectRoom": "Select a room",
     "roomMapAddMarker": "Add marker",
     "roomMapAllSites": "All venues",

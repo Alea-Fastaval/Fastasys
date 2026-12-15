@@ -91,3 +91,8 @@ export function movePosition(id: string, x: number, y: number, positions: readon
   const clamp = (value: number) => Math.round(Math.max(0, Math.min(1, value)) * 10000) / 10000;
   return positions.map(pin => (pin.id === id ? { id, x: clamp(x), y: clamp(y) } : pin));
 }
+
+// Ignore normal pointer jitter when selecting a pin. No grid, so placement remains precise.
+export function roomPinDragStarted(dx: number, dy: number): boolean {
+  return Math.hypot(dx, dy) >= 6;
+}

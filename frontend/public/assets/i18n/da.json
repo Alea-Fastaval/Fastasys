@@ -1678,6 +1678,7 @@
     "roomMapDiscardAndReload": "Kassér ændringer og hent igen",
     "roomMapConflict": "En anden har ændret kortet. Hent det nyeste kort, før du prøver igen.",
     "roomMapDragHelp": "Træk nålene, eller flyt dem med piletasterne. Ændringerne gælder først, når du trykker Gem markører.",
+    "roomMapUnplaced": "Ingen nål på kortet endnu",
     "roomMapSelectRoom": "Vælg lokale",
     "roomMapAddMarker": "Tilføj markør",
     "roomMapAllSites": "Alle steder",

@@ -5,8 +5,10 @@
   </app-button>
   <header class="page-header">
     <div>
-      <h1>{{ 'resources.roomMapTitle' | translate }}</h1>
-      <p>{{ map.name }} @if (!snapshot(map.id)?.hasCustomImage) { · {{ 'resources.roomMapArchive' | translate }} }</p>
+      <h1>{{ 'resources.roomMapTitle' | translate }} - {{ map.name }}</h1>
+      @if (!snapshot(map.id)?.hasCustomImage) {
+      <p>{{ 'resources.roomMapArchive' | translate }}</p>
+      }
     </div>
     <app-select
       [ariaLabel]="'resources.roomMapSite' | translate"
@@ -26,53 +28,11 @@
   </p>
   } @if (mapSaved(); as status) {
   <p role="status">{{ status | translate }}</p>
-  } @if (mayEditMaps() && mapDataReady()) {
-  <div class="actions map-editor">
-    @if (positionsDraft()) {
-    <app-button appearance="primary" icon="save" [disabled]="!changed() || mapBusy()" (click)="saveMarkers()"
-      >{{ 'resources.roomMapSaveMarkers' | translate }}</app-button
-    >
-    <app-button [disabled]="mapBusy()" (click)="cancelMarkers()">{{ 'resources.roomCancel' | translate }}</app-button>
-    } @else {
-    <app-button icon="edit" [disabled]="mapBusy() || !imagePath(map)" (click)="editMarkers()"
-      >{{ 'resources.roomMapEditMarkers' | translate }}</app-button
-    >
-    <input #mapFile hidden type="file" accept="image/png,image/jpeg" (change)="chooseImage(mapFile)" />
-    <app-button icon="picture" [disabled]="mapBusy()" (click)="mapFile.click()"
-      >{{ 'resources.roomMapChooseFile' | translate }}</app-button
-    >
-    @if (pendingImage(); as file) {
-    <span>{{ file.name }}</span>
-    <app-button appearance="primary" [disabled]="mapBusy()" (click)="replaceImage()"
-      >{{ 'resources.roomMapReplace' | translate }}</app-button
-    >
-    <app-button [disabled]="mapBusy()" (click)="pendingImage.set(null)"
-      >{{ 'resources.roomCancel' | translate }}</app-button
-    >
-    } }
-  </div>
   }
   <div class="map-grid">
     <section class="room-panel map-panel" [attr.aria-label]="'resources.roomMapTitle' | translate">
-      <div class="actions map-tools">
-        <app-button
-          size="small"
-          [ariaLabel]="'resources.roomMapZoomOut' | translate"
-          [disabled]="zoom() <= 1"
-          (click)="changeZoom(-0.5)"
-          >−</app-button
-        >
-        <span aria-live="polite">{{ zoom() * 100 }} %</span>
-        <app-button
-          size="small"
-          [ariaLabel]="'resources.roomMapZoomIn' | translate"
-          [disabled]="zoom() >= 3"
-          (click)="changeZoom(0.5)"
-          >+</app-button
-        >
-        <app-button size="small" (click)="zoom.set(1)">{{ 'resources.roomMapReset' | translate }}</app-button>
-      </div>
       <div
+        #mapViewport
         class="map-viewport"
         tabindex="0"
         role="region"
@@ -82,15 +42,24 @@
         <div #mapImage class="map-image" [style.width.%]="zoom() * 100">
           <img [src]="path" [alt]="map.name" draggable="false" />
           @for (pin of pins(); track pin.id) {
-          <div class="pin" [class.editing]="positionsDraft()" [style.left.%]="pin.x * 100" [style.top.%]="pin.y * 100">
+          <div
+            class="pin"
+            [class.editing]="positionsDraft()"
+            [class.selected]="selectedPointId() === pin.id"
+            [class.preview]="hoveredPointId() === pin.id"
+            [class.label-left]="pin.x >= 0.75"
+            [class.label-below]="pin.y <= 0.1"
+            [style.left.%]="pin.x * 100"
+            [style.top.%]="pin.y * 100"
+          >
             <button
               appButton
               appearance="bare"
               type="button"
               [attr.aria-label]="pin.label"
-              [attr.aria-pressed]="selectedPin() === pin.id"
+              [attr.aria-pressed]="selectedPointId() === pin.id"
               [disabled]="mapBusy()"
-              (click)="selectedPin.set(pin.id)"
+              (click)="choosePoint(pin.id)"
               (pointerdown)="startDrag($event, pin)"
               (pointermove)="dragMarker($event, mapImage)"
               (pointerup)="endDrag($event)"
@@ -105,9 +74,57 @@
         </div>
         }
       </div>
-      <p class="panel-info">
-        {{ (positionsDraft() ? 'resources.roomMapDragHelp' : 'resources.roomMapHelp') | translate }}
-      </p>
+      <div class="map-footer">
+        <div class="actions map-tools">
+          <app-button
+            size="small"
+            [ariaLabel]="'resources.roomMapZoomOut' | translate"
+            [disabled]="zoom() <= 1"
+            (click)="changeZoom(-0.5)"
+            >−</app-button
+          >
+          <span aria-live="polite">{{ zoom() * 100 }} %</span>
+          <app-button
+            size="small"
+            [ariaLabel]="'resources.roomMapZoomIn' | translate"
+            [disabled]="zoom() >= 3"
+            (click)="changeZoom(0.5)"
+            >+</app-button
+          >
+          <app-button size="small" (click)="zoom.set(1)">{{ 'resources.roomMapReset' | translate }}</app-button>
+        </div>
+        <p class="panel-info">
+          {{ (positionsDraft() ? 'resources.roomMapDragHelp' : 'resources.roomMapHelp') | translate }}
+        </p>
+        @if (mayEditMaps() && mapDataReady()) {
+        <div class="actions map-editor">
+          @if (positionsDraft()) {
+          <app-button appearance="primary" icon="save" [disabled]="!changed() || mapBusy()" (click)="saveMarkers()"
+            >{{ 'resources.roomMapSaveMarkers' | translate }}</app-button
+          >
+          <app-button [disabled]="mapBusy()" (click)="cancelMarkers()"
+            >{{ 'resources.roomCancel' | translate }}</app-button
+          >
+          } @else {
+          <app-button icon="edit" [disabled]="mapBusy() || !imagePath(map)" (click)="editMarkers()"
+            >{{ 'resources.roomMapEditMarkers' | translate }}</app-button
+          >
+          <input #mapFile hidden type="file" accept="image/png,image/jpeg" (change)="chooseImage(mapFile)" />
+          <app-button icon="picture" [disabled]="mapBusy()" (click)="mapFile.click()"
+            >{{ 'resources.roomMapChooseFile' | translate }}</app-button
+          >
+          @if (pendingImage(); as file) {
+          <span>{{ file.name }}</span>
+          <app-button appearance="primary" [disabled]="mapBusy()" (click)="replaceImage()"
+            >{{ 'resources.roomMapReplace' | translate }}</app-button
+          >
+          <app-button [disabled]="mapBusy()" (click)="pendingImage.set(null)"
+            >{{ 'resources.roomCancel' | translate }}</app-button
+          >
+          } }
+        </div>
+        }
+      </div>
     </section>
     <div class="map-side">
       <section
@@ -115,13 +132,15 @@
         [attr.aria-label]="'resources.roomMapSelected' | translate"
         aria-live="polite"
       >
-        @if (activePin(); as pin) {
-        <h2>{{ pin.label }}</h2>
-        @if (pin.room; as room) {
+        @if (activePoint(); as point) {
+        <h2>{{ point.label }}</h2>
+        @if (point.room; as room) {
         <p>{{ room.name }} · {{ room.location }}</p>
         <p>{{ 'resources.capacity' | translate }}: {{ room.capacity }}</p>
         @if (room.description) {
         <p>{{ room.description }}</p>
+        } @if (!point.pin) {
+        <p>{{ 'resources.roomMapUnplaced' | translate }}</p>
         } } @else {
         <p>{{ 'resources.roomMapNoLink' | translate }}</p>
         } } @else {
@@ -130,30 +149,41 @@
       </section>
       <section class="room-panel panel-info">
         <h2>{{ 'resources.roomMapPoints' | translate }}</h2>
-        @if (positionsDraft() && availableRooms().length) {
-        <div class="actions">
+        <div class="map-point-picker">
           <app-select
             [ariaLabel]="'resources.roomMapSelectRoom' | translate"
             [placeholder]="'resources.roomMapSelectRoom' | translate"
-            [options]="availableRooms()"
-            [value]="addRoomId()"
-            (valueChange)="addRoomId.set($event)"
+            [options]="pointOptions()"
+            [value]="selectedPointId()"
+            [disabled]="mapBusy()"
+            searchable
+            (valueChange)="choosePoint($event, true)"
           />
-          <app-button [disabled]="addRoomId() === null || mapBusy()" (click)="addMarker()"
+          @if (positionsDraft() && activePoint()?.room && !activePoint()?.pin) {
+          <app-button [disabled]="mapBusy()" (click)="addMarker()"
             >{{ 'resources.roomMapAddMarker' | translate }}</app-button
           >
+          }
         </div>
-        }
         <ul class="map-points">
-          @for (pin of pins(); track pin.id) {
+          @for (point of points(); track point.id) {
           <li>
-            <app-button
-              appearance="quiet"
-              size="small"
-              [pressed]="selectedPin() === pin.id"
-              (click)="selectedPin.set(pin.id)"
-              >{{ pin.label }}</app-button
+            <button
+              appButton
+              appearance="bare"
+              class="map-chip"
+              type="button"
+              [attr.aria-pressed]="selectedPointId() === point.id"
+              [attr.aria-description]="point.pin ? null : ('resources.roomMapUnplaced' | translate)"
+              [attr.title]="point.pin ? point.label : (point.label + ' · ' + ('resources.roomMapUnplaced' | translate))"
+              (click)="choosePoint(point.id, true)"
+              (mouseenter)="previewPoint(point.id, true)"
+              (mouseleave)="previewPoint(point.id, false)"
+              (focus)="previewPoint(point.id, true)"
+              (blur)="previewPoint(point.id, false)"
             >
+              {{ point.label }}
+            </button>
           </li>
           }
         </ul>

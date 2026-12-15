@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Room } from '@shared/types';
-import { mapForRoom, markerForRoom, markerPositions, movePosition, roomForMarker, roomMaps } from './room-maps';
+import {
+  mapForRoom,
+  markerForRoom,
+  markerPositions,
+  movePosition,
+  roomForMarker,
+  roomMaps,
+  roomPinDragStarted,
+} from './room-maps';
 
 const room = (id: number, name: string, location: string): Room => ({
   id,
@@ -63,4 +71,11 @@ describe('venue map marker drafts', () => {
     );
     expect(markerPositions(roomMaps[0], { ...replacement, markers: [] })).toEqual([]);
   });
+});
+
+it('ignores a click-sized drag but accepts clear pointer movement', () => {
+  expect(roomPinDragStarted(0, 0)).toBe(false);
+  expect(roomPinDragStarted(2, 4)).toBe(false);
+  expect(roomPinDragStarted(-6, 0)).toBe(true);
+  expect(roomPinDragStarted(5, 5)).toBe(true);
 });
