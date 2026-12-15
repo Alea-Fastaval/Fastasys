@@ -19,6 +19,8 @@
 @import 'ng-zorro-antd/radio/style/index.less';
 @import 'ng-zorro-antd/steps/style/index.less';
 @import 'ng-zorro-antd/table/style/index.less';
+// The table's selective index import does not load its pagination dependency.
+@import 'ng-zorro-antd/pagination/style/entry.less';
 @import 'ng-zorro-antd/spin/style/index.less';
 
 // Official fastival palette.
@@ -397,6 +399,26 @@ input.ant-input:is([type='date'], [type='datetime-local'], [type='time']):not(:d
   .ant-picker-ok .ant-btn-primary {
     border-color: var(--fs-control-border);
   }
+}
+
+// Keep page numbers readable and visibly selected in both Fastasys themes.
+.ant-table-pagination.ant-pagination {
+  flex-wrap: wrap;
+  row-gap: var(--fs-space-1);
+}
+
+.ant-pagination .ant-pagination-item.ant-pagination-item-active {
+  background: var(--fs-selected);
+  border-color: var(--fs-focus);
+
+  a {
+    color: var(--fs-link);
+  }
+}
+
+.ant-pagination :is(.ant-pagination-item, .ant-pagination-prev, .ant-pagination-next):focus-visible {
+  outline: 2px solid var(--fs-focus);
+  outline-offset: 2px;
 }
 
 .ant-table-thead > tr > th,
