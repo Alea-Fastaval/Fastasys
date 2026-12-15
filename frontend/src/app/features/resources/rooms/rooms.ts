@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, CanActivateFn, ParamMap, Router, UrlTree } from '@angular/router';
-import { Button, Checkbox, Drawer, Icon, Input, Select, Table, Tooltip } from '@shared/components';
+import { Button, Checkbox, Drawer, Icon, Input, Notifications, Select, Table, Tooltip } from '@shared/components';
 import { ButtonControl } from '../../../shared/components/button/button-control';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
@@ -100,6 +100,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
   protected readonly mayEditRooms = computed(() => this.auth.hasPrivilege(ROOM_EDIT));
   protected readonly mayEditMaps = computed(() => this.auth.hasPrivilege(ROOM_MAP_EDIT));
   private readonly i18n = inject(TranslationService);
+  private readonly notifications = inject(Notifications);
   protected readonly rooms = signal<Room[]>([]);
   protected readonly maps = roomMaps;
   protected readonly mapOptions = computed(() =>
@@ -224,7 +225,6 @@ export class RoomsComponent implements OnInit, OnDestroy {
   protected readonly saving = signal(false);
   protected readonly saveFailed = signal(false);
   protected readonly deleteError = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
   protected readonly attributeLimitExceeded = computed(() => Object.keys(this.draft()?.attributes ?? {}).length > 64);
   protected readonly validDraft = computed(() => {
     const draft = this.draft();
@@ -343,7 +343,6 @@ export class RoomsComponent implements OnInit, OnDestroy {
       this.zoom.set(1);
       this.discardImagePreview();
       this.mapSaved.set(null);
-      this.notice.set(null);
     }
     if (!map || (previousRoom !== this.linkRoomId && this.linkRoomId === null)) this.setSelectedPoint(null);
     else this.restoreLinkedPoint();
@@ -404,7 +403,6 @@ export class RoomsComponent implements OnInit, OnDestroy {
   }
 
   private setSelectedPoint(id: string | null): void {
-    if (this.selectedPointId() !== id) this.notice.set(null);
     this.selectedPointId.set(id);
     this.hoveredPointId.set(null);
   }
@@ -666,14 +664,12 @@ export class RoomsComponent implements OnInit, OnDestroy {
   }
 
   protected openCreate(): void {
-    this.notice.set(null);
     this.editingId.set(null);
     this.saveFailed.set(false);
     this.draft.set(emptyDraft);
   }
 
   protected openEdit(room: Room): void {
-    this.notice.set(null);
     this.saveFailed.set(false);
     this.editingId.set(room.id);
     this.draft.set({
@@ -730,7 +726,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
         } else if (this.selectedMap()) {
           this.choosePoint(this.points().find(point => point.room?.id === room.id)?.id ?? null);
         }
-        this.notice.set(id === null ? 'resources.roomCreated' : 'resources.roomUpdated');
+        this.notifications.showTranslated('success', id === null ? 'resources.roomCreated' : 'resources.roomUpdated');
       },
       error: () => {
         this.saveFailed.set(true);
@@ -740,7 +736,6 @@ export class RoomsComponent implements OnInit, OnDestroy {
   }
 
   protected confirmDelete(room: Room): void {
-    this.notice.set(null);
     this.deleteError.set(null);
     this.deleteTarget.set(room);
   }
@@ -759,7 +754,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
         this.rooms.update(rooms => rooms.filter(current => current.id !== room.id));
         this.saving.set(false);
         this.deleteTarget.set(null);
-        this.notice.set('resources.roomDeleted');
+        this.notifications.showTranslated('success', 'resources.roomDeleted');
       },
       error: (error: HttpErrorResponse) => {
         this.saving.set(false);
