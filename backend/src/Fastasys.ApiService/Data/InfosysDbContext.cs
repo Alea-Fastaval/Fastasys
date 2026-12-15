@@ -45,6 +45,8 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<ParticipantHeroAvailability> ParticipantHeroAvailability => Set<ParticipantHeroAvailability>();
 
     public DbSet<Room> Rooms => Set<Room>();
+    public DbSet<VenueRoomMap> VenueRoomMaps => Set<VenueRoomMap>();
+    public DbSet<VenueRoomMapImage> VenueRoomMapImages => Set<VenueRoomMapImage>();
     public DbSet<FoodType> FoodTypes => Set<FoodType>();
     public DbSet<ParticipantFood> ParticipantFoods => Set<ParticipantFood>();
     public DbSet<FoodServing> FoodServings => Set<FoodServing>();
@@ -85,6 +87,13 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder
+            .Entity<VenueRoomMapImage>()
+            .HasOne<VenueRoomMap>()
+            .WithOne()
+            .HasForeignKey<VenueRoomMapImage>(image => image.MapId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<ScenarioBallot>(ballot =>
         {

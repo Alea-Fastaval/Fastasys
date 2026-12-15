@@ -3,7 +3,7 @@ import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/h
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { Activity, ActivitySchedule, Room, UpdateScheduleDto } from '@shared/types';
+import { Activity, ActivitySchedule, BookingRoomOption, UpdateScheduleDto } from '@shared/types';
 import { Notifications, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { conventionLocalToIso, toConventionLocalInput } from '@shared/utils';
@@ -28,7 +28,7 @@ export function toScheduleForm(schedule: ActivitySchedule): ScheduleForm {
 
 // The Infosys room select has no empty option, so for a schedule without a meeting room the browser shows the
 // first room, and "Opdater" saves that room
-export function withDefaultRoom(form: ScheduleForm, rooms: Room[]): ScheduleForm {
+export function withDefaultRoom(form: ScheduleForm, rooms: BookingRoomOption[]): ScheduleForm {
   return form.roomId === null && rooms.length > 0 ? { ...form, roomId: rooms[0].id } : form;
 }
 
@@ -48,7 +48,7 @@ export class ScheduleFormComponent implements OnInit {
 
   public readonly activityTitle = signal('');
   public readonly form = signal<ScheduleForm | null>(null);
-  public readonly rooms = signal<Room[]>([]);
+  public readonly rooms = signal<BookingRoomOption[]>([]);
   public readonly notFound = signal(false);
   public readonly busy = signal(false);
   public readonly confirmingDelete = signal(false);
@@ -120,7 +120,7 @@ export class ScheduleFormComponent implements OnInit {
   }
 
   private loadRooms(): void {
-    this.http.get<Room[]>('/api/rooms').subscribe({
+    this.http.get<BookingRoomOption[]>('/api/rooms/booking-options').subscribe({
       next: rooms => {
         this.rooms.set(rooms);
         const form = this.form();

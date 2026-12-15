@@ -67,3 +67,27 @@ export function roomForMarker(map: RoomMap, pin: RoomMapPin, rooms: readonly Roo
   const candidates = rooms.filter(room => markerForRoom(map, room) === pin);
   return candidates.length === 1 ? candidates[0] : undefined;
 }
+
+export interface MarkerPosition {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface RoomMapSnapshot {
+  readonly id: string;
+  readonly version: string | null;
+  readonly imageVersion: string | null;
+  readonly hasCustomImage: boolean;
+  readonly hasCustomMarkers: boolean;
+  readonly markers: readonly MarkerPosition[];
+}
+
+export function markerPositions(map: RoomMap, snapshot?: RoomMapSnapshot): readonly MarkerPosition[] {
+  return snapshot?.hasCustomMarkers ? snapshot.markers : map.pins.map(({ label: id, x, y }) => ({ id, x, y }));
+}
+
+export function movePosition(id: string, x: number, y: number, positions: readonly MarkerPosition[]) {
+  const clamp = (value: number) => Math.round(Math.max(0, Math.min(1, value)) * 10000) / 10000;
+  return positions.map(pin => (pin.id === id ? { id, x: clamp(x), y: clamp(y) } : pin));
+}

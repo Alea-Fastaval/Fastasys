@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Room } from '@shared/types';
-import { mapForRoom, markerForRoom, roomForMarker, roomMaps } from './room-maps';
+import { mapForRoom, markerForRoom, markerPositions, movePosition, roomForMarker, roomMaps } from './room-maps';
 
 const room = (id: number, name: string, location: string): Room => ({
   id,
@@ -36,5 +36,31 @@ describe('historic room map associations', () => {
     for (const map of roomMaps) {
       expect(map.pins.every(pin => pin.x >= 0 && pin.x <= 1 && pin.y >= 0 && pin.y <= 1)).toBe(true);
     }
+  });
+});
+
+describe('venue map marker drafts', () => {
+  const snapshot = {
+    id: roomMaps[0].id,
+    version: 'a',
+    imageVersion: null,
+    hasCustomImage: false,
+    hasCustomMarkers: true,
+    markers: [{ id: 'B34', x: 0.3, y: 0.7 }],
+  };
+
+  it('updates just the draft and keeps coordinates normalized', () => {
+    const saved = markerPositions(roomMaps[0], snapshot);
+    expect(movePosition('B34', 1.15, -0.02, saved)).toEqual([{ id: 'B34', x: 1, y: 0 }]);
+    expect(saved).toEqual([{ id: 'B34', x: 0.3, y: 0.7 }]);
+  });
+
+  it('keeps saved markers and untouched defaults when a drawing is replaced', () => {
+    const replacement = { ...snapshot, imageVersion: 'b', hasCustomImage: true };
+    expect(markerPositions(roomMaps[0], replacement)).toEqual(snapshot.markers);
+    expect(markerPositions(roomMaps[0], { ...replacement, hasCustomMarkers: false })).toEqual(
+      markerPositions(roomMaps[0]),
+    );
+    expect(markerPositions(roomMaps[0], { ...replacement, markers: [] })).toEqual([]);
   });
 });

@@ -4148,6 +4148,47 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("user_roles");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.VenueRoomMap", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid?>("ImageVersion")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MarkersJson")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("venue_room_maps");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.VenueRoomMapImage", b =>
+                {
+                    b.Property<string>("MapId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<byte[]>("Bytes")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("MapId");
+
+                    b.ToTable("venue_room_map_images");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearAttribute", b =>
                 {
                     b.Property<int>("Id")
@@ -5067,6 +5108,15 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Role");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.VenueRoomMapImage", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.VenueRoomMap", null)
+                        .WithOne()
+                        .HasForeignKey("Fastasys.ApiService.Data.Entities.VenueRoomMapImage", "MapId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearImageLink", b =>

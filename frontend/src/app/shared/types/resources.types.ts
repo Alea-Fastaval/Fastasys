@@ -46,6 +46,11 @@ export interface UpdateParticipantFoodDto {
   orders: ParticipantFoodOrderFieldsDto[];
 }
 
+export interface BookingRoomOption {
+  id: number;
+  name: string;
+}
+
 export interface Room {
   id: number;
   name: string;

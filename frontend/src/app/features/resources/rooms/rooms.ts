@@ -1,11 +1,28 @@
-import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Button, Drawer, Input, Select, Table } from '@shared/components';
+import { CanActivateFn, Router } from '@angular/router';
+import { Button, Drawer, Icon, Input, Select, Table } from '@shared/components';
+import { ButtonControl } from '../../../shared/components/button/button-control';
 import { TranslatePipe } from '@shared/pipes';
-import { TranslationService } from '@shared/services';
+import { AuthService, TranslationService } from '@shared/services';
 import type { Room } from '@shared/types';
-import { type RoomMap, mapForRoom, markerForRoom, roomForMarker, roomMaps } from './room-maps';
+import { ROOM_EDIT, ROOM_MAP_EDIT, ROOM_VIEW_PRIVILEGES } from '@shared/types/room-privileges';
+import {
+  type MarkerPosition,
+  type RoomMap,
+  type RoomMapSnapshot,
+  mapForRoom,
+  markerPositions,
+  movePosition,
+  roomForMarker,
+  roomMaps,
+} from './room-maps';
+
+export const roomViewGuard: CanActivateFn = () =>
+  inject(AuthService).hasPrivilege(...ROOM_VIEW_PRIVILEGES) || inject(Router).createUrlTree(['/']);
+
+const MAPS_API = '/api/room-maps';
 
 interface RoomDraft {
   readonly name: string;
@@ -17,12 +34,15 @@ const emptyDraft: RoomDraft = { name: '', location: '', capacity: null, descript
 
 @Component({
   selector: 'app-rooms',
-  imports: [Button, Drawer, FormsModule, Input, Select, Table, TranslatePipe],
+  imports: [Button, ButtonControl, Drawer, FormsModule, Icon, Input, Select, Table, TranslatePipe],
   templateUrl: './rooms.html',
   styleUrl: './rooms.scss',
 })
-export class RoomsComponent implements OnInit {
+export class RoomsComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
+  protected readonly mayEditRooms = computed(() => this.auth.hasPrivilege(ROOM_EDIT));
+  protected readonly mayEditMaps = computed(() => this.auth.hasPrivilege(ROOM_MAP_EDIT));
   private readonly i18n = inject(TranslationService);
   protected readonly rooms = signal<Room[]>([]);
   protected readonly maps = roomMaps;
@@ -48,16 +68,50 @@ export class RoomsComponent implements OnInit {
   });
   protected readonly selectedMap = signal<RoomMap | null>(null);
   protected readonly selectedPin = signal<string | null>(null);
-  protected readonly activeRoom = computed(() => {
+  private readonly snapshots = signal<RoomMapSnapshot[]>([]);
+  protected readonly mapDataReady = signal(false);
+  protected readonly mapError = signal<string | null>(null);
+  protected readonly mapSaved = signal<string | null>(null);
+  protected readonly mapBusy = signal(false);
+  protected readonly images = signal<Record<string, { version: string; url: string }>>({});
+  protected readonly positionsDraft = signal<readonly MarkerPosition[] | null>(null);
+  protected readonly pendingImage = signal<File | null>(null);
+  protected readonly addRoomId = signal<number | null>(null);
+  private drag: { pointerId: number; pin: MarkerPosition; startX: number; startY: number } | null = null;
+  private disposed = false;
+  protected readonly savedPositions = computed(() => {
     const map = this.selectedMap();
-    const pin = map?.pins.find(marker => marker.label === this.selectedPin());
-    return map && pin ? roomForMarker(map, pin, this.rooms()) : undefined;
+    return map ? markerPositions(map, this.snapshot(map.id)) : [];
   });
+  protected readonly pins = computed(() => {
+    const map = this.selectedMap();
+    if (!map) return [];
+    return (this.positionsDraft() ?? this.savedPositions())
+      .map(position => {
+        const room = this.pinnedRoom(map, position);
+        return { ...position, room, label: room?.name ?? position.id };
+      })
+      .filter(pin => !pin.id.startsWith('room:') || !!pin.room);
+  });
+  protected readonly activePin = computed(() => this.pins().find(pin => pin.id === this.selectedPin()));
+  protected readonly availableRooms = computed(() => {
+    const map = this.selectedMap();
+    const boundRooms = new Set(this.pins().map(pin => pin.room?.id));
+    return this.rooms()
+      .filter(room => map && mapForRoom(room)?.id === map.id && !boundRooms.has(room.id))
+      .map(room => ({ value: room.id, label: room.name }));
+  });
+  protected readonly changed = computed(
+    () => JSON.stringify(this.positionsDraft()) !== JSON.stringify(this.savedPositions()),
+  );
   protected readonly zoom = signal(1);
   protected readonly draft = signal<RoomDraft | null>(null);
+  protected readonly editingId = signal<number | null>(null);
+  protected readonly deleteTarget = signal<Room | null>(null);
   protected readonly saving = signal(false);
   protected readonly saveFailed = signal(false);
-  protected readonly created = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
+  protected readonly notice = signal<string | null>(null);
   protected readonly validDraft = computed(() => {
     const draft = this.draft();
     return (
@@ -71,6 +125,48 @@ export class RoomsComponent implements OnInit {
 
   public ngOnInit(): void {
     this.load();
+    this.loadMaps();
+  }
+
+  public ngOnDestroy(): void {
+    this.disposed = true;
+    Object.values(this.images()).forEach(image => URL.revokeObjectURL(image.url));
+  }
+
+  protected loadMaps(): void {
+    this.mapError.set(null);
+    this.http.get<RoomMapSnapshot[]>(MAPS_API).subscribe({
+      next: maps => {
+        this.snapshots.set(maps);
+        this.mapDataReady.set(true);
+        maps.forEach(map => this.loadImage(map));
+      },
+      error: () => this.mapError.set('resources.roomMapReadFailed'),
+    });
+  }
+
+  protected snapshot(id: string): RoomMapSnapshot | undefined {
+    return this.snapshots().find(map => map.id === id);
+  }
+
+  protected imagePath(map: RoomMap): string | null {
+    if (!this.snapshot(map.id)?.hasCustomImage) return map.path;
+    return this.images()[map.id]?.url ?? null;
+  }
+
+  private loadImage(map: RoomMapSnapshot): void {
+    const version = map.imageVersion;
+    if (!version || this.images()[map.id]?.version === version) return;
+    this.http.get(`${MAPS_API}/${map.id}/image?v=${encodeURIComponent(version)}`, { responseType: 'blob' }).subscribe({
+      next: blob => {
+        if (this.disposed || this.snapshot(map.id)?.imageVersion !== version) return;
+        const previous = this.images()[map.id];
+        const url = URL.createObjectURL(blob);
+        this.images.update(images => ({ ...images, [map.id]: { url, version } }));
+        if (previous) URL.revokeObjectURL(previous.url);
+      },
+      error: () => this.mapError.set('resources.roomMapReadFailed'),
+    });
   }
 
   protected load(): void {
@@ -92,17 +188,172 @@ export class RoomsComponent implements OnInit {
     this.selectedMap.set(map);
     this.selectedPin.set(pin);
     this.zoom.set(1);
+    this.pendingImage.set(null);
+    this.mapSaved.set(null);
+  }
+
+  protected closeMap(): void {
+    this.selectedMap.set(null);
+    this.pendingImage.set(null);
+  }
+
+  private pinnedRoom(map: RoomMap, pin: MarkerPosition): Room | undefined {
+    if (pin.id.startsWith('room:')) {
+      const room = this.rooms().find(room => `room:${room.id}` === pin.id);
+      return room && mapForRoom(room)?.id === map.id ? room : undefined;
+    }
+    const reference = map.pins.find(marker => marker.label === pin.id);
+    return reference && roomForMarker(map, reference, this.rooms());
   }
 
   protected mapPin(room: Room): { map: RoomMap; label: string } | null {
     const map = mapForRoom(room);
-    const pin = map && markerForRoom(map, room);
-    return map && pin && roomForMarker(map, pin, this.rooms())?.id === room.id ? { map, label: pin.label } : null;
+    if (!map) return null;
+    const pin = markerPositions(map, this.snapshot(map.id)).find(pin => this.pinnedRoom(map, pin)?.id === room.id);
+    return pin ? { map, label: pin.id } : null;
   }
 
   protected changeMap(id: string | null): void {
     const map = roomMaps.find(candidate => candidate.id === id);
     if (map) this.open(map);
+  }
+
+  protected editMarkers(): void {
+    this.mapError.set(null);
+    this.mapSaved.set(null);
+    this.pendingImage.set(null);
+    this.positionsDraft.set(this.savedPositions());
+  }
+
+  protected cancelMarkers(): void {
+    this.drag = null;
+    this.positionsDraft.set(null);
+    this.addRoomId.set(null);
+    this.mapError.set(null);
+  }
+
+  protected addMarker(): void {
+    const roomId = this.addRoomId();
+    if (!this.availableRooms().some(room => room.value === roomId)) return;
+    const id = `room:${roomId}`;
+    this.positionsDraft.update(pins => pins && [...pins.filter(pin => pin.id !== id), { id, x: 0.5, y: 0.5 }]);
+    this.addRoomId.set(null);
+    this.selectedPin.set(id);
+  }
+
+  protected startDrag(event: PointerEvent, pin: MarkerPosition): void {
+    if (!this.positionsDraft() || this.mapBusy() || !event.isPrimary || event.button !== 0) return;
+    this.selectedPin.set(pin.id);
+    this.drag = { pointerId: event.pointerId, pin, startX: event.clientX, startY: event.clientY };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  protected dragMarker(event: PointerEvent, image: HTMLElement): void {
+    if (this.drag?.pointerId !== event.pointerId) return;
+    const { width, height } = image.getBoundingClientRect();
+    if (width > 0 && height > 0)
+      this.moveMarker(
+        this.drag.pin.id,
+        this.drag.pin.x + (event.clientX - this.drag.startX) / width,
+        this.drag.pin.y + (event.clientY - this.drag.startY) / height,
+      );
+  }
+
+  protected endDrag(event: PointerEvent, reset = false): void {
+    if (this.drag?.pointerId !== event.pointerId) return;
+    const { id, x, y } = this.drag.pin;
+    this.drag = null;
+    if (reset) this.moveMarker(id, x, y);
+  }
+
+  protected nudgeMarker(event: KeyboardEvent, pin: MarkerPosition): void {
+    if (!this.positionsDraft() || this.mapBusy()) return;
+    const step = event.shiftKey ? 0.02 : 0.005;
+    const directions: Record<string, readonly [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const delta = directions[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    this.selectedPin.set(pin.id);
+    this.moveMarker(pin.id, pin.x + delta[0], pin.y + delta[1]);
+  }
+
+  private moveMarker(id: string, x: number, y: number): void {
+    this.positionsDraft.update(pins => pins && movePosition(id, x, y, pins));
+  }
+
+  protected saveMarkers(): void {
+    const map = this.selectedMap();
+    const draft = this.positionsDraft();
+    if (!map || !draft || !this.changed() || this.mapBusy()) return;
+    const markers = draft.filter(pin => !pin.id.startsWith('room:') || this.pinnedRoom(map, pin));
+    this.mapBusy.set(true);
+    this.mapError.set(null);
+    this.http
+      .put<RoomMapSnapshot>(`${MAPS_API}/${map.id}/markers`, {
+        version: this.snapshot(map.id)?.version ?? null,
+        markers,
+      })
+      .subscribe({
+        next: saved => {
+          this.applySnapshot(saved);
+          this.cancelMarkers();
+          this.mapSaved.set('resources.roomMapMarkersSaved');
+        },
+        error: (error: unknown) => this.mapWriteFailed(error),
+      });
+  }
+
+  protected chooseImage(input: HTMLInputElement): void {
+    this.mapError.set(null);
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg'].includes(file.type) || !file.size || file.size > 8 * 1024 * 1024) {
+      this.pendingImage.set(null);
+      this.mapError.set('resources.roomMapFileInvalid');
+      return;
+    }
+    this.pendingImage.set(file);
+  }
+
+  protected replaceImage(): void {
+    const map = this.selectedMap();
+    const file = this.pendingImage();
+    if (!map || !file || this.mapBusy() || this.positionsDraft()) return;
+    const data = new FormData();
+    data.append('image', file);
+    const version = this.snapshot(map.id)?.version;
+    if (version) data.append('version', version);
+    this.mapBusy.set(true);
+    this.mapError.set(null);
+    this.http.put<RoomMapSnapshot>(`${MAPS_API}/${map.id}/image`, data).subscribe({
+      next: saved => {
+        this.applySnapshot(saved);
+        this.pendingImage.set(null);
+        this.mapSaved.set('resources.roomMapImageSaved');
+      },
+      error: (error: unknown) => this.mapWriteFailed(error),
+    });
+  }
+
+  private applySnapshot(saved: RoomMapSnapshot): void {
+    this.snapshots.update(maps => [...maps.filter(map => map.id !== saved.id), saved]);
+    this.loadImage(saved);
+    this.mapBusy.set(false);
+  }
+
+  private mapWriteFailed(error: unknown): void {
+    this.mapBusy.set(false);
+    this.mapError.set(
+      error instanceof HttpErrorResponse && error.status === 409
+        ? 'resources.roomMapConflict'
+        : 'resources.roomMapWriteFailed',
+    );
   }
 
   protected setCapacity(value: string | number | null): void {
@@ -114,9 +365,22 @@ export class RoomsComponent implements OnInit {
   }
 
   protected openCreate(): void {
-    this.created.set(false);
+    this.notice.set(null);
+    this.editingId.set(null);
     this.saveFailed.set(false);
     this.draft.set(emptyDraft);
+  }
+
+  protected openEdit(room: Room): void {
+    this.notice.set(null);
+    this.saveFailed.set(false);
+    this.editingId.set(room.id);
+    this.draft.set({
+      name: room.name,
+      location: room.location,
+      capacity: room.capacity,
+      description: room.description,
+    });
   }
 
   protected closeCreate(): void {
@@ -127,31 +391,64 @@ export class RoomsComponent implements OnInit {
     this.draft.update(draft => draft && { ...draft, ...patch });
   }
 
-  protected create(): void {
+  protected saveRoom(): void {
     const draft = this.draft();
     if (!draft || !this.validDraft() || this.saving()) return;
     this.saving.set(true);
     this.saveFailed.set(false);
-    this.http
-      .post<Room>('/api/rooms', {
-        name: draft.name.trim(),
-        location: draft.location.trim(),
-        capacity: draft.capacity,
-        description: draft.description.trim(),
-      })
-      .subscribe({
-        next: room => {
-          this.rooms.update(rooms => [...rooms.filter(current => current.id !== room.id), room]);
-          this.saving.set(false);
-          this.draft.set(null);
+    const id = this.editingId();
+    const data = {
+      name: draft.name.trim(),
+      location: draft.location.trim(),
+      capacity: draft.capacity,
+      description: draft.description.trim(),
+    };
+    const request =
+      id === null ? this.http.post<Room>('/api/rooms', data) : this.http.put<Room>(`/api/rooms/${id}`, data);
+    request.subscribe({
+      next: room => {
+        this.rooms.update(rooms => [...rooms.filter(current => current.id !== room.id), room]);
+        this.saving.set(false);
+        this.draft.set(null);
+        if (id === null) {
           this.query.set('');
           this.filter.set(null);
-          this.created.set(true);
-        },
-        error: () => {
-          this.saveFailed.set(true);
-          this.saving.set(false);
-        },
-      });
+        }
+        this.notice.set(id === null ? 'resources.roomCreated' : 'resources.roomUpdated');
+      },
+      error: () => {
+        this.saveFailed.set(true);
+        this.saving.set(false);
+      },
+    });
+  }
+
+  protected confirmDelete(room: Room): void {
+    this.notice.set(null);
+    this.deleteError.set(null);
+    this.deleteTarget.set(room);
+  }
+
+  protected closeDelete(): void {
+    if (!this.saving()) this.deleteTarget.set(null);
+  }
+
+  protected deleteRoom(): void {
+    const room = this.deleteTarget();
+    if (!room || this.saving()) return;
+    this.saving.set(true);
+    this.deleteError.set(null);
+    this.http.delete(`/api/rooms/${room.id}`).subscribe({
+      next: () => {
+        this.rooms.update(rooms => rooms.filter(current => current.id !== room.id));
+        this.saving.set(false);
+        this.deleteTarget.set(null);
+        this.notice.set('resources.roomDeleted');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.deleteError.set(error.status === 409 ? 'resources.roomInUse' : 'resources.roomDeleteFailed');
+      },
+    });
   }
 }

@@ -6,6 +6,9 @@
   display: grid;
   gap: 16px;
 }
+.rooms-page > app-button {
+  justify-self: start;
+}
 .page-header,
 .venue-info,
 .actions {
@@ -114,7 +117,7 @@ p {
 }
 .pin {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -85%);
   z-index: 1;
 }
 .pin:is(:hover, :focus-within) {
@@ -154,4 +157,41 @@ p {
 .table-scroll tbody th[scope='row'] {
   padding: 8px;
   border-bottom: 1px solid var(--fs-divider);
+}
+
+.pin button {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 36px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #b91c1c;
+  cursor: pointer;
+  font-size: 29px;
+  filter: drop-shadow(0 1px 1px #fff) drop-shadow(0 0 1px #fff);
+}
+
+.pin button:is(:hover, [aria-pressed='true']) {
+  color: #dc2626;
+}
+
+.pin button:focus-visible {
+  outline: 2px solid #111;
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.pin.editing button {
+  touch-action: none;
+  cursor: grab;
+}
+
+.pin.editing button:active {
+  cursor: grabbing;
+}
+
+.room-actions {
+  flex-wrap: nowrap;
 }

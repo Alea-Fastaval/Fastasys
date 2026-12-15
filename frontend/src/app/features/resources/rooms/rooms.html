@@ -1,20 +1,57 @@
 <div class="rooms-page">
   @if (selectedMap(); as map) {
-  <app-button appearance="quiet" icon="arrow-left" (click)="selectedMap.set(null)">
+  <app-button appearance="quiet" icon="arrow-left" [disabled]="!!positionsDraft() || mapBusy()" (click)="closeMap()">
     {{ 'resources.roomMapBack' | translate }}
   </app-button>
   <header class="page-header">
     <div>
       <h1>{{ 'resources.roomMapTitle' | translate }}</h1>
-      <p>{{ map.name }} · {{ 'resources.roomMapArchive' | translate }}</p>
+      <p>{{ map.name }} @if (!snapshot(map.id)?.hasCustomImage) { · {{ 'resources.roomMapArchive' | translate }} }</p>
     </div>
     <app-select
       [ariaLabel]="'resources.roomMapSite' | translate"
       [options]="mapOptions"
       [value]="map.id"
+      [disabled]="!!positionsDraft() || mapBusy()"
       (valueChange)="changeMap($event)"
     />
   </header>
+  @if (mapError(); as error) {
+  <p role="alert">
+    {{ error | translate }} @if (error === 'resources.roomMapReadFailed' || error === 'resources.roomMapConflict') {
+    <app-button size="small" [disabled]="mapBusy()" (click)="cancelMarkers(); loadMaps()"
+      >{{ (positionsDraft() ? 'resources.roomMapDiscardAndReload' : 'resources.roomRetry') | translate }}</app-button
+    >
+    }
+  </p>
+  } @if (mapSaved(); as status) {
+  <p role="status">{{ status | translate }}</p>
+  } @if (mayEditMaps() && mapDataReady()) {
+  <div class="actions map-editor">
+    @if (positionsDraft()) {
+    <app-button appearance="primary" icon="save" [disabled]="!changed() || mapBusy()" (click)="saveMarkers()"
+      >{{ 'resources.roomMapSaveMarkers' | translate }}</app-button
+    >
+    <app-button [disabled]="mapBusy()" (click)="cancelMarkers()">{{ 'resources.roomCancel' | translate }}</app-button>
+    } @else {
+    <app-button icon="edit" [disabled]="mapBusy() || !imagePath(map)" (click)="editMarkers()"
+      >{{ 'resources.roomMapEditMarkers' | translate }}</app-button
+    >
+    <input #mapFile hidden type="file" accept="image/png,image/jpeg" (change)="chooseImage(mapFile)" />
+    <app-button icon="picture" [disabled]="mapBusy()" (click)="mapFile.click()"
+      >{{ 'resources.roomMapChooseFile' | translate }}</app-button
+    >
+    @if (pendingImage(); as file) {
+    <span>{{ file.name }}</span>
+    <app-button appearance="primary" [disabled]="mapBusy()" (click)="replaceImage()"
+      >{{ 'resources.roomMapReplace' | translate }}</app-button
+    >
+    <app-button [disabled]="mapBusy()" (click)="pendingImage.set(null)"
+      >{{ 'resources.roomCancel' | translate }}</app-button
+    >
+    } }
+  </div>
+  }
   <div class="map-grid">
     <section class="room-panel map-panel" [attr.aria-label]="'resources.roomMapTitle' | translate">
       <div class="actions map-tools">
@@ -41,36 +78,36 @@
         role="region"
         [attr.aria-label]="'resources.roomMapScrollable' | translate"
       >
-        <div class="map-image" [style.width.%]="zoom() * 100">
-          <img [src]="map.path" [alt]="map.name + ', Fastaval 2026'" />
-          @for (pin of map.pins; track pin.label) {
-          <div class="pin" [style.left.%]="pin.x * 100" [style.top.%]="pin.y * 100">
-            <app-button
-              size="small"
-              [iconOnly]="true"
-              [ariaLabel]="pin.label"
-              [pressed]="selectedPin() === pin.label"
-              (click)="selectedPin.set(pin.label)"
+        @if (imagePath(map); as path) {
+        <div #mapImage class="map-image" [style.width.%]="zoom() * 100">
+          <img [src]="path" [alt]="map.name" draggable="false" />
+          @for (pin of pins(); track pin.id) {
+          <div class="pin" [class.editing]="positionsDraft()" [style.left.%]="pin.x * 100" [style.top.%]="pin.y * 100">
+            <button
+              appButton
+              appearance="bare"
+              type="button"
+              [attr.aria-label]="pin.label"
+              [attr.aria-pressed]="selectedPin() === pin.id"
+              [disabled]="mapBusy()"
+              (click)="selectedPin.set(pin.id)"
+              (pointerdown)="startDrag($event, pin)"
+              (pointermove)="dragMarker($event, mapImage)"
+              (pointerup)="endDrag($event)"
+              (pointercancel)="endDrag($event, true)"
+              (keydown)="nudgeMarker($event, pin)"
             >
-              <svg
-                aria-hidden="true"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
-                <circle cx="12" cy="10" r="2.5" />
-              </svg>
-            </app-button>
+              <app-icon type="environment" />
+            </button>
             <span class="pin-label" aria-hidden="true">{{ pin.label }}</span>
           </div>
           }
         </div>
+        }
       </div>
-      <p class="panel-info">{{ 'resources.roomMapHelp' | translate }}</p>
+      <p class="panel-info">
+        {{ (positionsDraft() ? 'resources.roomMapDragHelp' : 'resources.roomMapHelp') | translate }}
+      </p>
     </section>
     <div class="map-side">
       <section
@@ -78,9 +115,9 @@
         [attr.aria-label]="'resources.roomMapSelected' | translate"
         aria-live="polite"
       >
-        @if (selectedPin(); as label) {
-        <h2>{{ label }}</h2>
-        @if (activeRoom(); as room) {
+        @if (activePin(); as pin) {
+        <h2>{{ pin.label }}</h2>
+        @if (pin.room; as room) {
         <p>{{ room.name }} · {{ room.location }}</p>
         <p>{{ 'resources.capacity' | translate }}: {{ room.capacity }}</p>
         @if (room.description) {
@@ -93,14 +130,28 @@
       </section>
       <section class="room-panel panel-info">
         <h2>{{ 'resources.roomMapPoints' | translate }}</h2>
+        @if (positionsDraft() && availableRooms().length) {
+        <div class="actions">
+          <app-select
+            [ariaLabel]="'resources.roomMapSelectRoom' | translate"
+            [placeholder]="'resources.roomMapSelectRoom' | translate"
+            [options]="availableRooms()"
+            [value]="addRoomId()"
+            (valueChange)="addRoomId.set($event)"
+          />
+          <app-button [disabled]="addRoomId() === null || mapBusy()" (click)="addMarker()"
+            >{{ 'resources.roomMapAddMarker' | translate }}</app-button
+          >
+        </div>
+        }
         <ul class="map-points">
-          @for (pin of map.pins; track pin.label) {
+          @for (pin of pins(); track pin.id) {
           <li>
             <app-button
               appearance="quiet"
               size="small"
-              [pressed]="selectedPin() === pin.label"
-              (click)="selectedPin.set(pin.label)"
+              [pressed]="selectedPin() === pin.id"
+              (click)="selectedPin.set(pin.id)"
               >{{ pin.label }}</app-button
             >
           </li>
@@ -115,19 +166,30 @@
       <h1>{{ 'resources.roomsTitle' | translate }}</h1>
       <p>{{ 'resources.roomsSubtitle' | translate }}</p>
     </div>
+    @if (mayEditRooms()) {
     <app-button appearance="primary" icon="plus" (click)="openCreate()"
       >{{ 'resources.roomCreate' | translate }}</app-button
     >
+    }
   </header>
 
   <section class="venue-grid" [attr.aria-label]="'resources.roomMapTitle' | translate">
-    @for (map of maps; track map.id) {
+    @if (mapError(); as error) {
+    <p role="alert">
+      {{ error | translate }}
+      <app-button size="small" (click)="loadMaps()">{{ 'resources.roomRetry' | translate }}</app-button>
+    </p>
+    } @for (map of maps; track map.id) {
     <article class="room-panel venue">
-      <img class="thumbnail" [src]="map.path" alt="" />
+      @if (imagePath(map); as path) {
+      <img class="thumbnail" [src]="path" alt="" />
+      }
       <div class="venue-info">
         <div>
           <h2>{{ map.name }}</h2>
+          @if (!snapshot(map.id)?.hasCustomImage) {
           <p>{{ 'resources.roomMapArchive' | translate }}</p>
+          }
         </div>
         <app-button [ariaLabel]="('resources.roomMapOpen' | translate) + ': ' + map.name" (click)="open(map)">
           {{ 'resources.roomMapOpen' | translate }}
@@ -175,6 +237,9 @@
             <th scope="col">{{ 'resources.capacity' | translate }}</th>
             <th scope="col">{{ 'resources.roomDescription' | translate }}</th>
             <th scope="col">{{ 'resources.roomMapTitle' | translate }}</th>
+            @if (mayEditRooms()) {
+            <th scope="col">{{ 'resources.roomActions' | translate }}</th>
+            }
           </tr>
         </ng-template>
         <ng-template #tableBody>
@@ -195,13 +260,35 @@
               >
               } @else { <span class="muted">—</span> }
             </td>
+            @if (mayEditRooms()) {
+            <td>
+              <div class="actions room-actions">
+                <app-button
+                  size="small"
+                  appearance="quiet"
+                  icon="edit"
+                  iconOnly
+                  [ariaLabel]="('resources.roomEdit' | translate) + ': ' + room.name"
+                  (click)="openEdit(room)"
+                />
+                <app-button
+                  size="small"
+                  appearance="quiet"
+                  icon="delete"
+                  iconOnly
+                  [ariaLabel]="('resources.roomDelete' | translate) + ': ' + room.name"
+                  (click)="confirmDelete(room)"
+                />
+              </div>
+            </td>
+            }
           </tr>
           }
         </ng-template>
       </app-table>
     </div>
-    @if (created()) {
-    <p class="panel-info" role="status">{{ 'resources.roomCreated' | translate }}</p>
+    @if (notice(); as message) {
+    <p class="panel-info" role="status">{{ message | translate }}</p>
     } }
   </section>
   }
@@ -209,7 +296,7 @@
 
 <app-drawer
   [visible]="!!draft()"
-  [title]="'resources.roomCreate' | translate"
+  [title]="(editingId() === null ? 'resources.roomCreate' : 'resources.roomEdit') | translate"
   width="min(32rem, 100vw)"
   (closed)="closeCreate()"
 >
@@ -247,8 +334,33 @@
       }
       <div class="actions">
         <app-button [disabled]="saving()" (click)="closeCreate()">{{ 'resources.roomCancel' | translate }}</app-button>
-        <app-button appearance="primary" [disabled]="!validDraft() || saving()" (click)="create()"
+        <app-button appearance="primary" [disabled]="!validDraft() || saving()" (click)="saveRoom()"
           >{{ 'resources.roomSave' | translate }}</app-button
+        >
+      </div>
+    </div>
+    }
+  </ng-template>
+</app-drawer>
+
+<app-drawer
+  [visible]="!!deleteTarget()"
+  [title]="'resources.roomDelete' | translate"
+  width="min(32rem, 100vw)"
+  (closed)="closeDelete()"
+>
+  <ng-template>
+    @if (deleteTarget(); as room) {
+    <div class="room-form">
+      <p><strong>{{ room.name }}</strong></p>
+      <p>{{ 'resources.roomDeleteWarning' | translate }}</p>
+      @if (deleteError(); as error) {
+      <p role="alert">{{ error | translate }}</p>
+      }
+      <div class="actions">
+        <app-button [disabled]="saving()" (click)="closeDelete()">{{ 'resources.roomCancel' | translate }}</app-button>
+        <app-button appearance="danger" [disabled]="saving()" (click)="deleteRoom()"
+          >{{ 'resources.roomDelete' | translate }}</app-button
         >
       </div>
     </div>

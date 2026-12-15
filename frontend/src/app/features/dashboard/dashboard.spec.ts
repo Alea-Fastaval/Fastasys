@@ -57,12 +57,15 @@ describe('Dashboard', () => {
     login.username = 'staff';
     login.password = 'test-password';
     login.onSubmit();
-    http.expectOne('/api/auth/login').flush({ token: token(), user: { username: 'staff' } });
-    (await vi.waitFor(() => http.expectOne('/api/auth/me'))).flush({});
+    http
+      .expectOne('/api/auth/login')
+      .flush({ token: token(), user: { username: 'staff', roles: [], privileges: ['room_view'] } });
+    (await vi.waitFor(() => http.expectOne('/api/auth/me'))).flush({ roles: [], privileges: ['room_view'] });
 
     await vi.waitFor(() => expect(router.url).toBe(destination));
     harness.detectChanges();
     http.expectOne(dataUrl).flush(data);
+    if (dataUrl === '/api/rooms') http.expectOne('/api/room-maps').flush([]);
   });
 
   it('distinguishes loading, failure, zero and unavailable figures', async () => {

@@ -1,4 +1,5 @@
 import { BUDGET_PRIVILEGES, RECEIPT_MANAGE } from '@shared/types/finance-privileges';
+import { ROOM_VIEW_PRIVILEGES } from '@shared/types/room-privileges';
 import { WEAR_ENTRY_PRIVILEGES } from '../../../features/wear/wear-links';
 
 export interface NavigationLink {
@@ -99,7 +100,7 @@ export const navigation: readonly NavigationItem[] = [
     icon: 'home',
     activePaths: ['/resources/rooms'],
     links: [
-      { label: 'infosysNav.allRooms', path: '/resources/rooms' },
+      { label: 'infosysNav.allRooms', path: '/resources/rooms', privileges: ROOM_VIEW_PRIVILEGES },
       { label: 'infosysNav.roomUsage' },
       { label: 'infosysNav.createRoom' },
       { label: 'infosysNav.sleepingStatistics' },
