@@ -108,6 +108,7 @@ p {
 }
 .attribute-heading > span {
   position: absolute;
+  z-index: 1;
   inset-block-end: var(--fs-row-header-padding-block);
   inset-inline-start: var(--fs-row-header-padding-inline);
   max-inline-size: 9.5rem;
