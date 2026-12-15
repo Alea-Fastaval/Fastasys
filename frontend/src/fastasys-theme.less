@@ -1,25 +1,5 @@
 // Fastaval appearance modes from the Fastasys Stitch component guide.
-@root-entry-name: default;
-@import 'ng-zorro-antd/button/style/index.less';
-@import 'ng-zorro-antd/card/style/index.less';
-@import 'ng-zorro-antd/checkbox/style/index.less';
-@import 'ng-zorro-antd/divider/style/index.less';
-@import 'ng-zorro-antd/drawer/style/index.less';
-@import 'ng-zorro-antd/input/style/index.less';
-@import 'ng-zorro-antd/input-number/style/entry.less';
-// Entry styles include the positioning patches for CDK dropdown overlays.
-@import 'ng-zorro-antd/select/style/entry.less';
-@import 'ng-zorro-antd/tag/style/index.less';
-@import 'ng-zorro-antd/date-picker/style/entry.less';
-@import 'ng-zorro-antd/modal/style/index.less';
-@import 'ng-zorro-antd/popconfirm/style/entry.less';
-@import 'ng-zorro-antd/menu/style/index.less';
-@import 'ng-zorro-antd/style/core/motion.less';
-@import 'ng-zorro-antd/layout/style/index.less';
-@import 'ng-zorro-antd/radio/style/index.less';
-@import 'ng-zorro-antd/steps/style/index.less';
-@import 'ng-zorro-antd/table/style/index.less';
-@import 'ng-zorro-antd/spin/style/index.less';
+@import 'ng-zorro-antd/ng-zorro-antd.less';
 
 // Official fastival palette.
 @fastaval-orange: #ff9700;
@@ -43,14 +23,6 @@
 @danger: #b3261e;
 @danger-bg: #fdebe9;
 
-// NG Zorro shades the notification close color at build time.
-& {
-  @text-color-secondary: @muted;
-  @success-color: var(--fs-success);
-  @error-color: var(--fs-danger);
-  @import 'ng-zorro-antd/notification/style/entry.less';
-}
-
 .ant-notification-notice .ant-notification-notice-close {
   color: var(--fs-muted);
 
@@ -72,13 +44,21 @@
 @background-color-dark: var(--fs-selected);
 @item-hover-bg: var(--fs-raised);
 
-@disabled-color: var(--fs-muted);
+// The full Less bundle calculates colors with fade() and shade(). These two
+// inputs must be literal Less colors; shared controls use runtime theme tokens.
+@disabled-color: @muted;
+@btn-disable-color: var(--fs-muted);
+@input-disabled-color: var(--fs-muted);
+@radio-disabled-button-checked-color: var(--fs-muted);
+@pagination-item-disabled-color-active: var(--fs-muted);
 @disabled-bg: var(--fs-canvas);
 @disabled-active-bg: var(--fs-selected);
 @shadow-2: var(--fs-shadow);
 @heading-color: var(--fs-text);
 @text-color: var(--fs-text);
-@text-color-secondary: var(--fs-muted);
+@text-color-secondary: @muted;
+@modal-close-color: var(--fs-muted);
+@menu-item-group-title-color: var(--fs-muted);
 @link-color: @link;
 @error-color: @danger;
 @success-color: @success;
@@ -397,6 +377,47 @@ input.ant-input:is([type='date'], [type='datetime-local'], [type='time']):not(:d
   .ant-picker-ok .ant-btn-primary {
     border-color: var(--fs-control-border);
   }
+}
+
+.ant-drawer-close,
+.ant-card-meta-description,
+.ant-checkbox-disabled + span,
+.ant-radio-disabled + span,
+.ant-radio-button-wrapper-disabled,
+.ant-picker-suffix,
+.ant-picker-disabled .ant-picker-input > input:disabled,
+.ant-picker.ant-picker-disabled .ant-picker-suffix,
+.ant-select-arrow,
+.ant-select.ant-select-disabled:not(.ant-select-customize-input) .ant-select-selector,
+.ant-select-item-option-disabled,
+.ant-empty-normal,
+.ant-empty-small,
+.ant-steps-item-subtitle,
+.ant-steps-item-description,
+.ant-spin-tip,
+.ant-pagination-disabled .ant-pagination-item-link,
+.ant-pagination-disabled:hover .ant-pagination-item-link {
+  color: var(--fs-muted);
+}
+
+// Keep page numbers readable and visibly selected in both Fastasys themes.
+.ant-table-pagination.ant-pagination {
+  flex-wrap: wrap;
+  row-gap: var(--fs-space-1);
+}
+
+.ant-pagination .ant-pagination-item.ant-pagination-item-active {
+  background: var(--fs-selected);
+  border-color: var(--fs-focus);
+
+  a {
+    color: var(--fs-link);
+  }
+}
+
+.ant-pagination :is(.ant-pagination-item, .ant-pagination-prev, .ant-pagination-next):focus-visible {
+  outline: 2px solid var(--fs-focus);
+  outline-offset: 2px;
 }
 
 .ant-table-thead > tr > th,
