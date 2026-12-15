@@ -9,15 +9,12 @@
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 8px;
-}
-.details-heading {
   justify-content: space-between;
 }
 .details-heading h2,
 .details-heading p,
 .room-summary,
-.detail-attributes,
-.activity-panel h3 {
+.detail-attributes {
   margin: 0;
 }
 .details-heading p,
@@ -65,7 +62,7 @@
   gap: 10px;
 }
 .activity-scroll {
-  max-block-size: 17rem;
+  max-block-size: 19rem;
   overflow: auto;
   background: var(--fs-surface);
 }
@@ -75,10 +72,26 @@
 .activity-scroll th[scope='col']::before {
   display: none;
 }
+.activity-time,
+.activity-team {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+.activity-scroll .activity-team {
+  text-align: end;
+}
+.activity-name {
+  max-inline-size: 0;
+  inline-size: 100%;
+}
 .activity-link {
   display: inline-flex;
+  max-inline-size: 100%;
   margin-inline-start: -8px;
 }
-.activity-scroll td:first-child {
-  min-inline-size: 6rem;
+.activity-title {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

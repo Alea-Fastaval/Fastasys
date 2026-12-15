@@ -48,7 +48,6 @@
       </dl>
       }
       <section class="activity-panel">
-        <h3>{{ 'resources.roomActivities' | translate }}</h3>
         @if (failed()) {
         <p role="alert">{{ 'resources.roomActivitiesFailed' | translate }}</p>
         <app-button size="small" (click)="loadActivities()">{{ 'resources.roomRetry' | translate }}</app-button>
@@ -68,25 +67,26 @@
           >
             <ng-template #tableHead>
               <tr>
-                <th scope="col">{{ 'resources.roomActivityWhen' | translate }}</th>
+                <th class="activity-time" scope="col">{{ 'resources.roomActivityWhen' | translate }}</th>
                 <th scope="col">{{ 'resources.roomActivityName' | translate }}</th>
-                <th scope="col">{{ 'resources.roomActivityTeam' | translate }}</th>
+                <th class="activity-team" scope="col">{{ 'resources.roomActivityTeam' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template #tableBody>
               @for (activity of activities(); track activity.id) {
               <tr>
-                <td><strong>{{ day(activity.start) }}</strong><br />{{ timeRange(activity) }}</td>
-                <th scope="row">
+                <td class="activity-time" [attr.title]="activityDateRange(activity)">{{ activityTime(activity) }}</td>
+                <th class="activity-name" scope="row">
                   <app-button
                     class="activity-link"
                     size="small"
                     appearance="quiet"
                     [route]="['/activities', activity.activityId]"
-                    >{{ activity.activityName }}</app-button
+                    [tooltip]="activity.activityName"
+                    ><span class="activity-title">{{ activity.activityName }}</span></app-button
                   >
                 </th>
-                <td>{{ activity.teamNumber ?? '—' }}</td>
+                <td class="activity-team">{{ activity.teamNumber ?? '—' }}</td>
               </tr>
               }
             </ng-template>

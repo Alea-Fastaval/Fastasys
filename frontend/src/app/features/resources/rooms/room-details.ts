@@ -58,6 +58,13 @@ export class RoomDetails implements OnInit {
         month: 'short',
       }),
   );
+  private readonly weekdayFormatter = computed(
+    () =>
+      new Intl.DateTimeFormat(this.i18n.currentLang() === 'da' ? 'da-DK' : 'en-GB', {
+        timeZone: CONVENTION_TIME_ZONE,
+        weekday: 'short',
+      }),
+  );
   private readonly timeFormatter = computed(
     () =>
       new Intl.DateTimeFormat(this.i18n.currentLang() === 'da' ? 'da-DK' : 'en-GB', {
@@ -90,14 +97,20 @@ export class RoomDetails implements OnInit {
       });
   }
 
-  protected day(instant: string): string {
-    return this.dayFormatter().format(new Date(instant));
+  protected activityTime(activity: RoomActivity): string {
+    return this.formatActivityTime(activity, this.weekdayFormatter());
   }
 
-  protected timeRange(activity: RoomActivity): string {
-    const start = this.timeFormatter().format(new Date(activity.start));
-    const end = this.timeFormatter().format(new Date(activity.end));
-    const nextDay = this.day(activity.start) !== this.day(activity.end);
-    return nextDay ? `${start} – ${this.day(activity.end)} ${end}` : `${start}–${end}`;
+  protected activityDateRange(activity: RoomActivity): string {
+    return this.formatActivityTime(activity, this.dayFormatter());
+  }
+
+  private formatActivityTime(activity: RoomActivity, day: Intl.DateTimeFormat): string {
+    const start = new Date(activity.start);
+    const end = new Date(activity.end);
+    const time = this.timeFormatter();
+    const startLabel = `${day.format(start)} ${time.format(start)}`;
+    const nextDay = this.dayFormatter().format(start) !== this.dayFormatter().format(end);
+    return nextDay ? `${startLabel}–${day.format(end)} ${time.format(end)}` : `${startLabel}–${time.format(end)}`;
   }
 }
