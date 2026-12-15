@@ -8,25 +8,28 @@
   @if (draft(); as field) {
   <form class="editor" (ngSubmit)="save()">
     <h3>{{ (field.id === null ? 'resources.roomAttributeCreate' : 'resources.roomAttributeEdit') | translate }}</h3>
-    <app-input
-      [label]="'resources.roomAttributeName' | translate"
-      [ngModel]="field.name"
-      [ngModelOptions]="{ standalone: true }"
-      [maxlength]="maximumNameLength"
-      [disabled]="busy()"
-      required
-      autofocus
-      (ngModelChange)="patchDraft({ name: $event })"
-    />
-    <div class="field">
-      <span>{{ 'resources.roomAttributeType' | translate }}</span>
-      <app-select
-        [ariaLabel]="'resources.roomAttributeType' | translate"
-        [value]="field.type"
-        [options]="types()"
+    <div class="definition-fields">
+      <app-input
+        [label]="'resources.roomAttributeName' | translate"
+        [ngModel]="field.name"
+        [ngModelOptions]="{ standalone: true }"
+        [maxlength]="maximumNameLength"
         [disabled]="busy()"
-        (valueChange)="changeType($event)"
+        required
+        autofocus
+        (ngModelChange)="patchDraft({ name: $event })"
       />
+      <div class="type-field">
+        <label for="room-attribute-type">{{ 'resources.roomAttributeType' | translate }}</label>
+        <app-select
+          inputId="room-attribute-type"
+          [ariaLabel]="'resources.roomAttributeType' | translate"
+          [value]="field.type"
+          [options]="types()"
+          [disabled]="busy()"
+          (valueChange)="changeType($event)"
+        />
+      </div>
     </div>
     @if (field.type === 'dropdown') {
     <fieldset class="field options">

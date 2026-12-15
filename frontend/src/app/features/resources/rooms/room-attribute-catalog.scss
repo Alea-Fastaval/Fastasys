@@ -26,6 +26,33 @@
   gap: 6px;
 }
 
+.definition-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.type-field {
+  min-inline-size: 0;
+}
+
+.type-field label {
+  display: block;
+  margin-block-end: var(--fs-space-1);
+  font-weight: 600;
+}
+
+.type-field app-select {
+  display: block;
+}
+
+@media (max-width: 340px) {
+  .definition-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .editor h3,
 .editor p,
 .error {
