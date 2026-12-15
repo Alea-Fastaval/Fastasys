@@ -281,6 +281,9 @@ p {
   display: grid;
   gap: 12px;
 }
+.room-delete-action {
+  margin-inline-start: auto;
+}
 @media (max-width: 660px) {
   .map-grid,
   .venue-grid {

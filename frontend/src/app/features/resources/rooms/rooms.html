@@ -390,6 +390,7 @@
 
 <app-drawer
   [visible]="!!draft()"
+  [keyboard]="!deleteTarget()"
   [title]="(editingId() === null ? 'resources.roomCreate' : 'resources.roomEdit') | translate"
   width="min(32rem, 100vw)"
   (closed)="closeCreate()"
@@ -514,44 +515,47 @@
       </fieldset>
       } } @else if (definitionsFailed()) {
       <p role="alert">{{ 'resources.roomAttributesLoadFailed' | translate }}</p>
-      } @if (saveFailed()) {
-      <p role="alert">{{ 'resources.roomSaveFailed' | translate }}</p>
       }
       <div class="actions">
         <app-button [disabled]="saving()" (click)="closeCreate()">{{ 'resources.roomCancel' | translate }}</app-button>
         <app-button appearance="primary" [disabled]="!validDraft() || saving()" (click)="saveRoom()"
           >{{ 'resources.roomSave' | translate }}</app-button
         >
+        @if (mayEditRooms() && editingRoom(); as target) {
+        <app-button class="room-delete-action" appearance="danger" [disabled]="saving()" (click)="confirmDelete(target)"
+          >{{ 'resources.roomDelete' | translate }}</app-button
+        >
+        }
       </div>
     </div>
     }
   </ng-template>
 </app-drawer>
 
-<app-drawer
+<app-modal
   [visible]="!!deleteTarget()"
   [title]="'resources.roomDelete' | translate"
-  width="min(32rem, 100vw)"
-  (closed)="closeDelete()"
+  [okText]="'resources.roomDelete' | translate"
+  [cancelText]="'resources.roomCancel' | translate"
+  [okLoading]="saving()"
+  [okDisabled]="saving()"
+  [closable]="!saving()"
+  [keyboard]="!saving()"
+  [maskClosable]="false"
+  [centered]="true"
+  [okDanger]="true"
+  (cancelled)="closeDelete()"
+  (confirmed)="deleteRoom()"
 >
   <ng-template>
     @if (deleteTarget(); as room) {
-    <div class="room-form">
-      <p><strong>{{ room.name }}</strong></p>
-      <p>{{ 'resources.roomDeleteWarning' | translate }}</p>
-      @if (deleteError(); as error) {
-      <p role="alert">{{ error | translate }}</p>
-      }
-      <div class="actions">
-        <app-button [disabled]="saving()" (click)="closeDelete()">{{ 'resources.roomCancel' | translate }}</app-button>
-        <app-button appearance="danger" [disabled]="saving()" (click)="deleteRoom()"
-          >{{ 'resources.roomDelete' | translate }}</app-button
-        >
-      </div>
-    </div>
-    }
+    <p><strong>{{ room.name }}</strong></p>
+    <p>{{ 'resources.roomDeleteWarning' | translate }}</p>
+    @if (deleteError(); as error) {
+    <p role="alert">{{ error | translate }}</p>
+    } }
   </ng-template>
-</app-drawer>
+</app-modal>
 
 <app-drawer
   [visible]="editingDefinitions()"
