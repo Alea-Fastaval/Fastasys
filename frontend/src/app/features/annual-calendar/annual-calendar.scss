@@ -51,8 +51,7 @@
 
 .hero p,
 .highlight p,
-.event p,
-.zone {
+.event p {
   color: var(--fine);
   margin: 0;
 }
@@ -174,10 +173,6 @@
   background: var(--highlight);
   font-size: 0.75rem;
   justify-self: start;
-}
-
-.zone {
-  margin-block-start: 1.1rem;
 }
 
 .calendar :focus-visible {

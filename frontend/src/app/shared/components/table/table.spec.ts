@@ -58,10 +58,32 @@ it('keeps current-page rows, pagination and empty-state text connected to the pu
     expect(rows()).toEqual(['Third']);
   });
 
+  fixture.componentInstance.rows.set(['First', 'Second', 'Updated third']);
+  await vi.waitFor(async () => {
+    await refresh();
+    expect(rows()).toEqual(['Updated third']);
+  });
+
+  const previous = root.querySelector<HTMLButtonElement>('.ant-pagination-prev button');
+  assert(previous);
+  previous.click();
+  await vi.waitFor(async () => {
+    await refresh();
+    expect(rows()).toEqual(['First', 'Second']);
+  });
+
+  const pageTwo = root.querySelector<HTMLElement>('.ant-pagination-item[title="2"]');
+  assert(pageTwo);
+  pageTwo.click();
+  await vi.waitFor(async () => {
+    await refresh();
+    expect(rows()).toEqual(['Updated third']);
+  });
+
   fixture.componentInstance.paginate.set(false);
   await vi.waitFor(async () => {
     await refresh();
-    expect(rows()).toEqual(['First', 'Second', 'Third']);
+    expect(rows()).toEqual(['First', 'Second', 'Updated third']);
   });
   expect(root.querySelector('.ant-pagination-next')).toBeNull();
 
