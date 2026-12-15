@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Button, Input, Select, Table } from '@shared/components';
+import { Button, Input, Select, Table, Tooltip } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import {
@@ -24,13 +24,13 @@ interface AttributeDraft {
 
 @Component({
   selector: 'app-room-attribute-catalog',
-  imports: [Button, FormsModule, Input, Select, Table, TranslatePipe],
+  imports: [Button, FormsModule, Input, Select, Table, Tooltip, TranslatePipe],
   templateUrl: './room-attribute-catalog.html',
   styleUrl: './room-attribute-catalog.scss',
 })
 export class RoomAttributeCatalog {
   readonly definitions = input.required<readonly RoomAttributeDefinition[]>();
-  readonly usedOptions = input<ReadonlyMap<number, ReadonlySet<string>>>(new Map());
+  readonly usedOptions = input<ReadonlyMap<number, ReadonlyMap<string, readonly string[]>>>(new Map());
   readonly changed = output<RoomAttributeDefinition[]>();
 
   private readonly http = inject(HttpClient);
@@ -100,14 +100,21 @@ export class RoomAttributeCatalog {
     this.patchDraft({ options: options.map(option => (option.id === id ? { ...option, label } : option)) });
   }
 
-  protected optionUsed(id: string): boolean {
+  protected usedOptionRooms(id: string): readonly string[] | undefined {
     const definitionId = this.draft()?.id;
-    return definitionId !== null && definitionId !== undefined && !!this.usedOptions().get(definitionId)?.has(id);
+    return definitionId === null || definitionId === undefined
+      ? undefined
+      : this.usedOptions().get(definitionId)?.get(id);
+  }
+
+  protected usedOptionTooltip(rooms: readonly string[]): string {
+    const warning = this.i18n.translate('resources.roomAttributeOptionInUse');
+    return rooms.length ? [warning, rooms.join(', ')].join('\n\n') : warning;
   }
 
   protected removeOption(id: string): void {
     const options = this.draft()?.options;
-    if (!options || this.optionUsed(id) || this.busy()) return;
+    if (!options || this.usedOptionRooms(id) || this.busy()) return;
     this.patchDraft({ options: options.filter(option => option.id !== id) });
   }
 

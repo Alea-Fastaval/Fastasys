@@ -1,8 +1,19 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { CanActivateFn, Router } from '@angular/router';
-import { Button, Checkbox, Drawer, Icon, Input, Select, Table } from '@shared/components';
+import { ActivatedRoute, CanActivateFn, ParamMap, Router, UrlTree } from '@angular/router';
+import { Button, Checkbox, Drawer, Icon, Input, Select, Table, Tooltip } from '@shared/components';
 import { ButtonControl } from '../../../shared/components/button/button-control';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
@@ -12,6 +23,7 @@ import {
   type MarkerPosition,
   type RoomMap,
   type RoomMapSnapshot,
+  mapForLocation,
   mapForRoom,
   markerPositions,
   movePosition,
@@ -34,6 +46,7 @@ export const roomViewGuard: CanActivateFn = () =>
 
 const MAPS_API = '/api/room-maps';
 const ATTRIBUTES_API = '/api/room-attributes';
+const MAX_ROOM_CAPACITY = 9999;
 
 interface MapPoint {
   readonly id: string;
@@ -74,6 +87,7 @@ const emptyDraft: RoomDraft = {
     RoomAttributeCatalog,
     Select,
     Table,
+    Tooltip,
     TranslatePipe,
   ],
   templateUrl: './rooms.html',
@@ -81,6 +95,10 @@ const emptyDraft: RoomDraft = {
 })
 export class RoomsComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private linkRoomId: number | null = null;
   private readonly auth = inject(AuthService);
   protected readonly mayEditRooms = computed(() => this.auth.hasPrivilege(ROOM_EDIT));
   protected readonly mayEditMaps = computed(() => this.auth.hasPrivilege(ROOM_MAP_EDIT));
@@ -163,18 +181,52 @@ export class RoomsComponent implements OnInit, OnDestroy {
   ]);
   private readonly definitionById = computed(() => new Map(this.definitions()?.map(def => [def.id, def])));
   protected readonly usedDropdownOptions = computed(() => {
-    const used = new Map<number, Set<string>>();
+    const byDefinition = new Map<number, Map<string, Room[]>>();
     for (const room of this.rooms()) {
       for (const { definitionId, value } of room.attributes ?? []) {
         if (typeof value !== 'string' || this.definitionById().get(definitionId)?.type !== 'dropdown') continue;
-        const assigned = used.get(definitionId) ?? new Set<string>();
-        assigned.add(value);
-        used.set(definitionId, assigned);
+        const byOption = byDefinition.get(definitionId) ?? new Map<string, Room[]>();
+        const assigned = byOption.get(value) ?? [];
+        assigned.push(room);
+        byOption.set(value, assigned);
+        byDefinition.set(definitionId, byOption);
       }
     }
-    return used;
+    return new Map(
+      [...byDefinition].map(([definitionId, byOption]) => [
+        definitionId,
+        new Map(
+          [...byOption].map(([optionId, rooms]) => {
+            const counts = new Map<string, number>();
+            for (const room of rooms) counts.set(room.name, (counts.get(room.name) ?? 0) + 1);
+            const names = rooms
+              .map(room =>
+                (counts.get(room.name) ?? 0) > 1 && room.location ? `${room.name} (${room.location})` : room.name,
+              )
+              .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+            return [optionId, names];
+          }),
+        ),
+      ]),
+    );
   });
   protected readonly draft = signal<RoomDraft | null>(null);
+  protected readonly maxRoomCapacity = MAX_ROOM_CAPACITY;
+  protected readonly draftSite = computed(() => mapForLocation(this.draft()?.location ?? '')?.id ?? null);
+  protected readonly roomSiteOptions = computed(() =>
+    roomMaps.map((map, index) => ({
+      value: map.id,
+      label: this.i18n.translate(index === 0 ? 'resources.roomSiteSchool' : 'resources.roomSiteSportsCentre'),
+    })),
+  );
+  protected readonly invalidCapacity = computed(() => {
+    const draft = this.draft();
+    if (!draft) return false;
+    return (
+      (draft.capacity !== null && !this.roomCapacityValid(draft.capacity)) ||
+      (draft.allowsSleeping && draft.sleepingCapacity !== null && !this.roomCapacityValid(draft.sleepingCapacity))
+    );
+  });
   protected readonly editingId = signal<number | null>(null);
   protected readonly deleteTarget = signal<Room | null>(null);
   protected readonly saving = signal(false);
@@ -186,21 +238,16 @@ export class RoomsComponent implements OnInit, OnDestroy {
     const draft = this.draft();
     return (
       !!draft?.name.trim() &&
-      !!draft.location.trim() &&
-      draft.capacity !== null &&
-      Number.isInteger(draft.capacity) &&
-      draft.capacity >= 0 &&
-      (!draft.allowsSleeping ||
-        (draft.sleepingCapacity !== null &&
-          Number.isInteger(draft.sleepingCapacity) &&
-          draft.sleepingCapacity >= 0 &&
-          draft.sleepingCapacity <= 2147483647)) &&
+      !!this.draftSite() &&
+      this.roomCapacityValid(draft.capacity) &&
+      (!draft.allowsSleeping || this.roomCapacityValid(draft.sleepingCapacity)) &&
       !this.attributeLimitExceeded() &&
       (this.definitions() ?? []).every(def => this.validAttribute(def, draft.attributes[def.id]))
     );
   });
 
   public ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => this.applyMapUrl(params));
     this.load();
     this.loadMaps();
     this.loadDefinitions();
@@ -217,6 +264,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
     this.http.get<RoomMapSnapshot[]>(MAPS_API).subscribe({
       next: maps => {
         this.snapshots.set(maps);
+        this.restoreLinkedPoint();
         this.mapDataReady.set(true);
         maps.forEach(map => this.loadImage(map));
       },
@@ -270,6 +318,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
     this.http.get<Room[]>('/api/rooms').subscribe({
       next: rooms => {
         this.rooms.set(rooms);
+        this.restoreLinkedPoint();
         this.loading.set(false);
       },
       error: () => {
@@ -279,19 +328,48 @@ export class RoomsComponent implements OnInit, OnDestroy {
     });
   }
 
-  protected open(map: RoomMap, pin: string | null = null): void {
-    this.selectedMap.set(map);
-    this.selectedPointId.set(pin);
-    this.hoveredPointId.set(null);
-    this.zoom.set(1);
-    this.discardImagePreview();
-    this.mapSaved.set(null);
-    this.notice.set(null);
+  protected mapUrl(map: RoomMap | null, roomId: number | null = null): UrlTree {
+    return this.router.createUrlTree([], {
+      relativeTo: this.route,
+      queryParams: { map: map?.id ?? null, room: roomId },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  private applyMapUrl(params: ParamMap): void {
+    const map = roomMaps.find(candidate => candidate.id === params.get('map')) ?? null;
+    const rawRoom = params.get('room');
+    const roomId = rawRoom && /^[1-9]\d*$/.test(rawRoom) ? Number(rawRoom) : null;
+    const previousRoom = this.linkRoomId;
+    this.linkRoomId = roomId !== null && Number.isSafeInteger(roomId) ? roomId : null;
+    if (map?.id !== this.selectedMap()?.id) {
+      this.selectedMap.set(map);
+      this.selectedPointId.set(null);
+      this.hoveredPointId.set(null);
+      this.positionsDraft.set(null);
+      this.drag = null;
+      this.zoom.set(1);
+      this.discardImagePreview();
+      this.mapSaved.set(null);
+      this.notice.set(null);
+    }
+    if (!map || (previousRoom !== this.linkRoomId && this.linkRoomId === null)) this.setSelectedPoint(null);
+    else this.restoreLinkedPoint();
+  }
+
+  private restoreLinkedPoint(): void {
+    if (this.linkRoomId === null) return;
+    const point = this.points().find(candidate => candidate.room?.id === this.linkRoomId);
+    if (point && point.id !== this.selectedPointId()) {
+      this.setSelectedPoint(point.id);
+      this.revealSelectedPoint();
+    } else if (!point) {
+      this.setSelectedPoint(null);
+    }
   }
 
   protected closeMap(): void {
-    this.selectedMap.set(null);
-    this.discardImagePreview();
+    void this.router.navigateByUrl(this.mapUrl(null));
   }
 
   private pinnedRoom(map: RoomMap, pin: MarkerPosition): Room | undefined {
@@ -303,16 +381,16 @@ export class RoomsComponent implements OnInit, OnDestroy {
     return reference && roomForMarker(map, reference, this.rooms());
   }
 
-  protected mapPin(room: Room): { map: RoomMap; label: string } | null {
+  protected pinnedMapFor(room: Room): RoomMap | null {
     const map = mapForRoom(room);
     if (!map) return null;
-    const pin = markerPositions(map, this.snapshot(map.id)).find(pin => this.pinnedRoom(map, pin)?.id === room.id);
-    return pin ? { map, label: pin.id } : null;
+    const matched = markerPositions(map, this.snapshot(map.id)).some(pin => this.pinnedRoom(map, pin)?.id === room.id);
+    return matched ? map : null;
   }
 
   protected changeMap(id: string | null): void {
     const map = roomMaps.find(candidate => candidate.id === id);
-    if (map) this.open(map);
+    if (map) void this.router.navigateByUrl(this.mapUrl(map));
   }
 
   protected editMarkers(): void {
@@ -329,10 +407,23 @@ export class RoomsComponent implements OnInit, OnDestroy {
   }
 
   protected choosePoint(id: string | null, reveal = false): void {
+    this.setSelectedPoint(id);
+    const map = this.selectedMap();
+    const roomId = this.activePoint()?.room?.id ?? null;
+    if (map && roomId !== this.linkRoomId) {
+      void this.router.navigateByUrl(this.mapUrl(map, roomId), { replaceUrl: true });
+    }
+    if (reveal) this.revealSelectedPoint();
+  }
+
+  private setSelectedPoint(id: string | null): void {
     if (this.selectedPointId() !== id) this.notice.set(null);
     this.selectedPointId.set(id);
     this.hoveredPointId.set(null);
-    const pin = reveal ? this.activePoint()?.pin : undefined;
+  }
+
+  protected revealSelectedPoint(): void {
+    const pin = this.activePoint()?.pin;
     const viewport = this.mapViewport()?.nativeElement;
     const image = this.mapImage()?.nativeElement;
     if (!pin || !viewport || !image) return;
@@ -494,12 +585,20 @@ export class RoomsComponent implements OnInit, OnDestroy {
     this.patchDraft({ capacity: value === '' || value === null ? null : Number(value) });
   }
 
+  protected changeDraftSite(id: string | null): void {
+    this.patchDraft({ location: roomMaps.find(map => map.id === id)?.name ?? '' });
+  }
+
   protected changeAllowsSleeping(allowsSleeping: boolean): void {
-    this.patchDraft({ allowsSleeping, ...(allowsSleeping ? {} : { sleepingCapacity: null }) });
+    this.patchDraft({ allowsSleeping });
   }
 
   protected setSleepingCapacity(value: string | number | null): void {
     this.patchDraft({ sleepingCapacity: value === '' || value === null ? null : Number(value) });
+  }
+
+  private roomCapacityValid(value: number | null): boolean {
+    return value !== null && Number.isInteger(value) && value >= 0 && value <= MAX_ROOM_CAPACITY;
   }
 
   protected changeZoom(step: number): void {
@@ -514,7 +613,12 @@ export class RoomsComponent implements OnInit, OnDestroy {
     });
   }
 
-  protected readAttributes(room: Room): { readonly id: number; readonly name: string; readonly value: string }[] {
+  protected readAttributes(room: Room): {
+    readonly id: number;
+    readonly name: string;
+    readonly value: string;
+    readonly type: RoomAttributeDefinition['type'];
+  }[] {
     return (room.attributes ?? []).flatMap(({ definitionId, value }) => {
       const definition = this.definitionById().get(definitionId);
       if (!definition) return [];
@@ -524,7 +628,9 @@ export class RoomsComponent implements OnInit, OnDestroy {
           : typeof value === 'boolean'
             ? this.i18n.translate(value ? 'resources.roomAttributeYes' : 'resources.roomAttributeNo')
             : String(value);
-      return formatted === undefined ? [] : [{ id: definitionId, name: definition.name, value: formatted }];
+      return formatted === undefined
+        ? []
+        : [{ id: definitionId, name: definition.name, value: formatted, type: definition.type }];
     });
   }
 

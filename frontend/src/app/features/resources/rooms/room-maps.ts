@@ -50,7 +50,11 @@ const pinKey = (s: string) =>
     .replace(/[.\s]/g, '');
 
 export function mapForRoom(room: Room): RoomMap | undefined {
-  const location = key(room.location);
+  return mapForLocation(room.location);
+}
+
+export function mapForLocation(rawLocation: string): RoomMap | undefined {
+  const location = key(rawLocation);
   return roomMaps.find(map =>
     map.locationAliases.some(
       alias => location === alias || (location.startsWith(alias) && /^\s*[,·:/–-]/.test(location.slice(alias.length))),

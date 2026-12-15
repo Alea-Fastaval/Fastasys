@@ -177,6 +177,14 @@ public class RoomAttributesTests(TestWebApplicationFactory factory) : IClassFixt
 
         using var invalid = await editor.PutAsJsonAsync(url, Fields with { AllowsSleeping = true, SleepingCapacity = -1 }, Ct);
         await AssertCode(invalid, HttpStatusCode.BadRequest, "invalid_sleeping_capacity");
+        var excessCapacity = Fields with { AllowsSleeping = true, SleepingCapacity = 10000 };
+        using var rejectedCreate = await editor.PostAsJsonAsync(RoomsUrl, excessCapacity, Ct);
+        await AssertCode(rejectedCreate, HttpStatusCode.BadRequest, "invalid_sleeping_capacity");
+        using var rejectedUpdate = await editor.PutAsJsonAsync(url, excessCapacity, Ct);
+        await AssertCode(rejectedUpdate, HttpStatusCode.BadRequest, "invalid_sleeping_capacity");
+        var stored = Assert.Single((await editor.GetFromJsonAsync<RoomDto[]>(RoomsUrl, Ct))!, item => item.Id == room.Id);
+        Assert.Equal(8, stored.SleepingCapacity);
+
         using var missing = await editor.PostAsJsonAsync(RoomsUrl, Fields with { AllowsSleeping = true }, Ct);
         await AssertCode(missing, HttpStatusCode.BadRequest, "invalid_sleeping_capacity");
         using var overlong = await editor.PutAsJsonAsync(url, Fields with { Attributes = [Value(longNote, new string('x', 4001))] }, Ct);

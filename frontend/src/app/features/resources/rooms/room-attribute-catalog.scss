@@ -54,10 +54,22 @@
   gap: 6px;
 }
 
-.option-row > app-button {
+.option-row > app-button,
+.used-option {
   margin-block-end: 4px;
 }
 
-.option-row p {
-  grid-column: 1 / -1;
+.used-option {
+  display: inline-flex;
+  border-radius: var(--fs-radius);
+  cursor: not-allowed;
+}
+
+.used-option app-button {
+  pointer-events: none;
+}
+
+.used-option:focus-visible {
+  outline: 2px solid var(--fs-focus);
+  outline-offset: 2px;
 }

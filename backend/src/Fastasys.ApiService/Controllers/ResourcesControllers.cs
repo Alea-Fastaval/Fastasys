@@ -25,6 +25,7 @@ public record BookingRoomOptionDto(int Id, string Name);
 [Route("api/[controller]")]
 public class RoomsController(InfosysDbContext db) : ControllerBase
 {
+    private const int MaxCapacity = 9999;
     [HttpGet]
     [Authorize(Policy = "RoomView")]
     public async Task<ActionResult<IReadOnlyList<RoomDto>>> GetRooms(CancellationToken ct)
@@ -67,7 +68,7 @@ public class RoomsController(InfosysDbContext db) : ControllerBase
 
             var allowsSleeping = dto.AllowsSleeping ?? room.AllowsSleeping;
             var sleepingCapacity = allowsSleeping ? dto.SleepingCapacity ?? room.SleepingCapacity : null;
-            if (allowsSleeping && sleepingCapacity is not >= 0)
+            if (allowsSleeping && sleepingCapacity is not (>= 0 and <= MaxCapacity))
                 return BadRequest(new { code = "invalid_sleeping_capacity" });
 
             if (dto.Attributes is not null && !await TryApplyAttributes(room, dto.Attributes, ct))
@@ -199,7 +200,7 @@ public class RoomsController(InfosysDbContext db) : ControllerBase
         fields = (dto.Name?.Trim() ?? "", dto.Location?.Trim() ?? "", dto.Capacity ?? -1, dto.Description?.Trim() ?? "");
         return fields.Name.Length is > 0 and <= 160 &&
             fields.Location.Length is > 0 and <= 160 &&
-            fields.Capacity >= 0 &&
+            fields.Capacity is >= 0 and <= MaxCapacity &&
             fields.Description.Length <= 1200;
     }
 

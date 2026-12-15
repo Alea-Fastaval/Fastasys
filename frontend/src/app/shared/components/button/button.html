@@ -12,7 +12,7 @@
   [attr.aria-disabled]="disabled() || null"
   [attr.aria-label]="accessibleLabel"
   [attr.aria-description]="ariaDescription()"
-  [attr.title]="tooltip()"
+  [appTooltip]="tooltip()"
 >
   <ng-container *ngTemplateOutlet="content" />
 </a>
@@ -30,7 +30,7 @@
   [attr.aria-disabled]="disabled() || null"
   [attr.aria-label]="accessibleLabel"
   [attr.aria-description]="ariaDescription()"
-  [attr.title]="tooltip()"
+  [appTooltip]="tooltip()"
 >
   <ng-container *ngTemplateOutlet="content" />
 </a>
@@ -46,7 +46,7 @@
   [cdkMenuPosition]="menuPositions()"
   [attr.aria-label]="accessibleLabel"
   [attr.aria-description]="ariaDescription()"
-  [attr.title]="tooltip()"
+  [appTooltip]="tooltip()"
 >
   <ng-container *ngTemplateOutlet="content" />
 </button>
@@ -63,7 +63,7 @@
   [attr.aria-description]="ariaDescription()"
   [attr.aria-expanded]="expanded()"
   [attr.aria-pressed]="pressed()"
-  [attr.title]="tooltip()"
+  [appTooltip]="tooltip()"
 >
   <ng-container *ngTemplateOutlet="content" />
 </button>

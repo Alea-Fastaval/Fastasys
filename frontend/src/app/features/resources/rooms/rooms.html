@@ -43,7 +43,13 @@
       >
         @if (previewImagePath(map); as path) {
         <div #mapImage class="map-image" [style.width.%]="zoom() * 100">
-          <img [src]="path" [alt]="map.name" draggable="false" (error)="previewImageFailed(path)" />
+          <img
+            [src]="path"
+            [alt]="map.name"
+            draggable="false"
+            (load)="revealSelectedPoint()"
+            (error)="previewImageFailed(path)"
+          />
           @for (pin of pins(); track pin.id) {
           <div
             class="pin"
@@ -73,12 +79,16 @@
             </button>
             <div class="pin-label" aria-hidden="true">
               <strong>{{ pin.label }}</strong>
-              @if (pin.room; as room) { @for (attribute of readAttributes(room); track attribute.id) {
-              <div>
-                {{ attribute.name }}: {{ attribute.value.length > 96 ? attribute.value.slice(0, 96) + '…' :
-                attribute.value }}
+              @if (pin.room; as room) {
+              <div class="pin-label-properties">
+                @for (attribute of readAttributes(room); track attribute.id) {
+                <div>
+                  {{ attribute.name }}: {{ attribute.value.length > 96 ? attribute.value.slice(0, 96) + '…' :
+                  attribute.value }}
+                </div>
+                }
               </div>
-              } }
+              }
             </div>
           </div>
           }
@@ -172,7 +182,7 @@
               type="button"
               [attr.aria-pressed]="selectedPointId() === point.id"
               [attr.aria-description]="point.pin ? null : ('resources.roomMapUnplaced' | translate)"
-              [attr.title]="point.pin ? point.label : (point.label + ' · ' + ('resources.roomMapUnplaced' | translate))"
+              [appTooltip]="point.pin ? null : (point.label + ' · ' + ('resources.roomMapUnplaced' | translate))"
               (click)="choosePoint(point.id, true)"
               (mouseenter)="previewPoint(point.id, true)"
               (mouseleave)="previewPoint(point.id, false)"
@@ -205,18 +215,31 @@
           <p>{{ 'resources.capacity' | translate }}: {{ room.capacity }}</p>
           @if (room.allowsSleeping) {
           <p>{{ 'resources.roomSleepingCapacity' | translate }}: {{ room.sleepingCapacity }}</p>
-          } @if (room.description) {
-          <p class="room-description">{{ room.description }}</p>
-          } @if (readAttributes(room); as properties) { @if (properties.length) {
+          } @let properties = readAttributes(room); @if (room.description || properties.length) {
           <dl class="room-properties">
-            @for (property of properties; track property.id) {
-            <div>
+            @if (room.description) {
+            <div class="property-long">
+              <dt>{{ 'resources.roomDescription' | translate }}</dt>
+              <dd>
+                <span class="property-text" tabindex="0" [appTooltip]="room.description" tooltipOnlyWhenClipped
+                  >{{ room.description }}</span
+                >
+              </dd>
+            </div>
+            } @for (property of properties; track property.id) {
+            <div [class.property-long]="property.type === 'longText'">
               <dt>{{ property.name }}</dt>
-              <dd>{{ property.value }}</dd>
+              <dd>
+                @if (property.type === 'text' || property.type === 'longText') {
+                <span class="property-text" tabindex="0" [appTooltip]="property.value" tooltipOnlyWhenClipped
+                  >{{ property.value }}</span
+                >
+                } @else { {{ property.value }} }
+              </dd>
             </div>
             }
           </dl>
-          } } @if (!point.pin) {
+          } @if (!point.pin) {
           <p>{{ 'resources.roomMapUnplaced' | translate }}</p>
           }
         </div>
@@ -264,7 +287,7 @@
         <div>
           <h2>{{ map.name }}</h2>
         </div>
-        <app-button [ariaLabel]="('resources.roomMapOpen' | translate) + ': ' + map.name" (click)="open(map)">
+        <app-button [ariaLabel]="('resources.roomMapOpen' | translate) + ': ' + map.name" [route]="mapUrl(map)">
           {{ 'resources.roomMapOpen' | translate }}
         </app-button>
       </div>
@@ -309,10 +332,7 @@
             <th scope="col">{{ 'resources.location' | translate }}</th>
             <th scope="col">{{ 'resources.capacity' | translate }}</th>
             <th scope="col">{{ 'resources.roomDescription' | translate }}</th>
-            <th scope="col">{{ 'resources.roomMapTitle' | translate }}</th>
-            @if (mayEditRooms()) {
             <th scope="col">{{ 'resources.roomActions' | translate }}</th>
-            }
           </tr>
         </ng-template>
         <ng-template #tableBody>
@@ -323,25 +343,23 @@
             <td>{{ room.capacity }}</td>
             <td>{{ room.description || '—' }}</td>
             <td>
-              @if (mapPin(room); as pin) {
-              <app-button
-                appearance="quiet"
-                size="small"
-                [ariaLabel]="('resources.roomMapShow' | translate) + ': ' + room.name"
-                (click)="open(pin.map, pin.label)"
-                >{{ 'resources.roomMapShow' | translate }}</app-button
-              >
-              } @else { <span class="muted">—</span> }
-            </td>
-            @if (mayEditRooms()) {
-            <td>
               <div class="actions room-actions">
+                @if (pinnedMapFor(room); as map) {
+                <app-button
+                  size="small"
+                  appearance="quiet"
+                  icon="environment"
+                  iconOnly
+                  [tooltip]="('resources.roomMapShow' | translate) + ': ' + room.name"
+                  [route]="mapUrl(map, room.id)"
+                />
+                } @if (mayEditRooms()) {
                 <app-button
                   size="small"
                   appearance="quiet"
                   icon="edit"
                   iconOnly
-                  [ariaLabel]="('resources.roomEdit' | translate) + ': ' + room.name"
+                  [tooltip]="('resources.roomEdit' | translate) + ': ' + room.name"
                   (click)="openEdit(room)"
                 />
                 <app-button
@@ -349,12 +367,12 @@
                   appearance="quiet"
                   icon="delete"
                   iconOnly
-                  [ariaLabel]="('resources.roomDelete' | translate) + ': ' + room.name"
+                  [tooltip]="('resources.roomDelete' | translate) + ': ' + room.name"
                   (click)="confirmDelete(room)"
                 />
+                }
               </div>
             </td>
-            }
           </tr>
           }
         </ng-template>
@@ -376,41 +394,59 @@
   <ng-template>
     @if (draft(); as room) {
     <div class="room-form">
-      <app-input
-        [label]="'resources.roomName' | translate"
-        [ngModel]="room.name"
-        [maxlength]="160"
-        (ngModelChange)="patchDraft({name: $event})"
-      />
-      <app-input
-        [label]="'resources.location' | translate"
-        [ngModel]="room.location"
-        [maxlength]="160"
-        (ngModelChange)="patchDraft({location: $event})"
-      />
-      <app-input
-        [label]="'resources.capacity' | translate"
-        type="number"
-        [min]="0"
-        [ngModel]="room.capacity"
-        (ngModelChange)="setCapacity($event)"
-      />
-      <app-checkbox [checked]="room.allowsSleeping" (checkedChange)="changeAllowsSleeping($event)">
-        {{ 'resources.roomAllowsSleeping' | translate }}
-      </app-checkbox>
-      @if (room.allowsSleeping) {
-      <app-input
-        type="number"
-        [label]="'resources.roomSleepingCapacity' | translate"
-        [min]="0"
-        [max]="2147483647"
-        [ngModel]="room.sleepingCapacity"
-        (ngModelChange)="setSleepingCapacity($event)"
-      />
+      <div class="room-identity-fields">
+        <app-input
+          class="room-name-field"
+          [label]="'resources.roomName' | translate"
+          [ngModel]="room.name"
+          [maxlength]="160"
+          (ngModelChange)="patchDraft({name: $event})"
+        />
+        <div class="room-site-field">
+          <label for="room-site">{{ 'resources.location' | translate }}</label>
+          <app-select
+            inputId="room-site"
+            [ariaLabel]="'resources.location' | translate"
+            [placeholder]="'resources.roomMapSite' | translate"
+            [options]="roomSiteOptions()"
+            [value]="draftSite()"
+            (valueChange)="changeDraftSite($event)"
+          />
+        </div>
+      </div>
+      <div class="room-capacity-fields">
+        <app-input
+          class="room-capacity-input"
+          [label]="'resources.capacity' | translate"
+          type="number"
+          [min]="0"
+          [max]="maxRoomCapacity"
+          [ngModel]="room.capacity"
+          (ngModelChange)="setCapacity($event)"
+        />
+        <div class="room-sleep-field">
+          <app-input
+            class="room-capacity-input"
+            type="number"
+            [label]="'resources.roomSleepingCapacity' | translate"
+            [min]="0"
+            [max]="maxRoomCapacity"
+            [disabled]="!room.allowsSleeping"
+            [ngModel]="room.allowsSleeping ? room.sleepingCapacity : null"
+            (ngModelChange)="setSleepingCapacity($event)"
+          />
+          <app-checkbox [checked]="room.allowsSleeping" (checkedChange)="changeAllowsSleeping($event)">
+            {{ 'resources.roomAllowsSleeping' | translate }}
+          </app-checkbox>
+        </div>
+      </div>
+      @if (invalidCapacity()) {
+      <p class="room-capacity-error" role="alert">{{ 'resources.roomCapacityRange' | translate }}</p>
       }
       <app-input
         [label]="'resources.roomDescription' | translate"
         [multiline]="true"
+        [rows]="2"
         [maxlength]="1200"
         [ngModel]="room.description"
         (ngModelChange)="patchDraft({description: $event})"
@@ -418,6 +454,7 @@
       @if (definitions(); as attributes) { @if (attributes.length) {
       <fieldset class="room-attribute-fields">
         <legend>{{ 'resources.roomAttributes' | translate }}</legend>
+        <p class="room-attributes-help">{{ 'resources.roomAttributesHelp' | translate }}</p>
         @for (attribute of attributes; track attribute.id) {
         <div class="room-attribute-field">
           <app-checkbox

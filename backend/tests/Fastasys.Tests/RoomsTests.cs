@@ -93,6 +93,7 @@ public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestW
             Fields with { Name = "  " },
             Fields with { Location = new string('x', 161) },
             Fields with { Capacity = -1 },
+            Fields with { Capacity = 10000 },
             Fields with { Capacity = null },
             Fields with { Description = new string('x', 1201) },
         })
@@ -106,6 +107,31 @@ public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestW
         var rooms = await client.GetFromJsonAsync<RoomDto[]>("/api/rooms", Ct);
         Assert.NotNull(rooms);
         Assert.Contains(rooms, item => room with { Attributes = [] } == item with { Attributes = [] });
+    }
+
+    [Theory]
+    [InlineData(0, 9999)]
+    [InlineData(9999, 0)]
+    public async Task OrdinaryAndSleepingCapacitiesAcceptBothFourDigitBoundaries(int capacity, int sleepingCapacity)
+    {
+        using var client = await new TestHelper(factory).CreateClientWithPrivilegeAsync("room_edit");
+        var room = await CreateRoomAsync(client, Fields with
+        {
+            Capacity = capacity,
+            AllowsSleeping = true,
+            SleepingCapacity = sleepingCapacity,
+        });
+        Assert.Equal(capacity, room.Capacity);
+        Assert.True(room.AllowsSleeping);
+        Assert.Equal(sleepingCapacity, room.SleepingCapacity);
+
+        var fields = Fields with { Capacity = sleepingCapacity, AllowsSleeping = true, SleepingCapacity = capacity };
+        using var response = await client.PutAsJsonAsync($"/api/rooms/{room.Id}", fields, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var saved = await response.Content.ReadFromJsonAsync<RoomDto>(Ct);
+        Assert.NotNull(saved);
+        Assert.Equal(sleepingCapacity, saved.Capacity);
+        Assert.Equal(capacity, saved.SleepingCapacity);
     }
 
     [Theory]

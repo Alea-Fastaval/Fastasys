@@ -42,17 +42,27 @@
           required
           (ngModelChange)="editOption(option.id, $event)"
         />
+        @if (usedOptionRooms(option.id); as rooms) {
+        <span
+          class="used-option"
+          role="button"
+          aria-disabled="true"
+          tabindex="0"
+          [attr.aria-label]="('resources.roomAttributeRemoveOption' | translate) + ': ' + (option.label || number + 1)"
+          [appTooltip]="usedOptionTooltip(rooms)"
+        >
+          <app-button appearance="quiet" size="small" icon="delete" iconOnly disabled aria-hidden="true" />
+        </span>
+        } @else {
         <app-button
           appearance="quiet"
           size="small"
           icon="delete"
           iconOnly
-          [tooltip]="(optionUsed(option.id) ? 'resources.roomAttributeOptionInUse' : 'resources.roomAttributeRemoveOption') | translate"
-          [disabled]="busy() || optionUsed(option.id)"
+          [tooltip]="'resources.roomAttributeRemoveOption' | translate"
+          [disabled]="busy()"
           (click)="removeOption(option.id)"
         />
-        @if (optionUsed(option.id)) {
-        <p>{{ 'resources.roomAttributeOptionInUse' | translate }}</p>
         }
       </div>
       } @if (!optionListValid()) {

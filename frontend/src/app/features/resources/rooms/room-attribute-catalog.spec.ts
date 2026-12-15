@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Tooltip } from '@shared/components';
 import { fastasysIcons } from '@shared/components/icons';
 import { selectLabel } from '@shared/components/select/select.testing';
 import { TranslationService } from '@shared/services';
@@ -88,7 +90,7 @@ describe('Room attribute catalog', () => {
 
   it('edits an existing definition without creating a second row', async () => {
     const { fixture, page, http, received, click, fillName, submit } = setup();
-    click('button[title="resources.roomAttributeEdit: Projektor"]');
+    click('button[aria-label="resources.roomAttributeEdit: Projektor"]');
     await fillName('Husets projektor');
     submit();
     const request = http.expectOne({ method: 'PUT', url: `${ROOM_ATTRIBUTES_API}/27` });
@@ -117,11 +119,11 @@ describe('Room attribute catalog', () => {
 
   it('does not delete without confirmation and preserves an attribute reported as in use', () => {
     const { fixture, page, http, received, click } = setup();
-    click('button[title="resources.roomAttributeDelete: Projektor"]');
+    click('button[aria-label="resources.roomAttributeDelete: Projektor"]');
     http.expectNone(`${ROOM_ATTRIBUTES_API}/27`);
     click('.delete-confirm .actions app-button:first-child button');
     expect(page.querySelector('.delete-confirm')).toBeNull();
-    click('button[title="resources.roomAttributeDelete: Projektor"]');
+    click('button[aria-label="resources.roomAttributeDelete: Projektor"]');
     const confirmButton = '.delete-confirm app-button[appearance="danger"] button';
     click(confirmButton);
     http
@@ -182,10 +184,17 @@ describe('Room attribute dropdown options', () => {
   it('keeps assigned options and saves a rename under the original ID', async () => {
     const { fixture, page, http, click, fill, submit } = setup();
     fixture.componentRef.setInput('definitions', [dropdown]);
-    fixture.componentRef.setInput('usedOptions', new Map([[33, new Set([dropdown.options[0].id])]]));
+    fixture.componentRef.setInput('usedOptions', new Map([[33, new Map([[dropdown.options[0].id, ['B34', 'C58']]])]]));
     fixture.detectChanges();
-    click('button[title="resources.roomAttributeEdit: Fløj"]');
-    expect(page.querySelector<HTMLButtonElement>('.option-row:nth-of-type(1) button')?.disabled).toBe(true);
+    click('button[aria-label="resources.roomAttributeEdit: Fløj"]');
+    const used = page.querySelector<HTMLElement>('.option-row:nth-of-type(1) .used-option');
+    expect(used?.getAttribute('tabindex')).toBe('0');
+    expect(used?.getAttribute('aria-disabled')).toBe('true');
+    expect(used?.querySelector('button')?.disabled).toBe(true);
+    expect(used?.hasAttribute('title')).toBe(false);
+    const tooltip = fixture.debugElement.query(By.css('.used-option')).injector.get(Tooltip);
+    expect(tooltip.text()).toBe('resources.roomAttributeOptionInUse\n\nB34, C58');
+    expect(page.textContent).not.toContain('resources.roomAttributeOptionInUse');
     click('.option-row:nth-of-type(2) button');
     await fill('.option-row:nth-of-type(1) input', 'Nordfløjen');
     submit();
