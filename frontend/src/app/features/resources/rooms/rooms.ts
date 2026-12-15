@@ -23,15 +23,18 @@ import {
   type MarkerPosition,
   type RoomMap,
   type RoomMapSnapshot,
+  type RoomMarker,
   mapForLocation,
   mapForRoom,
   markerPositions,
   movePosition,
+  roomMarkers,
   roomPinDragStarted,
   roomForMarker,
   roomMaps,
 } from './room-maps';
 import { RoomAttributeCatalog } from './room-attribute-catalog';
+import { RoomMapPan } from './room-map-pan';
 import type { RoomAttributeDefinition, RoomAttributeValue } from './room-attributes';
 
 type Room = CatalogRoom & {
@@ -48,13 +51,6 @@ const MAPS_API = '/api/room-maps';
 const ATTRIBUTES_API = '/api/room-attributes';
 const MAX_ROOM_CAPACITY = 9999;
 
-interface MapPoint {
-  readonly id: string;
-  readonly label: string;
-  readonly room?: Room;
-  readonly pin?: MarkerPosition;
-}
-
 interface RoomDraft {
   readonly name: string;
   readonly location: string;
@@ -66,8 +62,8 @@ interface RoomDraft {
 }
 const emptyDraft: RoomDraft = {
   name: '',
-  location: '',
-  capacity: null,
+  location: roomMaps[0].name,
+  capacity: 0,
   allowsSleeping: false,
   sleepingCapacity: null,
   description: '',
@@ -85,6 +81,7 @@ const emptyDraft: RoomDraft = {
     Icon,
     Input,
     RoomAttributeCatalog,
+    RoomMapPan,
     Select,
     Table,
     Tooltip,
@@ -105,7 +102,9 @@ export class RoomsComponent implements OnInit, OnDestroy {
   private readonly i18n = inject(TranslationService);
   protected readonly rooms = signal<Room[]>([]);
   protected readonly maps = roomMaps;
-  protected readonly mapOptions = roomMaps.map(map => ({ value: map.id, label: map.name }));
+  protected readonly mapOptions = computed(() =>
+    roomMaps.map(map => ({ value: map.id, label: this.i18n.translate(map.siteLabelKey) })),
+  );
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
   protected readonly query = signal('');
@@ -138,7 +137,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
   protected readonly images = signal<Record<string, { version: string; url: string }>>({});
   protected readonly positionsDraft = signal<readonly MarkerPosition[] | null>(null);
   protected readonly pendingImage = signal<{ readonly file: File; readonly url: string } | null>(null);
-  private drag: { pointerId: number; pin: MarkerPosition; startX: number; startY: number; moved: boolean } | null =
+  private drag: { pointerId: number; pin: RoomMarker<Room>; startX: number; startY: number; moved: boolean } | null =
     null;
   private disposed = false;
   protected readonly savedPositions = computed(() => {
@@ -147,25 +146,11 @@ export class RoomsComponent implements OnInit, OnDestroy {
   });
   protected readonly pins = computed(() => {
     const map = this.selectedMap();
-    if (!map) return [];
-    return (this.positionsDraft() ?? this.savedPositions())
-      .map(position => {
-        const room = this.pinnedRoom(map, position);
-        return { ...position, room, label: room?.name ?? position.id };
-      })
-      .filter(pin => !!pin.room);
+    return map ? roomMarkers(map, this.rooms(), this.positionsDraft() ?? this.savedPositions()) : [];
   });
-  protected readonly points = computed<readonly MapPoint[]>(() => {
-    const map = this.selectedMap();
-    if (!map) return [];
-    const pins = this.pins();
-    const boundRooms = new Set(pins.map(pin => pin.room?.id));
-    const places = pins.map(pin => ({ id: pin.id, label: pin.label, room: pin.room, pin }));
-    const unplaced = this.rooms()
-      .filter(room => mapForRoom(room)?.id === map.id && !boundRooms.has(room.id))
-      .map(room => ({ id: `room:${room.id}`, label: room.name, room }));
-    return [...places, ...unplaced].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
-  });
+  protected readonly points = computed(() =>
+    [...this.pins()].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })),
+  );
   protected readonly pointOptions = computed(() => this.points().map(p => ({ value: p.id, label: p.label })));
   protected readonly activePoint = computed(() => this.points().find(p => p.id === this.selectedPointId()));
   protected readonly changed = computed(
@@ -180,6 +165,19 @@ export class RoomsComponent implements OnInit, OnDestroy {
     { value: false, label: this.i18n.translate('resources.roomAttributeNo') },
   ]);
   private readonly definitionById = computed(() => new Map(this.definitions()?.map(def => [def.id, def])));
+  protected readonly tableAttributes = computed(() =>
+    [...(this.definitions() ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
+  );
+  protected readonly tableAttributeValues = computed(
+    () =>
+      new Map(
+        this.rooms().map(room => [
+          room.id,
+          new Map(this.readAttributes(room).map(attribute => [attribute.id, attribute.value])),
+        ]),
+      ),
+  );
+
   protected readonly usedDropdownOptions = computed(() => {
     const byDefinition = new Map<number, Map<string, Room[]>>();
     for (const room of this.rooms()) {
@@ -213,12 +211,6 @@ export class RoomsComponent implements OnInit, OnDestroy {
   protected readonly draft = signal<RoomDraft | null>(null);
   protected readonly maxRoomCapacity = MAX_ROOM_CAPACITY;
   protected readonly draftSite = computed(() => mapForLocation(this.draft()?.location ?? '')?.id ?? null);
-  protected readonly roomSiteOptions = computed(() =>
-    roomMaps.map((map, index) => ({
-      value: map.id,
-      label: this.i18n.translate(index === 0 ? 'resources.roomSiteSchool' : 'resources.roomSiteSportsCentre'),
-    })),
-  );
   protected readonly invalidCapacity = computed(() => {
     const draft = this.draft();
     if (!draft) return false;
@@ -381,12 +373,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
     return reference && roomForMarker(map, reference, this.rooms());
   }
 
-  protected pinnedMapFor(room: Room): RoomMap | null {
-    const map = mapForRoom(room);
-    if (!map) return null;
-    const matched = markerPositions(map, this.snapshot(map.id)).some(pin => this.pinnedRoom(map, pin)?.id === room.id);
-    return matched ? map : null;
-  }
+  protected readonly venueMapFor = mapForRoom;
 
   protected changeMap(id: string | null): void {
     const map = roomMaps.find(candidate => candidate.id === id);
@@ -423,7 +410,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
   }
 
   protected revealSelectedPoint(): void {
-    const pin = this.activePoint()?.pin;
+    const pin = this.activePoint();
     const viewport = this.mapViewport()?.nativeElement;
     const image = this.mapImage()?.nativeElement;
     if (!pin || !viewport || !image) return;
@@ -444,15 +431,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
     else if (this.hoveredPointId() === id) this.hoveredPointId.set(null);
   }
 
-  protected addMarker(): void {
-    const point = this.activePoint();
-    if (!point?.room || point.pin || this.mapBusy()) return;
-    const { id } = point;
-    this.positionsDraft.update(pins => pins && [...pins.filter(pin => pin.id !== id), { id, x: 0.5, y: 0.5 }]);
-    this.choosePoint(id, true);
-  }
-
-  protected startDrag(event: PointerEvent, pin: MarkerPosition): void {
+  protected startDrag(event: PointerEvent, pin: RoomMarker<Room>): void {
     if (!this.positionsDraft() || this.mapBusy() || !event.isPrimary || event.button !== 0) return;
     this.choosePoint(pin.id);
     this.drag = { pointerId: event.pointerId, pin, startX: event.clientX, startY: event.clientY, moved: false };
@@ -477,7 +456,10 @@ export class RoomsComponent implements OnInit, OnDestroy {
     if (this.drag?.pointerId !== event.pointerId) return;
     const { pin, moved } = this.drag;
     this.drag = null;
-    if (reset && moved) this.moveMarker(pin.id, pin.x, pin.y);
+    if (reset && moved) {
+      if (pin.unplaced) this.positionsDraft.update(pins => pins?.filter(p => p.id !== pin.id) ?? null);
+      else this.moveMarker(pin.id, pin.x, pin.y);
+    }
   }
 
   protected nudgeMarker(event: KeyboardEvent, pin: MarkerPosition): void {
@@ -492,7 +474,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
     const delta = directions[event.key];
     if (!delta) return;
     event.preventDefault();
-    this.selectedPointId.set(pin.id);
+    this.choosePoint(pin.id);
     this.moveMarker(pin.id, pin.x + delta[0], pin.y + delta[1]);
   }
 

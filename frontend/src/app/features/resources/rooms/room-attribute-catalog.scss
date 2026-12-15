@@ -70,6 +70,10 @@
   margin: 0;
 }
 
+.options + .actions {
+  margin-block-start: 12px;
+}
+
 .options > app-button {
   justify-self: start;
 }

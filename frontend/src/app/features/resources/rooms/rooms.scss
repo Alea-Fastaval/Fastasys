@@ -79,10 +79,36 @@ p {
   text-align: start;
   white-space: nowrap;
 }
-.table-scroll td:nth-child(4) {
+.table-scroll thead th {
+  vertical-align: bottom;
+}
+.table-scroll .room-description {
   min-width: 12rem;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+.attribute-heading {
+  position: relative;
+  block-size: 8rem;
+  min-inline-size: 4.5rem;
+}
+.attribute-heading > span {
+  position: absolute;
+  inset-block-end: 0.6rem;
+  inset-inline-start: 0.65rem;
+  max-inline-size: 9.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: rotate(-45deg);
+  transform-origin: left center;
+}
+.attribute-cell > span {
+  display: -webkit-box;
+  overflow: hidden;
+  max-inline-size: 9.5rem;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .map-grid {
   display: grid;
@@ -140,6 +166,14 @@ p {
   max-height: 70vh;
   overflow: auto;
   background: #fff;
+}
+.map-viewport.can-pan .map-image img {
+  cursor: grab;
+  user-select: none;
+}
+.map-viewport.is-panning,
+.map-viewport.is-panning .map-image img {
+  cursor: grabbing;
 }
 .map-viewport:focus-visible {
   outline: 2px solid var(--fs-focus);
@@ -344,10 +378,11 @@ p {
 }
 .room-name-field {
   flex: 1 1 0;
+  min-inline-size: 0;
 }
 .room-site-field {
   flex: 0 0 auto;
-  min-inline-size: 8.5rem;
+  min-inline-size: 9.5rem;
 }
 .room-site-field label {
   display: block;
@@ -376,7 +411,7 @@ p {
   display: grid;
   gap: 8px;
   padding: 4px 0 0;
-  margin: 4px 0 0;
+  margin: 4px 0 12px;
   min-inline-size: 0;
   border: 0;
   border-block-start: 1px solid var(--fs-divider);
