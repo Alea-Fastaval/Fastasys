@@ -3,6 +3,7 @@ import { WEAR_ENTRY_PRIVILEGES } from '../../../features/wear/wear-links';
 
 export interface NavigationLink {
   label: string;
+  icon?: string;
   path?: string;
   queryParams?: Record<string, string>;
   privileges?: readonly string[];
@@ -186,20 +187,22 @@ export const navigation: readonly NavigationItem[] = [
     icon: 'setting',
     activePaths: ['/user-management'],
     links: [
-      { label: 'nav.users', path: '/user-management/users', adminOnly: true },
-      { label: 'infosysNav.roles', path: '/user-management/roles', adminOnly: true },
-      { label: 'infosysNav.privileges', path: '/user-management/rights', adminOnly: true },
-      { label: 'annualCalendar.title', path: '/user-management/aarshjul', adminOnly: true },
-      { label: 'infosysNav.generateNameBadges' },
-      { label: 'infosysNav.evaluationEmail' },
-      { label: 'organizerAreas.title', path: '/user-management/organizer-areas', adminOnly: true },
+      { label: 'nav.users', icon: 'user', path: '/user-management/users', adminOnly: true },
+      { label: 'infosysNav.roles', icon: 'team', path: '/user-management/roles', adminOnly: true },
+      { label: 'infosysNav.privileges', icon: 'key', path: '/user-management/rights', adminOnly: true },
+      { label: 'annualCalendar.title', icon: 'calendar', path: '/user-management/aarshjul', adminOnly: true },
+      { label: 'infosysNav.generateNameBadges', icon: 'idcard' },
+      { label: 'infosysNav.evaluationEmail', icon: 'message' },
+      { label: 'organizerAreas.title', icon: 'profile', path: '/user-management/organizer-areas', adminOnly: true },
       {
         label: 'emailTemplates.title',
+        icon: 'file-text',
         path: '/user-management/email-templates',
         privileges: ['email_template_edit'],
       },
       {
         label: 'catalog.title',
+        icon: 'appstore',
         path: '/user-management/components',
         adminOnly: true,
         dividerBefore: true,

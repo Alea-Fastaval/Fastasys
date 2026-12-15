@@ -75,6 +75,17 @@ describe('UsersComponent', () => {
     expect(component.availableRoles().length).toBe(2);
   });
 
+  it('renders the user list with compact table cells and row actions', async () => {
+    handleInit();
+    httpMock.expectOne('/api/users').flush(mockUsers);
+    httpMock.expectOne('/api/users/roles').flush(mockRoles);
+    await fixture.whenStable();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.ant-table.ant-table-small tbody tr')).not.toBeNull();
+    expect(root.querySelectorAll('.user-row-actions button.ant-btn-sm')).toHaveLength(2);
+  });
+
   it('uses the role deep link and does not assign roles to newly created users by default', () => {
     query.next(convertToParamMap({ roleId: '2' }));
     handleInit();
