@@ -244,8 +244,6 @@
         </div>
         } @else {
         <h2>{{ 'resources.roomMapChoosePin' | translate }}</h2>
-        } @if (notice(); as message) {
-        <p role="status">{{ message | translate }}</p>
         }
       </section>
     </div>
@@ -385,9 +383,7 @@
         </ng-template>
       </app-table>
     </div>
-    @if (notice(); as message) {
-    <p class="panel-info" role="status">{{ message | translate }}</p>
-    } }
+    }
   </section>
   }
 </div>
