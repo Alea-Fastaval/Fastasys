@@ -101,8 +101,6 @@ export const navigation: readonly NavigationItem[] = [
     activePaths: ['/resources/rooms'],
     links: [
       { label: 'nav.allRooms', path: '/resources/rooms', privileges: ROOM_VIEW_PRIVILEGES },
-      { label: 'nav.roomUsage' },
-      { label: 'nav.createRoom' },
       { label: 'nav.sleepingStatistics' },
     ],
   },
