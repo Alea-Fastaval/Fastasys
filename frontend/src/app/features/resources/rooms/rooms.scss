@@ -83,6 +83,9 @@ p {
 .table-scroll th[scope='col'] {
   vertical-align: bottom;
 }
+.table-scroll th[scope='col']::before {
+  display: none;
+}
 .table-scroll .room-description {
   min-width: 12rem;
   white-space: pre-line;
