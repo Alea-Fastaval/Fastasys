@@ -79,7 +79,8 @@ p {
   text-align: start;
   white-space: nowrap;
 }
-.table-scroll thead th {
+// The shared table renders the thead; only the projected th has this view's scope.
+.table-scroll th[scope='col'] {
   vertical-align: bottom;
 }
 .table-scroll .room-description {
@@ -94,8 +95,8 @@ p {
 }
 .attribute-heading > span {
   position: absolute;
-  inset-block-end: 0.6rem;
-  inset-inline-start: 0.65rem;
+  inset-block-end: var(--fs-row-header-padding-block);
+  inset-inline-start: var(--fs-row-header-padding-inline);
   max-inline-size: 9.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -103,12 +104,11 @@ p {
   transform-origin: left center;
 }
 .attribute-cell > span {
-  display: -webkit-box;
+  display: block;
+  max-inline-size: 8rem;
   overflow: hidden;
-  max-inline-size: 9.5rem;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .map-grid {
   display: grid;
