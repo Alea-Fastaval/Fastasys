@@ -300,3 +300,45 @@ p {
 .room-actions {
   flex-wrap: nowrap;
 }
+
+.map-preview-note {
+  padding: 6px 10px;
+  margin: 0 0 8px;
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+  background: var(--fs-raised);
+  overflow-wrap: anywhere;
+}
+
+.room-properties {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+}
+.room-properties div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.room-properties dt {
+  font-weight: 600;
+}
+.room-properties dd {
+  white-space: pre-wrap;
+  margin: 0;
+}
+.room-attribute-fields {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px 12px;
+  margin: 0;
+  min-inline-size: 0;
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+}
+.room-attribute-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}

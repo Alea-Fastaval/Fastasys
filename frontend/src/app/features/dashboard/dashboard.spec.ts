@@ -65,7 +65,10 @@ describe('Dashboard', () => {
     await vi.waitFor(() => expect(router.url).toBe(destination));
     harness.detectChanges();
     http.expectOne(dataUrl).flush(data);
-    if (dataUrl === '/api/rooms') http.expectOne('/api/room-maps').flush([]);
+    if (dataUrl === '/api/rooms') {
+      http.expectOne('/api/room-maps').flush([]);
+      http.expectOne('/api/room-attributes').flush([]);
+    }
   });
 
   it('distinguishes loading, failure, zero and unavailable figures', async () => {

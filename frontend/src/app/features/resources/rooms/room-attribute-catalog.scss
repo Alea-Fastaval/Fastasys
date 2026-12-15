@@ -1,0 +1,63 @@
+:host {
+  display: block;
+}
+
+.catalog,
+.editor,
+.field {
+  display: grid;
+  gap: 12px;
+}
+
+.toolbar,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.editor {
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+  padding: 14px;
+}
+
+.field {
+  gap: 6px;
+}
+
+.editor h3,
+.editor p,
+.error {
+  margin: 0;
+}
+
+.error {
+  color: var(--fs-danger);
+}
+
+.options {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.options > app-button {
+  justify-self: start;
+}
+
+.option-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+
+.option-row > app-button {
+  margin-block-end: 4px;
+}
+
+.option-row p {
+  grid-column: 1 / -1;
+}

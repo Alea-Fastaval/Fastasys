@@ -2,11 +2,11 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
-import { Button, Drawer, Icon, Input, Select, Table } from '@shared/components';
+import { Button, Checkbox, Drawer, Icon, Input, Select, Table } from '@shared/components';
 import { ButtonControl } from '../../../shared/components/button/button-control';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-import type { Room } from '@shared/types';
+import type { Room as CatalogRoom } from '@shared/types';
 import { ROOM_EDIT, ROOM_MAP_EDIT, ROOM_VIEW_PRIVILEGES } from '@shared/types/room-privileges';
 import {
   type MarkerPosition,
@@ -19,11 +19,21 @@ import {
   roomForMarker,
   roomMaps,
 } from './room-maps';
+import { RoomAttributeCatalog } from './room-attribute-catalog';
+import type { RoomAttributeDefinition, RoomAttributeValue } from './room-attributes';
+
+type Room = CatalogRoom & {
+  readonly attributes?: readonly RoomAttributeValue[];
+  readonly allowsSleeping?: boolean;
+  readonly sleepingCapacity?: number | null;
+};
+type AttributeDraft = Readonly<Partial<Record<number, RoomAttributeValue['value'] | null>>>;
 
 export const roomViewGuard: CanActivateFn = () =>
   inject(AuthService).hasPrivilege(...ROOM_VIEW_PRIVILEGES) || inject(Router).createUrlTree(['/']);
 
 const MAPS_API = '/api/room-maps';
+const ATTRIBUTES_API = '/api/room-attributes';
 
 interface MapPoint {
   readonly id: string;
@@ -36,13 +46,36 @@ interface RoomDraft {
   readonly name: string;
   readonly location: string;
   readonly capacity: number | null;
+  readonly allowsSleeping: boolean;
+  readonly sleepingCapacity: number | null;
   readonly description: string;
+  readonly attributes: AttributeDraft;
 }
-const emptyDraft: RoomDraft = { name: '', location: '', capacity: null, description: '' };
+const emptyDraft: RoomDraft = {
+  name: '',
+  location: '',
+  capacity: null,
+  allowsSleeping: false,
+  sleepingCapacity: null,
+  description: '',
+  attributes: {},
+};
 
 @Component({
   selector: 'app-rooms',
-  imports: [Button, ButtonControl, Drawer, FormsModule, Icon, Input, Select, Table, TranslatePipe],
+  imports: [
+    Button,
+    ButtonControl,
+    Checkbox,
+    Drawer,
+    FormsModule,
+    Icon,
+    Input,
+    RoomAttributeCatalog,
+    Select,
+    Table,
+    TranslatePipe,
+  ],
   templateUrl: './rooms.html',
   styleUrl: './rooms.scss',
 })
@@ -86,7 +119,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
   protected readonly mapBusy = signal(false);
   protected readonly images = signal<Record<string, { version: string; url: string }>>({});
   protected readonly positionsDraft = signal<readonly MarkerPosition[] | null>(null);
-  protected readonly pendingImage = signal<File | null>(null);
+  protected readonly pendingImage = signal<{ readonly file: File; readonly url: string } | null>(null);
   private drag: { pointerId: number; pin: MarkerPosition; startX: number; startY: number; moved: boolean } | null =
     null;
   private disposed = false;
@@ -102,7 +135,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
         const room = this.pinnedRoom(map, position);
         return { ...position, room, label: room?.name ?? position.id };
       })
-      .filter(pin => !pin.id.startsWith('room:') || !!pin.room);
+      .filter(pin => !!pin.room);
   });
   protected readonly points = computed<readonly MapPoint[]>(() => {
     const map = this.selectedMap();
@@ -121,6 +154,26 @@ export class RoomsComponent implements OnInit, OnDestroy {
     () => JSON.stringify(this.positionsDraft()) !== JSON.stringify(this.savedPositions()),
   );
   protected readonly zoom = signal(1);
+  protected readonly definitions = signal<RoomAttributeDefinition[] | null>(null);
+  protected readonly definitionsFailed = signal(false);
+  protected readonly editingDefinitions = signal(false);
+  protected readonly yesNo = computed(() => [
+    { value: true, label: this.i18n.translate('resources.roomAttributeYes') },
+    { value: false, label: this.i18n.translate('resources.roomAttributeNo') },
+  ]);
+  private readonly definitionById = computed(() => new Map(this.definitions()?.map(def => [def.id, def])));
+  protected readonly usedDropdownOptions = computed(() => {
+    const used = new Map<number, Set<string>>();
+    for (const room of this.rooms()) {
+      for (const { definitionId, value } of room.attributes ?? []) {
+        if (typeof value !== 'string' || this.definitionById().get(definitionId)?.type !== 'dropdown') continue;
+        const assigned = used.get(definitionId) ?? new Set<string>();
+        assigned.add(value);
+        used.set(definitionId, assigned);
+      }
+    }
+    return used;
+  });
   protected readonly draft = signal<RoomDraft | null>(null);
   protected readonly editingId = signal<number | null>(null);
   protected readonly deleteTarget = signal<Room | null>(null);
@@ -128,6 +181,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
   protected readonly saveFailed = signal(false);
   protected readonly deleteError = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
+  protected readonly attributeLimitExceeded = computed(() => Object.keys(this.draft()?.attributes ?? {}).length > 64);
   protected readonly validDraft = computed(() => {
     const draft = this.draft();
     return (
@@ -135,17 +189,26 @@ export class RoomsComponent implements OnInit, OnDestroy {
       !!draft.location.trim() &&
       draft.capacity !== null &&
       Number.isInteger(draft.capacity) &&
-      draft.capacity >= 0
+      draft.capacity >= 0 &&
+      (!draft.allowsSleeping ||
+        (draft.sleepingCapacity !== null &&
+          Number.isInteger(draft.sleepingCapacity) &&
+          draft.sleepingCapacity >= 0 &&
+          draft.sleepingCapacity <= 2147483647)) &&
+      !this.attributeLimitExceeded() &&
+      (this.definitions() ?? []).every(def => this.validAttribute(def, draft.attributes[def.id]))
     );
   });
 
   public ngOnInit(): void {
     this.load();
     this.loadMaps();
+    this.loadDefinitions();
   }
 
   public ngOnDestroy(): void {
     this.disposed = true;
+    this.discardImagePreview();
     Object.values(this.images()).forEach(image => URL.revokeObjectURL(image.url));
   }
 
@@ -168,6 +231,22 @@ export class RoomsComponent implements OnInit, OnDestroy {
   protected imagePath(map: RoomMap): string | null {
     if (!this.snapshot(map.id)?.hasCustomImage) return map.path;
     return this.images()[map.id]?.url ?? null;
+  }
+
+  protected previewImagePath(map: RoomMap): string | null {
+    return this.pendingImage()?.url ?? this.imagePath(map);
+  }
+
+  protected discardImagePreview(): void {
+    const preview = this.pendingImage();
+    if (preview) URL.revokeObjectURL(preview.url);
+    this.pendingImage.set(null);
+  }
+
+  protected previewImageFailed(url: string): void {
+    if (url !== this.pendingImage()?.url) return;
+    this.discardImagePreview();
+    this.mapError.set('resources.roomMapFileInvalid');
   }
 
   private loadImage(map: RoomMapSnapshot): void {
@@ -205,14 +284,14 @@ export class RoomsComponent implements OnInit, OnDestroy {
     this.selectedPointId.set(pin);
     this.hoveredPointId.set(null);
     this.zoom.set(1);
-    this.pendingImage.set(null);
+    this.discardImagePreview();
     this.mapSaved.set(null);
     this.notice.set(null);
   }
 
   protected closeMap(): void {
     this.selectedMap.set(null);
-    this.pendingImage.set(null);
+    this.discardImagePreview();
   }
 
   private pinnedRoom(map: RoomMap, pin: MarkerPosition): Room | undefined {
@@ -239,7 +318,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
   protected editMarkers(): void {
     this.mapError.set(null);
     this.mapSaved.set(null);
-    this.pendingImage.set(null);
+    this.discardImagePreview();
     this.positionsDraft.set(this.savedPositions());
   }
 
@@ -358,27 +437,38 @@ export class RoomsComponent implements OnInit, OnDestroy {
     input.value = '';
     if (!file) return;
     if (!['image/png', 'image/jpeg'].includes(file.type) || !file.size || file.size > 8 * 1024 * 1024) {
-      this.pendingImage.set(null);
+      this.discardImagePreview();
       this.mapError.set('resources.roomMapFileInvalid');
       return;
     }
-    this.pendingImage.set(file);
+    this.discardImagePreview();
+    this.mapSaved.set(null);
+    this.pendingImage.set({ file, url: URL.createObjectURL(file) });
   }
 
   protected replaceImage(): void {
     const map = this.selectedMap();
-    const file = this.pendingImage();
-    if (!map || !file || this.mapBusy() || this.positionsDraft()) return;
+    const preview = this.pendingImage();
+    if (!map || !preview || this.mapBusy() || this.positionsDraft()) return;
     const data = new FormData();
-    data.append('image', file);
+    data.append('image', preview.file);
     const version = this.snapshot(map.id)?.version;
     if (version) data.append('version', version);
     this.mapBusy.set(true);
     this.mapError.set(null);
     this.http.put<RoomMapSnapshot>(`${MAPS_API}/${map.id}/image`, data).subscribe({
       next: saved => {
+        if (this.disposed) return;
+        const imageVersion = saved.imageVersion;
+        if (imageVersion) {
+          const previous = this.images()[map.id];
+          this.images.update(images => ({ ...images, [map.id]: { url: preview.url, version: imageVersion } }));
+          if (previous) URL.revokeObjectURL(previous.url);
+          this.pendingImage.set(null); // The saved image now owns this object URL.
+        } else {
+          this.discardImagePreview();
+        }
         this.applySnapshot(saved);
-        this.pendingImage.set(null);
         this.mapSaved.set('resources.roomMapImageSaved');
       },
       error: (error: unknown) => this.mapWriteFailed(error),
@@ -404,8 +494,87 @@ export class RoomsComponent implements OnInit, OnDestroy {
     this.patchDraft({ capacity: value === '' || value === null ? null : Number(value) });
   }
 
+  protected changeAllowsSleeping(allowsSleeping: boolean): void {
+    this.patchDraft({ allowsSleeping, ...(allowsSleeping ? {} : { sleepingCapacity: null }) });
+  }
+
+  protected setSleepingCapacity(value: string | number | null): void {
+    this.patchDraft({ sleepingCapacity: value === '' || value === null ? null : Number(value) });
+  }
+
   protected changeZoom(step: number): void {
     this.zoom.update(zoom => Math.min(3, Math.max(1, zoom + step)));
+  }
+
+  protected loadDefinitions(): void {
+    this.definitionsFailed.set(false);
+    this.http.get<RoomAttributeDefinition[]>(ATTRIBUTES_API).subscribe({
+      next: definitions => this.definitions.set(definitions),
+      error: () => this.definitionsFailed.set(true),
+    });
+  }
+
+  protected readAttributes(room: Room): { readonly id: number; readonly name: string; readonly value: string }[] {
+    return (room.attributes ?? []).flatMap(({ definitionId, value }) => {
+      const definition = this.definitionById().get(definitionId);
+      if (!definition) return [];
+      const formatted =
+        definition.type === 'dropdown'
+          ? definition.options.find(option => option.id === value)?.label
+          : typeof value === 'boolean'
+            ? this.i18n.translate(value ? 'resources.roomAttributeYes' : 'resources.roomAttributeNo')
+            : String(value);
+      return formatted === undefined ? [] : [{ id: definitionId, name: definition.name, value: formatted }];
+    });
+  }
+
+  protected enableAttribute(definition: RoomAttributeDefinition, enabled: boolean): void {
+    this.changeAttribute(definition.id, enabled ? (definition.type === 'boolean' ? true : null) : undefined);
+  }
+
+  protected changeAttribute(id: number, value: RoomAttributeValue['value'] | null | undefined): void {
+    const draft = this.draft();
+    if (!draft) return;
+    const attributes =
+      value === undefined
+        ? Object.fromEntries(Object.entries(draft.attributes).filter(([key]) => Number(key) !== id))
+        : { ...draft.attributes, [id]: value };
+    this.patchDraft({ attributes });
+  }
+
+  protected booleanAttribute(value: AttributeDraft[number]): boolean | null {
+    return typeof value === 'boolean' ? value : null;
+  }
+
+  protected stringAttribute(value: AttributeDraft[number]): string | null {
+    return typeof value === 'string' ? value : null;
+  }
+
+  protected dropdownOptions(definition: RoomAttributeDefinition) {
+    return definition.options.map(option => ({ value: option.id, label: option.label }));
+  }
+
+  protected changeIntegerAttribute(id: number, value: string | number | null): void {
+    this.changeAttribute(id, value === '' || value === null ? null : Number(value));
+  }
+
+  private validAttribute(definition: RoomAttributeDefinition, value: AttributeDraft[number]): boolean {
+    if (value === undefined) return true;
+    switch (definition.type) {
+      case 'boolean':
+        return typeof value === 'boolean';
+      case 'integer':
+        return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 2147483647;
+      case 'text':
+      case 'longText':
+        return (
+          typeof value === 'string' &&
+          value.trim().length > 0 &&
+          value.trim().length <= (definition.type === 'text' ? 240 : 4000)
+        );
+      case 'dropdown':
+        return definition.options.some(option => option.id === value);
+    }
   }
 
   protected openCreate(): void {
@@ -423,7 +592,10 @@ export class RoomsComponent implements OnInit, OnDestroy {
       name: room.name,
       location: room.location,
       capacity: room.capacity,
+      allowsSleeping: room.allowsSleeping ?? false,
+      sleepingCapacity: room.sleepingCapacity ?? null,
       description: room.description,
+      attributes: Object.fromEntries((room.attributes ?? []).map(a => [a.definitionId, a.value])),
     });
   }
 
@@ -445,7 +617,17 @@ export class RoomsComponent implements OnInit, OnDestroy {
       name: draft.name.trim(),
       location: draft.location.trim(),
       capacity: draft.capacity,
+      allowsSleeping: draft.allowsSleeping,
+      sleepingCapacity: draft.allowsSleeping ? draft.sleepingCapacity : null,
       description: draft.description.trim(),
+      attributes:
+        this.definitions() === null
+          ? undefined
+          : Object.entries(draft.attributes).flatMap(([id, value]) =>
+              value === undefined || value === null
+                ? []
+                : [{ definitionId: Number(id), value: typeof value === 'string' ? value.trim() : value }],
+            ),
     };
     const request =
       id === null ? this.http.post<Room>('/api/rooms', data) : this.http.put<Room>(`/api/rooms/${id}`, data);

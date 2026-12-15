@@ -1,0 +1,133 @@
+<section class="catalog">
+  <div class="toolbar">
+    <app-button appearance="primary" icon="plus" [disabled]="busy()" (click)="openCreate()">
+      {{ 'resources.roomAttributeCreate' | translate }}
+    </app-button>
+  </div>
+
+  @if (draft(); as field) {
+  <form class="editor" (ngSubmit)="save()">
+    <h3>{{ (field.id === null ? 'resources.roomAttributeCreate' : 'resources.roomAttributeEdit') | translate }}</h3>
+    <app-input
+      [label]="'resources.roomAttributeName' | translate"
+      [ngModel]="field.name"
+      [ngModelOptions]="{ standalone: true }"
+      [maxlength]="maximumNameLength"
+      [disabled]="busy()"
+      required
+      autofocus
+      (ngModelChange)="patchDraft({ name: $event })"
+    />
+    <div class="field">
+      <span>{{ 'resources.roomAttributeType' | translate }}</span>
+      <app-select
+        [ariaLabel]="'resources.roomAttributeType' | translate"
+        [value]="field.type"
+        [options]="types()"
+        [disabled]="busy()"
+        (valueChange)="changeType($event)"
+      />
+    </div>
+    @if (field.type === 'dropdown') {
+    <fieldset class="field options">
+      <legend>{{ 'resources.roomAttributeOptions' | translate }}</legend>
+      @for (option of field.options; track option.id; let number = $index) {
+      <div class="option-row">
+        <app-input
+          [label]="('resources.roomAttributeOption' | translate) + ' ' + (number + 1)"
+          [ngModel]="option.label"
+          [ngModelOptions]="{ standalone: true }"
+          [maxlength]="maximumOptionLength"
+          [disabled]="busy()"
+          required
+          (ngModelChange)="editOption(option.id, $event)"
+        />
+        <app-button
+          appearance="quiet"
+          size="small"
+          icon="delete"
+          iconOnly
+          [tooltip]="(optionUsed(option.id) ? 'resources.roomAttributeOptionInUse' : 'resources.roomAttributeRemoveOption') | translate"
+          [disabled]="busy() || optionUsed(option.id)"
+          (click)="removeOption(option.id)"
+        />
+        @if (optionUsed(option.id)) {
+        <p>{{ 'resources.roomAttributeOptionInUse' | translate }}</p>
+        }
+      </div>
+      } @if (!optionListValid()) {
+      <p>{{ 'resources.roomAttributeOptionsInvalid' | translate }}</p>
+      }
+      <app-button icon="plus" [disabled]="busy() || field.options.length >= maximumOptions" (click)="addOption()">
+        {{ 'resources.roomAttributeAddOption' | translate }}
+      </app-button>
+    </fieldset>
+    }
+    <div class="actions">
+      <app-button [disabled]="busy()" (click)="cancel()">{{ 'resources.roomCancel' | translate }}</app-button>
+      <app-button type="submit" appearance="primary" [disabled]="busy() || !validName() || !optionListValid()">
+        {{ 'resources.roomAttributeSave' | translate }}
+      </app-button>
+    </div>
+  </form>
+  } @if (deleteTarget(); as target) {
+  <div class="editor delete-confirm">
+    <h3>{{ 'resources.roomAttributeDeleteConfirm' | translate }}</h3>
+    <p>{{ target.name }}</p>
+    <div class="actions">
+      <app-button [disabled]="busy()" (click)="cancel()">{{ 'resources.roomCancel' | translate }}</app-button>
+      <app-button appearance="danger" [disabled]="busy()" (click)="remove()">
+        {{ 'resources.roomAttributeDelete' | translate }}
+      </app-button>
+    </div>
+  </div>
+  } @if (error(); as message) {
+  <p class="error" role="alert">{{ message | translate }}</p>
+  }
+
+  <app-table
+    #table="fastasysTable"
+    size="small"
+    [data]="sorted()"
+    [showPagination]="sorted().length > 10"
+    [noResult]="'resources.roomAttributeEmpty' | translate"
+  >
+    <ng-template #tableHead>
+      <tr>
+        <th>{{ 'resources.roomAttributeName' | translate }}</th>
+        <th>{{ 'resources.roomAttributeType' | translate }}</th>
+        <th>{{ 'resources.roomActions' | translate }}</th>
+      </tr>
+    </ng-template>
+    <ng-template #tableBody>
+      @for (definition of table.displayedRows; track definition.id) {
+      <tr>
+        <td>{{ definition.name }}</td>
+        <td>{{ typeKeys[definition.type] | translate }}</td>
+        <td>
+          <div class="actions">
+            <app-button
+              icon="edit"
+              appearance="quiet"
+              size="small"
+              iconOnly
+              [tooltip]="('resources.roomAttributeEdit' | translate) + ': ' + definition.name"
+              [disabled]="busy()"
+              (click)="openEditor(definition)"
+            />
+            <app-button
+              icon="delete"
+              appearance="quiet"
+              size="small"
+              iconOnly
+              [tooltip]="('resources.roomAttributeDelete' | translate) + ': ' + definition.name"
+              [disabled]="busy()"
+              (click)="confirmDelete(definition)"
+            />
+          </div>
+        </td>
+      </tr>
+      }
+    </ng-template>
+  </app-table>
+</section>

@@ -3517,6 +3517,9 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AllowsSleeping")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Capacity")
                         .HasColumnType("integer");
 
@@ -3532,9 +3535,80 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("SleepingCapacity")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
-                    b.ToTable("Rooms");
+                    b.ToTable("Rooms", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Rooms_SleepingCapacity", "(\"AllowsSleeping\" AND \"SleepingCapacity\" IS NOT NULL AND \"SleepingCapacity\" >= 0) OR (NOT \"AllowsSleeping\" AND \"SleepingCapacity\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.RoomAttributeDefinition", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("OptionsJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameKey")
+                        .IsUnique();
+
+                    b.ToTable("RoomAttributeDefinitions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RoomAttributeDefinitions_Type", " \"Type\" IN ('boolean', 'integer', 'text', 'longText', 'dropdown') ");
+                        });
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.RoomAttributeValue", b =>
+                {
+                    b.Property<int>("RoomId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DefinitionId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool?>("BooleanValue")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("IntegerValue")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TextValue")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("RoomId", "DefinitionId");
+
+                    b.HasIndex("DefinitionId");
+
+                    b.ToTable("RoomAttributeValues", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RoomAttributeValues_OneValue", "num_nonnulls(\"BooleanValue\", \"IntegerValue\", \"TextValue\") = 1 AND (\"IntegerValue\" IS NULL OR \"IntegerValue\" >= 0)");
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Run", b =>
@@ -4909,6 +4983,23 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Role");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.RoomAttributeValue", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.RoomAttributeDefinition", "Definition")
+                        .WithMany()
+                        .HasForeignKey("DefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Room", null)
+                        .WithMany("Attributes")
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Definition");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Run", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.Room", "Room")
@@ -5289,6 +5380,8 @@ namespace Fastasys.ApiService.Data.Migrations
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Room", b =>
                 {
+                    b.Navigation("Attributes");
+
                     b.Navigation("Schedules");
                 });
 

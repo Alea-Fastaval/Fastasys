@@ -18,8 +18,9 @@
   @if (mapError(); as error) {
   <p role="alert">
     {{ error | translate }} @if (error === 'resources.roomMapReadFailed' || error === 'resources.roomMapConflict') {
-    <app-button size="small" [disabled]="mapBusy()" (click)="cancelMarkers(); loadMaps()"
-      >{{ (positionsDraft() ? 'resources.roomMapDiscardAndReload' : 'resources.roomRetry') | translate }}</app-button
+    <app-button size="small" [disabled]="mapBusy()" (click)="cancelMarkers(); discardImagePreview(); loadMaps()"
+      >{{ (positionsDraft() || pendingImage() ? 'resources.roomMapDiscardAndReload' : 'resources.roomRetry') | translate
+      }}</app-button
     >
     }
   </p>
@@ -28,6 +29,11 @@
   }
   <div class="map-grid">
     <section class="map-panel" [attr.aria-label]="'resources.roomMapTitle' | translate">
+      @if (pendingImage(); as preview) {
+      <p class="map-preview-note" role="status">
+        {{ 'resources.roomMapImagePreview' | translate }} · {{ preview.file.name }}
+      </p>
+      }
       <div
         #mapViewport
         class="map-viewport"
@@ -35,9 +41,9 @@
         role="region"
         [attr.aria-label]="'resources.roomMapScrollable' | translate"
       >
-        @if (imagePath(map); as path) {
+        @if (previewImagePath(map); as path) {
         <div #mapImage class="map-image" [style.width.%]="zoom() * 100">
-          <img [src]="path" [alt]="map.name" draggable="false" />
+          <img [src]="path" [alt]="map.name" draggable="false" (error)="previewImageFailed(path)" />
           @for (pin of pins(); track pin.id) {
           <div
             class="pin"
@@ -65,7 +71,15 @@
             >
               <app-icon type="environment" />
             </button>
-            <span class="pin-label" aria-hidden="true">{{ pin.label }}</span>
+            <div class="pin-label" aria-hidden="true">
+              <strong>{{ pin.label }}</strong>
+              @if (pin.room; as room) { @for (attribute of readAttributes(room); track attribute.id) {
+              <div>
+                {{ attribute.name }}: {{ attribute.value.length > 96 ? attribute.value.slice(0, 96) + '…' :
+                attribute.value }}
+              </div>
+              } }
+            </div>
           </div>
           }
         </div>
@@ -110,19 +124,18 @@
             >{{ 'resources.roomCancel' | translate }}</app-button
           >
           } @else {
-          <app-button icon="edit" [disabled]="mapBusy() || !imagePath(map)" (click)="editMarkers()"
+          <app-button icon="edit" [disabled]="mapBusy() || !!pendingImage() || !imagePath(map)" (click)="editMarkers()"
             >{{ 'resources.roomMapEditMarkers' | translate }}</app-button
           >
           <input #mapFile hidden type="file" accept="image/png,image/jpeg" (change)="chooseImage(mapFile)" />
           <app-button icon="picture" [disabled]="mapBusy()" (click)="mapFile.click()"
             >{{ 'resources.roomMapChooseFile' | translate }}</app-button
           >
-          @if (pendingImage(); as file) {
-          <span>{{ file.name }}</span>
+          @if (pendingImage()) {
           <app-button appearance="primary" [disabled]="mapBusy()" (click)="replaceImage()"
             >{{ 'resources.roomMapReplace' | translate }}</app-button
           >
-          <app-button [disabled]="mapBusy()" (click)="pendingImage.set(null)"
+          <app-button [disabled]="mapBusy()" (click)="discardImagePreview()"
             >{{ 'resources.roomCancel' | translate }}</app-button
           >
           } }
@@ -190,9 +203,20 @@
         </header>
         <div aria-live="polite">
           <p>{{ 'resources.capacity' | translate }}: {{ room.capacity }}</p>
-          @if (room.description) {
+          @if (room.allowsSleeping) {
+          <p>{{ 'resources.roomSleepingCapacity' | translate }}: {{ room.sleepingCapacity }}</p>
+          } @if (room.description) {
           <p class="room-description">{{ room.description }}</p>
-          } @if (!point.pin) {
+          } @if (readAttributes(room); as properties) { @if (properties.length) {
+          <dl class="room-properties">
+            @for (property of properties; track property.id) {
+            <div>
+              <dt>{{ property.name }}</dt>
+              <dd>{{ property.value }}</dd>
+            </div>
+            }
+          </dl>
+          } } @if (!point.pin) {
           <p>{{ 'resources.roomMapUnplaced' | translate }}</p>
           }
         </div>
@@ -214,9 +238,14 @@
       <p>{{ 'resources.roomsSubtitle' | translate }}</p>
     </div>
     @if (mayEditRooms()) {
-    <app-button appearance="primary" icon="plus" (click)="openCreate()"
-      >{{ 'resources.roomCreate' | translate }}</app-button
-    >
+    <div class="actions">
+      <app-button icon="setting" (click)="editingDefinitions.set(true)"
+        >{{ 'resources.roomAttributes' | translate }}</app-button
+      >
+      <app-button appearance="primary" icon="plus" (click)="openCreate()"
+        >{{ 'resources.roomCreate' | translate }}</app-button
+      >
+    </div>
     }
   </header>
 
@@ -366,6 +395,19 @@
         [ngModel]="room.capacity"
         (ngModelChange)="setCapacity($event)"
       />
+      <app-checkbox [checked]="room.allowsSleeping" (checkedChange)="changeAllowsSleeping($event)">
+        {{ 'resources.roomAllowsSleeping' | translate }}
+      </app-checkbox>
+      @if (room.allowsSleeping) {
+      <app-input
+        type="number"
+        [label]="'resources.roomSleepingCapacity' | translate"
+        [min]="0"
+        [max]="2147483647"
+        [ngModel]="room.sleepingCapacity"
+        (ngModelChange)="setSleepingCapacity($event)"
+      />
+      }
       <app-input
         [label]="'resources.roomDescription' | translate"
         [multiline]="true"
@@ -373,7 +415,66 @@
         [ngModel]="room.description"
         (ngModelChange)="patchDraft({description: $event})"
       />
-      @if (saveFailed()) {
+      @if (definitions(); as attributes) { @if (attributes.length) {
+      <fieldset class="room-attribute-fields">
+        <legend>{{ 'resources.roomAttributes' | translate }}</legend>
+        @for (attribute of attributes; track attribute.id) {
+        <div class="room-attribute-field">
+          <app-checkbox
+            [checked]="room.attributes[attribute.id] !== undefined"
+            [disabled]="saving()"
+            (checkedChange)="enableAttribute(attribute, $event)"
+            >{{ attribute.name }}</app-checkbox
+          >
+          @if (room.attributes[attribute.id] !== undefined) { @switch (attribute.type) { @case ('boolean') {
+          <app-select
+            [ariaLabel]="attribute.name"
+            [disabled]="saving()"
+            [options]="yesNo()"
+            [value]="booleanAttribute(room.attributes[attribute.id])"
+            (valueChange)="changeAttribute(attribute.id, $event)"
+          />
+          } @case ('integer') {
+          <app-input
+            type="number"
+            [min]="0"
+            [max]="2147483647"
+            [ariaLabel]="attribute.name"
+            [ngModel]="room.attributes[attribute.id]"
+            (ngModelChange)="changeIntegerAttribute(attribute.id, $event)"
+          />
+          } @case ('longText') {
+          <app-input
+            [multiline]="true"
+            [maxlength]="4000"
+            [ariaLabel]="attribute.name"
+            [ngModel]="room.attributes[attribute.id]"
+            (ngModelChange)="changeAttribute(attribute.id, $event)"
+          />
+          } @case ('dropdown') {
+          <app-select
+            [ariaLabel]="attribute.name"
+            [disabled]="saving()"
+            [options]="dropdownOptions(attribute)"
+            [value]="stringAttribute(room.attributes[attribute.id])"
+            (valueChange)="changeAttribute(attribute.id, $event)"
+          />
+          } @case ('text') {
+          <app-input
+            [maxlength]="240"
+            [ariaLabel]="attribute.name"
+            [ngModel]="room.attributes[attribute.id]"
+            (ngModelChange)="changeAttribute(attribute.id, $event)"
+          />
+          } } }
+        </div>
+        } @if (attributeLimitExceeded()) {
+        <p role="alert">{{ 'resources.roomAttributeLimit' | translate }}</p>
+        }
+      </fieldset>
+      } } @else if (definitionsFailed()) {
+      <p role="alert">{{ 'resources.roomAttributesLoadFailed' | translate }}</p>
+      } @if (saveFailed()) {
       <p role="alert">{{ 'resources.roomSaveFailed' | translate }}</p>
       }
       <div class="actions">
@@ -408,6 +509,26 @@
         >
       </div>
     </div>
+    }
+  </ng-template>
+</app-drawer>
+
+<app-drawer
+  [visible]="editingDefinitions()"
+  [title]="'resources.roomAttributes' | translate"
+  width="min(42rem, 100vw)"
+  (closed)="editingDefinitions.set(false)"
+>
+  <ng-template>
+    @if (definitions(); as attributes) {
+    <app-room-attribute-catalog
+      [definitions]="attributes"
+      [usedOptions]="usedDropdownOptions()"
+      (changed)="definitions.set($event)"
+    />
+    } @else if (definitionsFailed()) {
+    <p role="alert">{{ 'resources.roomAttributesLoadFailed' | translate }}</p>
+    <app-button (click)="loadDefinitions()">{{ 'resources.roomRetry' | translate }}</app-button>
     }
   </ng-template>
 </app-drawer>

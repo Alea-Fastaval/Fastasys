@@ -92,6 +92,8 @@
 @btn-shadow: none;
 @btn-primary-shadow: none;
 @btn-text-shadow: none;
+@input-bg: var(--fs-select-background);
+@input-disabled-bg: var(--fs-select-disabled-background);
 @input-hover-border-color: var(--fs-focus);
 @input-placeholder-color: var(--fs-muted);
 @checkbox-check-color: @ink;
@@ -104,6 +106,7 @@
 @modal-content-bg: var(--fs-raised);
 @modal-header-bg: var(--fs-raised);
 @drawer-bg: var(--fs-raised);
+@picker-bg: var(--fs-select-background);
 @picker-panel-bg: var(--fs-raised);
 @card-padding-base: 16px;
 @card-radius: 12px;
@@ -318,12 +321,9 @@ input.ant-input:is([type='date'], [type='datetime-local'], [type='time']):not(:d
   color: var(--fs-muted);
 }
 
-.ant-select-clear {
-  background: var(--fs-select-background);
-}
-
+.ant-select-clear,
 .ant-picker-clear {
-  background: var(--fs-surface);
+  background: var(--fs-select-background);
 }
 
 .ant-steps-item-process .ant-steps-item-icon > .ant-steps-icon,

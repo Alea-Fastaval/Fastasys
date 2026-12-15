@@ -59,17 +59,20 @@ public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestW
     {
         using var client = await new TestHelper(factory).CreateClientWithPrivilegeAsync("room_edit");
         var room = await CreateRoomAsync(client, Fields);
-        Assert.Equal(new RoomDto(room.Id, "B34", "Skolen", 30, "Projektor"), room);
+        Assert.Equal(new RoomDto(room.Id, "B34", "Skolen", 30, "Projektor"), room with { Attributes = [] });
+        Assert.Empty(room.Attributes);
 
         var url = $"/api/rooms/{room.Id}";
         using var updated = await client.PutAsJsonAsync(url, Fields with { Name = "B35", Capacity = 42, Description = null }, Ct);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var expected = new RoomDto(room.Id, "B35", "Skolen", 42, "");
-        Assert.Equal(expected, await updated.Content.ReadFromJsonAsync<RoomDto>(Ct));
+        var updatedRoom = await updated.Content.ReadFromJsonAsync<RoomDto>(Ct);
+        Assert.NotNull(updatedRoom);
+        Assert.Equal(expected, updatedRoom with { Attributes = [] });
 
         var rooms = await client.GetFromJsonAsync<RoomDto[]>("/api/rooms", Ct);
         Assert.NotNull(rooms);
-        Assert.Contains(expected, rooms);
+        Assert.Contains(rooms, item => expected == item with { Attributes = [] });
 
         using var deleted = await client.DeleteAsync(url, Ct);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
@@ -102,7 +105,7 @@ public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestW
 
         var rooms = await client.GetFromJsonAsync<RoomDto[]>("/api/rooms", Ct);
         Assert.NotNull(rooms);
-        Assert.Contains(room, rooms);
+        Assert.Contains(rooms, item => room with { Attributes = [] } == item with { Attributes = [] });
     }
 
     [Theory]
