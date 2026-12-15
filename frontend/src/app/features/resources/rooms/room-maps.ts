@@ -9,6 +9,7 @@ interface RoomMapPin {
 export interface RoomMap {
   readonly id: string;
   readonly name: string;
+  readonly siteLabelKey: string;
   readonly path: string;
   readonly locationAliases: readonly string[];
   readonly pins: readonly RoomMapPin[];
@@ -17,6 +18,7 @@ export const roomMaps: readonly RoomMap[] = [
   {
     id: 'mariagerfjord-2026',
     name: 'Mariagerfjord Gymnasium',
+    siteLabelKey: 'resources.roomSiteSchool',
     path: '/assets/room-maps/mariagerfjord-2026.png',
     locationAliases: ['mariagerfjord gymnasium', 'mariagerfjord gymnasie', 'mariagerfjord', 'gymnasiet', 'gymnasium'],
     pins: [
@@ -31,6 +33,7 @@ export const roomMaps: readonly RoomMap[] = [
   {
     id: 'hobro-2026',
     name: 'Hobro Idrætscenter',
+    siteLabelKey: 'resources.roomSiteSportsCentre',
     path: '/assets/room-maps/hobro-2026.png',
     locationAliases: ['hobro idrætscenter', 'hobro idrætcenter', 'idrætscentret', 'idrætscenteret', 'idrætscenter'],
     pins: [
@@ -91,9 +94,48 @@ export function markerPositions(map: RoomMap, snapshot?: RoomMapSnapshot): reado
   return snapshot?.hasCustomMarkers ? snapshot.markers : map.pins.map(({ label: id, x, y }) => ({ id, x, y }));
 }
 
+export interface RoomMarker<R extends Room> extends MarkerPosition {
+  readonly room: R;
+  readonly label: string;
+  readonly unplaced: boolean;
+}
+
+// Unlocated rooms have a temporary pin at the top left. Only a pin the editor
+// moves becomes a saved location; opening the map must not write coordinates.
+const unplacedPosition = { x: 0.065, y: 0.15 } as const;
+
+export function roomMarkers<R extends Room>(
+  map: RoomMap,
+  rooms: readonly R[],
+  positions: readonly MarkerPosition[],
+): RoomMarker<R>[] {
+  const venueRooms = rooms.filter(room => mapForRoom(room)?.id === map.id);
+  const positionById = new Map(positions.map(position => [position.id, position]));
+  const references = new Map<number, MarkerPosition>();
+  for (const reference of map.pins) {
+    const position = positionById.get(reference.label);
+    if (!position) continue;
+    const room = roomForMarker(map, reference, venueRooms);
+    if (room && !references.has(room.id)) references.set(room.id, position);
+  }
+  return venueRooms.map(room => {
+    const id = `room:${room.id}`;
+    const position = positionById.get(id) ?? references.get(room.id);
+    return {
+      ...(position ?? { id, ...unplacedPosition }),
+      room,
+      label: room.name,
+      unplaced: !position,
+    };
+  });
+}
+
 export function movePosition(id: string, x: number, y: number, positions: readonly MarkerPosition[]) {
   const clamp = (value: number) => Math.round(Math.max(0, Math.min(1, value)) * 10000) / 10000;
-  return positions.map(pin => (pin.id === id ? { id, x: clamp(x), y: clamp(y) } : pin));
+  const moved = { id, x: clamp(x), y: clamp(y) };
+  return positions.some(pin => pin.id === id)
+    ? positions.map(pin => (pin.id === id ? moved : pin))
+    : [...positions, moved];
 }
 
 // Ignore normal pointer jitter when selecting a pin. No grid, so placement remains precise.

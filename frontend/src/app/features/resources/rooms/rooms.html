@@ -5,11 +5,11 @@
   </app-button>
   <header class="page-header">
     <div>
-      <h1>{{ 'resources.roomMapTitle' | translate }} - {{ map.name }}</h1>
+      <h1>{{ 'resources.roomMapTitle' | translate }} - {{ map.siteLabelKey | translate }}</h1>
     </div>
     <app-select
       [ariaLabel]="'resources.roomMapSite' | translate"
-      [options]="mapOptions"
+      [options]="mapOptions()"
       [value]="map.id"
       [disabled]="!!positionsDraft() || mapBusy()"
       (valueChange)="changeMap($event)"
@@ -37,6 +37,8 @@
       <div
         #mapViewport
         class="map-viewport"
+        appRoomMapPan
+        [panEnabled]="zoom() > 1"
         tabindex="0"
         role="region"
         [attr.aria-label]="'resources.roomMapScrollable' | translate"
@@ -47,6 +49,7 @@
             [src]="path"
             [alt]="map.name"
             draggable="false"
+            data-room-map-pan-surface
             (load)="revealSelectedPoint()"
             (error)="previewImageFailed(path)"
           />
@@ -73,6 +76,7 @@
               (pointermove)="dragMarker($event, mapImage)"
               (pointerup)="endDrag($event)"
               (pointercancel)="endDrag($event, true)"
+              (lostpointercapture)="endDrag($event, true)"
               (keydown)="nudgeMarker($event, pin)"
             >
               <app-icon type="environment" />
@@ -162,15 +166,10 @@
             [placeholder]="'resources.roomMapSelectRoom' | translate"
             [options]="pointOptions()"
             [value]="selectedPointId()"
-            [disabled]="mapBusy()"
+            [disabled]="mapBusy() || !pointOptions().length"
             searchable
             (valueChange)="choosePoint($event, true)"
           />
-          @if (positionsDraft() && activePoint()?.room && !activePoint()?.pin) {
-          <app-button [disabled]="mapBusy()" (click)="addMarker()"
-            >{{ 'resources.roomMapAddMarker' | translate }}</app-button
-          >
-          }
         </div>
         <ul class="map-points">
           @for (point of points(); track point.id) {
@@ -181,8 +180,8 @@
               class="map-chip"
               type="button"
               [attr.aria-pressed]="selectedPointId() === point.id"
-              [attr.aria-description]="point.pin ? null : ('resources.roomMapUnplaced' | translate)"
-              [appTooltip]="point.pin ? null : (point.label + ' · ' + ('resources.roomMapUnplaced' | translate))"
+              [attr.aria-description]="!point.unplaced ? null : ('resources.roomMapUnplaced' | translate)"
+              [appTooltip]="!point.unplaced ? null : (point.label + ' · ' + ('resources.roomMapUnplaced' | translate))"
               (click)="choosePoint(point.id, true)"
               (mouseenter)="previewPoint(point.id, true)"
               (mouseleave)="previewPoint(point.id, false)"
@@ -196,9 +195,9 @@
         </ul>
       </section>
       <section class="room-panel panel-info room-details" [attr.aria-label]="'resources.roomMapSelected' | translate">
-        @if (activePoint(); as point) { @if (point.room; as room) {
+        @if (activePoint(); as point) { @let room = point.room;
         <header class="room-details-header">
-          <h2 aria-live="polite">{{ room.name }} @if (room.location) { · {{ room.location }} }</h2>
+          <h2 aria-live="polite">{{ room.name }} · {{ map.siteLabelKey | translate }}</h2>
           @if (mayEditRooms()) {
           <app-button
             appearance="quiet"
@@ -239,14 +238,11 @@
             </div>
             }
           </dl>
-          } @if (!point.pin) {
+          } @if (point.unplaced) {
           <p>{{ 'resources.roomMapUnplaced' | translate }}</p>
           }
         </div>
         } @else {
-        <h2>{{ point.label }}</h2>
-        <p>{{ 'resources.roomMapNoLink' | translate }}</p>
-        } } @else {
         <h2>{{ 'resources.roomMapChoosePin' | translate }}</h2>
         } @if (notice(); as message) {
         <p role="status">{{ message | translate }}</p>
@@ -329,9 +325,14 @@
         <ng-template #tableHead>
           <tr>
             <th scope="col">{{ 'resources.roomName' | translate }}</th>
-            <th scope="col">{{ 'resources.location' | translate }}</th>
             <th scope="col">{{ 'resources.capacity' | translate }}</th>
             <th scope="col">{{ 'resources.roomDescription' | translate }}</th>
+            <th scope="col">{{ 'resources.location' | translate }}</th>
+            @for (attribute of tableAttributes(); track attribute.id) {
+            <th scope="col" class="attribute-heading">
+              <span [appTooltip]="attribute.name" tooltipOnlyWhenClipped>{{ attribute.name }}</span>
+            </th>
+            }
             <th scope="col">{{ 'resources.roomActions' | translate }}</th>
           </tr>
         </ng-template>
@@ -339,12 +340,18 @@
           @for (room of roomTable.displayedRows; track room.id) {
           <tr>
             <th scope="row">{{ room.name }}</th>
-            <td>{{ room.location || '—' }}</td>
             <td>{{ room.capacity }}</td>
-            <td>{{ room.description || '—' }}</td>
+            <td class="room-description">{{ room.description || '—' }}</td>
+            <td>{{ room.location || '—' }}</td>
+            @let values = tableAttributeValues().get(room.id); @for (attribute of tableAttributes(); track attribute.id)
+            { @let value = values?.get(attribute.id);
+            <td class="attribute-cell">
+              <span [appTooltip]="value ?? null" tooltipOnlyWhenClipped>{{ value ?? '—' }}</span>
+            </td>
+            }
             <td>
               <div class="actions room-actions">
-                @if (pinnedMapFor(room); as map) {
+                @if (venueMapFor(room); as map) {
                 <app-button
                   size="small"
                   appearance="quiet"
@@ -408,7 +415,7 @@
             inputId="room-site"
             [ariaLabel]="'resources.location' | translate"
             [placeholder]="'resources.roomMapSite' | translate"
-            [options]="roomSiteOptions()"
+            [options]="mapOptions()"
             [value]="draftSite()"
             (valueChange)="changeDraftSite($event)"
           />

@@ -7,6 +7,7 @@ import {
   movePosition,
   roomForMarker,
   roomMaps,
+  roomMarkers,
   roomPinDragStarted,
 } from './room-maps';
 
@@ -61,6 +62,34 @@ describe('venue map marker drafts', () => {
     const saved = markerPositions(roomMaps[0], snapshot);
     expect(movePosition('B34', 1.15, -0.02, saved)).toEqual([{ id: 'B34', x: 1, y: 0 }]);
     expect(saved).toEqual([{ id: 'B34', x: 0.3, y: 0.7 }]);
+  });
+
+  it('provides top-left pins only for unplaced rooms at the selected venue', () => {
+    const gym = roomMaps[0];
+    const b34 = room(1, 'B34', 'Gymnasiet');
+    const fresh = room(2, 'Nyt lokale', 'Mariagerfjord Gymnasium');
+    const other = room(3, 'Idrætshal', 'Idrætscenteret');
+    const saved = markerPositions(gym, snapshot);
+    expect(roomMarkers(gym, [b34, fresh, other], saved)).toEqual([
+      { id: 'B34', x: 0.3, y: 0.7, room: b34, label: b34.name, unplaced: false },
+      { id: 'room:2', x: 0.065, y: 0.15, room: fresh, label: fresh.name, unplaced: true },
+    ]);
+    expect(saved).toEqual(snapshot.markers);
+  });
+
+  it('materializes only a moved pin and prefers it to an approximate reference location', () => {
+    const gym = roomMaps[0];
+    const b34 = room(1, 'B34', 'Gymnasiet');
+    const fresh = room(2, 'Nyt lokale', 'Gymnasiet');
+    const saved = markerPositions(gym, snapshot);
+    const draft = movePosition('room:2', 0.67127, 0.41999, saved);
+    expect(draft).toEqual([...saved, { id: 'room:2', x: 0.6713, y: 0.42 }]);
+    expect(roomMarkers(gym, [b34, fresh], draft)[1]).toMatchObject({ unplaced: false, x: 0.6713, y: 0.42 });
+    expect(roomMarkers(gym, [b34, fresh], saved)[1]).toMatchObject({ unplaced: true });
+    const exact = movePosition('room:1', 0.1, 0.2, draft);
+    expect(roomMarkers(gym, [b34], exact)).toEqual([
+      { id: 'room:1', x: 0.1, y: 0.2, room: b34, label: b34.name, unplaced: false },
+    ]);
   });
 
   it('keeps saved markers and untouched defaults when a drawing is replaced', () => {
