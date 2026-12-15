@@ -35,7 +35,7 @@ import { IdCardsPrintComponent } from './features/id-cards/id-cards-print/id-car
 import { CheckInComponent } from './features/check-in/check-in';
 import { FoodComponent } from './features/resources/food/food';
 import { FoodPickupComponent } from './features/resources/food/food-pickup';
-import { RoomsComponent } from './features/resources/rooms/rooms';
+import { RoomsComponent, roomViewGuard } from './features/resources/rooms/rooms';
 import { WearOverviewComponent, wearWorkspaceGuard } from './features/wear/wear-overview/wear-overview';
 import { WearTypesComponent } from './features/wear/wear-types/wear-types';
 import { WearTypeDetailComponent } from './features/wear/wear-type-detail/wear-type-detail';
@@ -395,7 +395,7 @@ export const routes: Routes = [
   {
     path: 'resources/rooms',
     component: RoomsComponent,
-    canActivate: [authGuard],
+    canActivate: [authGuard, roomViewGuard],
     data: { page: ['infosysNav.rooms', 'infosysNav.allRooms'] },
   },
   { path: 'resources', redirectTo: 'resources/food', pathMatch: 'full' },

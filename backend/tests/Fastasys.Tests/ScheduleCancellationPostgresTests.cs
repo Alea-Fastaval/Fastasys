@@ -182,14 +182,24 @@ public class ScheduleCancellationPostgresTests
 
         var participant = await AddHistoricalParticipantAsync("Original");
         var other = await AddHistoricalParticipantAsync("New signup");
-        var room = new Room { Name = "Cancellation test room" };
+        // The current Room entity includes columns added after this historical migration.
+        var roomIds = await db
+            .Database.SqlQuery<int>(
+                $"""
+                INSERT INTO "Rooms" ("Name", "Location", "Capacity", "Description")
+                VALUES ('Cancellation test room', '', 0, '')
+                RETURNING "Id" AS "Value"
+                """
+            )
+            .ToListAsync(Ct);
+        var roomId = roomIds.Single();
         var activity = new Activity
         {
             Title = "Cancellation test",
             KarmaType = KarmaType.Big,
             MaxPlayersPerTeam = 4,
         };
-        db.AddRange(room, activity);
+        db.Add(activity);
         await db.SaveChangesAsync(Ct);
         var start = new DateTime(2027, 3, 24, 9, 0, 0, DateTimeKind.Utc);
         var end = start.AddHours(4);
@@ -219,7 +229,7 @@ public class ScheduleCancellationPostgresTests
         var run = new Run
         {
             ScheduleId = scheduleId,
-            RoomId = room.Id,
+            RoomId = roomId,
             Number = 1,
         };
         run.Seats.Add(new RunSeat { ParticipantId = participant.Id, SeatNumber = 1 });
@@ -326,7 +336,7 @@ public class ScheduleCancellationPostgresTests
             var competingRun = new Run
             {
                 ScheduleId = competing.Id,
-                RoomId = room.Id,
+                RoomId = roomId,
                 Number = 1,
             };
             reserving.Add(competingRun);

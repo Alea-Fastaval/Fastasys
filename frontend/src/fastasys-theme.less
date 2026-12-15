@@ -92,6 +92,8 @@
 @btn-shadow: none;
 @btn-primary-shadow: none;
 @btn-text-shadow: none;
+@input-bg: var(--fs-select-background);
+@input-disabled-bg: var(--fs-select-disabled-background);
 @input-hover-border-color: var(--fs-focus);
 @input-placeholder-color: var(--fs-muted);
 @checkbox-check-color: @ink;
@@ -99,14 +101,18 @@
 @divider-color: var(--fs-divider);
 @select-item-selected-bg: var(--fs-selected);
 @select-item-active-bg: var(--fs-selected);
-@select-dropdown-bg: var(--fs-raised);
+@select-background: var(--fs-select-background);
+@select-dropdown-bg: var(--fs-select-background);
 @modal-content-bg: var(--fs-raised);
 @modal-header-bg: var(--fs-raised);
 @drawer-bg: var(--fs-raised);
+@picker-bg: var(--fs-select-background);
 @picker-panel-bg: var(--fs-raised);
 @card-padding-base: 16px;
 @card-radius: 12px;
 @tag-border-radius: 999px;
+@tooltip-bg: var(--fs-tooltip-background);
+@tooltip-color: var(--fs-tooltip-text);
 
 :root {
   color-scheme: light dark;
@@ -114,6 +120,8 @@
   --fs-canvas: light-dark(@canvas, #101d2a);
   --fs-surface: light-dark(#ffedda, #192b3b);
   --fs-raised: light-dark(#ffedda, #23384a);
+  --fs-select-background: light-dark(#fff9f1, #34536a);
+  --fs-select-disabled-background: color-mix(in srgb, var(--fs-select-background) 55%, var(--fs-canvas));
   --fs-masthead: light-dark(#e7aa65, #152534);
   --fs-on-masthead-muted: light-dark(#513824, #b8c7d6);
   --fs-sidebar: light-dark(var(--fs-surface), var(--fs-masthead));
@@ -131,7 +139,9 @@
   --fs-selected: light-dark(@selected, #23384a);
   --fs-control-border: light-dark(@control-border, #7b93a8);
   --fs-divider: light-dark(@separator, #2d455b);
-  --fs-focus: light-dark(@navy, @fastaval-blue);
+  --fs-focus: light-dark(#595959, #e0e0e0);
+  --fs-tooltip-background: #eeeeee;
+  --fs-tooltip-text: #171717;
   --fs-success: light-dark(@success, #a7e4c3);
   --fs-success-bg: light-dark(@success-bg, #233d30);
   --fs-warning: light-dark(@warning, #ffd391);
@@ -247,8 +257,15 @@ a.ant-btn {
   background: var(--fs-primary);
 }
 
+// Selection remains a fill/weight treatment, not a second focus ring.
+app-input .ant-input:focus,
+.ant-picker.ant-picker-focused {
+  box-shadow: none;
+}
+
 .ant-btn:focus-visible,
 .ant-input:focus-visible,
+.ant-picker:has(input:focus-visible),
 .ant-select:has(input:focus-visible) .ant-select-selector,
 .ant-checkbox:has(input:focus-visible) .ant-checkbox-inner {
   outline: 2px solid var(--fs-focus);
@@ -277,6 +294,14 @@ app-select .ant-select {
   .ant-select-selection-placeholder {
     box-sizing: border-box;
     min-inline-size: 0;
+  }
+
+  &.ant-select-focused:not(.ant-select-disabled) .ant-select-selector {
+    box-shadow: none;
+  }
+
+  &.ant-select-disabled:not(.ant-select-customize-input) .ant-select-selector {
+    background: var(--fs-select-disabled-background);
   }
 }
 
@@ -313,7 +338,7 @@ input.ant-input:is([type='date'], [type='datetime-local'], [type='time']):not(:d
 
 .ant-select-clear,
 .ant-picker-clear {
-  background: var(--fs-surface);
+  background: var(--fs-select-background);
 }
 
 .ant-steps-item-process .ant-steps-item-icon > .ant-steps-icon,
@@ -400,6 +425,13 @@ input.ant-input:is([type='date'], [type='datetime-local'], [type='time']):not(:d
   color: var(--fs-muted);
 }
 
+.ant-tooltip-inner {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: min(60vh, 24rem);
+  overflow: auto;
+}
+
 // Keep page numbers readable and visibly selected in both Fastasys themes.
 .ant-table-pagination.ant-pagination {
   flex-wrap: wrap;
@@ -408,10 +440,11 @@ input.ant-input:is([type='date'], [type='datetime-local'], [type='time']):not(:d
 
 .ant-pagination .ant-pagination-item.ant-pagination-item-active {
   background: var(--fs-selected);
-  border-color: var(--fs-focus);
+  border-color: transparent;
 
   a {
     color: var(--fs-link);
+    font-weight: 700;
   }
 }
 
@@ -441,11 +474,46 @@ input.ant-input:is([type='date'], [type='datetime-local'], [type='time']):not(:d
 
 // Keep existing custom cell backgrounds, row selection and hover above the default stripe.
 :where(
-  .ant-table-tbody > tr:nth-child(even of :not(.ant-table-placeholder, [nz-table-measure-row], [aria-hidden='true'])):not(:hover, :focus-within, .ant-table-row-selected) >
-    :is(td, th[scope='row']):not(.ant-table-cell-row-hover)
+  .ant-table-tbody
+    > tr:nth-child(even of :not(.ant-table-placeholder, [nz-table-measure-row], [aria-hidden='true'])):not(
+      :hover,
+      :focus-within,
+      .ant-table-row-selected
+    )
+    > :is(td, th[scope='row']):not(.ant-table-cell-row-hover)
 ),
 :where(table:not(.ant-table table) > tbody > tr:nth-child(even):not([aria-selected='true'])) {
   background-color: var(--fs-active-table-stripe);
+}
+
+// Keep semantic row headers aligned with the data cells for each shared-table size.
+// NG-ZORRO's default padding and dividers only include td in tbody.
+:where(app-table) .ant-table {
+  --fs-row-header-padding-block: @table-padding-vertical;
+  --fs-row-header-padding-inline: @table-padding-horizontal;
+
+  &.ant-table-middle {
+    --fs-row-header-padding-block: @table-padding-vertical-md;
+    --fs-row-header-padding-inline: @table-padding-horizontal-md;
+  }
+
+  &.ant-table-small {
+    --fs-row-header-padding-block: @table-padding-vertical-sm;
+    --fs-row-header-padding-inline: @table-padding-horizontal-sm;
+  }
+
+  .ant-table-thead > tr > th {
+    font-weight: 700;
+  }
+}
+
+:where(app-table) .ant-table-tbody > tr > th[scope='row'] {
+  position: relative;
+  padding: var(--fs-row-header-padding-block) var(--fs-row-header-padding-inline);
+  border-bottom: @border-width-base @border-style-base var(--fs-divider);
+  text-align: start;
+  overflow-wrap: break-word;
+  transition: background 0.3s ease;
 }
 
 // Shared tables accept semantic rows supplied by a feature template.

@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { describe, afterEach, it, expect, vi } from 'vitest';
-import { Activity, ActivitySchedule, Room } from '@shared/types';
+import { Activity, ActivitySchedule, BookingRoomOption } from '@shared/types';
 import { Notifications } from '@shared/components';
 import { ScheduleFormComponent, toScheduleForm, withDefaultRoom } from './schedule-form';
 
@@ -22,9 +22,9 @@ const schedule: ActivitySchedule = {
   cancelledAt: null,
 };
 
-const rooms: Room[] = [
-  { id: 4, name: 'Mødelokale', location: '', capacity: 0, description: '' },
-  { id: 6, name: 'Andet lokale', location: '', capacity: 0, description: '' },
+const rooms: BookingRoomOption[] = [
+  { id: 4, name: 'Mødelokale' },
+  { id: 6, name: 'Andet lokale' },
 ];
 
 describe('toScheduleForm', () => {
@@ -99,7 +99,7 @@ describe('ScheduleFormComponent', () => {
   const load = (loaded: ActivitySchedule = schedule) => {
     httpMock.expectOne('/api/activities/5').flush(activity);
     httpMock.expectOne('/api/activities/5/schedules/9').flush(loaded);
-    httpMock.expectOne('/api/rooms').flush(rooms);
+    httpMock.expectOne('/api/rooms/booking-options').flush(rooms);
   };
 
   const deleteRequest = () =>

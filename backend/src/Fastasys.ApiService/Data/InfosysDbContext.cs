@@ -45,6 +45,10 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     public DbSet<ParticipantHeroAvailability> ParticipantHeroAvailability => Set<ParticipantHeroAvailability>();
 
     public DbSet<Room> Rooms => Set<Room>();
+    public DbSet<RoomAttributeDefinition> RoomAttributeDefinitions => Set<RoomAttributeDefinition>();
+    public DbSet<RoomAttributeValue> RoomAttributeValues => Set<RoomAttributeValue>();
+    public DbSet<VenueRoomMap> VenueRoomMaps => Set<VenueRoomMap>();
+    public DbSet<VenueRoomMapImage> VenueRoomMapImages => Set<VenueRoomMapImage>();
     public DbSet<FoodType> FoodTypes => Set<FoodType>();
     public DbSet<ParticipantFood> ParticipantFoods => Set<ParticipantFood>();
     public DbSet<FoodServing> FoodServings => Set<FoodServing>();
@@ -85,6 +89,39 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Room>().ToTable("Rooms", table => table.HasCheckConstraint(
+            "CK_Rooms_SleepingCapacity",
+            """("AllowsSleeping" AND "SleepingCapacity" IS NOT NULL AND "SleepingCapacity" >= 0) OR (NOT "AllowsSleeping" AND "SleepingCapacity" IS NULL)"""));
+
+        modelBuilder.Entity<RoomAttributeDefinition>(definition =>
+        {
+            definition.ToTable("RoomAttributeDefinitions", table => table.HasCheckConstraint(
+                "CK_RoomAttributeDefinitions_Type", """ "Type" IN ('boolean', 'integer', 'text', 'longText', 'dropdown') """));
+            definition.Property(d => d.Name).HasMaxLength(100);
+            definition.Property(d => d.NameKey).HasMaxLength(160);
+            definition.Property(d => d.Type).HasMaxLength(12);
+            definition.Property(d => d.OptionsJson).HasColumnType("jsonb");
+            definition.HasIndex(d => d.NameKey).IsUnique();
+        });
+
+        modelBuilder.Entity<RoomAttributeValue>(value =>
+        {
+            value.ToTable("RoomAttributeValues", table => table.HasCheckConstraint(
+                "CK_RoomAttributeValues_OneValue",
+                """num_nonnulls("BooleanValue", "IntegerValue", "TextValue") = 1 AND ("IntegerValue" IS NULL OR "IntegerValue" >= 0)"""));
+            value.HasKey(v => new { v.RoomId, v.DefinitionId });
+            value.Property(v => v.TextValue).HasMaxLength(4000);
+            value.HasOne<Room>().WithMany(room => room.Attributes).HasForeignKey(v => v.RoomId).OnDelete(DeleteBehavior.Cascade);
+            value.HasOne(v => v.Definition).WithMany().HasForeignKey(v => v.DefinitionId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder
+            .Entity<VenueRoomMapImage>()
+            .HasOne<VenueRoomMap>()
+            .WithOne()
+            .HasForeignKey<VenueRoomMapImage>(image => image.MapId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<ScenarioBallot>(ballot =>
         {

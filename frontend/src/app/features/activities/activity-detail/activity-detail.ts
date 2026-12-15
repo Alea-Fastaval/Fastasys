@@ -9,7 +9,7 @@ import {
   CreateRunDto,
   CreateRunSeatDto,
   CreateScheduleDto,
-  Room,
+  BookingRoomOption,
   Run,
   RunSeat,
   ScheduleSignups,
@@ -62,7 +62,7 @@ export class ActivityDetailComponent implements OnInit {
   public readonly activity = signal<Activity | null>(null);
   public readonly notFound = signal(false);
   public readonly schedules = signal<ActivitySchedule[]>([]);
-  public readonly rooms = signal<Room[]>([]);
+  public readonly rooms = signal<BookingRoomOption[]>([]);
   public readonly scheduleForm = signal<ScheduleForm | null>(null);
   public readonly message = signal<PageMessage | null>(null);
   public readonly busy = signal(false);
@@ -93,7 +93,7 @@ export class ActivityDetailComponent implements OnInit {
   // Infosys "Opret afvikling" opens a form with start, end and a meeting room; the first room is preselected
   public openScheduleForm(): void {
     this.scheduleForm.set({ start: '', end: '', roomId: null });
-    this.http.get<Room[]>('/api/rooms').subscribe({
+    this.http.get<BookingRoomOption[]>('/api/rooms/booking-options').subscribe({
       next: rooms => {
         this.rooms.set(rooms);
         const form = this.scheduleForm();

@@ -5,6 +5,7 @@ import { Component, TemplateRef, booleanAttribute, input } from '@angular/core';
 import { RouterLink, UrlTree } from '@angular/router';
 import { NzButtonComponent, NzButtonSize, NzButtonType } from 'ng-zorro-antd/button';
 import { Icon } from '../icon/icon';
+import { Tooltip } from '../tooltip/tooltip';
 
 import { ButtonControl } from './button-control';
 export type ButtonAppearance = 'primary' | 'secondary' | 'quiet' | 'danger';
@@ -13,7 +14,7 @@ export type ButtonAppearance = 'primary' | 'secondary' | 'quiet' | 'danger';
   selector: 'app-button',
   templateUrl: './button.html',
   styleUrl: './button.scss',
-  imports: [ButtonControl, CdkMenuTrigger, NgTemplateOutlet, NzButtonComponent, Icon, RouterLink],
+  imports: [ButtonControl, CdkMenuTrigger, NgTemplateOutlet, NzButtonComponent, Icon, RouterLink, Tooltip],
 })
 export class Button {
   readonly appearance = input<ButtonAppearance>('secondary');

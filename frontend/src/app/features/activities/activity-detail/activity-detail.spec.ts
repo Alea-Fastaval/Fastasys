@@ -317,9 +317,9 @@ describe('ActivityDetailComponent', () => {
     const component = fixture.componentInstance;
 
     component.openScheduleForm();
-    httpMock.expectOne('/api/rooms').flush([
-      { id: 4, name: 'Mødelokale', location: '', capacity: 0, description: '' },
-      { id: 6, name: 'Andet lokale', location: '', capacity: 0, description: '' },
+    httpMock.expectOne('/api/rooms/booking-options').flush([
+      { id: 4, name: 'Mødelokale' },
+      { id: 6, name: 'Andet lokale' },
     ]);
     const form = component.scheduleForm();
     expect(form?.roomId).toBe(4);
