@@ -1723,7 +1723,7 @@
     "roomMapPoints": "Steder på kortet",
     "roomName": "Lokale",
     "roomDescription": "Beskrivelse",
-    "roomSearch": "Søg på navn, sted eller beskrivelse",
+    "roomSearch": "Søg i alle lokalefelter",
     "roomCreate": "Opret lokale",
     "roomSave": "Gem lokale",
     "roomCancel": "Annuller",

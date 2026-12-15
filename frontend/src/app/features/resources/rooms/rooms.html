@@ -343,9 +343,9 @@
           <tr>
             <th scope="row">{{ room.name }}</th>
             <td class="room-description">{{ room.description || '—' }}</td>
-            <td>{{ venue ? (venue.siteLabelKey | translate) : room.location || '—' }}</td>
+            <td>{{ roomLocationLabel(room, venue) || '—' }}</td>
             <td>{{ room.capacity }}</td>
-            <td>{{ room.allowsSleeping ? room.sleepingCapacity ?? '—' : '—' }}</td>
+            <td>{{ roomSleepingCapacity(room) ?? '—' }}</td>
             @let values = tableAttributeValues().get(room.id); @for (attribute of tableAttributes(); track attribute.id)
             { @let value = values?.get(attribute.id);
             <td class="attribute-cell">
