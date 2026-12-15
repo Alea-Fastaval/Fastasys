@@ -1,0 +1,62 @@
+:host {
+  display: block;
+}
+
+.photo-walk,
+.filters,
+.active-room,
+.photo-actions {
+  display: grid;
+  gap: 12px;
+}
+
+.filters {
+  padding-block-end: 10px;
+  border-block-end: 1px solid var(--fs-divider);
+}
+
+.active-room {
+  gap: 4px;
+}
+
+.photo-walk p,
+.active-room h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.progress-label {
+  color: var(--fs-muted);
+}
+
+progress {
+  width: 100%;
+  accent-color: var(--fs-focus);
+}
+
+.photo-preview {
+  display: block;
+  width: 100%;
+  max-height: 45vh;
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+  background: var(--fs-surface);
+  object-fit: contain;
+}
+
+.photo-error {
+  color: var(--fs-danger);
+}
+
+.navigation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 400px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}

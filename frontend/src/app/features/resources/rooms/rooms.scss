@@ -406,9 +406,29 @@ p {
   inline-size: 8rem;
 }
 .room-sleep-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+.room-sleep-field app-checkbox {
+  margin-block-end: 4px;
+}
+.room-booking-field {
   display: grid;
-  justify-items: end;
-  gap: 6px;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+  background: var(--fs-raised);
+}
+.room-booking-field p {
+  margin: 0;
+  color: var(--fs-muted);
+}
+.room-name-link {
+  display: inline-flex;
+  margin-inline-start: -8px;
 }
 .room-capacity-error {
   color: var(--fs-danger);

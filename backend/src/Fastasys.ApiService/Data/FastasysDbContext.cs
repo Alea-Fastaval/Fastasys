@@ -45,6 +45,7 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
     public DbSet<ParticipantHeroAvailability> ParticipantHeroAvailability => Set<ParticipantHeroAvailability>();
 
     public DbSet<Room> Rooms => Set<Room>();
+    public DbSet<RoomAttachment> RoomAttachments => Set<RoomAttachment>();
     public DbSet<RoomAttributeDefinition> RoomAttributeDefinitions => Set<RoomAttributeDefinition>();
     public DbSet<RoomAttributeValue> RoomAttributeValues => Set<RoomAttributeValue>();
     public DbSet<VenueRoomMap> VenueRoomMaps => Set<VenueRoomMap>();
@@ -93,6 +94,14 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         modelBuilder.Entity<Room>().ToTable("Rooms", table => table.HasCheckConstraint(
             "CK_Rooms_SleepingCapacity",
             """("AllowsSleeping" AND "SleepingCapacity" IS NOT NULL AND "SleepingCapacity" >= 0) OR (NOT "AllowsSleeping" AND "SleepingCapacity" IS NULL)"""));
+
+        modelBuilder.Entity<Room>().Property(room => room.IsBookable).HasDefaultValue(true).HasSentinel(true);
+
+        modelBuilder.Entity<RoomAttachment>(attachment =>
+        {
+            attachment.ToTable("room_attachments");
+            attachment.HasOne<Room>().WithMany().HasForeignKey(item => item.RoomId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         modelBuilder.Entity<RoomAttributeDefinition>(definition =>
         {

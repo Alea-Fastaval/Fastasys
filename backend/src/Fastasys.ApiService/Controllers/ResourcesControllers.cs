@@ -1,9 +1,11 @@
 using System.Text.Json;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Fastasys.ApiService.Controllers;
@@ -11,19 +13,23 @@ namespace Fastasys.ApiService.Controllers;
 public record RoomDto(int Id, string Name, string Location, int Capacity, string Description)
 {
     public IReadOnlyList<RoomAttributeAssignmentDto> Attributes { get; init; } = [];
+    public bool IsBookable { get; init; } = true;
+    public int PhotoCount { get; init; }
     public bool AllowsSleeping { get; init; }
     public int? SleepingCapacity { get; init; }
 }
 
 public record RoomFieldsDto(string? Name, string? Location, int? Capacity, string? Description,
-    IReadOnlyList<RoomAttributeAssignmentDto?>? Attributes = null, bool? AllowsSleeping = null, int? SleepingCapacity = null);
+    IReadOnlyList<RoomAttributeAssignmentDto?>? Attributes = null, bool? AllowsSleeping = null, int? SleepingCapacity = null,
+    bool? IsBookable = null);
 
 public record RoomAttributeAssignmentDto(int DefinitionId, JsonElement Value);
 public record BookingRoomOptionDto(int Id, string Name);
+public record RoomActivityDto(int Id, int ActivityId, string ActivityName, DateTime Start, DateTime End, int TeamNumber);
 
 [ApiController]
 [Route("api/[controller]")]
-public class RoomsController(FastasysDbContext db) : ControllerBase
+public class RoomsController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
 {
     private const int MaxCapacity = 9999;
     [HttpGet]
@@ -31,7 +37,50 @@ public class RoomsController(FastasysDbContext db) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<RoomDto>>> GetRooms(CancellationToken ct)
     {
         var rooms = await db.Rooms.AsNoTracking().Include(room => room.Attributes).OrderBy(room => room.Id).ToListAsync(ct);
-        return Ok(rooms.Select(ToDto));
+        var photoCounts = await Photos().GroupBy(item => item.RoomId)
+            .Select(group => new { RoomId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.RoomId, group => group.Count, ct);
+
+        return Ok(rooms.Select(room => ToDto(room, photoCounts.GetValueOrDefault(room.Id))));
+    }
+
+    [HttpGet("{id:int}")]
+    [Authorize(Policy = "RoomView")]
+    public async Task<ActionResult<RoomDto>> GetRoom(int id, CancellationToken ct)
+    {
+        var room = await db.Rooms.AsNoTracking().Include(item => item.Attributes).SingleOrDefaultAsync(item => item.Id == id, ct);
+        if (room is null)
+            return NotFound();
+
+        return Ok(ToDto(room, await Photos().CountAsync(item => item.RoomId == id, ct)));
+    }
+
+    [HttpGet("{id:int}/activities")]
+    [Authorize(Policy = "RoomView")]
+    public async Task<ActionResult<IReadOnlyList<RoomActivityDto>>> GetRoomActivities(int id, CancellationToken ct)
+    {
+        if (!await db.Rooms.AnyAsync(room => room.Id == id, ct))
+            return NotFound();
+
+        var year = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
+        if (year is not (> 1 and < 9999))
+            return Ok(Array.Empty<RoomActivityDto>());
+
+        // The convention year is Danish local time; schedules are stored as UTC instants.
+        var startOfYear = SignupOpeningRules.CopenhagenToUtc(new DateTime(year.Value, 1, 1));
+        var endOfYear = SignupOpeningRules.CopenhagenToUtc(new DateTime(year.Value + 1, 1, 1));
+
+        return Ok(await db.Runs.AsNoTracking()
+            .Where(run => run.RoomId == id
+                && run.Schedule.StartTime >= startOfYear
+                && run.Schedule.StartTime < endOfYear
+                && run.Schedule.EndTime > run.Schedule.StartTime
+                && run.Schedule.CancelledAt == null
+                && !run.Schedule.Activity.IsHidden)
+            .OrderBy(run => run.Schedule.StartTime).ThenBy(run => run.Schedule.EndTime).ThenBy(run => run.Number).ThenBy(run => run.Id)
+            .Select(run => new RoomActivityDto(
+                run.Id, run.Schedule.ActivityId, run.Schedule.Activity.Title, run.Schedule.StartTime, run.Schedule.EndTime, run.Number))
+            .ToListAsync(ct));
     }
 
     // Editing an activity already grants access to meeting-room choices, not to the full room directory.
@@ -74,7 +123,10 @@ public class RoomsController(FastasysDbContext db) : ControllerBase
             if (dto.Attributes is not null && !await TryApplyAttributes(room, dto.Attributes, ct))
                 return BadRequest(new { code = "invalid_room_attributes" });
 
+            var photoCount = id is int roomId ? await Photos().CountAsync(item => item.RoomId == roomId, ct) : 0;
             ApplyFields(room, fields);
+            if (dto.IsBookable is bool isBookable)
+                room.IsBookable = isBookable;
             room.AllowsSleeping = allowsSleeping;
             room.SleepingCapacity = sleepingCapacity;
             if (!id.HasValue)
@@ -83,7 +135,7 @@ public class RoomsController(FastasysDbContext db) : ControllerBase
             await db.SaveChangesAsync(ct);
             if (transaction is not null)
                 await transaction.CommitAsync(ct);
-            return Ok(ToDto(room));
+            return Ok(ToDto(room, photoCount));
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -212,9 +264,14 @@ public class RoomsController(FastasysDbContext db) : ControllerBase
         room.Description = fields.Description;
     }
 
-    private static RoomDto ToDto(Room room) =>
+    private IQueryable<RoomAttachment> Photos() =>
+        db.RoomAttachments.Where(item => item.ContentType == "image/png" || item.ContentType == "image/jpeg");
+
+    private static RoomDto ToDto(Room room, int photoCount) =>
         new(room.Id, room.Name, room.Location, room.Capacity, room.Description)
         {
+            IsBookable = room.IsBookable,
+            PhotoCount = photoCount,
             AllowsSleeping = room.AllowsSleeping,
             SleepingCapacity = room.SleepingCapacity,
             Attributes = room.Attributes.OrderBy(value => value.DefinitionId).Select(value => new RoomAttributeAssignmentDto(

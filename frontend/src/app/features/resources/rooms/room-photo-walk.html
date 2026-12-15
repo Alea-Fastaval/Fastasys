@@ -1,0 +1,71 @@
+<div class="photo-walk">
+  <div class="filters">
+    <app-select
+      [ariaLabel]="'resources.roomPhotoLocation' | translate"
+      [options]="locations()"
+      [value]="location()"
+      [disabled]="locked()"
+      (valueChange)="changeLocation($event)"
+    />
+    <app-checkbox [checked]="missingOnly()" [disabled]="locked()" (checkedChange)="changeMissing($event)">
+      {{ 'resources.roomPhotoMissingOnly' | translate }}
+    </app-checkbox>
+  </div>
+
+  @if (room(); as current) {
+  <section class="active-room" aria-live="polite">
+    <p class="progress-label">{{ progressText() }}</p>
+    <progress [value]="position()" [max]="total()" [attr.aria-label]="progressText()"></progress>
+    <h2>{{ current.name }}</h2>
+    @if (current.location) {
+    <p>{{ current.location }}</p>
+    }
+  </section>
+
+  <input
+    #camera
+    type="file"
+    accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+    capture="environment"
+    hidden
+    (change)="photoChosen(camera)"
+  />
+  <input #gallery type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" hidden (change)="photoChosen(gallery)" />
+
+  @if (draft(); as photo) {
+  <img
+    #preview
+    class="photo-preview"
+    [src]="photo.url"
+    [alt]="'resources.roomPhotoPreview' | translate"
+    (load)="checkPreview(preview)"
+    (error)="rejectPreview('resources.roomPhotoInvalid')"
+  />
+  } @if (error(); as message) {
+  <p class="photo-error" role="alert">{{ message | translate }}</p>
+  } @if (draft()) {
+  <div class="photo-actions">
+    <app-button appearance="primary" size="large" [disabled]="saving() || !previewReady()" (click)="saveAndNext()">
+      {{ (saving() ? 'resources.roomPhotoSaving' : 'resources.roomPhotoSaveNext') | translate }}
+    </app-button>
+    <app-button [disabled]="saving()" (click)="discard()">{{ 'resources.roomPhotoDiscard' | translate }}</app-button>
+  </div>
+  } @else {
+  <div class="photo-actions">
+    <app-button appearance="primary" size="large" (click)="beginPicker(camera)">
+      {{ 'resources.roomPhotoTake' | translate }}
+    </app-button>
+    <app-button (click)="beginPicker(gallery)">{{ 'resources.roomPhotoChoose' | translate }}</app-button>
+  </div>
+  <div class="navigation">
+    <app-button appearance="quiet" [disabled]="!canPrevious()" (click)="move(-1)">
+      {{ 'resources.roomPhotoPrevious' | translate }}
+    </app-button>
+    <app-button appearance="quiet" (click)="move(1)">{{ 'resources.roomPhotoSkip' | translate }}</app-button>
+  </div>
+  } } @else {
+  <p role="status">{{ (complete() ? 'resources.roomPhotoComplete' : 'resources.roomPhotoNoRooms') | translate }}</p>
+  @if (complete() && canRestart()) {
+  <app-button (click)="restart()">{{ 'resources.roomPhotoRestart' | translate }}</app-button>
+  } }
+</div>

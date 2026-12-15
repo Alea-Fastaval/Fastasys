@@ -1,0 +1,109 @@
+<div class="room-details">
+  <header class="details-heading">
+    <div>
+      <h2>{{ name() }}</h2>
+      <p>{{ location() }}</p>
+    </div>
+    @if (mayEdit()) {
+    <app-button
+      icon="edit"
+      iconOnly
+      appearance="quiet"
+      [tooltip]="'resources.roomEdit' | translate"
+      [disabled]="fileInteractionLocked()"
+      (click)="edit.emit()"
+    />
+    }
+  </header>
+  <div class="detail-views" [attr.aria-label]="'resources.roomDetailsViews' | translate" role="group">
+    <app-button
+      size="small"
+      [appearance]="section() === 'overview' ? 'primary' : 'quiet'"
+      [pressed]="section() === 'overview'"
+      [disabled]="fileInteractionLocked()"
+      (click)="section.set('overview')"
+      >{{ 'resources.roomDetailsOverview' | translate }}</app-button
+    >
+    <app-button
+      size="small"
+      [appearance]="section() === 'files' ? 'primary' : 'quiet'"
+      [pressed]="section() === 'files'"
+      [disabled]="fileInteractionLocked()"
+      (click)="section.set('files')"
+      >{{ 'resources.roomFilesTitle' | translate }}</app-button
+    >
+  </div>
+  @if (section() === 'overview') {
+  <dl class="room-summary">
+    <div>
+      <dt>{{ 'resources.capacity' | translate }}</dt>
+      <dd>{{ capacity() }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'resources.roomSleepingCapacity' | translate }}</dt>
+      <dd>{{ sleepingCapacity() ?? '—' }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'resources.roomBookingStatus' | translate }}</dt>
+      <dd>{{ (bookable() ? 'resources.roomBookable' : 'resources.roomNotBookable') | translate }}</dd>
+    </div>
+  </dl>
+  @if (description()) {
+  <p class="room-summary-description">{{ description() }}</p>
+  } @if (attributes().length) {
+  <dl class="detail-attributes">
+    @for (attribute of attributes(); track attribute.id) {
+    <div>
+      <dt>{{ attribute.name }}</dt>
+      <dd>{{ attribute.value }}</dd>
+    </div>
+    }
+  </dl>
+  }
+  <section class="activity-panel">
+    <h3>{{ 'resources.roomActivities' | translate }}</h3>
+    @if (failed()) {
+    <p role="alert">{{ 'resources.roomActivitiesFailed' | translate }}</p>
+    <app-button size="small" (click)="loadActivities()">{{ 'resources.roomRetry' | translate }}</app-button>
+    } @else {
+    <div class="activity-scroll" tabindex="0" role="region" [attr.aria-label]="'resources.roomActivities' | translate">
+      <app-table
+        size="small"
+        [data]="activities()"
+        [loading]="loading()"
+        [showPagination]="false"
+        [noResult]="'resources.roomActivitiesEmpty' | translate"
+      >
+        <ng-template #tableHead>
+          <tr>
+            <th scope="col">{{ 'resources.roomActivityWhen' | translate }}</th>
+            <th scope="col">{{ 'resources.roomActivityName' | translate }}</th>
+            <th scope="col">{{ 'resources.roomActivityTeam' | translate }}</th>
+          </tr>
+        </ng-template>
+        <ng-template #tableBody>
+          @for (activity of activities(); track activity.id) {
+          <tr>
+            <td><strong>{{ day(activity.start) }}</strong><br />{{ timeRange(activity) }}</td>
+            <td>
+              <app-button size="small" appearance="quiet" [route]="['/activities', activity.activityId]"
+                >{{ activity.activityName }}</app-button
+              >
+            </td>
+            <td>{{ activity.teamNumber ?? '—' }}</td>
+          </tr>
+          }
+        </ng-template>
+      </app-table>
+    </div>
+    }
+  </section>
+  } @else {
+  <app-room-files
+    [roomId]="roomId()"
+    [mayEdit]="mayEdit()"
+    (photoCountChange)="photoCountChange.emit($event)"
+    (overlayBusy)="onFileInteractionLock($event)"
+  />
+  }
+</div>
