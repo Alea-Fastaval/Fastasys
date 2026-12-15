@@ -90,7 +90,7 @@
           >
           <app-button
             size="small"
-            icon="rollback"
+            icon="reload"
             iconOnly
             [ariaLabel]="'resources.roomMapReset' | translate"
             [tooltip]="'resources.roomMapReset' | translate"
@@ -173,27 +173,36 @@
         </ul>
       </section>
       <section class="room-panel panel-info room-details" [attr.aria-label]="'resources.roomMapSelected' | translate">
+        @if (activePoint(); as point) { @if (point.room; as room) {
+        <header class="room-details-header">
+          <h2 aria-live="polite">{{ room.name }} @if (room.location) { · {{ room.location }} }</h2>
+          @if (mayEditRooms()) {
+          <app-button
+            appearance="quiet"
+            size="small"
+            icon="edit"
+            iconOnly
+            [tooltip]="'resources.roomEdit' | translate"
+            [disabled]="saving() || mapBusy()"
+            (click)="openEdit(room)"
+          />
+          }
+        </header>
         <div aria-live="polite">
-          @if (activePoint(); as point) { @if (point.room; as room) {
-          <h2>{{ room.name }} @if (room.location) { · {{ room.location }} }</h2>
           <p>{{ 'resources.capacity' | translate }}: {{ room.capacity }}</p>
           @if (room.description) {
           <p class="room-description">{{ room.description }}</p>
           } @if (!point.pin) {
           <p>{{ 'resources.roomMapUnplaced' | translate }}</p>
-          } } @else {
-          <h2>{{ point.label }}</h2>
-          <p>{{ 'resources.roomMapNoLink' | translate }}</p>
-          } } @else {
-          <h2>{{ 'resources.roomMapChoosePin' | translate }}</h2>
-          } @if (notice(); as message) {
-          <p role="status">{{ message | translate }}</p>
           }
         </div>
-        @if (mayEditRooms() && activePoint()?.room; as room) {
-        <app-button size="small" icon="edit" [disabled]="saving() || mapBusy()" (click)="openEdit(room)">
-          {{ 'resources.roomEdit' | translate }}
-        </app-button>
+        } @else {
+        <h2>{{ point.label }}</h2>
+        <p>{{ 'resources.roomMapNoLink' | translate }}</p>
+        } } @else {
+        <h2>{{ 'resources.roomMapChoosePin' | translate }}</h2>
+        } @if (notice(); as message) {
+        <p role="status">{{ message | translate }}</p>
         }
       </section>
     </div>

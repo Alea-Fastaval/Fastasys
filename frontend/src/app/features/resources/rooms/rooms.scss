@@ -102,7 +102,7 @@ p {
   display: grid;
   grid-template: 'help zoom' auto 'help editor' auto / minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
-  gap: 8px 16px;
+  gap: 24px 16px;
   padding-block: 10px 0;
 }
 .map-help {
@@ -122,9 +122,17 @@ p {
 }
 .room-details {
   display: grid;
-  justify-items: start;
   gap: 8px;
   overflow-wrap: anywhere;
+}
+.room-details-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.room-details-header app-button {
+  flex: none;
 }
 .room-details h2 {
   color: var(--fs-text);
