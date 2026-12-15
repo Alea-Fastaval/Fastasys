@@ -101,8 +101,6 @@ export const navigation: readonly NavigationItem[] = [
     activePaths: ['/resources/rooms'],
     links: [
       { label: 'infosysNav.allRooms', path: '/resources/rooms', privileges: ROOM_VIEW_PRIVILEGES },
-      { label: 'infosysNav.roomUsage' },
-      { label: 'infosysNav.createRoom' },
       { label: 'infosysNav.sleepingStatistics' },
     ],
   },
