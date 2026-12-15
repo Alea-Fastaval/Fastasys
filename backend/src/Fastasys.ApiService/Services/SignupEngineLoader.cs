@@ -14,7 +14,7 @@ public static class SignupEngineLoader
 {
     // participantId: the participant who edits their signup, whose own wishes don't fill a run; null for a new one
     public static async Task<SignupEngine.Context> LoadAsync(
-        InfosysDbContext db,
+        FastasysDbContext db,
         SignupStatusDto status,
         string language,
         int? participantId,
@@ -74,7 +74,7 @@ public static class SignupEngineLoader
         var wearAttributes = await db.WearAttributes.AsNoTracking().ToListAsync(ct);
 
         // The runs the signup offers (as api/signup/activities) and whether other participants' wishes to play have
-        // filled them (Infosys: max_signups, 0 = no limit). Annulled participants aren't counted (agreed 2026-12-06).
+        // filled them (the previous system: max_signups, 0 = no limit). Annulled participants aren't counted (agreed 2026-12-06).
         var runs = await db
             .Schedules.AsNoTracking()
             .Where(schedule =>
@@ -187,9 +187,9 @@ public static class SignupEngineLoader
                 [
                     .. times
                         .OfType<JsonObject>()
-                        .Where(slot => SignupEngine.TextOf(slot["infosys_id"]) != null)
+                        .Where(slot => SignupEngine.TextOf(slot[SignupItemDefinition.StoredFieldKeyProperty]) != null)
                         .Select(slot => new SignupEngine.HeroSlot(
-                            SignupEngine.TextOf(slot["infosys_id"])!,
+                            SignupEngine.TextOf(slot[SignupItemDefinition.StoredFieldKeyProperty])!,
                             SignupPublicContent.NumberOf(slot["skip"])
                         )),
                 ]
@@ -197,11 +197,11 @@ public static class SignupEngineLoader
         );
 
     /// <summary>
-    /// The values Infosys's getConfig('main') looked up (api/signup/config/main). Infosys's counts included annulled
+    /// The values the previous system's getConfig('main') looked up (api/signup/config/main). The previous system's counts included annulled
     /// participants; Fastasys leaves them out (agreed deviation).
     /// </summary>
     public static async Task<SignupPublicContent.MainConfigValues> MainConfigValuesAsync(
-        InfosysDbContext db,
+        FastasysDbContext db,
         SignupStatusDto status,
         CancellationToken ct
     )
@@ -226,7 +226,7 @@ public static class SignupEngineLoader
                 country.NameEnglish,
             })
             .ToListAsync(ct);
-        // Infosys: the titles of the board games and scenarios (type braet or rolle), hidden ones too
+        // The previous system: the titles of the board games and scenarios (type braet or rolle), hidden ones too
         var gameTitles = await db
             .Activities.AsNoTracking()
             .Where(activity => activity.Type == ActivityType.BoardGame || activity.Type == ActivityType.Scenario)
@@ -250,7 +250,7 @@ public static class SignupEngineLoader
             SignupEnd = status.SignupEnd,
             PayByDay = status.PayByDay,
             ConventionStart = status.ConventionStart,
-            // Infosys: open from con.juniorsignup; Fastasys's junior signup also needs the signup to be open
+            // The previous system: open from con.juniorsignup; Fastasys's junior signup also needs the signup to be open
             IsJuniorSignupOpen = status.IsJuniorSignupOpen,
             JuniorSignupStart = status.JuniorSignupStart is { } instant
                 ? SignupOpeningRules.UtcToCopenhagen(instant)
@@ -271,12 +271,12 @@ public static class SignupEngineLoader
                 participant => participant.CategoryId == ParticipantCategory.JuniorId && !participant.IsAnnulled,
                 ct
             ),
-            // Infosys counted the participants' tickets of the type named "Fastavalbussen"
+            // The previous system counted the participants' tickets of the type named "Fastavalbussen"
             BusTicketCount = await db.ParticipantTickets.CountAsync(
                 ticket => ticket.TicketType.Kind == TicketKind.Bus && !ticket.Participant.IsAnnulled,
                 ct
             ),
-            // Infosys used the type named "Bankoverførselsgebyr" when there was exactly one
+            // The previous system used the type named "Bankoverførselsgebyr" when there was exactly one
             BankFee = bankFees.Count == 1 ? bankFees[0] : null,
         };
     }

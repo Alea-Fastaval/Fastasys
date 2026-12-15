@@ -8,8 +8,8 @@ import { ResetSignup, ResetSignupResult } from '@shared/types';
 
 type Message = 'reset' | 'notConfirmed' | 'resetFailed' | 'forbidden';
 
-// Infosys "Nulstil tilmelding" (admin/reset, showconfirmreset.phtml): deletes every participant and every signup, so a
-// new year's signup starts empty. Only for the Admin role. As in Infosys, the button can be pressed without the
+// The previous system "Nulstil tilmelding" (admin/reset, showconfirmreset.phtml): deletes every participant and every signup, so a
+// new year's signup starts empty. Only for the Admin role. As in the previous system, the button can be pressed without the
 // checkbox, and then nothing is deleted.
 @Component({
   selector: 'app-signup-reset',

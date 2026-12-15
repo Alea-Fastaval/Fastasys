@@ -22,7 +22,7 @@ public record ParticipantWearOrderRowDto(
     bool IsReceived
 );
 
-// A wear type in the page's selects (Infosys wear/ajaxgetwear/:id:): its prices, "{CategoryName} - {Price}", in the
+// A wear type in the page's selects (the previous system wear/ajaxgetwear/:id:): its prices, "{CategoryName} - {Price}", in the
 // order they were added, and its variants for the attribute selects
 public record WearTypeOptionDto(
     int Id,
@@ -33,7 +33,7 @@ public record WearTypeOptionDto(
 
 public record WearPriceOptionDto(int Id, string CategoryName, int Price);
 
-// The Wear part of Infosys's "Rediger indgang, mad og wear" page (deltager/updatemadwear/:id:): the participant's
+// The Wear part of the previous system's "Rediger indgang, mad og wear" page (deltager/updatemadwear/:id:): the participant's
 // orders and the wear types by position
 public record ParticipantWearDto(
     int ParticipantId,
@@ -49,13 +49,13 @@ public record ParticipantWearOrderFieldsDto(int? Id, int? WearPriceId, IReadOnly
 // The page's "Opdater": the orders the participant should have
 public record UpdateParticipantWearDto(IReadOnlyList<ParticipantWearOrderFieldsDto>? Orders);
 
-// Infosys ParticipantController::updateMadWear and ParticipantModel::handleWearUpdate, for the wear. Infosys lets only
+// The previous system ParticipantController::updateMadWear and ParticipantModel::handleWearUpdate, for the wear. The previous system lets only
 // Infonaut and admin change a participant's wear ("Kun infonauter kan opdatere wear"); here it takes
 // wear_participant_edit.
 [ApiController]
 [Route("api/participants/{participantId:int}/wear")]
 [Authorize(Policy = "ParticipantWearManagement")]
-public class ParticipantWearController(InfosysDbContext db, ILogger<ParticipantWearController> logger) : ControllerBase
+public class ParticipantWearController(FastasysDbContext db, ILogger<ParticipantWearController> logger) : ControllerBase
 {
     private const string NotFoundMessage = "Participant not found";
 
@@ -109,8 +109,8 @@ public class ParticipantWearController(InfosysDbContext db, ILogger<ParticipantW
         );
     }
 
-    // "Opdater": the list replaces the participant's orders. Infosys deleted all of them and added the posted ones
-    // back, so "Udleveret" was reset on every order kept; a kept order now keeps it (fixed 2026-11-26). Infosys saved
+    // "Opdater": the list replaces the participant's orders. The previous system deleted all of them and added the posted ones
+    // back, so "Udleveret" was reset on every order kept; a kept order now keeps it (fixed 2026-11-26). The previous system saved
     // any amount and any attributes it was sent; an amount must now be 1 or more and the attributes must be a choice in
     // one of the wear type's variants (fixed 2026-11-26).
     [HttpPut]
@@ -226,7 +226,7 @@ public class ParticipantWearController(InfosysDbContext db, ILogger<ParticipantW
         var keptIds = new HashSet<int>();
         foreach (var order in orders)
         {
-            // Infosys's page added a new order only with an amount above 0, but saved whatever it was sent
+            // The previous system's page added a new order only with an amount above 0, but saved whatever it was sent
             if (order.Amount is null or < 1)
                 return (false, "The amount must be a whole number of 1 or more");
 

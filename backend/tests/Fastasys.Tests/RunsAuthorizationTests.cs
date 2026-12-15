@@ -7,7 +7,7 @@ using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
-// Infosys: viewing a hold needs a role that grants the Groups controller; creating, editing, deleting and
+// The previous system: viewing a hold needs a role that grants the Groups controller; creating, editing, deleting and
 // placing participants also needs the role Activity-admin, Infonaut or admin. Creating, editing and deleting an
 // afvikling needs a role that grants those Activity controller methods.
 // Fastasys maps that onto the activity_view / activity_edit privileges.
@@ -19,7 +19,7 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
         where T : class
     {
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         db.Add(entity);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return entity;

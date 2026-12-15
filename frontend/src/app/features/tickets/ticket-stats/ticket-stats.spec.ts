@@ -53,7 +53,7 @@ describe('TicketStatsComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
-    // The heading is the name, with the kind under it (2026-11-25; Infosys showed only the kind, so the Alea
+    // The heading is the name, with the kind under it (2026-11-25; the previous system showed only the kind, so the Alea
     // membership looked like "Indgang, partout")
     const titles = [...element.querySelectorAll('.atom-card-title')].map(title => title.textContent?.trim());
     expect(titles).toEqual(['Indgang - Enkelt', 'Campingvogn', 'Hele Fastaval', 'Alea medlemskab']);

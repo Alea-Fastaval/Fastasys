@@ -44,7 +44,7 @@ describe('breakdownCells', () => {
   });
 });
 
-describe('WearBreakdownComponent (Infosys wear/breakdown)', () => {
+describe('WearBreakdownComponent (the previous system wear/breakdown)', () => {
   let http: HttpTestingController;
 
   afterEach(() => http.verify());

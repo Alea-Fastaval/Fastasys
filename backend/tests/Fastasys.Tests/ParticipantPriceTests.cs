@@ -3,7 +3,7 @@ using Fastasys.ApiService.Controllers;
 
 namespace Fastasys.Tests;
 
-// Pins the totals of the Infosys Pris breakdown box (Deltagere::calcSignupTotal / calcRealTotal in
+// Pins the totals of the previous system Pris breakdown box (Deltagere::calcSignupTotal / calcRealTotal in
 // entities/deltagere.php). The lines behind them are pinned in PriceRulesTests.
 public class ParticipantPriceTests
 {

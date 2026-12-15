@@ -3,7 +3,7 @@ using Fastasys.ApiService.Services;
 
 namespace Fastasys.Tests;
 
-// Pins the Infosys rules in Hold (needsGMs, needsGamers, canUseGamers, getNextHoldnummer),
+// Pins the previous system rules in Hold (needsGMs, needsGamers, canUseGamers, getNextHoldnummer),
 // Pladser (setDeltagerPlads, getNextPladsnummer) and Lokaler (isOccupiedBetween).
 public class RunRulesTests
 {

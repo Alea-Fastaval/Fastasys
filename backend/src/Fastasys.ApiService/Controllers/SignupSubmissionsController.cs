@@ -24,14 +24,14 @@ public record SignupSubmissionDto(
 public record DeletedSignupSubmissionsDto(int Deleted);
 
 /// <summary>
-/// The signups that were sent but never confirmed (agreed 2026-12-07). Infosys kept every sent signup as a file
+/// The signups that were sent but never confirmed (agreed 2026-12-07). The previous system kept every sent signup as a file
 /// forever; here they are kept until somebody deletes them on this page. Confirmed signups are participants, so they
 /// are left alone.
 /// </summary>
 [ApiController]
 [Route("api/management/signup-submissions")]
 [Authorize(Policy = "SignupManagement")]
-public class SignupSubmissionsController(InfosysDbContext db, ILogger<SignupSubmissionsController> logger)
+public class SignupSubmissionsController(FastasysDbContext db, ILogger<SignupSubmissionsController> logger)
     : ControllerBase
 {
     // Newest first

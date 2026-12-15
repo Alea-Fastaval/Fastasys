@@ -24,14 +24,14 @@ builder.Services.AddHealthChecks();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<AmountPaidLogInterceptor>();
 
-builder.Services.AddDbContext<InfosysDbContext>((services, options) =>
+builder.Services.AddDbContext<FastasysDbContext>((services, options) =>
 {
     // Logs every saved change to a participant's amount paid
     options.AddInterceptors(services.GetRequiredService<AmountPaidLogInterceptor>());
 
     if (builder.Environment.IsEnvironment("Testing"))
     {
-        options.UseInMemoryDatabase("InfosysDbFallback");
+        options.UseInMemoryDatabase("FastasysDbFallback");
         return;
     }
 
@@ -44,7 +44,7 @@ builder.Services.AddDbContext<InfosysDbContext>((services, options) =>
     options.UseNpgsql(connectionString);
 });
 
-// The convention's dates (Infosys con.*)
+// The convention's dates (the previous system con.*)
 builder.Services.Configure<ConventionOptions>(builder.Configuration.GetSection(ConventionOptions.Section));
 builder.Services.Configure<SignupConfirmationMailOptions>(builder.Configuration.GetSection(SignupConfirmationMailOptions.Section));
 
@@ -86,11 +86,11 @@ builder.Services.AddAuthentication(options =>
 // Authorization Policies
 // There should be a binding between every Privilege in the DBseeder, and a policy name this builder
 builder.Services.AddAuthorizationBuilder()
-    // Infosys: the Read-only role may view and search participants; Infonaut, Participant admin and the other
+    // The previous system: the Read-only role may view and search participants; Infonaut, Participant admin and the other
     // roles with ParticipantController/* may also change them
     .AddPolicy("ParticipantView", "participant_view", "participant_edit")
     .AddPolicy("ParticipantManagement", "participant_edit")
-    // Infosys: Infonaut and Admin check participants in. Here participant editors and the check-in privilege, which the
+    // The previous system: Infonaut and Admin check participants in. Here participant editors and the check-in privilege, which the
     // Infonaut role gets (agreed 2026-12-08).
     .AddPolicy("CheckIn", "participant_edit", "checkin_edit")
     .AddPolicy("ActivityView", "activity_view", "activity_edit")
@@ -101,12 +101,12 @@ builder.Services.AddAuthorizationBuilder()
     // Opening the signup; later also editing the signup form (agreed 2026-11-24)
     .AddPolicy("SignupManagement", "signup_form_edit")
     .AddPolicy("EmailTemplateManagement", "email_template_edit")
-    // Infosys: the Indgang pages (EntranceController/*) are for superuser and Infonaut; any role with
+    // The previous system: the Indgang pages (EntranceController/*) are for superuser and Infonaut; any role with
     // ParticipantController/* may change a participant's tickets. Fastasys uses its entrance privileges for them.
     .AddPolicy("TicketTypeView", "entrance_view", "entrance_edit")
     .AddPolicy("TicketTypeManagement", "entrance_edit")
     .AddPolicy("ParticipantTicketManagement", "entrance_participant_edit")
-    // Infosys: the Read-only role may see the wear types, Bestillings-oversigt and the order lists; the roles with
+    // The previous system: the Read-only role may see the wear types, Bestillings-oversigt and the order lists; the roles with
     // WearController/* do the rest, and only admin may create, change and delete wear types. Only Infonaut and admin
     // may change a participant's wear. Fastasys uses its wear privileges; the order lists show participants, so they
     // take the full wear list privilege (or the right to hand wear out, which marks orders on them).
@@ -115,7 +115,7 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("WearListView", "wear_list_view", "wear_distribute_edit")
     .AddPolicy("WearDistribution", "wear_distribute_edit")
     .AddPolicy("ParticipantWearManagement", "wear_participant_edit")
-    // Infosys: any role with ParticipantController/* may change when a participant can help the hero force (its
+    // The previous system: any role with ParticipantController/* may change when a participant can help the hero force (its
     // Read-only roles don't see the link). Fastasys uses its privilege for a participant's hero force.
     .AddPolicy("ParticipantHeroForceManagement", "hero_force_participant_edit")
     .AddPolicy("HeroForceManagement", "hero_force_management")
@@ -168,7 +168,7 @@ var app = builder.Build();
 if (provisionSignupForm)
 {
     await using var scope = app.Services.CreateAsyncScope();
-    var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+    var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
     var (pagesAdded, configModulesAdded) = await SignupFormSeed.ProvisionAsync(db, addMissing: addMissingSignupDefinitions);
     app.Logger.LogInformation("Signup form provisioning complete: {PageCount} pages and {ModuleCount} configuration modules added.",
         pagesAdded, configModulesAdded);
@@ -218,7 +218,7 @@ app.MapGet("/docs", () => Results.Redirect("/scalar/v1"));
 if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+    var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
     await db.Database.MigrateAsync();
     DbSeeder.Seed(db);
 }

@@ -60,7 +60,7 @@ export interface ParticipantForm {
   gameActivityId: number | null;
 }
 
-// The Infosys create form has no preselected values, so the browser shows the first option of each select:
+// The previous system create form has no preselected values, so the browser shows the first option of each select:
 // nej, da and the category with the lowest id; no language is ticked (the participant then gets dansk). Empty
 // number fields become 0 (PHP intval). Land starts as Danmark, the column's default.
 export function newParticipantForm(categories: ParticipantCategory[]): ParticipantForm {
@@ -158,7 +158,7 @@ export function toUpdateDto(form: ParticipantForm): UpdateParticipantDto {
   return { ...toFieldsDto(form), isAnnulled: form.isAnnulled };
 }
 
-// Infosys deltager/opret (create) and deltager/retdeltager/:id: (edit). Infosys ignores Land, Arrangørområde,
+// The previous system deltager/opret (create) and deltager/retdeltager/:id: (edit). The previous system ignores Land, Arrangørområde,
 // Scenarie and (on create) the activity languages in these forms; they are saved here (fixed 2026-11-11).
 @Component({
   selector: 'app-participant-form',
@@ -185,7 +185,7 @@ export class ParticipantFormComponent implements OnInit {
 
   public readonly preferredLanguages = PREFERRED_LANGUAGES;
   public readonly participantLanguages = PARTICIPANT_LANGUAGES;
-  // Infosys number inputs for the desired activities and hero tasks
+  // The previous system number inputs for the desired activities and hero tasks
   public readonly desiredMin = 0;
   public readonly desiredMax = 10;
 
@@ -194,7 +194,7 @@ export class ParticipantFormComponent implements OnInit {
   // Whether the participant is annulled as stored, which decides between "Slet deltager" and "Annuller tilmelding"
   public readonly storedAnnulled = signal(false);
   public readonly categories = signal<ParticipantCategory[]>([]);
-  // Sorted by Danish name, as Infosys does
+  // Sorted by Danish name, as the previous system does
   public readonly countries = signal<Country[]>([]);
   public readonly organizerAreas = signal<OrganizerArea[]>([]);
   public readonly games = signal<GameOption[]>([]);
@@ -221,7 +221,7 @@ export class ParticipantFormComponent implements OnInit {
     this.participantId.set(Number(id));
     this.http.get<Participant>(`/api/participants/${id}`).subscribe({
       next: participant => {
-        // Infosys Deltagere::getName: the nickname, or else the legal name
+        // The previous system Deltagere::getName: the nickname, or else the legal name
         this.participantName.set(participant.nickname || `${participant.firstName} ${participant.lastName}`.trim());
         this.storedAnnulled.set(participant.details?.isAnnulled ?? false);
         this.form.set(toForm(participant));
@@ -254,7 +254,7 @@ export class ParticipantFormComponent implements OnInit {
           this.router.navigate(['/participants', created.id]);
         },
         error: () => {
-          // Infosys goes to the participants overview with the error
+          // The previous system goes to the participants overview with the error
           this.notifications.showTranslated('error', 'participants.messages.createFailed');
           this.router.navigate(['/participants']);
         },
@@ -268,21 +268,21 @@ export class ParticipantFormComponent implements OnInit {
         this.router.navigate(['/participants', id]);
       },
       error: () => {
-        // Infosys shows the edit form again with the error
+        // The previous system shows the edit form again with the error
         this.busy.set(false);
         this.errorKey.set('updateFailed');
       },
     });
   }
 
-  // Infosys "Fortryd" on the create form posts the form without "Opret deltager", which reports
+  // The previous system "Fortryd" on the create form posts the form without "Opret deltager", which reports
   // "Kunne ikke oprette deltageren." on the overview (kept, as for activities)
   public cancel(): void {
     this.notifications.showTranslated('error', 'participants.messages.createFailed');
     this.router.navigate(['/participants']);
   }
 
-  // Infosys "Annuller tilmelding": only sets annulled
+  // The previous system "Annuller tilmelding": only sets annulled
   public annul(): void {
     const id = this.participantId();
     if (id === null) return;
@@ -300,12 +300,12 @@ export class ParticipantFormComponent implements OnInit {
     });
   }
 
-  // Infosys "Slet deltager" shows a confirmation first
+  // The previous system "Slet deltager" shows a confirmation first
   public askDelete(): void {
     this.confirmingDelete.set(true);
   }
 
-  // Infosys "Slet for pokker": goes to the participants overview, or back to the participant with an error
+  // The previous system "Slet for pokker": goes to the participants overview, or back to the participant with an error
   public confirmDelete(): void {
     const id = this.participantId();
     if (id === null) return;
@@ -322,7 +322,7 @@ export class ParticipantFormComponent implements OnInit {
     });
   }
 
-  // Infosys "Nej, live and let live" posts the confirmation without deleting; it goes back to the participant
+  // The previous system "Nej, live and let live" posts the confirmation without deleting; it goes back to the participant
   public cancelDelete(): void {
     this.router.navigate(['/participants', this.participantId()]);
   }

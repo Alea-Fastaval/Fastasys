@@ -14,7 +14,7 @@ const result: CheckInResult = {
   isUnder18: false,
 };
 
-describe('CheckInComponent (Infosys participant/checkin)', () => {
+describe('CheckInComponent (the previous system participant/checkin)', () => {
   let http: HttpTestingController;
 
   afterEach(() => http.verify());
@@ -80,7 +80,7 @@ describe('CheckInComponent (Infosys participant/checkin)', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('.registration-result p')?.textContent).toBe('checkIn.undone');
-    // Infosys hides "Undo" after an undo
+    // The previous system hides "Undo" after an undo
     expect(element.querySelector('app-button.undo button')).toBeNull();
   });
 
@@ -140,7 +140,7 @@ describe('CheckInComponent (Infosys participant/checkin)', () => {
     expect(element.querySelector('app-button.undo button')).toBeNull();
   });
 
-  it('shows the same message whatever made "Undo" fail, like Infosys', async () => {
+  it('shows the same message whatever made "Undo" fail, like the previous system', async () => {
     const { component } = await render();
 
     component.userId = '4';

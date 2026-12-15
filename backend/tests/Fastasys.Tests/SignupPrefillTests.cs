@@ -6,7 +6,7 @@ using Fastasys.ApiService.Services;
 
 namespace Fastasys.Tests;
 
-// Pins the signup's load (Infosys SignupApiModel::loadSignup), ported on 2026-12-07 as part of step 9d, with B13 (what
+// Pins the signup's load (the previous system SignupApiModel::loadSignup), ported on 2026-12-07 as part of step 9d, with B13 (what
 // can't be loaded is a warning) and B19 (values stay text).
 public class SignupPrefillTests
 {
@@ -15,7 +15,7 @@ public class SignupPrefillTests
     private static SignupItemDefinition Item(string id, string? advanced = null) =>
         new()
         {
-            InfosysId = id,
+            FieldKey = id,
             Advanced = advanced == null ? null : JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(advanced),
         };
 
@@ -142,8 +142,8 @@ public class SignupPrefillTests
     [Fact]
     public void TheFields_AreTheFormsValues_AsText()
     {
-        // B19: Infosys's JSON_NUMERIC_CHECK made "0800" the number 800 and dropped the phone number's "+". A ticked
-        // checkbox is "on", an unticked one "" (Infosys: ja/nej). Every item with a colon is "" until filled.
+        // B19: the previous system's JSON_NUMERIC_CHECK made "0800" the number 800 and dropped the phone number's "+". A ticked
+        // checkbox is "on", an unticked one "" (the previous system: ja/nej). Every item with a colon is "" until filled.
         var signup = Build(Junior());
 
         Assert.Equal("Juniordeltager", (string?)signup["participant"]);
@@ -179,7 +179,7 @@ public class SignupPrefillTests
     [InlineData(5, false, "Freeloader")]
     public void TheCategory_IsTheSignupsValue(int categoryId, bool isOrganizer, string value)
     {
-        // Infosys: Arrangør for every organizer category, else the category's name
+        // The previous system: Arrangør for every organizer category, else the category's name
         var participant = Junior();
         participant.CategoryId = categoryId;
         participant.Category = new ParticipantCategory
@@ -205,7 +205,7 @@ public class SignupPrefillTests
     public void TheTickets_AreTheirTicks_StaffGivenOnesToo()
     {
         // Agreed 2026-12-07: GRATIST Partout shows as entry:partout. The parent's ticket and the bank fee have no tick;
-        // a type no tick shows is a warning (Infosys: unknown_entry, which failed the whole load, B13).
+        // a type no tick shows is a warning (the previous system: unknown_entry, which failed the whole load, B13).
         var participant = Junior();
         participant.Tickets =
         [
@@ -232,7 +232,7 @@ public class SignupPrefillTests
     [Fact]
     public void AJuniorWithAnEntrance_HasJuniorPlus()
     {
-        // Infosys: a Juniordeltager with an entrance ticket
+        // The previous system: a Juniordeltager with an entrance ticket
         var participant = Junior();
         var without = Build(participant);
         participant.Tickets = [Own(TicketType(1, TicketKind.Entrance))];
@@ -289,7 +289,7 @@ public class SignupPrefillTests
     [Fact]
     public void Wishes_AreTheirChoices_AndGameMasterWishesTickTheirDuty()
     {
-        // N = 4 priorities: N + 1 to be game master, N + 2 to be game master and play. Infosys added the two numbers, so
+        // N = 4 priorities: N + 1 to be game master, N + 2 to be game master and play. The previous system added the two numbers, so
         // a game master wish with a 2nd priority wish to play became 7; it is 6, the form's choice. A wish on a run
         // without signup isn't in the form and stays on an edit.
         var participant = Junior();
@@ -369,7 +369,7 @@ public class SignupPrefillTests
     [Fact]
     public void TheNotesAndJuniorContact_AreTheirFields()
     {
-        // Infosys's explode(":") cut values with a colon and made a "junior:" key of the last, empty line
+        // The previous system's explode(":") cut values with a colon and made a "junior:" key of the last, empty line
         var participant = Junior();
         participant.SleepingNote = "Snorker";
         participant.JuniorContact = "Navn: Kontakt Person\nTelefon: 12345678\nEmail: kontakt@example.invalid\n";

@@ -200,7 +200,7 @@ public class RoomAttributesTests(TestWebApplicationFactory factory) : IClassFixt
     public async Task MigrationPreservesLegacyRoomsAndEnforcesDefinitionAndRoomRelationships()
     {
         await using var testDb = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(testDb.Options);
+        await using var db = new FastasysDbContext(testDb.Options);
         var migrator = db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>();
         await migrator.MigrateAsync("20261215190000_AddVenueRoomMaps", Ct);
         await db.Database.ExecuteSqlRawAsync("""INSERT INTO "Rooms" ("Name", "Location", "Capacity", "Description") VALUES ('Et gammelt lokale', 'Skolen', 28, '')""", Ct);
@@ -218,7 +218,7 @@ public class RoomAttributesTests(TestWebApplicationFactory factory) : IClassFixt
         room.Attributes.Add(new RoomAttributeValue { DefinitionId = definition.Id, IntegerValue = 28 });
         await db.SaveChangesAsync(Ct);
 
-        await using (var independent = new InfosysDbContext(testDb.Options))
+        await using (var independent = new FastasysDbContext(testDb.Options))
         {
             var stored = await independent.RoomAttributeValues.AsNoTracking().SingleAsync(Ct);
             Assert.Equal(28, stored.IntegerValue);
@@ -227,7 +227,7 @@ public class RoomAttributesTests(TestWebApplicationFactory factory) : IClassFixt
             await Assert.ThrowsAsync<DbUpdateException>(() => independent.SaveChangesAsync(Ct));
         }
 
-        await using (var independent = new InfosysDbContext(testDb.Options))
+        await using (var independent = new FastasysDbContext(testDb.Options))
         {
             var legacyRoom = await independent.Rooms.SingleAsync(Ct);
             independent.Rooms.Remove(legacyRoom);

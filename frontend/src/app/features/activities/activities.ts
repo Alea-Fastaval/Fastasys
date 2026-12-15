@@ -10,7 +10,7 @@ export interface ActivityGroup {
   activities: ActivitySummary[];
 }
 
-// Infosys "Alle aktiviteter" shows one list per activity type. The API already returns the activities sorted by title.
+// The previous system "Alle aktiviteter" shows one list per activity type. The API already returns the activities sorted by title.
 export function groupByType(activities: ActivitySummary[]): ActivityGroup[] {
   return ACTIVITY_TYPES.map(type => ({ type, activities: activities.filter(a => a.type === type) })).filter(
     group => group.activities.length > 0,

@@ -32,7 +32,7 @@ public record ParticipantFoodOrderDto(
     int Allocated
 );
 
-// The Mad part of Infosys's "Rediger indgang, mad og wear" page (deltager/updatemadwear/:id:): the participant's orders
+// The Mad part of the previous system's "Rediger indgang, mad og wear" page (deltager/updatemadwear/:id:): the participant's orders
 // (by day, meal and name) and every dish the select offers (by day, serving time and name)
 public record ParticipantFoodDto(
     int ParticipantId,
@@ -43,16 +43,16 @@ public record ParticipantFoodDto(
 // An order the participant should have: a dish on a day and its portions
 public record ParticipantFoodOrderFieldsDto(int? FoodTypeId, DateOnly? Date, int? Quantity);
 
-// The page's "Opdater" (Infosys madtider[]): the orders the participant should have
+// The page's "Opdater" (the previous system madtider[]): the orders the participant should have
 public record UpdateParticipantFoodDto(IReadOnlyList<ParticipantFoodOrderFieldsDto>? Orders);
 
-// Infosys ParticipantController::updateMadWear and ParticipantModel::handleFoodUpdate, for the food, on main's food
-// orders (ParticipantFood). Infosys lets only Infonaut and admin change a participant's food ("Kun infonauter kan
+// The previous system ParticipantController::updateMadWear and ParticipantModel::handleFoodUpdate, for the food, on main's food
+// orders (ParticipantFood). The previous system lets only Infonaut and admin change a participant's food ("Kun infonauter kan
 // opdatere mad"); here it takes food_participant_edit, like main's food page's Deltagerbestillinger.
 [ApiController]
 [Route("api/participants/{participantId:int}/food")]
 [Authorize(Policy = "FoodOrdering")]
-public class ParticipantFoodController(InfosysDbContext db, ILogger<ParticipantFoodController> logger) : ControllerBase
+public class ParticipantFoodController(FastasysDbContext db, ILogger<ParticipantFoodController> logger) : ControllerBase
 {
     private const string NotFoundMessage = "Participant not found";
 
@@ -135,7 +135,7 @@ public class ParticipantFoodController(InfosysDbContext db, ILogger<ParticipantF
         );
     }
 
-    // "Opdater": the list replaces the participant's orders. Infosys deleted every meal and added the posted ones back,
+    // "Opdater": the list replaces the participant's orders. The previous system deleted every meal and added the posted ones back,
     // so "Udleveret" was reset on every meal kept. Here a kept order keeps its handouts, and an order that is left out
     // gets 0 portions (main's food page does the same), so its handout history stays. Portions that are handed out or
     // offered on the food marketplace can't be taken away (main's rule, 409 orderAlreadyAllocated).
@@ -259,7 +259,7 @@ public class ParticipantFoodController(InfosysDbContext db, ILogger<ParticipantF
         {
             if (order.FoodTypeId is not { } foodTypeId || order.Date is not { } date)
                 return (false, "An order needs a dish and a day");
-            // Infosys had one meal per row; main's orders have portions. 0 portions means no order: leave it out.
+            // The previous system had one meal per row; main's orders have portions. 0 portions means no order: leave it out.
             if (order.Quantity is null or < 1)
                 return (false, "The portions must be a whole number of 1 or more");
             if (!listed.Add((foodTypeId, date)))

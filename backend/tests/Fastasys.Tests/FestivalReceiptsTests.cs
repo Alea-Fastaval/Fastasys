@@ -18,7 +18,7 @@ public class FestivalReceiptsTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(ct);
         var finance = new User { Username = "receipt-manager", Email = "receipts@example.test" };
         finance.UserRoles.Add(new UserRole { Role = new Role { Name = "Admin" } });

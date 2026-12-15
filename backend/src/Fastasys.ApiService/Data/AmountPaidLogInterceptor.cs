@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace Fastasys.ApiService.Data;
 
 // Logs every saved change to a participant's AmountPaid ("Forudbetalt"), whichever code made it, with the old and the
-// new amount and the logged-in user. Asked for in a PR review and agreed on 2026-11-21; Infosys logged only some of the
+// new amount and the logged-in user. Asked for in a PR review and agreed on 2026-11-21; the previous system logged only some of the
 // changes, mostly without the amounts. Logging the amounts is an agreed exception to logging only technical IDs.
 // - The changes are read before the save and logged after it succeeded, so a failed save logs nothing.
 // - A new participant is logged only when they start with an amount other than 0.

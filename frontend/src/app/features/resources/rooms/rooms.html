@@ -397,7 +397,7 @@
       <div class="room-identity-fields">
         <app-input
           class="room-name-field"
-          [label]="'resources.roomFormName' | translate"
+          [label]="'resources.roomName' | translate"
           [ngModel]="room.name"
           [maxlength]="160"
           (ngModelChange)="patchDraft({name: $event})"

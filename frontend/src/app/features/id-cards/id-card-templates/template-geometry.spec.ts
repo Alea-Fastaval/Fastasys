@@ -22,7 +22,7 @@ const item = (overrides: Partial<IdCardTemplateItem> = {}): IdCardTemplateItem =
   ...overrides,
 });
 
-describe('moveItem (Infosys moveElement)', () => {
+describe('moveItem (the previous system moveElement)', () => {
   it('moves the item', () => {
     expect(moveItem(item(), 50, -20, card)).toMatchObject({ x: 150, y: 80 });
   });
@@ -37,7 +37,7 @@ describe('moveItem (Infosys moveElement)', () => {
   });
 });
 
-describe('constrainItem (Infosys constrainTemplateElements, after a new background)', () => {
+describe('constrainItem (the previous system constrainTemplateElements, after a new background)', () => {
   it('moves an item that sticks out back onto the card', () => {
     expect(constrainItem(item({ x: 900, y: 550 }), card)).toMatchObject({ x: 800, y: 500, width: 200, height: 100 });
   });
@@ -47,7 +47,7 @@ describe('constrainItem (Infosys constrainTemplateElements, after a new backgrou
   });
 });
 
-describe('normalizeRotation (Infosys manualPositionHandler)', () => {
+describe('normalizeRotation (the previous system manualPositionHandler)', () => {
   it('wraps 360 and more, and adds 360 to a negative rotation once', () => {
     expect(normalizeRotation(370)).toBe(10);
     expect(normalizeRotation(360)).toBe(0);
@@ -68,8 +68,8 @@ describe('applyManualPosition', () => {
   });
 });
 
-describe('newItem (Infosys addPhotoBlock, addBarcodeBlock, addTextBlock)', () => {
-  it('has Infosys sizes in the top left corner, and a text shows the ID', () => {
+describe('newItem (the previous system addPhotoBlock, addBarcodeBlock, addTextBlock)', () => {
+  it('has the previous system sizes in the top left corner, and a text shows the ID', () => {
     expect(newItem('Photo')).toEqual({
       type: 'Photo',
       x: 0,
@@ -84,7 +84,7 @@ describe('newItem (Infosys addPhotoBlock, addBarcodeBlock, addTextBlock)', () =>
   });
 });
 
-describe('renderSize (Infosys updateSizeIndicator)', () => {
+describe('renderSize (the previous system updateSizeIndicator)', () => {
   it('gives whole centimetres and millimetres at 300 DPI', () => {
     // 1011 px = 8.56 cm = 85.6 mm
     expect(renderSize({ width: 1011, height: 638 })).toEqual({ widthCm: 9, heightCm: 5, widthMm: 86, heightMm: 54 });

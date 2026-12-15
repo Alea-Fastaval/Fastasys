@@ -306,7 +306,7 @@ describe('TicketTypeFormComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/resources/tickets', 4]);
   });
 
-  it('"Fortryd" goes back to the type with "indgangs-typen blev ikke opdateret.", like Infosys', async () => {
+  it('"Fortryd" goes back to the type with "indgangs-typen blev ikke opdateret.", like the previous system', async () => {
     const { component, navigate, flash } = await render('4');
 
     component.cancel();

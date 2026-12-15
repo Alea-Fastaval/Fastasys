@@ -21,7 +21,7 @@ const row = (overrides: Partial<SignupPoolRow>): SignupPoolRow => ({
   ...overrides,
 });
 
-describe('seatChangeForDrop (Infosys Participant.dropElement)', () => {
+describe('seatChangeForDrop (the previous system Participant.dropElement)', () => {
   const fromTable: DragItem = { scheduleId: 9, participantId: 1, role: 'GameMaster', fromRunId: null };
   const fromRun: DragItem = { ...fromTable, role: 'Player', fromRunId: 20 };
 
@@ -44,7 +44,7 @@ describe('seatChangeForDrop (Infosys Participant.dropElement)', () => {
 });
 
 describe('canDragSeat (dragging a participant off a run)', () => {
-  it('needs a row of the participant in the table, like Infosys', () => {
+  it('needs a row of the participant in the table, like the previous system', () => {
     expect(canDragSeat([row({ role: 'GameMaster', priority: 0 }), row({ role: 'Player', priority: 2 })], 1)).toBe(true);
     expect(canDragSeat([row({ participantId: 2 })], 1)).toBe(false);
   });

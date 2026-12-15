@@ -19,12 +19,12 @@ import {
 
 type Status = 'success' | 'failure' | null;
 
-// Infosys photo/form/:identifier: (PhotoController::showUploadForm, showuploadform.phtml and photo-cropper.js), the
+// The previous system photo/form/:identifier: (PhotoController::showUploadForm, showuploadform.phtml and photo-cropper.js), the
 // "Foto upload" button of the participant page: choose an image, cut it out for the ID card (213 x 295), and upload
 // the cut-out and the original. A participant's earlier original is loaded so it can be cut out again.
 //
 // Agreed on 2026-11-18: staff use it from the participant page for now; the link participants get, without login, comes
-// later. The texts are Infosys's, which speak to the participant.
+// later. The texts are the previous system's, which speak to the participant.
 @Component({
   selector: 'app-participant-photo',
   imports: [NotificationOutlet, Icon, Button, TranslatePipe],
@@ -97,7 +97,7 @@ export class ParticipantPhotoComponent implements OnInit {
     this.drag = null;
   }
 
-  // "Upload": the cut-out and the original together (Infosys sent them as two requests)
+  // "Upload": the cut-out and the original together (the previous system sent them as two requests)
   public async upload(): Promise<void> {
     const cropped = this.exportCrop();
     if (!this.original || !cropped) return;
@@ -107,7 +107,7 @@ export class ParticipantPhotoComponent implements OnInit {
       await firstValueFrom(
         this.http.put(`/api/participants/${this.participantId}/photo`, { original: this.original, cropped }),
       );
-      // Infosys indicateSuccess: the cropper is hidden and the success message shown
+      // The previous system indicateSuccess: the cropper is hidden and the success message shown
       this.status.set('success');
     } catch {
       this.status.set('failure');
@@ -121,7 +121,7 @@ export class ParticipantPhotoComponent implements OnInit {
     return this.image() && this.crop() ? (this.previewCanvas()?.nativeElement.toDataURL('image/png') ?? null) : null;
   }
 
-  // Infosys PhotoModel::getExistingImage: the participant's earlier original, if any
+  // The previous system PhotoModel::getExistingImage: the participant's earlier original, if any
   private async loadExisting(): Promise<void> {
     try {
       const blob = await firstValueFrom(

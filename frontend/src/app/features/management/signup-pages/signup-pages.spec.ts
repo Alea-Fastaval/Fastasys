@@ -457,7 +457,7 @@ describe('SignupPagesComponent', () => {
     const [email, select] = firstItems(component);
     const option = (select.options ?? [])[0];
 
-    // The page can only get a section, as in Infosys's menu
+    // The page can only get a section, as in the previous system's menu
     expect(buttonNames(actions(fixture, 'page'))).toEqual(['add-section']);
     for (const uid of [contact.uid, food.uid, email.uid, select.uid, option.uid]) {
       expect(buttonNames(actions(fixture, uid))).toEqual(['add', 'move-up', 'move-down', 'delete']);
@@ -477,7 +477,7 @@ describe('SignupPagesComponent', () => {
     const component = fixture.componentInstance;
     const contact = loaded(component).page.sections[0];
 
-    // The menu Infosys showed with a section selected: no option
+    // The menu the previous system showed with a section selected: no option
     const menu = openMenu(fixture, contact.uid);
     expect(menuEntries(menu)).toEqual(['add-section', ...itemTypes.map(type => `add-${type}`)]);
 
@@ -504,7 +504,7 @@ describe('SignupPagesComponent', () => {
     const component = fixture.componentInstance;
     const select = firstItems(component)[1];
 
-    // Infosys's typo ('tiem:select') left select out; fixed
+    // The previous system's typo ('tiem:select') left select out; fixed
     const menu = openMenu(fixture, select.uid);
     expect(menuEntries(menu)).toEqual(['add-section', ...itemTypes.map(type => `add-${type}`), 'add-option']);
     menuEntry(menu, 'add-option').click();
@@ -521,7 +521,7 @@ describe('SignupPagesComponent', () => {
     expect(component.canAddOption((firstItems(component)[1].options ?? [])[0].uid)).toBe(true);
   });
 
-  it("puts new elements where Infosys's editor did", () => {
+  it("puts new elements where the previous system's editor did", () => {
     const fixture = render();
     const component = fixture.componentInstance;
     const contact = loaded(component).page.sections[0];
@@ -624,14 +624,6 @@ describe('SignupPagesComponent', () => {
     fixture.detectChanges();
     expect(element(fixture).querySelector('.advanced-error')?.textContent?.trim()).toBe(
       'signupPages.advancedErrors.reserved',
-    );
-
-    type(fixture, advanced, '{"infosys_id": "size"}');
-    key(advanced, 'Enter', { ctrlKey: true });
-    fixture.detectChanges();
-    http.expectNone(`${url}/practical`);
-    expect(element(fixture).querySelector('.advanced-error')?.textContent?.trim()).toBe(
-      'signupPages.advancedErrors.fieldKeyReserved',
     );
 
     type(fixture, advanced, '{"maxlength": 0}');

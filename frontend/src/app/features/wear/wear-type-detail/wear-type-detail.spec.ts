@@ -31,7 +31,7 @@ const shirt: WearTypeDetail = {
   orderCount: 2,
 };
 
-describe('WearTypeDetailComponent (Infosys wear/viswear/:id:)', () => {
+describe('WearTypeDetailComponent (the previous system wear/viswear/:id:)', () => {
   let http: HttpTestingController;
 
   afterEach(() => http.verify());
@@ -99,7 +99,7 @@ describe('WearTypeDetailComponent (Infosys wear/viswear/:id:)', () => {
     expect(element.querySelector('a[href="/wear/types/1/edit"]')).not.toBeNull();
   });
 
-  it("shows Infosys's noResults text for an unknown type", async () => {
+  it("shows the previous system's noResults text for an unknown type", async () => {
     const element = await render(['wear_view'], null);
 
     expect(element.textContent).toContain('wear.messages.notFound');

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Security;
 
-public sealed class RequireActiveAdminFilter(InfosysDbContext db) : IAsyncAuthorizationFilter
+public sealed class RequireActiveAdminFilter(FastasysDbContext db) : IAsyncAuthorizationFilter
 {
     public const string Role = "Admin";
 

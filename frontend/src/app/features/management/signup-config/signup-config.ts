@@ -10,8 +10,8 @@ import { JsonObject, JsonValue, SignupConfigModule, UpdateSignupConfigValue } fr
 
 export type ConfigKind = 'group' | 'number' | 'text' | 'boolean' | 'empty';
 
-// A setting as Infosys's "Indstillinger" shows it (SignupConfigRender.render_children): a group of settings, a number,
-// a text, or (not in Infosys's files, but possible) true/false or nothing
+// A setting as the previous system's "Indstillinger" shows it (SignupConfigRender.render_children): a group of settings, a number,
+// a text, or (not in the previous system's files, but possible) true/false or nothing
 export interface ConfigNode {
   name: string;
   path: string[];
@@ -28,7 +28,7 @@ const kindOf = (value: JsonValue): ConfigKind => {
   return 'text';
 };
 
-// The settings in file order; list entries by their index, as Infosys listed them
+// The settings in file order; list entries by their index, as the previous system listed them
 export function configTree(value: JsonObject | JsonValue[], path: string[] = []): ConfigNode[] {
   return Object.entries(value).map(([name, child]: [string, JsonValue]) => {
     const kind = kindOf(child);
@@ -44,9 +44,9 @@ export function configTree(value: JsonObject | JsonValue[], path: string[] = [])
 }
 
 /**
- * Infosys's "Indstillinger for tilmeldingssider" (Tilmelding → Indstillinger, signup_admin_controller signupConfig):
- * the values of a config module, one at a time. Keys can't be added or removed. Numbers stay numbers (Infosys saved them
- * as text) and list entries can be changed too (Infosys's save of them always failed); both fixed 2026-12-05.
+ * The previous system's "Indstillinger for tilmeldingssider" (Tilmelding → Indstillinger, signup_admin_controller signupConfig):
+ * the values of a config module, one at a time. Keys can't be added or removed. Numbers stay numbers (the previous system saved them
+ * as text) and list entries can be changed too (the previous system's save of them always failed); both fixed 2026-12-05.
  */
 @Component({
   selector: 'app-signup-config',
@@ -112,7 +112,7 @@ export class SignupConfigComponent implements OnInit {
     return this.errors()[this.draftKey(node)] ?? null;
   }
 
-  // A text area grows with its text, as in Infosys
+  // A text area grows with its text, as in the previous system
   public rows(node: ConfigNode): number {
     return Math.max(1, this.shownValue(node).split('\n').length);
   }
@@ -124,7 +124,7 @@ export class SignupConfigComponent implements OnInit {
     this.errors.update(errors => without(errors, key));
   }
 
-  // Enter saves a number, Ctrl+Enter and Ctrl+S a text, and Esc undoes the change (Infosys: render_children)
+  // Enter saves a number, Ctrl+Enter and Ctrl+S a text, and Esc undoes the change (the previous system: render_children)
   public keydown(event: KeyboardEvent, node: ConfigNode): void {
     const ctrl = event.ctrlKey || event.metaKey;
     if ((event.key === 'Enter' && (ctrl || node.kind === 'number')) || (event.key === 's' && ctrl)) {

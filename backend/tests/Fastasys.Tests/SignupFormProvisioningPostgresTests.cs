@@ -12,7 +12,7 @@ public class SignupFormProvisioningPostgresTests
     public async Task ProvisioningSeedsOnlySignupDefinitionsAndIsSafeToRerunConcurrently()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(Ct);
         var usersBefore = await db.Users.CountAsync(Ct);
         var participantsBefore = await db.Participants.CountAsync(Ct);
@@ -20,7 +20,7 @@ public class SignupFormProvisioningPostgresTests
         Assert.Empty(await db.SignupFormPages.ToListAsync(Ct));
         Assert.Empty(await db.SignupConfigModules.ToListAsync(Ct));
 
-        await using var otherDb = new InfosysDbContext(database.Options);
+        await using var otherDb = new FastasysDbContext(database.Options);
         var runs = await Task.WhenAll(SignupFormSeed.ProvisionAsync(db, Ct), SignupFormSeed.ProvisionAsync(otherDb, Ct));
 
         Assert.Contains((11, 8), runs);
@@ -36,7 +36,7 @@ public class SignupFormProvisioningPostgresTests
     public async Task PartialCatalogRequiresOptInAndPreservesCustomPagesAndEdits()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(Ct);
         var seedPages = SignupFormSeed.ReadResources("pages");
         var welcome = seedPages.Single(page => page.Key == "welcome");

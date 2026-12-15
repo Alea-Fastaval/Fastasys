@@ -11,7 +11,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace Fastasys.ApiService.Data.Migrations
 {
-    [DbContext(typeof(InfosysDbContext))]
+    [DbContext(typeof(FastasysDbContext))]
     [Migration("20261113212837_PortScheduleSignups")]
     partial class PortScheduleSignups
     {

@@ -42,7 +42,7 @@ public class SignupSubmissionsTests(TestWebApplicationFactory factory) : IClassF
             return factory.CreateClient();
         var username = $"signup-submissions-{Guid.NewGuid():N}";
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var role = new Role { Name = admin ? "Admin" : username };
         role.RolePrivileges.Add(
             new RolePrivilege
@@ -83,10 +83,10 @@ public class SignupSubmissionsTests(TestWebApplicationFactory factory) : IClassF
             Assert.Equal(expected, (await client.DeleteAsync(Url, Ct)).StatusCode);
     }
 
-    private static InfosysDbContext NewDb() =>
-        new(new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+    private static FastasysDbContext NewDb() =>
+        new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
-    private static SignupSubmissionsController Controller(InfosysDbContext db, ListLogger logger) =>
+    private static SignupSubmissionsController Controller(FastasysDbContext db, ListLogger logger) =>
         new(db, logger)
         {
             ControllerContext = new ControllerContext

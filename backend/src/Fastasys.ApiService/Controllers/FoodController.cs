@@ -28,7 +28,7 @@ public record SetFoodOrderDto(int ParticipantId, int FoodTypeId, [Required, Rang
 [ApiController]
 [Authorize]
 [Route("api/food")]
-public class FoodController(InfosysDbContext db) : ControllerBase
+public class FoodController(FastasysDbContext db) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet("types")]

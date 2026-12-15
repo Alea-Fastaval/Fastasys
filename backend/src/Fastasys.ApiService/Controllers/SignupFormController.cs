@@ -11,10 +11,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
 
-// A page in the editor's page list; Infosys's page buttons show the slugs
+// A page in the editor's page list; the previous system's page buttons show the slugs
 public record SignupFormPageSummaryDto(string Key, int Order, SignupTexts? Slug, SignupTexts? Title, int Revision);
 
-// A page or config module as stored, in Infosys's JSON shape
+// A page or config module as stored, in the previous system's JSON shape
 public record SignupFormPageDto(string Key, int Revision, JsonElement Definition);
 
 public record SignupPreviewPageDto(string Key, JsonObject Data);
@@ -44,15 +44,15 @@ public record UpdateSignupConfigValueDto
 }
 
 /// <summary>
-/// Infosys's "Tilpas sider" and "Indstillinger" (menu Tilmelding, SignupAdminController): the signup form's pages and
-/// config modules. Infosys changed one text at a time in the JSON files; here the editor saves a whole page, checked by
+/// The previous system's "Tilpas sider" and "Indstillinger" (menu Tilmelding, SignupAdminController): the signup form's pages and
+/// config modules. The previous system changed one text at a time in the JSON files; here the editor saves a whole page, checked by
 /// SignupFormRules, and refuses it if someone else saved the page in the meantime. Config values are still changed one
-/// at a time, as in Infosys.
+/// at a time, as in the previous system.
 /// </summary>
 [ApiController]
 [Route("api/management/signup-form")]
 [Authorize(Policy = "SignupManagement")]
-public class SignupFormController(InfosysDbContext db, ILogger<SignupFormController> logger) : ControllerBase
+public class SignupFormController(FastasysDbContext db, ILogger<SignupFormController> logger) : ControllerBase
 {
     // Two editors changing config values at the same moment: the later one is applied again to the saved module
     private const int ConfigSaveAttempts = 3;
@@ -155,7 +155,7 @@ public class SignupFormController(InfosysDbContext db, ILogger<SignupFormControl
             var page = pages[order[index].Key];
             if (SignupFormJson.ParsePage(page.Definition).Order == index + 1) continue;
 
-            // Update only order; do not strip existing keys or rules from an imported Infosys page.
+            // Update only order; do not strip existing keys or rules from an imported the previous system page.
             var document = JsonNode.Parse(page.Definition)!.AsObject();
             document["order"] = index + 1;
             page.Definition = SignupFormJson.Serialize(document);
@@ -261,7 +261,7 @@ public class SignupFormController(InfosysDbContext db, ILogger<SignupFormControl
         return Ok(ToDto(page));
     }
 
-    // The modules by key, as Infosys's "Vælg modul" lists them
+    // The modules by key, as the previous system's "Vælg modul" lists them
     [HttpGet("config")]
     public async Task<ActionResult<IReadOnlyList<SignupConfigModuleDto>>> GetConfig(CancellationToken ct)
     {
@@ -276,7 +276,7 @@ public class SignupFormController(InfosysDbContext db, ILogger<SignupFormControl
         return module == null ? NotFound() : Ok(ToDto(module));
     }
 
-    // Infosys's editConfig: one value, found by its keys, gets a new value; keys can't be added or removed
+    // The previous system's editConfig: one value, found by its keys, gets a new value; keys can't be added or removed
     [HttpPut("config/{key}/value")]
     public async Task<ActionResult<SignupConfigModuleDto>> UpdateConfigValue(
         string key,

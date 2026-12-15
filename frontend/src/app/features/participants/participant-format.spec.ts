@@ -13,7 +13,7 @@ import {
   toPronounChoice,
 } from './participant-format';
 
-describe('pronounText (Infosys Deltagere::getPronoun)', () => {
+describe('pronounText (the previous system Deltagere::getPronoun)', () => {
   it('uses the participant’s own language', () => {
     expect(pronounText('fsfo', 'Danish')).toBe('Hun/Hende');
     expect(pronounText('fsfo', 'English')).toBe('She/Her');
@@ -25,7 +25,7 @@ describe('pronounText (Infosys Deltagere::getPronoun)', () => {
     expect(pronounText('ask', 'English')).toBe('Ask me');
   });
 
-  it('is blank when the pronouns are not given yet (Infosys: Ingen; changed 2026-11-21)', () => {
+  it('is blank when the pronouns are not given yet (the previous system: Ingen; changed 2026-11-21)', () => {
     expect(pronounText(PRONOUNS_NOT_GIVEN, 'Danish')).toBe('');
     expect(pronounText(PRONOUNS_NOT_GIVEN, 'English')).toBe('');
   });
@@ -38,7 +38,7 @@ describe('the pronoun widget', () => {
     expect(toPronounChoice('ask')).toEqual({ first: 'ask', second: '' });
   });
 
-  it('picks nothing when the pronouns are not given yet or unknown (Infosys showed Ingen)', () => {
+  it('picks nothing when the pronouns are not given yet or unknown (the previous system showed Ingen)', () => {
     expect(toPronounChoice(PRONOUNS_NOT_GIVEN)).toEqual({ first: '', second: '' });
     expect(toPronounChoice('xx')).toEqual({ first: '', second: '' });
   });

@@ -8,7 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Fastasys.ApiService.Services;
 
-public class AuthService(InfosysDbContext db, IConfiguration configuration) : IAuthService
+public class AuthService(FastasysDbContext db, IConfiguration configuration) : IAuthService
 {
     public async Task<AuthResponseDto?> LoginAsync(LoginDto dto)
     {
@@ -148,7 +148,7 @@ public class AuthService(InfosysDbContext db, IConfiguration configuration) : IA
             }
         }
 
-        // 2. Check legacy MD5 hash (32 hex characters) from Infosys PHP
+        // 2. Check legacy MD5 hash (32 hex characters) from the previous system PHP
         if (passwordHash.Length == 32 && passwordHash.All(Uri.IsHexDigit))
         {
             var hashBytes = System.Security.Cryptography.MD5.HashData(Encoding.UTF8.GetBytes(inputPassword));

@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { ParticipantSleepingPlace } from '@shared/types';
 import { ParticipantSleepingComponent, sleepingDayText } from './participant-sleeping';
 
-// Infosys saves a night as 22:00 to 10:00 the next day, Copenhagen time (UTC+1 until the clocks go forward on
+// The previous system saves a night as 22:00 to 10:00 the next day, Copenhagen time (UTC+1 until the clocks go forward on
 // Sunday 28 March 2027)
 const wednesdayNight: ParticipantSleepingPlace = {
   starts: '2027-03-24T21:00:00Z',
@@ -19,7 +19,7 @@ const wholeConvention: ParticipantSleepingPlace = {
   room: 'Gymnastiksal',
 };
 
-describe('sleepingDayText (a day in the Infosys Soveplads box)', () => {
+describe('sleepingDayText (a day in the previous system Soveplads box)', () => {
   it("shows the English day name and the day/month, like PHP date('l, j/n')", () => {
     expect(sleepingDayText(wednesdayNight.starts)).toBe('Wednesday, 24/3');
     expect(sleepingDayText(wednesdayNight.ends)).toBe('Thursday, 25/3');
@@ -71,7 +71,7 @@ describe('ParticipantSleepingComponent', () => {
     expect(element.querySelector('.not-ported')).toBeNull();
   });
 
-  it('shows the table without rows for a participant without a sleeping place, like Infosys', async () => {
+  it('shows the table without rows for a participant without a sleeping place, like the previous system', async () => {
     const element = await render([]);
 
     expect(element.querySelectorAll('.sleeping-places th').length).toBe(2);

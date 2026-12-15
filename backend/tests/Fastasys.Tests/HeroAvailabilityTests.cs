@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.Tests;
 
-// Pins Infosys's "Heltestyrken, Tilmeldinger" (deltagere_gdstilmeldinger) and its edit page
+// Pins the previous system's "Heltestyrken, Tilmeldinger" (deltagere_gdstilmeldinger) and its edit page
 // (deltager/updategdstilmeldinger), ported on 2026-11-26 with the four agreed bug fixes.
 public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
 {
@@ -28,24 +28,24 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
 
     private static DateOnly Day(int day) => new(2027, 3, day);
 
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var context = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        var context = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
         context.Database.EnsureCreated();
         return context;
     }
 
-    private static ParticipantHeroAvailabilityController Availability(InfosysDbContext db) =>
+    private static ParticipantHeroAvailabilityController Availability(FastasysDbContext db) =>
         new(db, Options.Create(Convention), NullLogger<ParticipantHeroAvailabilityController>.Instance);
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
 
-    // Participants 1 and 2; the 7 Infosys categories are seeded (1 Forplejning, 2 Service, 5 Brandvagt, ...)
+    // Participants 1 and 2; the 7 the previous system categories are seeded (1 Forplejning, 2 Service, 5 Brandvagt, ...)
     private static async Task SeedAsync(
-        InfosysDbContext db,
+        FastasysDbContext db,
         params (int Participant, int Day, HeroPeriod Period, int? Category)[] availability
     )
     {
@@ -72,7 +72,7 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
     }
 
     [Fact]
-    public void HoursText_IsTheHoursInfosysStoresInThePeriod()
+    public void HoursText_UsesTheStoredPeriodHours()
     {
         Assert.Equal("7-12", HeroAvailabilityRules.HoursText(HeroPeriod.Morning));
         Assert.Equal("12-17", HeroAvailabilityRules.HoursText(HeroPeriod.Afternoon));
@@ -82,7 +82,7 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
     [Fact]
     public async Task Get_ListsThePeriodsByDayAndTime_AnyCategoryFirst()
     {
-        // Infosys's primary key order put "12-17" and "17-24" before "7-12" (fixed 2026-11-26)
+        // The previous system's primary key order put "12-17" and "17-24" before "7-12" (fixed 2026-11-26)
         using var db = CreateDbContext();
         await SeedAsync(
             db,
@@ -124,7 +124,7 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
     [Fact]
     public async Task Update_KeepsAnyCategoryPeriods_AndAPeriodListedTwiceOnce()
     {
-        // Infosys dropped the signup's periods for any category on every save (empty("0")), and failed on its primary
+        // The previous system dropped the signup's periods for any category on every save (empty("0")), and failed on its primary
         // key after deleting everything when a period was listed twice (fixed 2026-11-26)
         using var db = CreateDbContext();
         await SeedAsync(
@@ -230,7 +230,7 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
             return factory.CreateClient();
         var username = $"hero-{Guid.NewGuid():N}";
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var role = new Role { Name = username };
         role.RolePrivileges.Add(
             new RolePrivilege

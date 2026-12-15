@@ -29,7 +29,7 @@ const activityEdit = ['activity_edit'] as const;
 const entranceView = ['entrance_view', 'entrance_edit'] as const;
 
 export const navigation: readonly NavigationItem[] = [
-  { label: 'infosysNav.overview', icon: 'dashboard', path: '/' },
+  { label: 'nav.overview', icon: 'dashboard', path: '/' },
   { label: 'annualCalendar.title', icon: 'calendar', path: '/aarshjul' },
   {
     label: 'nav.participants',
@@ -38,30 +38,30 @@ export const navigation: readonly NavigationItem[] = [
     links: [
       { label: 'participants.allParticipants', path: '/participants', privileges: participantView },
       {
-        label: 'infosysNav.participantSearch',
+        label: 'nav.participantSearch',
         path: '/participants',
         queryParams: { showSearch: 'true' },
         privileges: participantView,
       },
       { label: 'organizerDirectory.title', path: '/participants/organizers', privileges: participantView },
-      { label: 'infosysNav.gameMasters' },
+      { label: 'nav.gameMasters' },
       { label: 'participants.createTitle', path: '/participants/new', privileges: participantEdit },
-      { label: 'infosysNav.createAndCheckIn' },
-      // Infosys: Infonaut and Admin. Here participant editors and the check-in privilege (agreed 2026-12-08).
-      { label: 'infosysNav.checkIn', path: '/check-in', privileges: ['participant_edit', 'checkin_edit'] },
-      { label: 'infosysNav.doubleBookings' },
-      { label: 'infosysNav.refunds' },
+      { label: 'nav.createAndCheckIn' },
+      // The previous system: Infonaut and Admin. Here participant editors and the check-in privilege (agreed 2026-12-08).
+      { label: 'nav.checkIn', path: '/check-in', privileges: ['participant_edit', 'checkin_edit'] },
+      { label: 'nav.doubleBookings' },
+      { label: 'nav.refunds' },
       {
-        label: 'infosysNav.outstandingPayments',
+        label: 'nav.outstandingPayments',
         path: '/participants/outstanding-payments',
         privileges: ['accounting_view', 'accounting_edit'],
         hideWhenUnavailable: true,
       },
       { label: 'idCardTemplates.title', path: '/id-card-templates', privileges: participantEdit },
-      { label: 'infosysNav.missingIdPhotos' },
-      { label: 'infosysNav.downloadIdPhotos' },
-      { label: 'infosysNav.nameBadgeList' },
-      { label: 'infosysNav.registerPayments' },
+      { label: 'nav.missingIdPhotos' },
+      { label: 'nav.downloadIdPhotos' },
+      { label: 'nav.nameBadgeList' },
+      { label: 'nav.registerPayments' },
     ],
   },
   {
@@ -69,17 +69,17 @@ export const navigation: readonly NavigationItem[] = [
     icon: 'appstore',
     activePaths: ['/activities', '/runs', '/management/activity-settings'],
     links: [
-      { label: 'infosysNav.allActivities', path: '/activities', privileges: activityView },
-      { label: 'infosysNav.graphicalOverview' },
+      { label: 'nav.allActivities', path: '/activities', privileges: activityView },
+      { label: 'nav.graphicalOverview' },
       { label: 'activities.create', path: '/activities/new', privileges: activityEdit },
-      { label: 'infosysNav.importExportActivities' },
-      { label: 'infosysNav.activitySignupStatistics' },
-      { label: 'infosysNav.gameMasterBriefings' },
-      { label: 'infosysNav.exportGameMasters' },
+      { label: 'nav.importExportActivities' },
+      { label: 'nav.activitySignupStatistics' },
+      { label: 'nav.gameMasterBriefings' },
+      { label: 'nav.exportGameMasters' },
       { label: 'runs.allRuns', path: '/runs', privileges: activityView },
-      { label: 'infosysNav.createRun' },
+      { label: 'nav.createRun' },
       {
-        label: 'infosysNav.boardgameRuns',
+        label: 'nav.boardgameRuns',
         path: '/runs',
         queryParams: { type: 'BoardGame' },
         privileges: activityView,
@@ -90,24 +90,24 @@ export const navigation: readonly NavigationItem[] = [
         privileges: ['scenario_vote_jury'],
         hideWhenUnavailable: true,
       },
-      { label: 'infosysNav.boardgameVoting' },
-      { label: 'infosysNav.downloadBallots' },
+      { label: 'nav.boardgameVoting' },
+      { label: 'nav.downloadBallots' },
       { label: 'activitySettings.title', path: '/management/activity-settings', privileges: activityEdit },
     ],
   },
   {
-    label: 'infosysNav.rooms',
+    label: 'nav.rooms',
     icon: 'home',
     activePaths: ['/resources/rooms'],
     links: [
-      { label: 'infosysNav.allRooms', path: '/resources/rooms', privileges: ROOM_VIEW_PRIVILEGES },
-      { label: 'infosysNav.roomUsage' },
-      { label: 'infosysNav.createRoom' },
-      { label: 'infosysNav.sleepingStatistics' },
+      { label: 'nav.allRooms', path: '/resources/rooms', privileges: ROOM_VIEW_PRIVILEGES },
+      { label: 'nav.roomUsage' },
+      { label: 'nav.createRoom' },
+      { label: 'nav.sleepingStatistics' },
     ],
   },
   {
-    label: 'infosysNav.wear',
+    label: 'nav.wear',
     icon: 'skin',
     activePaths: ['/wear'],
     path: '/wear',
@@ -115,7 +115,7 @@ export const navigation: readonly NavigationItem[] = [
     hideWhenUnavailable: true,
   },
   {
-    label: 'infosysNav.food',
+    label: 'nav.foodMenu',
     icon: 'phosphor:fork-knife-fill',
     activePaths: ['/resources/food'],
     links: [
@@ -134,7 +134,7 @@ export const navigation: readonly NavigationItem[] = [
     ],
   },
   {
-    label: 'infosysNav.economy',
+    label: 'nav.economy',
     icon: 'dollar',
     activePaths: ['/economy'],
     links: [
@@ -160,11 +160,11 @@ export const navigation: readonly NavigationItem[] = [
     ],
   },
   {
-    label: 'infosysNav.heroForce',
+    label: 'nav.heroForceMenu',
     icon: 'calendar',
     activePaths: ['/hero-force'],
     links: [
-      { label: 'infosysNav.shiftOverview', path: '/hero-force' },
+      { label: 'nav.shiftOverview', path: '/hero-force' },
       {
         label: 'heroCoordination.title',
         path: '/hero-force/coordination',
@@ -174,26 +174,26 @@ export const navigation: readonly NavigationItem[] = [
     ],
   },
   {
-    label: 'infosysNav.admission',
+    label: 'nav.admission',
     icon: 'phosphor:ticket-fill',
     path: '/resources/tickets',
     privileges: entranceView,
   },
   { label: 'salesOutlets.title', icon: 'shopping-cart', path: '/sales-outlets' },
-  { label: 'infosysNav.boardgames', icon: 'phosphor:dice-five-bold', path: '/boardgames' },
-  { label: 'infosysNav.loans', icon: 'rollback' },
-  { label: 'infosysNav.log', icon: 'file-text' },
+  { label: 'nav.boardgames', icon: 'phosphor:dice-five-bold', path: '/boardgames' },
+  { label: 'nav.loans', icon: 'rollback' },
+  { label: 'nav.log', icon: 'file-text' },
   {
-    label: 'infosysNav.admin',
+    label: 'nav.admin',
     icon: 'setting',
     activePaths: ['/user-management'],
     links: [
       { label: 'nav.users', icon: 'user', path: '/user-management/users', adminOnly: true },
-      { label: 'infosysNav.roles', icon: 'team', path: '/user-management/roles', adminOnly: true },
-      { label: 'infosysNav.privileges', icon: 'key', path: '/user-management/rights', adminOnly: true },
+      { label: 'nav.roles', icon: 'team', path: '/user-management/roles', adminOnly: true },
+      { label: 'nav.privileges', icon: 'key', path: '/user-management/rights', adminOnly: true },
       { label: 'annualCalendar.title', icon: 'calendar', path: '/user-management/aarshjul', adminOnly: true },
-      { label: 'infosysNav.generateNameBadges', icon: 'idcard' },
-      { label: 'infosysNav.evaluationEmail', icon: 'message' },
+      { label: 'nav.generateNameBadges', icon: 'idcard' },
+      { label: 'nav.evaluationEmail', icon: 'message' },
       { label: 'organizerAreas.title', icon: 'profile', path: '/user-management/organizer-areas', adminOnly: true },
       {
         label: 'emailTemplates.title',
@@ -221,20 +221,20 @@ export const navigation: readonly NavigationItem[] = [
       '/management/signup-reset',
     ],
     links: [
-      { label: 'infosysNav.customizeSignupPages', path: '/management/signup-pages', privileges: ['signup_form_edit'] },
+      { label: 'nav.customizeSignupPages', path: '/management/signup-pages', privileges: ['signup_form_edit'] },
       {
-        label: 'infosysNav.signupPreview',
+        label: 'nav.signupPreview',
         path: '/management/signup-preview',
         privileges: ['signup_form_edit'],
       },
-      { label: 'infosysNav.signupSettings', path: '/management/signup-settings', privileges: ['signup_form_edit'] },
+      { label: 'nav.signupSettings', path: '/management/signup-settings', privileges: ['signup_form_edit'] },
       {
-        label: 'infosysNav.signupSubmissions',
+        label: 'nav.signupSubmissions',
         path: '/management/signup-submissions',
         privileges: ['signup_form_edit'],
       },
-      // Infosys had it in the Admin menu; moved here on 2026-12-07, still only for the Admin role
-      { label: 'infosysNav.resetSignup', path: '/management/signup-reset', adminOnly: true },
+      // The previous system had it in the Admin menu; moved here on 2026-12-07, still only for the Admin role
+      { label: 'nav.resetSignup', path: '/management/signup-reset', adminOnly: true },
     ],
   },
 ];

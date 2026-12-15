@@ -14,7 +14,7 @@ import { Notifications, Card, Button, Select, SelectChoice } from '@shared/compo
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { signupErrorKey } from '../participant-activity-signups/participant-activity-signups';
 
-// Infosys offers priorities 1-4 for a player wish
+// The previous system offers priorities 1-4 for a player wish
 export const SIGNUP_PRIORITIES = [1, 2, 3, 4] as const;
 
 // The priority a new wish gets: the chosen one for a player, 1 for a game master (imwedit.js setupTilmeldinger)
@@ -23,7 +23,7 @@ export function newSignupPriority(role: RunSeatRole, priority: number): number {
 }
 
 // "Tilføj Tilmelding": needs an activity, a time and a role, and the same schedule and role can only be listed once
-// (fixed 2026-11-13: Infosys's duplicate check never matched, so it could be added twice)
+// (fixed 2026-11-13: the previous system's duplicate check never matched, so it could be added twice)
 export function canAddSignup(
   signups: ParticipantActivitySignup[],
   activity: SignupActivityOption | undefined,
@@ -39,10 +39,10 @@ export function canAddSignup(
   );
 }
 
-// Infosys deltager/updatetilmelding/:id: ("Opdater Aktivitets-tilmeldinger", the "Ret/slet" link of the
+// The previous system deltager/updatetilmelding/:id: ("Opdater Aktivitets-tilmeldinger", the "Ret/slet" link of the
 // Aktivitetstilmeldinger box). Pick an activity, a time, a role and, for a player, a priority; add it to the list,
 // remove what should go, and "Opdater" saves the list. Removing a wish and adding it again with another priority
-// changes its priority (fixed 2026-11-13: Infosys kept the old one).
+// changes its priority (fixed 2026-11-13: the previous system kept the old one).
 @Component({
   selector: 'app-participant-signups',
   imports: [Select, SelectChoice, Button, FormsModule, Card, TimeSpanPipe, TranslatePipe],
@@ -83,7 +83,7 @@ export class ParticipantSignupsComponent implements OnInit {
     });
   }
 
-  // Infosys offers the activities that can be signed up for
+  // The previous system offers the activities that can be signed up for
   public activities(page: ParticipantSignups): SignupActivityOption[] {
     return page.activities.filter(a => a.canSignUp);
   }
@@ -96,7 +96,7 @@ export class ParticipantSignupsComponent implements OnInit {
     return this.activity()?.schedules.find(s => s.id === this.scheduleId);
   }
 
-  // Choosing another activity clears the time and the role, like Infosys's selects
+  // Choosing another activity clears the time and the role, like the previous system's selects
   public activityChanged(): void {
     this.scheduleId = null;
     this.role = null;
@@ -131,7 +131,7 @@ export class ParticipantSignupsComponent implements OnInit {
     this.signups.update(signups => signups.filter(s => s !== signup));
   }
 
-  // Infosys goes back to the participant with "Deltageren blev opdateret." or an error
+  // The previous system goes back to the participant with "Deltageren blev opdateret." or an error
   public submit(): void {
     const dto: UpdateParticipantSignupsDto = {
       signups: this.signups().map(s => ({ scheduleId: s.scheduleId, role: s.role, priority: s.priority })),

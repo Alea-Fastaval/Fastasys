@@ -11,7 +11,7 @@ public sealed class VenueRoomMapsMigrationPostgresTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var testDb = await PostgresTestDatabase.CreateAsync(ct);
-        await using var db = new InfosysDbContext(testDb.Options);
+        await using var db = new FastasysDbContext(testDb.Options);
         await db.Database.MigrateAsync(ct);
         var roomKeys = new[] { "room_view", "room_edit", "room_map_edit" };
         Assert.Equal(3, await db.Privileges.CountAsync(privilege => roomKeys.Contains(privilege.Key), ct));
@@ -25,7 +25,7 @@ public sealed class VenueRoomMapsMigrationPostgresTests
         db.VenueRoomMapImages.Add(new VenueRoomMapImage { MapId = id, ContentType = "image/png", Bytes = image });
         await db.SaveChangesAsync(ct);
 
-        await using var fresh = new InfosysDbContext(testDb.Options);
+        await using var fresh = new FastasysDbContext(testDb.Options);
         var persisted = await fresh.VenueRoomMaps.SingleAsync(ct);
         Assert.Equal(version, persisted.Version);
         Assert.Equal(imageVersion, persisted.ImageVersion);

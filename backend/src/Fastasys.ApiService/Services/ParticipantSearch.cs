@@ -6,7 +6,7 @@ using Fastasys.ApiService.Data.Entities;
 
 namespace Fastasys.ApiService.Services;
 
-/// <summary>Infosys search box "Søgelogik": And / Or.</summary>
+/// <summary>the previous system search box "Søgelogik": And / Or.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<SearchLogic>))]
 public enum SearchLogic
 {
@@ -15,7 +15,7 @@ public enum SearchLogic
 }
 
 /// <summary>
-/// Infosys search box: "Ny søgning", "Begræns søgning til tidligere resultat", "Tilføj søgning til tidligere
+/// The previous system search box: "Ny søgning", "Begræns søgning til tidligere resultat", "Tilføj søgning til tidligere
 /// resultat", "Træk tidligere resultat fra denne søgning".
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<SearchCombination>))]
@@ -27,7 +27,7 @@ public enum SearchCombination
     Difference
 }
 
-/// <summary>Infosys search box "Fødselsdato": Før / Efter / Samme.</summary>
+/// <summary>the previous system search box "Fødselsdato": Før / Efter / Samme.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<BirthDateRange>))]
 public enum BirthDateRange
 {
@@ -37,13 +37,13 @@ public enum BirthDateRange
 }
 
 /// <summary>
-/// One row of the Infosys search box's Indgang section (indgang_search[ind_{id}]): "ja" (Has) finds the participants
+/// One row of the previous system search box's Indgang section (indgang_search[ind_{id}]): "ja" (Has) finds the participants
 /// who have the ticket type, "nej" those who don't.
 /// </summary>
 public sealed record TicketChoice(int TicketTypeId, bool Has);
 
 /// <summary>
-/// The fields of the Infosys participant search box (ParticipantModel::searchParticipants). null or an empty text
+/// The fields of the previous system participant search box (ParticipantModel::searchParticipants). null or an empty text
 /// means the field is not used. The fields for removed columns and the Mad section are left out.
 /// </summary>
 public sealed record ParticipantCriteria
@@ -84,14 +84,14 @@ public sealed record ParticipantCriteria
 }
 
 /// <summary>
-/// The participant searches of Infosys: the quick search in the page header (IndexController::main and
+/// The participant searches of the previous system: the quick search in the page header (IndexController::main and
 /// ParticipantModel::miniWildCardSearch) and the search box (ParticipantModel::searchParticipants), and how a search
 /// is combined with the previous result. The participants are searched in memory; the participants passed in must
 /// have their category, country, game and tickets loaded.
 /// </summary>
 public static partial class ParticipantSearch
 {
-    // Infosys IndexController::main: a quick search whose PHP intval() isn't 0 opens the participant with that id
+    // The previous system IndexController::main: a quick search whose PHP intval() isn't 0 opens the participant with that id
     // (or the id in that badge) when there is one
     public static int? DirectId(string query, IReadOnlySet<int> existingIds, int currentYear)
     {
@@ -101,10 +101,10 @@ public static partial class ParticipantSearch
         return id is > 0 and <= int.MaxValue && existingIds.Contains((int)id) ? (int)id : null;
     }
 
-    // Infosys miniWildCardSearch. The query is split on spaces. A term whose intval() isn't 0 matches the mobile
+    // The previous system miniWildCardSearch. The query is split on spaces. A term whose intval() isn't 0 matches the mobile
     // number or the id (or the id in a badge); any other term matches first name, e-mail, last name, youth club,
     // the signup notes or nickname. If some participants' "first last" name contains every term, only they are
-    // returned. Infosys searched for an empty term too when the query had two spaces in a row or a space at either
+    // returned. The previous system searched for an empty term too when the query had two spaces in a row or a space at either
     // end, which matched everyone; empty terms are ignored (fixed on 2026-11-11).
     public static IReadOnlyList<int> Quick(IEnumerable<Participant> participants, string query, int currentYear)
     {
@@ -133,9 +133,9 @@ public static partial class ParticipantSearch
             || like.Matches(p.YouthClub) || SignupNotes(p).Any(like.Matches) || like.Matches(p.Nickname);
     }
 
-    // Infosys searchParticipants. With "And" every used field must match, with "Or" one of them. Infosys mixed the
+    // The previous system searchParticipants. With "And" every used field must match, with "Or" one of them. The previous system mixed the
     // two up: Fødselsdato and Kategori were always joined with "and", which with "Or" made them an alternative of
-    // their own (fixed on 2026-11-11 with the other "Or" bug). No used fields finds everyone, as in Infosys.
+    // their own (fixed on 2026-11-11 with the other "Or" bug). No used fields finds everyone, as in the previous system.
     public static IReadOnlyList<int> Advanced(IEnumerable<Participant> participants, ParticipantCriteria criteria, SearchLogic logic, int currentYear)
     {
         var predicates = Predicates(criteria, currentYear).ToList();
@@ -146,9 +146,9 @@ public static partial class ParticipantSearch
             .ToList();
     }
 
-    // How a search is combined with the previous result. Infosys added the previous result to the query in a way
+    // How a search is combined with the previous result. The previous system added the previous result to the query in a way
     // that only worked with "And"; with "Or", "Begræns" gave the union and "Træk fra" almost everyone. The result
-    // sets are now combined directly (fixed on 2026-11-11). Like Infosys, a previous search that found nobody is
+    // sets are now combined directly (fixed on 2026-11-11). Like the previous system, a previous search that found nobody is
     // treated as no previous search.
     public static IReadOnlyList<int> Combine(IReadOnlyCollection<int>? previous, IReadOnlyList<int> current, SearchCombination combination)
     {
@@ -165,11 +165,11 @@ public static partial class ParticipantSearch
         return result.Distinct().Order().ToList();
     }
 
-    // Infosys deltager_note holds the signup notes as JSON; the notes are separate columns here
+    // The previous system deltager_note holds the signup notes as JSON; the notes are separate columns here
     public static IEnumerable<string> SignupNotes(Participant p) =>
         new[] { p.CommentNote, p.HeroForceNote, p.JuniorContact, p.JuniorComment, p.SleepingNote }.OfType<string>();
 
-    // Infosys shows a check-in time as stored, in Danish time; "not checked in" is 0000-00-00 00:00:00
+    // The previous system shows a check-in time as stored, in Danish time; "not checked in" is 0000-00-00 00:00:00
     public static string CheckInText(DateTime? checkedInAt) =>
         checkedInAt == null
             ? "0000-00-00 00:00:00"
@@ -186,7 +186,7 @@ public static partial class ParticipantSearch
         }
 
         // DATE(birthdate) compared with DATE(value). A value MySQL can't read as a date matches nobody. An unknown
-        // birth date is 0000-00-00 in Infosys, so it comes before every date.
+        // birth date is 0000-00-00 in the previous system, so it comes before every date.
         if (IsUsed(c.BirthDate))
         {
             var date = ParseMySqlDate(c.BirthDate!.Trim());
@@ -261,7 +261,7 @@ public static partial class ParticipantSearch
         if (c.OrganizerAreaId != null) yield return p => p.OrganizerAreaId == c.OrganizerAreaId;
 
         // Indgang (ParticipantModel::handleExtraChoices): one condition per row, "ja" for having the ticket type and
-        // "nej" for not having it. A type that no longer exists is had by nobody, as in Infosys. With "Or", Infosys
+        // "nej" for not having it. A type that no longer exists is had by nobody, as in the previous system. With "Or", the previous system
         // joined its "ja" rows to the rest with "and", like the other "Or" bug fixed on 2026-11-11; every row is an
         // alternative here.
         foreach (var choice in c.Tickets ?? [])
@@ -270,7 +270,7 @@ public static partial class ParticipantSearch
         }
     }
 
-    // The text fields Infosys compares with "=" when the value is a number and with LIKE '%value%' otherwise
+    // The text fields the previous system compares with "=" when the value is a number and with LIKE '%value%' otherwise
     private static IEnumerable<Func<Participant, bool>> TextFields(ParticipantCriteria c)
     {
         var fields = new (string? Value, Func<Participant, IEnumerable<string>> Texts)[]
@@ -281,7 +281,7 @@ public static partial class ParticipantSearch
             (c.Email, p => [p.Email]),
             (c.City, p => [p.City]),
             (c.YouthClub, p => [p.YouthClub]),
-            // Infosys searched the old land and scenarie columns, which no longer exist, so these two fields broke
+            // The previous system searched the old land and scenarie columns, which no longer exist, so these two fields broke
             // the search; they match the country's and the game's name (fixed on 2026-11-11)
             (c.Country, p => [p.Country?.NameDanish ?? string.Empty]),
             (c.Game, p => [p.GameActivity?.Title ?? string.Empty]),
@@ -306,7 +306,7 @@ public static partial class ParticipantSearch
         }
     }
 
-    // Infosys skips a field whose value trim()s to ''
+    // The previous system skips a field whose value trim()s to ''
     private static bool IsUsed(string? value) => value != null && value.Trim().Length > 0;
 
     // PHP intval(): optional whitespace and sign, then the leading digits; 0 when there are none
@@ -342,7 +342,7 @@ public static partial class ParticipantSearch
     [GeneratedRegex(@"^(?<y>\d{4})[-/.](?<m>\d{1,2})[-/.](?<d>\d{1,2})$|^(?<y>\d{4})(?<m>\d{2})(?<d>\d{2})$")]
     private static partial Regex MySqlDate();
 
-    // MySQL LIKE with the case-insensitive collation Infosys uses: % is any text, _ is one character and a
+    // MySQL LIKE with the case-insensitive collation the previous system uses: % is any text, _ is one character and a
     // backslash makes the next character literal
     public sealed class Like
     {

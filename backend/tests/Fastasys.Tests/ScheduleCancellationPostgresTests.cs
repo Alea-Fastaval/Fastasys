@@ -33,7 +33,7 @@ public class ScheduleCancellationPostgresTests
     public async Task SeatCreationValidatesSeatsCommittedWhileWaitingForTheScheduleLock()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(Ct);
         var participant = new Participant { FirstName = "Last seat" };
         var waiting = new Participant { FirstName = "Waiting" };
@@ -62,8 +62,8 @@ public class ScheduleCancellationPostgresTests
         );
         await db.SaveChangesAsync(Ct);
         var signal = new LockAttempt();
-        await using var allocating = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>(database.Options).AddInterceptors(signal).Options
+        await using var allocating = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>(database.Options).AddInterceptors(signal).Options
         );
         var request = new RunsController(
             allocating,
@@ -85,7 +85,7 @@ public class ScheduleCancellationPostgresTests
     public async Task RoomUpdateReturnsNotFoundIfRunIsDeletedWhileWaitingForTheScheduleLock()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(Ct);
         var run = new Run
         {
@@ -103,8 +103,8 @@ public class ScheduleCancellationPostgresTests
 
         await using var deletion = await ScheduleWriteLock.AcquireAsync(db, run.ScheduleId);
         var signal = new LockAttempt();
-        await using var updating = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>(database.Options).AddInterceptors(signal).Options
+        await using var updating = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>(database.Options).AddInterceptors(signal).Options
         );
         var request = new RunsController(
             updating,
@@ -125,7 +125,7 @@ public class ScheduleCancellationPostgresTests
     public async Task RemovingIsCancelled_KeepsTheStateTheFlagGave()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(KarmaMigration, Ct);
         var activity = new Activity { Title = "Disagreeing columns" };
@@ -159,9 +159,9 @@ public class ScheduleCancellationPostgresTests
         Assert.Null(states[3]);
     }
 
-    private static async Task VerifyAsync(DbContextOptions<InfosysDbContext> options)
+    private static async Task VerifyAsync(DbContextOptions<FastasysDbContext> options)
     {
-        await using var db = new InfosysDbContext(options);
+        await using var db = new FastasysDbContext(options);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(PreviousMigration, Ct);
         // Write the fixture against the historical schema, not the current Participant EF model.
@@ -249,7 +249,7 @@ public class ScheduleCancellationPostgresTests
 
         async Task<ScheduleDto> Change(bool cancelled)
         {
-            await using var context = new InfosysDbContext(options);
+            await using var context = new FastasysDbContext(options);
             var action = await new ActivitiesController(
                 context,
                 NullLogger<ActivitiesController>.Instance,
@@ -273,7 +273,7 @@ public class ScheduleCancellationPostgresTests
         for (var operation = 0; operation < 4; operation++)
         {
             await Change(false);
-            await using var cancelling = new InfosysDbContext(options);
+            await using var cancelling = new FastasysDbContext(options);
             await using var transaction = await cancelling.Database.BeginTransactionAsync(Ct);
             var now = DateTimeOffset.UtcNow;
             await cancelling.Database.ExecuteSqlInterpolatedAsync(
@@ -283,8 +283,8 @@ public class ScheduleCancellationPostgresTests
                 Ct
             );
             var signal = new LockAttempt();
-            await using var allocating = new InfosysDbContext(
-                new DbContextOptionsBuilder<InfosysDbContext>(options).AddInterceptors(signal).Options
+            await using var allocating = new FastasysDbContext(
+                new DbContextOptionsBuilder<FastasysDbContext>(options).AddInterceptors(signal).Options
             );
             async Task<IActionResult> Write()
             {
@@ -321,7 +321,7 @@ public class ScheduleCancellationPostgresTests
         }
 
         // A concurrent room allocation must commit before restoration checks retained bookings.
-        await using (var reserving = new InfosysDbContext(options))
+        await using (var reserving = new FastasysDbContext(options))
         {
             var competing = new Schedule
             {
@@ -342,8 +342,8 @@ public class ScheduleCancellationPostgresTests
             reserving.Add(competingRun);
             await reserving.SaveChangesAsync(Ct);
             var signal = new LockAttempt("\"Rooms\"");
-            await using var restoring = new InfosysDbContext(
-                new DbContextOptionsBuilder<InfosysDbContext>(options).AddInterceptors(signal).Options
+            await using var restoring = new FastasysDbContext(
+                new DbContextOptionsBuilder<FastasysDbContext>(options).AddInterceptors(signal).Options
             );
             var restore = new ActivitiesController(
                 restoring,

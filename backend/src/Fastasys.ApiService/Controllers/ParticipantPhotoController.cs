@@ -12,7 +12,7 @@ namespace Fastasys.ApiService.Controllers;
 // for the ID card
 public record UpdateParticipantPhotoDto(string? Original, string? Cropped);
 
-// Infosys PhotoController::storeOriginal and storeCropped, and the photo files in its public uploads folder. Here only
+// The previous system PhotoController::storeOriginal and storeCropped, and the photo files in its public uploads folder. Here only
 // staff upload, from the participant page (the public upload link for participants comes later, agreed 2026-11-18),
 // and the photos are personal data behind login: the right to edit participants, like the rest of the ID card.
 [ApiController]
@@ -20,10 +20,10 @@ public record UpdateParticipantPhotoDto(string? Original, string? Cropped);
 [Authorize(Policy = "ParticipantManagement")]
 public class ParticipantPhotoController : ControllerBase
 {
-    private readonly InfosysDbContext _db;
+    private readonly FastasysDbContext _db;
     private readonly ILogger<ParticipantPhotoController> _logger;
 
-    public ParticipantPhotoController(InfosysDbContext db, ILogger<ParticipantPhotoController> logger)
+    public ParticipantPhotoController(FastasysDbContext db, ILogger<ParticipantPhotoController> logger)
     {
         _db = db;
         _logger = logger;
@@ -41,7 +41,7 @@ public class ParticipantPhotoController : ControllerBase
         return photo == null ? NotFound(new { message = "No photo" }) : File(photo.Cropped, photo.CroppedContentType);
     }
 
-    // The image as it was chosen, so the upload page can crop it again (Infosys PhotoModel::getExistingImage)
+    // The image as it was chosen, so the upload page can crop it again (the previous system PhotoModel::getExistingImage)
     [HttpGet("original")]
     public async Task<IActionResult> GetOriginal(int participantId)
     {
@@ -53,7 +53,7 @@ public class ParticipantPhotoController : ControllerBase
         return photo == null ? NotFound(new { message = "No photo" }) : File(photo.Original, photo.OriginalContentType);
     }
 
-    // "Upload": replaces the participant's photo. Infosys sent the two images as two requests and accepted whatever the
+    // "Upload": replaces the participant's photo. The previous system sent the two images as two requests and accepted whatever the
     // browser said they were; here both come together, and each must really be a PNG, JPEG or GIF of at most 10 MB.
     [HttpPut]
     [RequestSizeLimit(32 * 1024 * 1024)]
@@ -84,7 +84,7 @@ public class ParticipantPhotoController : ControllerBase
         photo.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
-        // Infosys: "{user} uploadede tilpasset billede for deltager #{id}"
+        // The previous system: "{user} uploadede tilpasset billede for deltager #{id}"
         _logger.LogInformation("Participant {ParticipantId}'s photo uploaded by user {UserId}", participantId, CurrentUserId());
         return NoContent();
     }

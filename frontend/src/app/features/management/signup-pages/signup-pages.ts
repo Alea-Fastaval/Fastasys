@@ -88,7 +88,7 @@ interface LoadedPage {
 
 /**
  * Signup editor. The language and layout controls never modify the saved page.
- * Field edits and keyboard/drag actions retain the Infosys-shaped document and
+ * Field edits and keyboard/drag actions retain existing signup document format and
  * its revision check; a stale editor cannot replace somebody else's work.
  */
 @Component({
@@ -131,7 +131,7 @@ export class SignupPagesComponent implements OnInit {
   );
   public readonly pages = signal<SignupFormPageSummary[]>([]);
   public readonly currentKey = signal<string | null>(null);
-  // The pages opened so far, kept like Infosys kept every page in the browser, so unsaved texts survive a page switch
+  // The pages opened so far, kept like the previous system kept every page in the browser, so unsaved texts survive a page switch
   public readonly loaded = signal<Record<string, LoadedPage>>({});
   public readonly current = computed(() => {
     const key = this.currentKey();
@@ -438,7 +438,7 @@ export class SignupPagesComponent implements OnInit {
     return tickItemTypes.includes(item.type);
   }
 
-  // Infosys shows "Kan være påkrævet" instead of the tick when a rule decides it
+  // The previous system shows "Kan være påkrævet" instead of the tick when a rule decides it
   public mayBeRequired(item: EditorItem): boolean {
     return item.advanced['required_if'] !== undefined;
   }
@@ -461,7 +461,7 @@ export class SignupPagesComponent implements OnInit {
     this.setDraft(node, field, (event.target as HTMLInputElement | HTMLTextAreaElement).value);
   }
 
-  // Enter saves a one-line text, Ctrl+Enter and Ctrl+S any text, and Esc undoes the change (Infosys: initEditables)
+  // Enter saves a one-line text, Ctrl+Enter and Ctrl+S any text, and Esc undoes the change (the previous system: initEditables)
   public keydown(event: KeyboardEvent, node: EditorNode, field: EditableField, multiline: boolean): void {
     const ctrl = event.ctrlKey || event.metaKey;
     if (multiline && field.startsWith('text.') && ctrl && event.key.toLowerCase() === 'b') {
@@ -492,7 +492,7 @@ export class SignupPagesComponent implements OnInit {
     this.setDraft(node, field, value);
   }
 
-  // "Gem": the text is trimmed as Infosys's server did; "Avanceret" must be a JSON object without the edited keys
+  // "Gem": the text is trimmed as the previous system's server did; "Avanceret" must be a JSON object without the edited keys
   public updateText(uid: string, field: EditableField): void {
     const key = this.currentKey();
     const current = this.current();
@@ -506,7 +506,10 @@ export class SignupPagesComponent implements OnInit {
       if (!node) return;
       const result = parseAdvanced(draft, levelOf(node));
       if (!('advanced' in result)) {
-        const message = this.advancedErrorMessage(result);
+        const message =
+          'reserved' in result
+            ? this.translation.translate('signupPages.advancedErrors.reserved', { key: result.reserved })
+            : this.translation.translate(`signupPages.advancedErrors.${result.error}`);
         this.advancedErrors.update(errors => ({ ...errors, [uid]: message }));
         return;
       }
@@ -518,14 +521,6 @@ export class SignupPagesComponent implements OnInit {
       if (this.drafts()[draftKey] === draft) this.dropDraft(draftKey);
       this.clearAdvancedError(uid);
     });
-  }
-
-  private advancedErrorMessage(result: Exclude<ReturnType<typeof parseAdvanced>, { advanced: unknown }>): string {
-    if ('error' in result) return this.translation.translate(`signupPages.advancedErrors.${result.error}`);
-    if (result.reserved === 'infosys_id') {
-      return this.translation.translate('signupPages.advancedErrors.fieldKeyReserved');
-    }
-    return this.translation.translate('signupPages.advancedErrors.reserved', { key: result.reserved });
   }
 
   public savePageDrafts(): void {
@@ -545,7 +540,10 @@ export class SignupPagesComponent implements OnInit {
         const result = parseAdvanced(value, levelOf(node));
         if (!('advanced' in result)) {
           invalid = true;
-          const message = this.advancedErrorMessage(result);
+          const message =
+            'reserved' in result
+              ? this.translation.translate('signupPages.advancedErrors.reserved', { key: result.reserved })
+              : this.translation.translate(`signupPages.advancedErrors.${result.error}`);
           this.advancedErrors.update(errors => ({ ...errors, [uid]: message }));
           continue;
         }
@@ -620,8 +618,8 @@ export class SignupPagesComponent implements OnInit {
 
   // ---- Adding, moving and deleting ----
 
-  // An element's "Tilføj" offers what Infosys's context menu offered with that element selected (need: 'page',
-  // 'section', 'item:radio'), and puts the new element where Infosys did: a section after the element's section (last
+  // An element's "Tilføj" offers what the previous system's context menu offered with that element selected (need: 'page',
+  // 'section', 'item:radio'), and puts the new element where the previous system did: a section after the element's section (last
   // from the page), an item first in the section or after the element's item, an option last or after the option.
 
   public canAddOption(fromUid: string): boolean {

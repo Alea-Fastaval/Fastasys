@@ -20,7 +20,7 @@ public class FestivalBudgetTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.GetService<IMigrator>().MigrateAsync("20261214123334_AddOrganizerAreaAdministration", ct);
         var area = new OrganizerArea { NameDanish = "Bar" };
         var other = new OrganizerArea { NameDanish = "Infostand" };

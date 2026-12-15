@@ -23,10 +23,10 @@ internal sealed record SignupRow(
 
 internal static class ParticipantSignupRows
 {
-    // Infosys DeltagereTilmeldinger::getDeltagerTilmeldinger: the participant's wishes by the schedule's start. Infosys
+    // The previous system DeltagereTilmeldinger::getDeltagerTilmeldinger: the participant's wishes by the schedule's start. The previous system
     // leaves the order of wishes at the same time open; here it is by schedule, then priority, then role. That is
     // done in memory, since the roles are stored as text and would sort differently in the database.
-    public static async Task<List<SignupRow>> LoadAsync(InfosysDbContext db, int participantId) =>
+    public static async Task<List<SignupRow>> LoadAsync(FastasysDbContext db, int participantId) =>
         (await db.ScheduleSignups
             .AsNoTracking()
             .Where(s => s.ParticipantId == participantId)

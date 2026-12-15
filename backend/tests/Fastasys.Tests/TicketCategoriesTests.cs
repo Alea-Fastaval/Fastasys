@@ -13,10 +13,10 @@ public class TicketCategoriesTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static InfosysDbContext CreateDb() =>
-        new(new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+    private static FastasysDbContext CreateDb() =>
+        new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
-    private static TicketTypesController Types(InfosysDbContext db) =>
+    private static TicketTypesController Types(FastasysDbContext db) =>
         new(
             db,
             Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24), End = new DateOnly(2027, 3, 28) }),

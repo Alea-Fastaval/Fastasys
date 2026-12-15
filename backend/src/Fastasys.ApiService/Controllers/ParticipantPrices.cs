@@ -9,7 +9,7 @@ namespace Fastasys.ApiService.Controllers;
 // PriceRules
 internal static class ParticipantPrices
 {
-    public static async Task<ParticipantPriceDto> LoadAsync(InfosysDbContext db, Participant p)
+    public static async Task<ParticipantPriceDto> LoadAsync(FastasysDbContext db, Participant p)
     {
         var tickets = await db.ParticipantTickets
             .AsNoTracking()
@@ -29,7 +29,7 @@ internal static class ParticipantPrices
             .Select(o => new PriceRules.WearOrder(o.WearPrice.Price, o.Amount))
             .ToListAsync();
 
-        // Infosys has no cancelled schedules. Wishes and spots on a cancelled schedule cost nothing (the user,
+        // The previous system has no cancelled schedules. Wishes and spots on a cancelled schedule cost nothing (the user,
         // 2026-12-05).
 
         // calcActivities(true): the signup wishes (deltagere_tilmeldinger)

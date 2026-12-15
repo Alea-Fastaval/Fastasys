@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
 
-// One of the participant's spots (Infosys Pladser or SpecialSpot): a seat on a run, or a designer row without a run
+// One of the participant's spots (the previous system Pladser or SpecialSpot): a seat on a run, or a designer row without a run
 internal sealed record ParticipantSpot(
     int ActivityId,
     string Title,
@@ -18,28 +18,28 @@ internal sealed record ParticipantSpot(
     int? RunNumber,
     string? RoomName,
     string? RoomLocation,
-    // The schedule was cancelled (a Fastasys addition; Infosys has no cancellation). Only the price uses it.
+    // The schedule was cancelled (a Fastasys addition; the previous system has no cancellation). Only the price uses it.
     bool IsCancelled);
 
-// Infosys Deltagere::getPladser, used by the Aktiviteter box, the seat editor and isBusyBetween
+// The previous system Deltagere::getPladser, used by the Aktiviteter box, the seat editor and isBusyBetween
 internal static class ParticipantSpots
 {
-    // The participant's seats on runs, by start time. For a Brætspilsdesigner (work_area 2) Infosys adds a "designer"
+    // The participant's seats on runs, by start time. For a Brætspilsdesigner (work_area 2) the previous system adds a "designer"
     // row for every schedule of their own game (game_id; getDesignerDuties) and a "spiller" row for every schedule of
     // the activities with automatic signup for designers (getAutoSpots). It does that only for work_area 2:
     // getAutoSpots also knows authors and other designer areas, but getPladser never asks for them.
     // TODO: the user decided (2026-11-13) to keep this legacy behaviour for now and add the automatic signups for
-    // authors (Infosys work_area 1, 54-56, auto_signup_category 'author') and the other designer areas (17-19) later.
-    // Infosys never uses the 'all' and 'organizer' categories either. The organizer area ids were renumbered in
+    // authors (the previous system work_area 1, 54-56, auto_signup_category 'author') and the other designer areas (17-19) later.
+    // The previous system never uses the 'all' and 'organizer' categories either. The organizer area ids were renumbered in
     // Fastasys, so map 54-56 and 17-19 to the new ids first.
     // The rows are then sorted by start time. PHP's uasort is stable, so at equal times the seats come first, then
     // the designer rows, then the automatic ones.
-    public static async Task<List<ParticipantSpot>> LoadAsync(InfosysDbContext db, Participant p) =>
+    public static async Task<List<ParticipantSpot>> LoadAsync(FastasysDbContext db, Participant p) =>
         (await LoadManyAsync(db, [p]))[p.Id];
 
     // The same for several participants at once, with one query for each kind of spot (the activity page's signup
     // table needs it for every participant on it)
-    public static async Task<Dictionary<int, List<ParticipantSpot>>> LoadManyAsync(InfosysDbContext db, IReadOnlyCollection<Participant> participants)
+    public static async Task<Dictionary<int, List<ParticipantSpot>>> LoadManyAsync(FastasysDbContext db, IReadOnlyCollection<Participant> participants)
     {
         var ids = participants.Select(p => p.Id).ToList();
         var seats = await db.RunSeats
@@ -91,13 +91,13 @@ internal static class ParticipantSpots
         });
     }
 
-    // Infosys Deltagere::isBusyBetween's busy periods: the spots on time-exclusive activities
+    // The previous system Deltagere::isBusyBetween's busy periods: the spots on time-exclusive activities
     public static IEnumerable<(DateTime Start, DateTime End)> BusyPeriods(IEnumerable<ParticipantSpot> spots) =>
         spots.Where(s => s.IsTimeExclusive).Select(s => (s.Start, s.End));
 
-    // Spots for schedules the participant has no seat on (Infosys SpecialSpot): no run, and the schedule's meeting room
+    // Spots for schedules the participant has no seat on (the previous system SpecialSpot): no run, and the schedule's meeting room
     private static async Task<List<ParticipantSpot>> SchedulesAsSpotsAsync(
-        InfosysDbContext db, Expression<Func<Schedule, bool>> filter, ParticipantActivityRole role) =>
+        FastasysDbContext db, Expression<Func<Schedule, bool>> filter, ParticipantActivityRole role) =>
         await db.Schedules
             .AsNoTracking()
             .Where(filter)

@@ -24,7 +24,7 @@ export function breakdownCells(row: WearBreakdownRow, breakdown: WearBreakdown):
   ];
 }
 
-// Infosys wear/breakdown ("Bestillings-oversigt", wearbreakdown.phtml): a row per wear type and combination of model,
+// The previous system wear/breakdown ("Bestillings-oversigt", wearbreakdown.phtml): a row per wear type and combination of model,
 // design and color, with "I alt", "Ingen størrelse" and a column per size. An amount above 0 links to the orders behind
 // it (wear/detailed/:id:), for users who may see the order lists. Annulled participants aren't counted (agreed
 // 2026-11-26).

@@ -194,7 +194,7 @@ describe('RunsComponent', () => {
     expect(element.querySelectorAll('td.missing').length).toBe(1);
   });
 
-  it('shows the Infosys no-results text when there are no runs', async () => {
+  it('shows the previous system no-results text when there are no runs', async () => {
     const { element } = await open('/runs', []);
 
     expect(element.textContent).toContain('runs.messages.notFound');

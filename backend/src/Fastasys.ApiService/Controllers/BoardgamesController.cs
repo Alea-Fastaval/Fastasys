@@ -9,7 +9,7 @@ public record CheckoutBoardgameDto(int ParticipantId);
 
 [ApiController]
 [Route("api/[controller]")]
-public class BoardgamesController(InfosysDbContext db) : ControllerBase
+public class BoardgamesController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] string? search)

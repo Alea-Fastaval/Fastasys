@@ -9,7 +9,7 @@ import { TranslationService } from '@shared/services';
 import { priceText } from '../participants/participant-price/participant-price';
 
 // One extra line under the message: what the participant owes or gets back, that they sleep at Fastaval, or that they
-// are under 18. Infosys shows each in its own colour.
+// are under 18. The previous system shows each in its own colour.
 export interface CheckInNote {
   kind: 'money' | 'sleeps' | 'under18';
   text: string;
@@ -22,7 +22,7 @@ export interface CheckInDeskResult {
   notes: CheckInNote[];
 }
 
-// The refusals the API gives, by reason (CheckInController); each is "Fejl: ..." in Infosys
+// The refusals the API gives, by reason (CheckInController); each is "Fejl: ..." in the previous system
 const ERROR_KEYS: Record<string, string> = {
   noInput: 'noId',
   notFound: 'notFound',
@@ -30,10 +30,10 @@ const ERROR_KEYS: Record<string, string> = {
   annulled: 'annulled',
 };
 
-// Infosys participant/checkin ("Check-in", checkin.phtml and checkin_interface.js): type or scan a participant id and
+// The previous system participant/checkin ("Check-in", checkin.phtml and checkin_interface.js): type or scan a participant id and
 // press "Check-in" (Enter does the same) to check the participant in; "Undo" checks them out again. The box shows the
 // participant, what they owe or get back, and whether they sleep at Fastaval or are under 18, or the error. While a
-// request runs, new scans are ignored. Infosys's sounds aren't ported (agreed 2026-12-08).
+// request runs, new scans are ignored. The previous system's sounds aren't ported (agreed 2026-12-08).
 @Component({
   selector: 'app-check-in',
   imports: [Input, Button, FormsModule, Card, TranslatePipe],
@@ -97,7 +97,7 @@ export class CheckInComponent implements AfterViewInit {
     });
   }
 
-  // "Undo"; Infosys shows the same error whatever went wrong
+  // "Undo"; the previous system shows the same error whatever went wrong
   public undo(): void {
     if (this.busy()) return;
 
@@ -121,7 +121,7 @@ export class CheckInComponent implements AfterViewInit {
     });
   }
 
-  // Infosys ParticipantModel::markCheckedin's messages, in its order
+  // The previous system ParticipantModel::markCheckedin's messages, in its order
   private notes(result: CheckInResult): CheckInNote[] {
     const notes: CheckInNote[] = [];
     const amount = (value: number) => ({ amount: priceText(value, this.translation.currentLang()) });

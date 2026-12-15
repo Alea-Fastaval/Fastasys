@@ -12,7 +12,7 @@
     } }
   </header>
 
-  <!-- Infosys's buttons above the page: Print spillerseddel, Check in, Send tilmeldings email and the payment mode. Only
+  <!-- The previous system's buttons above the page: Print spillerseddel, Check in, Send tilmeldings email and the payment mode. Only
        Check in is ported here; audited bank transfers are handled on the Payments card. -->
   @if (participant(); as p) {
   <app-participant-actions [participant]="p" (checkedIn)="refresh()" />
@@ -89,7 +89,7 @@
         (keydown.enter)="!(def.field === 'amountPaid' && p.hasAuditedPayments) && startEdit(def, p)"
       >
         @switch (def.kind) { @case ('yesNo') { @if (def.field === 'isAnnulled') {
-        <!-- Infosys writes Annulleret with a capital and marks it red when it is ja -->
+        <!-- The previous system writes Annulleret with a capital and marks it red when it is ja -->
         <span [class.annulled]="def.value(p)">{{ (def.value(p) ? 'common.yes' : 'common.no') | translate }}</span>
         } @else { {{ (def.value(p) ? 'participants.yes' : 'participants.no') | translate }} } } @case ('date') { {{
         formatBirthDate(p.birthDate) }} @if (p.isUnder18) {
@@ -102,7 +102,7 @@
   </ng-template>
 
   @if (participant(); as p) { @if (p.isUnder18) {
-  <!-- Under 18 on the convention's first day. Infosys meant to mark it (youngster.css, which is missing) and says it at
+  <!-- Under 18 on the convention's first day. The previous system meant to mark it (youngster.css, which is missing) and says it at
        check-in in coral: "Deltageren er under 18 år." -->
   <p class="under-18-banner">{{ 'participants.under18' | translate }}</p>
   }
@@ -112,12 +112,12 @@
       <app-button [route]="['/participants', p.id, 'edit']" icon="edit">
         {{ (p.details?.isAnnulled ? 'participants.editDelete' : 'participants.edit') | translate }}
       </app-button>
-      <!-- Not in Infosys, whose staff read the password on the character sheet (agreed 2026-12-07) -->
+      <!-- Not in the previous system, whose staff read the password on the character sheet (agreed 2026-12-07) -->
       <app-button class="new-password" icon="key" [disabled]="passwordBusy()" (click)="createPassword(p)">
         {{ 'participants.newPassword.button' | translate }}
       </app-button>
       }
-      <!-- Infosys's "Spillerseddel" link opens the same printable sheet as "Print spillerseddel" (see
+      <!-- The previous system's "Spillerseddel" link opens the same printable sheet as "Print spillerseddel" (see
            ParticipantActionsComponent). Not ported yet. -->
       <span class="not-ported-action" [title]="'participants.notPortedTitle' | translate">
         <app-button class="character-sheet" disabled icon="printer">
@@ -157,7 +157,7 @@
     </dl>
     <hr />
     <dl class="field-list">
-      <!-- Infosys: Ja when the participant has hero force signups (Heltestyrken, Tilmeldinger), otherwise Nej. Not the
+      <!-- The previous system: Ja when the participant has hero force signups (Heltestyrken, Tilmeldinger), otherwise Nej. Not the
            Super Heltetjanser setting. Editors always get the signups with the boxes below the notes. -->
       <div class="field in-hero-force">
         <dt>{{ 'participants.fields.inHeroForce' | translate }}:</dt>
@@ -174,7 +174,7 @@
       }
       <div class="field">
         <dt>{{ 'participants.fields.signedUpAt' | translate }}:</dt>
-        <!-- Infosys marks a late signup in white on red -->
+        <!-- The previous system marks a late signup in white on red -->
         <dd>
           <span class="signed-up" [class.late-signup]="d.isLateSignup">{{ formatConventionDate(d.signedUpAt) }}</span>
         </dd>
@@ -185,7 +185,7 @@
           {{ d.checkedInAt ? formatConventionDateTime(d.checkedInAt) : ('participants.notCheckedIn' | translate) }}
         </dd>
       </div>
-      <!-- Infosys checkin_balance: what the participant paid (or got back) at check-in, CheckInTotal - AmountPaid at
+      <!-- The previous system checkin_balance: what the participant paid (or got back) at check-in, CheckInTotal - AmountPaid at
            that time, 0 when nothing was owed, and "Ikke tjekket ind" before check-in -->
       <div class="field checkin-balance">
         <dt>{{ 'participants.fields.checkInBalance' | translate }}:</dt>
@@ -204,8 +204,8 @@
     }
   </app-card>
 
-  <!-- Infosys shows these boxes next to the personal info: Indgang/Mad, IDkort, Soveplads, Wear and Pris breakdown.
-       Soveplads says it is not ported until sleeping places are. Infosys hides all but the Pris breakdown from its
+  <!-- The previous system shows these boxes next to the personal info: Indgang/Mad, IDkort, Soveplads, Wear and Pris breakdown.
+       Soveplads says it is not ported until sleeping places are. The previous system hides all but the Pris breakdown from its
        Read-only roles. -->
   <div class="info-boxes">
     @if (p.details; as d) {
@@ -274,9 +274,9 @@
   </div>
   }
 
-  <!-- Infosys shows two rows of boxes after the notes: Aktiviteter with Heltestyrke, Opgaver next to it, and
+  <!-- The previous system shows two rows of boxes after the notes: Aktiviteter with Heltestyrke, Opgaver next to it, and
        Aktivitetstilmeldinger with Heltestyrken, Tilmeldinger. They are also shown, read-only, to users who may view
-       participants and activities (Infosys's "Read-only activity" role). Changes need the right to edit participants
+       participants and activities (the previous system's "Read-only activity" role). Changes need the right to edit participants
        and are refused for an activity-locked participant. Heltestyrke, Opgaver gets its data when the hero force is
        ported; Heltestyrken, Tilmeldinger is real. -->
   @if (p.programme; as g) {
@@ -293,7 +293,7 @@
   </div>
   }
 
-  <!-- Infosys repeats "Vis forrige" and "Vis næste" at the bottom of the page -->
+  <!-- The previous system repeats "Vis forrige" and "Vis næste" at the bottom of the page -->
   <footer class="page-footer">
     @if (p.previousId) {
     <app-button [route]="['/participants', p.previousId]">{{ 'participants.showPrevious' | translate }}</app-button>

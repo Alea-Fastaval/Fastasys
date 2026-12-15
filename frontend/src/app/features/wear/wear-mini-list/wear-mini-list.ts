@@ -30,10 +30,10 @@ export function miniListParams(attributes: number[] | null, size: number | 'none
   return params;
 }
 
-// Infosys wear/detailed/:id: (detailedminilist.phtml), the list behind a number of "Bestillings-oversigt": "Liste over
+// The previous system wear/detailed/:id: (detailedminilist.phtml), the list behind a number of "Bestillings-oversigt": "Liste over
 // {wear} - {model} - ... bestillinger", then each order with "ID", "Navn", "Kategori" (the wear's name and the price's
-// category), "Antal" and "Str.". Infosys read ?model=..&size=..; here ?attributes=..&size=.. (size "none" is "Ingen
-// størrelse", which Infosys showed as every order of the type; fixed 2026-11-26). Annulled participants are left out.
+// category), "Antal" and "Str.". The previous system read ?model=..&size=..; here ?attributes=..&size=.. (size "none" is "Ingen
+// størrelse", which the previous system showed as every order of the type; fixed 2026-11-26). Annulled participants are left out.
 @Component({
   selector: 'app-wear-mini-list',
   imports: [Button, RouterLink, Card, TranslatePipe],

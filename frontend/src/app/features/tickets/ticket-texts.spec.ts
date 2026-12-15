@@ -89,7 +89,7 @@ describe('the ticket type texts', () => {
 
   it('shows "name - day" in the list of all types (entrytypes.phtml)', () => {
     expect(ticketTypeListText(thursday, shortDay, 'Partout')).toBe('Indgang - Enkelt - Tor 25/03');
-    // Infosys showed the day also for a ticket for the whole convention, which has no day of its own (2026-11-25)
+    // The previous system showed the day also for a ticket for the whole convention, which has no day of its own (2026-11-25)
     expect(ticketTypeListText({ ...partout, name: 'Hele Fastaval' }, shortDay, 'Partout')).toBe(
       'Hele Fastaval - Partout',
     );
@@ -122,14 +122,14 @@ describe('the ticket type texts', () => {
     expect(statsKindKey({ kind: 'Entrance', isAllConvention: true })).toBe('tickets.stats.entrancePartout');
     expect(statsKindKey({ kind: 'Entrance', isAllConvention: false })).toBe('tickets.stats.entranceDay');
     expect(statsKindKey({ kind: 'Sleeping', isAllConvention: false })).toBe('tickets.stats.sleepingDay');
-    // Infosys called these "Indgang, partout" when they were for the whole convention (fixed 2026-11-25)
+    // The previous system called these "Indgang, partout" when they were for the whole convention (fixed 2026-11-25)
     expect(statsKindKey({ kind: 'AleaMembership', isAllConvention: true })).toBe('tickets.kinds.AleaMembership');
     expect(statsKindKey({ kind: 'Other', isAllConvention: true })).toBe('tickets.kinds.Other');
     expect(statsKindKey({ kind: 'Other', isAllConvention: false })).toBe('tickets.kinds.Other');
   });
 
   it('puts the junior and parent entrances under Indgang, and names the signup extras by their kind (2026-12-06)', () => {
-    // "Indgang - Junior", "Indgang - Junior Reserve" and "Indgang - Forælder" were entrances by name in Infosys
+    // "Indgang - Junior", "Indgang - Junior Reserve" and "Indgang - Forælder" were entrances by name in the previous system
     expect(statsKindKey({ kind: 'Junior', isAllConvention: true })).toBe('tickets.stats.entrancePartout');
     expect(statsKindKey({ kind: 'JuniorReserve', isAllConvention: true })).toBe('tickets.stats.entrancePartout');
     expect(statsKindKey({ kind: 'Parent', isAllConvention: false })).toBe('tickets.stats.entranceDay');

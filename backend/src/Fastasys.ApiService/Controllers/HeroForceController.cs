@@ -31,7 +31,7 @@ public record CreateHeroForceShiftDto(
 
 [ApiController]
 [Route("api/hero-force")]
-public class HeroForceController(InfosysDbContext db) : ControllerBase
+public class HeroForceController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet("categories")]
     public async Task<ActionResult<IEnumerable<HeroForceCategoryDto>>> GetCategories()

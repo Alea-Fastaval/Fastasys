@@ -40,7 +40,7 @@ const existing: Activity = {
 };
 
 describe('newActivityForm', () => {
-  it('starts with the values the Infosys create form submits when untouched', () => {
+  it('starts with the values the previous system create form submits when untouched', () => {
     // Starting hidden and replayable is intended
     expect(newActivityForm()).toMatchObject({
       type: 'BoardGame',

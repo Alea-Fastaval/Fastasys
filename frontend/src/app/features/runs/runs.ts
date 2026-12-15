@@ -62,8 +62,8 @@ export function sortRuns(runs: RunSummary[], sort: RunSort | null): RunSummary[]
   return [...runs].sort((a, b) => sign * compare(a, b));
 }
 
-// Infosys hold/visalle: every run, in id order.
-// The type filter and the sortable columns are new; Infosys has neither on this list.
+// The previous system hold/visalle: every run, in id order.
+// The type filter and the sortable columns are new; the previous system has neither on this list.
 @Component({
   selector: 'app-runs',
   imports: [Icon, RadioChoice, RadioGroup, RouterLink, FormsModule, Button, TimeSpanPipe, TranslatePipe],

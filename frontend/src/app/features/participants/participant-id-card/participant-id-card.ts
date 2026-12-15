@@ -7,7 +7,7 @@ import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { fetchImageUrl } from '../../id-cards/auth-images';
 
-// What Infosys shows after "Skabelon:": the participant's own template, or "Default ({category's template})", or
+// What the previous system shows after "Skabelon:": the participant's own template, or "Default ({category's template})", or
 // "Default (ingen)" when the category has none (ParticipantModel::fetchTemplateSelectData)
 export function idCardTemplateText(
   card: ParticipantIdCard,
@@ -17,9 +17,9 @@ export function idCardTemplateText(
   return card.templateName ?? defaultText(card.defaultTemplateName ?? none);
 }
 
-// The IDkort box of the Infosys participant page (visdeltager.phtml, #id-card-content): the participant's cropped
+// The IDkort box of the previous system participant page (visdeltager.phtml, #id-card-content): the participant's cropped
 // photo; "Foto upload", which opens the photo page; "Idkort", which opens the participant's ID card in a new tab; and
-// "Skabelon:" with the participant's template, which can be changed by clicking it (Infosys participant.js,
+// "Skabelon:" with the participant's template, which can be changed by clicking it (the previous system participant.js,
 // "participant-template"). Like the rest of that part of the page, it is for participant editors.
 @Component({
   selector: 'app-participant-id-card',

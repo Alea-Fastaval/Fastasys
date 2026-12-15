@@ -49,7 +49,7 @@ public record UpdateSignupDatesDto
 [Route("api/management/signup-settings")]
 [Authorize(Policy = "SignupManagement")]
 public class SignupSettingsController(
-    InfosysDbContext db,
+    FastasysDbContext db,
     IOptions<ConventionOptions> convention,
     TimeProvider clock,
     ILogger<SignupSettingsController> logger
@@ -153,7 +153,7 @@ public class SignupSettingsController(
 [AllowAnonymous]
 [EnableCors(SignupClientOptions.CorsPolicy)]
 [EnableRateLimiting(SignupClientOptions.ReadRateLimit)]
-public class SignupStatusController(InfosysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock)
+public class SignupStatusController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock)
     : ControllerBase
 {
     [HttpGet]

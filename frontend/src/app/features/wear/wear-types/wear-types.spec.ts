@@ -12,7 +12,7 @@ const types: WearTypeSummary[] = [
   { id: 1, nameDanish: 'T-shirt', descriptionDanish: '', position: 2 },
 ];
 
-describe('WearTypesComponent (Infosys wear/showwear)', () => {
+describe('WearTypesComponent (the previous system wear/showwear)', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {
@@ -129,7 +129,7 @@ describe('WearTypesComponent (Infosys wear/showwear)', () => {
     expect(element.querySelector('[data-id="1"]')).toBeNull();
   });
 
-  it("shows Infosys's noResults page when there are no types", () => {
+  it("shows the previous system's noResults page when there are no types", () => {
     const { element } = render(['wear_edit'], []);
 
     expect(element.textContent).toContain('wear.messages.notFound');

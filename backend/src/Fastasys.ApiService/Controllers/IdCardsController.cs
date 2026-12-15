@@ -15,25 +15,25 @@ public record IdCardDto(int ParticipantId, int TemplateId, bool HasPhoto, string
 // The cards in the order asked for, and the templates they use
 public record IdCardsDto(IReadOnlyList<IdCardDto> Cards, IReadOnlyList<IdCardTemplateDto> Templates);
 
-// Infosys IdTemplateController::renderIdCards (id-card/render?ids=1-2-3) with IdTemplateModel::fetchIdCardData. Infosys
+// The previous system IdTemplateController::renderIdCards (id-card/render?ids=1-2-3) with IdTemplateModel::fetchIdCardData. The previous system
 // drew each card on the server; agreed on 2026-11-18 that the browser draws them from this data.
 [ApiController]
 [Route("api/id-cards")]
 [Authorize(Policy = "ParticipantManagement")]
 public class IdCardsController : ControllerBase
 {
-    private readonly InfosysDbContext _db;
+    private readonly FastasysDbContext _db;
     private readonly ConventionOptions _convention;
 
-    public IdCardsController(InfosysDbContext db, IOptions<ConventionOptions> convention)
+    public IdCardsController(FastasysDbContext db, IOptions<ConventionOptions> convention)
     {
         _db = db;
         _convention = convention.Value;
     }
 
-    // ids: participant ids separated by "-", read like PHP intval. As in Infosys, an id without a participant, or a
+    // ids: participant ids separated by "-", read like PHP intval. As in the previous system, an id without a participant, or a
     // participant with neither their own nor their category's template, is left out. So is a template without a
-    // background, which Infosys couldn't draw either (its page failed).
+    // background, which the previous system couldn't draw either (its page failed).
     [HttpGet]
     public async Task<ActionResult<IdCardsDto>> Get([FromQuery] string? ids)
     {
@@ -58,7 +58,7 @@ public class IdCardsController : ControllerBase
                 p.Pronouns,
                 p.PreferredLanguage,
                 OrganizerArea = p.OrganizerArea != null ? p.OrganizerArea.NameDanish : null,
-                // Infosys IdTemplateModel::getParticipantTemplate: their own template, or else their category's
+                // The previous system IdTemplateModel::getParticipantTemplate: their own template, or else their category's
                 TemplateId = p.IdCardTemplateId ?? p.Category.IdCardTemplateId,
                 HasPhoto = _db.ParticipantPhotos.Any(photo => photo.ParticipantId == p.Id)
             })
@@ -82,7 +82,7 @@ public class IdCardsController : ControllerBase
             .ToListAsync();
         var drawable = templates.Select(t => t.Id).ToHashSet();
 
-        // Infosys Deltagere::getEan8Number with the convention's year (getConYear)
+        // The previous system Deltagere::getEan8Number with the convention's year (getConYear)
         var dates = await ConventionOptions.ReadEffectiveAsync(_db, _convention, HttpContext?.RequestAborted ?? default);
         var year = dates.Start?.Year ?? TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen").Year;
 
@@ -101,7 +101,7 @@ public class IdCardsController : ControllerBase
                         [IdCardDataSource.Id] = p.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
                         [IdCardDataSource.Name] = Participant.DisplayName(p.FirstName, p.LastName, p.Nickname),
                         [IdCardDataSource.OrganizerArea] = p.OrganizerArea ?? string.Empty,
-                        // Blank when the pronouns aren't given yet (agreed 2026-11-21; Infosys's badge generator says "Ingen")
+                        // Blank when the pronouns aren't given yet (agreed 2026-11-21; the previous system's badge generator says "Ingen")
                         [IdCardDataSource.Pronouns] = ParticipantRules.PronounText(p.Pronouns, p.PreferredLanguage)
                     });
             })

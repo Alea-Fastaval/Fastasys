@@ -15,7 +15,7 @@ public record AddTicketMessageDto(int UserId, string Content);
 
 [ApiController]
 [Route("api/[controller]")]
-public class NewslettersController(InfosysDbContext db) : ControllerBase
+public class NewslettersController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
     [Authorize]
@@ -46,7 +46,7 @@ public class NewslettersController(InfosysDbContext db) : ControllerBase
 
 [ApiController]
 [Route("api/[controller]")]
-public class TicketsController(InfosysDbContext db) : ControllerBase
+public class TicketsController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
     [Authorize]

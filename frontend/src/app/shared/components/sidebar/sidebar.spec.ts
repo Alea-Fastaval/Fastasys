@@ -59,13 +59,13 @@ describe('Sidebar', () => {
 
   it('does not expose the retired Tasks page to administrators', () => {
     expect(sidebar.querySelector('a[href="/communications"]')).toBeNull();
-    expect(sidebar.textContent).not.toContain('infosysNav.tasks');
+    expect(sidebar.textContent).not.toContain('nav.tasks');
   });
 
   it('renders the board games and food icons without duplicating their accessible labels', async () => {
     await fixture.whenStable();
     const dice = sidebar.querySelector('a[href="/boardgames"] span[aria-hidden="true"]');
-    const food = sidebar.querySelector('button[data-menu-key="infosysNav.food"] span[aria-hidden="true"]');
+    const food = sidebar.querySelector('button[data-menu-key="nav.foodMenu"] span[aria-hidden="true"]');
     expect(dice?.querySelector('svg[data-icon="phosphor:dice-five-bold"]')).not.toBeNull();
     expect(food?.querySelector('svg[data-icon="phosphor:fork-knife-fill"]')).not.toBeNull();
   });
@@ -94,7 +94,7 @@ describe('Sidebar', () => {
   });
 
   it('opens Roles and Rights as different Admin destinations with the matching active item', async () => {
-    await click('button[data-menu-key="infosysNav.admin"]');
+    await click('button[data-menu-key="nav.admin"]');
     for (const [path, icon] of [
       ['users', 'user'],
       ['roles', 'team'],
@@ -117,7 +117,7 @@ describe('Sidebar', () => {
   });
 
   it('marks the component catalogue active and does not offer it to non-admins', async () => {
-    await click('button[data-menu-key="infosysNav.admin"]');
+    await click('button[data-menu-key="nav.admin"]');
     await click('a[href="/user-management/components"]');
     expect(router.url).toBe('/user-management/components');
     const catalog = sidebar.querySelector('a[href="/user-management/components"][aria-current="page"]');
@@ -141,7 +141,7 @@ describe('Sidebar', () => {
     await router.navigateByUrl('/activities/24');
     await fixture.whenStable();
 
-    const economy = 'button[data-menu-key="infosysNav.economy"]';
+    const economy = 'button[data-menu-key="nav.economy"]';
     const overview = 'a[href="/economy/overview"]';
     await click(economy);
     await click(overview);
@@ -161,7 +161,7 @@ describe('Sidebar', () => {
     expect(sidebar.querySelector(participants)?.getAttribute('aria-expanded')).toBe('false');
     expect(sidebar.querySelector(activities)?.getAttribute('aria-expanded')).toBe('true');
     const destination = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('.fs-menu-links button')).find(
-      item => item.textContent?.trim() === 'infosysNav.importExportActivities',
+      item => item.textContent?.trim() === 'nav.importExportActivities',
     );
     expect(destination?.disabled).toBe(true);
     expect(sidebar.querySelector('a[href="/activities/new"]')).not.toBeNull();
@@ -188,7 +188,7 @@ describe('Sidebar', () => {
 
     signIn(['wear_view']);
     expect(sidebar.querySelectorAll('a[href="/wear"]')).toHaveLength(1);
-    expect(sidebar.querySelector('button[data-menu-key="infosysNav.wear"]')).toBeNull();
+    expect(sidebar.querySelector('button[data-menu-key="nav.wear"]')).toBeNull();
     expect(sidebar.querySelector('a[href="/resources/tickets"]')).toBeNull();
     signIn(['wear_distribute_edit']);
     expect(sidebar.querySelectorAll('a[href="/wear"]')).toHaveLength(1);
@@ -257,7 +257,7 @@ describe('Sidebar', () => {
     await router.navigateByUrl('/wear/types/3');
     await fixture.whenStable();
     expect(sidebar.querySelector('a[href="/wear"][aria-current="page"]')).not.toBeNull();
-    expect(sidebar.querySelector('.fs-menu-group-active button[data-menu-key="infosysNav.admission"]')).toBeNull();
+    expect(sidebar.querySelector('.fs-menu-group-active button[data-menu-key="nav.admission"]')).toBeNull();
   });
 
   it('highlights participant search separately and supports a collapsed sidebar', async () => {
@@ -268,6 +268,6 @@ describe('Sidebar', () => {
     fixture.componentRef.setInput('collapsed', true);
     fixture.detectChanges();
     expect(sidebar.querySelector('.ant-menu-inline-collapsed')).not.toBeNull();
-    expect(sidebar.querySelector('a[href="/boardgames"]')?.getAttribute('aria-label')).toBe('infosysNav.boardgames');
+    expect(sidebar.querySelector('a[href="/boardgames"]')?.getAttribute('aria-label')).toBe('nav.boardgames');
   });
 });

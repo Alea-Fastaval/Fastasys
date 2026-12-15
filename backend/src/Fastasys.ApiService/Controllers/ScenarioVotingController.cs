@@ -16,7 +16,7 @@ public sealed record IssueScenarioBallots(int ScheduleId, [Range(1, 200)] int Co
 [Route("api/scenario-voting")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Authorize]
-public sealed class ScenarioVotingController(InfosysDbContext db, TimeProvider clock) : ControllerBase
+public sealed class ScenarioVotingController(FastasysDbContext db, TimeProvider clock) : ControllerBase
 {
     public const string JudgePrivilege = "scenario_vote_jury";
 

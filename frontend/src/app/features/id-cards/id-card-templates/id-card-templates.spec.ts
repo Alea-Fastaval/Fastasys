@@ -24,7 +24,7 @@ const categories: CategoryIdCardTemplate[] = [
 // Lets the awaited requests finish
 const settle = () => new Promise(resolve => setTimeout(resolve));
 
-describe('IdCardTemplatesComponent (Infosys id-templates)', () => {
+describe('IdCardTemplatesComponent (the previous system id-templates)', () => {
   let httpMock: HttpTestingController;
   let fixture: ComponentFixture<IdCardTemplatesComponent>;
   let component: IdCardTemplatesComponent;
@@ -144,7 +144,7 @@ describe('IdCardTemplatesComponent (Infosys id-templates)', () => {
     expect(component.categories()[0].templateId).toBeNull();
   });
 
-  it('saves the template 100 ms after the last change, as Infosys', async () => {
+  it('saves the template 100 ms after the last change, as the previous system', async () => {
     await openFirst();
     vi.useFakeTimers();
 

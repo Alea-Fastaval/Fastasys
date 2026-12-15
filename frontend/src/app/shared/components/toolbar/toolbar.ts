@@ -77,7 +77,7 @@ export class Toolbar {
 
   public searchParticipants(): void {
     const term = this.searchTerm();
-    // Infosys ignores an empty query and the string "0".
+    // The previous system ignores an empty query and the string "0".
     if (!this.canSearchParticipants() || term === '' || term === '0') return;
 
     const token = this.authService.getToken();

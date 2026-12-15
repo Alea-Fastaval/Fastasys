@@ -17,7 +17,7 @@ export function deleteErrorKey(err: HttpErrorResponse): string {
   return reason === 'signups' ? 'scheduleDeleteHasSignups' : 'scheduleDeleteHasRuns';
 }
 
-// Infosys fills in the schedule's start and end (Copenhagen time) and selects its meeting room
+// The previous system fills in the schedule's start and end (Copenhagen time) and selects its meeting room
 export function toScheduleForm(schedule: ActivitySchedule): ScheduleForm {
   return {
     start: toConventionLocalInput(schedule.startTime),
@@ -26,13 +26,13 @@ export function toScheduleForm(schedule: ActivitySchedule): ScheduleForm {
   };
 }
 
-// The Infosys room select has no empty option, so for a schedule without a meeting room the browser shows the
+// The previous system room select has no empty option, so for a schedule without a meeting room the browser shows the
 // first room, and "Opdater" saves that room
 export function withDefaultRoom(form: ScheduleForm, rooms: BookingRoomOption[]): ScheduleForm {
   return form.roomId === null && rooms.length > 0 ? { ...form, roomId: rooms[0].id } : form;
 }
 
-// Infosys aktivitet/editafvikling/:id: (start, slut and mødelokale; Opdater, Fortryd and Slet) and its delete
+// The previous system aktivitet/editafvikling/:id: (start, slut and mødelokale; Opdater, Fortryd and Slet) and its delete
 // confirmation. Every outcome returns to the activity page.
 @Component({
   selector: 'app-schedule-form',
@@ -75,7 +75,7 @@ export class ScheduleFormComponent implements OnInit {
     });
   }
 
-  // Infosys returns to the activity with a success or an error message
+  // The previous system returns to the activity with a success or an error message
   public submit(): void {
     const form = this.form();
     if (!form) return;
@@ -95,7 +95,7 @@ export class ScheduleFormComponent implements OnInit {
     });
   }
 
-  // Infosys "Fortryd" returns to the activity with "Afviklingen blev ikke opdateret."
+  // The previous system "Fortryd" returns to the activity with "Afviklingen blev ikke opdateret."
   public cancel(): void {
     this.returnToActivity('error', 'scheduleNotUpdated');
   }
@@ -104,7 +104,7 @@ export class ScheduleFormComponent implements OnInit {
     this.confirmingDelete.set(true);
   }
 
-  // Infosys can't delete a schedule that has runs or signups and then shows a generic error page.
+  // The previous system can't delete a schedule that has runs or signups and then shows a generic error page.
   // Here the message says why (agreed 2026-11-05 for runs, 2026-11-13 for signups).
   public confirmDelete(): void {
     this.busy.set(true);
@@ -114,7 +114,7 @@ export class ScheduleFormComponent implements OnInit {
     });
   }
 
-  // Infosys "Fortryd" on the delete confirmation returns to the activity, without a message
+  // The previous system "Fortryd" on the delete confirmation returns to the activity, without a message
   public cancelDelete(): void {
     this.router.navigate(['/activities', this.activityId]);
   }

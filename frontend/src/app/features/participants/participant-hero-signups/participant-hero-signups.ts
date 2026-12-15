@@ -10,7 +10,7 @@ export function weekdayOf(date: string): Weekday {
   return toConventionTime(`${date}T12:00:00Z`).weekday;
 }
 
-// The period Infosys shows for a signup: the day's name and the hours, e.g. "Onsdag 7-12"
+// The period the previous system shows for a signup: the day's name and the hours, e.g. "Onsdag 7-12"
 // (DeltagereGDSTilmeldinger::getMeaningfulPeriod: date('l ' . hours) with danishDayNames)
 export function heroSignupPeriodText(
   signup: Pick<ParticipantHeroSignup, 'date' | 'hours'>,
@@ -19,11 +19,11 @@ export function heroSignupPeriodText(
   return `${dayName(weekdayOf(signup.date))} ${signup.hours}`;
 }
 
-// The Heltestyrken, Tilmeldinger box of the Infosys participant page (visdeltager.phtml, .gdsbox next to
+// The Heltestyrken, Tilmeldinger box of the previous system participant page (visdeltager.phtml, .gdsbox next to
 // Aktivitetstilmeldinger): when the participant said they can help the hero force, the category in bold and the period
-// ("Onsdag 7-12"), by day and time. A period for any category (the signup's) shows "Alle"; Infosys showed no name.
-// Infosys's "Ret/slet" link (deltager/updategdstilmeldinger) goes to /participants/:id/hero-availability, for users
-// who may change a participant's hero force (Infosys hides it from its Read-only roles).
+// ("Onsdag 7-12"), by day and time. A period for any category (the signup's) shows "Alle"; the previous system showed no name.
+// The previous system's "Ret/slet" link (deltager/updategdstilmeldinger) goes to /participants/:id/hero-availability, for users
+// who may change a participant's hero force (the previous system hides it from its Read-only roles).
 @Component({
   selector: 'app-participant-hero-signups',
   imports: [Button, Card, TranslatePipe],

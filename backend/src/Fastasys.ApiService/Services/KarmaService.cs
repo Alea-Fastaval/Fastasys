@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Services;
 
-public sealed class KarmaService(InfosysDbContext db)
+public sealed class KarmaService(FastasysDbContext db)
 {
     public async Task<IReadOnlyDictionary<int, int>> CalculateAsync(
         IEnumerable<int> participantIds,

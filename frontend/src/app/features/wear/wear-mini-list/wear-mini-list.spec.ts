@@ -40,7 +40,7 @@ describe('the mini list query', () => {
   });
 });
 
-describe('WearMiniListComponent (Infosys wear/detailed/:id:)', () => {
+describe('WearMiniListComponent (the previous system wear/detailed/:id:)', () => {
   let http: HttpTestingController;
 
   afterEach(() => http.verify());

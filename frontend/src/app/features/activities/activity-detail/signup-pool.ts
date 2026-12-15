@@ -1,6 +1,6 @@
 import { RunSeatRole, SignupPoolRow } from '@shared/types';
 
-// Dragging on the activity page (Infosys public/js/activity.js, FVActivity): a row of a schedule's "Tilmeldinger"
+// Dragging on the activity page (the previous system public/js/activity.js, FVActivity): a row of a schedule's "Tilmeldinger"
 // table, or a participant on one of its runs
 export interface DragItem {
   scheduleId: number;
@@ -17,7 +17,7 @@ export interface SeatChange {
   add: { runId: number; role: RunSeatRole } | null;
 }
 
-// Infosys Participant.dropElement: dropped on a run of the same schedule, the participant gets a seat there (and
+// The previous system Participant.dropElement: dropped on a run of the same schedule, the participant gets a seat there (and
 // leaves the run they were dragged from); dropped anywhere else, a participant dragged from a run leaves it. Dropping
 // a row of the table anywhere but on a run, or a participant on their own run, does nothing.
 export function seatChangeForDrop(item: DragItem, targetRunId: number | null): SeatChange | null {
@@ -28,20 +28,20 @@ export function seatChangeForDrop(item: DragItem, targetRunId: number | null): S
   return { removeFromRunId: item.fromRunId, add: { runId: targetRunId, role: item.role } };
 }
 
-// Infosys can only drag a participant off a run when they have a row in the schedule's table
+// The previous system can only drag a participant off a run when they have a row in the schedule's table
 // (FVActivity.locateParticipantForRow). An activity-locked participant can't be dragged. Moved to another run, they
-// keep the role of their seat (agreed 2026-11-14; Infosys gave them the role of their last row in the table).
+// keep the role of their seat (agreed 2026-11-14; the previous system gave them the role of their last row in the table).
 export function canDragSeat(rows: SignupPoolRow[], participantId: number): boolean {
   const own = rows.filter(row => row.participantId === participantId);
   return own.length > 0 && !own.some(row => row.isLocked);
 }
 
-// Infosys FVActivity.startParticipantDrag: busy and activity-locked rows can't be dragged
+// The previous system FVActivity.startParticipantDrag: busy and activity-locked rows can't be dragged
 export function canDragRow(row: SignupPoolRow): boolean {
   return !row.isBusy && !row.isLocked;
 }
 
-// Infosys hides the rows of participants who are on a team (tr.on-team { display: none })
+// The previous system hides the rows of participants who are on a team (tr.on-team { display: none })
 export function visibleRows(rows: SignupPoolRow[]): SignupPoolRow[] {
   return rows.filter(row => !row.isOnTeam);
 }

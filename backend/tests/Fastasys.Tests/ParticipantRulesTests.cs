@@ -4,12 +4,12 @@ using Microsoft.Extensions.Configuration;
 
 namespace Fastasys.Tests;
 
-// Pins the Infosys participant rules from entities/deltagere.php and framework/functions.php, with the changes
+// Pins the previous system participant rules from entities/deltagere.php and framework/functions.php, with the changes
 // agreed on 2026-11-11.
 public class ParticipantRulesTests
 {
     [Theory]
-    // Infosys Deltagere::getAge(con.start) < 18, in full years on the convention's first day (24 March 2027 here)
+    // The previous system Deltagere::getAge(con.start) < 18, in full years on the convention's first day (24 March 2027 here)
     [InlineData("2009-03-25", true)]
     [InlineData("2009-03-24", false)]
     [InlineData("2009-03-23", false)]
@@ -58,7 +58,7 @@ public class ParticipantRulesTests
 
     [Theory]
     // Signup end 1 February 2027; Denmark is UTC+1 then
-    [InlineData("2027-01-31T23:30:00Z", false)] // 00:30 on the end date: on time (Infosys said late; fixed 2026-11-18)
+    [InlineData("2027-01-31T23:30:00Z", false)] // 00:30 on the end date: on time (the previous system said late; fixed 2026-11-18)
     [InlineData("2027-02-01T22:59:00Z", false)] // 23:59 on the end date
     [InlineData("2027-02-01T23:00:00Z", true)] // 00:00 the day after
     [InlineData("2027-03-01T10:00:00Z", true)]
@@ -114,7 +114,7 @@ public class ParticipantRulesTests
     [Fact]
     public void LowestFreeId_HasNoInfonautRangeAndNoUpperLimit()
     {
-        // Infosys gave ids 900-929 only to Infonauts and searched 1-5000; both were dropped on 2026-11-11
+        // The previous system gave ids 900-929 only to Infonauts and searched 1-5000; both were dropped on 2026-11-11
         var upTo899 = Enumerable.Range(1, 899);
         Assert.Equal(900, ParticipantRules.LowestFreeId(upTo899));
         Assert.Equal(5001, ParticipantRules.LowestFreeId(Enumerable.Range(1, 5000)));
@@ -137,7 +137,7 @@ public class ParticipantRulesTests
     [Fact]
     public void NormalizePhone_AlsoRemovesPlus45()
     {
-        // Infosys left "+45" in place (its pattern looks for "+dk"); fixed on 2026-11-11
+        // The previous system left "+45" in place (its pattern looks for "+dk"); fixed on 2026-11-11
         Assert.Equal("12345678", ParticipantRules.NormalizePhone("+4512345678"));
     }
 
@@ -147,7 +147,7 @@ public class ParticipantRulesTests
         Assert.Equal("someone@example.invalid", ParticipantRules.NormalizeEmail("  someone@example.invalid "));
     }
 
-    // Infosys's widget could also save "none" ("Ingen"); since 2026-11-21 nobody can be given no pronouns
+    // The previous system's widget could also save "none" ("Ingen"); since 2026-11-21 nobody can be given no pronouns
     [Theory]
     [InlineData("none", false)]
     [InlineData("ask", true)]
@@ -179,7 +179,7 @@ public class ParticipantRulesTests
     [Fact]
     public void IdFromBarcode_GivesSevenDigitsForAnEan8FromAnotherYear()
     {
-        // Infosys EAN8ToNumber: when the year doesn't match, the first seven digits are the "id"
+        // The previous system EAN8ToNumber: when the year doesn't match, the first seven digits are the "id"
         Assert.Equal(2701234, ParticipantRules.IdFromBarcode("27012345", 26));
     }
 
@@ -198,13 +198,13 @@ public class ParticipantRulesTests
     [Fact]
     public void IdFromBarcode_ReadsAnEan13()
     {
-        // Infosys numberToEAN13 doesn't count the first digit: odd positions 1-11 weigh 3 (2 and 4 give 18),
+        // The previous system numberToEAN13 doesn't count the first digit: odd positions 1-11 weigh 3 (2 and 4 give 18),
         // even positions 2-10 weigh 1 (1 and 3 give 4), so 000000001234 gets check digit 8
         Assert.Equal(1234, ParticipantRules.IdFromBarcode("0000000012348", 27));
         Assert.Null(ParticipantRules.IdFromBarcode("0000000012345", 27));
     }
 
-    // Infosys Deltagere::isBusyBetween: a period is busy when it starts inside a busy period, ends inside one, or
+    // The previous system Deltagere::isBusyBetween: a period is busy when it starts inside a busy period, ends inside one, or
     // covers one. Busy 10:00-14:00.
     [Theory]
     [InlineData(10, 14, true)]
@@ -231,7 +231,7 @@ public class ParticipantRulesTests
         Assert.False(ParticipantRules.IsBusyBetween([], day, day.AddHours(4)));
     }
 
-    // Infosys Deltagere alder: full years to today
+    // The previous system Deltagere alder: full years to today
     [Theory]
     [InlineData("2000-03-24", "2027-03-24", 27)]
     [InlineData("2000-03-25", "2027-03-24", 26)]
@@ -249,7 +249,7 @@ public class ParticipantRulesTests
     }
 
     // Deltagere::getPronoun, in the participant's language. Pronouns not given yet ("none") are blank since 2026-11-21;
-    // Infosys showed "Ingen"/"None".
+    // The previous system showed "Ingen"/"None".
     [Theory]
     [InlineData("fsfo", PreferredLanguage.Danish, "Hun/Hende")]
     [InlineData("fsfo", PreferredLanguage.English, "She/Her")]

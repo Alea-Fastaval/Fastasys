@@ -104,7 +104,7 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
             Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
 
             using var scope = factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             Assert.True((await db.OrganizerAreas.SingleAsync(a => a.Id == emptyId, Ct)).IsArchived);
             var assignment = await db.OrganizerAreaYears.Include(a => a.Contacts).SingleAsync(a => a.AreaId == id && a.Year == 2027, Ct);
             Assert.Equal(2, assignment.Contacts.Count(contact => contact.IsHagContact));
@@ -126,7 +126,7 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
             // Model a legitimate administrative change to the test account while its access token is still valid.
             using (var scope = factory.Services.CreateScope())
             {
-                var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+                var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
                 if (disableAccount)
                 {
                     var user = await db.Users.FindAsync([userId], Ct);
@@ -159,7 +159,7 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
     private async Task<(HttpClient Client, int UserId)> AdminClientAsync()
     {
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var role = await db.Roles.FirstOrDefaultAsync(role => role.Name == "Admin", Ct) ?? new Role { Name = "Admin" };
         const string password = "test-password";
         var user = new User

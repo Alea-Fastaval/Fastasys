@@ -11,7 +11,7 @@
     vertical-align: top;
   }
 
-  // Infosys right-aligns the amounts in their own column, with a little room on the right
+  // The previous system right-aligns the amounts in their own column, with a little room on the right
   .amount {
     padding-left: 1rem;
     padding-right: 0.3rem;
@@ -20,12 +20,12 @@
     font-variant-numeric: tabular-nums;
   }
 
-  // Infosys underlines the last line before a sum and the two differences
+  // The previous system underlines the last line before a sum and the two differences
   .underline td {
     border-bottom: 1px solid var(--fs-control-border);
   }
 
-  // Infosys highlights the two differences with a grey background
+  // The previous system highlights the two differences with a grey background
   .difference .amount {
     background-color: var(--fs-selected);
   }

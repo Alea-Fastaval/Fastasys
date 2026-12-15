@@ -22,18 +22,18 @@ export function isLocked(err: HttpErrorResponse): boolean {
   return err.status === 409 && (err.error as { reason?: string } | null)?.reason === 'locked';
 }
 
-// Infosys ActivityController::ajaxGetHold disables a run that can use no more players and needs no more game masters
+// The previous system ActivityController::ajaxGetHold disables a run that can use no more players and needs no more game masters
 export function runOptionDisabled(run: SeatRunOption): boolean {
   return !run.canUsePlayers && !run.needsGameMasters;
 }
 
-// Infosys ActivityController::ajaxGetHoldNeeds disables Spiller when the run can use no more players and Spilleder
+// The previous system ActivityController::ajaxGetHoldNeeds disables Spiller when the run can use no more players and Spilleder
 // when it needs no more game masters
 export function roleOptionDisabled(run: SeatRunOption, role: RunSeatRole): boolean {
   return role === 'Player' ? !run.canUsePlayers : !run.needsGameMasters;
 }
 
-// The message "Opdater" goes back to the participant with. Infosys always said "Deltageren blev opdateret.", even when
+// The message "Opdater" goes back to the participant with. The previous system always said "Deltageren blev opdateret.", even when
 // a run had no room or nothing changed (fixed 2026-11-21).
 export function updateMessage(result: UpdateParticipantSeatsResult): { type: 'success' | 'error'; key: string } {
   if (result.fullRunIds.length > 0) {
@@ -53,10 +53,10 @@ export function canAddSeat(
   return !!activity && !!schedule && !!run && role !== null && !seats.some(seat => seat.runId === run.id);
 }
 
-// Infosys deltager/updateaktivitet/:id: ("Opdater Aktiviteter", the "Ret/slet" link of the Aktiviteter box). Pick an
+// The previous system deltager/updateaktivitet/:id: ("Opdater Aktiviteter", the "Ret/slet" link of the Aktiviteter box). Pick an
 // activity, a time, a run and a role, add it to the list, remove what should go, and "Opdater" saves the list.
-// The list holds the participant's seats; Infosys also lists a designer's rows without a run, which can't be edited.
-// Below "Opdater", Infosys lists the participant's signup wishes, each with a "Tilføj" button that adds a seat on a run
+// The list holds the participant's seats; the previous system also lists a designer's rows without a run, which can't be edited.
+// Below "Opdater", the previous system lists the participant's signup wishes, each with a "Tilføj" button that adds a seat on a run
 // of the wish's schedule with room for the role.
 @Component({
   selector: 'app-participant-seats',
@@ -92,7 +92,7 @@ export class ParticipantSeatsComponent implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         if (isLocked(err)) {
-          // Infosys: "Deltagerens aktiviteter kan ikke ændres." on the participant page
+          // The previous system: "Deltagerens aktiviteter kan ikke ændres." on the participant page
           this.backToParticipant('error', 'activitiesLocked');
         } else {
           this.notFound.set(true);
@@ -113,7 +113,7 @@ export class ParticipantSeatsComponent implements OnInit {
     return this.schedule()?.runs.find(r => r.id === this.runId);
   }
 
-  // Choosing again further up clears the choices below it, like Infosys's selects
+  // Choosing again further up clears the choices below it, like the previous system's selects
   public activityChanged(): void {
     this.scheduleId = null;
     this.runId = null;
@@ -155,7 +155,7 @@ export class ParticipantSeatsComponent implements OnInit {
   }
 
   // "Deltagerens tilmeldinger": a wish's "Tilføj" adds a seat on the run the API picked for it, once (fixed
-  // 2026-11-13: Infosys's button needed Prototype.js and never worked)
+  // 2026-11-13: the previous system's button needed Prototype.js and never worked)
   public canAddWish(wish: SeatWish): boolean {
     return wish.runId !== null && !this.seats().some(seat => seat.runId === wish.runId);
   }

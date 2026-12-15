@@ -33,7 +33,7 @@ public record BudgetCommand(
 [ApiController]
 [Authorize]
 [Route("api/economy/budgets/{year:int}")]
-public class FestivalBudgetController(InfosysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
+public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 

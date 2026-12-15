@@ -1,6 +1,6 @@
 <app-card [title]="'participants.heroTasks.title' | translate">
   @if (tasks(); as list) {
-  <!-- Infosys shows no rows when the participant has no shifts -->
+  <!-- The previous system shows no rows when the participant has no shifts -->
   <table class="hero-table">
     <tbody>
       @for (task of list; track $index) {

@@ -48,7 +48,7 @@ export interface DeletedSignupSubmissions {
   deleted: number;
 }
 
-// POST /api/management/signup-reset (Admin only); confirm is Infosys's "one-way street" checkbox
+// POST /api/management/signup-reset (Admin only); confirm is the previous system's "one-way street" checkbox
 export interface ResetSignup {
   confirm: boolean;
 }

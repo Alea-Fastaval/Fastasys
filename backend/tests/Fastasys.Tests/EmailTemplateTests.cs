@@ -177,7 +177,7 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
     public async Task MigrationMakesPrivilegeAssignableAndPersistsIndependentTemplateRevisions()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using (var db = new InfosysDbContext(database.Options))
+        await using (var db = new FastasysDbContext(database.Options))
         {
             await db.Database.MigrateAsync(Ct);
             Assert.Single(await db.Privileges.Where(p => p.Key == EditPrivilege).ToListAsync(Ct));
@@ -192,7 +192,7 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
             Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(result.Result);
         }
 
-        await using var fresh = new InfosysDbContext(database.Options);
+        await using var fresh = new FastasysDbContext(database.Options);
         var saved = await fresh.EmailTemplateOverrides.SingleAsync(Ct);
         Assert.Equal("PostgreSQL receipt", saved.Subject);
         Assert.Equal(1, saved.Revision);
@@ -203,7 +203,7 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
     {
         var username = $"email-template-{Guid.NewGuid():N}";
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var role = new Role { Name = username };
         role.RolePrivileges.Add(
             new RolePrivilege

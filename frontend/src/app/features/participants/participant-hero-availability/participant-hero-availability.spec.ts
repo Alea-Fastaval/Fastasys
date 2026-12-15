@@ -35,7 +35,7 @@ describe('the hero availability rows', () => {
     expect(heroDayOptions(null, null, [])).toEqual([]);
   });
 
-  it('adds a period unless it is listed already (Infosys checked the wrong field)', () => {
+  it('adds a period unless it is listed already (the previous system checked the wrong field)', () => {
     expect(addHeroPeriod([anyMorning], kitchenEvening)).toEqual([anyMorning, kitchenEvening]);
     expect(addHeroPeriod([anyMorning], { ...anyMorning })).toEqual([anyMorning]);
     // The same time for another category is another period
@@ -43,7 +43,7 @@ describe('the hero availability rows', () => {
   });
 });
 
-describe('ParticipantHeroAvailabilityComponent (Infosys deltager/updategdstilmeldinger)', () => {
+describe('ParticipantHeroAvailabilityComponent (the previous system deltager/updategdstilmeldinger)', () => {
   let http: HttpTestingController;
 
   afterEach(() => http.verify());
@@ -137,7 +137,7 @@ describe('ParticipantHeroAvailabilityComponent (Infosys deltager/updategdstilmel
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
-  it('"Fortryd" goes back saying nothing was changed, like Infosys', async () => {
+  it('"Fortryd" goes back saying nothing was changed, like the previous system', async () => {
     const { component, flash } = await render();
 
     component.cancel();

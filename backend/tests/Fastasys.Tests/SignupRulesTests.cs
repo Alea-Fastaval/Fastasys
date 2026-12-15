@@ -3,7 +3,7 @@ using Fastasys.ApiService.Services;
 
 namespace Fastasys.Tests;
 
-// Pins the signup wish rules from Infosys entities/deltagere_tilmeldinger.php and the participant model, with the
+// Pins the signup wish rules from the previous system entities/deltagere_tilmeldinger.php and the participant model, with the
 // fixes agreed on 2026-11-13
 public class SignupRulesTests
 {
@@ -21,7 +21,7 @@ public class SignupRulesTests
     [InlineData(RunSeatRole.Player, 4, true)]
     [InlineData(RunSeatRole.Player, 0, false)]
     [InlineData(RunSeatRole.Player, 5, false)]
-    // The Infosys signup gives game master wishes priority 0, the participant page 1
+    // The previous system signup gives game master wishes priority 0, the participant page 1
     [InlineData(RunSeatRole.GameMaster, 0, true)]
     [InlineData(RunSeatRole.GameMaster, 1, true)]
     [InlineData(RunSeatRole.GameMaster, -1, false)]
@@ -34,7 +34,7 @@ public class SignupRulesTests
     [InlineData(new[] { 1, 2, 3 }, false)]
     [InlineData(new[] { 1, 1 }, true)]
     [InlineData(new[] { 3, 2, 3 }, true)]
-    // Priority 4 may be used any number of times (Infosys: $weight < 4)
+    // Priority 4 may be used any number of times (the previous system: $weight < 4)
     [InlineData(new[] { 4, 4, 4 }, false)]
     [InlineData(new[] { 1 }, false)]
     [InlineData(new int[0], false)]
@@ -92,7 +92,7 @@ public class SignupRulesTests
     [InlineData(10, 14, true)]
     [InlineData(14, 18, false)]
     [InlineData(6, 10, false)]
-    public void OverlapsForDoubleBooking_InfosysTest(int otherStart, int otherEnd, bool expected)
+    public void OverlapsForDoubleBooking_BoundaryCases(int otherStart, int otherEnd, bool expected)
     {
         var day = new DateTime(2027, 3, 24, 0, 0, 0, DateTimeKind.Utc);
 

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Fastasys.Tests;
 
-// Pins the Infosys behaviour of hold/visalle, hold/vis, hold/ajaxcreategroup, hold/edit, hold/slet,
+// Pins the previous system behaviour of hold/visalle, hold/vis, hold/ajaxcreategroup, hold/edit, hold/slet,
 // hold/ajaxdeletegroup and groups/scheduleparticipant.
 public class RunsControllerTests
 {
@@ -18,17 +18,17 @@ public class RunsControllerTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
-        var context = new InfosysDbContext(options);
+        var context = new FastasysDbContext(options);
         context.Database.EnsureCreated();
         return context;
     }
 
-    private static RunsController CreateController(InfosysDbContext db) =>
+    private static RunsController CreateController(FastasysDbContext db) =>
         new(db, NullLogger<RunsController>.Instance, new KarmaService(db));
 
     private static Activity NewActivity(string title = "Testscenarie", bool fillsRoom = true) => new()
@@ -40,7 +40,7 @@ public class RunsControllerTests
         IsRoomExclusive = fillsRoom
     };
 
-    private static async Task<Schedule> AddScheduleAsync(InfosysDbContext db, Activity? activity = null, DateTime? start = null, DateTime? end = null)
+    private static async Task<Schedule> AddScheduleAsync(FastasysDbContext db, Activity? activity = null, DateTime? start = null, DateTime? end = null)
     {
         var schedule = new Schedule { Activity = activity ?? NewActivity(), StartTime = start ?? Start, EndTime = end ?? End };
         db.Schedules.Add(schedule);
@@ -48,7 +48,7 @@ public class RunsControllerTests
         return schedule;
     }
 
-    private static async Task<List<Room>> AddRoomsAsync(InfosysDbContext db, int count)
+    private static async Task<List<Room>> AddRoomsAsync(FastasysDbContext db, int count)
     {
         var rooms = Enumerable.Range(1, count).Select(i => new Room { Name = $"Lokale {i}", Location = $"Bygning {i}" }).ToList();
         db.Rooms.AddRange(rooms);
@@ -56,7 +56,7 @@ public class RunsControllerTests
         return rooms;
     }
 
-    private static async Task<Run> AddRunAsync(InfosysDbContext db, Schedule schedule, Room room, int number = 1)
+    private static async Task<Run> AddRunAsync(FastasysDbContext db, Schedule schedule, Room room, int number = 1)
     {
         var run = new Run { ScheduleId = schedule.Id, RoomId = room.Id, Number = number };
         db.Runs.Add(run);
@@ -64,7 +64,7 @@ public class RunsControllerTests
         return run;
     }
 
-    private static async Task<Participant> AddParticipantAsync(InfosysDbContext db, string firstName = "Test", string lastName = "Deltager", string nickname = "")
+    private static async Task<Participant> AddParticipantAsync(FastasysDbContext db, string firstName = "Test", string lastName = "Deltager", string nickname = "")
     {
         var participant = new Participant { FirstName = firstName, LastName = lastName, Nickname = nickname };
         db.Participants.Add(participant);
@@ -72,13 +72,13 @@ public class RunsControllerTests
         return participant;
     }
 
-    private static async Task AddSeatAsync(InfosysDbContext db, Run run, Participant participant, RunSeatRole role, int seatNumber)
+    private static async Task AddSeatAsync(FastasysDbContext db, Run run, Participant participant, RunSeatRole role, int seatNumber)
     {
         db.RunSeats.Add(new RunSeat { RunId = run.Id, ParticipantId = participant.Id, Role = role, SeatNumber = seatNumber });
         await db.SaveChangesAsync(Ct);
     }
 
-    private static async Task<Run> AddRunWithSeatsAsync(InfosysDbContext db, int players, int gameMasters, Activity? activity = null)
+    private static async Task<Run> AddRunWithSeatsAsync(FastasysDbContext db, int players, int gameMasters, Activity? activity = null)
     {
         var schedule = await AddScheduleAsync(db, activity);
         var room = (await AddRoomsAsync(db, 1))[0];
@@ -124,7 +124,7 @@ public class RunsControllerTests
     [Fact]
     public async Task Create_NumberIsHighestPlusOne_GapsAreNotReused()
     {
-        // Infosys Hold::getNextHoldnummer uses MAX(holdnummer) + 1
+        // The previous system Hold::getNextHoldnummer uses MAX(holdnummer) + 1
         using var db = CreateDbContext();
         var activity = NewActivity(fillsRoom: false);
         var schedule = await AddScheduleAsync(db, activity);
@@ -184,7 +184,7 @@ public class RunsControllerTests
     [Fact]
     public async Task Create_SharesRoomWhenNeitherActivityFillsIt()
     {
-        // Infosys: lokale_eksklusiv = nej on both activities lets them use the same room at the same time
+        // The previous system: lokale_eksklusiv = nej on both activities lets them use the same room at the same time
         using var db = CreateDbContext();
         var rooms = await AddRoomsAsync(db, 2);
         var other = await AddScheduleAsync(db, NewActivity("Brætspil", fillsRoom: false));
@@ -268,7 +268,7 @@ public class RunsControllerTests
             seat =>
             {
                 Assert.Equal(player.Id, seat.ParticipantId);
-                // The chosen name (agreed 2026-11-21); Infosys shows fornavn and efternavn
+                // The chosen name (agreed 2026-11-21); the previous system shows fornavn and efternavn
                 Assert.Equal("Kaldenavn", seat.ParticipantName);
                 Assert.Equal(RunSeatRole.Player, seat.Role);
             });
@@ -456,7 +456,7 @@ public class RunsControllerTests
     [Fact]
     public async Task CreateSeat_ParticipantAlreadyOnRun_IsRefused()
     {
-        // Infosys pladser has a unique key on (hold_id, deltager_id), also across roles
+        // The previous system pladser has a unique key on (hold_id, deltager_id), also across roles
         using var db = CreateDbContext();
         var run = await AddRunWithSeatsAsync(db, players: 0, gameMasters: 0);
         var participant = await AddParticipantAsync(db);
@@ -471,7 +471,7 @@ public class RunsControllerTests
     [Fact]
     public async Task CreateSeat_ParticipantOnAnotherRunOfTheSameSchedule_IsAllowed()
     {
-        // Infosys doesn't check this on the server; the drag-and-drop page moves participants between teams
+        // The previous system doesn't check this on the server; the drag-and-drop page moves participants between teams
         using var db = CreateDbContext();
         var schedule = await AddScheduleAsync(db, NewActivity(fillsRoom: false));
         var room = (await AddRoomsAsync(db, 1))[0];
@@ -624,7 +624,7 @@ public class RunsControllerTests
     [Fact]
     public async Task Update_OccupiedRoom_IsRefused()
     {
-        // Infosys only offers free rooms in the form; Fastasys also checks it on the server
+        // The previous system only offers free rooms in the form; Fastasys also checks it on the server
         using var db = CreateDbContext();
         var rooms = await AddRoomsAsync(db, 2);
         var other = await AddScheduleAsync(db, NewActivity("Optager lokale 2"));
@@ -679,7 +679,7 @@ public class RunsControllerTests
     [Fact]
     public async Task Delete_RunWithParticipants_WithoutRemovingThem_IsRefused()
     {
-        // Infosys: without "override" the seats' foreign key makes the delete fail
+        // The previous system: without "override" the seats' foreign key makes the delete fail
         using var db = CreateDbContext();
         var run = await AddRunWithSeatsAsync(db, players: 2, gameMasters: 1);
 

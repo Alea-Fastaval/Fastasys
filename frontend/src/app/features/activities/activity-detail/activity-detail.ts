@@ -69,7 +69,7 @@ export class ActivityDetailComponent implements OnInit {
 
   // The "Tilmeldinger" tables, one per schedule
   public readonly signups = signal<ScheduleSignups[]>([]);
-  // Placing participants by dragging needs the right to edit activities (Infosys: Activity-admin, Infonaut, admin)
+  // Placing participants by dragging needs the right to edit activities (the previous system: Activity-admin, Infonaut, admin)
   public readonly mayPlace = inject(AuthService).hasPrivilege('activity_edit');
   public readonly dragging = signal<DragItem | null>(null);
   public readonly hoveredRunId = signal<number | null>(null);
@@ -90,7 +90,7 @@ export class ActivityDetailComponent implements OnInit {
     });
   }
 
-  // Infosys "Opret afvikling" opens a form with start, end and a meeting room; the first room is preselected
+  // The previous system "Opret afvikling" opens a form with start, end and a meeting room; the first room is preselected
   public openScheduleForm(): void {
     this.scheduleForm.set({ start: '', end: '', roomId: null });
     this.http.get<BookingRoomOption[]>('/api/rooms/booking-options').subscribe({
@@ -132,7 +132,7 @@ export class ActivityDetailComponent implements OnInit {
     });
   }
 
-  // Infosys "Tilføj hold": the server picks the next number and the first free room
+  // The previous system "Tilføj hold": the server picks the next number and the first free room
   public createRun(schedule: ActivitySchedule): void {
     if (schedule.isCancelled) return;
     const dto: CreateRunDto = { scheduleId: schedule.id };
@@ -172,7 +172,7 @@ export class ActivityDetailComponent implements OnInit {
       });
   }
 
-  // Infosys "Slet hold" deletes an empty run straight away; with participants it asks first and then removes
+  // The previous system "Slet hold" deletes an empty run straight away; with participants it asks first and then removes
   // their seats too
   public deleteRun(run: Run): void {
     const removeParticipants = run.seats.length > 0;
@@ -190,7 +190,7 @@ export class ActivityDetailComponent implements OnInit {
     });
   }
 
-  // --- The "Tilmeldinger" tables and dragging participants onto runs (Infosys activity.js) ---
+  // --- The "Tilmeldinger" tables and dragging participants onto runs (the previous system activity.js) ---
 
   // The rows the table shows (participants who are on a team are hidden)
   public poolRows(scheduleId: number): SignupPoolRow[] {
@@ -205,7 +205,7 @@ export class ActivityDetailComponent implements OnInit {
     return this.mayPlace && canDragSeat(this.allRows(scheduleId), participantId);
   }
 
-  // Hovering a row shows the participant's languages, age, wanted activities and note (Infosys's info popup)
+  // Hovering a row shows the participant's languages, age, wanted activities and note (the previous system's info popup)
   public rowInfo(row: SignupPoolRow): string {
     const t = (key: string): string => this.translation.translate(key);
     const languages = row.activityLanguages.map(l => t(`participants.search.languages.${l}`)).join(', ');
@@ -252,7 +252,7 @@ export class ActivityDetailComponent implements OnInit {
     this.applyDrop(item, seatChangeForDrop(item, run.id));
   }
 
-  // The drag ended anywhere but on a run: a participant dragged off a run leaves it (Infosys removeFromGroups)
+  // The drag ended anywhere but on a run: a participant dragged off a run leaves it (the previous system removeFromGroups)
   public endDrag(): void {
     const item = this.dragging();
     if (item && !this.dropHandled) this.applyDrop(item, seatChangeForDrop(item, null));
@@ -273,8 +273,8 @@ export class ActivityDetailComponent implements OnInit {
     this.dragging.set(item);
   }
 
-  // Infosys groups/scheduleparticipant: off the old run, then onto the new one, with the runs' own checks. The page
-  // is reloaded either way; a refused drop flashes the row red, as in Infosys.
+  // The previous system groups/scheduleparticipant: off the old run, then onto the new one, with the runs' own checks. The page
+  // is reloaded either way; a refused drop flashes the row red, as in the previous system.
   private applyDrop(item: DragItem, change: SeatChange | null): void {
     if (!change) return;
     const { participantId } = item;

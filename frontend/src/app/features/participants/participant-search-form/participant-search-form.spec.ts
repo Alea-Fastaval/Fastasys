@@ -6,7 +6,7 @@ import { assert, describe, it, expect } from 'vitest';
 import { CriteriaSearchStep } from '@shared/types';
 import { ParticipantSearchFormComponent, newSearchForm, toSearchStep } from './participant-search-form';
 
-describe('toSearchStep (the Infosys search box)', () => {
+describe('toSearchStep (the previous system search box)', () => {
   it('sends nothing for an untouched box: a new "And" search for everyone', () => {
     expect(toSearchStep(newSearchForm())).toEqual({ criteria: {}, logic: 'And', combination: 'New' });
   });
@@ -93,7 +93,7 @@ describe('ParticipantSearchFormComponent', () => {
     expect(sent).toEqual([
       { criteria: { city: 'Aarhus', activityLanguages: ['Danish'] }, logic: 'And', combination: 'New' },
     ]);
-    // "Reset" searches instead of clearing in Infosys; it is left out until that is decided
+    // "Reset" searches instead of clearing in the previous system; it is left out until that is decided
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Reset');
     // No ticket types, no Indgang section; the Mad section is left out (Fastasys's food is main's model)
     expect((fixture.nativeElement as HTMLElement).querySelector('fieldset.tickets')).toBeNull();

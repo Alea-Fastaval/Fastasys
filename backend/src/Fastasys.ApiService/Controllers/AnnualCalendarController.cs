@@ -40,7 +40,7 @@ public sealed record PublicAnnualCalendarEntry(
 [AllowAnonymous]
 [Route("api/public/annual-calendar")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PublicAnnualCalendarController(InfosysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock)
+public sealed class PublicAnnualCalendarController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock)
     : ControllerBase
 {
     [HttpGet]
@@ -61,7 +61,7 @@ public sealed class PublicAnnualCalendarController(InfosysDbContext db, IOptions
 [TypeFilter(typeof(RequireActiveAdminFilter))]
 [Route("api/annual-calendar")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AnnualCalendarController(InfosysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
+public sealed class AnnualCalendarController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)

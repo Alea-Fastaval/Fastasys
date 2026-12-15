@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace Fastasys.ApiService.Services;
 
-// The signup form in Infosys's JSON shape (include/signup/pages/*.json), as the editor and the signup use it. The
+// The signup form in the previous system's JSON shape (include/signup/pages/*.json), as the editor and the signup use it. The
 // fields the editor edits directly are typed; everything else (display_logic, required_if, excludes, range …) is kept
 // as it is in Advanced, which the editor shows as JSON and SignupFormRules checks.
 
@@ -45,7 +45,7 @@ public sealed record SignupSectionDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SignupTexts? Headline { get; init; }
 
-    // A section the signup fills itself (activities, food, hero, pronouns, submit, wear); Infosys shows it as
+    // A section the signup fills itself (activities, food, hero, pronouns, submit, wear); the previous system shows it as
     // "Module : <id>" instead of "Section : <n>"
     [JsonPropertyName("module")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -69,12 +69,14 @@ public sealed record SignupItemDefinition
     public SignupTexts? Text { get; init; }
 
     // The input's name, which the signup maps to the participant (e.g. "email", "entry:partout")
-    [JsonPropertyName("infosys_id")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? InfosysId { get; init; }
+    public const string StoredFieldKeyProperty = "infosys_id";
 
-    // "Påkrævet". Infosys's editor saved the text "true"; it is read as true and stored as true (agreed 2026-12-05).
-    // Left out when false, as Infosys removed the key.
+    [JsonPropertyName(StoredFieldKeyProperty)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? FieldKey { get; init; }
+
+    // "Påkrævet". The previous system's editor saved the text "true"; it is read as true and stored as true (agreed 2026-12-05).
+    // Left out when false, as the previous system removed the key.
     [JsonPropertyName("required")]
     [JsonConverter(typeof(LegacyBooleanConverter))]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -97,7 +99,7 @@ public sealed record SignupItemDefinition
 
 public sealed record SignupOptionDefinition
 {
-    // A few Infosys files have numbers here (0); they are read as text, which is what the browser sends anyway
+    // A few the previous system files have numbers here (0); they are read as text, which is what the browser sends anyway
     [JsonPropertyName("value")]
     [JsonConverter(typeof(LegacyTextConverter))]
     public string? Value { get; init; }
@@ -130,7 +132,7 @@ public static class SignupFormJson
     public static string Serialize(JsonObject config) => config.ToJsonString(Storage);
 }
 
-// true/false, or Infosys's "true"/"false" texts
+// true/false, or the previous system's "true"/"false" texts
 public sealed class LegacyBooleanConverter : JsonConverter<bool>
 {
     public override bool Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>

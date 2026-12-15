@@ -64,7 +64,7 @@ describe('ActivitiesComponent', () => {
     expect(fixture.nativeElement.querySelector('.activity-list a')?.getAttribute('href')).toBe('/activities/7');
   });
 
-  it('shows the Infosys no-results text when there are no activities', () => {
+  it('shows the previous system no-results text when there are no activities', () => {
     const fixture = render();
 
     httpMock.expectOne('/api/activities').flush([]);

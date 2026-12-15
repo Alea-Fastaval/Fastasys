@@ -23,7 +23,7 @@ public record BookingRoomOptionDto(int Id, string Name);
 
 [ApiController]
 [Route("api/[controller]")]
-public class RoomsController(InfosysDbContext db) : ControllerBase
+public class RoomsController(FastasysDbContext db) : ControllerBase
 {
     private const int MaxCapacity = 9999;
     [HttpGet]

@@ -16,7 +16,7 @@ public record SaveRoomAttributeDefinitionDto(string? Name, string? Type, IReadOn
 
 [ApiController]
 [Route("api/room-attributes")]
-public class RoomAttributesController(InfosysDbContext db) : ControllerBase
+public class RoomAttributesController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = "RoomView")]
@@ -160,7 +160,7 @@ internal static class RoomAttributeOptions
 
 internal static class RoomAttributeWrites
 {
-    public static async Task<IDbContextTransaction?> Begin(InfosysDbContext db, CancellationToken ct) =>
+    public static async Task<IDbContextTransaction?> Begin(FastasysDbContext db, CancellationToken ct) =>
         db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
 
     public static bool IsPostgresError(Exception error, string code) =>

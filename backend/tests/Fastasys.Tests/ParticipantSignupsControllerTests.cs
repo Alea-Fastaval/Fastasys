@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Fastasys.Tests;
 
-// Pins Infosys deltager/updatetilmelding (ParticipantModel::updateTilmeldinger) and the Aktivitetstilmeldinger row
+// Pins the previous system deltager/updatetilmelding (ParticipantModel::updateTilmeldinger) and the Aktivitetstilmeldinger row
 // dialog (updateSchedule, updateSignupPriorities, removeParticipantSchedule, findConflictingSchedules), with the fixes
 // agreed on 2026-11-13.
 public class ParticipantSignupsControllerTests
@@ -17,17 +17,17 @@ public class ParticipantSignupsControllerTests
     // Wednesday 24 March 2027 at the given UTC hour
     private static DateTime Wednesday(int hour) => new(2027, 3, 24, hour, 0, 0, DateTimeKind.Utc);
 
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
-        var context = new InfosysDbContext(options);
+        var context = new FastasysDbContext(options);
         context.Database.EnsureCreated();
         return context;
     }
 
-    private static ParticipantSignupsController CreateController(InfosysDbContext db) =>
+    private static ParticipantSignupsController CreateController(FastasysDbContext db) =>
         new(db, NullLogger<ParticipantSignupsController>.Instance);
 
     private static T Ok<T>(ActionResult<T> result) =>
@@ -37,7 +37,7 @@ public class ParticipantSignupsControllerTests
         Assert.IsAssignableFrom<ObjectResult>(result).Value?.GetType().GetProperty("reason")?.GetValue(Assert.IsAssignableFrom<ObjectResult>(result).Value) as string;
 
     // An activity (id) with one schedule (id * 10) of 4 hours from the given start
-    private static void AddGame(InfosysDbContext db, int id, string title, DateTime start, int gameMasters = 1, bool canSignUp = true) =>
+    private static void AddGame(FastasysDbContext db, int id, string title, DateTime start, int gameMasters = 1, bool canSignUp = true) =>
         db.AddRange(
             new Activity { Id = id, Title = title, TitleEnglish = $"{title} (en)", GameMastersPerTeam = gameMasters, MaxPlayersPerTeam = 5, CanSignUp = canSignUp },
             new Schedule { Id = id * 10, ActivityId = id, StartTime = start, EndTime = start.AddHours(4) });
@@ -45,7 +45,7 @@ public class ParticipantSignupsControllerTests
     private static ScheduleSignup Wish(int scheduleId, RunSeatRole role, int priority, int participantId = 1) =>
         new() { ParticipantId = participantId, ScheduleId = scheduleId, Role = role, Priority = priority };
 
-    private static async Task<InfosysDbContext> SeedAsync(Action<InfosysDbContext> setup, bool locked = false)
+    private static async Task<FastasysDbContext> SeedAsync(Action<FastasysDbContext> setup, bool locked = false)
     {
         var db = CreateDbContext();
         db.Participants.Add(new Participant { Id = 1, FirstName = "Testa", LastName = "Testesen", IsActivityLocked = locked });
@@ -56,7 +56,7 @@ public class ParticipantSignupsControllerTests
         return db;
     }
 
-    private static async Task<List<(int ScheduleId, RunSeatRole Role, int Priority)>> WishesAsync(InfosysDbContext db, int participantId = 1) =>
+    private static async Task<List<(int ScheduleId, RunSeatRole Role, int Priority)>> WishesAsync(FastasysDbContext db, int participantId = 1) =>
         (await db.ScheduleSignups.AsNoTracking().Where(s => s.ParticipantId == participantId).ToListAsync(Ct))
         .Select(s => (s.ScheduleId, s.Role, s.Priority))
         .OrderBy(s => s.ScheduleId).ThenBy(s => s.Role)
@@ -74,7 +74,7 @@ public class ParticipantSignupsControllerTests
             AddGame(d, 3, "Lukket", Wednesday(12), canSignUp: false);
             AddGame(d, 4, "Uden spilledere", Wednesday(12), gameMasters: 0);
             AddGame(d, 5, "Lukket, ikke ønsket", Wednesday(12), canSignUp: false);
-            // The Infosys signup's "SL + 1. prioritet": a game master wish with priority 0 and a player wish with 1
+            // The previous system signup's "SL + 1. prioritet": a game master wish with priority 0 and a player wish with 1
             d.ScheduleSignups.AddRange(Wish(20, RunSeatRole.Player, 2), Wish(10, RunSeatRole.Player, 1), Wish(10, RunSeatRole.GameMaster, 0), Wish(30, RunSeatRole.Player, 3));
         });
 
@@ -114,7 +114,7 @@ public class ParticipantSignupsControllerTests
     [Fact]
     public async Task Update_ReplacesTheWishesAndSavesNewPrioritiesForKeptOnes()
     {
-        // Fixed: Infosys kept a kept wish's old priority
+        // Fixed: the previous system kept a kept wish's old priority
         using var db = await SeedAsync(d =>
         {
             AddGame(d, 1, "Beholdes", Wednesday(8));
@@ -138,7 +138,7 @@ public class ParticipantSignupsControllerTests
     [Fact]
     public async Task Update_RefusesTheSameScheduleAndRoleTwice()
     {
-        // Fixed: Infosys's page could add the same schedule twice
+        // Fixed: the previous system's page could add the same schedule twice
         using var db = await SeedAsync(d => AddGame(d, 1, "Spil", Wednesday(8)));
 
         var result = await CreateController(db).Update(1, new UpdateParticipantSignupsDto(
@@ -151,7 +151,7 @@ public class ParticipantSignupsControllerTests
     [Fact]
     public async Task Update_RefusesANewGameMasterWishForAnActivityWithoutGameMasters()
     {
-        // Fixed: Infosys's DeltagereTilmeldinger::setTilmelding dropped it silently
+        // Fixed: the previous system's DeltagereTilmeldinger::setTilmelding dropped it silently
         using var db = await SeedAsync(d =>
         {
             AddGame(d, 1, "Uden spilledere", Wednesday(8), gameMasters: 0);
@@ -194,7 +194,7 @@ public class ParticipantSignupsControllerTests
             locked: true);
         using var openDb = await SeedAsync(d => AddGame(d, 1, "Spil", Wednesday(8)));
 
-        // Fixed: Infosys only hid the link; the page itself didn't check the lock
+        // Fixed: the previous system only hid the link; the page itself didn't check the lock
         var locked = await CreateController(lockedDb).Update(1, new UpdateParticipantSignupsDto([]));
         var unknown = await CreateController(openDb).Update(1, new UpdateParticipantSignupsDto([new ParticipantSignupChoiceDto(99, RunSeatRole.Player, 1)]));
 
@@ -266,7 +266,7 @@ public class ParticipantSignupsControllerTests
     [Fact]
     public async Task UpdateOne_RefusesToMoveOntoAWishTheParticipantAlreadyHas()
     {
-        // Infosys: "Kan ikke flytte afvikling - deltageren er allerede tilmeldt afviklingen der flyttes til"
+        // The previous system: "Kan ikke flytte afvikling - deltageren er allerede tilmeldt afviklingen der flyttes til"
         using var db = await SeedAsync(d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
@@ -283,7 +283,7 @@ public class ParticipantSignupsControllerTests
     [Fact]
     public async Task UpdateOne_ChangesOnlyTheWishWithThatRole()
     {
-        // Fixed: with a game master and a player wish on the same schedule, Infosys's UPDATE hit both
+        // Fixed: with a game master and a player wish on the same schedule, the previous system's UPDATE hit both
         using var db = await SeedAsync(d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
@@ -314,7 +314,7 @@ public class ParticipantSignupsControllerTests
         participant.IsActivityLocked = true;
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
-        // Fixed: Infosys's dialog ignored the lock
+        // Fixed: the previous system's dialog ignored the lock
         var locked = (await controller.UpdateOne(2, 10, RunSeatRole.GameMaster, new UpdateSignupDto(10, RunSeatRole.GameMaster, 1))).Result;
 
         Assert.Equal("locked", Reason(locked));
@@ -341,7 +341,7 @@ public class ParticipantSignupsControllerTests
     [Fact]
     public async Task UpdateOne_LeavesTouchingSchedulesGameMasterWishesAndPriorityFourOutOfTheConflictCheck()
     {
-        // Fixed: Infosys used BETWEEN, so schedules that only touch counted, and it counted game master wishes too
+        // Fixed: the previous system used BETWEEN, so schedules that only touch counted, and it counted game master wishes too
         using var db = await SeedAsync(d =>
         {
             AddGame(d, 1, "Ændres", Wednesday(8));
@@ -403,7 +403,7 @@ public class ParticipantSignupsControllerTests
     [Fact]
     public async Task Delete_RemovesOnlyTheWishWithThatRole()
     {
-        // Fixed: Infosys removed "the first" wish it found on the schedule
+        // Fixed: the previous system removed "the first" wish it found on the schedule
         using var db = await SeedAsync(d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));

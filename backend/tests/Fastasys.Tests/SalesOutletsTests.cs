@@ -90,7 +90,7 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
             $"{Url}/{outlet.Id}/members/{candidateId}", new { role = "Admin" }, Ct)).StatusCode);
 
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var u = await db.Users.Include(user => user.UserRoles).SingleAsync(user => user.Id == id, Ct);
         db.RemoveRange(u.UserRoles);
         await db.SaveChangesAsync(Ct);
@@ -114,7 +114,7 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
             Assert.Equal(0, product.Stock);
 
             using var scope = factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             var sale = new Sale { ProductId = product.Id, Quantity = 1, TotalAmount = 29m };
             db.Sales.Add(sale);
             await db.SaveChangesAsync(Ct);
@@ -149,7 +149,7 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
     public async Task EmptyMigrationDoesNotFabricateOutletsProductsMembersOrSales()
     {
         await using var self = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(self.Options);
+        await using var db = new FastasysDbContext(self.Options);
         await db.Database.MigrateAsync(Ct);
         Assert.False(await db.SalesOutlets.AnyAsync(Ct));
         Assert.False(await db.SalesOutletMembers.AnyAsync(Ct));
@@ -161,7 +161,7 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
     public async Task MigrationPreservesExistingCatalogAndHistoricalSalesAndNewSkuIsScoped()
     {
         await using var self = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(self.Options);
+        await using var db = new FastasysDbContext(self.Options);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(PreviousMigration, Ct);
         await db.Database.ExecuteSqlRawAsync(
@@ -259,7 +259,7 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
     {
         var client = factory.CreateClient();
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var user = new User
         {
             Username = $"outlet-{Guid.NewGuid():N}",

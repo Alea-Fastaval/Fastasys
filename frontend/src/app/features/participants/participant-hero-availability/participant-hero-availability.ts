@@ -34,15 +34,15 @@ function samePeriod(a: HeroAvailability, b: HeroAvailability): boolean {
   return a.date === b.date && a.period === b.period && a.categoryId === b.categoryId;
 }
 
-// imwedit.js setupGDSShifts "Tilføj vagt": adds the period unless it is already listed. Infosys's check looked for
+// imwedit.js setupGDSShifts "Tilføj vagt": adds the period unless it is already listed. The previous system's check looked for
 // the wrong field, so the same period could be added twice and the save then failed (fixed 2026-11-26).
 export function addHeroPeriod(rows: HeroAvailability[], row: HeroAvailability): HeroAvailability[] {
   return rows.some(r => samePeriod(r, row)) ? rows : [...rows, row];
 }
 
-// Infosys deltager/updategdstilmeldinger/:id: ("Opdater Heltestyrke Tilmeldinger", the "Ret/slet" link of the
+// The previous system deltager/updategdstilmeldinger/:id: ("Opdater Heltestyrke Tilmeldinger", the "Ret/slet" link of the
 // Heltestyrken, Tilmeldinger box): pick a category, a day and a part of the day and "Tilføj vagt"; "Slet" removes a
-// row and "Opdater" saves the list. Infosys offered only the periods of the category's hero force shifts (and greyed
+// row and "Opdater" saves the list. The previous system offered only the periods of the category's hero force shifts (and greyed
 // out the ones the participant was busy in); the hero force isn't ported, so any convention day and part of a day can
 // be chosen, like in the signup, and "Alle" is the signup's any category (agreed 2026-11-26).
 @Component({
@@ -70,7 +70,7 @@ export class ParticipantHeroAvailabilityComponent implements OnInit {
   private readonly conventionStart = signal<string | null>(null);
   private readonly conventionEnd = signal<string | null>(null);
 
-  // The selects start on "Vælg", like Infosys's
+  // The selects start on "Vælg", like the previous system's
   public chosenCategory: CategoryChoice = null;
   public chosenDay: string | null = null;
   public chosenPeriod: HeroPeriod | null = null;
@@ -135,7 +135,7 @@ export class ParticipantHeroAvailabilityComponent implements OnInit {
     this.rows.update(rows => rows.filter(r => r !== row));
   }
 
-  // "Opdater": Infosys goes back to the participant with "Deltageren blev opdateret." or "Kunne ikke opdatere
+  // "Opdater": the previous system goes back to the participant with "Deltageren blev opdateret." or "Kunne ikke opdatere
   // deltageren."
   public submit(): void {
     if (this.busy()) return;
@@ -149,7 +149,7 @@ export class ParticipantHeroAvailabilityComponent implements OnInit {
     });
   }
 
-  // "Fortryd": Infosys goes back to the participant with "Deltagerens GDS vagt tilmeldinger blev ikke opdateret."
+  // "Fortryd": the previous system goes back to the participant with "Deltagerens GDS vagt tilmeldinger blev ikke opdateret."
   public cancel(): void {
     this.backToParticipant('error', 'heroAvailabilityNotUpdated');
   }

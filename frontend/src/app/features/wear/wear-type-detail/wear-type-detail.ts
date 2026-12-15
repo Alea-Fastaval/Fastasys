@@ -9,7 +9,7 @@ import { AuthService } from '@shared/services';
 import { priceText } from '../../participants/participant-price/participant-price';
 import { KindGroup, byKind, kindKey } from '../wear-texts';
 
-// Infosys wear/viswear/:id: (showwear.phtml): "Wear: {navn} - ret/slet", Id, Navn, Engelsk titel, Beskrivelse,
+// The previous system wear/viswear/:id: (showwear.phtml): "Wear: {navn} - ret/slet", Id, Navn, Engelsk titel, Beskrivelse,
 // Engelsk beskrivelse, Maks bestilling and Påkrævet; each variant with its attributes by kind; and the prices (Id,
 // Brugerkategori, Pris)
 @Component({

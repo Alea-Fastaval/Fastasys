@@ -21,7 +21,7 @@
   margin-bottom: 1rem;
 }
 
-// Under 18 on the convention's first day: coral with black text, like Infosys's check-in message
+// Under 18 on the convention's first day: coral with black text, like the previous system's check-in message
 .under-18-banner {
   margin: 0 0 1rem;
   padding: 0.75rem 1rem;
@@ -54,7 +54,7 @@ dd.not-ported {
   font-style: italic;
 }
 
-// Infosys repeats "Vis forrige" and "Vis næste" at the bottom of the page
+// The previous system repeats "Vis forrige" and "Vis næste" at the bottom of the page
 .page-footer {
   display: flex;
   justify-content: flex-end;
@@ -103,7 +103,7 @@ hr {
     min-height: 1.2em;
   }
 
-  // Infosys flashes a field green when it was saved and red when it failed
+  // The previous system flashes a field green when it was saved and red when it failed
   &.saved {
     background-color: var(--fs-success-bg);
     transition: none;
@@ -126,7 +126,7 @@ hr {
   }
 }
 
-// Infosys shows Annulleret: Ja and a late signup's Tilmeldt in white on red
+// The previous system shows Annulleret: Ja and a late signup's Tilmeldt in white on red
 .annulled,
 .late-signup {
   background: #ff0000;
@@ -146,7 +146,7 @@ hr {
   }
 }
 
-// The boxes Infosys shows next to the personal info (Indgang/Mad, IDkort, Soveplads, Wear, Pris breakdown)
+// The boxes the previous system shows next to the personal info (Indgang/Mad, IDkort, Soveplads, Wear, Pris breakdown)
 .info-boxes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -164,9 +164,9 @@ hr {
   gap: 0 1.5rem;
 }
 
-// Below the notes. Infosys puts Heltestyrke, Opgaver next to Aktiviteter; until it comes, Aktiviteter is full width.
-// Below the notes, two rows like Infosys: Aktiviteter | Heltestyrke, Opgaver and Aktivitetstilmeldinger | Heltestyrken,
-// Tilmeldinger. Infosys makes the activity boxes 700px and the hero force boxes 500px wide on a wider page; here the
+// Below the notes. the previous system puts Heltestyrke, Opgaver next to Aktiviteter; until it comes, Aktiviteter is full width.
+// Below the notes, two rows like the previous system: Aktiviteter | Heltestyrke, Opgaver and Aktivitetstilmeldinger | Heltestyrken,
+// Tilmeldinger. the previous system makes the activity boxes 700px and the hero force boxes 500px wide on a wider page; here the
 // activity tables get two thirds, so their five columns fit.
 .activity-boxes {
   display: grid;
@@ -231,7 +231,7 @@ hr {
   margin-top: 0.5rem;
 }
 
-// Infosys flashes a saved note green and a failed one red
+// The previous system flashes a saved note green and a failed one red
 .note.saved .note-box {
   background-color: var(--fs-success-bg);
   transition: none;

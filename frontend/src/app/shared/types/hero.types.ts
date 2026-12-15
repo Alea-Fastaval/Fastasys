@@ -3,7 +3,7 @@ export type HeroPeriod = 'Morning' | 'Afternoon' | 'Evening';
 
 export const HERO_PERIODS: readonly HeroPeriod[] = ['Morning', 'Afternoon', 'Evening'];
 
-// The hours Infosys shows for each part of the day (Danish time)
+// The hours the previous system shows for each part of the day (Danish time)
 export const HERO_PERIOD_HOURS: Record<HeroPeriod, string> = {
   Morning: '7-12',
   Afternoon: '12-17',
@@ -19,7 +19,7 @@ export interface HeroAvailability {
   period: HeroPeriod;
 }
 
-// A hero force task category (Infosys gdscategories)
+// A hero force task category (the previous system gdscategories)
 export interface HeroTaskCategory {
   id: number;
   nameDanish: string;

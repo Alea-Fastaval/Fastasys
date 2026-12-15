@@ -18,7 +18,7 @@ public class FestivalEconomyOverviewTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(ct);
         var manager = new User { Username = "overview-hag", Email = "overview-hag@example.test" };
         manager.UserRoles.Add(new UserRole { Role = new Role { Name = "Admin" } });

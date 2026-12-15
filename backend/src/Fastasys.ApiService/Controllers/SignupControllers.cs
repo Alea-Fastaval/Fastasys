@@ -14,7 +14,7 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Controllers;
 
-// api/signup/submit's request (Infosys: the form fields signup[page][key] and lang). Signup: {page: {key: value}},
+// api/signup/submit's request (the previous system: the form fields signup[page][key] and lang). Signup: {page: {key: value}},
 // the values as the browser would send them (texts; wear_orders a list). Language: "da" or "en". Info: the participant
 // who edits their signup; none for a new participant.
 public record SignupSubmitRequestDto
@@ -35,7 +35,7 @@ public record SignupQuoteRequestDto(JsonObject? Signup, string? Lang, string? Qu
 
 public record SignupQuoteDto(decimal? Total, int? Paid, string? State = null);
 
-// A participant's number and password (Infosys: info {id, pass}). In a response the password is only there for a new
+// A participant's number and password (the previous system: info {id, pass}). In a response the password is only there for a new
 // participant, the one time it is shown.
 public record SignupInfoDto
 {
@@ -46,13 +46,13 @@ public record SignupInfoDto
     public string? Password { get; init; }
 }
 
-// Infosys's result: the errors and the breakdown lines per page ({page: [...]}), the total and what is paid already
+// The previous system's result: the errors and the breakdown lines per page ({page: [...]}), the total and what is paid already
 public record SignupSubmitResultDto(JsonObject Errors, JsonObject Categories, decimal Total, int Paid);
 
-// Token: what the signup is confirmed with (Infosys: hash); only when the signup has no errors
+// Token: what the signup is confirmed with (the previous system: hash); only when the signup has no errors
 public record SignupSubmitResponseDto(SignupSubmitResultDto Result, string? Token);
 
-// api/signup/confirm's request (Infosys: hash, lang and info): the token from submit, and the participant's number and
+// api/signup/confirm's request (the previous system: hash, lang and info): the token from submit, and the participant's number and
 // password when they edit their signup
 public record SignupConfirmRequestDto
 {
@@ -66,7 +66,7 @@ public record SignupConfirmRequestDto
 // Info: the participant's number, and a new participant's password (only here, once)
 public record SignupConfirmResponseDto(SignupSubmitResultDto Result, SignupInfoDto? Info);
 
-// api/signup/load's request (Infosys: id and pass): the participant's number or e-mail address, and their password
+// api/signup/load's request (the previous system: id and pass): the participant's number or e-mail address, and their password
 public record SignupLoadRequestDto
 {
     [JsonPropertyName("id")]
@@ -76,8 +76,8 @@ public record SignupLoadRequestDto
     public string? Password { get; init; }
 }
 
-// The participant's number (Infosys put it in the signup, as they may have used their e-mail address), their signup
-// as the form's values ({key: value}), what couldn't be loaded (B13: Infosys made those errors), and the errors that
+// The participant's number (the previous system put it in the signup, as they may have used their e-mail address), their signup
+// as the form's values ({key: value}), what couldn't be loaded (B13: the previous system made those errors), and the errors that
 // refuse the load
 public record SignupLoadResponseDto(
     int? Id,
@@ -87,10 +87,10 @@ public record SignupLoadResponseDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? QuoteAccess = null
 );
 
-// A page in the signup's page list (Infosys api/signup/pagelist gave {name: {slug, order}})
+// A page in the signup's page list (the previous system api/signup/pagelist gave {name: {slug, order}})
 public record SignupPageListItemDto(string Key, SignupTexts? Slug, int Order);
 
-// A meal the signup offers food for (Infosys madtider, by meal time): main's serving of a day and meal period with the
+// A meal the signup offers food for (the previous system madtider, by meal time): main's serving of a day and meal period with the
 // food types on it. The signup may order at most one food type per serving (agreed 2026-12-06).
 public record SignupFoodServingDto(
     int Id,
@@ -105,7 +105,7 @@ public record SignupFoodTypeDto(int Id, SignupTexts Name, decimal Price, FoodDie
 
 public record SignupActivitiesDto(IReadOnlyList<SignupActivityDto> Activities, IReadOnlyList<SignupRunDto> Runs);
 
-// An activity in the signup (Infosys getActivities). Infosys's max_age isn't sent: the maximum age was dropped
+// An activity in the signup (the previous system getActivities). The previous system's max_age isn't sent: the maximum age was dropped
 // (2026-10-29).
 public record SignupActivityDto(
     int Id,
@@ -114,7 +114,7 @@ public record SignupActivityDto(
     SignupTexts Description,
     bool CanSignUp,
     bool IsTimeExclusive,
-    // Infosys gm: the activity has game masters (spilledere_per_hold > 0)
+    // The previous system gm: the activity has game masters (spilledere_per_hold > 0)
     bool HasGameMasters,
     int? MinAge,
     int WordPressId,
@@ -125,11 +125,11 @@ public record SignupActivityDto(
     int MaxPlayersPerTeam
 );
 
-// A time an activity is played (Infosys afvikling, here a schedule), with the convention day it is listed under and the
+// A time an activity is played (the previous system afvikling, here a schedule), with the convention day it is listed under and the
 // number of wishes to play it. Times are UTC.
 public record SignupRunDto(int Id, int ActivityId, DateOnly Day, DateTime StartsAt, DateTime EndsAt, int PlayerSignups);
 
-// A wear type in the signup (Infosys getWear). MaxOrder 0 means the signup's default.
+// A wear type in the signup (the previous system getWear). MaxOrder 0 means the signup's default.
 public record SignupWearDto(
     int Id,
     SignupTexts Name,
@@ -144,7 +144,7 @@ public record SignupWearDto(
 
 public record SignupWearPriceDto(int ParticipantCategoryId, int Price);
 
-// A variant: its attributes by kind, in Infosys's order (model, design, color, size)
+// A variant: its attributes by kind, in the previous system's order (model, design, color, size)
 public record SignupWearVariantDto(int Variant, IReadOnlyList<SignupWearAttributeKindDto> Kinds);
 
 public record SignupWearAttributeKindDto(WearAttributeKind Kind, IReadOnlyList<SignupWearAttributeDto> Attributes);
@@ -155,7 +155,7 @@ public record SignupWearAttributeDto(int Id, SignupTexts Name, int Position);
 public record SignupWearImageDto(int Id, bool IsForAll, IReadOnlyList<int> AttributeIds);
 
 /// <summary>
-/// The public signup (Infosys SignupApiController, api/signup/*): the form's pages and settings and what can be chosen
+/// The public signup (the previous system SignupApiController, api/signup/*): the form's pages and settings and what can be chosen
 /// in it, and submitting a signup. Anyone may read them, also while the signup is closed, so the client can say so. The
 /// client's origins are allowed by CORS (SignupClientOptions), and every IP address has a request limit.
 /// </summary>
@@ -165,7 +165,7 @@ public record SignupWearImageDto(int Id, bool IsForAll, IReadOnlyList<int> Attri
 [EnableCors(SignupClientOptions.CorsPolicy)]
 [EnableRateLimiting(SignupClientOptions.ReadRateLimit)]
 public class SignupController(
-    InfosysDbContext db,
+    FastasysDbContext db,
     IOptions<ConventionOptions> convention,
     TimeProvider clock,
     SignupPasswordGuard passwordGuard,
@@ -174,7 +174,7 @@ public class SignupController(
     SignupQuoteAccess? quoteAccess = null
 ) : ControllerBase
 {
-    // Infosys api/signup/pagelist: the pages by their order
+    // The previous system api/signup/pagelist: the pages by their order
     [HttpGet("pages")]
     public async Task<ActionResult<IReadOnlyList<SignupPageListItemDto>>> GetPages(CancellationToken ct)
     {
@@ -197,7 +197,7 @@ public class SignupController(
         );
     }
 
-    // Infosys api/signup/page/:page_id:: the page in Infosys's shape
+    // The previous system api/signup/page/:page_id:: the page in the previous system's shape
     [HttpGet("pages/{key}")]
     public async Task<ActionResult<JsonObject>> GetPage(string key, CancellationToken ct)
     {
@@ -212,7 +212,7 @@ public class SignupController(
         return Ok(SignupPublicContent.PageForSignup(key, page.Definition, main, isLate));
     }
 
-    // Infosys api/signup/configlist: the config modules' keys
+    // The previous system api/signup/configlist: the config modules' keys
     [HttpGet("config")]
     public async Task<ActionResult<IReadOnlyList<string>>> GetConfigList(CancellationToken ct)
     {
@@ -220,7 +220,7 @@ public class SignupController(
         return Ok(keys.Order(StringComparer.Ordinal).ToList());
     }
 
-    // Infosys api/signup/config/:module:: the module in Infosys's shape; main with the computed values
+    // The previous system api/signup/config/:module:: the module in the previous system's shape; main with the computed values
     [HttpGet("config/{key}")]
     public async Task<ActionResult<JsonObject>> GetConfig(string key, CancellationToken ct)
     {
@@ -237,8 +237,8 @@ public class SignupController(
         );
     }
 
-    // Infosys api/signup/food, with main's food model (agreed 2026-12-06): the servings by date and time, with their
-    // active food types. A serving without any is left out, like Infosys's meal times of a hidden food type.
+    // The previous system api/signup/food, with main's food model (agreed 2026-12-06): the servings by date and time, with their
+    // active food types. A serving without any is left out, like the previous system's meal times of a hidden food type.
     [HttpGet("food")]
     public async Task<ActionResult<IReadOnlyList<SignupFoodServingDto>>> GetFood(CancellationToken ct)
     {
@@ -274,8 +274,8 @@ public class SignupController(
         );
     }
 
-    // Infosys api/signup/activities: the activities that aren't hidden or system activities, and their times. A
-    // cancelled schedule isn't offered. Infosys's multiblock runs don't exist in Fastasys.
+    // The previous system api/signup/activities: the activities that aren't hidden or system activities, and their times. A
+    // cancelled schedule isn't offered. The previous system's multiblock runs don't exist in Fastasys.
     [HttpGet("activities")]
     public async Task<ActionResult<SignupActivitiesDto>> GetActivities(CancellationToken ct)
     {
@@ -306,7 +306,7 @@ public class SignupController(
             })
             .ToListAsync(ct);
 
-        // Infosys counted every wish to play, also an annulled participant's; Fastasys leaves annulled participants out
+        // The previous system counted every wish to play, also an annulled participant's; Fastasys leaves annulled participants out
         // (agreed deviation)
         var playerSignups = await db
             .ScheduleSignups.Where(signup => signup.Role == RunSeatRole.Player && !signup.Participant.IsAnnulled)
@@ -323,7 +323,7 @@ public class SignupController(
                 DateTime.SpecifyKind(schedule.EndTime, DateTimeKind.Utc),
                 playerSignups.GetValueOrDefault(schedule.Id)
             ))
-            // Infosys sorted each day's runs by start, end and the activity's Danish title (strcmp)
+            // The previous system sorted each day's runs by start, end and the activity's Danish title (strcmp)
             .OrderBy(run => run.Day)
             .ThenBy(run => run.StartsAt)
             .ThenBy(run => run.EndsAt)
@@ -355,7 +355,7 @@ public class SignupController(
         );
     }
 
-    // Infosys api/signup/wear: every wear type, with its prices per participant category, variants and images
+    // The previous system api/signup/wear: every wear type, with its prices per participant category, variants and images
     [HttpGet("wear")]
     public async Task<ActionResult<IReadOnlyList<SignupWearDto>>> GetWear(CancellationToken ct)
     {
@@ -372,7 +372,7 @@ public class SignupController(
         return Ok(types.Select(ToWearDto).ToList());
     }
 
-    // A wear image for the signup. Infosys's images were files in its public uploads folder; Fastasys keeps them behind
+    // A wear image for the signup. The previous system's images were files in its public uploads folder; Fastasys keeps them behind
     // login, so only the images shown for a wear type can be read here.
     [HttpGet("wear-images/{id:int}")]
     public async Task<IActionResult> GetWearImage(int id, CancellationToken ct)
@@ -431,10 +431,10 @@ public class SignupController(
     }
 
     /// <summary>
-    /// Infosys api/signup/submit: a dry run of the signup, for a new participant or (with info) one who edits their
+    /// The previous system api/signup/submit: a dry run of the signup, for a new participant or (with info) one who edits their
     /// signup. It returns the errors and the price breakdown; without errors the signup is stored and its token returned,
-    /// to confirm it with. Infosys wrote every submit to a file, also one with errors; only a signup without errors is
-    /// stored here, with a random token. While the signup is closed, nobody can submit (agreed 2026-12-06). Infosys's
+    /// to confirm it with. The previous system wrote every submit to a file, also one with errors; only a signup without errors is
+    /// stored here, with a random token. While the signup is closed, nobody can submit (agreed 2026-12-06). The previous system's
     /// edit took the participant's number without the password; the password is checked here, since the dry run shows
     /// the participant's own tickets and prices.
     /// </summary>
@@ -508,11 +508,11 @@ public class SignupController(
     }
 
     /// <summary>
-    /// Infosys api/signup/confirm: applies a submitted signup, to a new participant or (with info) the participant who
+    /// The previous system api/signup/confirm: applies a submitted signup, to a new participant or (with info) the participant who
     /// submitted their edit, and returns the participant's number and a new participant's password. It runs the signup
     /// again, since things may have changed since the submit, and writes everything in one transaction or nothing (B1:
-    /// Infosys wrote as it went and left an empty participant behind on errors). A token is confirmed once (agreed
-    /// 2026-12-07; Infosys made a second participant). Can optionally record a held, non-sendable mail intent.
+    /// The previous system wrote as it went and left an empty participant behind on errors). A token is confirmed once (agreed
+    /// 2026-12-07; the previous system made a second participant). Can optionally record a held, non-sendable mail intent.
     /// </summary>
     [HttpPost("confirm")]
     [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
@@ -652,9 +652,9 @@ public class SignupController(
     }
 
     /// <summary>
-    /// Infosys api/signup/load: the participant's signup as the form's values, to fill in the form for an edit, found
+    /// The previous system api/signup/load: the participant's signup as the form's values, to fill in the form for an edit, found
     /// by their number or e-mail address and password. It works while the signup is closed too (it only reads). B13:
-    /// what can't be loaded is a warning, not an error. Infosys compared the password loosely in plain text, with no
+    /// what can't be loaded is a warning, not an error. The previous system compared the password loosely in plain text, with no
     /// limit (S1).
     /// </summary>
     [HttpPost("load")]
@@ -675,7 +675,7 @@ public class SignupController(
             return LoadRefused(StatusCodes.Status429TooManyRequests, "too_many_attempts");
         }
 
-        // Infosys: by number, else by e-mail address (MySQL compared it without case)
+        // The previous system: by number, else by e-mail address (MySQL compared it without case)
         List<Participant> candidates;
         if (int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
         {
@@ -705,7 +705,7 @@ public class SignupController(
         var participant = await SignupPrefill
             .WithSignup(db.Participants.AsNoTracking())
             .SingleAsync(p => p.Id == found.Id, ct);
-        // Infosys counted the priorities of the English texts
+        // The previous system counted the priorities of the English texts
         var context = await SignupEngineLoader.LoadAsync(
             db,
             await StatusAsync(ct),
@@ -784,7 +784,7 @@ public class SignupController(
 
     private string ClientAddress() => HttpContext is { } http ? SignupClientAccess.PartitionKey(http) : "unknown";
 
-    // A new participant gets the lowest free number (Infosys setInsertId); two at the same time may pick the same one,
+    // A new participant gets the lowest free number (the previous system setInsertId); two at the same time may pick the same one,
     // so the second tries again (as ParticipantsController.Create)
     private async Task InsertAsync(Participant participant, CancellationToken ct)
     {
@@ -832,7 +832,7 @@ public class SignupController(
             new SignupLoadResponseDto(null, [], [], new JsonArray { new JsonObject { ["type"] = type } })
         );
 
-    // Infosys put the signup's own errors (wrong_info, database) on the confirm page
+    // The previous system put the signup's own errors (wrong_info, database) on the confirm page
     private static SignupSubmitResultDto ErrorResult(string type) =>
         new(new JsonObject { ["confirm"] = new JsonArray { new JsonObject { ["type"] = type } } }, [], 0, 0);
 

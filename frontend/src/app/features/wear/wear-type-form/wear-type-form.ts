@@ -50,7 +50,7 @@ export interface WearTypeForm {
   imageLinks: WearImageLink[];
 }
 
-// Infosys's create form starts with one empty variant and Maks bestilling 0
+// The previous system's create form starts with one empty variant and Maks bestilling 0
 export function newWearTypeForm(): WearTypeForm {
   return {
     nameDanish: '',
@@ -103,8 +103,8 @@ function isWholeAtLeastZero(value: number | null): boolean {
 }
 
 // The rules the API checks (WearTypesController.Validate): a navn that isn't empty or "0" (PHP empty()), names of at
-// most 64 characters, and Maks bestilling and the prices whole numbers of 0 or more (Infosys took any text; fixed
-// 2026-11-26). An empty Maks bestilling is saved as 0, like Infosys.
+// most 64 characters, and Maks bestilling and the prices whole numbers of 0 or more (the previous system took any text; fixed
+// 2026-11-26). An empty Maks bestilling is saved as 0, like the previous system.
 export function canSubmitWearType(form: WearTypeForm): boolean {
   return (
     form.nameDanish !== '' &&
@@ -128,10 +128,10 @@ export function linkedImageIds(links: WearImageLink[]): number[] {
   return [...new Set(links.map(l => l.wearImageId))];
 }
 
-// Infosys wear/createwear and wear/editwear/:id: ("Opret wear" / "Opdater wear"): the fields, "Varianter" (a block of
+// The previous system wear/createwear and wear/editwear/:id: ("Opret wear" / "Opdater wear"): the fields, "Varianter" (a block of
 // checkboxes per variant, every attribute by kind; "Tilføj variant"), "Indstillinger for billeder" (add an uploaded
 // image and tick the attributes it shows, or "Alle") and "Wear priser" (a price per participant category); and the
-// delete confirmation (displaydelete.phtml, "Slet wear typen {navn}?"). Infosys folded the variants and images away
+// delete confirmation (displaydelete.phtml, "Slet wear typen {navn}?"). The previous system folded the variants and images away
 // until "Fold ud" was clicked; here they are always shown.
 @Component({
   selector: 'app-wear-type-form',
@@ -335,7 +335,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
     }
   }
 
-  // Infosys "Fortryd": "Wear typen blev ikke oprettet." on the Wear page, or "Wear-typen blev ikke opdateret." on
+  // The previous system "Fortryd": "Wear typen blev ikke oprettet." on the Wear page, or "Wear-typen blev ikke opdateret." on
   // the type's page
   public cancel(): void {
     if (this.busy()) return;
@@ -358,7 +358,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
     this.confirmingDelete.set(true);
   }
 
-  // Infosys goes to its Wear page after a delete, and back to the type when it is refused or fails
+  // The previous system goes to its Wear page after a delete, and back to the type when it is refused or fails
   public confirmDelete(): void {
     const id = this.wearId();
     if (id === null) return;
@@ -380,7 +380,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
     });
   }
 
-  // Infosys "Fortryd" on the delete confirmation goes back to the type, without a message
+  // The previous system "Fortryd" on the delete confirmation goes back to the type, without a message
   public cancelDelete(): void {
     void this.router.navigate(['/wear/types', this.wearId()]);
   }
@@ -425,7 +425,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
     this.completed.emit(type);
   }
 
-  // The form keeps what was typed, like the other forms (Infosys went to another page)
+  // The form keeps what was typed, like the other forms (the previous system went to another page)
   private fail(key: string, params?: Record<string, string>): void {
     this.busy.set(false);
     this.saving.emit(false);

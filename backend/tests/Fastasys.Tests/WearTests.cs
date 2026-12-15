@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Fastasys.Tests;
 
-// Pins Infosys's Wear pages (WearController: Wear-typer, one type, create, edit, delete, the order, Rediger wear
+// Pins the previous system's Wear pages (WearController: Wear-typer, one type, create, edit, delete, the order, Rediger wear
 // egenskaber, image upload, Bestillings-oversigt, the order lists, Wear-udlevering) and the participant's wear
 // (deltagere_wear_order), ported on 2026-11-26 with the agreed bug fixes.
 public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
@@ -29,30 +29,30 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Sort = 111,
         Hvid = 112;
 
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var context = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        var context = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
         context.Database.EnsureCreated();
         return context;
     }
 
-    private static WearTypesController Types(InfosysDbContext db) => new(db, NullLogger<WearTypesController>.Instance);
+    private static WearTypesController Types(FastasysDbContext db) => new(db, NullLogger<WearTypesController>.Instance);
 
-    private static WearAttributesController Attributes(InfosysDbContext db) =>
+    private static WearAttributesController Attributes(FastasysDbContext db) =>
         new(db, NullLogger<WearAttributesController>.Instance);
 
-    private static WearImagesController Images(InfosysDbContext db) =>
+    private static WearImagesController Images(FastasysDbContext db) =>
         new(db, NullLogger<WearImagesController>.Instance);
 
-    private static WearOrdersController Orders(InfosysDbContext db) =>
+    private static WearOrdersController Orders(FastasysDbContext db) =>
         new(db, NullLogger<WearOrdersController>.Instance);
 
-    private static WearHandoutController Handout(InfosysDbContext db) =>
+    private static WearHandoutController Handout(FastasysDbContext db) =>
         new(db, NullLogger<WearHandoutController>.Instance);
 
-    private static ParticipantWearController ParticipantWear(InfosysDbContext db) =>
+    private static ParticipantWearController ParticipantWear(FastasysDbContext db) =>
         new(db, NullLogger<ParticipantWearController>.Instance);
 
     private static T Value<T>(ActionResult<T> result) =>
@@ -67,7 +67,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     // Wear type 1 "T-shirt" (position 2) with prices 1 (Deltager 150) and 2 (Arrangør 100), variant 0 = Herre/Dame,
     // Sort, S/M and variant 1 = Herre, Hvid, L. Wear type 2 "Kasket" (position 1) with price 3 (Deltager 80) and no
     // variants. Participants 1-3, 3 annulled; 1 and 2 checked in.
-    private static async Task SeedAsync(InfosysDbContext db)
+    private static async Task SeedAsync(FastasysDbContext db)
     {
         db.WearAttributes.AddRange(
             new WearAttribute
@@ -157,7 +157,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     }
 
     private static async Task AddOrderAsync(
-        InfosysDbContext db,
+        FastasysDbContext db,
         int id,
         int participantId,
         int priceId,
@@ -216,7 +216,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [Fact]
     public void MatchesVariant_TakesOneAttributeOfEachKindInOneVariant()
     {
-        // Infosys only limited the choice in the browser (fixed 2026-11-26)
+        // The previous system only limited the choice in the browser (fixed 2026-11-26)
         var herre = A(Herre, WearAttributeKind.Model, "Herre");
         var dame = A(Dame, WearAttributeKind.Model, "Dame");
         var sort = A(Sort, WearAttributeKind.Color, "Sort");
@@ -272,7 +272,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
                 new(1, herre),
                 new(1, hvid),
                 new(1, l),
-                // The combination Herre/Sort again: Infosys counts it on the first row only
+                // The combination Herre/Sort again: the previous system counts it on the first row only
                 new(2, herre),
                 new(2, sort),
                 new(2, xl),
@@ -286,7 +286,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
             new(4, 1, 3, [herre, hvid, l]),
             new(5, 2, 4, []),
             new(6, 1, 1, [herre, sort]),
-            // Dame/Hvid isn't in any variant: Infosys left it out of the table (fixed 2026-11-26)
+            // Dame/Hvid isn't in any variant: the previous system left it out of the table (fixed 2026-11-26)
             new(7, 1, 1, [dame, hvid, m]),
             new(8, 1, 1, [herre, sort, xl]),
         };
@@ -409,7 +409,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [Fact]
     public async Task Create_SavesAnEmptyMaksBestillingAs0()
     {
-        // Infosys: (!empty($post->max_order)) ? $post->max_order : 0
+        // The previous system: (!empty($post->max_order)) ? $post->max_order : 0
         using var db = CreateDbContext();
 
         var created = Value(
@@ -438,7 +438,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [Fact]
     public void Validate_ChecksPricesMaksBestillingAttributesAndImages()
     {
-        // Infosys took any text as a price and Maks bestilling (fixed 2026-11-26)
+        // The previous system took any text as a price and Maks bestilling (fixed 2026-11-26)
         var categories = new HashSet<int> { 1, 2 };
         var attributes = new HashSet<int> { S, M };
         var images = new HashSet<int> { 7 };
@@ -535,7 +535,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [Fact]
     public async Task Update_RefusesToRemoveAnOrderedPrice()
     {
-        // Infosys: the foreign key from deltagere_wear_order gave an error page (fixed 2026-11-26). An annulled
+        // The previous system: the foreign key from deltagere_wear_order gave an error page (fixed 2026-11-26). An annulled
         // participant's order counts.
         using var db = CreateDbContext();
         await SeedAsync(db);
@@ -562,7 +562,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [Fact]
     public async Task Delete_IsRefusedWhileTheTypeHasOrders()
     {
-        // Infosys: "Denne wear type har allerede N bestillinger"
+        // The previous system: "Denne wear type har allerede N bestillinger"
         using var db = CreateDbContext();
         await SeedAsync(db);
         await AddOrderAsync(db, 1, 3, 1, 1, false, Herre, Sort, S);
@@ -582,7 +582,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [Fact]
     public async Task Move_SwapsTheTypeWithItsNeighbour()
     {
-        // Infosys switch_row; at the top nothing happens
+        // The previous system switch_row; at the top nothing happens
         using var db = CreateDbContext();
         await SeedAsync(db);
         var types = Types(db);
@@ -702,7 +702,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [Fact]
     public async Task Images_AreStoredByTheirBytes_AndAFileNameOnlyOnce()
     {
-        // Infosys uploadImage: "Infosys kunne ikke genkende filen som et billede", "Der findes allerede en fil med samme navn"
+        // The previous system uploadImage: "the previous system kunne ikke genkende filen som et billede", "Der findes allerede en fil med samme navn"
         using var db = CreateDbContext();
         var images = Images(db);
 
@@ -755,8 +755,8 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [Fact]
     public async Task OrderList_ListsParticipantsWithTheirOrders_UnfilledOnlyTheOrdersNotHandedOut()
     {
-        // Infosys wear/detailed and wear/unfilled; annulled participants are left out (agreed 2026-11-26), and the
-        // unfilled list shows only the orders not handed out (Infosys showed all orders of those participants; changed
+        // The previous system wear/detailed and wear/unfilled; annulled participants are left out (agreed 2026-11-26), and the
+        // unfilled list shows only the orders not handed out (the previous system showed all orders of those participants; changed
         // 2026-11-26)
         using var db = CreateDbContext();
         await SeedAsync(db);
@@ -787,7 +787,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [Fact]
     public async Task MiniList_ShowsTheOrdersWithTheAttributes_AndNoSizeOnlyThoseWithoutASize()
     {
-        // Infosys wear/detailed/:id:; its size=none link showed every order of the type (fixed 2026-11-26)
+        // The previous system wear/detailed/:id:; its size=none link showed every order of the type (fixed 2026-11-26)
         using var db = CreateDbContext();
         await SeedAsync(db);
         await AddOrderAsync(db, 1, 1, 1, 2, false, Herre, Sort, S);
@@ -817,7 +817,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [Fact]
     public async Task UpdateReceived_MarksTheOrderItself()
     {
-        // Infosys flipped the first order with the same participant and price, so with two sizes of the same T-shirt it
+        // The previous system flipped the first order with the same participant and price, so with two sizes of the same T-shirt it
         // could change the wrong one (fixed 2026-11-26)
         using var db = CreateDbContext();
         await SeedAsync(db);
@@ -933,7 +933,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [Fact]
     public async Task HandOut_RefusesWithoutChangingAnything()
     {
-        // Infosys stopped at the first order already handed out and kept the ones before it changed (fixed
+        // The previous system stopped at the first order already handed out and kept the ones before it changed (fixed
         // 2026-11-26). It meant to refuse a participant who isn't checked in; that is enforced (agreed 2026-11-26).
         // It didn't refuse an annulled participant; that is refused too (changed 2026-11-26).
         using var db = CreateDbContext();
@@ -1051,7 +1051,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [Fact]
     public async Task ParticipantWear_UpdateKeepsUdleveretOnKeptOrders()
     {
-        // Infosys deleted every order and added the posted ones back, so "Udleveret" was reset (fixed 2026-11-26)
+        // The previous system deleted every order and added the posted ones back, so "Udleveret" was reset (fixed 2026-11-26)
         using var db = CreateDbContext();
         await SeedAsync(db);
         await AddOrderAsync(db, 1, 1, 1, 1, true, Herre, Sort, S);
@@ -1097,7 +1097,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         string error
     )
     {
-        // Infosys saved any amount and attributes it was sent (fixed 2026-11-26)
+        // The previous system saved any amount and attributes it was sent (fixed 2026-11-26)
         using var db = CreateDbContext();
         await SeedAsync(db);
         await AddOrderAsync(db, 1, 1, 3, 1, true);
@@ -1149,7 +1149,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
             return factory.CreateClient();
         var username = $"wear-{Guid.NewGuid():N}";
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var role = new Role { Name = username };
         role.RolePrivileges.Add(
             new RolePrivilege

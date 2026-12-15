@@ -55,7 +55,7 @@ const existing: WearTypeDetail = {
 describe('wear type form rules', () => {
   const complete: WearTypeForm = { ...newWearTypeForm(), nameDanish: 'Hoodie' };
 
-  it('starts like Infosys: one empty variant and Maks bestilling 0', () => {
+  it('starts like the previous system: one empty variant and Maks bestilling 0', () => {
     expect(newWearTypeForm()).toMatchObject({ variants: [[]], maxOrder: 0, prices: [] });
   });
 
@@ -65,7 +65,7 @@ describe('wear type form rules', () => {
     expect(canSubmitWearType({ ...complete, nameDanish: '0' })).toBe(false);
     expect(canSubmitWearType({ ...complete, nameDanish: 'x'.repeat(65) })).toBe(false);
     expect(canSubmitWearType({ ...complete, nameEnglish: 'x'.repeat(65) })).toBe(false);
-    // An empty Maks bestilling is saved as 0, like Infosys
+    // An empty Maks bestilling is saved as 0, like the previous system
     expect(canSubmitWearType({ ...complete, maxOrder: null })).toBe(true);
     expect(canSubmitWearType({ ...complete, maxOrder: -1 })).toBe(false);
     expect(canSubmitWearType({ ...complete, maxOrder: 1.5 })).toBe(false);
@@ -219,7 +219,7 @@ describe('WearTypeFormComponent', () => {
     ]);
   });
 
-  it('"Fortryd" reports that nothing was saved, like Infosys', async () => {
+  it('"Fortryd" reports that nothing was saved, like the previous system', async () => {
     const { component, navigate, flash } = await render('1');
 
     component.cancel();

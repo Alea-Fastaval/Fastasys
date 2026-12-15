@@ -15,7 +15,7 @@ public class ScenarioVotingMigrationPostgresTests
         const string votingMigration = "20261212190629_AddScenarioVoting";
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         var migrator = db.GetService<IMigrator>();
 
         await migrator.MigrateAsync(organizerMigration, ct);

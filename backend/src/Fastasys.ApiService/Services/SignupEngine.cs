@@ -6,22 +6,22 @@ using Fastasys.ApiService.Data.Entities;
 namespace Fastasys.ApiService.Services;
 
 /// <summary>
-/// The signup engine (Infosys SignupApiModel::applySignup): reads a signup from the public signup, checks it and works
+/// The signup engine (the previous system SignupApiModel::applySignup): reads a signup from the public signup, checks it and works
 /// out what it gives the participant (fields, tickets, food, wear, activity wishes, hero availability) and what it
-/// costs, as a breakdown per page in Infosys's shape. It doesn't touch the database: the caller loads the
+/// costs, as a breakdown per page in the previous system's shape. It doesn't touch the database: the caller loads the
 /// <see cref="Context"/>, and confirming (step 9d) applies the <see cref="Plan"/>.
 ///
-/// Fixes of Infosys's bugs, agreed on 2026-11-24 (B-numbers in the signup analysis) and 2026-12-06:
-/// - B2: values are checked on submit too (Infosys checked enum columns only on confirm).
+/// Fixes of the previous system's bugs, agreed on 2026-11-24 (B-numbers in the signup analysis) and 2026-12-06:
+/// - B2: values are checked on submit too (the previous system checked enum columns only on confirm).
 /// - B3: age, Alea membership, the participant category and financial support are read from the whole signup before
 ///   anything else, so the order of the pages and keys doesn't matter.
 /// - B5: a ticket's organizer and Alea ticks must match exactly; B6: a game master wish costs nothing; B7: a game master
 ///   wish on an activity without game masters is refused; B9: the GDPR consent must be given; B10: the nickname is cut
 ///   nowhere but may be at most 20 characters; B11: hero availability is sent by date; B16: wear costs the price for
-///   the participant's own category, else the regular participant's price (Infosys's charged price).
+///   the participant's own category, else the regular participant's price (the previous system's charged price).
 /// - Tickets are found by their explicit fields (kind, partout, day, age group, ticks), never by name; the signup needs
 ///   exactly one type that fits.
-/// - The parent ticket is a line in the entry part of the breakdown (Infosys's entry page overwrote it).
+/// - The parent ticket is a line in the entry part of the breakdown (the previous system's entry page overwrote it).
 /// - A key is only read on the page that has it (as an item, or from the page's module), so a page that is closed
 ///   during the late signup can't be filled through another page.
 ///
@@ -30,24 +30,24 @@ namespace Fastasys.ApiService.Services;
 /// tick), equals, excludes, require_one(_if), the birth date's range, the hero grid and its minimum, the activities a
 /// participant can pick, the junior activities, the game master and rules guide duties (B17), required wear and the
 /// most of a wear type, and the caps (B8). Every open page is checked, also one that wasn't sent. What the rules close
-/// is refused with an error when it is sent with a value (agreed 2026-12-06); Infosys's own warnings for disabled
+/// is refused with an error when it is sent with a value (agreed 2026-12-06); the previous system's own warnings for disabled
 /// items and pages stay.
 /// </summary>
 public static class SignupEngine
 {
-    // Infosys: misc:party1 (the sparkling wine) needs this age
+    // The previous system: misc:party1 (the sparkling wine) needs this age
     public const int WineAge = 18;
 
-    // Infosys: a wear type without its own maximum may be ordered this many times per order
+    // The previous system: a wear type without its own maximum may be ordered this many times per order
     public const int DefaultMaxWearOrder = 10;
 
-    // Infosys: misc:extra_support / misc:secret_support buy the "Rig onkel - N00" type, N from 1 to 15
+    // The previous system: misc:extra_support / misc:secret_support buy the "Rig onkel - N00" type, N from 1 to 15
     public const int MaxSupportHundreds = 15;
 
-    // B10 (agreed 2026-11-24): at most 20 characters (Infosys cut it at 17 bytes)
+    // B10 (agreed 2026-11-24): at most 20 characters (the previous system cut it at 17 bytes)
     public const int MaxNicknameLength = 20;
 
-    // Column sizes of Infosys deltagere (tinyint)
+    // Column sizes of the previous system deltagere (tinyint)
     private const int MaxTinyUnsigned = 255;
 
     // The plugin's convention days, Wednesday to Sunday: entry:1–5, the hero grid's columns and the activity days
@@ -63,7 +63,7 @@ public static class SignupEngine
     // The junior page's "Junior Plus" tick, which the plugin reads by this id
     private const string JuniorPlus = "junior:plus";
 
-    // The participant category each value of the "participant" radio gives. Infosys looked the category up by name;
+    // The participant category each value of the "participant" radio gives. The previous system looked the category up by name;
     // Fastasys's categories are named Junior and Forældre.
     public static readonly IReadOnlyDictionary<string, int> CategoryByValue = new Dictionary<string, int>(
         StringComparer.Ordinal
@@ -75,7 +75,7 @@ public static class SignupEngine
         ["Forælder"] = ParticipantCategory.ParentId,
     };
 
-    // Infosys deltagere.sprog values (activity_language:<value>)
+    // The previous system deltagere.sprog values (activity_language:<value>)
     private static readonly IReadOnlyDictionary<string, ParticipantLanguage> Languages = new Dictionary<
         string,
         ParticipantLanguage
@@ -86,7 +86,7 @@ public static class SignupEngine
         ["skandinavisk"] = ParticipantLanguage.Scandinavian,
     };
 
-    // Infosys deltagere.sleeping_area values (sleeping_area:<value>)
+    // The previous system deltagere.sleeping_area values (sleeping_area:<value>)
     private static readonly IReadOnlyDictionary<string, SleepingArea> SleepingAreas = new Dictionary<
         string,
         SleepingArea
@@ -99,7 +99,7 @@ public static class SignupEngine
         ["family"] = SleepingArea.Family,
     };
 
-    // The hero grid's time slots (hero:<date>-<slot>); Infosys stored them as the hours "7-12", "12-17", "17-24"
+    // The hero grid's time slots (hero:<date>-<slot>); the previous system stored them as the hours "7-12", "12-17", "17-24"
     private static readonly IReadOnlyDictionary<string, HeroPeriod> HeroPeriods = new Dictionary<string, HeroPeriod>(
         StringComparer.Ordinal
     )
@@ -204,7 +204,7 @@ public static class SignupEngine
         // The Danish date today, for the age when the convention start isn't set
         public DateOnly Today { get; init; }
 
-        // Junior participants who aren't annulled (Infosys current_junior_participants)
+        // Junior participants who aren't annulled (the previous system current_junior_participants)
         public int JuniorParticipantCount { get; init; }
 
         public IReadOnlyList<TicketOption> Tickets { get; init; } = [];
@@ -233,7 +233,7 @@ public static class SignupEngine
     public sealed record PlannedHeroAvailability(DateOnly Date, HeroPeriod Period);
 
     /// <summary>
-    /// What the signup gives the participant besides the fields set on the participant itself. Infosys replaced the
+    /// What the signup gives the participant besides the fields set on the participant itself. The previous system replaced the
     /// tickets and hero availability on every signup, and the food, activity wishes and wear only when their page was
     /// sent (Replaces*).
     /// </summary>
@@ -244,7 +244,7 @@ public static class SignupEngine
 
         // The participant's tickets an edit keeps although the signup doesn't give them (agreed 2026-12-07): staff-given
         // types, the bank transfer fee, and types whose tick can't be sent now. They aren't in the breakdown or the total,
-        // like Infosys's kept bank fee and sparkling wine.
+        // like the previous system's kept bank fee and sparkling wine.
         public List<int> KeptTicketTypeIds { get; } = [];
 
         // Hero availability is replaced unless the form can't send it (no open page has the hero grid)
@@ -264,12 +264,12 @@ public static class SignupEngine
         // knows_fastaval_from: the option's number; null when it wasn't sent
         public int? KnowsFastavalFrom { get; set; }
 
-        // Infosys original_price: the signup's total
+        // The previous system original_price: the signup's total
         public decimal OriginalPrice { get; set; }
     }
 
     /// <summary>
-    /// The result in Infosys's shape: errors and breakdown lines per page ({page: [...]}), and the total.
+    /// The result in the previous system's shape: errors and breakdown lines per page ({page: [...]}), and the total.
     /// </summary>
     public sealed class Outcome
     {
@@ -283,12 +283,12 @@ public static class SignupEngine
 
     /// <summary>
     /// Applies the signup ({page: {key: value}}) to the participant (a new one for a dry run) and returns the errors,
-    /// the breakdown and the plan. The participant's fields are set as they are read, like Infosys's applySignup.
+    /// the breakdown and the plan. The participant's fields are set as they are read, like the previous system's applySignup.
     /// </summary>
     public static Outcome Apply(JsonObject signup, Context context, Participant participant) =>
         new Application(signup, context, participant).Run();
 
-    // An item of a page by its infosys_id (Infosys createLookup), with its section
+    // An item of a page by its infosys_id (the previous system createLookup), with its section
     private sealed record LookupEntry(
         SignupSectionDefinition Section,
         SignupItemDefinition Item,
@@ -371,7 +371,7 @@ public static class SignupEngine
                 }
             }
 
-            // The parent ticket (Infosys: category 11), picked before the pages so the entry page has its line
+            // The parent ticket (the previous system: category 11), picked before the pages so the entry page has its line
             // whichever page has the participant radio
             if (categoryId == ParticipantCategory.ParentId)
             {
@@ -521,7 +521,7 @@ public static class SignupEngine
                 {
                     foreach (var item in section.Items ?? [])
                     {
-                        if (item.InfosysId is { } id)
+                        if (item.FieldKey is { } id)
                         {
                             formItems.TryAdd(id, new FormItem(pageKey, section, item));
                         }
@@ -557,7 +557,7 @@ public static class SignupEngine
 
                     foreach (var item in section.Items ?? [])
                     {
-                        if (item.InfosysId is { } id && sent[id] != null)
+                        if (item.FieldKey is { } id && sent[id] != null)
                         {
                             InferTicks(item.Advanced);
                         }
@@ -627,7 +627,7 @@ public static class SignupEngine
         private static bool Closes(JsValue status) =>
             status.Is(SignupDisplayLogic.Disabled) || status.Is(SignupDisplayLogic.Hidden);
 
-        private bool IsItemClosed(SignupItemDefinition item) => Closes(Status(item.Advanced, item.InfosysId));
+        private bool IsItemClosed(SignupItemDefinition item) => Closes(Status(item.Advanced, item.FieldKey));
 
         // An item's input or a module's key, as the plugin has it enabled on an open page
         private bool IsInputOpen(
@@ -647,12 +647,12 @@ public static class SignupEngine
                 && IsSectionOpen(formItem.Section)
                 && !IsItemClosed(formItem.Item)
                 && !(
-                    Lookup(formItem.Page, page).TryGetValue(formItem.Item.InfosysId!, out var entry) && entry.Disabled
+                    Lookup(formItem.Page, page).TryGetValue(formItem.Item.FieldKey!, out var entry) && entry.Disabled
                 );
         }
 
         // A choice of a radio or select item closed by its rules, or during the late signup by main's
-        // main_signup_only.options (Infosys getPage's disabled_options)
+        // main_signup_only.options (the previous system getPage's disabled_options)
         private bool IsOptionClosed(string pageKey, SignupItemDefinition item, string value)
         {
             if (
@@ -660,7 +660,7 @@ public static class SignupEngine
                 && context.MainConfig["main_signup_only"] is JsonObject signupOnly
                 && signupOnly["options"] is JsonObject options
                 && options[pageKey] is JsonObject pageOptions
-                && pageOptions[item.InfosysId!] is JsonArray late
+                && pageOptions[item.FieldKey!] is JsonArray late
                 && late.Any(node => TextOf(node) == value)
             )
             {
@@ -708,7 +708,7 @@ public static class SignupEngine
 
         private void ApplyPage(string pageKey, JsonNode? pageNode)
         {
-            // Infosys: a page closed during the late signup is skipped with a warning; here also the junior page before
+            // The previous system: a page closed during the late signup is skipped with a warning; here also the junior page before
             // the junior signup opens (the pages the page list leaves out)
             if (hiddenPages.Contains(pageKey))
             {
@@ -735,7 +735,7 @@ public static class SignupEngine
                 return;
             }
 
-            // Infosys removed the participant's food, activity wishes and wear when their page was sent
+            // The previous system removed the participant's food, activity wishes and wear when their page was sent
             switch (pageKey)
             {
                 case "food":
@@ -853,7 +853,7 @@ public static class SignupEngine
 
             if (financialSupport && financialSupportPage == pageKey)
             {
-                // Infosys: none of the free meals used is an error, and any left over a warning
+                // The previous system: none of the free meals used is an error, and any left over a warning
                 if (freeBreakfastsLeft == PriceRules.FreeBreakfasts && freeDinnersLeft == PriceRules.FreeDinners)
                 {
                     AddError(
@@ -957,7 +957,7 @@ public static class SignupEngine
                 return 0;
             }
 
-            // Infosys: an unticked checkbox ("off") is skipped
+            // The previous system: an unticked checkbox ("off") is skipped
             if (text == "off")
             {
                 return 0;
@@ -1029,7 +1029,7 @@ public static class SignupEngine
                 case "note":
                     if (!ApplyNote(pageKey, key, item, text))
                         return 0;
-                    // Infosys: an empty note isn't shown in the breakdown
+                    // The previous system: an empty note isn't shown in the breakdown
                     if (text.Length == 0)
                         return 0;
                     price = 0;
@@ -1064,7 +1064,7 @@ public static class SignupEngine
                 "postnummer" => SetText(pageKey, key, text, 32, v => participant.ZipCode = v),
                 "by" => SetText(pageKey, key, text, 128, v => participant.City = v),
                 "ungdomsskole" => SetText(pageKey, key, text, 128, v => participant.YouthClub = v),
-                // Infosys normalized both on every save (Deltagere::normalizePhone / normalizeEmail)
+                // The previous system normalized both on every save (Deltagere::normalizePhone / normalizeEmail)
                 "mobiltlf" => SetText(pageKey, key, ParticipantRules.NormalizePhone(text), 32, v =>
                     participant.PhoneNumber = v
                 ),
@@ -1097,7 +1097,7 @@ public static class SignupEngine
                 _ => UnknownField(pageKey, key),
             };
 
-            // Infosys: empty, 0 and unticked fields aren't shown in the breakdown
+            // The previous system: empty, 0 and unticked fields aren't shown in the breakdown
             if (ok && !(text.Length == 0 || IsLooseZero(text) || text == "off"))
             {
                 entries.Add(
@@ -1121,7 +1121,7 @@ public static class SignupEngine
         private bool ApplyCategory(string pageKey, string key, string text)
         {
             // An edit keeps a category staff gave (the user, 2026-12-07): the form sends back the value the load gave
-            // (the category's name), and can't change it. Infosys set the category the form sent, so a Freeloader who
+            // (the category's name), and can't change it. The previous system set the category the form sent, so a Freeloader who
             // edited became a Deltager.
             if (HasStaffCategory)
             {
@@ -1233,7 +1233,7 @@ public static class SignupEngine
             return true;
         }
 
-        // A checkbox: "on" or "off" (B2; Infosys's enum check on confirm turned them into ja/nej)
+        // A checkbox: "on" or "off" (B2; the previous system's enum check on confirm turned them into ja/nej)
         private bool SetBool(string pageKey, string key, string text, Action<bool> set)
         {
             if (text is not ("on" or "off"))
@@ -1245,7 +1245,7 @@ public static class SignupEngine
             return true;
         }
 
-        // A whole number from 0 to 255 (Infosys tinyint). Empty is 0 (Infosys's rule for int columns), or none where
+        // A whole number from 0 to 255 (the previous system tinyint). Empty is 0 (the previous system's rule for int columns), or none where
         // Fastasys has no value.
         private bool SetInt(string pageKey, string key, string text, Action<int?> set, bool emptyIsNone)
         {
@@ -1283,7 +1283,7 @@ public static class SignupEngine
             return true;
         }
 
-        // "How did you hear about Fastaval": one of the item's option numbers, empty is 0 (Infosys's default)
+        // "How did you hear about Fastaval": one of the item's option numbers, empty is 0 (the previous system's default)
         private bool SetKnowsFastavalFrom(
             string pageKey,
             IReadOnlyDictionary<string, LookupEntry> lookup,
@@ -1311,7 +1311,7 @@ public static class SignupEngine
             return true;
         }
 
-        // Infosys's pronoun module: "ask", or one or two codes. "none" (Infosys's default) is refused: pronouns are
+        // The previous system's pronoun module: "ask", or one or two codes. "none" (the previous system's default) is refused: pronouns are
         // required (agreed 2026-11-21).
         private void ApplyPronouns(string pageKey, string key, JsonNode? value, JsonArray entries)
         {
@@ -1455,7 +1455,7 @@ public static class SignupEngine
                 );
             }
 
-            // A day ticket is never an Alea or organizer type (Infosys: Indgang - Enkelt or GRATIST Dagsbillet)
+            // A day ticket is never an Alea or organizer type (the previous system: Indgang - Enkelt or GRATIST Dagsbillet)
             var day = ConventionDay(item);
             return AddTicket(
                 PickTicket(
@@ -1488,7 +1488,7 @@ public static class SignupEngine
             var details = new JsonObject { ["organizer"] = IsOrganizer };
             if (item == "partout")
             {
-                // Infosys reads FastaFamily from the same page
+                // The previous system reads FastaFamily from the same page
                 var family = TextOf(signup[pageKey]?["sleeping_area:family"]) == "on";
                 var organizer = !family && age >= ageKid && IsOrganizer;
                 return AddTicket(
@@ -1528,7 +1528,7 @@ public static class SignupEngine
             );
         }
 
-        // Day number N (1 = the first day) as a date: Infosys added N - 1 days to con.start
+        // Day number N (1 = the first day) as a date: the previous system added N - 1 days to con.start
         private DateOnly? ConventionDay(string item) =>
             context.ConventionStart is { } start
             && int.TryParse(item, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
@@ -1547,7 +1547,7 @@ public static class SignupEngine
                         return false;
                     if (UseStaffTicket(key, text, out price))
                         return true;
-                    // Infosys: the reserve ticket once the junior tickets are gone, unless the participant has a junior
+                    // The previous system: the reserve ticket once the junior tickets are gone, unless the participant has a junior
                     // ticket already (an edit)
                     var maxJunior = SignupPublicContent.NumberOf(context.MainConfig["max_junior_tickets"]);
                     var hasJunior = context.OwnTickets.Any(own => own.Kind == TicketKind.Junior);
@@ -1566,7 +1566,7 @@ public static class SignupEngine
                         out price
                     );
 
-                // Infosys read it into a variable it never used; only the client uses it
+                // The previous system read it into a variable it never used; only the client uses it
                 case "plus":
                     return IsOn(pageKey, key, text);
 
@@ -1624,7 +1624,7 @@ public static class SignupEngine
                     return IsOn(pageKey, key, text)
                         && AddTicket(SimpleTicket(pageKey, key, text, TicketKind.AleaMembership), out price);
 
-                // Infosys: no ticket fee for children
+                // The previous system: no ticket fee for children
                 case "ticket_fee":
                     if (!IsOn(pageKey, key, text) || !NeedsAge(pageKey, key))
                         return false;
@@ -1651,7 +1651,7 @@ public static class SignupEngine
             PickTicket(pageKey, $"{key} {text}", type => type.Kind == kind, ownGroup: null, new JsonObject());
 
         // Rich or secret uncle: the amount in whole hundreds, at most 1500, buys the type of that kind with that price.
-        // Below 100 nothing is bought and nothing shown (Infosys).
+        // Below 100 nothing is bought and nothing shown (the previous system).
         private bool ApplySupport(
             string pageKey,
             string key,
@@ -1712,7 +1712,7 @@ public static class SignupEngine
         }
 
         // hero:<yyyy-mm-dd>-<morning|afternoon|evening>: the participant can help the hero force then, in any category.
-        // Infosys sent a weekday number and counted from con.start as if it were a Wednesday (B11).
+        // The previous system sent a weekday number and counted from con.start as if it were a Wednesday (B11).
         private bool ApplyHero(string pageKey, string key, string item)
         {
             var dash = item.LastIndexOf('-');
@@ -1986,7 +1986,7 @@ public static class SignupEngine
                 ["module"] = "activities",
             };
 
-        // note:<name>: Infosys kept the notes as keys of a JSON column; Fastasys has a column for each of them
+        // note:<name>: the previous system kept the notes as keys of a JSON column; Fastasys has a column for each of them
         private bool ApplyNote(string pageKey, string key, string item, string text)
         {
             switch (item)
@@ -2217,7 +2217,7 @@ public static class SignupEngine
                     foreach (var item in section.Items ?? [])
                     {
                         if (
-                            item.InfosysId is { } id
+                            item.FieldKey is { } id
                             && lookup.TryGetValue(id, out var entry)
                             && !entry.Disabled
                             && !entry.NoSubmit
@@ -2235,7 +2235,7 @@ public static class SignupEngine
         // e-mail confirmation that must equal the e-mail, isn't sent, so it can't be checked here.
         private void CheckItem(string pageKey, SignupItemDefinition item, JsonNode? value)
         {
-            var id = item.InfosysId!;
+            var id = item.FieldKey!;
             var isCheckbox = item.Type == "checkbox";
             var text = TextOf(value);
 
@@ -2506,7 +2506,7 @@ public static class SignupEngine
         private void Finish()
         {
             // Agreed 2026-12-07: an edit keeps what the form can't send now (a page or item closed in the late signup, or
-            // ticked Deaktiveret): the languages and sleeping areas ticked before, and tickets (KeepTickets). Infosys
+            // ticked Deaktiveret): the languages and sleeping areas ticked before, and tickets (KeepTickets). The previous system
             // replaced them all on every signup.
             languages.AddRange(KeptTicks("activity_language:", Languages).Where(kept => !languages.Contains(kept)));
             sleepingAreas.AddRange(
@@ -2519,7 +2519,7 @@ public static class SignupEngine
                 !hiddenPages.Contains(page.Key) && page.Value.Sections?.Any(section => section.Module == "hero") == true
             );
 
-            // Infosys: an organizer must pick an organizer area. Scenario writers and board game designers are authors;
+            // The previous system: an organizer must pick an organizer area. Scenario writers and board game designers are authors;
             // anyone else has no game.
             if (IsOrganizer && participant.OrganizerAreaId == null)
             {
@@ -2540,7 +2540,7 @@ public static class SignupEngine
                 participant.JuniorContact = juniorContact;
             }
 
-            // B9: the GDPR consent must be given wherever the form asks for it (Infosys only checked that it was sent);
+            // B9: the GDPR consent must be given wherever the form asks for it (the previous system only checked that it was sent);
             // once, when the form's own required check hasn't said so already
             if (
                 !outcome.Plan.GdprAccepted
@@ -2574,8 +2574,8 @@ public static class SignupEngine
                 .Select(key => byValue[key[prefix.Length..]]);
 
         // The participant's tickets the signup doesn't give but an edit keeps (agreed 2026-12-07): staff-given types, the
-        // bank transfer fee (Infosys kept its id 37), types no tick buys, and types whose tick can't be read now (a page
-        // or item closed in the late signup, or ticked Deaktiveret). Infosys kept only the fee and, in the late signup,
+        // bank transfer fee (the previous system kept its id 37), types no tick buys, and types whose tick can't be read now (a page
+        // or item closed in the late signup, or ticked Deaktiveret). The previous system kept only the fee and, in the late signup,
         // the sparkling wine (its id 81); it dropped a junior's junior ticket in the late signup (B4).
         private void KeepTickets()
         {
@@ -2624,11 +2624,11 @@ public static class SignupEngine
             bool HasItem(string pageKey) => Lookup(pageKey, context.Pages[pageKey]).ContainsKey(key!);
         }
 
-        private string? PageWithItem(string infosysId) =>
+        private string? PageWithItem(string fieldKey) =>
             context
                 .Pages.Where(page =>
                     !hiddenPages.Contains(page.Key)
-                    && Lookup(page.Key, page.Value).TryGetValue(infosysId, out var entry)
+                    && Lookup(page.Key, page.Value).TryGetValue(fieldKey, out var entry)
                     && !entry.Disabled
                 )
                 .Select(page => page.Key)
@@ -2646,7 +2646,7 @@ public static class SignupEngine
 
         private Dictionary<string, LookupEntry> Lookup(string pageKey, SignupPageDefinition page)
         {
-            // During the late signup, main's main_signup_only.items[page] are disabled (Infosys getPage's
+            // During the late signup, main's main_signup_only.items[page] are disabled (the previous system getPage's
             // disabled_items)
             var disabledItems = new HashSet<string>(StringComparer.Ordinal);
             if (context.IsLate && context.MainConfig["main_signup_only"]?["items"]?[pageKey] is JsonArray late)
@@ -2664,7 +2664,7 @@ public static class SignupEngine
                 var sectionDisabled = IsTrue(section.Advanced, "disabled");
                 foreach (var item in section.Items ?? [])
                 {
-                    if (item.InfosysId is not { } id)
+                    if (item.FieldKey is not { } id)
                         continue;
                     lookup[id] = new LookupEntry(
                         section,
@@ -2724,7 +2724,7 @@ public static class SignupEngine
                 && errors.Any(error => TextOf(error?["type"]) == type && TextOf(error?["id"]) == id)
             );
 
-        // A group:item key the engine doesn't know; Infosys's info is "group item" (split at the first colon)
+        // A group:item key the engine doesn't know; the previous system's info is "group item" (split at the first colon)
         private static JsonObject NoField(string key)
         {
             var colon = key.IndexOf(':');
@@ -2751,7 +2751,7 @@ public static class SignupEngine
     }
 
     /// <summary>
-    /// The signup's tick for a ticket type and its value (Infosys loadSignup): entry:partout or entry:&lt;day&gt; for an
+    /// The signup's tick for a ticket type and its value (the previous system loadSignup): entry:partout or entry:&lt;day&gt; for an
     /// entrance (day 1 is the convention's first day), sleeping:… for a night's sleep, junior:entrance, the misc
     /// checkboxes, and the amount of misc:extra_support / misc:secret_support. None for a parent's ticket (the
     /// participant category buys it), the bank transfer fee and other types, or a day ticket without the convention's

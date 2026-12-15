@@ -5,8 +5,8 @@ using Fastasys.ApiService.Data.Entities;
 namespace Fastasys.ApiService.Services;
 
 /// <summary>
-/// The participant's password (Infosys deltagere.password): the 6 digits that load and edit their signup, and log into
-/// the Fastaval app. Infosys made it with mt_rand, stored it as plain text, compared it loosely and showed it to staff
+/// The participant's password (the previous system deltagere.password): the 6 digits that load and edit their signup, and log into
+/// the Fastaval app. The previous system made it with mt_rand, stored it as plain text, compared it loosely and showed it to staff
 /// (S1). Agreed 2026-12-06: still 6 digits (the app needs that), made with a cryptographic random generator, stored as
 /// a BCrypt hash, shown once (after the signup is confirmed, or to the staff member who makes a new one), and locked
 /// for 15 minutes after 10 wrong tries in a row.
@@ -16,7 +16,7 @@ public static class ParticipantPasswords
     public const int MaxFailedAttempts = 10;
     public static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(15);
 
-    // Infosys: sprintf('%06d', mt_rand(100000, 999999)), so the first digit is never 0
+    // The previous system: sprintf('%06d', mt_rand(100000, 999999)), so the first digit is never 0
     private const int Lowest = 100000;
     private const int Highest = 999999;
 

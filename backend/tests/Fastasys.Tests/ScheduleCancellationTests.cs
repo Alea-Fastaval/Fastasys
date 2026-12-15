@@ -13,19 +13,19 @@ public class ScheduleCancellationTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly DateTime Start = new(2027, 3, 24, 9, 0, 0, DateTimeKind.Utc);
 
-    private static InfosysDbContext CreateDb() =>
-        new(new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+    private static FastasysDbContext CreateDb() =>
+        new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
-    private static ActivitiesController Activities(InfosysDbContext db) =>
+    private static ActivitiesController Activities(FastasysDbContext db) =>
         new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db));
 
-    private static RunsController Runs(InfosysDbContext db) =>
+    private static RunsController Runs(FastasysDbContext db) =>
         new(db, NullLogger<RunsController>.Instance, new KarmaService(db));
 
-    private static ParticipantSignupsController Signups(InfosysDbContext db) =>
+    private static ParticipantSignupsController Signups(FastasysDbContext db) =>
         new(db, NullLogger<ParticipantSignupsController>.Instance);
 
-    private static ParticipantSeatsController Seats(InfosysDbContext db) =>
+    private static ParticipantSeatsController Seats(FastasysDbContext db) =>
         new(db, NullLogger<ParticipantSeatsController>.Instance);
 
     private static void AssertCancelledRefusal(IActionResult? result)
@@ -47,7 +47,7 @@ public class ScheduleCancellationTests
         Room Spare
     );
 
-    private static async Task<Setup> SeedAsync(InfosysDbContext db)
+    private static async Task<Setup> SeedAsync(FastasysDbContext db)
     {
         var p = new Participant { FirstName = "Player" };
         var other = new Participant { FirstName = "Other" };
@@ -192,7 +192,7 @@ public class ScheduleCancellationTests
         Assert.Empty(db.RunSeats);
     }
 
-    // Main's participant signup editor (Infosys deltager/updatetilmelding and its row dialog): no new wishes on a
+    // Main's participant signup editor (the previous system deltager/updatetilmelding and its row dialog): no new wishes on a
     // cancelled schedule (agreed 2026-11-21), but the wishes already there can be re-prioritised or removed
     [Fact]
     public async Task CancelledOccurrence_SignupEditorRefusesNewWishes_ButKeepsAndRemovesExistingOnes()
@@ -260,7 +260,7 @@ public class ScheduleCancellationTests
         Assert.DoesNotContain(db.ScheduleSignups.AsNoTracking(), w => w.ScheduleId == s.Schedule.Id);
     }
 
-    // Main's participant seat editor (Infosys deltager/updateaktivitet): no new seats and no role changes on a cancelled
+    // Main's participant seat editor (the previous system deltager/updateaktivitet): no new seats and no role changes on a cancelled
     // schedule, like the runs' own seat endpoint (agreed 2026-11-21); the seats already there can be kept or removed
     [Fact]
     public async Task CancelledOccurrence_SeatEditorRefusesNewSeatsAndRoleChanges_ButKeepsAndRemovesExistingOnes()

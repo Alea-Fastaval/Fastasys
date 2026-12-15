@@ -19,7 +19,7 @@ public class ParticipantBankPaymentsTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(ct);
         var now = new DateTimeOffset(2027, 3, 25, 12, 0, 0, TimeSpan.Zero);
         var clock = new TestClock(now);

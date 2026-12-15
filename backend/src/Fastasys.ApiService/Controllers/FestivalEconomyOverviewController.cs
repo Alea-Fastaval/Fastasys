@@ -13,7 +13,7 @@ namespace Fastasys.ApiService.Controllers;
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/economy/overview")]
-public sealed class FestivalEconomyOverviewController(InfosysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
+public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)

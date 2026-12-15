@@ -3,7 +3,7 @@ using Fastasys.ApiService.Services;
 
 namespace Fastasys.Tests;
 
-// Pins the Infosys participant searches (IndexController::main, ParticipantModel::miniWildCardSearch and
+// Pins the previous system participant searches (IndexController::main, ParticipantModel::miniWildCardSearch and
 // ParticipantModel::searchParticipants) with the fixes agreed on 2026-11-11.
 public class ParticipantSearchTests
 {
@@ -64,7 +64,7 @@ public class ParticipantSearchTests
     [Fact]
     public void Quick_IgnoresEmptyTerms()
     {
-        // Infosys searched for an empty term too, which matched everyone (fixed on 2026-11-11)
+        // The previous system searched for an empty term too, which matched everyone (fixed on 2026-11-11)
         Assert.Equal([3], Quick("toget  "));
         Assert.Equal([3], Quick(" toget"));
         Assert.Equal([3], Quick("Bo  Hansen"));
@@ -138,7 +138,7 @@ public class ParticipantSearchTests
     [Fact]
     public void Advanced_OrTreatsCategoryAndBirthDateLikeTheOtherFields()
     {
-        // Infosys always joined Fødselsdato and Kategori with "and", also with "Or" (fixed on 2026-11-11)
+        // The previous system always joined Fødselsdato and Kategori with "and", also with "Or" (fixed on 2026-11-11)
         var people = new[]
         {
             P(1, "A", "A", p => { p.CategoryId = 2; p.BirthDate = new DateOnly(2010, 1, 1); }),
@@ -188,7 +188,7 @@ public class ParticipantSearchTests
         IReadOnlyList<int> Search(string date, BirthDateRange range) =>
             ParticipantSearch.Advanced(people, new ParticipantCriteria { BirthDate = date, BirthDateRange = range }, SearchLogic.And, Year);
 
-        // Infosys stores an unknown birth date as 0000-00-00, so it is "before" every date
+        // The previous system stores an unknown birth date as 0000-00-00, so it is "before" every date
         Assert.Equal([1, 3], Search("1995-01-01", BirthDateRange.Before));
         Assert.Equal([2], Search("1995-01-01", BirthDateRange.After));
         Assert.Equal([2], Search("2000-1-1", BirthDateRange.Same));
@@ -199,7 +199,7 @@ public class ParticipantSearchTests
     [Fact]
     public void Advanced_LandAndScenarieMatchTheNames()
     {
-        // Infosys searched columns that no longer exist (fixed on 2026-11-11)
+        // The previous system searched columns that no longer exist (fixed on 2026-11-11)
         var game = new Activity { Id = 5, Title = "Skygger over Testby", Type = ActivityType.Scenario };
         var people = new[] { P(1, "A", "A", p => p.Country = Sverige), P(2, "B", "B", p => { p.GameActivity = game; p.GameActivityId = 5; }), P(3, "C", "C") };
 
@@ -242,7 +242,7 @@ public class ParticipantSearchTests
         };
 
         Assert.Equal([1], ParticipantSearch.Advanced(people, new ParticipantCriteria { CheckedInAt = "2027-03-31 10:05" }, SearchLogic.And, Year));
-        // Not checked in is 0000-00-00 00:00:00 in Infosys
+        // Not checked in is 0000-00-00 00:00:00 in the previous system
         Assert.Equal([2], ParticipantSearch.Advanced(people, new ParticipantCriteria { CheckedInAt = "0000-00" }, SearchLogic.And, Year));
     }
 
@@ -270,7 +270,7 @@ public class ParticipantSearchTests
     [InlineData(SearchCombination.Difference, new[] { 3 })]
     public void Combine_UsesTheResultsThemselves(SearchCombination combination, int[] expected)
     {
-        // Infosys got "Begræns" and "Træk fra" wrong with "Or" (fixed on 2026-11-11); the logic of the search
+        // The previous system got "Begræns" and "Træk fra" wrong with "Or" (fixed on 2026-11-11); the logic of the search
         // no longer matters for how it is combined
         Assert.Equal(expected, ParticipantSearch.Combine([1, 2], [2, 3], combination));
     }
@@ -279,7 +279,7 @@ public class ParticipantSearchTests
     public void Combine_WithoutAPreviousResultIsANewSearch()
     {
         Assert.Equal([2, 3], ParticipantSearch.Combine(null, [2, 3], SearchCombination.Intersection));
-        // Like Infosys, a previous search that found nobody counts as no previous search
+        // Like the previous system, a previous search that found nobody counts as no previous search
         Assert.Equal([2, 3], ParticipantSearch.Combine([], [2, 3], SearchCombination.Intersection));
     }
 

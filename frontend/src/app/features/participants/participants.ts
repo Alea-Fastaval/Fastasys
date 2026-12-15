@@ -35,7 +35,7 @@ import {
 } from './participant-list';
 import { ParticipantSearchFormComponent } from './participant-search-form/participant-search-form';
 
-// Infosys DataTables offers 10, 25, 50, 100 and All rows per page, 25 to start with; 0 is All here
+// The previous system DataTables offers 10, 25, 50, 100 and All rows per page, 25 to start with; 0 is All here
 export const PAGE_SIZES = [10, 25, 50, 100, 0] as const;
 
 interface SearchRequest {
@@ -43,9 +43,9 @@ interface SearchRequest {
   columns: ListColumn[];
 }
 
-// Infosys deltager/visalle ("Alle deltagere") and deltager/search_result ("Søgning"): the participants found by the
+// The previous system deltager/visalle ("Alle deltagere") and deltager/search_result ("Søgning"): the participants found by the
 // searches, with id, name and the added columns. The searches, the columns, the sorting and the search field are
-// kept in the URL (Infosys kept the searches in the session).
+// kept in the URL (the previous system kept the searches in the session).
 @Component({
   selector: 'app-participants',
   imports: [
@@ -70,7 +70,7 @@ export class ParticipantsComponent {
   private readonly query = inject(QueryParamsService);
   private readonly translation = inject(TranslationService);
   private readonly canEdit = inject(AuthService).hasPrivilege('participant_edit');
-  // Infosys's "ID skabeloner" (Deltagere menu, Infonaut and Admin); the API asks for the right to edit participants
+  // The previous system's "ID skabeloner" (Deltagere menu, Infonaut and Admin); the API asks for the right to edit participants
   public readonly mayEditIdCards = this.canEdit;
 
   public readonly steps = this.query.parsed('search', parseSearch);
@@ -96,7 +96,7 @@ export class ParticipantsComponent {
   public readonly organizerAreas = signal<OrganizerArea[]>([]);
   public readonly ticketTypes = signal<TicketTypeOption[]>([]);
 
-  // The columns the user may add, by their name as Infosys lists them (asort)
+  // The columns the user may add, by their name as the previous system lists them (asort)
   public readonly availableColumns = computed(() => {
     this.translation.translations();
     return LIST_COLUMNS.filter(c => this.canEdit || !EDITOR_COLUMNS.includes(c))
@@ -213,7 +213,7 @@ export class ParticipantsComponent {
     this.query.update({ columns: columns.length ? columns.join(',') : null });
   }
 
-  // Infosys "Reset kolonner": back to id and name, and the column list closes
+  // The previous system "Reset kolonner": back to id and name, and the column list closes
   public resetColumns(): void {
     this.showColumns.set(false);
     this.query.update({ columns: null });
@@ -239,7 +239,7 @@ export class ParticipantsComponent {
     });
   }
 
-  // Infosys search box: a new search replaces the searches so far; the others are combined with their result. The
+  // The previous system search box: a new search replaces the searches so far; the others are combined with their result. The
   // columns of the fields searched on are added to the list.
   public search(step: CriteriaSearchStep): void {
     const current = this.steps() ?? [];

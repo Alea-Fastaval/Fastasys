@@ -33,16 +33,16 @@ public class AmountPaidLogInterceptorTests
     }
 
     // A context whose saves are logged as made by user 3
-    private static (InfosysDbContext Db, List<string> Log) Create(string? databaseName = null)
+    private static (FastasysDbContext Db, List<string> Log) Create(string? databaseName = null)
     {
         var logger = new ListLogger();
         var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "3")]));
         var accessor = new FakeHttpContextAccessor { HttpContext = new DefaultHttpContext { User = user } };
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(databaseName ?? Guid.NewGuid().ToString())
             .AddInterceptors(new AmountPaidLogInterceptor(logger, accessor))
             .Options;
-        return (new InfosysDbContext(options), logger.Messages);
+        return (new FastasysDbContext(options), logger.Messages);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class AmountPaidLogInterceptorTests
     {
         using var factory = new TestWebApplicationFactory();
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
 
         var interceptors = db.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()?.Interceptors ?? [];
 

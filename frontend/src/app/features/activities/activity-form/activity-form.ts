@@ -58,7 +58,7 @@ export interface ActivityForm {
   wordPressId: number | null;
 }
 
-// The Infosys create form has no preselected value in its ja/nej and type selects, so the browser shows
+// The previous system create form has no preselected value in its ja/nej and type selects, so the browser shows
 // the first option: 'ja' (also for Skjult and Kan spilles flere gange) and type 'braet'.
 // New activities starting hidden and replayable is intended, not a legacy bug to fix.
 // Sprog radios default to dansk, karmatype to Ingen and max tilmeldinger to 0.
@@ -216,7 +216,7 @@ export class ActivityFormComponent implements OnInit {
     }
   }
 
-  // Infosys "Fortryd" on both the create and the edit form reports "Aktiviteten blev ikke opdateret."
+  // The previous system "Fortryd" on both the create and the edit form reports "Aktiviteten blev ikke opdateret."
   public cancel(): void {
     const id = this.activityId();
     this.notifications.showTranslated('error', 'activities.messages.notUpdated');
@@ -244,7 +244,7 @@ export class ActivityFormComponent implements OnInit {
     });
   }
 
-  // Infosys "Fortryd" on the delete confirmation goes to the list of all activities, without a message
+  // The previous system "Fortryd" on the delete confirmation goes to the list of all activities, without a message
   public cancelDelete(): void {
     this.router.navigate(['/activities']);
   }

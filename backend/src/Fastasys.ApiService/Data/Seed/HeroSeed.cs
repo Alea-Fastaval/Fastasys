@@ -2,7 +2,7 @@ using Fastasys.ApiService.Data.Entities;
 
 namespace Fastasys.ApiService.Data.Seed;
 
-// The hero force task categories in Infosys's database (gdscategories), with their ids (agreed 2026-11-26)
+// The hero force task categories in the previous system's database (gdscategories), with their ids (agreed 2026-11-26)
 public static class HeroSeed
 {
     public static readonly HeroTaskCategory[] Categories =

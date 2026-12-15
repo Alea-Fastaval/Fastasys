@@ -12,9 +12,9 @@ export interface TicketTexts {
   shortDay: (weekday: Weekday) => string;
 }
 
-// What Infosys shows on one line of the box: the line's tickets joined with ", ". On the Indgang and Overnatning
+// What the previous system shows on one line of the box: the line's tickets joined with ", ". On the Indgang and Overnatning
 // lines a ticket is "Partout" or the short name of its day ("Ons") (Indgang::getShortDescription). On the Andet line
-// it is the ticket's name (Indgang::getDescription). Infosys's " (Digital)" was dropped (the user, 2026-11-25).
+// it is the ticket's name (Indgang::getDescription). The previous system's " (Digital)" was dropped (the user, 2026-11-25).
 export function ticketLineText(tickets: ParticipantTicket[], line: TicketLine, texts: TicketTexts): string {
   return tickets
     .filter(ticket => ticket.line === line)
@@ -26,18 +26,18 @@ function ticketShortText(ticket: ParticipantTicket, texts: TicketTexts): string 
   return ticket.isAllConvention ? texts.partout : texts.shortDay(weekdayOfDate(ticket.day));
 }
 
-// What Infosys shows for a meal, without its "Udleveret"/"Ikke udleveret": the short name of the meal's day and
+// What the previous system shows for a meal, without its "Udleveret"/"Ikke udleveret": the short name of the meal's day and
 // the food, e.g. "Ons Aftensmad"
 export function mealText(meal: ParticipantMeal, shortDay: (weekday: Weekday) => string): string {
   return `${shortDay(toConventionTime(meal.time).weekday)} ${meal.category}`;
 }
 
-// The Indgang/Mad box of the Infosys participant page (visdeltager.phtml, #indgang_mad_info): the participant's
+// The Indgang/Mad box of the previous system participant page (visdeltager.phtml, #indgang_mad_info): the participant's
 // tickets on the lines Indgang, Overnatning and Andet, and a list of their meals with whether each has been handed
-// out. Each line is shown even when it is empty, like Infosys does.
+// out. Each line is shown even when it is empty, like the previous system does.
 //
 // The meals are the participant's food orders with their current handout counts.
-// Infosys's "Ret/slet" link goes to its Indgang/Mad/Wear edit page (deltager/updatemadwear), here
+// The previous system's "Ret/slet" link goes to its Indgang/Mad/Wear edit page (deltager/updatemadwear), here
 // /participants/:id/entrance-food-wear, shown to users who may change a participant's tickets or food.
 @Component({
   selector: 'app-participant-entrance-food',

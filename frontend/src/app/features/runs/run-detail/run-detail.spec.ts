@@ -100,7 +100,7 @@ describe('RunDetailComponent', () => {
     expect(element.querySelector('a[href*="karma"]')).toBeNull();
   });
 
-  it('only offers the roles the run has room for, like Infosys', () => {
+  it('only offers the roles the run has room for, like the previous system', () => {
     const fixture = render();
     const component = fixture.componentInstance;
 
@@ -178,7 +178,7 @@ describe('RunDetailComponent', () => {
     expect(component.run()?.seats.map(s => s.participantId)).toEqual([11]);
   });
 
-  it('shows the Infosys not-found text for an unknown id', () => {
+  it('shows the previous system not-found text for an unknown id', () => {
     const fixture = TestBed.createComponent(RunDetailComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));

@@ -4,12 +4,12 @@ using Fastasys.ApiService.Data.Entities;
 namespace Fastasys.ApiService.Services;
 
 /// <summary>
-/// Business rules for participants (Infosys: entities/deltagere.php and framework/functions.php).
+/// Business rules for participants (the previous system: entities/deltagere.php and framework/functions.php).
 /// </summary>
 public static partial class ParticipantRules
 {
-    // Infosys deltagere.pronouns: "none", "ask", or one or two pronoun codes.
-    // "none" is the column's default: the participant hasn't given their pronouns yet. Infosys showed it as "Ingen" and
+    // The previous system deltagere.pronouns: "none", "ask", or one or two pronoun codes.
+    // "none" is the column's default: the participant hasn't given their pronouns yet. The previous system showed it as "Ingen" and
     // let staff choose it. That was dropped on 2026-11-21 after a PR review, because nobody has no pronouns: it is
     // shown blank and can't be chosen. Participants created by staff still start with it. When the signup is ported,
     // pronouns are obligatory there, so everyone who signs up has picked some (the user, 2026-11-21).
@@ -17,7 +17,7 @@ public static partial class ParticipantRules
     public const string AskForPronouns = "ask";
     public static readonly IReadOnlyList<string> PronounCodes = ["ns", "no", "fs", "fo", "ms", "mo"];
 
-    // Infosys Deltagere's "alder": the full years from the birth date to today. Infosys's empty birth date
+    // The previous system Deltagere's "alder": the full years from the birth date to today. The previous system's empty birth date
     // (0000-00-00) gave the years since 1970; here an unknown birth date has no age.
     public static int? AgeOn(DateOnly? birthDate, DateOnly today)
     {
@@ -26,18 +26,18 @@ public static partial class ParticipantRules
         return (today.Month, today.Day).CompareTo((born.Month, born.Day)) < 0 ? age - 1 : age;
     }
 
-    // Infosys visdeltager (youngster.css) and the check-in message "Deltageren er under 18 år.": the participant is
+    // The previous system visdeltager (youngster.css) and the check-in message "Deltageren er under 18 år.": the participant is
     // under 18 on the convention's first day (Deltagere::getAge(con.start) < 18). The marking is new in Fastasys:
-    // Infosys's youngster.css doesn't exist, so its participant page showed nothing (agreed 2026-11-18).
+    // The previous system's youngster.css doesn't exist, so its participant page showed nothing (agreed 2026-11-18).
     // Not marked when the convention start isn't set. Not marked either when the birth date is unknown: here an
-    // unknown birth date has no age; in Infosys an empty one gave -1 (under 18) and 0000-00-00 a very high age.
+    // unknown birth date has no age; in the previous system an empty one gave -1 (under 18) and 0000-00-00 a very high age.
     public static bool IsUnder18(DateOnly? birthDate, DateOnly? conventionStart) =>
         conventionStart is DateOnly start && AgeOn(birthDate, start) is int age && age < 18;
 
-    // Infosys visdeltager marks "Tilmeldt" in red for a late signup. Agreed on 2026-11-18, two fixes:
-    // - Infosys compared the participant's creation time but showed the latest signup (signed_up, which the signup sets
+    // The previous system visdeltager marks "Tilmeldt" in red for a late signup. Agreed on 2026-11-18, two fixes:
+    // - the previous system compared the participant's creation time but showed the latest signup (signed_up, which the signup sets
     //   on every resubmit). Now the date shown decides: the latest signup.
-    // - Infosys read con.signupend as 00:00 at the start of that day, so a signup on the end date was already late. Now
+    // - the previous system read con.signupend as 00:00 at the start of that day, so a signup on the end date was already late. Now
     //   the end date itself is on time, as the signup e-mail tells participants: late is from 00:00 the day after,
     //   Danish time.
     // Nobody is late while the signup end isn't set.
@@ -48,13 +48,13 @@ public static partial class ParticipantRules
     public static DateOnly DanishDate(DateTime utc) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(utc, DateTimeKind.Utc), "Europe/Copenhagen"));
 
-    // Infosys Deltagere::isBusyBetween: whether the period overlaps one of the participant's busy periods. Infosys's
+    // The previous system Deltagere::isBusyBetween: whether the period overlaps one of the participant's busy periods. The previous system's
     // busy periods are the schedules of their seats (designer rows included) on time-exclusive activities, those
     // schedules' multiblocks, and their hero force shifts; multiblocks and hero force are not ported yet.
     public static bool IsBusyBetween(IEnumerable<(DateTime Start, DateTime End)> busyPeriods, DateTime start, DateTime end) =>
         busyPeriods.Any(busy => RunRules.Overlaps(start, end, busy.Start, busy.End));
 
-    // Infosys Deltagere::setInsertId gives a new participant the lowest id that isn't used. The Infonaut range
+    // The previous system Deltagere::setInsertId gives a new participant the lowest id that isn't used. The Infonaut range
     // (900-929), the id reserved for one e-mail address and the 1-5000 search window were dropped on 2026-11-11.
     // The search is bounded: it checks 1 up to the highest used id, and if all of those are taken, the next one is free.
     public static int LowestFreeId(IEnumerable<int> usedIds)
@@ -69,19 +69,19 @@ public static partial class ParticipantRules
         return checked(highest + 1);
     }
 
-    // Infosys Deltagere::normalizePhone, run on every save: trims the number and removes a Danish prefix in front
-    // of 8 digits. Infosys looks for "+dk" or "0045"; "+45" was added on 2026-11-11 (it was a bug that a number
-    // like +4512345678 kept its prefix). The pattern isn't anchored, as in Infosys.
+    // The previous system Deltagere::normalizePhone, run on every save: trims the number and removes a Danish prefix in front
+    // of 8 digits. The previous system looks for "+dk" or "0045"; "+45" was added on 2026-11-11 (it was a bug that a number
+    // like +4512345678 kept its prefix). The pattern isn't anchored, as in the previous system.
     public static string NormalizePhone(string? phone) =>
         DanishPrefix().Replace((phone ?? string.Empty).Trim(), "$2");
 
     [GeneratedRegex(@"(\+45|\+dk|0045)(\d{8})")]
     private static partial Regex DanishPrefix();
 
-    // Infosys Deltagere::normalizeEmail
+    // The previous system Deltagere::normalizeEmail
     public static string NormalizeEmail(string? email) => (email ?? string.Empty).Trim();
 
-    // The values the pronoun picker can save: "ask", one code, or two different codes. Infosys's widget could also save
+    // The values the pronoun picker can save: "ask", one code, or two different codes. The previous system's widget could also save
     // "none" ("Ingen"); not any more (2026-11-21, see PronounsNotGiven).
     public static bool IsValidPronouns(string? pronouns)
     {
@@ -96,15 +96,15 @@ public static partial class ParticipantRules
         return PronounCodes.Contains(second) && second != first;
     }
 
-    // Infosys Deltagere::getPronoun: "Spørg mig", "Hun" or "Hun/Hende", in the given language. Blank when the pronouns
-    // aren't given yet (Infosys: "Ingen"; changed 2026-11-21). The frontend's pronounText (participant-format.ts) does
+    // The previous system Deltagere::getPronoun: "Spørg mig", "Hun" or "Hun/Hende", in the given language. Blank when the pronouns
+    // aren't given yet (the previous system: "Ingen"; changed 2026-11-21). The frontend's pronounText (participant-format.ts) does
     // the same for the participant page. An unknown code is shown as it is.
     public static string PronounText(string pronouns, PreferredLanguage language)
     {
         var words = language == PreferredLanguage.English ? EnglishPronouns : DanishPronouns;
         string Word(string code) => words.GetValueOrDefault(code, code);
 
-        // "none" is four letters too, so it is checked first, as in Infosys
+        // "none" is four letters too, so it is checked first, as in the previous system
         if (pronouns == PronounsNotGiven) return string.Empty;
         if (pronouns == AskForPronouns || pronouns.Length != 4) return Word(pronouns);
         return Word(pronouns[..2]) + "/" + Word(pronouns[2..]);
@@ -132,7 +132,7 @@ public static partial class ParticipantRules
         ["mo"] = "Him"
     };
 
-    // Infosys EANToNumber: a scanned badge is turned back into a participant id. A valid EAN-8 whose first two
+    // The previous system EANToNumber: a scanned badge is turned back into a participant id. A valid EAN-8 whose first two
     // digits are the current year (two digits) holds the id in its last five digits; a valid EAN-8 from another
     // year gives its first seven digits as a number. A valid EAN-13 gives its first twelve digits as a number.
     // Anything else (wrong length, not digits, wrong check digit) is not a barcode.
@@ -158,11 +158,11 @@ public static partial class ParticipantRules
         return null;
     }
 
-    // Infosys Deltagere::getEan8Number: two-digit year, five-digit id and a check digit
+    // The previous system Deltagere::getEan8Number: two-digit year, five-digit id and a check digit
     public static string Ean8ForParticipant(int participantId, int year) =>
         NumberToEan8((year % 100).ToString("00") + participantId.ToString("00000"));
 
-    // Infosys numberToEAN8 for a 7-digit string: weights 3,1,3,1,3,1,3
+    // The previous system numberToEAN8 for a 7-digit string: weights 3,1,3,1,3,1,3
     private static string NumberToEan8(string sevenDigits)
     {
         var sum = 0;
@@ -175,7 +175,7 @@ public static partial class ParticipantRules
         return sevenDigits + CheckDigit(sum);
     }
 
-    // Infosys numberToEAN13 for a 12-digit string. Its loop starts at index 1, so the first digit is never counted
+    // The previous system numberToEAN13 for a 12-digit string. Its loop starts at index 1, so the first digit is never counted
     // (index 1, 3, ..., 11 weigh 3, index 2, 4, ..., 10 weigh 1). That is kept so the same codes are accepted.
     private static string NumberToEan13(string twelveDigits)
     {

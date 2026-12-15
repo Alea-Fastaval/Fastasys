@@ -20,7 +20,7 @@ public class KarmaPostgresTests
         var both = new Participant { FirstName = "Both" };
         var gameMaster = new Participant { FirstName = "Game master" };
         var none = new Participant { FirstName = "None" };
-        await using (var db = new InfosysDbContext(database.Options))
+        await using (var db = new FastasysDbContext(database.Options))
         {
             await db.Database.MigrateAsync(Ct);
             var schedule = new Schedule
@@ -62,8 +62,8 @@ public class KarmaPostgresTests
         }
 
         var commands = new QueryCounter();
-        await using var counted = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>(database.Options).AddInterceptors(commands).Options
+        await using var counted = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>(database.Options).AddInterceptors(commands).Options
         );
         var service = new KarmaService(counted);
 

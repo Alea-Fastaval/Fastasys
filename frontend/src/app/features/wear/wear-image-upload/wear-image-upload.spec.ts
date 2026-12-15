@@ -26,7 +26,7 @@ describe('uploadErrorKey', () => {
   });
 });
 
-describe('WearImageUploadComponent (Infosys wear/upload-image)', () => {
+describe('WearImageUploadComponent (the previous system wear/upload-image)', () => {
   let http: HttpTestingController;
 
   afterEach(() => http.verify());
@@ -72,7 +72,7 @@ describe('WearImageUploadComponent (Infosys wear/upload-image)', () => {
     http.expectNone('/api/wear-images');
   });
 
-  it("shows Infosys's messages when the file isn't an image or the name is taken", async () => {
+  it("shows the previous system's messages when the file isn't an image or the name is taken", async () => {
     const { component } = await render();
 
     component.file.set(file);

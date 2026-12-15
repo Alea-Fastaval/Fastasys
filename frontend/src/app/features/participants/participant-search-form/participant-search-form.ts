@@ -29,7 +29,7 @@ import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { ticketSearchText, translatedShortDay } from '../../tickets/ticket-texts';
 
-// The Infosys ja/nej selects start empty, which means the field is not used
+// The previous system ja/nej selects start empty, which means the field is not used
 export type YesNoChoice = '' | 'ja' | 'nej';
 
 export interface SearchForm {
@@ -69,7 +69,7 @@ export interface SearchForm {
   combination: SearchCombination;
 }
 
-// Infosys's search box: every field empty, Fødselsdato "Før", Søgelogik "And" and "Ny søgning"
+// The previous system's search box: every field empty, Fødselsdato "Før", Søgelogik "And" and "Ny søgning"
 export function newSearchForm(): SearchForm {
   return {
     id: '',
@@ -138,7 +138,7 @@ const YES_NO_FIELDS = [
 ] as const;
 const NUMBER_FIELDS = ['categoryId', 'desiredHeroTasks', 'desiredActivities', 'organizerAreaId'] as const;
 
-// Like the Infosys search box's script, only the fields that have a value are sent
+// Like the previous system search box's script, only the fields that have a value are sent
 export function toSearchStep(form: SearchForm): CriteriaSearchStep {
   const criteria: ParticipantCriteria = {};
   const set = criteria as Record<string, unknown>;
@@ -155,9 +155,9 @@ export function toSearchStep(form: SearchForm): CriteriaSearchStep {
   return { criteria, logic: form.logic, combination: form.combination };
 }
 
-// Infosys ParticipantController search box ("Søg" on the participant list). Its "Reset" button is left out: in
-// Infosys it searches instead of clearing the box (reported 2026-11-11). Its Mad section is left out: Fastasys's food
-// is main's model, not Infosys's meal times.
+// The previous system ParticipantController search box ("Søg" on the participant list). Its "Reset" button is left out: in
+// The previous system it searches instead of clearing the box (reported 2026-11-11). Its Mad section is left out: Fastasys's food
+// is main's model, not the previous system's meal times.
 @Component({
   selector: 'app-participant-search-form',
   imports: [
@@ -179,7 +179,7 @@ export class ParticipantSearchFormComponent {
   public readonly categories = input<ParticipantCategory[]>([]);
   // Sorted by Danish name
   public readonly organizerAreas = input<OrganizerArea[]>([]);
-  // In id order (Infosys getAllIndgang)
+  // In id order (the previous system getAllIndgang)
   public readonly ticketTypes = input<TicketTypeOption[]>([]);
   public readonly searched = output<CriteriaSearchStep>();
   private readonly shortDay = translatedShortDay(inject(TranslationService));
@@ -215,7 +215,7 @@ export class ParticipantSearchFormComponent {
   public readonly languages = PARTICIPANT_LANGUAGES;
   public readonly logics = SEARCH_LOGICS;
   public readonly combinations = SEARCH_COMBINATIONS;
-  // The text fields, in the order of the Infosys search box
+  // The text fields, in the order of the previous system search box
   public readonly personalTextFields = [
     'firstName',
     'lastName',

@@ -14,7 +14,7 @@ import {
 
 const row = (id: number, name: string, values: Record<string, unknown> = {}): ParticipantRow => ({ id, name, values });
 
-describe('cellText (what Infosys shows in the list)', () => {
+describe('cellText (what the previous system shows in the list)', () => {
   const text = (column: ListColumn, value: unknown) => cellText(column, value, 'ja', 'nej');
 
   it('shows the stored values', () => {
@@ -39,7 +39,7 @@ describe('filterRows (the list’s search field)', () => {
   const rows = [row(1, 'Anna Hansen', { city: 'Aarhus' }), row(12, 'Bo Jensen', { city: 'Odense' })];
   const texts = (r: ParticipantRow) => [String(r.values['city'])];
 
-  it('finds a full name, which Infosys could not (fixed)', () => {
+  it('finds a full name, which the previous system could not (fixed)', () => {
     expect(filterRows(rows, 'anna hansen', texts).map(r => r.id)).toEqual([1]);
   });
 
@@ -75,7 +75,7 @@ describe('sortRows', () => {
   });
 });
 
-describe('columnsUsedBy (Infosys activateUsedFields)', () => {
+describe('columnsUsedBy (the previous system activateUsedFields)', () => {
   it('shows the check-in column once when both check-in filters are used', () => {
     expect(columnsUsedBy({ isCheckedIn: true, checkedInAt: '2027-03-24' })).toEqual(['checkedInAt']);
   });
@@ -122,7 +122,7 @@ describe('the searches in the URL', () => {
     '[{"criteria":{"tickets":[{"ticketTypeId":"4","has":true}]},"logic":"And","combination":"New"}]',
     '[{"criteria":{"tickets":[{"ticketTypeId":4,"has":"ja"}]},"logic":"And","combination":"New"}]',
     '[{"criteria":{"tickets":[{"ticketTypeId":4,"has":true,"x":1}]},"logic":"And","combination":"New"}]',
-    // The Mad section isn't searchable (food is main's model, not Infosys's meal times)
+    // The Mad section isn't searchable (food is main's model, not the previous system's meal times)
     '[{"criteria":{"meals":[{"mealTimeId":10,"has":true}]},"logic":"And","combination":"New"}]',
   ])('refuses %s', value => {
     expect(() => parseSearch(value)).toThrow(UnknownQueryParamError);

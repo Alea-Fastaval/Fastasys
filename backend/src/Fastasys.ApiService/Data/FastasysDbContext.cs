@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Data;
 
-public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbContext(options)
+public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
@@ -179,7 +179,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             payment.Property(row => row.ReversalReason).HasMaxLength(1000);
         });
 
-        // Infosys deltagere: brugerkategori_id, country and game_id have foreign keys without ON DELETE CASCADE;
+        // The previous system deltagere: brugerkategori_id, country and game_id have foreign keys without ON DELETE CASCADE;
         // work_area has ON UPDATE CASCADE only
         modelBuilder.Entity<Participant>(participant =>
         {
@@ -225,21 +225,21 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 product.HasIndex(item => new { item.OutletId, item.Sku }).IsUnique();
             });
 
-            // Infosys participantidtemplates cascades on template delete: the participant gets the category's template
+            // The previous system participantidtemplates cascades on template delete: the participant gets the category's template
             participant.HasOne(p => p.IdCardTemplate)
                 .WithMany()
                 .HasForeignKey(p => p.IdCardTemplateId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
-        // Infosys brugerkategorier_idtemplates cascades on template delete: the category has no template then
+        // The previous system brugerkategorier_idtemplates cascades on template delete: the category has no template then
         modelBuilder.Entity<ParticipantCategory>()
             .HasOne(c => c.IdCardTemplate)
             .WithMany()
             .HasForeignKey(c => c.IdCardTemplateId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        // Infosys idtemplates_items cascades with its template
+        // The previous system idtemplates_items cascades with its template
         modelBuilder.Entity<IdCardTemplateItem>(item =>
         {
             item.HasOne(i => i.Template)
@@ -250,7 +250,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             item.Property(i => i.DataSource).HasConversion<string>();
         });
 
-        // Infosys participantphotoidentifiers cascades with the participant
+        // The previous system participantphotoidentifiers cascades with the participant
         modelBuilder.Entity<ParticipantPhoto>()
             .HasOne(p => p.Participant)
             .WithOne()
@@ -324,7 +324,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             activity.Property(a => a.AutoSignupCategory).HasConversion<string>();
         });
 
-        // Infosys refuses to delete an activity that still has runs (afviklinger FK without cascade)
+        // The previous system refuses to delete an activity that still has runs (afviklinger FK without cascade)
         modelBuilder
             .Entity<Schedule>()
             .HasOne(s => s.Activity)
@@ -332,7 +332,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             .HasForeignKey(s => s.ActivityId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Infosys hold: unique (afvikling_id, holdnummer); its foreign keys have no ON DELETE CASCADE
+        // The previous system hold: unique (afvikling_id, holdnummer); its foreign keys have no ON DELETE CASCADE
         modelBuilder.Entity<Run>(run =>
         {
             run.HasOne(r => r.Schedule)
@@ -343,7 +343,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             run.HasIndex(r => new { r.ScheduleId, r.Number }).IsUnique();
         });
 
-        // Infosys pladser: primary key (hold_id, pladsnummer), unique (hold_id, deltager_id), no ON DELETE CASCADE
+        // The previous system pladser: primary key (hold_id, pladsnummer), unique (hold_id, deltager_id), no ON DELETE CASCADE
         modelBuilder.Entity<RunSeat>(seat =>
         {
             seat.HasKey(s => new { s.RunId, s.SeatNumber });
@@ -359,9 +359,9 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             seat.Property(s => s.Role).HasConversion<string>();
         });
 
-        // Infosys deltagere_tilmeldinger has the primary key (deltager_id, prioritet, afvikling_id) and foreign keys
+        // The previous system deltagere_tilmeldinger has the primary key (deltager_id, prioritet, afvikling_id) and foreign keys
         // without ON DELETE CASCADE. Agreed on 2026-11-13: the key is participant + schedule + role instead; deleting a
-        // participant removes their wishes (Infosys's code does that), and a schedule with wishes can't be deleted.
+        // participant removes their wishes (the previous system's code does that), and a schedule with wishes can't be deleted.
         modelBuilder.Entity<ScheduleSignup>(signup =>
         {
             signup.HasKey(s => new { s.ParticipantId, s.ScheduleId, s.Role });
@@ -415,8 +415,8 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // Infosys deltagere_indgang has the primary key (deltager_id, indgang_id) and foreign keys without ON DELETE
-        // CASCADE. Deleting a participant removes their tickets (Infosys's code does that); a ticket type that
+        // The previous system deltagere_indgang has the primary key (deltager_id, indgang_id) and foreign keys without ON DELETE
+        // CASCADE. Deleting a participant removes their tickets (the previous system's code does that); a ticket type that
         // participants have can't be deleted.
         modelBuilder.Entity<ParticipantTicket>(ticket =>
         {
@@ -442,7 +442,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // The 7 Infosys categories are seeded with ids 1-7, so new categories start after them
+        // The 7 the previous system categories are seeded with ids 1-7, so new categories start after them
         modelBuilder.Entity<HeroTaskCategory>(category =>
         {
             category.Property(c => c.Id).HasIdentityOptions(startValue: HeroTaskCategory.FirstNewId);
@@ -468,9 +468,9 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
         modelBuilder.Entity<FoodOffer>().HasOne(offer => offer.Order).WithMany(order => order.Offers)
             .HasForeignKey(offer => new { offer.ParticipantId, offer.FoodTypeId, offer.OrderDate });
 
-        // Infosys deltagere_gdstilmeldinger: primary key (deltager_id, period, category_id), foreign keys without ON
-        // DELETE CASCADE. Deleting a participant removes their availability (Infosys's code does that,
-        // Deltagere::removeDiySignup); a category that is used can't be deleted. "Any category" (Infosys 0) is a missing
+        // The previous system deltagere_gdstilmeldinger: primary key (deltager_id, period, category_id), foreign keys without ON
+        // DELETE CASCADE. Deleting a participant removes their availability (the previous system's code does that,
+        // Deltagere::removeDiySignup); a category that is used can't be deleted. "Any category" (the previous system 0) is a missing
         // category, unique like any other.
         modelBuilder.Entity<ParticipantHeroAvailability>(availability =>
         {
@@ -497,7 +497,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 .AreNullsDistinct(false);
         });
 
-        // Infosys wearpriser: unique (wear_id, brugerkategori_id), foreign keys without ON DELETE CASCADE; Infosys deleted
+        // The previous system wearpriser: unique (wear_id, brugerkategori_id), foreign keys without ON DELETE CASCADE; the previous system deleted
         // a wear type's prices before the type. A price that participants have ordered can't be deleted.
         modelBuilder.Entity<WearPrice>(price =>
         {
@@ -512,7 +512,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             price.HasIndex(p => new { p.WearTypeId, p.ParticipantCategoryId }).IsUnique();
         });
 
-        // The 19 Infosys sizes are seeded with ids 1-19, so new attributes start after them
+        // The 19 the previous system sizes are seeded with ids 1-19, so new attributes start after them
         modelBuilder.Entity<WearAttribute>(attribute =>
         {
             attribute.Property(a => a.Kind).HasConversion<string>();
@@ -520,8 +520,8 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
             attribute.HasData(WearSeed.Sizes);
         });
 
-        // Infosys wear_attribute_available: primary key (wear_id, attribute_id, variant), both foreign keys ON DELETE
-        // CASCADE. Infosys has no way to delete an attribute, so the attribute side is RESTRICT here.
+        // The previous system wear_attribute_available: primary key (wear_id, attribute_id, variant), both foreign keys ON DELETE
+        // CASCADE. The previous system has no way to delete an attribute, so the attribute side is RESTRICT here.
         modelBuilder.Entity<WearVariantAttribute>(variant =>
         {
             variant.HasKey(v => new { v.WearTypeId, v.Variant, v.AttributeId });
@@ -535,8 +535,8 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // Infosys deltagere_wear_order: foreign keys without ON DELETE CASCADE. Deleting a participant removes their
-        // orders (Infosys's code does that, Deltagere::removeAllWear); an ordered price can't be deleted.
+        // The previous system deltagere_wear_order: foreign keys without ON DELETE CASCADE. Deleting a participant removes their
+        // orders (the previous system's code does that, Deltagere::removeAllWear); an ordered price can't be deleted.
         modelBuilder.Entity<ParticipantWearOrder>(order =>
         {
             order.HasOne(o => o.Participant)
@@ -549,7 +549,7 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // Infosys deltagere_wear_order_attributes: primary key (order_id, attribute_id), cascades with the order
+        // The previous system deltagere_wear_order_attributes: primary key (order_id, attribute_id), cascades with the order
         modelBuilder.Entity<ParticipantWearOrderAttribute>(attribute =>
         {
             attribute.HasKey(a => new { a.OrderId, a.AttributeId });
@@ -563,10 +563,10 @@ public class InfosysDbContext(DbContextOptions<InfosysDbContext> options) : DbCo
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // Infosys refused to upload a second file with the same name
+        // The previous system refused to upload a second file with the same name
         modelBuilder.Entity<WearImage>().HasIndex(i => i.FileName).IsUnique();
 
-        // Infosys wear_image_connection: primary key (image_id, wear_id, attribute_id), cascades with the image and the
+        // The previous system wear_image_connection: primary key (image_id, wear_id, attribute_id), cascades with the image and the
         // wear type. "Alle" was a special attribute row; here it is a missing attribute, unique like any other.
         modelBuilder.Entity<WearImageLink>(link =>
         {

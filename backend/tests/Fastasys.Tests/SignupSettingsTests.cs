@@ -53,7 +53,7 @@ public class SignupSettingsTests(TestWebApplicationFactory factory) : IClassFixt
             return factory.CreateClient();
         var username = $"signup-settings-{Guid.NewGuid():N}";
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var role = new Role { Name = admin ? "Admin" : username };
         role.RolePrivileges.Add(
             new RolePrivilege
@@ -179,7 +179,7 @@ public class SignupSettingsTests(TestWebApplicationFactory factory) : IClassFixt
     public async Task UpgradeKeepsAnArmedLegacyScheduleAndPersistsExactNewOpeningTime()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync("20261211213224_MakeSignupDatesEditable", Ct);
         await db.Database.ExecuteSqlRawAsync(
@@ -209,7 +209,7 @@ public class SignupSettingsTests(TestWebApplicationFactory factory) : IClassFixt
         Assert.IsType<ConflictObjectResult>((await settings.UpdateDates(update, Ct)).Result);
 
         // A new DbContext (the next HTTP request) reads the saved settings and preserves seconds.
-        await using var fresh = new InfosysDbContext(database.Options);
+        await using var fresh = new FastasysDbContext(database.Options);
         var status = new SignupStatusController(fresh, defaults, clock);
         var reloaded = Value(await CreateController(fresh, defaults, clock, new ListLogger()).Get(Ct));
         Assert.Equal(opening, reloaded.SignupStartLocal);
@@ -252,12 +252,12 @@ public class SignupSettingsTests(TestWebApplicationFactory factory) : IClassFixt
         Assert.Empty(db.SignupSettings);
     }
 
-    private static InfosysDbContext CreateInMemory() => new(
-        new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+    private static FastasysDbContext CreateInMemory() => new(
+        new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
     );
 
     private static SignupSettingsController CreateController(
-        InfosysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock, ListLogger logger
+        FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock, ListLogger logger
     ) => new(db, convention, clock, logger)
     {
         ControllerContext = new ControllerContext

@@ -6,7 +6,7 @@ using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
-// Infosys: every activity admin page requires a logged-in user whose role grants the Activity controller method.
+// The previous system: every activity admin page requires a logged-in user whose role grants the Activity controller method.
 // Fastasys maps that onto the activity_view / activity_edit privileges.
 public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
 {
@@ -122,7 +122,7 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
     [Fact]
     public async Task Activity_HasNoMaximumAge()
     {
-        // Agreed deviation: Infosys had a maximum age (activityageranges 'max'); Fastasys only keeps the minimum.
+        // Agreed deviation: the previous system had a maximum age (activityageranges 'max'); Fastasys only keeps the minimum.
         var client = await _testHelper.CreateClientWithPrivilegeAsync(["activity_edit", "activity_view"]);
         var ct = TestContext.Current.CancellationToken;
         var body = JsonSerializer
@@ -144,7 +144,7 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
         Assert.False(json.RootElement.TryGetProperty("maxAge", out _));
     }
 
-    // Infosys shows the activity page's signup tables to everyone who may see the activity page
+    // The previous system shows the activity page's signup tables to everyone who may see the activity page
     [Fact]
     public async Task SignupTables_AreOpenToTheActivityViewRight()
     {

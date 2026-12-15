@@ -15,7 +15,7 @@ const rows: ParticipantRow[] = Array.from({ length: 30 }, (_, i) => ({
   values: { city: i % 2 === 0 ? 'Aarhus' : 'Odense', adminNote: '' },
 }));
 
-describe('ParticipantsComponent (Infosys deltager/visalle and search_result)', () => {
+describe('ParticipantsComponent (the previous system deltager/visalle and search_result)', () => {
   let httpMock: HttpTestingController;
   let canEdit: boolean;
 

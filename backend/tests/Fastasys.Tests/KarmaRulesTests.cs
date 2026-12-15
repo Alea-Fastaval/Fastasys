@@ -3,7 +3,7 @@ using Fastasys.ApiService.Services;
 
 namespace Fastasys.Tests;
 
-// Compatibility target: Infosys Model::buildKarma, rather than its older Medium/Small test rules.
+// Compatibility target: the previous system Model::buildKarma, rather than its older Medium/Small test rules.
 public class KarmaRulesTests
 {
     [Fact]

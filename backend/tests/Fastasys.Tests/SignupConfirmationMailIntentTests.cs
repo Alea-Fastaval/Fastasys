@@ -29,7 +29,7 @@ public sealed class SignupConfirmationMailIntentTests
     );
 
     private static SignupController Signup(
-        InfosysDbContext db,
+        FastasysDbContext db,
         IOptions<SignupConfirmationMailOptions>? record = null
     ) =>
         new(
@@ -46,7 +46,7 @@ public sealed class SignupConfirmationMailIntentTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private static async Task PrepareAsync(InfosysDbContext db)
+    private static async Task PrepareAsync(FastasysDbContext db)
     {
         if (db.Database.IsNpgsql())
             await db.Database.MigrateAsync(Ct);
@@ -71,11 +71,11 @@ public sealed class SignupConfirmationMailIntentTests
                             {
                                 Items =
                                 [
-                                    new() { InfosysId = "participant", Required = true },
-                                    new() { InfosysId = "fornavn", Required = true },
-                                    new() { InfosysId = "birthdate" },
-                                    new() { InfosysId = "email" },
-                                    new() { InfosysId = "main_lang" },
+                                    new() { FieldKey = "participant", Required = true },
+                                    new() { FieldKey = "fornavn", Required = true },
+                                    new() { FieldKey = "birthdate" },
+                                    new() { FieldKey = "email" },
+                                    new() { FieldKey = "main_lang" },
                                 ],
                             },
                             new SignupSectionDefinition { Module = "pronouns" },
@@ -121,10 +121,10 @@ public sealed class SignupConfirmationMailIntentTests
     [Fact]
     public async Task DefaultConfigurationDoesNotRecordMailIntent()
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
-        await using var db = new InfosysDbContext(options);
+        await using var db = new FastasysDbContext(options);
         await PrepareAsync(db);
         var signup = Signup(db, Options.Create(new SignupConfirmationMailOptions()));
         var token = await SubmitAsync(signup);
@@ -140,7 +140,7 @@ public sealed class SignupConfirmationMailIntentTests
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
         var options = database.Options;
         string token;
-        await using (var db = new InfosysDbContext(options))
+        await using (var db = new FastasysDbContext(options))
         {
             await PrepareAsync(db);
             token = await SubmitAsync(Signup(db, Record));
@@ -148,8 +148,8 @@ public sealed class SignupConfirmationMailIntentTests
         }
 
         // Separate DbContexts and PostgreSQL connections, as real browser requests use.
-        await using var first = new InfosysDbContext(options);
-        await using var second = new InfosysDbContext(options);
+        await using var first = new FastasysDbContext(options);
+        await using var second = new FastasysDbContext(options);
         var results = await Task.WhenAll(
             Signup(first, Record).Confirm(new() { Token = token }, Ct),
             Signup(second, Record).Confirm(new() { Token = token }, Ct)
@@ -166,7 +166,7 @@ public sealed class SignupConfirmationMailIntentTests
                 .Result.Errors.ToJsonString()
         );
 
-        await using var dbAfter = new InfosysDbContext(options);
+        await using var dbAfter = new FastasysDbContext(options);
         var intent = await dbAfter.SignupConfirmationMailIntents.Include(row => row.SignupSubmission).SingleAsync(Ct);
         Assert.Equal(SignupConfirmationMailState.HeldForReview, intent.State);
         Assert.Equal(SignupConfirmationMailKind.NewSignup, intent.Kind);
@@ -198,7 +198,7 @@ public sealed class SignupConfirmationMailIntentTests
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
         var options = database.Options;
         string token;
-        await using (var db = new InfosysDbContext(options))
+        await using (var db = new FastasysDbContext(options))
         {
             await PrepareAsync(db);
             token = await SubmitAsync(Signup(db, Record));
@@ -209,7 +209,7 @@ public sealed class SignupConfirmationMailIntentTests
             await Assert.ThrowsAsync<DbUpdateException>(() => Signup(db, Record).Confirm(new() { Token = token }, Ct));
         }
 
-        await using var verify = new InfosysDbContext(options);
+        await using var verify = new FastasysDbContext(options);
         Assert.Empty(await verify.SignupConfirmationMailIntents.ToListAsync(Ct));
         Assert.Empty(await verify.Participants.ToListAsync(Ct));
         var submission = await verify.SignupSubmissions.SingleAsync(Ct);
@@ -231,10 +231,10 @@ public sealed class SignupConfirmationMailIntentTests
         string email
     )
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
-        using var db = new InfosysDbContext(options);
+        using var db = new FastasysDbContext(options);
         var participant = new Participant
         {
             Id = 1,

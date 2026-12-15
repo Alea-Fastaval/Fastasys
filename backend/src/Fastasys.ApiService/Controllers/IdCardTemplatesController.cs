@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
 
-// A template on the Infosys "ID skabeloner" page (id-templates). Width and Height are the background's size in pixels.
+// A template on the previous system "ID skabeloner" page (id-templates). Width and Height are the background's size in pixels.
 public record IdCardTemplateDto(int Id, string Name, int Width, int Height, bool HasBackground, IReadOnlyList<IdCardTemplateItemDto> Items);
 
 // An item on a template; DataSource is set for text items only
@@ -17,10 +17,10 @@ public record IdCardTemplateItemDto(IdCardItemType Type, int X, int Y, int Width
 
 public record CreateIdCardTemplateDto(string? Name);
 
-// Infosys's editor saves the whole template after every change: the name and all items
+// The previous system's editor saves the whole template after every change: the name and all items
 public record UpdateIdCardTemplateDto(string? Name, IReadOnlyList<IdCardTemplateItemDto>? Items);
 
-// A new background as a data URL ("data:image/png;base64,..."), like Infosys's editor sends it
+// A new background as a data URL ("data:image/png;base64,..."), like the previous system's editor sends it
 public record IdCardBackgroundDto(string? Image);
 
 // "Kategori-skabeloner": a participant category and its template
@@ -28,26 +28,26 @@ public record CategoryIdCardTemplateDto(int CategoryId, string Name, int? Templa
 
 public record UpdateCategoryIdCardTemplateDto(int? TemplateId);
 
-// Infosys IdTemplateController (the "ID skabeloner" page, which its menu shows to Infonaut and Admin). Here it takes the
+// The previous system IdTemplateController (the "ID skabeloner" page, which its menu shows to Infonaut and Admin). Here it takes the
 // right to edit participants, like the rest of the ID cards.
 [ApiController]
 [Route("api/id-card-templates")]
 [Authorize(Policy = "ParticipantManagement")]
 public class IdCardTemplatesController : ControllerBase
 {
-    // Infosys idtemplates.name is VARCHAR(128)
+    // The previous system idtemplates.name is VARCHAR(128)
     private const int MaxNameLength = 128;
 
-    private readonly InfosysDbContext _db;
+    private readonly FastasysDbContext _db;
     private readonly ILogger<IdCardTemplatesController> _logger;
 
-    public IdCardTemplatesController(InfosysDbContext db, ILogger<IdCardTemplatesController> logger)
+    public IdCardTemplatesController(FastasysDbContext db, ILogger<IdCardTemplatesController> logger)
     {
         _db = db;
         _logger = logger;
     }
 
-    // Infosys IdTemplateModel::fetchTemplateData: every template with its items, in id order
+    // The previous system IdTemplateModel::fetchTemplateData: every template with its items, in id order
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<IdCardTemplateDto>>> GetAll() =>
         Ok(await Templates(_ => true).ToListAsync());
@@ -70,7 +70,7 @@ public class IdCardTemplatesController : ControllerBase
         return background == null ? NotFound(new { message = "No background" }) : File(background.Background!, background.BackgroundContentType!);
     }
 
-    // Infosys IdTemplateController::createTemplate: a new, empty template with the given name (the page trims it)
+    // The previous system IdTemplateController::createTemplate: a new, empty template with the given name (the page trims it)
     [HttpPost]
     public async Task<ActionResult<IdCardTemplateDto>> Create([FromBody] CreateIdCardTemplateDto dto)
     {
@@ -86,7 +86,7 @@ public class IdCardTemplatesController : ControllerBase
         return CreatedAtAction(nameof(Get), new { id = template.Id }, ToDto(template));
     }
 
-    // Infosys IdTemplateModel::updateTemplate: the name and all items (the items are replaced)
+    // The previous system IdTemplateModel::updateTemplate: the name and all items (the items are replaced)
     [HttpPut("{id:int}")]
     public async Task<ActionResult<IdCardTemplateDto>> Update(int id, [FromBody] UpdateIdCardTemplateDto dto)
     {
@@ -106,7 +106,7 @@ public class IdCardTemplatesController : ControllerBase
             Width = i.Width,
             Height = i.Height,
             Rotation = i.Rotation,
-            // Infosys stores '' for photos and barcodes
+            // The previous system stores '' for photos and barcodes
             DataSource = i.Type == IdCardItemType.Text ? i.DataSource : null
         }).ToList();
         await _db.SaveChangesAsync();
@@ -115,7 +115,7 @@ public class IdCardTemplatesController : ControllerBase
         return Ok(ToDto(template));
     }
 
-    // Infosys IdTemplateModel::handleTemplateBackground: a PNG, JPEG or GIF image; the card gets its size
+    // The previous system IdTemplateModel::handleTemplateBackground: a PNG, JPEG or GIF image; the card gets its size
     [HttpPut("{id:int}/background")]
     [RequestSizeLimit(16 * 1024 * 1024)]
     public async Task<ActionResult<IdCardTemplateDto>> UpdateBackground(int id, [FromBody] IdCardBackgroundDto dto)
@@ -137,8 +137,8 @@ public class IdCardTemplatesController : ControllerBase
         return Ok(ToDto(template));
     }
 
-    // Infosys idtemplate.js copyTemplateHandler: a new template "Copy of {name}" with the same background and items.
-    // Infosys's copy pointed at the original's background file, so a new background on the original changed the copy
+    // The previous system idtemplate.js copyTemplateHandler: a new template "Copy of {name}" with the same background and items.
+    // The previous system's copy pointed at the original's background file, so a new background on the original changed the copy
     // too; here the copy gets its own.
     [HttpPost("{id:int}/copy")]
     public async Task<ActionResult<IdCardTemplateDto>> Copy(int id)
@@ -172,8 +172,8 @@ public class IdCardTemplatesController : ControllerBase
         return CreatedAtAction(nameof(Get), new { id = copy.Id }, ToDto(copy));
     }
 
-    // Infosys IdTemplateModel::deleteTemplate. The categories and participants that used it fall back: a category has
-    // no template then, and a participant gets their category's (Infosys's foreign keys cascade).
+    // The previous system IdTemplateModel::deleteTemplate. The categories and participants that used it fall back: a category has
+    // no template then, and a participant gets their category's (the previous system's foreign keys cascade).
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -197,7 +197,7 @@ public class IdCardTemplatesController : ControllerBase
         return NoContent();
     }
 
-    // "Kategori-skabeloner" (Infosys IdTemplateModel::fetchCategoryData): every category with its template, in id order
+    // "Kategori-skabeloner" (the previous system IdTemplateModel::fetchCategoryData): every category with its template, in id order
     [HttpGet("categories")]
     public async Task<ActionResult<IReadOnlyList<CategoryIdCardTemplateDto>>> GetCategories() =>
         Ok(await _db.ParticipantCategories
@@ -206,7 +206,7 @@ public class IdCardTemplatesController : ControllerBase
             .Select(c => new CategoryIdCardTemplateDto(c.Id, c.Name, c.IdCardTemplateId))
             .ToListAsync());
 
-    // Infosys IdTemplateModel::updateCategoryTemplate: the empty choice (null or 0) removes the category's template
+    // The previous system IdTemplateModel::updateCategoryTemplate: the empty choice (null or 0) removes the category's template
     [HttpPut("categories/{categoryId:int}")]
     public async Task<IActionResult> UpdateCategory(int categoryId, [FromBody] UpdateCategoryIdCardTemplateDto dto)
     {
@@ -253,7 +253,7 @@ public class IdCardTemplatesController : ControllerBase
             t.Background != null,
             t.Items.Select(i => new IdCardTemplateItemDto(i.Type, i.X, i.Y, i.Width, i.Height, i.Rotation, i.DataSource)).ToList());
 
-    // Infosys stores positions and sizes as unsigned numbers; the editor keeps the rotation within 0-359 and gives a
+    // The previous system stores positions and sizes as unsigned numbers; the editor keeps the rotation within 0-359 and gives a
     // text item a data source
     private static (bool IsValid, string Error) ValidateUpdate(UpdateIdCardTemplateDto dto)
     {

@@ -32,13 +32,13 @@ public record SheetWearDto(string Name, string NameEnglish, int Quantity, IReadO
 
 public record SheetWearVariantDto(string Name, string NameEnglish);
 
-// Infosys ParticipantController::showSignupDetails and participant/external.phtml: use current allocations, not
+// The previous system ParticipantController::showSignupDetails and participant/external.phtml: use current allocations, not
 // registration wishes. This first slice is a staff preview only; no public authentication or sending.
 [ApiController]
 [Authorize(Policy = "ParticipantManagement")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/participants/{participantId:int}/sheet")]
-public class ParticipantSheetController(InfosysDbContext db) : ControllerBase
+public class ParticipantSheetController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<ParticipantSheetDto>> Get(int participantId, CancellationToken ct)

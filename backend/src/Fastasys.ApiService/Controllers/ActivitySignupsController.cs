@@ -7,13 +7,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
 
-// The "Tilmeldinger" table under one schedule of the Infosys activity page (visaktivitet.phtml, .afviklingsbox-signups)
+// The "Tilmeldinger" table under one schedule of the previous system activity page (visaktivitet.phtml, .afviklingsbox-signups)
 public record ScheduleSignupsDto(int ScheduleId, IReadOnlyList<SignupPoolRowDto> Signups);
 
-// A row of the table. Infosys shows: an SL icon for a game master wish, the name (linked to the participant), Pri,
+// A row of the table. The previous system shows: an SL icon for a game master wish, the name (linked to the participant), Pri,
 // karma, age, a heart, a language flag and a note icon; hovering the row shows the language, age, wanted activities
 // and the note.
-// - Name is the chosen name (agreed 2026-11-21; Infosys shows fornavn and efternavn).
+// - Name is the chosen name (agreed 2026-11-21; the previous system shows fornavn and efternavn).
 // - Karma is the participant's current total, the same as the runs show (KarmaService).
 // - Age is null when the birth date is unknown.
 // - Language is "dk", "uk" or null (see SignupRules.LanguageFlag); ActivityLanguages is what the hover shows.
@@ -37,19 +37,19 @@ public record SignupPoolRowDto(
     bool IsLocked,
     bool IsDoubleBooked);
 
-// Infosys ActivityController::visAktivitet's signup tables (with ActivityModel::getDoubleBookings and
-// getDesiredActivityStats). Everyone who can see the activity page sees them, as in Infosys. Placing a participant on a
-// run by dragging uses the runs' seat endpoints (Infosys groups/scheduleparticipant).
+// The previous system ActivityController::visAktivitet's signup tables (with ActivityModel::getDoubleBookings and
+// getDesiredActivityStats). Everyone who can see the activity page sees them, as in the previous system. Placing a participant on a
+// run by dragging uses the runs' seat endpoints (the previous system groups/scheduleparticipant).
 [ApiController]
 [Route("api/activities/{activityId:int}/signups")]
 [Authorize(Policy = "ActivityView")]
 public class ActivitySignupsController : ControllerBase
 {
-    private readonly InfosysDbContext _db;
+    private readonly FastasysDbContext _db;
     private readonly IAuthorizationService _authorization;
     private readonly KarmaService _karma;
 
-    public ActivitySignupsController(InfosysDbContext db, IAuthorizationService authorization, KarmaService karma)
+    public ActivitySignupsController(FastasysDbContext db, IAuthorizationService authorization, KarmaService karma)
     {
         _db = db;
         _authorization = authorization;
@@ -118,7 +118,7 @@ public class ActivitySignupsController : ControllerBase
             schedule.Id,
             wishes
                 .Where(w => w.ScheduleId == schedule.Id)
-                // Infosys Afviklinger::getSignupByType: game masters first, then by priority
+                // The previous system Afviklinger::getSignupByType: game masters first, then by priority
                 .OrderBy(w => w.Role == RunSeatRole.GameMaster ? 0 : 1)
                 .ThenBy(w => w.Priority)
                 .ThenBy(w => w.ParticipantId)

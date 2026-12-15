@@ -2,7 +2,7 @@ using Fastasys.ApiService.Data.Entities;
 
 namespace Fastasys.ApiService.Data.Seed;
 
-// The sizes Infosys's migration 1034-wear-variants.sql created, in its order (agreed 2026-11-26)
+// The sizes the previous system's migration 1034-wear-variants.sql created, in its order (agreed 2026-11-26)
 public static class WearSeed
 {
     private static readonly (string Danish, string English)[] SizeNames =

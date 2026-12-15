@@ -8,20 +8,20 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Fastasys.Tests;
 
-// Pins the Infosys behaviour of aktivitet/visalle, aktivitet/vis, aktivitet/opret, aktivitet/edit and aktivitet/slet.
+// Pins the previous system behaviour of aktivitet/visalle, aktivitet/vis, aktivitet/opret, aktivitet/edit and aktivitet/slet.
 public class ActivitiesControllerTests
 {
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
-        var context = new InfosysDbContext(options);
+        var context = new FastasysDbContext(options);
         context.Database.EnsureCreated();
         return context;
     }
 
-    private static ActivitiesController CreateController(InfosysDbContext db) =>
+    private static ActivitiesController CreateController(FastasysDbContext db) =>
         new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db));
 
     private static T ValidDto<T>() where T : ActivityFieldsDto, new() => new T
@@ -155,7 +155,7 @@ public class ActivitiesControllerTests
     [Fact]
     public async Task Create_LeavesTeasersEmpty()
     {
-        // Teasers are not on the Infosys form; opretAktivitet sets them to ''.
+        // Teasers are not on the previous system form; opretAktivitet sets them to ''.
         using var db = CreateDbContext();
 
         await CreateController(db).Create(ValidCreate());
@@ -172,7 +172,7 @@ public class ActivitiesControllerTests
     [InlineData(200, 200)]
     public async Task Create_AgeZeroOrEmptyMeansNoRequirement(int? posted, int? expected)
     {
-        // Infosys: empty($post->min_age) removes the requirement, and empty("0") is true.
+        // The previous system: empty($post->min_age) removes the requirement, and empty("0") is true.
         using var db = CreateDbContext();
 
         await CreateController(db).Create(ValidCreate() with { MinAge = posted });
@@ -186,7 +186,7 @@ public class ActivitiesControllerTests
     [InlineData(201)]
     public async Task Create_RejectsAgeOutsideFormLimits(int age)
     {
-        // The Infosys form uses <input type="number" min="0" max="200"> for the age.
+        // The previous system form uses <input type="number" min="0" max="200"> for the age.
         using var db = CreateDbContext();
 
         var result = await CreateController(db).Create(ValidCreate() with { MinAge = age });
@@ -212,7 +212,7 @@ public class ActivitiesControllerTests
     [InlineData(1001)]
     public async Task Create_RejectsMaxSignupsOutsideFormLimits(int maxSignups)
     {
-        // The Infosys form uses <input type="number" min="0" max="1000"> for max tilmeldinger.
+        // The previous system form uses <input type="number" min="0" max="1000"> for max tilmeldinger.
         using var db = CreateDbContext();
 
         var result = await CreateController(db).Create(ValidCreate() with { MaxSignups = maxSignups });
@@ -223,7 +223,7 @@ public class ActivitiesControllerTests
     [Fact]
     public async Task Create_AllowsEmptyTextFields()
     {
-        // Infosys has no required fields on the activity form.
+        // The previous system has no required fields on the activity form.
         using var db = CreateDbContext();
         var dto = ValidCreate() with { Title = null, TitleEnglish = "", Author = null, DescriptionDanish = null, DescriptionEnglish = null, Note = null };
 
@@ -343,7 +343,7 @@ public class ActivitiesControllerTests
     [Fact]
     public async Task Delete_ActivityWithSchedules_IsRefused()
     {
-        // Infosys: afviklinger.aktivitet_id has no ON DELETE CASCADE, so the delete fails and the activity stays.
+        // The previous system: afviklinger.aktivitet_id has no ON DELETE CASCADE, so the delete fails and the activity stays.
         using var db = CreateDbContext();
         var activity = new Activity { Title = "Har afviklinger" };
         db.Activities.Add(activity);

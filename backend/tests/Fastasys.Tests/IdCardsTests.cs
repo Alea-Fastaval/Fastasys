@@ -9,36 +9,36 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.Tests;
 
-// Pins the Infosys ID cards (IdTemplateController, IdTemplateModel, PhotoController, PhotoModel and
+// Pins the previous system ID cards (IdTemplateController, IdTemplateModel, PhotoController, PhotoModel and
 // IdTemplateRenderer's data) as ported on 2026-11-18
 public class IdCardsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
-        var context = new InfosysDbContext(options);
+        var context = new FastasysDbContext(options);
         // Seeds the participant categories and organizer areas
         context.Database.EnsureCreated();
         return context;
     }
 
-    private static IdCardTemplatesController Templates(InfosysDbContext db) =>
+    private static IdCardTemplatesController Templates(FastasysDbContext db) =>
         new(db, NullLogger<IdCardTemplatesController>.Instance);
 
-    private static ParticipantPhotoController Photos(InfosysDbContext db) =>
+    private static ParticipantPhotoController Photos(FastasysDbContext db) =>
         new(db, NullLogger<ParticipantPhotoController>.Instance);
 
-    private static IdCardsController Cards(InfosysDbContext db, DateOnly? conventionStart = null) =>
+    private static IdCardsController Cards(FastasysDbContext db, DateOnly? conventionStart = null) =>
         new(db, Options.Create(new ConventionOptions { Start = conventionStart }));
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
 
-    private static async Task<IdCardTemplate> AddTemplateAsync(InfosysDbContext db, string name, bool withBackground = true, params IdCardTemplateItem[] items)
+    private static async Task<IdCardTemplate> AddTemplateAsync(FastasysDbContext db, string name, bool withBackground = true, params IdCardTemplateItem[] items)
     {
         var template = new IdCardTemplate
         {
@@ -55,7 +55,7 @@ public class IdCardsTests
         return template;
     }
 
-    private static async Task AddParticipantAsync(InfosysDbContext db, int id, Action<Participant>? setup = null)
+    private static async Task AddParticipantAsync(FastasysDbContext db, int id, Action<Participant>? setup = null)
     {
         var participant = new Participant { Id = id, FirstName = "Testa", LastName = "Testesen" };
         setup?.Invoke(participant);
@@ -86,7 +86,7 @@ public class IdCardsTests
     [InlineData("   ")]
     public async Task Create_NeedsAName(string? name)
     {
-        // Infosys's page sends nothing without a name, and its endpoint refuses an empty one
+        // The previous system's page sends nothing without a name, and its endpoint refuses an empty one
         using var db = CreateDbContext();
 
         Assert.IsType<BadRequestObjectResult>((await Templates(db).Create(new CreateIdCardTemplateDto(name))).Result);
@@ -106,7 +106,7 @@ public class IdCardsTests
 
         var updated = Value(await Templates(db).Update(template.Id, new UpdateIdCardTemplateDto("Ny", items)));
 
-        // A photo doesn't keep a data source (Infosys stores '')
+        // A photo doesn't keep a data source (the previous system stores '')
         Assert.Equal("Ny", updated.Name);
         Assert.Equal(
             new[]
@@ -163,7 +163,7 @@ public class IdCardsTests
     [Fact]
     public async Task Copy_MakesCopyOfWithItsOwnBackgroundAndItems()
     {
-        // Infosys idtemplate.js copyTemplateHandler: "Copy of " + the name, the same background and items
+        // The previous system idtemplate.js copyTemplateHandler: "Copy of " + the name, the same background and items
         using var db = CreateDbContext();
         var original = await AddTemplateAsync(db, "Arrangør27", true,
             new IdCardTemplateItem { Type = IdCardItemType.Text, X = 5, Y = 6, Width = 7, Height = 8, Rotation = 90, DataSource = IdCardDataSource.Name });
@@ -182,7 +182,7 @@ public class IdCardsTests
     [Fact]
     public async Task Delete_LetsCategoriesAndParticipantsFallBack()
     {
-        // Infosys's foreign keys cascade: the category has no template, the participant gets the category's
+        // The previous system's foreign keys cascade: the category has no template, the participant gets the category's
         using var db = CreateDbContext();
         var doomed = await AddTemplateAsync(db, "Væk");
         var kept = await AddTemplateAsync(db, "Bliver");
@@ -204,7 +204,7 @@ public class IdCardsTests
     [Fact]
     public async Task Categories_GetAndClearTheirTemplate()
     {
-        // Infosys IdTemplateModel::updateCategoryTemplate: the empty choice removes the category's template
+        // The previous system IdTemplateModel::updateCategoryTemplate: the empty choice removes the category's template
         using var db = CreateDbContext();
         var template = await AddTemplateAsync(db, "Arrangør27");
         var controller = Templates(db);
@@ -268,7 +268,7 @@ public class IdCardsTests
         Assert.IsType<NotFoundObjectResult>(await Photos(db).GetCropped(7));
     }
 
-    // --- The cards (Infosys id-card/render?ids=...) ---
+    // --- The cards (the previous system id-card/render?ids=...) ---
 
     [Fact]
     public async Task Cards_UseTheParticipantsOwnTemplate_OrElseTheirCategorys()
@@ -306,7 +306,7 @@ public class IdCardsTests
     [Fact]
     public async Task Cards_LeaveOutTemplatesWithoutABackground()
     {
-        // Infosys's page failed on such a template
+        // The previous system's page failed on such a template
         using var db = CreateDbContext();
         var template = await AddTemplateAsync(db, "Tom", withBackground: false);
         await AddParticipantAsync(db, 1, p => p.IdCardTemplateId = template.Id);
@@ -320,7 +320,7 @@ public class IdCardsTests
     [Fact]
     public async Task Cards_HaveTheTextsTheBarcodeAndWhetherThereIsAPhoto()
     {
-        // Infosys IdTemplateRenderer::addTextElement and Deltagere::getEan8Number with the convention's year. Agreed
+        // The previous system IdTemplateRenderer::addTextElement and Deltagere::getEan8Number with the convention's year. Agreed
         // 2026-11-21: "Dr. + Navn", "Scenarie" and "Ungdomsskole" were dropped and the pronouns added.
         using var db = CreateDbContext();
         var template = await AddTemplateAsync(db, "Egen");

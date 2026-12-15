@@ -12,7 +12,7 @@ const attributes: WearAttribute[] = [
   { id: 12, kind: 'Size', nameDanish: 'S', nameEnglish: 'S', position: 12 },
 ];
 
-describe('WearAttributesComponent (Infosys wear/attributes)', () => {
+describe('WearAttributesComponent (the previous system wear/attributes)', () => {
   let http: HttpTestingController;
 
   afterEach(() => http.verify());
@@ -48,7 +48,7 @@ describe('WearAttributesComponent (Infosys wear/attributes)', () => {
     expect(element.querySelectorAll('.save').length).toBe(1);
   });
 
-  it('saves a new row and keeps its id, so saving it again changes it (Infosys added a second one)', async () => {
+  it('saves a new row and keeps its id, so saving it again changes it (the previous system added a second one)', async () => {
     const { component } = await render();
 
     component.addRow('Model');

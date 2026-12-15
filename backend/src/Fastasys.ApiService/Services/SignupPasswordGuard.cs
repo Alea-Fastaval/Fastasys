@@ -5,7 +5,7 @@ namespace Fastasys.ApiService.Services;
 
 /// <summary>
 /// The limit per IP address on wrong participant passwords in the public signup (load, and submit and confirm of an
-/// edit), agreed 2026-12-06 with the participant's own lock (<see cref="ParticipantPasswords"/>). Infosys had no limit
+/// edit), agreed 2026-12-06 with the participant's own lock (<see cref="ParticipantPasswords"/>). The previous system had no limit
 /// (S1, S2). Only wrong passwords count, so a participant who edits their signup isn't stopped; an address that has
 /// used up its wrong passwords can't try any password until the hour is over.
 /// </summary>

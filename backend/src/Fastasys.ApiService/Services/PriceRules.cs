@@ -3,7 +3,7 @@ using Fastasys.ApiService.Data.Entities;
 namespace Fastasys.ApiService.Services;
 
 /// <summary>
-/// What a participant pays for each part of the convention: the lines of the Infosys Pris breakdown box
+/// What a participant pays for each part of the convention: the lines of the previous system Pris breakdown box
 /// (Deltagere::calc* in entities/deltagere.php). Amounts are in DKK with øre, since food prices may have øre.
 /// </summary>
 public static class PriceRules
@@ -25,7 +25,7 @@ public static class PriceRules
     public sealed record ActivityRow(bool IsPlayer, int Price);
 
     // calcEntry: the entrance tickets (calcEntranceTickets) plus the sleep tickets (calcSleepTickets).
-    // Infosys counted a ticket type that was both twice; a Fastasys ticket type is one kind only.
+    // The previous system counted a ticket type that was both twice; a Fastasys ticket type is one kind only.
     public static decimal Entry(IEnumerable<TicketRow> tickets) =>
         tickets.Where(t => TicketKinds.IsEntrance(t.Kind) || t.Kind == TicketKind.Sleeping).Sum(t => (decimal)t.Price);
 
@@ -42,18 +42,18 @@ public static class PriceRules
     // calcFood: every portion costs its food type's price, in date order. A portion with a price of 0 or less is
     // skipped and uses no free meal. With Økonomisk støtte the first FreeBreakfasts breakfast portions and the first
     // FreeDinners dinner portions are free.
-    // - Infosys's meals had a time, and a meal before 10 was a breakfast (Madtider::isBreakfast), one at 16 or later a
+    // - the previous system's meals had a time, and a meal before 10 was a breakfast (Madtider::isBreakfast), one at 16 or later a
     //   dinner (isDinner). Main's orders have only a day, so the food type's MealPeriod says it; a food type without
     //   one is neither (agreed 2026-12-05).
-    // - An Infosys meal was one portion. A Fastasys order has Quantity portions, each counted like an Infosys meal; the
+    // - An the previous system meal was one portion. A Fastasys order has Quantity portions, each counted like an the previous system meal; the
     //   Madbørs moves portions between orders, so the buyer pays for a bought portion and the seller no longer does
     //   (agreed 2026-12-05).
-    // - Infosys left the order of meals at the same time open; here it is by food type id.
+    // - the previous system left the order of meals at the same time open; here it is by food type id.
     public static decimal Food(IEnumerable<FoodOrder> orders, bool financialSupport) =>
         FoodPrices(orders.ToList(), financialSupport).Prices.Sum();
 
     // What each order costs under the rules of Food, in the order given, and the free meals left over. The signup shows
-    // a price per order (Infosys's applySignup gave the free meals to the meals in the order they were sent; here they
+    // a price per order (the previous system's applySignup gave the free meals to the meals in the order they were sent; here they
     // go by date like Food, so the breakdown and the participant page agree).
     public static (IReadOnlyList<decimal> Prices, int FreeBreakfastsLeft, int FreeDinnersLeft) FoodPrices(
         IReadOnlyList<FoodOrder> orders,

@@ -1,4 +1,4 @@
-<!-- Infosys puts "Checkin gennemført" or the error above the buttons -->
+<!-- The previous system puts "Checkin gennemført" or the error above the buttons -->
 @if (message(); as m) {
 <p class="check-in-message" [class.error]="m.type === 'error'" role="status">{{ m.text }}</p>
 }
@@ -17,7 +17,7 @@
   } }
 </div>
 
-<!-- Infosys's checkin-template dialog: the participant owes money or gets money back -->
+<!-- The previous system's checkin-template dialog: the participant owes money or gets money back -->
 @if (outstanding(); as amount) {
 <div class="check-in-prompt" role="alertdialog" aria-labelledby="check-in-outstanding">
   <p id="check-in-outstanding">{{ 'participants.checkIn.outstanding' | translate }}</p>

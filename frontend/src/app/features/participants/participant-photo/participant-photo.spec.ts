@@ -18,7 +18,7 @@ class LoadedImage {
 
 const cutOut = 'data:image/png;base64,Y3V0';
 
-describe('ParticipantPhotoComponent (Infosys photo/form, "Foto upload")', () => {
+describe('ParticipantPhotoComponent (the previous system photo/form, "Foto upload")', () => {
   let httpMock: HttpTestingController;
   let fixture: ComponentFixture<ParticipantPhotoComponent>;
   let component: ParticipantPhotoComponent;
@@ -77,7 +77,7 @@ describe('ParticipantPhotoComponent (Infosys photo/form, "Foto upload")', () => 
     await done;
     fixture.detectChanges();
 
-    // Infosys hides the cropper and shows the success message
+    // The previous system hides the cropper and shows the success message
     expect(document.querySelector('.fastasys-notification--success')?.textContent).toContain(
       'participantPhoto.success',
     );

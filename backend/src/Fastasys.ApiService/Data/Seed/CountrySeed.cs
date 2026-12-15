@@ -2,7 +2,7 @@ using Fastasys.ApiService.Data.Entities;
 
 namespace Fastasys.ApiService.Data.Seed;
 
-// The countries of Infosys migration 1041-countries.sql (code, Danish and English name), in the same order.
+// The countries of the previous system migration 1041-countries.sql (code, Danish and English name), in the same order.
 public static class CountrySeed
 {
     public static readonly Country[] All =

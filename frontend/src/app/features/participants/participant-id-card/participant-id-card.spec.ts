@@ -19,7 +19,7 @@ const templates: IdCardTemplateOption[] = [
   { id: 4, name: 'Infonaut27' },
 ];
 
-describe('idCardTemplateText ("Skabelon:" in the Infosys IDkort box)', () => {
+describe('idCardTemplateText ("Skabelon:" in the previous system IDkort box)', () => {
   it("shows the participant's own template", () => {
     const card = { ...noTemplate, templateId: 4, templateName: 'Infonaut27', defaultTemplateName: 'Arrangør27' };
     expect(idCardTemplateText(card, defaultText, 'ingen')).toBe('Infonaut27');
@@ -86,7 +86,7 @@ describe('ParticipantIdCardComponent', () => {
     expect(element.querySelector('.template-name')?.textContent?.trim()).toBe('Default (ingen)');
   });
 
-  it('links to the photo upload page and opens the ID card in a new tab, like Infosys', async () => {
+  it('links to the photo upload page and opens the ID card in a new tab, like the previous system', async () => {
     const { element } = await render(noTemplate);
 
     expect(element.querySelector('app-button.photo-upload a')?.getAttribute('href')).toBe('/participants/7/photo');

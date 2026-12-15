@@ -28,7 +28,7 @@ describe('SignupResetComponent', () => {
 
   const flash = (element: HTMLElement) => element.querySelector('app-notification');
 
-  it("shows Infosys's question and checkbox, unchecked", () => {
+  it("shows the previous system's question and checkbox, unchecked", () => {
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
 
@@ -62,7 +62,7 @@ describe('SignupResetComponent', () => {
     expect(component.busy()).toBe(false);
   });
 
-  // As in Infosys the button works without the checkbox; the API refuses, and nothing is deleted
+  // As in the previous system the button works without the checkbox; the API refuses, and nothing is deleted
   it('says nothing was deleted when the checkbox is not checked', () => {
     const fixture = render();
     const component = fixture.componentInstance;

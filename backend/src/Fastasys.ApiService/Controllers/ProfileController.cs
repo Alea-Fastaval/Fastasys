@@ -17,7 +17,7 @@ public record ChangePasswordDto([Required] string CurrentPassword, [Required] st
 [ApiController]
 [Authorize]
 [Route("api/profile")]
-public class ProfileController(InfosysDbContext db) : ControllerBase
+public class ProfileController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<UserProfileDto>> Get(CancellationToken cancellationToken)

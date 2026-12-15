@@ -25,9 +25,9 @@ export function readAsDataUrl(file: Blob): Promise<string> {
   });
 }
 
-// Infosys wear/upload-image ("Upload billede til wear"): "Vælg billede" and "Upload". After an upload it says
-// "Billedet {navn} blev uploaded." and shows the image. Infosys's messages are kept, "Infosys" included. An image over
-// 10 MB is refused before it is sent (Infosys had no limit of its own).
+// The previous system wear/upload-image ("Upload billede til wear"): "Vælg billede" and "Upload". After an upload it says
+// "Billedet {navn} blev uploaded." and shows the image. The previous system's messages are kept, "the previous system" included. An image over
+// 10 MB is refused before it is sent (the previous system had no limit of its own).
 @Component({
   selector: 'app-wear-image-upload',
   imports: [NotificationOutlet, Button, Card, TranslatePipe],
