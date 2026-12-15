@@ -95,6 +95,18 @@ describe('Sidebar', () => {
 
   it('opens Roles and Rights as different Admin destinations with the matching active item', async () => {
     await click('button[data-menu-key="infosysNav.admin"]');
+    for (const [path, icon] of [
+      ['users', 'user'],
+      ['roles', 'team'],
+      ['rights', 'key'],
+      ['aarshjul', 'calendar'],
+      ['organizer-areas', 'profile'],
+      ['components', 'appstore'],
+    ]) {
+      const link = sidebar.querySelector(`a[href="/user-management/${path}"]`);
+      expect(link?.querySelector(`[aria-hidden="true"] svg[data-icon="${icon}"]`)).not.toBeNull();
+      expect(link?.textContent?.trim()).toBeTruthy();
+    }
     await click('a[href="/user-management/roles"]');
     expect(router.url).toBe('/user-management/roles');
     expect(sidebar.querySelector('a[href="/user-management/roles"][aria-current="page"]')).not.toBeNull();

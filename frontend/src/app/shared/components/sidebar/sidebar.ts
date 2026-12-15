@@ -76,6 +76,7 @@ export class Sidebar {
     return {
       key: link.label,
       label: this.translation.translate(link.label),
+      icon: link.icon,
       route: allowed ? link.path : undefined,
       queryParams: link.queryParams,
       dividerBefore: allowed && link.dividerBefore,

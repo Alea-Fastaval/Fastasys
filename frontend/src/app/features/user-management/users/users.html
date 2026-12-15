@@ -44,6 +44,7 @@
 
   <app-table
     #userTable="fastasysTable"
+    size="small"
     [data]="users()"
     [frontPagination]="false"
     [showPagination]="false"
@@ -82,20 +83,24 @@
           </app-badge>
         </td>
         <td>
-          <app-button
-            iconOnly
-            appearance="quiet"
-            (click)="openEditUserModal(u)"
-            [tooltip]="'users.editUser' | translate"
-            icon="edit"
-          />
-          <app-button
-            iconOnly
-            [appearance]="u.isActive ? 'danger' : 'quiet'"
-            (click)="toggleActive(u)"
-            [tooltip]="(u.isActive ? 'users.deactivateUser' : 'users.activateUser') | translate"
-            [icon]="u.isActive ? 'stop' : 'check-circle'"
-          />
+          <div class="user-row-actions">
+            <app-button
+              size="small"
+              iconOnly
+              appearance="quiet"
+              (click)="openEditUserModal(u)"
+              [tooltip]="'users.editUser' | translate"
+              icon="edit"
+            />
+            <app-button
+              size="small"
+              iconOnly
+              [appearance]="u.isActive ? 'danger' : 'quiet'"
+              (click)="toggleActive(u)"
+              [tooltip]="(u.isActive ? 'users.deactivateUser' : 'users.activateUser') | translate"
+              [icon]="u.isActive ? 'stop' : 'check-circle'"
+            />
+          </div>
         </td>
       </tr>
       }

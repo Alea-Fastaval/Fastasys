@@ -57,6 +57,11 @@
   border-radius: 8px;
   overflow: hidden;
 }
+.user-row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--fs-space-1);
+}
 .text-muted {
   color: var(--fs-muted);
   font-size: 0.85rem;
