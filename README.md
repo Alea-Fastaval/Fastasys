@@ -7,7 +7,6 @@ Fastasys is a Docker-first monorepo containing an ASP.NET Core API on .NET 10 an
 - `backend/src/Fastasys.ApiService/` — ASP.NET Core API and its EF Core PostgreSQL migrations
 - `backend/tests/Fastasys.Tests/` — API unit and integration tests
 - `frontend/` — Angular single-page application
-- `infrastructure/` — versioned runtime-dependency configuration; no secrets or persisted data
 - `docker-compose.yml` — local PostgreSQL, migration job, API, and frontend stack
 - `.devcontainer/` — the reproducible VS Code development environment
 
@@ -134,5 +133,3 @@ npm run build:prod --prefix frontend
 ## CI
 
 GitHub Actions runs for pull requests, pushes to `main`, and manual dispatches. Backend and frontend jobs run in parallel on Ubuntu runners, cache NuGet/npm packages, and independently verify formatting, builds, tests, and migration drift. CI tracks the newest GA .NET 10 SDK and newest Node 26 release without crossing either major version. Dependabot opens weekly update pull requests for Actions, NuGet, npm, and Docker base images.
-
-Image publishing and production deployment are intentionally not configured yet: they require choosing a container registry, target-server model, and secret-management approach. Keycloak will be added under `infrastructure/` only once its realm, clients, and roles are defined.
