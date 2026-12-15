@@ -57,9 +57,8 @@ p {
   display: block;
   width: 100%;
   height: 128px;
-  object-fit: contain;
+  object-fit: cover;
   background: #fff;
-  padding: 5px;
 }
 .venue-info,
 .filters,
@@ -253,11 +252,6 @@ p {
   .map-footer {
     grid-template: 'zoom' 'help' 'editor' / minmax(0, 1fr);
   }
-}
-
-.table-scroll tbody th[scope='row'] {
-  padding: 8px;
-  border-bottom: 1px solid var(--fs-divider);
 }
 
 .pin button {

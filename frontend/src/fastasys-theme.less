@@ -458,6 +458,36 @@ input.ant-input:is([type='date'], [type='datetime-local'], [type='time']):not(:d
   background-color: var(--fs-active-table-stripe);
 }
 
+// Keep semantic row headers aligned with the data cells for each shared-table size.
+// NG-ZORRO's default padding and dividers only include td in tbody.
+:where(app-table) .ant-table {
+  --fs-row-header-padding-block: @table-padding-vertical;
+  --fs-row-header-padding-inline: @table-padding-horizontal;
+
+  &.ant-table-middle {
+    --fs-row-header-padding-block: @table-padding-vertical-md;
+    --fs-row-header-padding-inline: @table-padding-horizontal-md;
+  }
+
+  &.ant-table-small {
+    --fs-row-header-padding-block: @table-padding-vertical-sm;
+    --fs-row-header-padding-inline: @table-padding-horizontal-sm;
+  }
+
+  .ant-table-thead > tr > th {
+    font-weight: 700;
+  }
+}
+
+:where(app-table) .ant-table-tbody > tr > th[scope='row'] {
+  position: relative;
+  padding: var(--fs-row-header-padding-block) var(--fs-row-header-padding-inline);
+  border-bottom: @border-width-base @border-style-base var(--fs-divider);
+  text-align: start;
+  overflow-wrap: break-word;
+  transition: background 0.3s ease;
+}
+
 // Shared tables accept semantic rows supplied by a feature template.
 :where(app-table .ant-table-tbody > tr:not(.ant-table-placeholder, .ant-table-row-selected)):is(:hover, :focus-within)
   > :where(td, th[scope='row']) {
