@@ -530,7 +530,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
         next: saved => {
           this.applySnapshot(saved);
           this.cancelMarkers();
-          this.mapSaved.set('resources.roomMapMarkersSaved');
+          this.notifications.showTranslated('success', 'resources.roomMapMarkersSaved');
         },
         error: (error: unknown) => this.mapWriteFailed(error),
       });
