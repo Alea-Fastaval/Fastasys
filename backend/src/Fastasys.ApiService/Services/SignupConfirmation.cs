@@ -4,7 +4,7 @@ using Fastasys.ApiService.Data.Entities;
 namespace Fastasys.ApiService.Services;
 
 /// <summary>
-/// Writes a confirmed signup's <see cref="SignupEngine.Plan"/> to the participant (Infosys wrote it piece by piece while
+/// Writes a confirmed signup's <see cref="SignupEngine.Plan"/> to the participant (the previous system wrote it piece by piece while
 /// applySignup ran, with no transaction; B1). The caller saves, inside its transaction. A row that stays the same is
 /// kept rather than deleted and added again, so a meal or wear already handed out keeps that.
 /// </summary>
@@ -12,7 +12,7 @@ public static class SignupConfirmation
 {
     // participant: tracked and in the database, loaded with SignupPrefill.WithSignup (a new one has empty collections)
     public static void Apply(
-        InfosysDbContext db,
+        FastasysDbContext db,
         Participant participant,
         SignupEngine.Outcome outcome,
         SignupEngine.Context context,
@@ -21,7 +21,7 @@ public static class SignupConfirmation
     {
         var plan = outcome.Plan;
 
-        // Infosys set signed_up and original_price on every signup
+        // The previous system set signed_up and original_price on every signup
         participant.SignedUpAt = nowUtc;
         participant.UpdatedAt = nowUtc;
         participant.OriginalPrice = plan.OriginalPrice;
@@ -53,8 +53,8 @@ public static class SignupConfirmation
         }
     }
 
-    // The tickets the signup gives and the ones it keeps (Infosys: removeEntranceExcept, then setIndgang)
-    private static void ReplaceTickets(InfosysDbContext db, Participant participant, SignupEngine.Plan plan)
+    // The tickets the signup gives and the ones it keeps (the previous system: removeEntranceExcept, then setIndgang)
+    private static void ReplaceTickets(FastasysDbContext db, Participant participant, SignupEngine.Plan plan)
     {
         var wanted = plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToHashSet();
         foreach (var ticket in participant.Tickets.Where(ticket => !wanted.Contains(ticket.TicketTypeId)).ToList())
@@ -69,8 +69,8 @@ public static class SignupConfirmation
         }
     }
 
-    // Infosys removeOrderedFood: the orders of food types that aren't hidden (here: active) are replaced
-    private static void ReplaceFoods(InfosysDbContext db, Participant participant, SignupEngine.Plan plan)
+    // The previous system removeOrderedFood: the orders of food types that aren't hidden (here: active) are replaced
+    private static void ReplaceFoods(FastasysDbContext db, Participant participant, SignupEngine.Plan plan)
     {
         var wanted = plan.Foods.Select(food => (food.FoodTypeId, Date: FoodOrders.OrderDate(food.Date))).ToHashSet();
         var replaced = participant.Foods.Where(food => food.FoodType?.IsActive != false).ToList();
@@ -94,11 +94,11 @@ public static class SignupConfirmation
         }
     }
 
-    // Infosys removeActivitySignups removed every wish. Only wishes on runs the signup offers are replaced: one on a
+    // The previous system removeActivitySignups removed every wish. Only wishes on runs the signup offers are replaced: one on a
     // cancelled or hidden run, or an activity without signup, can't be sent by the form, so it stays (agreed 2026-12-07:
     // keep what the form can't send).
     private static void ReplaceWishes(
-        InfosysDbContext db,
+        FastasysDbContext db,
         Participant participant,
         SignupEngine.Plan plan,
         SignupEngine.Context context
@@ -140,8 +140,8 @@ public static class SignupConfirmation
         }
     }
 
-    // Infosys removeAllWear. An order with the same price, amount and attributes as one in the signup is kept as it is.
-    private static void ReplaceWearOrders(InfosysDbContext db, Participant participant, SignupEngine.Plan plan)
+    // The previous system removeAllWear. An order with the same price, amount and attributes as one in the signup is kept as it is.
+    private static void ReplaceWearOrders(FastasysDbContext db, Participant participant, SignupEngine.Plan plan)
     {
         var unmatched = participant.WearOrders.OrderBy(order => order.Id).ToList();
         var added = new List<SignupEngine.PlannedWearOrder>();
@@ -185,9 +185,9 @@ public static class SignupConfirmation
         }
     }
 
-    // Infosys removeDiySignup removed all of it. The signup gives availability for any category; availability for a
+    // The previous system removeDiySignup removed all of it. The signup gives availability for any category; availability for a
     // category was added by staff and can't be sent by the form, so it stays.
-    private static void ReplaceHeroAvailability(InfosysDbContext db, Participant participant, SignupEngine.Plan plan)
+    private static void ReplaceHeroAvailability(FastasysDbContext db, Participant participant, SignupEngine.Plan plan)
     {
         var wanted = plan.HeroAvailability.Select(hero => (hero.Date, hero.Period)).ToHashSet();
         var replaced = participant.HeroAvailability.Where(hero => hero.CategoryId == null).ToList();

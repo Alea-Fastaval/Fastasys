@@ -32,7 +32,7 @@ public record RunSummaryDto(
     int Number,
     int ActivityId,
     string ActivityTitle,
-    // Not in Infosys hold/visalle. The runs list filters on it.
+    // Not in the previous system hold/visalle. The runs list filters on it.
     ActivityType ActivityType,
     DateTime StartTime,
     DateTime EndTime,
@@ -51,13 +51,13 @@ public record UpdateRunDto(int RoomId);
 
 public record CreateRunSeatDto(int ParticipantId, RunSeatRole Role);
 
-// Infosys: hold (GroupsController, GroupsModel, entities Hold and Pladser)
+// The previous system: hold (GroupsController, GroupsModel, entities Hold and Pladser)
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Policy = "ActivityView")]
-public class RunsController(InfosysDbContext db, ILogger<RunsController> logger, KarmaService karma) : ControllerBase
+public class RunsController(FastasysDbContext db, ILogger<RunsController> logger, KarmaService karma) : ControllerBase
 {
-    // Infosys hold/visalle: every run, in id order
+    // The previous system hold/visalle: every run, in id order
     [HttpGet]
     public async Task<ActionResult<IEnumerable<RunSummaryDto>>> GetAll()
     {
@@ -101,7 +101,7 @@ public class RunsController(InfosysDbContext db, ILogger<RunsController> logger,
         return Ok(runs);
     }
 
-    // Infosys hold/vis/:id:
+    // The previous system hold/vis/:id:
     [HttpGet("{id:int}")]
     public async Task<ActionResult<RunDto>> Get(int id)
     {
@@ -111,7 +111,7 @@ public class RunsController(InfosysDbContext db, ILogger<RunsController> logger,
         return Ok(await ToDtoAsync(run));
     }
 
-    // Infosys hold/ajaxcreategroup/:afvikling_id: ("Tilføj hold" on the activity page): the next number in the
+    // The previous system hold/ajaxcreategroup/:afvikling_id: ("Tilføj hold" on the activity page): the next number in the
     // schedule and the first room, in id order, that is free during the schedule.
     [HttpPost]
     [Authorize(Policy = "ActivityManagement")]
@@ -169,7 +169,7 @@ public class RunsController(InfosysDbContext db, ILogger<RunsController> logger,
         return CreatedAtAction(nameof(Get), new { id = run.Id }, await ToDtoAsync(created!));
     }
 
-    // Infosys hold/edit/:id: offers the run's current room first, then every room free during the schedule
+    // The previous system hold/edit/:id: offers the run's current room first, then every room free during the schedule
     [HttpGet("{id:int}/available-rooms")]
     [Authorize(Policy = "ActivityManagement")]
     public async Task<ActionResult<IEnumerable<RunRoomDto>>> GetAvailableRooms(int id)
@@ -186,7 +186,7 @@ public class RunsController(InfosysDbContext db, ILogger<RunsController> logger,
         var bookings = await LoadRoomBookingsAsync();
         var rooms = await db.Rooms.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
 
-        // Infosys lists the current room twice when its activity doesn't fill the room; it is listed once here.
+        // The previous system lists the current room twice when its activity doesn't fill the room; it is listed once here.
         var available = rooms
             .Where(room => room.Id != run.RoomId)
             .Where(room =>
@@ -203,7 +203,7 @@ public class RunsController(InfosysDbContext db, ILogger<RunsController> logger,
         return Ok(available.Prepend(new RunRoomDto(run.Room.Id, run.Room.Name, run.Room.Location)).ToList());
     }
 
-    // Infosys hold/edit/:id: only the room can be changed
+    // The previous system hold/edit/:id: only the room can be changed
     [HttpPut("{id:int}")]
     [Authorize(Policy = "ActivityManagement")]
     public async Task<ActionResult<RunDto>> Update(int id, [FromBody] UpdateRunDto dto)
@@ -236,8 +236,8 @@ public class RunsController(InfosysDbContext db, ILogger<RunsController> logger,
         return Ok(await ToDtoAsync(updated!));
     }
 
-    // Infosys hold/slet/:id: and hold/ajaxdeletegroup/:id:. A run with participants can only be deleted when
-    // their seats are removed too (Infosys "override"); otherwise the foreign key makes the delete fail.
+    // The previous system hold/slet/:id: and hold/ajaxdeletegroup/:id:. A run with participants can only be deleted when
+    // their seats are removed too (the previous system "override"); otherwise the foreign key makes the delete fail.
     [HttpDelete("{id:int}")]
     [Authorize(Policy = "ActivityManagement")]
     public async Task<IActionResult> Delete(int id, [FromQuery] bool removeParticipants = false)
@@ -261,7 +261,7 @@ public class RunsController(InfosysDbContext db, ILogger<RunsController> logger,
         return Ok(new { message = "Run deleted successfully" });
     }
 
-    // Infosys groups/scheduleparticipant with to_group
+    // The previous system groups/scheduleparticipant with to_group
     [HttpPost("{id:int}/seats")]
     [Authorize(Policy = "ActivityManagement")]
     public async Task<ActionResult<RunDto>> CreateSeat(int id, [FromBody] CreateRunSeatDto dto)
@@ -327,7 +327,7 @@ public class RunsController(InfosysDbContext db, ILogger<RunsController> logger,
         return Ok(await ToDtoAsync(updated!));
     }
 
-    // Infosys groups/scheduleparticipant with from_group. Like Infosys, removing a participant who is not on
+    // The previous system groups/scheduleparticipant with from_group. Like the previous system, removing a participant who is not on
     // the run is not an error.
     [HttpDelete("{id:int}/seats/{participantId:int}")]
     [Authorize(Policy = "ActivityManagement")]
@@ -367,7 +367,7 @@ public class RunsController(InfosysDbContext db, ILogger<RunsController> logger,
         var gameMasters = run.Seats.Count(s => s.Role == RunSeatRole.GameMaster);
         var isCancelled = schedule.CancelledAt != null;
 
-        // Infosys Hold::getPladser orders by pladsnummer. Infosys shows "fornavn efternavn"; Fastasys shows the
+        // The previous system Hold::getPladser orders by pladsnummer. The previous system shows "fornavn efternavn"; Fastasys shows the
         // chosen name (agreed 2026-11-21).
         var seats = run
             .Seats.OrderBy(s => s.SeatNumber)
@@ -421,7 +421,7 @@ public class RunsController(InfosysDbContext db, ILogger<RunsController> logger,
         return (true, string.Empty);
     }
 
-    // Infosys only offers the current room and the free rooms in the edit form; the server didn't check.
+    // The previous system only offers the current room and the free rooms in the edit form; the server didn't check.
     // Returns whether the room can be used and, if not, why.
     private async Task<(bool IsValid, string Error)> ValidateRoomAsync(Run run, int roomId)
     {

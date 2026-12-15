@@ -4,9 +4,9 @@ using System.Text.Json.Nodes;
 namespace Fastasys.ApiService.Services;
 
 /// <summary>
-/// What the public signup reads, as Infosys's SignupApiModel gave it (getAllPages, getPage, getConfig): the pages, with
+/// What the public signup reads, as the previous system's SignupApiModel gave it (getAllPages, getPage, getConfig): the pages, with
 /// the late signup's limits, and the main config module with the values the signup needs from the rest of the system.
-/// The documents keep Infosys's JSON shape, since the form and its settings are stored in it.
+/// The documents keep the previous system's JSON shape, since the form and its settings are stored in it.
 /// </summary>
 public static class SignupPublicContent
 {
@@ -36,7 +36,7 @@ public static class SignupPublicContent
 
     /// <summary>
     /// The pages the page list leaves out (getAllPages): during the late signup, the pages in main's
-    /// main_signup_only.pages, and the junior page until the junior signup opens. Infosys's admin editor asked for every
+    /// main_signup_only.pages, and the junior page until the junior signup opens. The previous system's admin editor asked for every
     /// page with "?config=true"; Fastasys's editor has its own endpoint, so that parameter isn't ported.
     /// </summary>
     public static IReadOnlySet<string> HiddenPages(JsonObject? mainConfig, bool isLate, bool isJuniorOpen)
@@ -64,7 +64,7 @@ public static class SignupPublicContent
     /// <summary>
     /// A page as the signup gets it (getPage): during the late signup, main's main_signup_only.items and .options for the
     /// page are added as disabled_items and disabled_options, at the end like PHP adds them. Every page can be read, also
-    /// the ones the page list leaves out, as in Infosys.
+    /// the ones the page list leaves out, as in the previous system.
     /// </summary>
     public static JsonObject PageForSignup(string key, string definition, JsonObject? mainConfig, bool isLate)
     {
@@ -108,13 +108,13 @@ public static class SignupPublicContent
         public int JuniorParticipantCount { get; init; }
         public int BusTicketCount { get; init; }
 
-        // null when there isn't exactly one bank fee type; Infosys then left the key out
+        // null when there isn't exactly one bank fee type; the previous system then left the key out
         public int? BankFee { get; init; }
     }
 
     /// <summary>
-    /// getConfig('main'): the stored module with the computed values added after its own keys, in Infosys's order and
-    /// shape. Dates are "yyyy-mm-dd", or null while they aren't configured. Infosys's no_edit key, the computed keys
+    /// getConfig('main'): the stored module with the computed values added after its own keys, in the previous system's order and
+    /// shape. Dates are "yyyy-mm-dd", or null while they aren't configured. The previous system's no_edit key, the computed keys
     /// listed for its own config editor, isn't ported: Fastasys's editor reads the stored module.
     /// </summary>
     public static JsonObject MainConfig(string definition, MainConfigValues values)
@@ -191,7 +191,7 @@ public static class SignupPublicContent
 
     /// <summary>
     /// The convention day a run belongs to (getActivities): the Danish date it starts on, or the day before when it
-    /// starts before day_cutoff o'clock, so a run late at night is listed with the evening before. Infosys used the
+    /// starts before day_cutoff o'clock, so a run late at night is listed with the evening before. The previous system used the
     /// weekday's number; Fastasys uses the date.
     /// </summary>
     public static DateOnly ConventionDay(DateTime startUtc, int dayCutoff)
@@ -202,7 +202,7 @@ public static class SignupPublicContent
     }
 
     /// <summary>
-    /// A whole number from a config value: a number, or a text of digits as Infosys's editor saved them. Anything else
+    /// A whole number from a config value: a number, or a text of digits as the previous system's editor saved them. Anything else
     /// is 0, like PHP's arithmetic with null.
     /// </summary>
     public static int NumberOf(JsonNode? node)

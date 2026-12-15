@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
 
-// A row of Infosys's "Rediger wear egenskaber" (wear/attributes): Dansk and Engelsk
+// A row of the previous system's "Rediger wear egenskaber" (wear/attributes): Dansk and Engelsk
 public abstract record WearAttributeFieldsDto
 {
     public string? NameDanish { get; init; }
@@ -23,13 +23,13 @@ public record CreateWearAttributeDto : WearAttributeFieldsDto
 // "Gem" on a changed row
 public record UpdateWearAttributeDto : WearAttributeFieldsDto;
 
-// Infosys WearController::attributes and WearModel::setAttribute. Infosys has no way to delete an attribute or change
+// The previous system WearController::attributes and WearModel::setAttribute. The previous system has no way to delete an attribute or change
 // its kind or place, and its "Tilføj Kategori" (a new kind) isn't ported: the kinds are fixed (agreed 2026-11-26).
-// The page took WearController/* in Infosys; here wear_edit changes and wear_view may look.
+// The page took WearController/* in the previous system; here wear_edit changes and wear_view may look.
 [ApiController]
 [Route("api/wear-attributes")]
 [Authorize]
-public class WearAttributesController(InfosysDbContext db, ILogger<WearAttributesController> logger) : ControllerBase
+public class WearAttributesController(FastasysDbContext db, ILogger<WearAttributesController> logger) : ControllerBase
 {
     // WearModel::getAttributes: the attributes by kind (model, design, color, size) and then position
     [HttpGet]
@@ -95,7 +95,7 @@ public class WearAttributesController(InfosysDbContext db, ILogger<WearAttribute
         return Ok(WearTypesController.ToDto(attribute));
     }
 
-    // Infosys checks nothing; the names are as long as the schema allows
+    // The previous system checks nothing; the names are as long as the schema allows
     public static (bool IsValid, string Error) Validate(WearAttributeFieldsDto dto)
     {
         if (

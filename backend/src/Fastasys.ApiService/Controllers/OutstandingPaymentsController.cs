@@ -15,7 +15,7 @@ public sealed record OutstandingPaymentsReport(IReadOnlyList<OutstandingPaymentR
 [Route("api/accounting-overview/outstanding")]
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class OutstandingPaymentsController(InfosysDbContext db) : ControllerBase
+public sealed class OutstandingPaymentsController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<OutstandingPaymentsReport>> Get(CancellationToken ct)
@@ -30,7 +30,7 @@ public sealed class OutstandingPaymentsController(InfosysDbContext db) : Control
             .Select(p => new { p.Id, p.FirstName, p.LastName, p.Nickname, p.AmountPaid, p.FinancialSupport }).ToListAsync(ct);
         var prices = new Dictionary<int, decimal>();
 
-        // Infosys's debtor list compares SignupTotal against all recorded payments, not the
+        // The previous system's debtor list compares SignupTotal against all recorded payments, not the
         // earlier confirmed price, a provider attempt, or the real price at check-in.
         var tickets = await db.ParticipantTickets.AsNoTracking().Where(t => !t.Participant.IsAnnulled)
             .GroupBy(t => t.ParticipantId)

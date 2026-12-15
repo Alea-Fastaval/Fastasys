@@ -48,18 +48,18 @@ public record WearHandoutReviewDto(
     IReadOnlyList<WearHandoutReviewItemDto> Items
 );
 
-// Infosys "Wear-udlevering" (wear/handout, WearModel::markWearReceived and undoReceiveWear): scanning a participant
-// hands out all their wear at once, and Undo takes it back. Infosys marked the orders one by one and stopped at the
+// The previous system "Wear-udlevering" (wear/handout, WearModel::markWearReceived and undoReceiveWear): scanning a participant
+// hands out all their wear at once, and Undo takes it back. The previous system marked the orders one by one and stopped at the
 // first that was already handed out, so the ones before it stayed changed; now nothing changes when it is refused
-// (agreed 2026-11-26). Infosys meant to refuse a participant who isn't checked in, but its check of
+// (agreed 2026-11-26). The previous system meant to refuse a participant who isn't checked in, but its check of
 // '0000-00-00 00:00:00' never fired; it is enforced here (agreed 2026-11-26). An annulled participant is refused too,
-// which Infosys didn't do (changed 2026-11-26); Undo isn't, so a handout can still be taken back. The page took
-// WearController/* in Infosys; here it takes wear_distribute_edit.
+// which the previous system didn't do (changed 2026-11-26); Undo isn't, so a handout can still be taken back. The page took
+// WearController/* in the previous system; here it takes wear_distribute_edit.
 [ApiController]
 [Route("api/wear-handout")]
 [Authorize(Policy = "WearDistribution")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class WearHandoutController(InfosysDbContext db, ILogger<WearHandoutController> logger) : ControllerBase
+public class WearHandoutController(FastasysDbContext db, ILogger<WearHandoutController> logger) : ControllerBase
 {
     // Keep the original write endpoints for existing clients. The volunteer screen uses the review flow below.
     [HttpPost]
@@ -254,14 +254,14 @@ public class WearHandoutController(InfosysDbContext db, ILogger<WearHandoutContr
     )
     {
         input = input?.Trim();
-        // Infosys: "bruger id mangler" (PHP's empty(), so "0" too)
+        // The previous system: "bruger id mangler" (PHP's empty(), so "0" too)
         if (reviewedParticipantId == null && (string.IsNullOrEmpty(input) || input == "0"))
             return (null, BadRequest(new { message = "The participant id is missing", reason = "noInput" }));
 
         var id = reviewedParticipantId ?? ParticipantIdOf(input!, CopenhagenNow().Year);
         var participant =
             id == null ? null : await db.Participants.AsNoTracking().Include(p => p.Category).FirstOrDefaultAsync(p => p.Id == id);
-        // Infosys: "ingen bruger med det id"
+        // The previous system: "ingen bruger med det id"
         if (participant == null)
             return (null, NotFound(new { message = "No participant has that id", reason = "notFound" }));
 

@@ -12,7 +12,7 @@ namespace Fastasys.ApiService.Controllers;
 // (TicketTypesController.HasOwnDay) shows "Partout" instead of the day, or only the name for an Alea membership.
 public record TicketTypeOptionDto(int Id, string Name, DateOnly Day, TicketKind Kind, bool IsAllConvention);
 
-// The Indgang part of Infosys's "Rediger indgang, mad og wear" page (deltager/updatemadwear/:id:): the participant's
+// The Indgang part of the previous system's "Rediger indgang, mad og wear" page (deltager/updatemadwear/:id:): the participant's
 // tickets, in ticket type id order, and every ticket type the select offers, in id order
 public record ParticipantTicketsDto(
     int ParticipantId,
@@ -20,16 +20,16 @@ public record ParticipantTicketsDto(
     IReadOnlyList<TicketTypeOptionDto> TicketTypes
 );
 
-// The page's "Opdater" (Infosys indgang[]): the ticket types the participant should have
+// The page's "Opdater" (the previous system indgang[]): the ticket types the participant should have
 public record UpdateParticipantTicketsDto(IReadOnlyList<int>? TicketTypeIds);
 
-// Infosys ParticipantController::updateMadWear and ParticipantModel::handleEntranceUpdate, for the tickets. Food and
-// wear are on the same Infosys page; they come with their own ports. Infosys lets every role with
+// The previous system ParticipantController::updateMadWear and ParticipantModel::handleEntranceUpdate, for the tickets. Food and
+// wear are on the same the previous system page; they come with their own ports. The previous system lets every role with
 // ParticipantController/* change the tickets; here it takes entrance_participant_edit.
 [ApiController]
 [Route("api/participants/{participantId:int}/tickets")]
 [Authorize(Policy = "ParticipantTicketManagement")]
-public class ParticipantTicketsController(InfosysDbContext db, ILogger<ParticipantTicketsController> logger)
+public class ParticipantTicketsController(FastasysDbContext db, ILogger<ParticipantTicketsController> logger)
     : ControllerBase
 {
     private const string NotFoundMessage = "Participant not found";
@@ -62,8 +62,8 @@ public class ParticipantTicketsController(InfosysDbContext db, ILogger<Participa
         return Ok(new ParticipantTicketsDto(participantId, tickets, types));
     }
 
-    // "Opdater": the list replaces the participant's tickets. Like Infosys, an id that isn't a ticket type (deleted
-    // since the page was opened) is skipped. The same type listed twice is kept once; in Infosys that was an error
+    // "Opdater": the list replaces the participant's tickets. Like the previous system, an id that isn't a ticket type (deleted
+    // since the page was opened) is skipped. The same type listed twice is kept once; in the previous system that was an error
     // page (fixed 2026-11-24).
     [HttpPut]
     public async Task<IActionResult> Update(int participantId, [FromBody] UpdateParticipantTicketsDto dto)

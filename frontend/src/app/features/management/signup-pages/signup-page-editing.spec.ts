@@ -26,7 +26,7 @@ import {
   withText,
 } from './signup-page-editing';
 
-// A page in Infosys's shape, with the kinds of values its files have
+// A page in the previous system's shape, with the kinds of values its files have
 const pageDocument = (): JsonObject => ({
   order: 2,
   slug: { en: 'Practical', da: 'Praktisk' },
@@ -75,10 +75,10 @@ describe('fromDocument and toDocument', () => {
     expect(page.order).toBe(2);
     expect(page.advanced).toEqual({ display_logic: [{ type: 'default', status: 'normal' }] });
     expect(page.sections[1]).toMatchObject({ module: 'food', headline: null, items: null });
-    expect(items(page)[1]).toMatchObject({ infosysId: 'email', required: true, disabled: false });
+    expect(items(page)[1]).toMatchObject({ fieldKey: 'email', required: true, disabled: false });
     expect(items(page)[1].advanced).toEqual({ errors: { required: { en: 'Missing', da: 'Mangler' } } });
     expect(items(page)[2].options?.[0].advanced).toEqual({ default: true });
-    expect(items(page)[0].infosysId).toBeNull();
+    expect(items(page)[0].fieldKey).toBeNull();
 
     const expected = pageDocument();
     const email = ((expected['sections'] as JsonObject[])[0]['items'] as JsonObject[])[1];
@@ -109,7 +109,7 @@ describe('texts, ticks and Avanceret', () => {
     const changed = withText(page, email.uid, 'text.da', 'Din e-mail');
     expect(fieldText(node(changed, email.uid), 'text.da')).toBe('Din e-mail');
     expect(fieldText(node(changed, email.uid), 'text.en')).toBe('Email');
-    expect(fieldText(items(withText(page, email.uid, 'infosys_id', 'mail'))[1], 'infosys_id')).toBe('mail');
+    expect(fieldText(items(withText(page, email.uid, 'fieldKey', 'mail'))[1], 'fieldKey')).toBe('mail');
     expect(withText(page, 'page', 'slug.en', 'Info').slug).toEqual({ en: 'Info', da: 'Praktisk' });
     expect(fieldText(page.sections[1], 'module')).toBe('food');
     expect(fieldText(page.sections[1], 'headline.da')).toBe('');
@@ -146,16 +146,16 @@ describe('texts, ticks and Avanceret', () => {
 });
 
 describe('adding, moving and deleting', () => {
-  it("adds elements with Infosys's defaults", () => {
+  it("adds elements with the previous system's defaults", () => {
     expect(newSection()).toMatchObject({ headline: { en: 'New Section', da: 'Ny Sektion' }, items: null });
     expect(newItem('email')).toMatchObject({
       type: 'email',
       text: { en: 'New Item', da: 'Nyt Element' },
-      infosysId: 'unknown',
+      fieldKey: 'unknown',
       required: false,
     });
-    expect(newItem('paragraph').infosysId).toBeNull();
-    expect(newItem('list').infosysId).toBeNull();
+    expect(newItem('paragraph').fieldKey).toBeNull();
+    expect(newItem('list').fieldKey).toBeNull();
     expect(newOption()).toMatchObject({ value: 'unknown', text: { en: 'New Option', da: 'Ny Mulighed' } });
 
     const section = toDocument({ ...fromDocument(pageDocument()), sections: [newSection()] })[

@@ -6,7 +6,7 @@ import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { priceText } from '../participant-price/participant-price';
 
-// One of the buttons at the top of the Infosys participant page
+// One of the buttons at the top of the previous system participant page
 export type ParticipantAction =
   'printCharacterSheet' | 'checkIn' | 'checkInAndPrint' | 'sendSignupEmail' | 'registerBankTransfer' | 'paymentMode';
 
@@ -20,7 +20,7 @@ const CHECK_IN_ERROR_KEYS: Record<string, string> = {
   annulled: 'annulled',
 };
 
-// What the participant owes (or, when negative, gets back) if they are checked in now: Infosys's "Difference ved
+// What the participant owes (or, when negative, gets back) if they are checked in now: the previous system's "Difference ved
 // check-ind" (td.real-difference). The API settles whole kroner, rounding the total half away from zero, so the page
 // does the same. Before check-in, AmountPaid is what the participant has paid.
 export function checkInDifference(p: Participant): number {
@@ -28,11 +28,11 @@ export function checkInDifference(p: Participant): number {
   return Math.sign(total) * Math.round(Math.abs(total)) - p.amountPaid;
 }
 
-// The buttons Infosys shows above the participant page (visdeltager.phtml, .prev-next-buttons), in its order. "Vis
+// The buttons the previous system shows above the participant page (visdeltager.phtml, .prev-next-buttons), in its order. "Vis
 // forrige" and "Vis næste" are in the page header. Who sees what:
-// - Print spillerseddel, Send tilmeldings email and Betalings mode: everyone who can open the page in Infosys; Send
-//   tilmeldings email is shown to participant editors only here, since Infosys's Read-only role can't use it.
-// - Check in and Check in & print: Infosys's Infonaut and Admin roles, when the participant isn't checked in and isn't
+// - Print spillerseddel, Send tilmeldings email and Betalings mode: everyone who can open the page in the previous system; Send
+//   tilmeldings email is shown to participant editors only here, since the previous system's Read-only role can't use it.
+// - Check in and Check in & print: the previous system's Infonaut and Admin roles, when the participant isn't checked in and isn't
 //   annulled. Here participant editors, who get the participant's details (agreed 2026-11-11). The check-in privilege
 //   (the Infonaut role) uses the Check-in page.
 // - Registrer bankoverførsel: in Betalings mode only. Shown here so it isn't forgotten; it moves into Betalings mode
@@ -49,7 +49,7 @@ export function participantActions(p: Participant): ParticipantAction[] {
   return actions;
 }
 
-// The buttons at the top of the Infosys participant page. Only Check in is ported; the others are shown disabled with
+// The buttons at the top of the previous system participant page. Only Check in is ported; the others are shown disabled with
 // "Ikke flyttet til Fastasys endnu."
 //
 // Check in (ported 2026-12-08; ParticipantController::checkinAjax "mark-checkedin", ParticipantModel::markCheckedin,
@@ -59,15 +59,15 @@ export function participantActions(p: Participant): ParticipantAction[] {
 //   "Marker betalt og fortsæt" / "Fortryd". Fortryd doesn't check in. Continuing checks in and has the API append
 //   "Deltageren har betalt {x} ved checkin {date}" to the Økonomi-note.
 // - The API refuses a participant who is already checked in or annulled, works the balance out itself and writes the
-//   note in the same save (Infosys did both from the page). See CheckInController.
+//   note in the same save (the previous system did both from the page). See CheckInController.
 // - The page then shows "Checkin gennemført" (or "Kunne ikke tjekke deltageren ind." with the reason) and reloads the
 //   participant, which fills Checked in and Afregnet ved check-in and hides the check-in buttons.
-// - Infosys also asks participant/has-vouchers first but ignores the answer, and markCheckedin's voucher message uses
+// - the previous system also asks participant/has-vouchers first but ignores the answer, and markCheckedin's voucher message uses
 //   an undefined $vouchers, so it never shows. Neither is ported.
 //
 // How to port the others:
 //
-// Print spillerseddel (also the "Spillerseddel" link in the Personlig info box): opens Infosys deltager/spillersedler/
+// Print spillerseddel (also the "Spillerseddel" link in the Personlig info box): opens the previous system deltager/spillersedler/
 // {id} (ParticipantController::spillerSedler, displayCharacterSheet.phtml with printsheet.phtml) in a new tab: a
 // printable sheet with the participant's schedule and an EAN-8 barcode. It takes a range of ids ("12-14") too.
 //
@@ -76,13 +76,13 @@ export function participantActions(p: Participant): ParticipantAction[] {
 //
 // Send tilmeldings email (ParticipantController::sendSignupEmail): sends the participant the signup confirmation
 // again (participant/sendsignupemail.phtml, or sendsignupemailen.phtml for participants who don't speak Danish), with
-// their wear, activity wishes and hero force signups and the pay-by date. Infosys does it on a GET opened in a new tab
+// their wear, activity wishes and hero force signups and the pay-by date. The previous system does it on a GET opened in a new tab
 // that answers "Email sent" whether or not the mail went out; make it a POST and report failures.
 //
 // Registrer bankoverførsel (ParticipantController::registerBankTransfer, ParticipantModel::registerBankTransfer): a
 // dialog with Dato (today), ID (the transfer's id), Beløb (the signup's original price), Gebyr (the bank transfer fee
 // ticket, ticked) and Total, and "Opdatér". It adds the fee ticket to the participant, adds Total to AmountPaid and
-// appends "Bank transfer of {total}DKK transferred on {date} with ID: {id}" to the Økonomi-note. Infosys takes the
+// appends "Bank transfer of {total}DKK transferred on {date} with ID: {id}" to the Økonomi-note. The previous system takes the
 // total from the page; work it out on the server.
 //
 // Betalings mode / Normal mode (?payment_edit=true): the same page for registering payments. It hides the lower part

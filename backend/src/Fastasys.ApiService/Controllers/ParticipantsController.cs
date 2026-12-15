@@ -12,13 +12,13 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Controllers;
 
-// Infosys deltager/visalle: the id and "fornavn efternavn" of every participant
+// The previous system deltager/visalle: the id and "fornavn efternavn" of every participant
 public record ParticipantSummaryDto(int Id, string Name);
 
-// Infosys deltager/visdeltager/:id:. Details is null for users who may only view participants: Infosys hides
+// The previous system deltager/visdeltager/:id:. Details is null for users who may only view participants: the previous system hides
 // everything below the personal info, the notes included, from its Read-only roles. There are two exceptions:
 // - The Pris breakdown box (Price) is shown to everyone who can open the page.
-// - The activity and hero force boxes below the notes (Programme) are shown to Infosys's "Read-only activity" role,
+// - The activity and hero force boxes below the notes (Programme) are shown to the previous system's "Read-only activity" role,
 //   read-only. In Fastasys, that is a user who may view participants and activities (agreed 2026-11-18).
 public record ParticipantDto(
     int Id,
@@ -44,7 +44,7 @@ public record ParticipantDto(
     // "Afregnet ved check-in" (Participant.CheckInBalance): null until checked in. The Pris box shows "Forudbetalt" as
     // AmountPaid - CheckInBalance, what was paid before check-in (agreed 2026-12-08).
     int? CheckInBalance,
-    // Infosys "Vis forrige" / "Vis næste": the participant with the nearest lower / higher id
+    // The previous system "Vis forrige" / "Vis næste": the participant with the nearest lower / higher id
     int? PreviousId,
     int? NextId,
     bool CanEdit,
@@ -56,8 +56,8 @@ public record ParticipantDto(
     bool HasAuditedPayments = false
 );
 
-// The two rows of boxes below the notes on the Infosys participant page (visdeltager.phtml, .middleboxes): Aktiviteter
-// next to Heltestyrke, Opgaver, and Aktivitetstilmeldinger next to Heltestyrken, Tilmeldinger. Infosys shows or hides
+// The two rows of boxes below the notes on the previous system participant page (visdeltager.phtml, .middleboxes): Aktiviteter
+// next to Heltestyrke, Opgaver, and Aktivitetstilmeldinger next to Heltestyrken, Tilmeldinger. The previous system shows or hides
 // them together: to everyone but its Read-only role, and not in "Betalings mode".
 public record ParticipantProgrammeDto(
     // The Aktiviteter box: the participant's seats on runs and, for board game designers, their designer rows
@@ -79,36 +79,36 @@ public record ParticipantProgrammeDto(
 // - ParticipantCount is the number of participants on the shift (GDSVagter::getParticipantCount), Capacity is
 //   gdsvagter.antal_personer.
 // - Start and End are gdsvagter.start and slut (UTC instants; the box shows them in Copenhagen time).
-// Infosys's "Ret/slet" link (deltager/updategds) is hidden from its Read-only roles.
+// The previous system's "Ret/slet" link (deltager/updategds) is hidden from its Read-only roles.
 public record ParticipantHeroTaskDto(string Name, int ParticipantCount, int Capacity, DateTime Start, DateTime End);
 
 // One row of the Heltestyrken, Tilmeldinger box (visdeltager.phtml, .gdsbox): when the participant said they can help,
 // the category in bold (gdscategories.name_da) and the period, e.g. "Onsdag 7-12" (Deltagere::getGDSTilmeldinger).
-// - The rows are the participant's availability by day and time (HeroAvailabilityRules.Order); Infosys listed them in
+// - The rows are the participant's availability by day and time (HeroAvailabilityRules.Order); the previous system listed them in
 //   its primary key's text order, "12-17" before "7-12" (changed 2026-11-26).
-// - Category is null for any category (Infosys category 0, which the signup saves); the box shows "Alle". Infosys
+// - Category is null for any category (the previous system category 0, which the signup saves); the box shows "Alle". The previous system
 //   showed no name for it (fixed 2026-11-26).
-// - Infosys shows the day's Danish name and the hours (DeltagereGDSTilmeldinger::getMeaningfulPeriod with
+// - the previous system shows the day's Danish name and the hours (DeltagereGDSTilmeldinger::getMeaningfulPeriod with
 //   danishDayNames): Date is the day and Hours is "7-12".
 // The box's "Ret/slet" link (deltager/updategdstilmeldinger) goes to the edit page, for hero_force_participant_edit.
 public record ParticipantHeroSignupDto(string? Category, DateOnly Date, string Hours);
 
-// The Pris breakdown box of the Infosys participant page (visdeltager.phtml, #prisbreakdown), in DKK. Infosys
-// counted whole kroner; Fastasys food prices may have øre, so the amounts do too (agreed 2026-12-05). Infosys shows
+// The Pris breakdown box of the previous system participant page (visdeltager.phtml, #prisbreakdown), in DKK. The previous system
+// counted whole kroner; Fastasys food prices may have øre, so the amounts do too (agreed 2026-12-05). The previous system shows
 // the box to its Read-only roles and in "Betalings mode" too, unlike the other boxes.
 // The box shows each field below on its own line, then:
-// - "Pris for tilmelding (inklusiv ændringer fra Fastasys)" = SignupTotal (Infosys: "fra infosys")
-// - "Forudbetalt" = AmountPaid - CheckInBalance (what was paid before check-in; agreed 2026-12-08). Infosys showed
+// - "Pris for tilmelding (inklusiv ændringer fra Fastasys)" = SignupTotal (the previous label: "fra tilmeldingssystemet")
+// - "Forudbetalt" = AmountPaid - CheckInBalance (what was paid before check-in; agreed 2026-12-08). The previous system showed
 //   betalt_beloeb, which check-in sets to the check-in total.
 // - "Difference for tilmelding" = SignupTotal - Forudbetalt
 // - "Pris for ikke tildelte aktiviteter" = SignedUpActivities - AssignedActivities
-// - "Total pris ved check-ind" = CheckInTotal (Infosys: "chek-ind")
+// - "Total pris ved check-ind" = CheckInTotal (the previous system: "chek-ind")
 // - "Difference ved check-ind (CheckInTotal - Forudbetalt):" = CheckInTotal - Forudbetalt
 //
 // The fields are Deltagere::calc*, ported in PriceRules and loaded by ParticipantPrices:
 // - OriginalPrice, "Oprindelig pris fra tilmelding": deltagere.original_price, the total the signup calculated and
 //   stored when it was confirmed (step 9d). It is not part of the totals. It is 0 for a participant who never
-//   confirmed a signup, as Infosys showed it (the user, 2026-12-07).
+//   confirmed a signup, as the previous system showed it (the user, 2026-12-07).
 // - Entry, "Indgang + overnatning" (calcEntry): the entrance and sleeping tickets.
 // - Food, "Mad" (calcFood): the food orders' portions, with free meals for Økonomisk støtte (PriceRules.Food).
 // - Wear, "Wear" (calcWear): UnitPrice × Amount over the wear orders (see ParticipantWearOrderDto).
@@ -116,11 +116,11 @@ public record ParticipantHeroSignupDto(string? Category, DateOnly Date, string H
 //   to play. Every wish counts, so wishing two runs of a paid activity counts its price twice.
 // - AssignedActivities (calcActivities(false)): Activity.Price over the spots of the Aktiviteter box with Role
 //   Player, a Brætspilsdesigner's automatic spots included (Deltagere::getPladser, see ParticipantSpots).
-// - Neither counts wishes or spots on a cancelled schedule (the user, 2026-12-05; Infosys has no cancellation).
+// - Neither counts wishes or spots on a cancelled schedule (the user, 2026-12-05; the previous system has no cancellation).
 // - Other, "Andet (fest, gebyrer, etc)" (calcOtherStuff): the tickets of kind Other: party, fees, "Rig onkel",
 //   mattress and the like.
 // - Alea, "Alea" (calcAlea): the Alea membership tickets.
-// Infosys's totals also add 300 for each of rig_onkel and hemmelig_onkel (calcRichBastard), with no line in the box.
+// The previous system's totals also add 300 for each of rig_onkel and hemmelig_onkel (calcRichBastard), with no line in the box.
 // Those admin-only columns are not ported; new signups buy "Rig onkel" tickets instead, which are in Other.
 public record ParticipantPriceDto(
     decimal OriginalPrice,
@@ -133,10 +133,10 @@ public record ParticipantPriceDto(
     decimal Alea)
 {
     // Deltagere::calcSignupTotal: the price of what the participant signed up for, with activities from their signup
-    // wishes. Infosys's online payment and debtor list use it.
+    // wishes. The previous system's online payment and debtor list use it.
     public decimal SignupTotal => Entry + Food + SignedUpActivities + Wear + Alea + Other;
 
-    // Deltagere::calcRealTotal: the same with activities from the seats they were given. Infosys's check-in settles
+    // Deltagere::calcRealTotal: the same with activities from the seats they were given. The previous system's check-in settles
     // the participant's balance against it.
     public decimal CheckInTotal => Entry + Food + AssignedActivities + Wear + Alea + Other;
 }
@@ -189,10 +189,10 @@ public record ParticipantDetailsDto(
     ParticipantIdCardDto IdCard
 );
 
-// The IDkort box of the Infosys participant page (visdeltager.phtml, #id-card-content): the participant's cropped photo,
+// The IDkort box of the previous system participant page (visdeltager.phtml, #id-card-content): the participant's cropped photo,
 // the buttons "Foto upload" and "Idkort", and "Skabelon:" with the ID card template, which can be changed by clicking it.
 // - PhotoUrl is the API address of the participant's cropped photo (ParticipantModel::fetchCroppedPhoto), or null when
-//   there is none. It changes when a new photo is uploaded. Infosys keeps the photos in its public uploads folder;
+//   there is none. It changes when a new photo is uploaded. The previous system keeps the photos in its public uploads folder;
 //   here they need login.
 // - TemplateId and TemplateName are the participant's own template (participantidtemplates), or null for the default.
 // - DefaultTemplateName is the template of the participant's category (brugerkategorier_idtemplates), or null.
@@ -203,9 +203,9 @@ public record ParticipantIdCardDto(string? PhotoUrl, int? TemplateId, string? Te
 // A template in the participant page's "Skabelon:" select
 public record IdCardTemplateOptionDto(int Id, string Name);
 
-// One row of the Aktivitetstilmeldinger box of the Infosys participant page (visdeltager.phtml, .activity-signup):
+// One row of the Aktivitetstilmeldinger box of the previous system participant page (visdeltager.phtml, .activity-signup):
 // Aktivitet ("Title / TitleEnglish", linked to the activity), Tid ("Onsdag 10:00 -> Onsdag 14:00"), Prio and S / SL.
-// Priority is shown as it is: 1-4 for players, and 0 (from the Infosys signup) or 1 for game masters.
+// Priority is shown as it is: 1-4 for players, and 0 (from the previous system signup) or 1 for game masters.
 public record ParticipantActivitySignupDto(
     int ActivityId,
     string Title,
@@ -216,7 +216,7 @@ public record ParticipantActivitySignupDto(
     int Priority,
     RunSeatRole Role);
 
-// What the participant is on a row of the Aktiviteter box (Infosys pladser.type): "spiller", "spilleder", or
+// What the participant is on a row of the Aktiviteter box (the previous system pladser.type): "spiller", "spilleder", or
 // "designer" for a designer's own game
 [JsonConverter(typeof(JsonStringEnumConverter<ParticipantActivityRole>))]
 public enum ParticipantActivityRole
@@ -226,7 +226,7 @@ public enum ParticipantActivityRole
     Designer
 }
 
-// One row of the Aktiviteter box of the Infosys participant page (visdeltager.phtml, .aktivitetboxen):
+// One row of the Aktiviteter box of the previous system participant page (visdeltager.phtml, .aktivitetboxen):
 // Aktivitet (Title, linked to the activity), Tid ("Onsdag 10:00 -> Onsdag 14:00"), S / SL (Role), Hold (RunNumber,
 // linked to the run) and Sted ("RoomName, RoomLocation").
 // The rows of a board game designer's own game and of the activities with automatic signup have no run, so RunId and
@@ -254,15 +254,15 @@ public enum TicketLine
     Other
 }
 
-// One ticket (Infosys indgang) in the Indgang/Mad box of the Infosys participant page (visdeltager.phtml,
+// One ticket (the previous system indgang) in the Indgang/Mad box of the previous system participant page (visdeltager.phtml,
 // #indgang_mad_info). The Indgang and Overnatning lines show "Partout", or else the short Danish name of Day
 // ("Ons") (Indgang::getShortDescription). The Andet line shows Name. Each line joins its tickets with ", ".
-// Infosys added " (Digital)" for a type with "digital" in its name; that was dropped (the user, 2026-11-25).
+// The previous system added " (Digital)" for a type with "digital" in its name; that was dropped (the user, 2026-11-25).
 // - The tickets are the participant's tickets, in ticket type id order (DeltagereIndgang::getDeltagerIndgang).
 // - Line comes from the ticket type's Kind (see TicketLineOf): Entrance and Sleeping have their own lines, Alea
-//   membership and the other kinds are on the Andet line. Infosys matched words in the name, so a type with both
+//   membership and the other kinds are on the Andet line. The previous system matched words in the name, so a type with both
 //   "indgang" and "overnatning" was on both lines; a Fastasys type has one kind (agreed 2026-11-24).
-// - Name is the ticket type's name. Infosys showed "Fest" for its type "Ottofest" and "Champagne" for
+// - Name is the ticket type's name. The previous system showed "Fest" for its type "Ottofest" and "Champagne" for
 //   "Ottofest - Champagne"; the name is now only a label, shown as it is.
 public record ParticipantTicketDto(TicketLine Line, bool IsAllConvention, DateOnly Day, string Name);
 
@@ -277,18 +277,18 @@ public record ParticipantTicketDto(TicketLine Line, bool IsAllConvention, DateOn
 public record ParticipantMealDto(DateTime Time, string Category, bool IsReceived, int Quantity, int HandedOut, string CategoryEnglish);
 
 // One row of the Soveplads box (visdeltager.phtml, #sleeping): Tidsrum "{Starts} -> {Ends}" and Sted (Room).
-// Infosys writes each day with PHP date('l, j/n'), e.g. "Wednesday, 24/3", with English day names on a Danish page.
+// The previous system writes each day with PHP date('l, j/n'), e.g. "Wednesday, 24/3", with English day names on a Danish page.
 // To fill it when sleeping places are ported:
 // - The rows are the participant's participants_sleepingplaces rows, ordered by starts
-//   (ParticipantModel::getSleepDataForParticipant). Infosys's edit page saves each night as 22:00 to 10:00 the
+//   (ParticipantModel::getSleepDataForParticipant). The previous system's edit page saves each night as 22:00 to 10:00 the
 //   next day, or the whole convention as one row.
 // - Starts and Ends are UTC instants; the box shows their Copenhagen days.
 // - Room is the room's name (lokaler.beskrivelse).
 public record ParticipantSleepingPlaceDto(DateTime Starts, DateTime Ends, string Room);
 
-// One line of the Wear box on the Infosys participant page (visdeltager.phtml, #wear_info):
+// One line of the Wear box on the previous system participant page (visdeltager.phtml, #wear_info):
 // "{Amount} stk. {Name}, str. {Size} — {UnitPrice × Amount},- ({UnitPrice},-) — (Udleveret|Ikke udleveret)".
-// - The orders are the participant's wear orders, in id order (Infosys has no ORDER BY).
+// - The orders are the participant's wear orders, in id order (the previous system has no ORDER BY).
 // - Name is DeltagereWear::getWearName('da', false): the wear's navn, then "-" + desc_da of each non-size
 //   attribute (deltagere_wear_order_attributes → wear_attributes) in the order model, design, color.
 // - Size is desc_da of the order's attribute of type "size", or null when it has none.
@@ -312,13 +312,13 @@ public record ParticipantOptionsDto(
     IReadOnlyList<OrganizerAreaDto> OrganizerAreas,
     IReadOnlyList<CountryDto> Countries,
     IReadOnlyList<GameOptionDto> Games,
-    // The ID card templates, in id order (Infosys ParticipantModel::fetchTemplateSelectData)
+    // The ID card templates, in id order (the previous system ParticipantModel::fetchTemplateSelectData)
     IReadOnlyList<IdCardTemplateOptionDto> IdCardTemplates,
-    // The ticket types for the search box's Indgang section, in id order (Infosys ParticipantModel::getAllIndgang)
+    // The ticket types for the search box's Indgang section, in id order (the previous system ParticipantModel::getAllIndgang)
     IReadOnlyList<TicketTypeOptionDto> TicketTypes
 );
 
-// The fields of the Infosys create form (deltager/opret)
+// The fields of the previous system create form (deltager/opret)
 public abstract record ParticipantFieldsDto
 {
     public DateOnly? BirthDate { get; init; }
@@ -342,7 +342,7 @@ public abstract record ParticipantFieldsDto
     public bool SuperGameMaster { get; init; }
     public string? YouthClub { get; init; }
 
-    // Infosys's forms have Land, Arrangørområde, Scenarie and (on create) the activity languages, but ignore them
+    // The previous system's forms have Land, Arrangørområde, Scenarie and (on create) the activity languages, but ignore them
     // because the columns were renamed. Fixed on 2026-11-11: they are saved.
     // Land: null keeps the country (DK on create)
     public string? CountryCode { get; init; }
@@ -351,24 +351,24 @@ public abstract record ParticipantFieldsDto
     public int? OrganizerAreaId { get; init; }
     public int? GameActivityId { get; init; }
 
-    // Only used when at least one is ticked, as in the Infosys edit form; otherwise a new participant gets dansk
+    // Only used when at least one is ticked, as in the previous system edit form; otherwise a new participant gets dansk
     // (the column default) and an existing one keeps their languages
     public IReadOnlyList<ParticipantLanguage>? ActivityLanguages { get; init; }
 }
 
 public record CreateParticipantDto : ParticipantFieldsDto;
 
-// The fields of the Infosys edit form (deltager/retdeltager): the create fields plus Annulleret
+// The fields of the previous system edit form (deltager/retdeltager): the create fields plus Annulleret
 public record UpdateParticipantDto : ParticipantFieldsDto
 {
     public bool IsAnnulled { get; init; }
 }
 
-// Infosys deltager/ajax/editable/:id: changes one field from the participant page
+// The previous system deltager/ajax/editable/:id: changes one field from the participant page
 public record UpdateParticipantFieldDto(JsonElement Value);
 
 // One search: the quick search from the page header, or the search box with its logic and how it is combined with
-// the result of the steps before it. Infosys kept the result in the session; here the browser sends the searches
+// the result of the steps before it. The previous system kept the result in the session; here the browser sends the searches
 // again (they are kept in the URL, agreed 2026-11-11).
 public record ParticipantSearchStepDto(
     string? Quick,
@@ -377,7 +377,7 @@ public record ParticipantSearchStepDto(
     SearchCombination Combination = SearchCombination.New
 );
 
-// Infosys deltager/visalle and deltager/search_result with the chosen extra columns ("Tilføj/fjern kolonne").
+// The previous system deltager/visalle and deltager/search_result with the chosen extra columns ("Tilføj/fjern kolonne").
 // No steps lists every participant.
 public record SearchParticipantsDto(IReadOnlyList<ParticipantSearchStepDto>? Steps, IReadOnlyList<string>? Columns);
 
@@ -392,7 +392,7 @@ public record ParticipantSearchResultDto(int? DirectId, IReadOnlyList<Participan
 [Authorize(Policy = "ParticipantView")]
 public class ParticipantsController : ControllerBase
 {
-    // Column sizes of Infosys deltagere
+    // Column sizes of the previous system deltagere
     private const int MaxTinyUnsigned = 255;
     private const int MinTinySigned = -128;
     private const int MaxTinySigned = 127;
@@ -402,13 +402,13 @@ public class ParticipantsController : ControllerBase
     // A URL can only hold so many searches; this is far more than anyone combines by hand
     private const int MaxSearchSteps = 20;
 
-    private readonly InfosysDbContext _db;
+    private readonly FastasysDbContext _db;
     private readonly IAuthorizationService _authorization;
     private readonly ILogger<ParticipantsController> _logger;
     private readonly ConventionOptions _convention;
 
     public ParticipantsController(
-        InfosysDbContext db,
+        FastasysDbContext db,
         IAuthorizationService authorization,
         ILogger<ParticipantsController> logger,
         IOptions<ConventionOptions> convention)
@@ -419,7 +419,7 @@ public class ParticipantsController : ControllerBase
         _convention = convention.Value;
     }
 
-    // Infosys deltager/visalle without a search: every participant in id order
+    // The previous system deltager/visalle without a search: every participant in id order
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ParticipantSummaryDto>>> GetAll()
     {
@@ -432,7 +432,7 @@ public class ParticipantsController : ControllerBase
         return Ok(participants);
     }
 
-    // Infosys deltager/visdeltager/:id:. Like Infosys, the id may also be a scanned badge (EAN-8 or EAN-13).
+    // The previous system deltager/visdeltager/:id:. Like the previous system, the id may also be a scanned badge (EAN-8 or EAN-13).
     [HttpGet("{id:long}")]
     public async Task<ActionResult<ParticipantDto>> Get(long id)
     {
@@ -445,7 +445,7 @@ public class ParticipantsController : ControllerBase
         return Ok(await ToDtoAsync(participant));
     }
 
-    // Infosys deltager/visalle, the quick search (IndexController::main + showSearchResult) and the search box
+    // The previous system deltager/visalle, the quick search (IndexController::main + showSearchResult) and the search box
     // (deltager/ajax/parametersearch). The searches are run in order, each combined with the result so far.
     [HttpPost("search")]
     public async Task<ActionResult<ParticipantSearchResultDto>> Search([FromBody] SearchParticipantsDto dto)
@@ -477,7 +477,7 @@ public class ParticipantsController : ControllerBase
         IReadOnlyList<int>? found = null;
         foreach (var step in steps)
         {
-            // A quick search always starts a new search, as in Infosys
+            // A quick search always starts a new search, as in the previous system
             found = step.Quick != null
                 ? ParticipantSearch.Quick(participants, step.Quick, year)
                 : ParticipantSearch.Combine(found, ParticipantSearch.Advanced(participants, step.Criteria!, step.Logic, year), step.Combination);
@@ -505,14 +505,14 @@ public class ParticipantsController : ControllerBase
     [HttpGet("options")]
     public async Task<ActionResult<ParticipantOptionsDto>> GetOptions()
     {
-        // Sorting by Danish name happens in the browser (Infosys: ORDER BY name_da COLLATE utf8mb4_danish_ci)
+        // Sorting by Danish name happens in the browser (the previous system: ORDER BY name_da COLLATE utf8mb4_danish_ci)
         var categories = await _db.ParticipantCategories.AsNoTracking().OrderBy(c => c.Id)
             .Select(c => new ParticipantCategoryDto(c.Id, c.Name)).ToListAsync();
         var areas = await _db.OrganizerAreas.AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Id)
             .Select(a => new OrganizerAreaDto(a.Id, a.NameDanish, a.NameEnglish)).ToListAsync();
         var countries = await _db.Countries.AsNoTracking().OrderBy(c => c.Code)
             .Select(c => new CountryDto(c.Code, c.NameDanish, c.NameEnglish)).ToListAsync();
-        // Infosys ParticipantModel::getGames: activities of type braet or rolle
+        // The previous system ParticipantModel::getGames: activities of type braet or rolle
         var games = await _db.Activities.AsNoTracking()
             .Where(a => a.Type == ActivityType.BoardGame || a.Type == ActivityType.Scenario)
             .OrderBy(a => a.Id)
@@ -525,7 +525,7 @@ public class ParticipantsController : ControllerBase
         return Ok(new ParticipantOptionsDto(categories, areas, countries, games, idCardTemplates, ticketTypes));
     }
 
-    // Infosys deltager/opret ("Opret deltager")
+    // The previous system deltager/opret ("Opret deltager")
     [HttpPost]
     [Authorize(Policy = "ParticipantManagement")]
     public async Task<ActionResult<ParticipantDto>> Create([FromBody] CreateParticipantDto dto)
@@ -562,7 +562,7 @@ public class ParticipantsController : ControllerBase
         return CreatedAtAction(nameof(Get), new { id = participant.Id }, await ToDtoAsync(created!));
     }
 
-    // Infosys deltager/update/:id: ("Opdater deltager")
+    // The previous system deltager/update/:id: ("Opdater deltager")
     [HttpPut("{id:int}")]
     [Authorize(Policy = "ParticipantManagement")]
     public async Task<ActionResult<ParticipantDto>> Update(int id, [FromBody] UpdateParticipantDto dto)
@@ -595,8 +595,8 @@ public class ParticipantsController : ControllerBase
         return Ok(await ToDtoAsync((await LoadAsync(id))!));
     }
 
-    // Infosys deltager/ajax/editable/:id: (click-to-edit on the participant page) and deltager/updatenote (the
-    // note pages). Only the fields the participant page offers can be changed; Infosys set any column it was sent.
+    // The previous system deltager/ajax/editable/:id: (click-to-edit on the participant page) and deltager/updatenote (the
+    // note pages). Only the fields the participant page offers can be changed; the previous system set any column it was sent.
     [HttpPut("{id:int}/fields/{field}")]
     [Authorize(Policy = "ParticipantManagement")]
     public async Task<ActionResult<ParticipantDto>> UpdateField(int id, string field, [FromBody] UpdateParticipantFieldDto dto)
@@ -626,9 +626,9 @@ public class ParticipantsController : ControllerBase
         return Ok(await ToDtoAsync((await LoadAsync(id))!));
     }
 
-    // Infosys deltager/delete/:id: ("Slet for pokker"). Infosys only offers it for annulled participants; that is
+    // The previous system deltager/delete/:id: ("Slet for pokker"). The previous system only offers it for annulled participants; that is
     // now checked here too. Their seats on runs, their signup wishes, their tickets, their meals, their wear and their
-    // hero force availability are removed with them, as in Infosys.
+    // hero force availability are removed with them, as in the previous system.
     [HttpDelete("{id:int}")]
     [Authorize(Policy = "ParticipantManagement")]
     public async Task<IActionResult> Delete(int id)
@@ -668,7 +668,7 @@ public class ParticipantsController : ControllerBase
         return Ok(new { message = "Participant deleted successfully" });
     }
 
-    // A participant id, or the id in a scanned badge (Infosys ParticipantModel::findDeltager)
+    // A participant id, or the id in a scanned badge (the previous system ParticipantModel::findDeltager)
     private static int? ToParticipantId(long input)
     {
         var text = input.ToString(CultureInfo.InvariantCulture);
@@ -732,7 +732,7 @@ public class ParticipantsController : ControllerBase
 
     private Task<bool> IsKnownOrganizerAreaAsync(int id) => _db.OrganizerAreas.AnyAsync(a => a.Id == id && !a.IsArchived);
 
-    // The participant page and the forms only offer scenarios and board games (Infosys ParticipantModel::getGames)
+    // The participant page and the forms only offer scenarios and board games (the previous system ParticipantModel::getGames)
     private Task<bool> IsKnownGameAsync(int id) =>
         _db.Activities.AnyAsync(a => a.Id == id && (a.Type == ActivityType.BoardGame || a.Type == ActivityType.Scenario));
 
@@ -777,7 +777,7 @@ public class ParticipantsController : ControllerBase
         }
     }
 
-    // Infosys Deltagere::insert and ::update normalize the phone number and e-mail on every save
+    // The previous system Deltagere::insert and ::update normalize the phone number and e-mail on every save
     private static void Normalize(Participant participant)
     {
         participant.PhoneNumber = ParticipantRules.NormalizePhone(participant.PhoneNumber);
@@ -789,7 +789,7 @@ public class ParticipantsController : ControllerBase
     {
         switch (field)
         {
-            // Infosys edits the name and the address as one text each; they are two fields each here, so a name
+            // The previous system edits the name and the address as one text each; they are two fields each here, so a name
             // or address with spaces is no longer split wrongly (bug fixed on 2026-11-11)
             case "firstName": return SetText(value, 128, v => p.FirstName = v);
             case "lastName": return SetText(value, 256, v => p.LastName = v);
@@ -828,7 +828,7 @@ public class ParticipantsController : ControllerBase
             case "maxGameMasterRuns": return SetOptionalInt(value, 0, MaxTinyUnsigned, v => p.MaxGameMasterRuns = v);
             case "maxRulesGuideGames": return SetOptionalInt(value, 0, MaxTinyUnsigned, v => p.MaxRulesGuideGames = v);
 
-            // Infosys stored 0000-00-00 when the date couldn't be read; an invalid date is now refused (bug fixed
+            // The previous system stored 0000-00-00 when the date couldn't be read; an invalid date is now refused (bug fixed
             // on 2026-11-11). null means unknown.
             case "birthDate":
                 if (value.ValueKind == JsonValueKind.Null) { p.BirthDate = null; return (true, string.Empty); }
@@ -875,7 +875,7 @@ public class ParticipantsController : ControllerBase
                 }
                 return (false, "Unknown country");
 
-            // Infosys "Intet arrangørområde" clears it
+            // The previous system "Intet arrangørområde" clears it
             case "organizerAreaId":
                 if (value.ValueKind == JsonValueKind.Null) { p.OrganizerAreaId = null; return (true, string.Empty); }
                 if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var areaId)
@@ -886,8 +886,8 @@ public class ParticipantsController : ControllerBase
                 }
                 return (false, "Unknown organizer area");
 
-            // Infosys "Intet scenarie/brætspil" clears it
-            // "Skabelon:" in the IDkort box (Infosys "participant-template", ParticipantModel::updateParticipantIdTemplate):
+            // The previous system "Intet scenarie/brætspil" clears it
+            // "Skabelon:" in the IDkort box (the previous system "participant-template", ParticipantModel::updateParticipantIdTemplate):
             // null or 0 ("Default") removes the participant's own template
             case "idCardTemplateId":
                 if (value.ValueKind == JsonValueKind.Null || (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var none) && none == 0))
@@ -1037,7 +1037,7 @@ public class ParticipantsController : ControllerBase
                 IdCard: await LoadIdCardAsync(p))
             : null;
 
-        // Infosys shows the boxes below the notes to everyone but its Read-only role, and to its "Read-only activity"
+        // The previous system shows the boxes below the notes to everyone but its Read-only role, and to its "Read-only activity"
         // role: here, to participant editors and to users who may view activities
         var mayViewProgramme = canEdit || (await _authorization.AuthorizeAsync(User, "ActivityView")).Succeeded;
         var programme = mayViewProgramme
@@ -1099,7 +1099,7 @@ public class ParticipantsController : ControllerBase
             order.Quantity, order.HandedOut, order.NameEnglish)).ToArray();
     }
 
-    // The IDkort box (Infosys ParticipantController::visDeltager: fetchCroppedPhoto, getParticipantIdTemplate and
+    // The IDkort box (the previous system ParticipantController::visDeltager: fetchCroppedPhoto, getParticipantIdTemplate and
     // getCategoryIdTemplate). The photo's address carries its upload time, so the page shows a new photo at once.
     private async Task<ParticipantIdCardDto> LoadIdCardAsync(Participant p)
     {
@@ -1125,7 +1125,7 @@ public class ParticipantsController : ControllerBase
             categoryTemplateId is int category ? names.GetValueOrDefault(category) : null);
     }
 
-    // The Aktiviteter box: Infosys Deltagere::getPladser (see ParticipantSpots.LoadAsync)
+    // The Aktiviteter box: the previous system Deltagere::getPladser (see ParticipantSpots.LoadAsync)
     private async Task<IReadOnlyList<ParticipantActivityDto>> LoadActivitiesAsync(Participant p) =>
         (await ParticipantSpots.LoadAsync(_db, p))
             .Select(s => new ParticipantActivityDto(

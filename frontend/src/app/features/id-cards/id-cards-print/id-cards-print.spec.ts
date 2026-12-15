@@ -14,7 +14,7 @@ const rendered: RenderedCard[] = [
   { participantId: 8, src: 'data:image/png;base64,Mg==', widthMm: 85.6, heightMm: 54 },
 ];
 
-describe('IdCardsPrintComponent (Infosys id-card/render)', () => {
+describe('IdCardsPrintComponent (the previous system id-card/render)', () => {
   let httpMock: HttpTestingController;
   let render: ReturnType<typeof vi.fn>;
 

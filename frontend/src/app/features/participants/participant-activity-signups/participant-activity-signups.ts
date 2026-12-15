@@ -17,7 +17,7 @@ import { Icon, Card, Button, Input, Select, SelectChoice } from '@shared/compone
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 
-// The message (a key under participants.messages) for a refused signup request. The API gives a reason; Infosys's
+// The message (a key under participants.messages) for a refused signup request. The API gives a reason; the previous system's
 // messages are kept where it had one.
 export function signupErrorKey(err: HttpErrorResponse, fallback: string): string {
   switch ((err.error as { reason?: string } | null)?.reason) {
@@ -42,12 +42,12 @@ export interface SignupEditor {
   role: RunSeatRole;
 }
 
-// The Aktivitetstilmeldinger box of the Infosys participant page (visdeltager.phtml, .activity-signup): the
+// The Aktivitetstilmeldinger box of the previous system participant page (visdeltager.phtml, .activity-signup): the
 // participant's signup wishes with Aktivitet, Tid, Prio and S / SL. "Ret/slet" opens the edit page
 // (deltager/updatetilmelding). Clicking a row lets the wish's schedule, priority and role be changed, or the wish be
-// deleted (Infosys participant.js opens a dialog; here the row turns into the editor, like the page's other fields).
+// deleted (the previous system participant.js opens a dialog; here the row turns into the editor, like the page's other fields).
 // When player wishes at the same time then share a priority, the box asks to sort them ("Sorter efter prioritet").
-// Neither works for an activity-locked participant (fixed 2026-11-13: Infosys's dialog ignored the lock).
+// Neither works for an activity-locked participant (fixed 2026-11-13: the previous system's dialog ignored the lock).
 @Component({
   selector: 'app-participant-activity-signups',
   imports: [
@@ -77,7 +77,7 @@ export class ParticipantActivitySignupsComponent {
   // The participant page allows changes unless the participant is activity-locked
   public readonly canEdit = input(false);
 
-  // A wish was changed or deleted; the page reloads the participant (Infosys reloads the page).
+  // A wish was changed or deleted; the page reloads the participant (the previous system reloads the page).
   public readonly changed = output();
 
   public readonly options = signal<ParticipantSignups | null>(null);
@@ -121,12 +121,12 @@ export class ParticipantActivitySignupsComponent {
     return this.options()?.activities.find(a => a.id === editor.original.activityId);
   }
 
-  // The wish's activity's schedules (Infosys aktiviteter/ajax/activity-schedules)
+  // The wish's activity's schedules (the previous system aktiviteter/ajax/activity-schedules)
   public schedules(editor: SignupEditor): SignupScheduleOption[] {
     return this.activity(editor)?.schedules ?? [];
   }
 
-  // An activity without game masters can't get a new game master wish (fixed 2026-11-13: Infosys dropped it silently)
+  // An activity without game masters can't get a new game master wish (fixed 2026-11-13: the previous system dropped it silently)
   public gameMasterDisabled(editor: SignupEditor): boolean {
     return this.activity(editor)?.hasGameMasters === false && editor.original.role !== 'GameMaster';
   }
@@ -135,7 +135,7 @@ export class ParticipantActivitySignupsComponent {
     this.editor.set(null);
   }
 
-  // Infosys deltager/ajax/updateschedule
+  // The previous system deltager/ajax/updateschedule
   public update(): void {
     const editor = this.editor();
     if (!editor) return;
@@ -163,7 +163,7 @@ export class ParticipantActivitySignupsComponent {
     });
   }
 
-  // Infosys deltager/ajax/removeschedule, after "Er du sikker?"
+  // The previous system deltager/ajax/removeschedule, after "Er du sikker?"
   public remove(): void {
     const editor = this.editor();
     if (!editor || !confirm(this.translation.translate('participants.signups.confirmDelete'))) return;
@@ -188,7 +188,7 @@ export class ParticipantActivitySignupsComponent {
     this.conflicts.set(list);
   }
 
-  // "Sorter efter prioritet" (Infosys deltager/ajax/updateschedulepriorities): the order gives priorities 1, 2, 3, 4
+  // "Sorter efter prioritet" (the previous system deltager/ajax/updateschedulepriorities): the order gives priorities 1, 2, 3, 4
   public savePriorities(): void {
     const list = this.conflicts();
     if (!list) return;

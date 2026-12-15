@@ -24,7 +24,7 @@ public sealed record UpdateOrganizerDirectoryEntry([StringLength(120)] string? T
 [ApiController]
 [Route("api/organizer-directory")]
 [Authorize(Policy = "ParticipantView")]
-public sealed class OrganizerDirectoryController(InfosysDbContext db) : ControllerBase
+public sealed class OrganizerDirectoryController(FastasysDbContext db) : ControllerBase
 {
     private IQueryable<Participant> ActiveOrganizers => db.Participants.Where(p => p.Category.IsOrganizer && !p.IsAnnulled);
 

@@ -13,10 +13,10 @@ namespace Fastasys.ApiService.Controllers;
 // of the day
 public record HeroAvailabilityDto(int? CategoryId, string? CategoryName, DateOnly Date, HeroPeriod Period);
 
-// A category in the edit page's select (Infosys gdscategories.name_da)
+// A category in the edit page's select (the previous system gdscategories.name_da)
 public record HeroTaskCategoryDto(int Id, string NameDanish);
 
-// Infosys deltager/updategdstilmeldinger/:id: ("Opdater Heltestyrke Tilmeldinger"): the participant's periods by day
+// The previous system deltager/updategdstilmeldinger/:id: ("Opdater Heltestyrke Tilmeldinger"): the participant's periods by day
 // and time, and the categories in id order
 public record ParticipantHeroAvailabilityDto(
     int ParticipantId,
@@ -30,15 +30,15 @@ public record HeroAvailabilityFieldsDto(int? CategoryId, DateOnly? Date, HeroPer
 // The page's "Opdater": the periods the participant should have
 public record UpdateParticipantHeroAvailabilityDto(IReadOnlyList<HeroAvailabilityFieldsDto>? Availability);
 
-// Infosys ParticipantController::updateGDSTilmeldinger and ParticipantModel::updateGDSTilmeldinger. Infosys let any
+// The previous system ParticipantController::updateGDSTilmeldinger and ParticipantModel::updateGDSTilmeldinger. The previous system let any
 // role with ParticipantController/* change it (hiding the link from its Read-only roles); here it takes
-// hero_force_participant_edit. Infosys offered only the periods of the chosen category's shifts; the hero force isn't
+// hero_force_participant_edit. The previous system offered only the periods of the chosen category's shifts; the hero force isn't
 // ported, so any convention day and part of a day can be chosen, like in the signup (agreed 2026-11-26).
 [ApiController]
 [Route("api/participants/{participantId:int}/hero-availability")]
 [Authorize(Policy = "ParticipantHeroForceManagement")]
 public class ParticipantHeroAvailabilityController(
-    InfosysDbContext db,
+    FastasysDbContext db,
     IOptions<ConventionOptions> convention,
     ILogger<ParticipantHeroAvailabilityController> logger
 ) : ControllerBase
@@ -60,7 +60,7 @@ public class ParticipantHeroAvailabilityController(
         return Ok(new ParticipantHeroAvailabilityDto(participantId, await LoadAsync(db, participantId), categories));
     }
 
-    // "Opdater": the list replaces the participant's periods. Infosys deleted them all and added the posted ones back,
+    // "Opdater": the list replaces the participant's periods. The previous system deleted them all and added the posted ones back,
     // skipping a period without a category (PHP's empty() on "0"), so saving dropped every period the signup had saved
     // for any category, and the same period twice failed on its primary key after the delete; now a period listed
     // twice is kept once and nothing changes unless all of it is saved (fixed 2026-11-26).
@@ -151,7 +151,7 @@ public class ParticipantHeroAvailabilityController(
     }
 
     // The participant's periods by day and time (see HeroAvailabilityRules.Order)
-    public static async Task<IReadOnlyList<HeroAvailabilityDto>> LoadAsync(InfosysDbContext db, int participantId)
+    public static async Task<IReadOnlyList<HeroAvailabilityDto>> LoadAsync(FastasysDbContext db, int participantId)
     {
         var rows = await db
             .ParticipantHeroAvailability.AsNoTracking()

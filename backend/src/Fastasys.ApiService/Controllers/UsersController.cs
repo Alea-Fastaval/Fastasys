@@ -50,7 +50,7 @@ public record UpdateRoleRequestDto(string Name, string Description, List<int> Pr
 [Route("api/[controller]")]
 [Authorize(Roles = RequireActiveAdminFilter.Role)]
 [TypeFilter(typeof(RequireActiveAdminFilter))]
-public class UsersController(InfosysDbContext db) : ControllerBase
+public class UsersController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IEnumerable<UserDto>>> GetAll([FromQuery] string? search, [FromQuery] int? roleId)

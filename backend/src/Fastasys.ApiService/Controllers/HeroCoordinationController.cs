@@ -29,7 +29,7 @@ public sealed record AssignHeroParticipant(int ParticipantId);
 [Route("api/hero-force/coordination")]
 [Authorize(Policy = "HeroForceManagement")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class HeroCoordinationController(InfosysDbContext db, TimeProvider clock) : ControllerBase
+public sealed class HeroCoordinationController(FastasysDbContext db, TimeProvider clock) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Overview(CancellationToken ct)

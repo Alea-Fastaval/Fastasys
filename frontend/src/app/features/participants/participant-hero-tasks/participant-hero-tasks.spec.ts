@@ -21,7 +21,7 @@ const nightWatch: ParticipantHeroTask = {
   end: '2027-03-25T05:00:00Z',
 };
 
-describe('heroTaskText (a shift in the Infosys Heltestyrke, Opgaver box)', () => {
+describe('heroTaskText (a shift in the previous system Heltestyrke, Opgaver box)', () => {
   it('shows the task and how full the shift is', () => {
     expect(heroTaskText(dishes)).toBe('Opvask (3 / 4)');
   });
@@ -64,7 +64,7 @@ describe('ParticipantHeroTasksComponent', () => {
     expect(element.querySelector('.not-ported')).toBeNull();
   });
 
-  it('shows no rows for a participant without shifts, like Infosys', async () => {
+  it('shows no rows for a participant without shifts, like the previous system', async () => {
     const element = await render([]);
 
     expect(element.querySelectorAll('.hero-table tr').length).toBe(0);

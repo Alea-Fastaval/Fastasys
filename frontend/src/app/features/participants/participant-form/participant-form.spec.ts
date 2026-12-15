@@ -112,7 +112,7 @@ const loadedForm = (component: ParticipantFormComponent) => {
 };
 
 describe('newParticipantForm', () => {
-  it('starts with what the untouched Infosys create form submits', () => {
+  it('starts with what the untouched the previous system create form submits', () => {
     const dto = toFieldsDto(newParticipantForm(options.categories));
 
     // nej in every select, da as language, the first category, empty numbers as 0 and no birth date
@@ -127,7 +127,7 @@ describe('newParticipantForm', () => {
     });
   });
 
-  it('sends Land, Arrangørområde, Scenarie and the languages, which Infosys ignored (fixed)', () => {
+  it('sends Land, Arrangørområde, Scenarie and the languages, which the previous system ignored (fixed)', () => {
     const dto = toFieldsDto(newParticipantForm(options.categories));
     // Danmark, nothing chosen and no language ticked (the server then gives dansk)
     expect(dto).toMatchObject({
@@ -212,7 +212,7 @@ describe('ParticipantFormComponent', () => {
     expect(flash).toHaveBeenLastCalledWith('error', 'participants.messages.createFailed');
     flash.mockClear();
 
-    // Infosys "Fortryd" posts the form without "Opret deltager", which gives the same message
+    // The previous system "Fortryd" posts the form without "Opret deltager", which gives the same message
     component.cancel();
     expect(flash).toHaveBeenLastCalledWith('error', 'participants.messages.createFailed');
   });

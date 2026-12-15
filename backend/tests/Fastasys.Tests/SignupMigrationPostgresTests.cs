@@ -16,7 +16,7 @@ public class SignupMigrationPostgresTests
     public async Task LegacyWearCatalogIsPreservedThroughUpgradeAndRollback()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(PreviousMigration, Ct);
         await db.Database.ExecuteSqlRawAsync(
@@ -54,7 +54,7 @@ public class SignupMigrationPostgresTests
     public async Task UpgradeStillRefusesToDropUnmappedSignupData()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(PreviousMigration, Ct);
         await db.Database.ExecuteSqlRawAsync(

@@ -16,7 +16,7 @@ public class OrganizerAreaMigrationPostgresTests
         const string calendar = "20261214181739_AddAnnualCalendar";
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(preCalendarMain, ct);
 
@@ -56,7 +56,7 @@ public class OrganizerAreaMigrationPostgresTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync("20261212192731_LinkHeroForceAvailability", ct);
 

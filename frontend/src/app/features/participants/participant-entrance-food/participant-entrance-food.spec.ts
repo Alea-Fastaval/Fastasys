@@ -37,11 +37,11 @@ const shortDanish: Record<Weekday, string> = {
 };
 const texts: TicketTexts = { partout: 'Partout', shortDay: weekday => shortDanish[weekday] };
 
-describe('ticketLineText (a line of the Infosys Indgang/Mad box)', () => {
+describe('ticketLineText (a line of the previous system Indgang/Mad box)', () => {
   const tickets = [partout, thursday, saturday, sleepingWednesday, party, bubbles];
 
   it('shows the entrance tickets as Partout or their short Danish day', () => {
-    // Infosys added " (Digital)" for a type with "digital" in its name; dropped on 2026-11-25
+    // The previous system added " (Digital)" for a type with "digital" in its name; dropped on 2026-11-25
     expect(ticketLineText(tickets, 'Entrance', texts)).toBe('Partout, Tor, Lør');
   });
 
@@ -64,7 +64,7 @@ describe('ticketLineText (a line of the Infosys Indgang/Mad box)', () => {
   });
 });
 
-describe('mealText (a meal in the Infosys Indgang/Mad box)', () => {
+describe('mealText (a meal in the previous system Indgang/Mad box)', () => {
   it("shows the short Danish name of the meal's day and the food", () => {
     expect(mealText(dinner, weekday => shortDanish[weekday])).toBe('Ons Aftensmad');
     expect(mealText(breakfast, weekday => shortDanish[weekday])).toBe('Tor Morgenmad');
@@ -117,14 +117,14 @@ describe('ParticipantEntranceFoodComponent', () => {
     expect(element.querySelector('app-button.edit-entrance-food a')).toBeNull();
   });
 
-  it('shows every line, also the empty ones, like Infosys', async () => {
+  it('shows every line, also the empty ones, like the previous system', async () => {
     const element = await render([], []);
 
     expect(text(element, '.line.entrance')).toBe('participants.entranceFood.entrance:');
     expect(text(element, '.line.sleeping')).toBe('participants.entranceFood.sleeping:');
     expect(text(element, '.line.other')).toBe('participants.entranceFood.other:');
     expect(text(element, '.line.meals')).toBe('participants.entranceFood.meals:');
-    // Infosys shows no list when the participant has no meals
+    // The previous system shows no list when the participant has no meals
     expect(element.querySelector('.meal-list')).toBeNull();
   });
 

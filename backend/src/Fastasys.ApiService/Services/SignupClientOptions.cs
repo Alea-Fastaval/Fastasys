@@ -13,7 +13,7 @@ public class SignupClientOptions
     public const string SubmitRateLimit = "SignupSubmit";
     public const string QuoteRateLimit = "SignupQuote";
 
-    // The origins the signup client is served from, e.g. "https://tilmelding27.fastaval.dk". Infosys allowed every
+    // The origins the signup client is served from, e.g. "https://tilmelding27.fastaval.dk". The previous system allowed every
     // origin (Access-Control-Allow-Origin: *); only these are allowed. None: only the API's own origin, e.g. through the
     // frontend's nginx.
     public string[] AllowedOrigins { get; set; } = [];
@@ -24,7 +24,7 @@ public class SignupClientOptions
     public int ReadRequestsPerMinute { get; set; } = 300;
 
     // How many signups one IP address may send to api/signup/submit per minute. Each submit without errors stores a
-    // row, so this is much lower than the read limit; Infosys had no limit.
+    // row, so this is much lower than the read limit; the previous system had no limit.
     public int SubmitRequestsPerMinute { get; set; } = 30;
 
     // Separate budget for debounced, read-only estimates; quotes do not consume the submit or confirm budget.

@@ -19,7 +19,7 @@ const participants: WearOrderListParticipant[] = [
   },
 ];
 
-describe('WearOrdersComponent (Infosys wear/detailed and wear/unfilled)', () => {
+describe('WearOrdersComponent (the previous system wear/detailed and wear/unfilled)', () => {
   let http: HttpTestingController;
 
   afterEach(() => http.verify());
@@ -77,7 +77,7 @@ describe('WearOrdersComponent (Infosys wear/detailed and wear/unfilled)', () => 
     expect(element.querySelector('app-button.hand-out button')).toBeNull();
   });
 
-  it('marks an order handed out by its id (Infosys flipped by participant and price)', async () => {
+  it('marks an order handed out by its id (the previous system flipped by participant and price)', async () => {
     const { fixture, element } = await render(['wear_distribute_edit'], true);
 
     expect(element.querySelector('h1')?.textContent).toBe('wear.orders.unfilledTitle');

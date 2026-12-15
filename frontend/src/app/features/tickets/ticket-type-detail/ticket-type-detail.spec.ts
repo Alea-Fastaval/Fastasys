@@ -124,7 +124,7 @@ describe('TicketTypeDetailComponent', () => {
     expect(element.querySelector('a[href="/resources/tickets/4/edit"]')).not.toBeNull();
   });
 
-  it('says so for an unknown type, like Infosys', async () => {
+  it('says so for an unknown type, like the previous system', async () => {
     const element = await render(['entrance_view'], false);
 
     expect(element.textContent).toContain('tickets.messages.notFound');

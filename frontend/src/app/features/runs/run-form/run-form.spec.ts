@@ -30,7 +30,7 @@ const rooms: RunRoom[] = [
 ];
 
 describe('roomLabel', () => {
-  it('joins name and location and trims spaces and commas at the ends, like Infosys', () => {
+  it('joins name and location and trims spaces and commas at the ends, like the previous system', () => {
     expect(roomLabel({ name: 'Lokale 1', location: 'Bygning A' })).toBe('Lokale 1, Bygning A');
     expect(roomLabel({ name: 'Lokale 1', location: '' })).toBe('Lokale 1');
     expect(roomLabel({ name: '', location: 'Bygning A' })).toBe('Bygning A');

@@ -8,13 +8,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
 
-// Infosys deltager/updateaktivitet/:id: ("Opdater Aktiviteter", the "Ret/slet" link of the Aktiviteter box)
+// The previous system deltager/updateaktivitet/:id: ("Opdater Aktiviteter", the "Ret/slet" link of the Aktiviteter box)
 public record ParticipantSeatsDto(
     int ParticipantId,
-    // The participant's seats on runs, by start time. Infosys also lists a designer's rows without a run here, but
+    // The participant's seats on runs, by start time. The previous system also lists a designer's rows without a run here, but
     // they can't be edited, so they are left out.
     IReadOnlyList<ParticipantSeatDto> Seats,
-    // The "Aktivitet" select and what Infosys's AJAX endpoints offer below it
+    // The "Aktivitet" select and what the previous system's AJAX endpoints offer below it
     IReadOnlyList<SeatActivityOptionDto> Activities,
     // "Deltagerens tilmeldinger": the participant's signup wishes, by the schedule's start
     IReadOnlyList<SeatWishDto> Wishes
@@ -24,7 +24,7 @@ public record ParticipantSeatsDto(
 // prioritet". RunId is the run its "Tilføj" button gives the participant a seat on: the first run of the schedule (id
 // order) with room for the role (Afviklinger::getGroupNeeding, ActivityController::ajaxGetRandomHold). It is null, and
 // the button is not shown, when no run has room or when the activity is time-exclusive and the participant is busy
-// then. Infosys's button never worked (it needs Prototype.js, which the page doesn't load); fixed on 2026-11-13.
+// then. The previous system's button never worked (it needs Prototype.js, which the page doesn't load); fixed on 2026-11-13.
 public record SeatWishDto(
     int ScheduleId,
     RunSeatRole Role,
@@ -49,15 +49,15 @@ public record ParticipantSeatDto(
 // An activity in the "Aktivitet" select ("{Title} / {TitleEnglish}"): those that can be signed up for, by title
 public record SeatActivityOptionDto(int Id, string Title, string TitleEnglish, IReadOnlyList<SeatScheduleOptionDto> Schedules);
 
-// A schedule in the "Tid" select (Infosys aktivitet/getafviklinger), in id order. IsBusy disables it.
+// A schedule in the "Tid" select (the previous system aktivitet/getafviklinger), in id order. IsBusy disables it.
 public record SeatScheduleOptionDto(int Id, DateTime Start, DateTime End, bool IsBusy, IReadOnlyList<SeatRunOptionDto> Runs);
 
-// A run in the "Hold" select (Infosys aktivitet/gethold), in id order. The run is disabled when it can use no more
+// A run in the "Hold" select (the previous system aktivitet/gethold), in id order. The run is disabled when it can use no more
 // players and needs no more game masters; the role select (aktivitet/getholdneeds) disables "Spiller" when
 // CanUsePlayers is false and "Spilleder" when NeedsGameMasters is false.
 public record SeatRunOptionDto(int Id, int Number, bool CanUsePlayers, bool NeedsGameMasters);
 
-// The list the page posts with "Opdater" (Infosys hold_id[] and type[])
+// The list the page posts with "Opdater" (the previous system hold_id[] and type[])
 public record UpdateParticipantSeatsDto(IReadOnlyList<ParticipantSeatChoiceDto> Seats);
 
 public record ParticipantSeatChoiceDto(int RunId, RunSeatRole Role);
@@ -66,7 +66,7 @@ public record ParticipantSeatChoiceDto(int RunId, RunSeatRole Role);
 // the list's order)
 public record UpdateParticipantSeatsResultDto(bool IsChanged, IReadOnlyList<int> FullRunIds);
 
-// Infosys ParticipantController::updateAktiviteter and ParticipantModel::updateAktiviteter. Infosys lets the roles
+// The previous system ParticipantController::updateAktiviteter and ParticipantModel::updateAktiviteter. The previous system lets the roles
 // Activity-admin, Infonaut and admin use it (plus one hard-coded e-mail address, which is not ported). Here it takes
 // the right to edit participants and the right to edit activities (whose seats it changes, like the run page).
 [ApiController]
@@ -75,20 +75,20 @@ public record UpdateParticipantSeatsResultDto(bool IsChanged, IReadOnlyList<int>
 [Authorize(Policy = "ActivityManagement")]
 public class ParticipantSeatsController : ControllerBase
 {
-    // Infosys: "Deltagerens aktiviteter kan ikke ændres." The reason tells it apart from a seat taken at the same time.
+    // The previous system: "Deltagerens aktiviteter kan ikke ændres." The reason tells it apart from a seat taken at the same time.
     private static readonly object Locked = new { message = "The participant's activities are locked", reason = "locked" };
     private static readonly object Cancelled = new { message = "Schedule is cancelled", reason = "cancelled" };
 
-    private readonly InfosysDbContext _db;
+    private readonly FastasysDbContext _db;
     private readonly ILogger<ParticipantSeatsController> _logger;
 
-    public ParticipantSeatsController(InfosysDbContext db, ILogger<ParticipantSeatsController> logger)
+    public ParticipantSeatsController(FastasysDbContext db, ILogger<ParticipantSeatsController> logger)
     {
         _db = db;
         _logger = logger;
     }
 
-    // The page. Infosys sends an activity-locked participant back to the participant page with "Deltagerens
+    // The page. The previous system sends an activity-locked participant back to the participant page with "Deltagerens
     // aktiviteter kan ikke ændres."
     [HttpGet]
     public async Task<ActionResult<ParticipantSeatsDto>> Get(int participantId)
@@ -145,7 +145,7 @@ public class ParticipantSeatsController : ControllerBase
             })
             .ToListAsync();
 
-        // Infosys sorts the activities with strcmp on navn: byte order, so upper case before lower case and æøå last
+        // The previous system sorts the activities with strcmp on navn: byte order, so upper case before lower case and æøå last
         var options = activities
             .OrderBy(a => a.Title, StringComparer.Ordinal)
             .Select(a => new SeatActivityOptionDto(
@@ -157,7 +157,7 @@ public class ParticipantSeatsController : ControllerBase
                         s.Id,
                         s.StartTime,
                         s.EndTime,
-                        // Infosys ActivityController::ajaxGetAfviklinger
+                        // The previous system ActivityController::ajaxGetAfviklinger
                         a.IsTimeExclusive && ParticipantRules.IsBusyBetween(busy, s.StartTime, s.EndTime),
                         s.Runs
                             .Select(r => new SeatRunOptionDto(
@@ -206,18 +206,18 @@ public class ParticipantSeatsController : ControllerBase
             .ToList();
     }
 
-    // "Opdater": Infosys ParticipantModel::updateAktiviteter. The posted list replaces the participant's seats:
+    // "Opdater": the previous system ParticipantModel::updateAktiviteter. The posted list replaces the participant's seats:
     // - A seat on a run that is not in the list is removed. An empty list removes every seat.
     // - A run in the list that the participant has no seat on gets a new seat with the first free seat number, if
     //   the run has room for the role (Pladser::setDeltagerPlads).
     // - A seat on a run that is in the list keeps its seat number. If the list has the other role, the role is
-    //   changed, if the run has room for it. Infosys matched on hold_id only and kept the old role (fixed 2026-11-21).
+    //   changed, if the run has room for it. The previous system matched on hold_id only and kept the old role (fixed 2026-11-21).
     // - A run without room for the role is skipped, and the rest of the list is still saved. The result names the
-    //   skipped runs and says whether anything was saved, so the page can say so. Infosys skipped them without telling
+    //   skipped runs and says whether anything was saved, so the page can say so. The previous system skipped them without telling
     //   anyone and always said "Deltageren blev opdateret." (fixed 2026-11-21).
-    // - A cancelled schedule (not in Infosys) gets no new seats and no role changes, like the runs' own seat
+    // - A cancelled schedule (not in the previous system) gets no new seats and no role changes, like the runs' own seat
     //   endpoint; the whole list is refused. Seats already on it are kept or removed as listed (agreed 2026-11-21).
-    // Infosys only greys out busy schedules in the select; it doesn't check them when saving, and neither does this.
+    // The previous system only greys out busy schedules in the select; it doesn't check them when saving, and neither does this.
     [HttpPut]
     public async Task<ActionResult<UpdateParticipantSeatsResultDto>> Update(int participantId, [FromBody] UpdateParticipantSeatsDto dto)
     {
@@ -225,7 +225,7 @@ public class ParticipantSeatsController : ControllerBase
         if (choices.Any(c => !Enum.IsDefined(c.Role))) return BadRequest(new { message = "Unknown role" });
         if (choices.Select(c => c.RunId).Distinct().Count() != choices.Count)
         {
-            // Infosys's page never posts a run twice
+            // The previous system's page never posts a run twice
             return BadRequest(new { message = "A run is listed more than once" });
         }
 

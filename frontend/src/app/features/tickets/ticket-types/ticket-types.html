@@ -1,7 +1,7 @@
 <div class="page-container">
   <header class="page-header">
     <div>
-      <p class="eyebrow">{{ 'infosysNav.admission' | translate }}</p>
+      <p class="eyebrow">{{ 'nav.admission' | translate }}</p>
       <h1 #pageTitle tabindex="-1">{{ 'tickets.workspace.title' | translate }}</h1>
       <p>{{ 'tickets.workspace.description' | translate }}</p>
     </div>
@@ -13,7 +13,7 @@
   </header>
 
   @if (mayEdit()) {
-  <nav class="workspace-tabs" [attr.aria-label]="'infosysNav.admission' | translate">
+  <nav class="workspace-tabs" [attr.aria-label]="'nav.admission' | translate">
     <app-button appearance="quiet" [pressed]="tab() === 'tickets'" (click)="tab.set('tickets')">
       {{ 'tickets.workspace.variants' | translate }}
     </app-button>

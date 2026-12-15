@@ -6,7 +6,7 @@ import { CreateRunSeatDto, RUN_SEAT_ROLES, Run, RunSeatRole } from '@shared/type
 import { Notifications, Icon, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 
-// Infosys hold/vis/:id:, plus adding and removing participants (Infosys groups/scheduleparticipant)
+// The previous system hold/vis/:id:, plus adding and removing participants (the previous system groups/scheduleparticipant)
 @Component({
   selector: 'app-run-detail',
   imports: [Icon, Select, SelectChoice, Button, Input, FormsModule, RouterLink, Card, TimeSpanPipe, TranslatePipe],
@@ -34,7 +34,7 @@ export class RunDetailComponent implements OnInit {
     });
   }
 
-  // Infosys only offers the roles the team has room for (aktivitet/getholdneeds)
+  // The previous system only offers the roles the team has room for (aktivitet/getholdneeds)
   public canAdd(run: Run, role: RunSeatRole): boolean {
     return !run.isCancelled && (role === 'Player' ? run.canUsePlayers : run.needsGameMasters);
   }

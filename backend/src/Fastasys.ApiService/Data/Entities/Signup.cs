@@ -4,8 +4,8 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Fastasys.ApiService.Data.Entities;
 
 /// <summary>
-/// A signup the public signup sent to api/signup/submit without errors, waiting to be confirmed (Infosys: the
-/// signup/data/&lt;date&gt;-&lt;md5&gt;.json files). Infosys wrote every submit to a file named by the date and an md5 of
+/// A signup the public signup sent to api/signup/submit without errors, waiting to be confirmed (the previous system: the
+/// signup/data/&lt;date&gt;-&lt;md5&gt;.json files). The previous system wrote every submit to a file named by the date and an md5 of
 /// the data and kept it forever; a row here gets a random token and is kept until it is deleted by hand (agreed
 /// 2026-11-24). The schema was approved on 2026-12-06.
 /// </summary>
@@ -17,7 +17,7 @@ public class SignupSubmission
 
     public int Id { get; set; }
 
-    // The token the client confirms the signup with (Infosys: the hash)
+    // The token the client confirms the signup with (the previous system: the hash)
     [MaxLength(TokenLength)]
     public string Token { get; set; } = string.Empty;
 

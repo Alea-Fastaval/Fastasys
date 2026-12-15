@@ -26,7 +26,7 @@ public static class WearOrderLoader
         public string? Size => WearRules.SizeName(Attributes);
     }
 
-    // The orders in id order; Infosys reads them without ORDER BY
+    // The orders in id order; the previous system reads them without ORDER BY
     public static async Task<List<LoadedOrder>> LoadAsync(IQueryable<ParticipantWearOrder> orders) =>
         await orders
             .AsNoTracking()

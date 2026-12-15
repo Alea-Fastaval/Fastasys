@@ -49,7 +49,7 @@ export interface SelectOption {
   labelKey?: string;
 }
 
-// A field on the Infosys participant page that can be edited by clicking it
+// A field on the previous system participant page that can be edited by clicking it
 export interface EditableField {
   // The API field name (PUT /api/participants/:id/fields/:field)
   field: string;
@@ -68,14 +68,14 @@ export interface FieldEditor {
   pronouns: PronounChoice;
 }
 
-// A field from Infosys that is only shown here
+// A field from the previous system that is only shown here
 export interface ShownField {
   label: string;
   text: (p: Participant, d: ParticipantDetails) => string;
 }
 
 export interface NoteField extends EditableField {
-  // Signup notes are only shown when the participant gave one (the key exists in Infosys deltager_note)
+  // Signup notes are only shown when the participant gave one (the key exists in the previous system deltager_note)
   optional: boolean;
 }
 
@@ -97,7 +97,7 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
   }
 }
 
-// Infosys deltager/visdeltager/:id:. Only the sections that belong to ported features are shown; the sections for
+// The previous system deltager/visdeltager/:id:. Only the sections that belong to ported features are shown; the sections for
 // entrance/food, ID card, sleeping, wear, price breakdown, activities and hero force come with those features.
 @Component({
   selector: 'app-participant-detail',
@@ -136,7 +136,7 @@ export class ParticipantDetailComponent {
   public readonly mayManageBankPayments = computed(
     () => this.auth.currentUser()?.privileges.includes(PARTICIPANT_BANK_PAYMENT_PERMISSION) === true,
   );
-  // The seat editor (Aktiviteter "Ret/slet") also needs the right to edit activities. Infosys: Activity-admin,
+  // The seat editor (Aktiviteter "Ret/slet") also needs the right to edit activities. The previous system: Activity-admin,
   // Infonaut or admin.
   private readonly mayEditSeats = inject(AuthService).hasPrivilege('activity_edit');
   // The Indgang/Mad box's "Ret/slet" link to the edit page's Indgang and Mad parts, for users who may change either
@@ -154,7 +154,7 @@ export class ParticipantDetailComponent {
   public readonly options = signal<ParticipantOptions | null>(null);
   public readonly editor = signal<FieldEditor | null>(null);
   public readonly busy = signal(false);
-  // The field that was just saved or failed, for Infosys' green/red flash
+  // The field that was just saved or failed, for the previous system' green/red flash
   public readonly saved = signal<string | null>(null);
   public readonly failed = signal<string | null>(null);
   public readonly errorKey = signal<string | null>(null);
@@ -190,8 +190,8 @@ export class ParticipantDetailComponent {
     { value: 'English', label: null, labelKey: 'participants.preferredLanguages.English' },
   ];
 
-  // Infosys "Personlig info", the part every user with access sees. Navn and Adresse are one field each in
-  // Infosys; they are split so a name or address with spaces is not split wrongly (agreed 2026-11-11).
+  // The previous system "Personlig info", the part every user with access sees. Navn and Adresse are one field each in
+  // The previous system; they are split so a name or address with spaces is not split wrongly (agreed 2026-11-11).
   public readonly personalFields: EditableField[] = [
     { field: 'birthDate', label: 'participants.fields.birthDate', kind: 'date', value: p => p.birthDate ?? '' },
     {
@@ -227,7 +227,7 @@ export class ParticipantDetailComponent {
       value: p => p.pronouns,
       text: p => pronounText(p.pronouns, p.preferredLanguage),
     },
-    // Infosys shows the stored code (da, en); its select says dansk and engelsk
+    // The previous system shows the stored code (da, en); its select says dansk and engelsk
     {
       field: 'preferredLanguage',
       label: 'participants.fields.preferredLanguage',
@@ -269,7 +269,7 @@ export class ParticipantDetailComponent {
     },
   ];
 
-  // Infosys shows the raw set values
+  // The previous system shows the raw set values
   public readonly languageFields: ShownField[] = [
     {
       label: 'participants.fields.activityLanguages',
@@ -364,7 +364,7 @@ export class ParticipantDetailComponent {
     },
   ];
 
-  // Infosys "Admin-noter (internt)", "Beskeder til deltageren (fra Fastaval)", "Økonomi-note" and the notes from
+  // The previous system "Admin-noter (internt)", "Beskeder til deltageren (fra Fastaval)", "Økonomi-note" and the notes from
   // the signup, in the order of Deltagere::$note_names
   public readonly noteFields: NoteField[] = [
     {
@@ -438,7 +438,7 @@ export class ParticipantDetailComponent {
     return this.noteFields.filter(note => !note.optional || note.value(p) !== null);
   }
 
-  // Infosys shows the Aktiviteter "Ret/slet" link unless the participant is activity-locked (Aktivitets-låst: ja) or the
+  // The previous system shows the Aktiviteter "Ret/slet" link unless the participant is activity-locked (Aktivitets-låst: ja) or the
   // user is read-only. Only participant editors get the details, which say whether the participant is locked.
   public canEditSeats(p: Participant): boolean {
     return this.mayEditSeats && this.canEditSignups(p);
@@ -456,7 +456,7 @@ export class ParticipantDetailComponent {
   }
 
   // The Pris box's "Forudbetalt": what was paid before check-in, so the differences stay what they were at check-in
-  // (agreed 2026-12-08). Infosys showed betalt_beloeb, which check-in sets to the check-in total.
+  // (agreed 2026-12-08). The previous system showed betalt_beloeb, which check-in sets to the check-in total.
   public prepaid(p: Participant): number {
     return p.amountPaid - (p.checkInBalance ?? 0);
   }
@@ -542,7 +542,7 @@ export class ParticipantDetailComponent {
     });
   }
 
-  // Infosys: the left and right arrow keys show the previous and next participant, unless the user is typing
+  // The previous system: the left and right arrow keys show the previous and next participant, unless the user is typing
   @HostListener('document:keyup', ['$event'])
   public onKeyUp(event: KeyboardEvent): void {
     if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.altKey || event.ctrlKey) return;
@@ -554,7 +554,7 @@ export class ParticipantDetailComponent {
     if (id) this.router.navigate(['/participants', id]);
   }
 
-  // After a signup wish was changed or deleted in the Aktivitetstilmeldinger box (Infosys reloads the page)
+  // After a signup wish was changed or deleted in the Aktivitetstilmeldinger box (the previous system reloads the page)
   public refresh(): void {
     const id = this.participant()?.id;
     if (id === undefined) return;
@@ -593,5 +593,5 @@ export class ParticipantDetailComponent {
   }
 }
 
-// Infosys deltagere.sprog values
+// The previous system deltagere.sprog values
 const LANGUAGE_VALUES: Record<string, string> = { Danish: 'dansk', English: 'engelsk', Scandinavian: 'skandinavisk' };

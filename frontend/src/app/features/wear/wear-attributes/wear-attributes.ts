@@ -40,9 +40,9 @@ export function isChanged(row: AttributeRow): boolean {
   return row.id === null || row.nameDanish !== row.savedDanish || row.nameEnglish !== row.savedEnglish;
 }
 
-// Infosys wear/attributes ("Rediger wear egenskaber", wear_attributes.js): a table per kind with Dansk and Engelsk,
+// The previous system wear/attributes ("Rediger wear egenskaber", wear_attributes.js): a table per kind with Dansk and Engelsk,
 // edited in place and saved row by row with "Gem"; "Tilføj egenskab" adds a row, "navn"/"name" to begin with.
-// Infosys didn't note the id of a new row after saving it, so saving it again created a second attribute; a saved row
+// The previous system didn't note the id of a new row after saving it, so saving it again created a second attribute; a saved row
 // keeps its id here. Its "Tilføj Kategori" (a new kind) isn't ported: the kinds are fixed (agreed 2026-11-26).
 @Component({
   selector: 'app-wear-attributes',

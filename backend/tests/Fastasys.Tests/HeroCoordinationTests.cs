@@ -15,8 +15,8 @@ public class HeroCoordinationTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly DateTimeOffset Start = new(2027, 3, 25, 9, 0, 0, TimeSpan.Zero);
 
-    private static InfosysDbContext MemoryDb() =>
-        new(new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+    private static FastasysDbContext MemoryDb() =>
+        new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
     [Fact]
     public async Task RealSignupCategoryAndShiftAreLinkedWithoutRewritingLegacyRows()
@@ -84,11 +84,11 @@ public class HeroCoordinationTests
     public async Task AssignmentOnlyTranslatesExpectedWrappedDatabaseConflicts(string sqlState, bool expectedConflict)
     {
         var failure = new AssignmentSaveFailure(sqlState);
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .AddInterceptors(failure)
             .Options;
-        await using var db = new InfosysDbContext(options);
+        await using var db = new FastasysDbContext(options);
         await db.Database.EnsureCreatedAsync(Ct);
         var (shift, _, _, volunteer, _) = await SeedShifts(db);
         var controller = new HeroCoordinationController(db, TimeProvider.System);
@@ -133,11 +133,11 @@ public class HeroCoordinationTests
     public async Task ParallelAssignmentsCannotBothTakeTheLastPlace()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(Ct);
         var (first, _, _, volunteer, other) = await SeedShifts(db);
-        await using var a = new InfosysDbContext(database.Options);
-        await using var b = new InfosysDbContext(database.Options);
+        await using var a = new FastasysDbContext(database.Options);
+        await using var b = new FastasysDbContext(database.Options);
         var outcome = await Task.WhenAll(
             new HeroCoordinationController(a, TimeProvider.System).Assign(first.Id, new(volunteer.Id), Ct),
             new HeroCoordinationController(b, TimeProvider.System).Assign(first.Id, new(other.Id), Ct)
@@ -159,7 +159,7 @@ public class HeroCoordinationTests
     }
 
     private static async Task<(HeroForceShift, HeroForceShift, HeroForceShift, Participant, Participant)> SeedShifts(
-        InfosysDbContext db
+        FastasysDbContext db
     )
     {
         var category = new HeroForceCategory { Name = "Fixture" };

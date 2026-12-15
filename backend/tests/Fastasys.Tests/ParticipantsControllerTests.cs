@@ -12,16 +12,16 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.Tests;
 
-// Pins the Infosys behaviour of deltager/visalle, visdeltager, opret, update, ajax/editable, updatenote and delete,
+// Pins the previous system behaviour of deltager/visalle, visdeltager, opret, update, ajax/editable, updatenote and delete,
 // with the bug fixes agreed on 2026-11-11.
 public class ParticipantsControllerTests
 {
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
-        var context = new InfosysDbContext(options);
+        var context = new FastasysDbContext(options);
         // Seeds the participant categories, organizer areas and countries
         context.Database.EnsureCreated();
         return context;
@@ -42,7 +42,7 @@ public class ParticipantsControllerTests
     }
 
     private static ParticipantsController CreateController(
-        InfosysDbContext db,
+        FastasysDbContext db,
         bool canEdit = true,
         bool mayViewActivities = false,
         DateOnly? conventionStart = null,
@@ -82,7 +82,7 @@ public class ParticipantsControllerTests
         AddressLine2 = "2. th",
     };
 
-    private static async Task<Participant> AddAsync(InfosysDbContext db, int id, Action<Participant>? setup = null)
+    private static async Task<Participant> AddAsync(FastasysDbContext db, int id, Action<Participant>? setup = null)
     {
         var participant = new Participant { Id = id, FirstName = "Deltager", LastName = id.ToString() };
         setup?.Invoke(participant);
@@ -153,7 +153,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Search_CombinesWithThePreviousResultAlsoWithOr()
     {
-        // Infosys gave the union for "Begræns" with "Or" (fixed on 2026-11-11)
+        // The previous system gave the union for "Begræns" with "Or" (fixed on 2026-11-11)
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => { p.FirstName = "Anna"; p.City = "Aarhus"; });
         await AddAsync(db, 2, p => { p.FirstName = "Bo"; p.City = "Odense"; });
@@ -180,7 +180,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Search_NoteColumnsAreOnlyForEditors()
     {
-        // Infosys let its Read-only role add the notes to the list (fixed with the participant page)
+        // The previous system let its Read-only role add the notes to the list (fixed with the participant page)
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => p.AdminNote = "Intern");
 
@@ -205,7 +205,7 @@ public class ParticipantsControllerTests
     }
 
     [Fact]
-    public async Task Create_StoresTheFormFieldsWithInfosysDefaults()
+    public async Task Create_StoresTheFormFieldsWithRegistrationDefaults()
     {
         using var db = CreateDbContext();
         var before = DateTime.UtcNow;
@@ -238,7 +238,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Create_SavesLandArrangoeromraadeScenarieAndLanguages()
     {
-        // Infosys's create form ignores these four fields (fixed on 2026-11-11)
+        // The previous system's create form ignores these four fields (fixed on 2026-11-11)
         using var db = CreateDbContext();
         var game = new Activity { Title = "Et brætspil", Type = ActivityType.BoardGame };
         db.Activities.Add(game);
@@ -289,7 +289,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Update_SavesLandArrangoeromraadeAndScenarie()
     {
-        // Infosys's edit form ignores these three fields (fixed on 2026-11-11)
+        // The previous system's edit form ignores these three fields (fixed on 2026-11-11)
         using var db = CreateDbContext();
         var scenario = new Activity { Title = "Et scenarie", Type = ActivityType.Scenario };
         db.Activities.Add(scenario);
@@ -349,7 +349,7 @@ public class ParticipantsControllerTests
         Assert.Equal("Brætspilsdesigner", participant.Details.OrganizerAreaName);
         // Sleeping places are not ported yet; the participant page shows that while they are null.
         // The participant has no wear, tickets or meals, so nothing costs anything. Without a confirmed signup the
-        // original price is 0, as in Infosys.
+        // original price is 0, as in the previous system.
         Assert.Empty(participant.Details.WearOrders);
         Assert.Empty(participant.Details.Tickets);
         Assert.Empty(participant.Details.Meals);
@@ -375,7 +375,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_ListsTheParticipantsSeatsByStartTime()
     {
-        // Infosys Deltagere::getPladser: the participant's seats, ordered by the schedule's start
+        // The previous system Deltagere::getPladser: the participant's seats, ordered by the schedule's start
         using var db = CreateDbContext();
         await AddAsync(db, 1);
         await AddAsync(db, 2);
@@ -417,7 +417,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_ListsTheSignupWishesByTheSchedulesStart()
     {
-        // Infosys visdeltager's Aktivitetstilmeldinger box (DeltagereTilmeldinger::getDeltagerTilmeldinger)
+        // The previous system visdeltager's Aktivitetstilmeldinger box (DeltagereTilmeldinger::getDeltagerTilmeldinger)
         using var db = CreateDbContext();
         await AddAsync(db, 1);
         var late = Game(1, "Sent spil");
@@ -442,7 +442,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_AddsTheOwnGameAndAutomaticSignupsForBoardGameDesigners()
     {
-        // Infosys getPladser adds SpecialSpots for work_area 2: every schedule of the designer's own game as
+        // The previous system getPladser adds SpecialSpots for work_area 2: every schedule of the designer's own game as
         // "designer" (getDesignerDuties) and every schedule of the activities with automatic signup for designers as
         // "spiller" (getAutoSpots). They have no run, and the room is the schedule's meeting room.
         using var db = CreateDbContext();
@@ -516,7 +516,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_MarksParticipantsUnder18OnTheConventionsFirstDay()
     {
-        // Infosys: Deltagere::getAge(con.start) < 18. Everyone who can open the page sees it.
+        // The previous system: Deltagere::getAge(con.start) < 18. Everyone who can open the page sees it.
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => p.BirthDate = new DateOnly(2009, 3, 25));
         await AddAsync(db, 2, p => p.BirthDate = new DateOnly(2009, 3, 24));
@@ -564,7 +564,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_HidesEverythingBelowThePersonalInfoFromViewers()
     {
-        // Infosys visdeltager hides the rest of the page, notes included, from the Read-only roles. Only the Pris
+        // The previous system visdeltager hides the rest of the page, notes included, from the Read-only roles. Only the Pris
         // breakdown box (Price) is left for them.
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => { p.AdminNote = "Intern note"; p.Email = "x@example.invalid"; });
@@ -581,7 +581,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_ShowsTheActivitiesToViewersWhoMayViewActivities()
     {
-        // Infosys's "Read-only activity" role sees the boxes below the notes (Aktiviteter, Aktivitetstilmeldinger and the
+        // The previous system's "Read-only activity" role sees the boxes below the notes (Aktiviteter, Aktivitetstilmeldinger and the
         // hero force boxes) but nothing else of the Read-only part. Agreed 2026-11-18: in Fastasys, a user who may view
         // participants and activities.
         using var db = CreateDbContext();
@@ -626,7 +626,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Update_KeepsBothAddressLines()
     {
-        // Infosys joined the lines with a space in the form and split them on a comma, losing line 2 (fixed)
+        // The previous system joined the lines with a space in the form and split them on a comma, losing line 2 (fixed)
         using var db = CreateDbContext();
         await AddAsync(db, 1);
 
@@ -671,7 +671,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task UpdateField_ChangesFirstAndLastNameSeparately()
     {
-        // Infosys edited "Navn" as one text and split it at the last space (fixed)
+        // The previous system edited "Navn" as one text and split it at the last space (fixed)
         using var db = CreateDbContext();
         await AddAsync(db, 1);
         var controller = CreateController(db);
@@ -705,7 +705,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task UpdateField_RefusesAnInvalidBirthDate_AndNullMeansUnknown()
     {
-        // Infosys stored 0000-00-00 when it couldn't read the date (fixed)
+        // The previous system stored 0000-00-00 when it couldn't read the date (fixed)
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => p.BirthDate = new DateOnly(1990, 1, 1));
         var controller = CreateController(db);
@@ -730,7 +730,7 @@ public class ParticipantsControllerTests
     [InlineData("activityLanguages")]
     public async Task UpdateField_RefusesFieldsThePageDoesNotOffer(string field)
     {
-        // Infosys set any column the browser named; only the participant page's fields can be changed now
+        // The previous system set any column the browser named; only the participant page's fields can be changed now
         using var db = CreateDbContext();
         await AddAsync(db, 1);
 
@@ -769,7 +769,7 @@ public class ParticipantsControllerTests
 
         Assert.True(await Accepted("pronouns", "fsfo"));
         Assert.False(await Accepted("pronouns", "fsfs"));
-        // Infosys could set "Ingen"; nobody can be given no pronouns since 2026-11-21
+        // The previous system could set "Ingen"; nobody can be given no pronouns since 2026-11-21
         Assert.False(await Accepted("pronouns", "none"));
         Assert.True(await Accepted("categoryId", ParticipantCategory.OrganizerId));
         Assert.False(await Accepted("categoryId", 99));
@@ -817,7 +817,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Delete_RemovesTheParticipantsSignupWishes()
     {
-        // Infosys removes deltagere_tilmeldinger with the participant
+        // The previous system removes deltagere_tilmeldinger with the participant
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => p.IsAnnulled = true);
         await AddAsync(db, 2);
@@ -837,7 +837,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Delete_RemovesTheParticipantsPhoto()
     {
-        // Infosys's participantphotoidentifiers cascades with the participant
+        // The previous system's participantphotoidentifiers cascades with the participant
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => p.IsAnnulled = true);
         await AddAsync(db, 2);
@@ -855,7 +855,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_FillsTheIdCardBoxWithThePhotoAndTheTemplates()
     {
-        // Infosys visdeltager's IDkort box: the cropped photo, the participant's template and the category's
+        // The previous system visdeltager's IDkort box: the cropped photo, the participant's template and the category's
         using var db = CreateDbContext();
         var category = new IdCardTemplate { Name = "Arrangør27" };
         var own = new IdCardTemplate { Name = "Infonaut27" };
@@ -879,7 +879,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task UpdateField_SetsAndClearsTheParticipantsIdCardTemplate()
     {
-        // Infosys "participant-template": 0 ("Default") removes the participant's own template
+        // The previous system "participant-template": 0 ("Default") removes the participant's own template
         using var db = CreateDbContext();
         var template = new IdCardTemplate { Name = "Infonaut27" };
         db.IdCardTemplates.Add(template);
@@ -912,7 +912,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_PricesWhatTheParticipantHas()
     {
-        // Infosys visdeltager's Pris breakdown box (Deltagere::calc*, see PriceRulesTests for the rules). The
+        // The previous system visdeltager's Pris breakdown box (Deltagere::calc*, see PriceRulesTests for the rules). The
         // participant is a Brætspilsdesigner with Økonomisk støtte, whose confirmed signup cost 1200.
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => { p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId; p.FinancialSupport = true; p.OriginalPrice = 1200; });
@@ -1001,7 +1001,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_ShowsAnOriginalPriceOf0_WithoutAConfirmedSignup()
     {
-        // Infosys's original_price defaults to 0 and the box shows it (the user, 2026-12-07)
+        // The previous system's original_price defaults to 0 and the box shows it (the user, 2026-12-07)
         using var db = CreateDbContext();
         await AddAsync(db, 1);
 
@@ -1013,7 +1013,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_LeavesCancelledSchedulesOutOfThePrice()
     {
-        // Infosys has no cancellation. The user decided (2026-12-05) that wishes and spots on a cancelled schedule
+        // The previous system has no cancellation. The user decided (2026-12-05) that wishes and spots on a cancelled schedule
         // cost nothing; the automatic spots of a Brætspilsdesigner included.
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId);
@@ -1052,7 +1052,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_ShowsThePriceToEveryoneWhoCanOpenThePage()
     {
-        // Infosys shows the Pris box to its Read-only roles too
+        // The previous system shows the Pris box to its Read-only roles too
         using var db = CreateDbContext();
         db.TicketTypes.Add(Ticket(1, "Indgang - Partout", TicketKind.Entrance, partout: true, price: 400));
         db.ParticipantTickets.Add(new ParticipantTicket { ParticipantId = 1, TicketTypeId = 1 });
@@ -1067,7 +1067,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_FillsTheIndgangLinesFromTheTicketKinds_InTicketTypeIdOrder()
     {
-        // Infosys visdeltager's Indgang/Mad box: deltagere_indgang in indgang id order. The kind decides the line
+        // The previous system visdeltager's Indgang/Mad box: deltagere_indgang in indgang id order. The kind decides the line
         // (agreed 2026-11-24): entrance and sleeping have their own lines; Alea membership and the rest are "Andet".
         using var db = CreateDbContext();
         await AddAsync(db, 1);
@@ -1094,7 +1094,7 @@ public class ParticipantsControllerTests
                 new ParticipantTicketDto(TicketLine.Entrance, true, new DateOnly(2027, 3, 24), "Indgang - Partout"),
                 new ParticipantTicketDto(TicketLine.Sleeping, false, new DateOnly(2027, 3, 25), "Overnatning - Enkelt"),
                 new ParticipantTicketDto(TicketLine.Other, false, new DateOnly(2027, 3, 24), "Alea medlemskab"),
-                // The name is shown as it is; Infosys showed "Fest" for "Ottofest"
+                // The name is shown as it is; the previous system showed "Fest" for "Ottofest"
                 new ParticipantTicketDto(TicketLine.Other, false, new DateOnly(2027, 3, 24), "Ottofest"),
             ],
             participant.Details!.Tickets);
@@ -1111,9 +1111,9 @@ public class ParticipantsControllerTests
     [InlineData(TicketKind.RichUncle, TicketLine.Other)]
     [InlineData(TicketKind.SecretUncle, TicketLine.Other)]
     [InlineData(TicketKind.BankFee, TicketLine.Other)]
-    public void TicketLineOf_PutsTheSignupKindsWhereTheirInfosysNamesDid(TicketKind kind, TicketLine line)
+    public void TicketLineOf_MapsSignupKindsToTicketLines(TicketKind kind, TicketLine line)
     {
-        // Infosys's "Indgang" line held every ticket with "Indgang" in the name, including the junior and parent
+        // The previous system's "Indgang" line held every ticket with "Indgang" in the name, including the junior and parent
         // entrances (agreed 2026-12-06); the rest were "Andet"
         Assert.Equal(line, ParticipantsController.TicketLineOf(kind));
     }
@@ -1121,7 +1121,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Delete_RemovesTheParticipantsTickets()
     {
-        // Infosys Deltagere::delete calls removeEntrance
+        // The previous system Deltagere::delete calls removeEntrance
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => p.IsAnnulled = true);
         await AddAsync(db, 2);
@@ -1141,7 +1141,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task GetOptions_ListsTheTicketTypesInIdOrder()
     {
-        // The search box's Indgang section (Infosys ParticipantModel::getAllIndgang)
+        // The search box's Indgang section (the previous system ParticipantModel::getAllIndgang)
         using var db = CreateDbContext();
         db.TicketTypes.AddRange(
             Ticket(2, "Overnatning - Enkelt", TicketKind.Sleeping, day: 25),
@@ -1161,7 +1161,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Search_FindsParticipantsByTheirTickets()
     {
-        // Infosys search box, Indgang section: "ja" has the ticket, "nej" hasn't
+        // The previous system search box, Indgang section: "ja" has the ticket, "nej" hasn't
         using var db = CreateDbContext();
         await AddAsync(db, 1);
         await AddAsync(db, 2);
@@ -1189,7 +1189,7 @@ public class ParticipantsControllerTests
 
     // A T-shirt (wear type 1) with a Deltager price 100 (price 1) and the attribute 100 "Sort" (color); the seeded size
     // 13 is "M"
-    private static async Task AddWearAsync(InfosysDbContext db)
+    private static async Task AddWearAsync(FastasysDbContext db)
     {
         var shirt = new WearType { Id = 1, NameDanish = "T-shirt" };
         shirt.Prices.Add(new WearPrice { Id = 1, ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 100 });
@@ -1201,7 +1201,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_FillsTheWearBoxInOrderIdOrder()
     {
-        // Infosys visdeltager's Wear box: deltagere_wear_order without ORDER BY, the name with the non-size attributes
+        // The previous system visdeltager's Wear box: deltagere_wear_order without ORDER BY, the name with the non-size attributes
         // (getWearName('da', false)), the size, the order's own price and "Udleveret"
         using var db = CreateDbContext();
         await AddAsync(db, 1);
@@ -1228,8 +1228,8 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Get_FillsTheHeltestyrkenTilmeldingerBoxByDayAndTime()
     {
-        // Infosys visdeltager's .gdsbox: the category (none for "any", which the box shows as "Alle") and "Onsdag 7-12";
-        // by day and time instead of Infosys's text order (changed 2026-11-26)
+        // The previous system visdeltager's .gdsbox: the category (none for "any", which the box shows as "Alle") and "Onsdag 7-12";
+        // by day and time instead of the previous system's text order (changed 2026-11-26)
         using var db = CreateDbContext();
         await AddAsync(db, 1);
         db.ParticipantHeroAvailability.AddRange(
@@ -1251,7 +1251,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Delete_RemovesTheParticipantsHeroAvailability()
     {
-        // Infosys Deltagere::delete calls removeDiySignup
+        // The previous system Deltagere::delete calls removeDiySignup
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => p.IsAnnulled = true);
         await AddAsync(db, 2);
@@ -1269,7 +1269,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Search_TheHeltestyrkenTilmeldtColumnSaysWhetherTheParticipantCanHelp()
     {
-        // Infosys has_hero_signup ("Heltestyrken, tilmeldt"): Ja when the participant has any period
+        // The previous system has_hero_signup ("Heltestyrken, tilmeldt"): Ja when the participant has any period
         using var db = CreateDbContext();
         await AddAsync(db, 1);
         await AddAsync(db, 2);
@@ -1286,7 +1286,7 @@ public class ParticipantsControllerTests
     [Fact]
     public async Task Delete_RemovesTheParticipantsWearOrders()
     {
-        // Infosys Deltagere::delete calls removeAllWear
+        // The previous system Deltagere::delete calls removeAllWear
         using var db = CreateDbContext();
         await AddAsync(db, 1, p => p.IsAnnulled = true);
         await AddAsync(db, 2);

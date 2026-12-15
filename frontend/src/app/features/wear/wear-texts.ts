@@ -8,12 +8,12 @@ import {
 } from '@shared/types';
 import { priceText } from '../participants/participant-price/participant-price';
 
-// The translation key of an attribute kind's heading (Infosys shows the kind as it is stored: "model", "size", ...)
+// The translation key of an attribute kind's heading (the previous system shows the kind as it is stored: "model", "size", ...)
 export function kindKey(kind: WearAttributeKind): string {
   return `wear.kinds.${kind}`;
 }
 
-// The attributes in Infosys's order: model, design, color, size; each kind by position
+// The attributes in the previous system's order: model, design, color, size; each kind by position
 export function sortAttributes(attributes: WearAttribute[]): WearAttribute[] {
   return [...attributes].sort(
     (a, b) =>
@@ -28,7 +28,7 @@ export interface KindGroup {
   attributes: WearAttribute[];
 }
 
-// The attributes grouped by kind, in Infosys's kind order; kinds without attributes are left out
+// The attributes grouped by kind, in the previous system's kind order; kinds without attributes are left out
 export function byKind(attributes: WearAttribute[]): KindGroup[] {
   const sorted = sortAttributes(attributes);
   return WEAR_ATTRIBUTE_KINDS.map(kind => ({ kind, attributes: sorted.filter(a => a.kind === kind) })).filter(
@@ -63,20 +63,20 @@ export function miniListName(wearTypeName: string, attributes: WearAttribute[]):
 }
 
 // The query parameters of the link from a number of "Bestillings-oversigt" to the list behind it: the row's
-// attributes, and the size column ("none" for "Ingen størrelse"). Infosys: ?model=1&color=2&size=3.
+// attributes, and the size column ("none" for "Ingen størrelse"). The previous system: ?model=1&color=2&size=3.
 export function miniListQuery(row: WearBreakdownRow, size: number | 'none'): Record<string, string> {
   const query: Record<string, string> = { size: String(size) };
   if (row.attributes.length > 0) query['attributes'] = row.attributes.map(a => a.id).join(',');
   return query;
 }
 
-// A line of "Wear-udlevering" (in bold in Infosys): "T-shirt-Sort: 2 stk. i str. M"
+// A line of "Wear-udlevering" (in bold in the previous system): "T-shirt-Sort: 2 stk. i str. M"
 export function handoutItemText(item: WearHandoutItem, words: { pieces: string; inSize: string }): string {
   const size = item.size ? ` ${words.inSize} ${item.size}` : '';
   return `${item.name}: ${item.amount} ${words.pieces}${size}`;
 }
 
-// A price in the select of the participant's edit page (Infosys wear/ajaxgetwear: "Deltager - 150,-"; DKK like the
+// A price in the select of the participant's edit page (the previous system wear/ajaxgetwear: "Deltager - 150,-"; DKK like the
 // other prices)
 export function priceOptionText(price: WearPriceOption): string {
   return `${price.categoryName} - ${priceText(price.price)}`;
@@ -125,7 +125,7 @@ export function allowedOptions(
 }
 
 // Keeps each select's choice when it is still allowed, and otherwise picks its first allowed option, like imwedit.js
-// does after a select changes. Infosys only took the selects up to the changed one into account; here every select
+// does after a select changes. The previous system only took the selects up to the changed one into account; here every select
 // before the one being fixed counts, so the choice is always one of a variant.
 export function fixChoices(choices: AttributeChoice[], chosen: (number | null)[]): (number | null)[] {
   const fixed: (number | null)[] = [];
@@ -150,7 +150,7 @@ export interface WearOrderRow {
   isReceived: boolean;
 }
 
-// "2 stk. T-shirt-Sort str. M — (Deltager - 150 DKK)". Infosys wrote the price as "150,-".
+// "2 stk. T-shirt-Sort str. M — (Deltager - 150 DKK)". The previous system wrote the price as "150,-".
 export function orderRowText(row: WearOrderRow, words: { pieces: string; size: string }): string {
   const size = row.size ? ` ${words.size} ${row.size}` : '';
   return `${row.amount} ${words.pieces} ${row.name}${size} — (${row.categoryName} - ${priceText(row.unitPrice)})`;
@@ -161,7 +161,7 @@ function sameAttributes(a: number[], b: number[]): boolean {
 }
 
 // imwedit.js "Tilføj": the same wear at the same price with the same attributes adds to the row already listed,
-// otherwise a new row is added. Infosys added a new row only with an amount above 0, but added any amount to a listed
+// otherwise a new row is added. The previous system added a new row only with an amount above 0, but added any amount to a listed
 // row; an amount below 1 is ignored here, as the API refuses it (fixed 2026-11-26).
 export function addOrder(rows: WearOrderRow[], order: WearOrderRow): WearOrderRow[] {
   if (!Number.isInteger(order.amount) || order.amount < 1) return rows;

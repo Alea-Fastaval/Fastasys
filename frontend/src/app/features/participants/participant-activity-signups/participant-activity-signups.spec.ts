@@ -50,7 +50,7 @@ const options: ParticipantSignups = {
 describe('signupErrorKey', () => {
   const err = (reason?: string) => new HttpErrorResponse({ status: 409, error: reason ? { reason } : {} });
 
-  it("maps the API's reasons to Infosys's messages", () => {
+  it("maps the API's reasons to the previous system's messages", () => {
     expect(signupErrorKey(err('locked'), 'x')).toBe('activitiesLocked');
     expect(signupErrorKey(err('alreadySignedUp'), 'x')).toBe('signupAlreadySignedUp');
     expect(signupErrorKey(err('notSignedUp'), 'x')).toBe('signupNotFound');
@@ -59,7 +59,7 @@ describe('signupErrorKey', () => {
   });
 });
 
-describe('ParticipantActivitySignupsComponent (Infosys Aktivitetstilmeldinger)', () => {
+describe('ParticipantActivitySignupsComponent (the previous system Aktivitetstilmeldinger)', () => {
   let httpMock: HttpTestingController;
   let fixture: ComponentFixture<ParticipantActivitySignupsComponent>;
 
@@ -108,7 +108,7 @@ describe('ParticipantActivitySignupsComponent (Infosys Aktivitetstilmeldinger)',
     expect(element.querySelector('tbody a')?.getAttribute('href')).toBe('/activities/1');
   });
 
-  it('shows the headers and no rows for a participant without wishes, like Infosys', async () => {
+  it('shows the headers and no rows for a participant without wishes, like the previous system', async () => {
     const { element } = await render([]);
 
     expect(element.querySelectorAll('thead th').length).toBe(4);
@@ -122,7 +122,7 @@ describe('ParticipantActivitySignupsComponent (Infosys Aktivitetstilmeldinger)',
     TestBed.resetTestingModule();
     const locked = await render([player], false);
     expect(locked.element.querySelector('app-button.edit-signups a')).toBeNull();
-    // Fixed: Infosys's dialog opened even for a locked participant
+    // Fixed: the previous system's dialog opened even for a locked participant
     locked.element.querySelector<HTMLElement>('tbody tr.signup')?.click();
     httpMock.expectNone('/api/participants/7/signups');
     expect(locked.component.editor()).toBeNull();

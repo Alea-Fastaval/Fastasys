@@ -28,7 +28,7 @@ public record ReceiptAction(Guid Stamp, [Required, RegularExpression("^(post|voi
 [ApiController]
 [Authorize]
 [Route("api/economy/receipts/{year:int}")]
-public class FestivalReceiptsController(InfosysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock) : ControllerBase
+public class FestivalReceiptsController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock) : ControllerBase
 {
     private const int MaxFile = 5 * 1024 * 1024;
     internal const string Manage = "finance_receipt_manage";

@@ -22,7 +22,7 @@ public sealed record VenueRoomMapDto(
 [ApiController]
 [Route("api/room-maps")]
 [Authorize(Policy = "RoomView")]
-public sealed class VenueRoomMapsController(InfosysDbContext db) : ControllerBase
+public sealed class VenueRoomMapsController(FastasysDbContext db) : ControllerBase
 {
     private const int MaxImage = 8 * 1024 * 1024;
 

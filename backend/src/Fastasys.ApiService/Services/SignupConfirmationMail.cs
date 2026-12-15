@@ -21,7 +21,7 @@ public static class SignupConfirmationMail
     /// save separately. The submission is already locked by the confirm endpoint and is the outbox primary key.
     /// </summary>
     public static void Stage(
-        InfosysDbContext db,
+        FastasysDbContext db,
         SignupConfirmationMailOptions? options,
         SignupSubmission submission,
         Participant participant,
@@ -33,7 +33,7 @@ public static class SignupConfirmationMail
         if (options?.RecordOutbox != true || submission.ConfirmedAt is not { } recordedAt || participant.IsAnnulled)
             return;
 
-        // Infosys setupSignupEmail makes its Junior/reserve distinction by the tickets, not age alone.
+        // The previous system setupSignupEmail makes its Junior/reserve distinction by the tickets, not age alone.
         // Do not quietly replace those messages by a standard adult confirmation.
         var preparedTicketIds = plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToHashSet();
         if (
@@ -54,7 +54,7 @@ public static class SignupConfirmationMail
         )
             return;
 
-        // As in Infosys sendEmailFromSignup: explicit English or a participant whose correspondence language is English.
+        // As in the previous system sendEmailFromSignup: explicit English or a participant whose correspondence language is English.
         var language =
             submission.Language == "en" || participant.PreferredLanguage != PreferredLanguage.Danish ? "en" : "da";
         if (

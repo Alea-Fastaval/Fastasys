@@ -40,12 +40,12 @@ const ownGame: ParticipantActivity = {
   roomLocation: null,
 };
 
-describe('activityRoomText (the Sted column of the Infosys Aktiviteter box)', () => {
-  it('shows the room and its location, like Infosys\'s "beskrivelse, skole"', () => {
+describe('activityRoomText (the Sted column of the previous system Aktiviteter box)', () => {
+  it('shows the room and its location, like the previous system\'s "beskrivelse, skole"', () => {
     expect(activityRoomText(seat)).toBe('Lokale A1, Skolen');
   });
 
-  it('trims the ", " of a room without a location (Infosys keeps it; trimming was agreed)', () => {
+  it('trims the ", " of a room without a location (the previous system keeps it; trimming was agreed)', () => {
     expect(activityRoomText(gameMaster)).toBe('Lokale A1');
   });
 
@@ -74,7 +74,7 @@ describe('ParticipantActivitiesComponent', () => {
   const cells = (row: Element) =>
     [...row.querySelectorAll('td')].map(td => td.textContent?.replace(/\s+/g, ' ').trim());
 
-  it('shows one row per activity with the Infosys columns', async () => {
+  it('shows one row per activity with the previous system columns', async () => {
     const element = await render([seat, gameMaster]);
 
     const headers = [...element.querySelectorAll('.activity-table th')].map(th => th.textContent?.trim());
@@ -128,7 +128,7 @@ describe('ParticipantActivitiesComponent', () => {
     expect(element.querySelector('app-button.edit-seats a')).toBeNull();
   });
 
-  it('shows no table when the participant has no activities, like Infosys', async () => {
+  it('shows no table when the participant has no activities, like the previous system', async () => {
     const element = await render([]);
 
     expect(element.querySelector('app-card')).not.toBeNull();

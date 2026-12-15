@@ -10,7 +10,7 @@ import {
 } from '@shared/types';
 import { formatConventionDateTime } from './participant-format';
 
-// The columns that can be added to the Infosys participant list ("Tilføj/fjern kolonne"), as the API names them
+// The columns that can be added to the previous system participant list ("Tilføj/fjern kolonne"), as the API names them
 export const LIST_COLUMNS = [
   'firstName',
   'lastName',
@@ -99,10 +99,10 @@ const KINDS: Partial<Record<ListColumn, ColumnKind>> = {
 
 const kindOf = (column: ListColumn): ColumnKind => KINDS[column] ?? 'text';
 
-// Infosys deltagere.sprog values
+// The previous system deltagere.sprog values
 const LANGUAGE_VALUES: Record<string, string> = { Danish: 'dansk', English: 'engelsk', Scandinavian: 'skandinavisk' };
 
-// The text Infosys shows in the list: the stored value (ja/nej, the set values, da/en, the pronoun codes), with
+// The text the previous system shows in the list: the stored value (ja/nej, the set values, da/en, the pronoun codes), with
 // times in Danish time. A time that isn't set is empty instead of 0000-00-00 00:00:00.
 export function cellText(column: ListColumn, value: unknown, yes: string, no: string): string {
   if (value === null || value === undefined) return '';
@@ -134,7 +134,7 @@ export type SortKey = (typeof SORT_KEYS)[number];
 
 const danish = new Intl.Collator('da', { numeric: true });
 
-// Like the list's columns in Infosys: numbers and times in their own order, ja before nej, text in Danish order.
+// Like the list's columns in the previous system: numbers and times in their own order, ja before nej, text in Danish order.
 // Rows that are equal keep their id order.
 export function sortRows(rows: ParticipantRow[], key: SortKey | null, direction: SortDirection): ParticipantRow[] {
   if (!key) return rows;
@@ -163,8 +163,8 @@ function comparer(key: SortKey): (a: ParticipantRow, b: ParticipantRow) => numbe
 const num = (value: unknown) => (typeof value === 'number' ? value : -Infinity);
 const time = (value: unknown) => (typeof value === 'string' ? Date.parse(value) : -Infinity);
 
-// The list's search field. Infosys looked for the text in the first and the last name separately, so a full name
-// like "Anna Hansen" found nothing; the whole name is searched now (fixed on 2026-11-11). Like Infosys it also
+// The list's search field. The previous system looked for the text in the first and the last name separately, so a full name
+// like "Anna Hansen" found nothing; the whole name is searched now (fixed on 2026-11-11). Like the previous system it also
 // looks in the id and the shown columns, without regard to case.
 export function filterRows(
   rows: ParticipantRow[],
@@ -178,7 +178,7 @@ export function filterRows(
   );
 }
 
-// Infosys adds the column of each field used in the search box to the list (activateUsedFields). Fields without a
+// The previous system adds the column of each field used in the search box to the list (activateUsedFields). Fields without a
 // column of the same name (ID, Adresse, Land, Sprog, Scenarie, Noter, Super Heltetjanser) add nothing.
 const CRITERIA_COLUMNS: Partial<Record<keyof ParticipantCriteria, ListColumn>> = {
   birthDate: 'birthDate',
@@ -212,7 +212,7 @@ export function columnsUsedBy(criteria: ParticipantCriteria): ListColumn[] {
   return [...new Set(columns)];
 }
 
-// The searches are kept in the URL as JSON (?search=[...]); the session kept them in Infosys
+// The searches are kept in the URL as JSON (?search=[...]); the session kept them in the previous system
 export function serializeSearch(steps: ParticipantSearchStep[]): string {
   return JSON.stringify(steps);
 }

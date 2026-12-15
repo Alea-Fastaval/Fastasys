@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Fastasys.ApiService.Data;
 
 /// <summary>
-/// The signup form as Infosys had it: its 11 page files (include/signup/pages/*.json) and 8 config files
+/// The signup form as the previous system had it: its 11 page files (include/signup/pages/*.json) and 8 config files
 /// (include/signup/config/*.json), committed as seed data (agreed 2026-12-05) and embedded in the assembly. Each table is
 /// filled by the development seed or the explicit operator command. Existing definitions are owned by the editor.
 /// </summary>
@@ -14,7 +14,7 @@ public static class SignupFormSeed
 {
     private const string ResourcePrefix = "Fastasys.ApiService.Data.Seed.Signup.";
 
-    public static void Seed(InfosysDbContext db)
+    public static void Seed(FastasysDbContext db)
     {
         if (!db.SignupFormPages.Any())
         {
@@ -34,7 +34,7 @@ public static class SignupFormSeed
     /// opening settings or other development data. Partial catalogs require explicit approval to add missing defaults.
     /// </summary>
     public static async Task<(int PagesAdded, int ConfigModulesAdded)> ProvisionAsync(
-        InfosysDbContext db,
+        FastasysDbContext db,
         CancellationToken ct = default,
         bool addMissing = false
     )
@@ -137,7 +137,7 @@ public static class SignupFormSeed
         return SignupFormJson.Serialize(page);
     }
 
-    // A config file as it is stored. Infosys's editor saved numbers as texts, which is how main.json got "age_young":
+    // A config file as it is stored. The previous system's editor saved numbers as texts, which is how main.json got "age_young":
     // "21"; those texts become numbers again (agreed 2026-12-05). Only main.json has any, all at the top level.
     public static string ConfigFromSeed(string json)
     {

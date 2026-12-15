@@ -23,11 +23,11 @@ const price: ParticipantPrice = {
 // Food prices with øre: 45.50 + 30 for food
 const withØre: ParticipantPrice = { ...price, food: 75.5, signupTotal: 890.5, checkInTotal: 830.5 };
 
-describe('priceText (an amount in the Infosys Pris breakdown)', () => {
-  it('shows whole kroner followed by DKK (Infosys: ",-"; changed 2026-11-21)', () => {
+describe('priceText (an amount in the previous system Pris breakdown)', () => {
+  it('shows whole kroner followed by DKK (the previous system: ",-"; changed 2026-11-21)', () => {
     expect(priceText(450)).toBe('450 DKK');
     expect(priceText(0)).toBe('0 DKK');
-    // No thousands separator, like Infosys
+    // No thousands separator, like the previous system
     expect(priceText(12500)).toBe('12500 DKK');
   });
 
@@ -57,7 +57,7 @@ describe('amountText (an amount without DKK)', () => {
   });
 });
 
-describe('priceDifferences (the lines Infosys works out in its template)', () => {
+describe('priceDifferences (the lines the previous system works out in its template)', () => {
   it('subtracts what the participant has paid from the totals', () => {
     expect(priceDifferences(price, 450)).toEqual({ signup: 515, unassignedActivities: 60, checkIn: 455 });
   });
@@ -101,7 +101,7 @@ describe('ParticipantPriceComponent', () => {
   // TranslationService keeps the chosen language in localStorage
   afterEach(() => globalThis.localStorage?.removeItem('fastasys_lang'));
 
-  it('shows the lines in the Infosys order with the totals and differences', async () => {
+  it('shows the lines in the previous system order with the totals and differences', async () => {
     const element = await render(price, 450);
 
     const rows = [...element.querySelectorAll('.price-breakdown tr')].map(rowText);
@@ -124,7 +124,7 @@ describe('ParticipantPriceComponent', () => {
     ]);
   });
 
-  it('shows an original price of 0 without a confirmed signup, like Infosys', async () => {
+  it('shows an original price of 0 without a confirmed signup, like the previous system', async () => {
     const element = await render({ ...price, originalPrice: 0 }, 450);
 
     const rows = [...element.querySelectorAll('.price-breakdown tr')].map(rowText);
@@ -145,7 +145,7 @@ describe('ParticipantPriceComponent', () => {
     expect(element.querySelector('.check-in-total .amount')?.textContent?.trim()).toBe('830,50 DKK');
   });
 
-  it('underlines Alea and the differences, and highlights the differences, like Infosys', async () => {
+  it('underlines Alea and the differences, and highlights the differences, like the previous system', async () => {
     const element = await render(price, 450);
 
     const underlined = [...element.querySelectorAll('.price-breakdown tr.underline')].map(row => row.className);

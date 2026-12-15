@@ -10,12 +10,12 @@ namespace Fastasys.Tests;
 
 public class ApiServiceTests
 {
-    private InfosysDbContext CreateDbContext()
+    private FastasysDbContext CreateDbContext()
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
-        var context = new InfosysDbContext(options);
+        var context = new FastasysDbContext(options);
         context.Database.EnsureCreated();
         return context;
     }

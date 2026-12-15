@@ -12,8 +12,8 @@ public class KarmaServiceTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static InfosysDbContext CreateDb() =>
-        new(new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+    private static FastasysDbContext CreateDb() =>
+        new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
     private static Schedule NewSchedule(string title, KarmaType type = KarmaType.Big, bool exclusive = true) =>
         new()
@@ -31,7 +31,7 @@ public class KarmaServiceTests
         };
 
     private static Run AddSeat(
-        InfosysDbContext db,
+        FastasysDbContext db,
         Participant participant,
         Schedule schedule,
         int number,

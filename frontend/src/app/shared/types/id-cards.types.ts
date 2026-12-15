@@ -1,9 +1,9 @@
-// ID cards (Infosys idtemplates and the ID card rendering; see IdCardTemplatesController and IdCardsController in the
+// ID cards (the previous system idtemplates and the ID card rendering; see IdCardTemplatesController and IdCardsController in the
 // API)
 
 export type IdCardItemType = 'Photo' | 'Text' | 'Barcode';
 
-// What a text item shows: ID, Navn, Arbejdsområde or Pronomen. Infosys also had Dr. + Navn, Scenarie and Ungdomsskole,
+// What a text item shows: ID, Navn, Arbejdsområde or Pronomen. The previous system also had Dr. + Navn, Scenarie and Ungdomsskole,
 // and no pronouns; changed 2026-11-21.
 export type IdCardDataSource = 'Id' | 'Name' | 'OrganizerArea' | 'Pronouns';
 

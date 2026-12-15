@@ -3,8 +3,8 @@ using static Fastasys.ApiService.Services.PriceRules;
 
 namespace Fastasys.Tests;
 
-// Pins Infosys Deltagere::calcEntry, calcFood, calcWear, calcActivities, calcAlea and calcOtherStuff
-// (entities/deltagere.php), with main's food orders in place of Infosys's meals (agreed 2026-12-05)
+// Pins the previous system Deltagere::calcEntry, calcFood, calcWear, calcActivities, calcAlea and calcOtherStuff
+// (entities/deltagere.php), with main's food orders in place of the previous system's meals (agreed 2026-12-05)
 public class PriceRulesTests
 {
     // Wednesday 24 March 2027 plus the given days
@@ -52,7 +52,7 @@ public class PriceRulesTests
         Assert.Equal(Tickets.Sum(t => t.Price), Entry(Tickets) + Alea(Tickets) + Other(Tickets));
     }
 
-    // The signup's kinds (agreed 2026-12-06) on the line their Infosys names put them: "Indgang - Junior", "Indgang -
+    // The signup's kinds (agreed 2026-12-06) on the line their the previous system names put them: "Indgang - Junior", "Indgang -
     // Junior Reserve" and "Indgang - Forælder" contain "Indgang", so calcEntranceTickets counted them; the mattress,
     // the fees, the bus, the party and the uncles were calcOtherStuff
     public static TheoryData<TicketKind, bool> SignupKinds =>
@@ -102,7 +102,7 @@ public class PriceRulesTests
     [Fact]
     public void Food_KeepsØre()
     {
-        // Infosys had whole kroner; main's food prices may have øre
+        // The previous system had whole kroner; main's food prices may have øre
         Assert.Equal(136.50m, Food([Breakfast(0, price: 45.50m, quantity: 3)], financialSupport: false));
     }
 
@@ -121,7 +121,7 @@ public class PriceRulesTests
     public void Food_WithFinancialSupport_TheFirstTwoBreakfastsAndDinnersAreFree()
     {
         // Økonomisk støtte: the first 2 breakfasts and the first 2 dinners by date are free. The input order does not
-        // matter: Infosys reads the meals by madtider.dato.
+        // matter: the previous system reads the meals by madtider.dato.
         var orders = new[]
         {
             Breakfast(3, price: 41m), Dinner(3, price: 61m),
@@ -135,7 +135,7 @@ public class PriceRulesTests
     [Fact]
     public void Food_WithFinancialSupport_EachPortionUsesAFreeMeal()
     {
-        // An Infosys meal was one portion; a Fastasys order of 3 portions counts as 3 meals
+        // An the previous system meal was one portion; a Fastasys order of 3 portions counts as 3 meals
         Assert.Equal(40, Food([Breakfast(0, quantity: 3)], financialSupport: true));
     }
 
@@ -148,7 +148,7 @@ public class PriceRulesTests
     [Fact]
     public void Food_LunchAndFoodWithoutAMealPeriodAreNeverFree()
     {
-        // Infosys: a meal from 10 to 16 was neither a breakfast nor a dinner. Main's food type has a MealPeriod; one
+        // The previous system: a meal from 10 to 16 was neither a breakfast nor a dinner. Main's food type has a MealPeriod; one
         // without it is neither (agreed 2026-12-05).
         var orders = new[]
         {
@@ -178,7 +178,7 @@ public class PriceRulesTests
     [Fact]
     public void Food_OnTheSameDay_TheLowerFoodTypeIdTakesTheFreeMealFirst()
     {
-        // Infosys left the order of meals at the same time open; Fastasys orders them by food type id
+        // The previous system left the order of meals at the same time open; Fastasys orders them by food type id
         var orders = new[] { Dinner(0), Dinner(1, price: 50m, foodTypeId: 9), Dinner(1, price: 70m, foodTypeId: 2) };
 
         Assert.Equal(50, Food(orders, financialSupport: true));
@@ -188,7 +188,7 @@ public class PriceRulesTests
     public void FoodPrices_GiveEachOrderItsPrice_InTheOrderGiven_WithTheFreeMealsByDate()
     {
         // The signup's breakdown shows a price per order. The free meals go by date as in Food, whatever order the
-        // orders come in (Infosys's applySignup gave them to the meals in the order they were sent; fixed as B3).
+        // orders come in (the previous system's applySignup gave them to the meals in the order they were sent; fixed as B3).
         var orders = new[] { Breakfast(2, price: 42m), Dinner(0), Breakfast(0), Breakfast(1, quantity: 2) };
 
         var (prices, breakfastsLeft, dinnersLeft) = FoodPrices(orders, financialSupport: true);

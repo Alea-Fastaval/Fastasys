@@ -11,7 +11,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace Fastasys.ApiService.Data.Migrations
 {
-    [DbContext(typeof(InfosysDbContext))]
+    [DbContext(typeof(FastasysDbContext))]
     [Migration("20261214181739_AddAnnualCalendar")]
     partial class AddAnnualCalendar
     {

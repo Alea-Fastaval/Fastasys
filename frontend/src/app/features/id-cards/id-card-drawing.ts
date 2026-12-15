@@ -1,15 +1,15 @@
 import { IdCard, IdCardTemplate, IdCardTemplateItem } from '@shared/types';
 
-// Drawing an ID card in the browser (Infosys drew it on the server: IdTemplateRenderer, agreed 2026-11-18). The card is
+// Drawing an ID card in the browser (the previous system drew it on the server: IdTemplateRenderer, agreed 2026-11-18). The card is
 // the template's background at its own size in pixels, with the template's items on it.
 
-// Infosys IdTemplateRenderer::FONT_SIZE and its line height. Infosys's font (Alice_in_Wonderland_3.ttf) isn't in its
+// The previous system IdTemplateRenderer::FONT_SIZE and its line height. The previous system's font (Alice_in_Wonderland_3.ttf) isn't in its
 // repository; the cards use the app's font.
 export const FONT_SIZE = 30;
 export const LINE_HEIGHT = 35;
 export const CARD_FONT = `${FONT_SIZE}px Roboto, 'Helvetica Neue', sans-serif`;
 
-// Infosys prints at 300 DPI ("Render size (at 300 DPI)"): a card's size in millimetres
+// The previous system prints at 300 DPI ("Render size (at 300 DPI)"): a card's size in millimetres
 export const MM_PER_PIXEL = 25.4 / 300;
 
 // The ten digits' EAN left-hand (odd parity) codes; the right-hand codes are their inverse
@@ -65,9 +65,9 @@ export interface TextLine {
   y: number;
 }
 
-// Infosys IdTemplateRenderer::addTextElement: a text that fits the box's width is one centred line. A longer one is
+// The previous system IdTemplateRenderer::addTextElement: a text that fits the box's width is one centred line. A longer one is
 // wrapped at about as many characters as fit (the box's width / the text's width * its length), one line at a time,
-// each centred, 35 pixels apart. The first line's baseline is at the box's top edge, as in Infosys (the text sits above
+// each centred, 35 pixels apart. The first line's baseline is at the box's top edge, as in the previous system (the text sits above
 // the box's top edge). The box's height doesn't limit the lines.
 export function layoutText(text: string, boxWidth: number, measure: (text: string) => number): TextLine[] {
   const lines: TextLine[] = [];
@@ -93,13 +93,13 @@ export function layoutText(text: string, boxWidth: number, measure: (text: strin
   return lines;
 }
 
-// The images a card needs; photo is null when the participant has none (Infosys leaves the photo item out then)
+// The images a card needs; photo is null when the participant has none (the previous system leaves the photo item out then)
 export interface CardImages {
   background: CanvasImageSource;
   photo: CanvasImageSource | null;
 }
 
-// Draws the card on a canvas the size of the template (Infosys IdTemplateRenderer::processTemplate)
+// Draws the card on a canvas the size of the template (the previous system IdTemplateRenderer::processTemplate)
 export function drawIdCard(
   context: CanvasRenderingContext2D,
   template: IdCardTemplate,
@@ -110,7 +110,7 @@ export function drawIdCard(
   for (const item of template.items) {
     switch (item.type) {
       case 'Photo':
-        // Infosys copies the photo into the box, stretched, without the rotation
+        // The previous system copies the photo into the box, stretched, without the rotation
         if (images.photo) context.drawImage(images.photo, item.x, item.y, item.width, item.height);
         break;
       case 'Barcode':
@@ -123,7 +123,7 @@ export function drawIdCard(
   }
 }
 
-// Infosys draws the EAN-8 image (bars only) stretched into the box, without the rotation
+// The previous system draws the EAN-8 image (bars only) stretched into the box, without the rotation
 function drawBarcode(context: CanvasRenderingContext2D, barcode: string, item: IdCardTemplateItem): void {
   const modules = ean8Modules(barcode);
   const moduleWidth = item.width / (modules.length + 2 * QUIET_ZONE);
@@ -137,7 +137,7 @@ function drawBarcode(context: CanvasRenderingContext2D, barcode: string, item: I
   });
 }
 
-// Infosys imagettftext with the angle -rotation: each line turns clockwise around its own starting point
+// The previous system imagettftext with the angle -rotation: each line turns clockwise around its own starting point
 function drawText(context: CanvasRenderingContext2D, text: string, item: IdCardTemplateItem): void {
   context.font = CARD_FONT;
   context.fillStyle = '#000';

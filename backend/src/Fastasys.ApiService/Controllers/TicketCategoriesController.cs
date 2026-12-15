@@ -13,7 +13,7 @@ public record TicketCategoryFieldsDto(string? NameDa, string? NameEn, bool IsArc
 [ApiController]
 [Route("api/ticket-categories")]
 [Authorize(Policy = "TicketTypeView")]
-public class TicketCategoriesController(InfosysDbContext db) : ControllerBase
+public class TicketCategoriesController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<TicketCategoryDto>>> GetAll(CancellationToken ct) =>

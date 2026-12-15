@@ -2,10 +2,10 @@ import { Pipe, PipeTransform, inject } from '@angular/core';
 import { TranslationService } from '@shared/services';
 import { ConventionTime, formatClock, toConventionTime } from '@shared/utils';
 
-// Shows a period in Copenhagen time with translated day names, like Infosys's replaceDayNames(date(...)).
-// By default "Onsdag 10:00-14:00" (Infosys hold pages: 'D H:i'-'H:i'); with endWithDay
-// "Onsdag 10:00-Onsdag 14:00" (Infosys activity page: 'D H:i'-'D H:i'). separator replaces the "-", e.g. " -> " for
-// "Onsdag 10:00 -> Onsdag 14:00" (Infosys participant page).
+// Shows a period in Copenhagen time with translated day names, like the previous system's replaceDayNames(date(...)).
+// By default "Onsdag 10:00-14:00" (the previous system hold pages: 'D H:i'-'H:i'); with endWithDay
+// "Onsdag 10:00-Onsdag 14:00" (the previous system activity page: 'D H:i'-'D H:i'). separator replaces the "-", e.g. " -> " for
+// "Onsdag 10:00 -> Onsdag 14:00" (the previous system participant page).
 @Pipe({
   name: 'timeSpan',
   standalone: true,

@@ -41,7 +41,7 @@ public record ActivityDto(
     DateTimeOffset UpdatedAt
 );
 
-// The fields of the Infosys create and edit forms, which are the same. Teasers are not part of them.
+// The fields of the previous system create and edit forms, which are the same. Teasers are not part of them.
 public abstract record ActivityFieldsDto
 {
     public string? Title { get; init; }
@@ -74,7 +74,7 @@ public record CreateActivityDto : ActivityFieldsDto;
 
 public record UpdateActivityDto : ActivityFieldsDto;
 
-// Infosys: afvikling. The room is the meeting room; each run has its own room.
+// The previous system: afvikling. The room is the meeting room; each run has its own room.
 public record ScheduleDto(
     int Id,
     int ActivityId,
@@ -87,10 +87,10 @@ public record ScheduleDto(
     DateTimeOffset? CancelledAt
 );
 
-// Infosys aktivitet/opretafvikling: start, slut and mødelokale. Times are instants; they are stored in UTC.
+// The previous system aktivitet/opretafvikling: start, slut and mødelokale. Times are instants; they are stored in UTC.
 public record CreateScheduleDto(DateTimeOffset? StartTime, DateTimeOffset? EndTime, int? RoomId);
 
-// Infosys aktivitet/editafvikling: the same fields as creating
+// The previous system aktivitet/editafvikling: the same fields as creating
 public record UpdateScheduleDto(DateTimeOffset? StartTime, DateTimeOffset? EndTime, int? RoomId);
 
 public record UpdateScheduleCancellationDto(bool? IsCancelled);
@@ -98,7 +98,7 @@ public record UpdateScheduleCancellationDto(bool? IsCancelled);
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Policy = "ActivityView")]
-public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesController> logger, KarmaService karma)
+public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesController> logger, KarmaService karma)
     : ControllerBase
 {
     public const int MaxTextLength = 256;
@@ -115,7 +115,7 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
             .Select(a => new ActivitySummaryDto(a.Id, a.Title, a.TitleEnglish, a.Type))
             .ToListAsync();
 
-        // Infosys lists every activity, hidden ones included, sorted with strcmp (byte-wise, case-sensitive).
+        // The previous system lists every activity, hidden ones included, sorted with strcmp (byte-wise, case-sensitive).
         // Ordinal comparison gives the same order and avoids depending on the database collation.
         var sorted = activities.OrderBy(a => a.Title, StringComparer.Ordinal).ThenBy(a => a.Id).ToList();
 
@@ -191,7 +191,7 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
         return Ok(new { message = "Activity deleted successfully" });
     }
 
-    // Infosys aktivitet/vis/:id: lists the activity's schedules by start time, each with its runs and their seats
+    // The previous system aktivitet/vis/:id: lists the activity's schedules by start time, each with its runs and their seats
     [HttpGet("{id:int}/schedules")]
     public async Task<ActionResult<IEnumerable<ScheduleDto>>> GetSchedules(int id)
     {
@@ -210,7 +210,7 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
         return Ok(schedules.Select(s => ToDto(s, karma)).ToList());
     }
 
-    // Infosys aktivitet/editafvikling/:id: shows the schedule in the edit form
+    // The previous system aktivitet/editafvikling/:id: shows the schedule in the edit form
     [HttpGet("{id:int}/schedules/{scheduleId:int}")]
     public async Task<ActionResult<ScheduleDto>> GetSchedule(int id, int scheduleId)
     {
@@ -289,8 +289,8 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
         return Ok(await ToDtoAsync(updated));
     }
 
-    // Infosys aktivitet/editafvikling/:id: ("Opdater"). The checks are the ones for creating a schedule; the
-    // schedule itself doesn't count as a duplicate. Infosys leaves the runs and their rooms as they are, also when
+    // The previous system aktivitet/editafvikling/:id: ("Opdater"). The checks are the ones for creating a schedule; the
+    // schedule itself doesn't count as a duplicate. The previous system leaves the runs and their rooms as they are, also when
     // the times change.
     [HttpPut("{id:int}/schedules/{scheduleId:int}")]
     [Authorize(Policy = "ActivityManagement")]
@@ -345,9 +345,9 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
         return Ok(await ToDtoAsync(updated));
     }
 
-    // Infosys aktivitet/sletafvikling/:id:. The foreign keys on the runs make Infosys refuse to delete a schedule
+    // The previous system aktivitet/sletafvikling/:id:. The foreign keys on the runs make the previous system refuse to delete a schedule
     // that has runs (with a generic error page); here that is checked first so the user is told why.
-    // Unlike creating and updating, Infosys doesn't touch the activity's updated time when deleting.
+    // Unlike creating and updating, the previous system doesn't touch the activity's updated time when deleting.
     [HttpDelete("{id:int}/schedules/{scheduleId:int}")]
     [Authorize(Policy = "ActivityManagement")]
     public async Task<IActionResult> DeleteSchedule(int id, int scheduleId)
@@ -361,7 +361,7 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
             return Conflict(new { message = ScheduleHasRunsMessage });
         }
 
-        // Infosys's foreign key from deltagere_tilmeldinger refuses it too (agreed 2026-11-13). The reason tells the
+        // The previous system's foreign key from deltagere_tilmeldinger refuses it too (agreed 2026-11-13). The reason tells the
         // page which message to show.
         if (await db.ScheduleSignups.AnyAsync(s => s.ScheduleId == scheduleId))
         {
@@ -394,7 +394,7 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
         return Ok(new { message = "Schedule deleted successfully" });
     }
 
-    // Infosys aktivitet/opretafvikling/:aktivitet_id:
+    // The previous system aktivitet/opretafvikling/:aktivitet_id:
     [HttpPost("{id:int}/schedules")]
     [Authorize(Policy = "ActivityManagement")]
     public async Task<ActionResult<ScheduleDto>> CreateSchedule(int id, [FromBody] CreateScheduleDto dto)
@@ -416,7 +416,7 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
             return BadRequest(new { message = "Unknown room" });
         }
 
-        // Infosys refuses a second schedule with the same start and end for the activity
+        // The previous system refuses a second schedule with the same start and end for the activity
         if (await db.Schedules.AnyAsync(s => s.ActivityId == id && s.StartTime == start && s.EndTime == end))
         {
             return Conflict(new { message = "The activity already has a schedule with that start and end" });
@@ -450,7 +450,7 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
         return CreatedAtAction(nameof(GetSchedules), new { id }, await ToDtoAsync(created));
     }
 
-    // Infosys only validates in the browser (number inputs with min/max); the same limits are enforced here.
+    // The previous system only validates in the browser (number inputs with min/max); the same limits are enforced here.
     // Returns whether the input is valid and, if not, why. Invalid input is expected, so it never throws.
     private static (bool IsValid, string Error) Validate(ActivityFieldsDto dto)
     {
@@ -480,7 +480,7 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
         return (true, string.Empty);
     }
 
-    // Infosys only creates or updates the schedule when both times are posted and start is before end.
+    // The previous system only creates or updates the schedule when both times are posted and start is before end.
     // Returns whether the input is valid and, if not, why.
     private static (bool IsValid, string Error) ValidateSchedule(DateTimeOffset? startTime, DateTimeOffset? endTime)
     {
@@ -492,7 +492,7 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
         return (true, string.Empty);
     }
 
-    // Infosys stores intval(lokale_id), and 0 means no meeting room
+    // The previous system stores intval(lokale_id), and 0 means no meeting room
     private static int? NormalizeRoomId(int? roomId) => roomId is null or 0 ? null : roomId;
 
     // Schedules with what ToDto needs: the activity, the meeting room and the runs with their rooms and seats
@@ -556,7 +556,7 @@ public class ActivitiesController(InfosysDbContext db, ILogger<ActivitiesControl
         activity.UpdatedAt = DateTimeOffset.UtcNow;
     }
 
-    // Infosys removes the age requirement when the posted age is empty(), which includes 0
+    // The previous system removes the age requirement when the posted age is empty(), which includes 0
     private static int? NormalizeAge(int? age) => age is null or 0 ? null : age;
 
     private string? CurrentUserId() => User?.FindFirstValue(ClaimTypes.NameIdentifier);

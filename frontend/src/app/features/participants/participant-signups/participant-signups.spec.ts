@@ -54,23 +54,23 @@ describe('canAddSignup and newSignupPriority ("Tilføj Tilmelding")', () => {
   });
 
   it('adds the same schedule and role only once, but a game master wish next to a player wish', () => {
-    // Fixed: Infosys's duplicate check never matched
+    // Fixed: the previous system's duplicate check never matched
     expect(canAddSignup(page.signups, zombier, zombier.schedules[0], 'Player')).toBe(false);
     expect(canAddSignup(page.signups, zombier, zombier.schedules[0], 'GameMaster')).toBe(true);
   });
 
   it('adds no game master wish for an activity without game masters', () => {
-    // Fixed: Infosys dropped it silently
+    // Fixed: the previous system dropped it silently
     expect(canAddSignup([], boardGame, boardGame.schedules[0], 'GameMaster')).toBe(false);
   });
 
-  it('gives a game master wish priority 1, like Infosys', () => {
+  it('gives a game master wish priority 1, like the previous system', () => {
     expect(newSignupPriority('GameMaster', 3)).toBe(1);
     expect(newSignupPriority('Player', 3)).toBe(3);
   });
 });
 
-describe('ParticipantSignupsComponent (Infosys deltager/updatetilmelding)', () => {
+describe('ParticipantSignupsComponent (the previous system deltager/updatetilmelding)', () => {
   let httpMock: HttpTestingController;
 
   afterEach(() => {
@@ -173,7 +173,7 @@ describe('ParticipantSignupsComponent (Infosys deltager/updatetilmelding)', () =
   });
 
   it('sends an activity-locked participant back with "Deltagerens aktiviteter kan ikke ændres."', async () => {
-    // Fixed: Infosys's edit page didn't check the lock
+    // Fixed: the previous system's edit page didn't check the lock
     const { navigate, set } = await setup();
 
     httpMock

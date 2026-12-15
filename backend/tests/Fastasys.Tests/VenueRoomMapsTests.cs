@@ -77,7 +77,7 @@ public sealed class VenueRoomMapsTests(TestWebApplicationFactory factory) : ICla
         async Task<int> AddRoom()
         {
             using var scope = factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             var room = new Room { Name = "Testlokale", Location = "Mariagerfjord Gymnasium", Capacity = 1 };
             db.Add(room);
             await db.SaveChangesAsync(ct);

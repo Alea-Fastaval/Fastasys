@@ -10,7 +10,7 @@ import { formatConventionDateTime } from '../../participants/participant-format'
 type Message = 'deleted' | 'allDeleted';
 type Failure = 'forbidden' | 'loadFailed' | 'deleteFailed' | 'notFound';
 
-// The signups that were sent but never confirmed (agreed 2026-12-07). Infosys kept every sent signup as a file forever;
+// The signups that were sent but never confirmed (agreed 2026-12-07). The previous system kept every sent signup as a file forever;
 // here they can be deleted one by one or all at once. Confirmed signups are participants and are found under Deltagere.
 @Component({
   selector: 'app-signup-submissions',

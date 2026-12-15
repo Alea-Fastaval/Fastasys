@@ -18,19 +18,19 @@ import { TranslationService } from '@shared/services';
 import { blobToDataUrl, fetchImageUrl } from '../auth-images';
 import { applyManualPosition, constrainItem, itemTransform, moveItem, newItem, renderSize } from './template-geometry';
 
-// Infosys's editor saves 100 ms after the last change
+// The previous system's editor saves 100 ms after the last change
 const SAVE_DELAY_MS = 100;
 
-// The items' colours in the preview (Infosys gives each a random one)
+// The items' colours in the preview (the previous system gives each a random one)
 const ITEM_HUES = [210, 30, 140, 280, 0, 90, 330, 180];
 
 // A message under idCardTemplates.messages
 type Message = 'saveFailed' | 'createFailed' | 'copyFailed' | 'removeFailed' | 'categoryFailed' | 'backgroundFailed';
 
-// Infosys id-templates ("ID skabeloner", IdTemplateController::showEdit and public/js/idtemplate.js): the ID card
+// The previous system id-templates ("ID skabeloner", IdTemplateController::showEdit and public/js/idtemplate.js): the ID card
 // templates. Pick a template in the list (or add or copy one), give it a background, and place photo, barcode and text
 // items on it by dragging them or typing their position, size and rotation. Every change is saved at once, as in
-// Infosys. "Kategori-skabeloner" gives each participant category its template.
+// The previous system. "Kategori-skabeloner" gives each participant category its template.
 @Component({
   selector: 'app-id-card-templates',
   imports: [NotificationOutlet, Input, ButtonControl, Select, SelectChoice, Button, FormsModule, Card, TranslatePipe],
@@ -85,7 +85,7 @@ export class IdCardTemplatesComponent implements OnInit, OnDestroy {
     void this.loadBackground(template);
   }
 
-  // Infosys addTemplateHandler: the plus or Enter adds a template with the trimmed name
+  // The previous system addTemplateHandler: the plus or Enter adds a template with the trimmed name
   public add(): void {
     const name = this.newName.trim();
     if (!name) return;
@@ -146,7 +146,7 @@ export class IdCardTemplatesComponent implements OnInit, OnDestroy {
       const updated = await firstValueFrom(
         this.http.put<IdCardTemplate>(`/api/id-card-templates/${active.id}/background`, { image }),
       );
-      // Infosys constrainTemplateElements: items that stick out of the new card are moved back onto it
+      // The previous system constrainTemplateElements: items that stick out of the new card are moved back onto it
       this.replaceTemplate({ ...updated, items: active.items.map(item => constrainItem(item, updated)) });
       this.scheduleSave();
       await this.loadBackground(updated);
@@ -188,7 +188,7 @@ export class IdCardTemplatesComponent implements OnInit, OnDestroy {
     this.setItem(index, { ...item, dataSource });
   }
 
-  // --- Dragging an item in the preview (Infosys dragStartHandler / dragHandler / dragEndHandler) ---
+  // --- Dragging an item in the preview (the previous system dragStartHandler / dragHandler / dragEndHandler) ---
 
   public startDrag(index: number, event: MouseEvent): void {
     event.preventDefault();
@@ -239,7 +239,7 @@ export class IdCardTemplatesComponent implements OnInit, OnDestroy {
     this.updateActive(template => ({ ...template, items: template.items.map((old, i) => (i === index ? item : old)) }));
   }
 
-  // Changes the active template and saves it shortly after (Infosys persistTemplateChanges)
+  // Changes the active template and saves it shortly after (the previous system persistTemplateChanges)
   private updateActive(change: (template: IdCardTemplate) => IdCardTemplate): void {
     const active = this.active();
     if (!active) return;

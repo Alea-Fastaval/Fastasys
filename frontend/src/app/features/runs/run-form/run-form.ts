@@ -6,12 +6,12 @@ import { Run, RunRoom, UpdateRunDto } from '@shared/types';
 import { Notifications, Card, Button, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 
-// Infosys shows a room as trim("beskrivelse, omraade, skole", ' ,'); Fastasys rooms have a name and a location
+// The previous system shows a room as trim("beskrivelse, omraade, skole", ' ,'); Fastasys rooms have a name and a location
 export function roomLabel(room: Pick<RunRoom, 'name' | 'location'>): string {
   return `${room.name}, ${room.location}`.replace(/^[ ,]+|[ ,]+$/g, '');
 }
 
-// Infosys hold/edit/:id: (only the room can be changed) and its delete confirmation
+// The previous system hold/edit/:id: (only the room can be changed) and its delete confirmation
 @Component({
   selector: 'app-run-form',
   imports: [Select, SelectChoice, Button, FormsModule, Card, TranslatePipe],
@@ -51,7 +51,7 @@ export class RunFormComponent implements OnInit {
     return roomLabel(room);
   }
 
-  // Infosys redirects to the run with a success or error message either way
+  // The previous system redirects to the run with a success or error message either way
   public submit(): void {
     const run = this.run();
     if (!run || this.roomId === null) return;
@@ -70,7 +70,7 @@ export class RunFormComponent implements OnInit {
     });
   }
 
-  // Infosys "Fortryd" goes to the hold overview page, without a message
+  // The previous system "Fortryd" goes to the hold overview page, without a message
   public cancel(): void {
     this.router.navigate(['/runs']);
   }
@@ -79,7 +79,7 @@ export class RunFormComponent implements OnInit {
     this.confirmingDelete.set(true);
   }
 
-  // The Infosys delete confirmation always removes the participants' seats together with the run
+  // The previous system delete confirmation always removes the participants' seats together with the run
   public confirmDelete(): void {
     const run = this.run();
     if (!run) return;
@@ -97,7 +97,7 @@ export class RunFormComponent implements OnInit {
     });
   }
 
-  // Infosys "Fortryd" on the delete confirmation goes to the list of all runs, without a message
+  // The previous system "Fortryd" on the delete confirmation goes to the list of all runs, without a message
   public cancelDelete(): void {
     this.router.navigate(['/runs']);
   }

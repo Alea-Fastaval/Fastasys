@@ -41,7 +41,7 @@ public class ScenarioVotingTests
     [Fact]
     public async Task OnlyScenarioCodesCanBeIssuedAndAPlayableCodeIsNotStoredInPlaintext()
     {
-        await using var db = new InfosysDbContext(new DbContextOptionsBuilder<InfosysDbContext>()
+        await using var db = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         var scenario = Session();
         var boardgame = Session(ActivityType.BoardGame);
@@ -64,7 +64,7 @@ public class ScenarioVotingTests
     [Fact]
     public async Task OnlyTheJuryCanSeeResultsWithZeroBallotsAndNegativeVotesSeparate()
     {
-        await using var db = new InfosysDbContext(new DbContextOptionsBuilder<InfosysDbContext>()
+        await using var db = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         var scenario = Session();
         db.AddRange(scenario, new Activity { Type = ActivityType.Scenario, Title = "Zero ballots" });
@@ -95,7 +95,7 @@ public class ScenarioVotingTests
     public async Task ConcurrentRedemptionCanOnlyRecordOneChoice()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(Ct);
         var scenario = Session();
         var code = ScenarioBallotCode.Generate();
@@ -106,8 +106,8 @@ public class ScenarioVotingTests
             ExpiresAt = Now.AddDays(1),
         });
         await db.SaveChangesAsync(Ct);
-        await using var first = new InfosysDbContext(database.Options);
-        await using var second = new InfosysDbContext(database.Options);
+        await using var first = new FastasysDbContext(database.Options);
+        await using var second = new FastasysDbContext(database.Options);
         var results = await Task.WhenAll(
             new ScenarioVotingController(first, new Clock(Now)).Cast(new(code, true), Ct),
             new ScenarioVotingController(second, new Clock(Now)).Cast(new(code, false), Ct)

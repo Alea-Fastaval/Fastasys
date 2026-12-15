@@ -14,7 +14,7 @@ namespace Fastasys.ApiService.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // EF guessed these as renames; only Address is one. The other scaffold columns have no Infosys
+            // EF guessed these as renames; only Address is one. The other scaffold columns have no the previous system
             // counterpart that is still used (medical_note is always empty, the barcode is computed from the id,
             // IsCheckedIn duplicated CheckedInAt, and Country becomes the CountryCode foreign key).
             migrationBuilder.RenameColumn(

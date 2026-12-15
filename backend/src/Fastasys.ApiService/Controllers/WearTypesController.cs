@@ -8,10 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
 
-// A row of Infosys's "Wear-typer" (wear/showwear): Id, Navn, Beskrivelse and the order (Rækkefølge)
+// A row of the previous system's "Wear-typer" (wear/showwear): Id, Navn, Beskrivelse and the order (Rækkefølge)
 public record WearTypeSummaryDto(int Id, string NameDanish, string DescriptionDanish, int Position);
 
-// A wear attribute (Infosys wear_attributes): its kind, Danish and English name, and its place within the kind
+// A wear attribute (the previous system wear_attributes): its kind, Danish and English name, and its place within the kind
 public record WearAttributeDto(int Id, WearAttributeKind Kind, string NameDanish, string NameEnglish, int Position);
 
 // A price of a wear type: the participant category ("Brugerkategori") and the price ("Pris"). OrderCount is how many
@@ -21,7 +21,7 @@ public record WearPriceDto(int Id, int ParticipantCategoryId, string CategoryNam
 // An image shown for the wear type, for one of its attributes or for all of them ("Alle", AttributeId null)
 public record WearImageLinkDto(int WearImageId, int? AttributeId);
 
-// Infosys wear/viswear/:id: and the edit form: the fields, the variants (each one's attributes in the order model,
+// The previous system wear/viswear/:id: and the edit form: the fields, the variants (each one's attributes in the order model,
 // design, color, size, each kind by position), the prices in the order they were added, the image links, and how many
 // orders the type has (annulled participants' too), which stop it from being deleted.
 public record WearTypeDto(
@@ -38,7 +38,7 @@ public record WearTypeDto(
     int OrderCount
 );
 
-// The fields of the Infosys create/edit form (wear/createwear, wear/editwear/:id:): Navn, Beskrivelse, Engelsk titel,
+// The fields of the previous system create/edit form (wear/createwear, wear/editwear/:id:): Navn, Beskrivelse, Engelsk titel,
 // Engelsk beskrivelse, Maks bestilling, Påkrævet, Varianter (each variant a list of attribute ids), the image links and
 // the prices ("Wear priser"), one per participant category.
 public abstract record WearTypeFieldsDto
@@ -70,17 +70,17 @@ public enum MoveDirection
 // The up and down arrows of "Wear-typer"
 public record MoveWearTypeDto(MoveDirection? Direction);
 
-// Infosys WearController: Wear-typer, one type, create, edit, delete and the order of the types. Infosys lets the
+// The previous system WearController: Wear-typer, one type, create, edit, delete and the order of the types. The previous system lets the
 // Read-only role look and only admin create, change and delete; here wear_view may look and wear_edit may change.
-// Moving a type up or down took WearController/* (not admin) in Infosys; here it takes wear_edit.
+// Moving a type up or down took WearController/* (not admin) in the previous system; here it takes wear_edit.
 [ApiController]
 [Route("api/wear-types")]
 [Authorize]
-public class WearTypesController(InfosysDbContext db, ILogger<WearTypesController> logger) : ControllerBase
+public class WearTypesController(FastasysDbContext db, ILogger<WearTypesController> logger) : ControllerBase
 {
     private const string NotFoundMessage = "Wear type not found";
 
-    // Infosys wear/showwear ("Wear-typer"): the wear types by position (Wear's default order)
+    // The previous system wear/showwear ("Wear-typer"): the wear types by position (Wear's default order)
     [HttpGet]
     [Authorize(Policy = "WearView")]
     public async Task<ActionResult<IEnumerable<WearTypeSummaryDto>>> GetAll() =>
@@ -106,7 +106,7 @@ public class WearTypesController(InfosysDbContext db, ILogger<WearTypesControlle
                 .ToListAsync()
         );
 
-    // Infosys wear/viswear/:id:
+    // The previous system wear/viswear/:id:
     [HttpGet("{id:int}")]
     [Authorize(Policy = "WearView")]
     public async Task<ActionResult<WearTypeDto>> Get(int id)
@@ -115,7 +115,7 @@ public class WearTypesController(InfosysDbContext db, ILogger<WearTypesControlle
         return dto == null ? NotFound(new { message = NotFoundMessage }) : Ok(dto);
     }
 
-    // Infosys wear/createwear ("Opret wear-type"). A new type goes last (MAX(position) + 1).
+    // The previous system wear/createwear ("Opret wear-type"). A new type goes last (MAX(position) + 1).
     [HttpPost]
     [Authorize(Policy = "WearManagement")]
     public async Task<ActionResult<WearTypeDto>> Create([FromBody] CreateWearTypeDto dto)
@@ -143,8 +143,8 @@ public class WearTypesController(InfosysDbContext db, ILogger<WearTypesControlle
         return CreatedAtAction(nameof(Get), new { id = wear.Id }, await LoadDtoAsync(db, wear.Id));
     }
 
-    // Infosys wear/editwear/:id: ("Opdater"). The prices are matched by category: a listed category's price is changed
-    // or added, and an unlisted one is removed. Removing a price that participants have ordered is refused; in Infosys
+    // The previous system wear/editwear/:id: ("Opdater"). The prices are matched by category: a listed category's price is changed
+    // or added, and an unlisted one is removed. Removing a price that participants have ordered is refused; in the previous system
     // the foreign key gave an error page (fixed 2026-11-26). The variants and image links are replaced.
     [HttpPut("{id:int}")]
     [Authorize(Policy = "WearManagement")]
@@ -203,7 +203,7 @@ public class WearTypesController(InfosysDbContext db, ILogger<WearTypesControlle
         return Ok(await LoadDtoAsync(db, id));
     }
 
-    // Infosys wear/deletewear/:id:: refused while the type has orders ("Denne wear type har allerede N bestillinger");
+    // The previous system wear/deletewear/:id:: refused while the type has orders ("Denne wear type har allerede N bestillinger");
     // its prices, variants and image links go with it
     [HttpDelete("{id:int}")]
     [Authorize(Policy = "WearManagement")]
@@ -237,8 +237,8 @@ public class WearTypesController(InfosysDbContext db, ILogger<WearTypesControlle
         return Ok(new { message = "Wear type deleted successfully" });
     }
 
-    // Infosys wear/showwear/ajax (switch_row): swaps the type's position with the type above or below it. At the top
-    // or bottom nothing happens, like Infosys.
+    // The previous system wear/showwear/ajax (switch_row): swaps the type's position with the type above or below it. At the top
+    // or bottom nothing happens, like the previous system.
     [HttpPut("{id:int}/position")]
     [Authorize(Policy = "WearManagement")]
     public async Task<IActionResult> Move(int id, [FromBody] MoveWearTypeDto dto)
@@ -255,7 +255,7 @@ public class WearTypesController(InfosysDbContext db, ILogger<WearTypesControlle
         if (otherIndex < 0 || otherIndex >= types.Count)
             return NoContent();
 
-        // Infosys swapped the two positions. The types are numbered 1, 2, 3, ... first, so two types with the same
+        // The previous system swapped the two positions. The types are numbered 1, 2, 3, ... first, so two types with the same
         // position still change places.
         (types[index], types[otherIndex]) = (types[otherIndex], types[index]);
         for (var i = 0; i < types.Count; i++)
@@ -283,7 +283,7 @@ public class WearTypesController(InfosysDbContext db, ILogger<WearTypesControlle
         IReadOnlySet<int> imageIds
     )
     {
-        // Infosys refuses a navn that PHP's empty() calls empty, which includes "0"
+        // The previous system refuses a navn that PHP's empty() calls empty, which includes "0"
         if (string.IsNullOrEmpty(dto.NameDanish) || dto.NameDanish == "0")
             return (false, "The name is required");
         if (dto.NameDanish.Length > WearType.MaxNameLength)
@@ -291,7 +291,7 @@ public class WearTypesController(InfosysDbContext db, ILogger<WearTypesControlle
         if ((dto.NameEnglish?.Length ?? 0) > WearType.MaxNameLength)
             return (false, $"The English title can be at most {WearType.MaxNameLength} characters");
 
-        // Infosys saved an empty Maks bestilling as 0 and didn't check the rest (fixed 2026-11-26)
+        // The previous system saved an empty Maks bestilling as 0 and didn't check the rest (fixed 2026-11-26)
         if (dto.MaxOrder is < 0)
             return (false, "Maks bestilling must be a whole number of 0 or more");
 
@@ -300,12 +300,12 @@ public class WearTypesController(InfosysDbContext db, ILogger<WearTypesControlle
         {
             if (price.ParticipantCategoryId is not { } categoryId || !categoryIds.Contains(categoryId))
                 return (false, "Unknown participant category");
-            // Infosys took any text as a price (fixed 2026-11-26)
+            // The previous system took any text as a price (fixed 2026-11-26)
             if (price.Price is null or < 0)
                 return (false, "Price must be a whole number of 0 or more");
         }
 
-        // Infosys wearpriser: unique (wear_id, brugerkategori_id)
+        // The previous system wearpriser: unique (wear_id, brugerkategori_id)
         if (prices.Select(p => p.ParticipantCategoryId).Distinct().Count() != prices.Count)
             return (false, "A participant category can have only one price");
 
@@ -324,7 +324,7 @@ public class WearTypesController(InfosysDbContext db, ILogger<WearTypesControlle
     }
 
     // The type as the show page and the form need it
-    public static async Task<WearTypeDto?> LoadDtoAsync(InfosysDbContext db, int id)
+    public static async Task<WearTypeDto?> LoadDtoAsync(FastasysDbContext db, int id)
     {
         var wear = await db
             .WearTypes.AsNoTracking()
@@ -423,7 +423,7 @@ public class WearTypesController(InfosysDbContext db, ILogger<WearTypesControlle
         wear.IsRequired = dto.IsRequired;
     }
 
-    // Infosys numbers the variants by their place on the form; a variant with nothing ticked is dropped. Rows that stay
+    // The previous system numbers the variants by their place on the form; a variant with nothing ticked is dropped. Rows that stay
     // are kept, so the same key is never deleted and added again.
     private void ApplyVariants(WearType wear, WearTypeFieldsDto dto)
     {

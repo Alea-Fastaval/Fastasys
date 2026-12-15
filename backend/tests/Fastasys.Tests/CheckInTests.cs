@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.Tests;
 
-// Infosys check-in (ParticipantModel::markCheckedin / undoCheckedin, checkin_interface.js, participant.js), ported
+// The previous system check-in (ParticipantModel::markCheckedin / undoCheckedin, checkin_interface.js, participant.js), ported
 // 2026-12-08: the balance settled against the check-in total, the result lines, the refusals, Undo from the stored
 // balance, the participant page's Økonomi-note line, and who may do it.
 public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
@@ -50,10 +50,10 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
     private const int Sleeping = 2;
 
     // A participant with a 450 DKK partout ticket, and optionally a free sleeping ticket
-    private static async Task<InfosysDbContext> DbAsync(Action<Participant>? change = null, bool sleeps = false)
+    private static async Task<FastasysDbContext> DbAsync(Action<Participant>? change = null, bool sleeps = false)
     {
-        var db = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        var db = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
         await db.Database.EnsureCreatedAsync(Ct);
         db.TicketTypes.AddRange(
@@ -93,7 +93,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
         return db;
     }
 
-    private static CheckInController Controller(InfosysDbContext db, ListLogger? logger = null) =>
+    private static CheckInController Controller(FastasysDbContext db, ListLogger? logger = null) =>
         new(
             db,
             Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }),
@@ -120,7 +120,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
         return (string)value.GetType().GetProperty("reason")!.GetValue(value)!;
     }
 
-    private static async Task<Participant> ReloadAsync(InfosysDbContext db)
+    private static async Task<Participant> ReloadAsync(FastasysDbContext db)
     {
         db.ChangeTracker.Clear();
         return await db.Participants.SingleAsync(p => p.Id == 7, Ct);
@@ -213,7 +213,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
         Assert.Empty(logger.Messages);
     }
 
-    // Infosys checked annulled participants in; refused since 2026-12-08
+    // The previous system checked annulled participants in; refused since 2026-12-08
     [Fact]
     public async Task RefusesAnAnnulledParticipant()
     {
@@ -227,11 +227,11 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
     }
 
     [Theory]
-    // Infosys: "bruger id mangler" (PHP's empty(): "0" too)
+    // The previous system: "bruger id mangler" (PHP's empty(): "0" too)
     [InlineData(null, "noInput")]
     [InlineData("", "noInput")]
     [InlineData("0", "noInput")]
-    // Infosys: "ingen bruger med det id"
+    // The previous system: "ingen bruger med det id"
     [InlineData("8", "notFound")]
     [InlineData("abc", "notFound")]
     [InlineData("-7", "notFound")]
@@ -280,9 +280,9 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
         Assert.Equal("Participant 7 marked not checked in by user 42", logger.Messages[^1]);
     }
 
-    // Infosys's browser sent previously_paid only when a difference was settled, so a balance of 0 stays 0
+    // The previous system's browser sent previously_paid only when a difference was settled, so a balance of 0 stays 0
     [Fact]
-    public async Task Undo_KeepsABalanceOfZero_AsInfosysDid()
+    public async Task Undo_KeepsABalanceOfZero()
     {
         using var db = await DbAsync(p => p.AmountPaid = 450);
         Ok(await Controller(db).CheckIn(new CheckInInputDto("7"), Ct));
@@ -296,7 +296,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
         Assert.Equal(450, participant.AmountPaid);
     }
 
-    // Infosys's "er ikke tjekket ind" check never fires on PHP 8, so the undo succeeds; kept
+    // The previous system's "er ikke tjekket ind" check never fires on PHP 8, so the undo succeeds; kept
     [Fact]
     public async Task Undo_OfAParticipantWhoIsNotCheckedIn_ChangesNothing()
     {
@@ -337,7 +337,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
 
         Ok(await Controller(db).CheckInParticipant(7, new ParticipantCheckInDto { AddPaymentNote = true }, Ct));
 
-        // Infosys wrote the negative number, after a line break also in an empty note
+        // The previous system wrote the negative number, after a line break also in an empty note
         Assert.Equal("\nDeltageren har betalt -150 ved checkin 2027-03-24", (await ReloadAsync(db)).PaymentNote);
     }
 
@@ -370,7 +370,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
     }
 
     [Theory]
-    // Infosys stored both in whole-krone columns; MySQL rounds half away from zero
+    // The previous system stored both in whole-krone columns; MySQL rounds half away from zero
     [InlineData(300, 450.5, 451, 151)]
     [InlineData(300, 450.49, 450, 150)]
     [InlineData(451, 450.5, 451, 0)]
@@ -383,7 +383,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
         Assert.Equal(expectedBalance, participant.CheckInBalance);
     }
 
-    // Infosys: Infonaut and Admin. Here participant editors and checkin_edit (given to Infonaut), agreed 2026-12-08.
+    // The previous system: Infonaut and Admin. Here participant editors and checkin_edit (given to Infonaut), agreed 2026-12-08.
     // The requests use an id nobody has, so nothing in the shared database changes.
     [Theory]
     [InlineData(null, false, HttpStatusCode.Unauthorized)]
@@ -422,7 +422,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
             return factory.CreateClient();
         var username = $"check-in-{Guid.NewGuid():N}";
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var role = new Role { Name = admin ? "Admin" : username };
         role.RolePrivileges.Add(
             new RolePrivilege

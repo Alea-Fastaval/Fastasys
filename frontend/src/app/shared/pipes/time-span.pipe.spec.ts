@@ -25,15 +25,15 @@ describe('TimeSpanPipe', () => {
     httpMock.verify();
   });
 
-  it('shows a run like Infosys: day and start, then end time', () => {
+  it('shows a run like the previous system: day and start, then end time', () => {
     expect(pipe.transform('2027-03-24T09:00:00Z', '2027-03-24T13:00:00Z')).toBe('Onsdag 10:00-14:00');
   });
 
-  it('shows a schedule like the Infosys activity page: day on both ends', () => {
+  it('shows a schedule like the previous system activity page: day on both ends', () => {
     expect(pipe.transform('2027-03-24T21:00:00Z', '2027-03-25T01:00:00Z', true)).toBe('Onsdag 22:00-Torsdag 02:00');
   });
 
-  it('shows an activity like the Infosys participant page: day on both ends, joined by " -> "', () => {
+  it('shows an activity like the previous system participant page: day on both ends, joined by " -> "', () => {
     expect(pipe.transform('2027-03-24T09:00:00Z', '2027-03-24T13:00:00Z', true, ' -> ')).toBe(
       'Onsdag 10:00 -> Onsdag 14:00',
     );

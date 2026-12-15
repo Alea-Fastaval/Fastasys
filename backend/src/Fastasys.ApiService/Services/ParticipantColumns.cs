@@ -7,14 +7,14 @@ namespace Fastasys.ApiService.Services;
 /// The value for a participant with category, country, organizer area, game and hero force availability loaded
 /// </param>
 /// <param name="EditorsOnly">
-/// Notes are hidden from users who may only view participants, as on the participant page. Infosys let its
+/// Notes are hidden from users who may only view participants, as on the participant page. The previous system let its
 /// Read-only role add them to the list (missing access check, fixed).
 /// </param>
 public sealed record ParticipantColumn(Func<Participant, object?> Value, bool EditorsOnly = false);
 
 /// <summary>
-/// The columns of the Infosys participant list ("Tilføj/fjern kolonne", ParticipantModel::getDisplayColumns):
-/// the columns with a readable name, minus the ones Infosys filters out and the removed ones, plus the signup
+/// The columns of the previous system participant list ("Tilføj/fjern kolonne", ParticipantModel::getDisplayColumns):
+/// the columns with a readable name, minus the ones the previous system filters out and the removed ones, plus the signup
 /// notes. Columns for features not ported yet (sleeping rooms, hero force tasks) come with those features.
 /// </summary>
 public static class ParticipantColumns
@@ -55,7 +55,7 @@ public static class ParticipantColumns
         ["maxRulesGuideGames"] = new(p => p.MaxRulesGuideGames),
         ["pronouns"] = new(p => p.Pronouns),
         ["sleepingAreas"] = new(p => p.SleepingAreas),
-        // Infosys has_hero_signup ("Heltestyrken, tilmeldt"): whether the participant can help the hero force at all
+        // The previous system has_hero_signup ("Heltestyrken, tilmeldt"): whether the participant can help the hero force at all
         ["hasHeroSignup"] = new(p => p.HeroAvailability.Count > 0),
         ["adminNote"] = new(p => p.AdminNote, EditorsOnly: true),
         ["messageToParticipant"] = new(p => p.MessageToParticipant, EditorsOnly: true),

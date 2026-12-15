@@ -3,7 +3,7 @@ namespace Fastasys.ApiService.Services;
 public sealed record RankedBoardgameResult(int GameId, int? Place, int FirstPreferences, int BallotAppearances);
 
 /// <summary>
-/// Tabulates one award category at a time. Implements the Infosys instant-runoff approach:
+/// Tabulates one award category at a time. Implements the previous system instant-runoff approach:
 /// every ballot supports its highest remaining choice, not every game on the ballot.
 /// </summary>
 public static class RankedBoardgameTally

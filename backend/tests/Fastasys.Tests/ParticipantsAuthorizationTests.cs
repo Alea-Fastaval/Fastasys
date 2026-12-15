@@ -9,7 +9,7 @@ using Fastasys.ApiService.Services;
 
 namespace Fastasys.Tests;
 
-// Infosys: the Read-only role may list, search and view participants (and sees only the personal info on the
+// The previous system: the Read-only role may list, search and view participants (and sees only the personal info on the
 // participant page); the roles with ParticipantController/* may also create, change and delete them.
 // Fastasys maps that onto the participant_view / participant_edit privileges.
 public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFactory>
@@ -23,7 +23,7 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         // The in-memory database is shared with the other test classes. EnsureCreated only adds the seed data
         // when nothing has used the database yet, so the lookups the participants need are added here if missing.
         using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         db.Database.EnsureCreated();
         if (!db.ParticipantCategories.Any())
         {
@@ -42,7 +42,7 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
 
         using (var scope = _factory.Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             var role = new Role { Name = $"role-{suffix}" };
             foreach (var privilegeKey in privilegeKeys)
             {
@@ -88,7 +88,7 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
             MessageToParticipant = "participant-facing-note",
         };
         using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         db.Participants.Add(participant);
         await db.SaveChangesAsync(ct);
         var url = $"/api/participants/{participant.Id}/sheet";
@@ -215,7 +215,7 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
     [InlineData("activity_edit")]
     public async Task ViewPrivilege_WithActivities_SeesTheActivityBoxes_ButNotTheDetails(string activityPrivilege)
     {
-        // Infosys's "Read-only activity" role: the boxes below the notes, read-only (agreed 2026-11-18)
+        // The previous system's "Read-only activity" role: the boxes below the notes, read-only (agreed 2026-11-18)
         var editor = await CreateClientWithPrivilegeAsync("participant_edit");
         var viewer = await CreateClientWithPrivilegesAsync("participant_view", activityPrivilege);
         var ct = TestContext.Current.CancellationToken;
@@ -238,7 +238,7 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
     [Fact]
     public async Task IdCards_NeedTheRightToEditParticipants()
     {
-        // Infosys shows the IDkort box only to non-Read-only users and the template page to Infonaut and Admin; the
+        // The previous system shows the IDkort box only to non-Read-only users and the template page to Infonaut and Admin; the
         // photos are personal data
         var editor = await CreateClientWithPrivilegeAsync("participant_edit");
         var viewer = await CreateClientWithPrivilegesAsync("participant_view", "activity_view");
@@ -315,7 +315,7 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         Assert.Equal(HttpStatusCode.NotFound, deleted.StatusCode);
     }
 
-    // Infosys deltager/updateaktivitet: the ParticipantController roles, and in the method Activity-admin, Infonaut or
+    // The previous system deltager/updateaktivitet: the ParticipantController roles, and in the method Activity-admin, Infonaut or
     // admin. Fastasys asks for both participant_edit and activity_edit.
     [Theory]
     [InlineData("participant_view,activity_edit")]
@@ -336,7 +336,7 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         Assert.Equal(HttpStatusCode.Forbidden, update.StatusCode);
     }
 
-    // Infosys: every role with ParticipantController/* may change a participant's signup wishes; no activity role is
+    // The previous system: every role with ParticipantController/* may change a participant's signup wishes; no activity role is
     // needed (agreed 2026-11-13)
     [Fact]
     public async Task SignupWishes_NeedOnlyTheRightToEditParticipants()

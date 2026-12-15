@@ -14,7 +14,7 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.Tests;
 
-// Pins Infosys's public signup API (SignupApiController / SignupApiModel: pagelist, page, configlist, config, food,
+// Pins the previous system's public signup API (SignupApiController / SignupApiModel: pagelist, page, configlist, config, food,
 // activities, wear), ported on 2026-12-06 as step 9a, with main's food model and typed lists for the new client.
 public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
 {
@@ -54,17 +54,17 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
         }
         """;
 
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var context = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        var context = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
         context.Database.EnsureCreated();
         return context;
     }
 
     private static SignupController Signup(
-        InfosysDbContext db,
+        FastasysDbContext db,
         DateTimeOffset now,
         ConventionOptions? convention = null
     ) =>
@@ -83,7 +83,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
         $$"""{"slug":{"en":"{{slug}}","da":"{{slug}}-da"},"title":{"en":"T","da":"T"},"order":{{order}},"sections":[]}""";
 
     // The signup switched on, the main config and pages in a shuffled order
-    private static async Task<InfosysDbContext> FormAsync()
+    private static async Task<FastasysDbContext> FormAsync()
     {
         var db = CreateDbContext();
         // The row is seeded closed
@@ -114,7 +114,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
     [Fact]
     public async Task ThePageList_IsInOrder_WithoutJuniorBeforeItOpens()
     {
-        // Infosys skipped 'junior' before con.juniorsignup; the list gives the slug and order of the rest
+        // The previous system skipped 'junior' before con.juniorsignup; the list gives the slug and order of the rest
         using var db = await FormAsync();
 
         var pages = Value(await Signup(db, BeforeJunior).GetPages(Ct));
@@ -137,7 +137,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
     [Fact]
     public async Task ThePageList_LeavesOutTheMainSignupOnlyPages_WhenLate()
     {
-        // Infosys: after con.signupend the pages in main_signup_only.pages aren't in the list
+        // The previous system: after con.signupend the pages in main_signup_only.pages aren't in the list
         using var db = await FormAsync();
 
         var pages = Value(await Signup(db, Late).GetPages(Ct));
@@ -161,7 +161,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
     [Fact]
     public async Task APage_GetsItsDisabledItemsAndOptions_WhenLate()
     {
-        // Infosys getPage: late, main_signup_only.items / .options for the page are added
+        // The previous system getPage: late, main_signup_only.items / .options for the page are added
         using var db = await FormAsync();
 
         var onTime = Value(await Signup(db, OnTime).GetPage("extra", Ct));
@@ -185,7 +185,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
     [Fact]
     public async Task APage_CanBeRead_EvenWhenTheListLeavesItOut()
     {
-        // Infosys's getPage didn't skip pages; a null entry in main_signup_only (PHP isset) adds nothing
+        // The previous system's getPage didn't skip pages; a null entry in main_signup_only (PHP isset) adds nothing
         using var db = await FormAsync();
 
         var activity = Value(await Signup(db, Late).GetPage("activity", Ct));
@@ -237,8 +237,8 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
     [Fact]
     public async Task Main_GetsTheComputedValues_AfterItsOwnKeys()
     {
-        // Infosys getConfig('main'): the dates, junior_signup_open, text_replacement, autocomplete and the counts,
-        // appended in this order. Infosys's no_edit (for its own config editor) isn't sent.
+        // The previous system getConfig('main'): the dates, junior_signup_open, text_replacement, autocomplete and the counts,
+        // appended in this order. The previous system's no_edit (for its own config editor) isn't sent.
         using var db = await FormAsync();
 
         var main = Value(await Signup(db, OnTime).GetConfig("main", Ct));
@@ -271,17 +271,17 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
             """{"junior_signup_time":{"en":"Feb 10th at 7:00 pm","da":"10/2 kl. 19:00"}}""",
             main["text_replacement"]!.ToJsonString()
         );
-        // No bank fee type: Infosys left the key out
+        // No bank fee type: the previous system left the key out
         Assert.Null(main["bank_fee"]);
     }
 
     [Fact]
-    public async Task Main_CountsWithoutAnnulledParticipants_AndLooksUpLikeInfosys()
+    public async Task Main_ExcludesAnnulledParticipantsAndResolvesRegistration()
     {
         using var db = await FormAsync();
         db.Participants.AddRange(
             Participant(1, p => p.FinancialSupport = true),
-            // Infosys's counts included annulled participants; Fastasys leaves them out (agreed deviation)
+            // The previous system's counts included annulled participants; Fastasys leaves them out (agreed deviation)
             Participant(2, p =>
             {
                 p.FinancialSupport = true;
@@ -381,7 +381,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
         // By code
         var codes = countries.Select(entry => entry.Key).ToList();
         Assert.True(codes.IndexOf("DK") < codes.IndexOf("SE"));
-        // The board games and scenarios, hidden ones too (Infosys: type braet or rolle)
+        // The board games and scenarios, hidden ones too (the previous system: type braet or rolle)
         Assert.Equal(["3", "7"], autocomplete["game_titles"]!.AsObject().Select(entry => entry.Key));
         Assert.Equal("Board game", (string)autocomplete["game_titles"]!["7"]!["en"]!);
     }
@@ -519,7 +519,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
             Price = 60m,
             MealPeriod = MealPeriod.Dinner,
         };
-        // Deleted in main's food pages: hidden, like an Infosys food type with hidden
+        // Deleted in main's food pages: hidden, like an the previous system food type with hidden
         var removed = new FoodType
         {
             Id = 4,
@@ -575,7 +575,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
 
     // --- Activities (getActivities) ---
 
-    private static async Task<InfosysDbContext> ActivitiesAsync()
+    private static async Task<FastasysDbContext> ActivitiesAsync()
     {
         var db = await FormAsync();
         db.Activities.AddRange(
@@ -712,7 +712,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
                 Role = RunSeatRole.GameMaster,
                 Priority = 0,
             },
-            // Neither is an annulled participant's wish: Infosys counted it (agreed deviation)
+            // Neither is an annulled participant's wish: the previous system counted it (agreed deviation)
             new ScheduleSignup
             {
                 ParticipantId = 4,
@@ -758,7 +758,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
     }
 
     [Fact]
-    public async Task Activities_ListsTheRunsByConventionDay_InInfosysOrder()
+    public async Task Activities_ListsTheRunsByConventionDayInDisplayOrder()
     {
         using var db = await ActivitiesAsync();
 
@@ -1000,7 +1000,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
             shirt.Prices
         );
         Assert.Equal([0, 1], shirt.Variants.Select(variant => variant.Variant));
-        // Infosys's order of the kinds: model, design, color, size; the attributes by position
+        // The previous system's order of the kinds: model, design, color, size; the attributes by position
         Assert.Equal(
             [WearAttributeKind.Model, WearAttributeKind.Color, WearAttributeKind.Size],
             shirt.Variants[0].Kinds.Select(kind => kind.Kind)
@@ -1020,7 +1020,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
     [Fact]
     public async Task AWearImage_CanBeRead_OnlyWhenAWearTypeShowsIt()
     {
-        // Infosys's uploads were all public; Fastasys's are behind login, except the ones the signup shows
+        // The previous system's uploads were all public; Fastasys's are behind login, except the ones the signup shows
         using var db = CreateDbContext();
         db.WearImages.AddRange(
             new WearImage
@@ -1086,7 +1086,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
     [Fact]
     public async Task OnlyTheConfiguredOrigins_GetCors()
     {
-        // Infosys allowed every origin (*); only the signup client's configured origins are allowed
+        // The previous system allowed every origin (*); only the signup client's configured origins are allowed
         using var app = factory.WithWebHostBuilder(builder =>
             builder.UseSetting("SignupClient:AllowedOrigins:0", "https://tilmelding.example")
         );

@@ -26,7 +26,7 @@ public class TestHelper
 
         using (var scope = _factory.Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             var role = new Role { Name = $"role-{suffix}" };
             foreach (var privilegeKey in privilegeKeys)
             {

@@ -4,7 +4,7 @@ import { ParticipantLanguage } from './participants.types';
 // The "Tilmeldinger" table under a schedule on the activity page (see ScheduleSignupsDto in the API)
 export interface ScheduleSignups {
   scheduleId: number;
-  // Game masters first, then by priority. Rows with isOnTeam are hidden, like Infosys's "on-team".
+  // Game masters first, then by priority. Rows with isOnTeam are hidden, like the previous system's "on-team".
   signups: SignupPoolRow[];
 }
 
@@ -38,7 +38,7 @@ export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 export const ACTIVITY_LANGUAGES = ['Danish', 'English', 'DanishAndEnglish'] as const;
 export type ActivityLanguage = (typeof ACTIVITY_LANGUAGES)[number];
 
-// Same option order as the Infosys karmatype select
+// Same option order as the previous system karmatype select
 export const KARMA_TYPES = ['None', 'Small', 'Medium', 'Big'] as const;
 export type KarmaType = (typeof KARMA_TYPES)[number];
 
@@ -115,7 +115,7 @@ export type CreateActivityDto = ActivityFieldsDto;
 
 export type UpdateActivityDto = ActivityFieldsDto;
 
-// Infosys: afvikling. The room is the meeting room; each run has its own room.
+// The previous system: afvikling. The room is the meeting room; each run has its own room.
 export interface ActivitySchedule {
   id: number;
   activityId: number;
@@ -135,5 +135,5 @@ export interface CreateScheduleDto {
   roomId: number | null;
 }
 
-// Infosys aktivitet/editafvikling: the same fields as creating
+// The previous system aktivitet/editafvikling: the same fields as creating
 export type UpdateScheduleDto = CreateScheduleDto;

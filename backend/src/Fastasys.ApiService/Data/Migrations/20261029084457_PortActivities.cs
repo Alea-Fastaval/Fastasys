@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Fastasys.ApiService.Data.Migrations
 {
     /// <summary>
-    /// Reshapes the scaffold activities table to the Infosys aktiviteter fields (+ activityageranges as MinAge/MaxAge)
+    /// Reshapes the scaffold activities table to the previous system aktiviteter fields (+ activityageranges as MinAge/MaxAge)
     /// and stops deleting an activity from cascading to its schedules.
     /// Defaults below only apply to rows that already exist; they match the entity defaults.
     /// </summary>

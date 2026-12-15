@@ -34,7 +34,7 @@ app-card {
   margin-top: 0;
 }
 
-// Infosys puts the runs on the left (40%) and the signups on the right; on a narrow screen the signups go below
+// The previous system puts the runs on the left (40%) and the signups on the right; on a narrow screen the signups go below
 .schedule-body {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -59,7 +59,7 @@ app-card {
   padding: 0.75rem;
 }
 
-// Infosys: the run under the dragged participant turns green, and the other schedules grey
+// The previous system: the run under the dragged participant turns green, and the other schedules grey
 .run.hovered {
   background: var(--fs-success-bg);
   border-color: var(--fs-success);
@@ -73,7 +73,7 @@ tr.draggable {
   cursor: grab;
 }
 
-// Infosys flashes a refused drop red
+// The previous system flashes a refused drop red
 tr.failed {
   background: var(--fs-danger-bg);
 }
@@ -137,7 +137,7 @@ tr.failed {
     border-radius: 3px;
   }
 
-  // Infosys: busy participants in grey italics, activity-locked ones dark, double-booked game masters dashed
+  // The previous system: busy participants in grey italics, activity-locked ones dark, double-booked game masters dashed
   tr.busy,
   tr.busy a {
     color: var(--fs-muted);
@@ -168,7 +168,7 @@ tr.failed {
   }
 }
 
-// Infosys marks what a team is missing with a red background
+// The previous system marks what a team is missing with a red background
 .missing {
   background: var(--fs-danger-bg);
   padding: 0 0.3rem;

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Fastasys.ApiService.Data.Entities;
 
 /// <summary>
-/// An activity (Infosys: aktiviteter) is the abstraction over scenarios, board games and other events.
+/// An activity (the previous system: aktiviteter) is the abstraction over scenarios, board games and other events.
 /// A concrete run of it is a <see cref="Schedule"/>.
 /// </summary>
 [Table("activities")]
@@ -25,11 +25,11 @@ public class Activity
 
     public ActivityType Type { get; set; } = ActivityType.BoardGame;
 
-    // Infosys: foromtale / description_en
+    // The previous system: foromtale / description_en
     public string DescriptionDanish { get; set; } = string.Empty;
     public string DescriptionEnglish { get; set; } = string.Empty;
 
-    // Infosys: teaser_dk / teaser_en. Not editable in the admin UI, only sent to the external APIs.
+    // The previous system: teaser_dk / teaser_en. Not editable in the admin UI, only sent to the external APIs.
     public string TeaserDanish { get; set; } = string.Empty;
     public string TeaserEnglish { get; set; } = string.Empty;
 
@@ -43,13 +43,13 @@ public class Activity
     public int MaxPlayersPerTeam { get; set; }
     public int GameMastersPerTeam { get; set; }
 
-    // Whole DKK, like Infosys
+    // Whole DKK, like the previous system
     public int Price { get; set; }
 
     // 0 means no limit
     public int MaxSignups { get; set; }
 
-    // null means no requirement. Infosys also had a maximum age; dropping it was agreed.
+    // null means no requirement. The previous system also had a maximum age; dropping it was agreed.
     public int? MinAge { get; set; }
 
     public bool CanSignUp { get; set; } = true;
@@ -72,7 +72,7 @@ public class Activity
     public virtual ICollection<Schedule> Schedules { get; set; } = new List<Schedule>();
 }
 
-/// <summary>Infosys aktiviteter.type: rolle, ottoviteter, braet, junior, system.</summary>
+/// <summary>the previous system aktiviteter.type: rolle, ottoviteter, braet, junior, system.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ActivityType>))]
 public enum ActivityType
 {
@@ -83,7 +83,7 @@ public enum ActivityType
     System
 }
 
-/// <summary>Infosys aktiviteter.sprog (dansk, engelsk, dansk+engelsk) and lang_gm (da, en, both).</summary>
+/// <summary>the previous system aktiviteter.sprog (dansk, engelsk, dansk+engelsk) and lang_gm (da, en, both).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ActivityLanguage>))]
 public enum ActivityLanguage
 {
@@ -92,7 +92,7 @@ public enum ActivityLanguage
     DanishAndEnglish
 }
 
-/// <summary>Infosys aktiviteter.karmatype. The numeric values are the legacy ones used by the karma calculation.</summary>
+/// <summary>the previous system aktiviteter.karmatype. The numeric values are the legacy ones used by the karma calculation.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<KarmaType>))]
 public enum KarmaType
 {
@@ -102,7 +102,7 @@ public enum KarmaType
     Small = 3
 }
 
-/// <summary>Infosys aktiviteter.auto_signup_category.</summary>
+/// <summary>the previous system aktiviteter.auto_signup_category.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<AutoSignupCategory>))]
 public enum AutoSignupCategory
 {
@@ -114,7 +114,7 @@ public enum AutoSignupCategory
 }
 
 /// <summary>
-/// A schedule (Infosys: afvikling) is one time slot of an activity. Its room is the meeting room;
+/// A schedule (the previous system: afvikling) is one time slot of an activity. Its room is the meeting room;
 /// the teams playing it are its <see cref="Run"/>s, each in its own room.
 /// </summary>
 [Table("schedule")]
@@ -132,7 +132,7 @@ public class Schedule
     // keep in sync), so queries filter on CancelledAt == null / != null.
     public DateTimeOffset? CancelledAt { get; set; }
 
-    // Meeting room; null means none (Infosys shows "Mødested: spørg venligst i informationen.")
+    // Meeting room; null means none (the previous system shows "Mødested: spørg venligst i informationen.")
     public int? RoomId { get; set; }
     public virtual Room? Room { get; set; }
 
@@ -142,9 +142,9 @@ public class Schedule
 }
 
 /// <summary>
-/// A participant's wish to play or run a schedule (Infosys: deltagere_tilmeldinger). Agreed on 2026-11-13: one wish
+/// A participant's wish to play or run a schedule (the previous system: deltagere_tilmeldinger). Agreed on 2026-11-13: one wish
 /// per participant, schedule and role, so a participant can wish to both run and play the same schedule, as the
-/// Infosys signup's "SL + 1. prioritet" does.
+/// The previous system signup's "SL + 1. prioritet" does.
 /// </summary>
 [Table("schedule_signups")]
 public class ScheduleSignup
@@ -154,10 +154,10 @@ public class ScheduleSignup
     public int ScheduleId { get; set; }
     public virtual Schedule Schedule { get; set; } = null!;
 
-    // Infosys tilmeldingstype: spiller, spilleder
+    // The previous system tilmeldingstype: spiller, spilleder
     public RunSeatRole Role { get; set; }
 
-    // Infosys prioritet: 1-4 for players. Game master wishes have no real priority: the Infosys signup gives them 0,
+    // The previous system prioritet: 1-4 for players. Game master wishes have no real priority: the previous system signup gives them 0,
     // the participant page 1.
     public int Priority { get; set; }
 }

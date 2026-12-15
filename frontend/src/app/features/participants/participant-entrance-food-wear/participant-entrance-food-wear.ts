@@ -134,13 +134,13 @@ export function isPortionsValid(row: ParticipantFoodOrder): boolean {
   return Number.isInteger(row.quantity) && row.quantity >= minimumPortions(row);
 }
 
-// Infosys's "Rediger indgang, mad og wear" (deltager/updatemadwear/:id:, the "Ret/slet" link of the Indgang/Mad and
+// The previous system's "Rediger indgang, mad og wear" (deltager/updatemadwear/:id:, the "Ret/slet" link of the Indgang/Mad and
 // Wear boxes). Indgang: pick a ticket type and "Tilføj" it. Mad: pick a dish on a day and "Tilføj" it; each row has its
-// portions (main's food orders). Wear: pick a wear type, one of its prices (any category, as in Infosys), an attribute
+// portions (main's food orders). Wear: pick a wear type, one of its prices (any category, as in the previous system), an attribute
 // of each kind and Antal, and "Tilføj" it; the same wear, price and attributes add to the row already listed. "Slet"
 // removes a row, and "Opdater" saves the lists. Each part is shown to the users who may change it
 // (entrance_participant_edit, food_participant_edit, wear_participant_edit). The Mad part was left out from 2026-12-05
-// (when main's food model came in) until 2026-12-13, when it came back with Infosys's title.
+// (when main's food model came in) until 2026-12-13, when it came back with the previous system's title.
 @Component({
   selector: 'app-participant-entrance-food-wear',
   imports: [Select, SelectChoice, Button, Input, FormsModule, Card, TranslatePipe],
@@ -173,7 +173,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
   public readonly foodKey = foodKey;
   public readonly minimumPortions = minimumPortions;
 
-  // The ticket select starts on the first type, like Infosys's; the food and wear selects start on "Vælg"
+  // The ticket select starts on the first type, like the previous system's; the food and wear selects start on "Vælg"
   public chosenTicketId: number | null = null;
   // foodKey of the chosen dish on a day
   public chosenFoodKey: string | null = null;
@@ -181,7 +181,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
   public chosenPriceId: number | null = null;
   // The choice of each attribute select (see wearChoices)
   public chosenAttributeIds: (number | null)[] = [];
-  // Infosys's Antal starts at 0
+  // The previous system's Antal starts at 0
   public wearAmount: number | null = 0;
 
   public ngOnInit(): void {
@@ -290,7 +290,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
   }
 
   // Choosing another wear type fills the price select and the attribute selects anew, each on its first option, like
-  // the browser did with Infosys's
+  // the browser did with the previous system's
   public wearTypeChanged(): void {
     this.chosenPriceId = this.chosenWearType()?.prices[0]?.id ?? null;
     this.chosenAttributeIds = fixChoices(this.wearChoices(), []);
@@ -324,7 +324,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
     this.wearRows.update(rows => rows.filter(r => r !== row));
   }
 
-  // Infosys goes back to the participant with "Deltageren blev opdateret." or "Kunne ikke opdatere deltageren."
+  // The previous system goes back to the participant with "Deltageren blev opdateret." or "Kunne ikke opdatere deltageren."
   public submit(): void {
     const requests: Observable<unknown>[] = [];
     if (this.ticketsPage()) {

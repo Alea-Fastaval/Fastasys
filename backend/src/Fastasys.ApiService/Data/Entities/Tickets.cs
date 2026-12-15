@@ -5,9 +5,9 @@ using System.Text.Json.Serialization;
 namespace Fastasys.ApiService.Data.Entities;
 
 /// <summary>
-/// A ticket type (Infosys: indgang): an entrance, a night's sleep, an Alea membership, or anything else a participant
-/// can buy, such as a fee, the party or a mattress. Infosys worked out what a type is from words in its name; here
-/// Kind and IsAllConvention say it, and the name is only a label (agreed 2026-11-24). Infosys's "digital" in the name,
+/// A ticket type (the previous system: indgang): an entrance, a night's sleep, an Alea membership, or anything else a participant
+/// can buy, such as a fee, the party or a mattress. The previous system worked out what a type is from words in its name; here
+/// Kind and IsAllConvention say it, and the name is only a label (agreed 2026-11-24). The previous system's "digital" in the name,
 /// which only added "(Digital)" to the participant page, was dropped (the user, 2026-11-25).
 /// </summary>
 [Table("ticket_types")]
@@ -17,14 +17,14 @@ public class TicketType
 
     public int Id { get; set; }
 
-    // Infosys: type, varchar(64)
+    // The previous system: type, varchar(64)
     [MaxLength(MaxNameLength)]
     public string Name { get; set; } = string.Empty;
 
-    // Infosys: pris, whole DKK
+    // The previous system: pris, whole DKK
     public int Price { get; set; }
 
-    // Infosys: start. Infosys stores a date and time, but only the day is ever used, so only the day is kept
+    // The previous system: start. The previous system stores a date and time, but only the day is ever used, so only the day is kept
     // (agreed 2026-11-24). It is one of the convention's days (agreed 2026-11-25).
     public DateOnly Day { get; set; }
 
@@ -34,11 +34,11 @@ public class TicketType
 
     public TicketCategory? TicketCategory { get; set; }
 
-    // "Partout": the ticket is for the whole convention, not only for Day. Infosys: "partout", "fastafamily", "alle"
+    // "Partout": the ticket is for the whole convention, not only for Day. The previous system: "partout", "fastafamily", "alle"
     // or "leje" in the name (Indgang::spansAllConvention).
     public bool IsAllConvention { get; set; }
 
-    // Who the signup gives the type to (agreed 2026-12-06; Infosys's signup looked for words in the name: "Barn",
+    // Who the signup gives the type to (agreed 2026-12-06; the previous system's signup looked for words in the name: "Barn",
     // "Ung", "Alea", "Arrangør", "FastaFamily"). Only entrance and sleep tickets use them; see TicketKinds.HasAudience.
     public TicketAgeGroup AgeGroup { get; set; } = TicketAgeGroup.All;
 
@@ -49,38 +49,38 @@ public class TicketType
     // Sleep tickets only: FastaFamily's sleeping area
     public bool IsFastaFamily { get; set; }
 
-    // "Kan vælges i tilmeldingen": the signup only picks among these. Staff-only types (Infosys "GRATIST Overnatning",
+    // "Kan vælges i tilmeldingen": the signup only picks among these. Staff-only types (the previous system "GRATIST Overnatning",
     // "GRATIST Partout", the Ottofest tickets the signup doesn't sell) are left out, so they never compete with the
     // signup's own types (agreed 2026-12-06).
     public bool IsOfferedInSignup { get; set; } = true;
 }
 
 /// <summary>
-/// What a ticket type is. Infosys worked it out from the name; the signup's kinds came with the signup (agreed
+/// What a ticket type is. The previous system worked it out from the name; the signup's kinds came with the signup (agreed
 /// 2026-12-06): it picks a type by kind, and the kinds it sells once each (a mattress, the bus, a fee …) have their own.
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<TicketKind>))]
 public enum TicketKind
 {
-    // Infosys: "indgang" or "Dagsbillet" in the name (Indgang::isEntrance)
+    // The previous system: "indgang" or "Dagsbillet" in the name (Indgang::isEntrance)
     Entrance,
 
-    // Infosys: "overnatning" in the name (Indgang::isSleepTicket)
+    // The previous system: "overnatning" in the name (Indgang::isSleepTicket)
     Sleeping,
 
-    // Infosys: "medlemskab" in the name (Indgang::isAleaMembership)
+    // The previous system: "medlemskab" in the name (Indgang::isAleaMembership)
     AleaMembership,
 
     // Everything else: fees, the party, support, a mattress and the like
     Other,
 
-    // Infosys "Indgang - Junior" and "Indgang - Junior Reserve" (the signup's junior:entrance), and "Indgang - Forælder"
-    // (a parent's entrance). Entrances, as their names made them in Infosys.
+    // The previous system "Indgang - Junior" and "Indgang - Junior Reserve" (the signup's junior:entrance), and "Indgang - Forælder"
+    // (a parent's entrance). Entrances, as their names made them in the previous system.
     Junior,
     JuniorReserve,
     Parent,
 
-    // Infosys "Leje af madras", "Billetgebyr", "Fastavalbussen", the party ticket (misc:party1, Infosys id 81),
+    // The previous system "Leje af madras", "Billetgebyr", "Fastavalbussen", the party ticket (misc:party1, the previous system id 81),
     // "Rig onkel - N" and "Hemmelig onkel - N" (price N) and "Bankoverførselsgebyr" (id 37)
     Mattress,
     TicketFee,
@@ -104,10 +104,10 @@ public enum TicketAgeGroup
     Adult,
 }
 
-/// <summary>How the kinds are grouped where Infosys grouped tickets by words in their names.</summary>
+/// <summary>How the kinds are grouped where the previous system grouped tickets by words in their names.</summary>
 public static class TicketKinds
 {
-    // An entrance: Infosys's "indgang" or "Dagsbillet" in the name (Indgang::isEntrance), which included the junior and
+    // An entrance: the previous system's "indgang" or "Dagsbillet" in the name (Indgang::isEntrance), which included the junior and
     // parent entrances
     public static bool IsEntrance(TicketKind kind) =>
         kind is TicketKind.Entrance or TicketKind.Junior or TicketKind.JuniorReserve or TicketKind.Parent;
@@ -116,7 +116,7 @@ public static class TicketKinds
     public static bool HasAudience(TicketKind kind) => kind is TicketKind.Entrance or TicketKind.Sleeping;
 }
 
-/// <summary>A ticket a participant has (Infosys: deltagere_indgang). A participant has a ticket type at most once.</summary>
+/// <summary>A ticket a participant has (the previous system: deltagere_indgang). A participant has a ticket type at most once.</summary>
 [Table("participant_tickets")]
 public class ParticipantTicket
 {

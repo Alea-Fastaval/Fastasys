@@ -32,8 +32,8 @@ public class DashboardTests(TestWebApplicationFactory factory) : IClassFixture<T
     [Fact]
     public async Task CountsActiveSignupsArrivalsAndOrderQuantities()
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
-        await using var db = new InfosysDbContext(options);
+        var options = new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new FastasysDbContext(options);
         var ct = TestContext.Current.CancellationToken;
         var now = new DateTime(2027, 3, 24, 12, 0, 0, DateTimeKind.Utc);
         var start = new DateOnly(2027, 3, 24);
@@ -93,8 +93,8 @@ public class DashboardTests(TestWebApplicationFactory factory) : IClassFixture<T
     [InlineData("2027-03-28T22:00:00Z", 1)]
     public async Task NoShowsRequireAnEligiblePaidRegistrationAfterTheCopenhagenEndDate(string instant, int? expected)
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
-        await using var db = new InfosysDbContext(options);
+        var options = new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new FastasysDbContext(options);
         var ct = TestContext.Current.CancellationToken;
         var now = DateTimeOffset.Parse(instant, System.Globalization.CultureInfo.InvariantCulture);
         var signedUp = new DateTime(2027, 2, 15, 11, 0, 0, DateTimeKind.Utc);

@@ -14,8 +14,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Fastasys.Tests;
 
-// The signup form's pages and config modules (Infosys's "Tilpas sider" and "Indstillinger", agreed 2026-12-05): seeded
-// from Infosys's files, checked by SignupFormRules, edited by signup_form_edit.
+// The signup form's pages and config modules (the previous system's "Tilpas sider" and "Indstillinger", agreed 2026-12-05): seeded
+// from the previous system's files, checked by SignupFormRules, edited by signup_form_edit.
 public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
 {
     private const string Url = "/api/management/signup-form";
@@ -59,7 +59,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         {
             var stored = JsonNode.Parse(SignupFormSeed.PageFromSeed(key, json));
 
-            // Everything in the file is kept; only Infosys's "true" texts and number option values change
+            // Everything in the file is kept; only the previous system's "true" texts and number option values change
             var expected = JsonNode.Parse(json)!;
             NormalizeLegacyValues(expected);
             Assert.True(JsonNode.DeepEquals(expected, stored), $"The seeded page {key} lost or changed content");
@@ -169,12 +169,12 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
             { "a paragraph needs no infosys_id", PageJson(items: Item("paragraph", id: null)), null },
             { "a list needs no infosys_id", PageJson(items: Item("list", id: null)), null },
             {
-                "a select may have options (Infosys's editor couldn't add them; fixed)",
+                "a select may have options (the previous system's editor couldn't add them; fixed)",
                 PageJson(items: Item("select", extra: $", \"options\": [{Option}]")),
                 null
             },
-            { "an input needs an infosys_id", PageJson(items: Item("text_input", id: null)), "sections[0].items[0].infosys_id: an input needs one" },
-            { "an empty infosys_id", PageJson(items: Item("email", id: " ")), "sections[0].items[0].infosys_id: an input needs one" },
+            { "an input needs an infosys_id", PageJson(items: Item("text_input", id: null)), "sections[0].items[0]: an input needs a field key" },
+            { "an empty infosys_id", PageJson(items: Item("email", id: " ")), "sections[0].items[0]: an input needs a field key" },
             { "an unknown type", PageJson(items: Item("slider")), "sections[0].items[0].type: must be one of paragraph," },
             { "a missing type", PageJson(items: """{"text": {"en": "", "da": ""}, "infosys_id": "x"}"""), "sections[0].items[0].type: must be one of" },
             {
@@ -270,7 +270,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
                 null
             },
             { "require_one_if without its required list", PageJson(section: $"\"require_one_if\": {{\"rules\": [{CheckboxRule}]}}, "), "sections[0].require_one_if: must have \"rules\" and \"required\"" },
-            { "require_one with a number", PageJson(section: "\"require_one\": [\"a\", 2], "), "sections[0].require_one: must be a list of infosys_ids" },
+            { "require_one with a number", PageJson(section: "\"require_one\": [\"a\", 2], "), "sections[0].require_one: must be a list of field keys" },
             { "folding", PageJson(section: $"\"folding\": {{\"show\": {Texts}, \"hide\": {Texts}}}, "), null },
             { "folding without hide", PageJson(section: $"\"folding\": {{\"show\": {Texts}}}, "), "sections[0].folding: must have \"show\" and \"hide\", each with \"en\" and \"da\"" },
             { "a disabled section", PageJson(section: "\"disabled\": \"true\", "), null },
@@ -278,7 +278,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
             // Item keys
             { "excludes as one id", PageJson(items: Item("checkbox", extra: """, "excludes": "other" """)), null },
             { "excludes as a list", PageJson(items: Item("checkbox", extra: """, "excludes": ["a", "b"] """)), null },
-            { "excludes as a number", PageJson(items: Item("checkbox", extra: """, "excludes": 3 """)), "sections[0].items[0].excludes: must be an infosys_id or a list of them" },
+            { "excludes as a number", PageJson(items: Item("checkbox", extra: """, "excludes": 3 """)), "sections[0].items[0].excludes: must be a field key or a list of field keys" },
             { "a range", PageJson(items: Item("select", extra: """, "range": {"start": 0, "end": 10, "step": 2} """)), null },
             { "a range without a step", PageJson(items: Item("select", extra: """, "range": {"start": 1, "end": 1} """)), null },
             { "a range that ends before it starts", PageJson(items: Item("select", extra: """, "range": {"start": 5, "end": 4} """)), "sections[0].items[0].range: \"end\" is below \"start\"" },
@@ -476,7 +476,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
 
         var invalid = await controller.UpdatePage("practical", Update(0, PageJson(items: Item("text_input", id: null))), Ct);
         Assert.Equal(
-            "sections[0].items[0].infosys_id: an input needs one",
+            "sections[0].items[0]: an input needs a field key",
             Message(Assert.IsType<BadRequestObjectResult>(invalid.Result))
         );
 
@@ -560,12 +560,12 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
     }
 
     [Fact]
-    public async Task APageMakesTheRoundTripInInfosysShape()
+    public async Task APageRoundTripsInTheStoredSignupFormat()
     {
         var key = $"t{Guid.NewGuid():N}"[..20];
         using (var scope = factory.Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             db.SignupFormPages.Add(new SignupFormPage { Key = key, Definition = PageJson() });
             await db.SaveChangesAsync(Ct);
         }
@@ -594,7 +594,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         var refused = await client.PutAsJsonAsync($"{Url}/pages/{key}", new { revision = 1, definition = invalid }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Equal(
-            "sections[0].items[0].infosys_id: an input needs one",
+            "sections[0].items[0]: an input needs a field key",
             (await refused.Content.ReadFromJsonAsync<JsonObject>(Ct))!["message"]!.GetValue<string>()
         );
 
@@ -662,8 +662,8 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         + (title == null ? "" : $"\"title\": {title}, ")
         + $"\"order\": 1{page}, \"sections\": [{{{section}\"items\": [{items ?? Item("text_input")}]}}]}}";
 
-    // What PageFromSeed does to Infosys's files: "true" becomes true, "false" is left out, number option values become
-    // texts, and "headline": null (welcome.json) is left out, which both Infosys's editor and the signup read the same
+    // What PageFromSeed does to the previous system's files: "true" becomes true, "false" is left out, number option values become
+    // texts, and "headline": null (welcome.json) is left out, which both the previous system's editor and the signup read the same
     // way (for … in section.headline)
     private static void NormalizeLegacyValues(JsonNode page)
     {
@@ -704,10 +704,10 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
     private static UpdateSignupConfigValueDto ConfigUpdate(string[] path, string value) =>
         new() { Path = path, Value = JsonDocument.Parse(value).RootElement };
 
-    private static InfosysDbContext NewDb() =>
-        new(new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+    private static FastasysDbContext NewDb() =>
+        new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
-    private static SignupFormController Controller(InfosysDbContext db, ListLogger? logger = null) =>
+    private static SignupFormController Controller(FastasysDbContext db, ListLogger? logger = null) =>
         new(db, logger ?? new ListLogger())
         {
             ControllerContext = new ControllerContext
@@ -731,7 +731,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
             return factory.CreateClient();
         var username = $"signup-form-{Guid.NewGuid():N}";
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var role = new Role { Name = admin ? "Admin" : username };
         role.RolePrivileges.Add(
             new RolePrivilege

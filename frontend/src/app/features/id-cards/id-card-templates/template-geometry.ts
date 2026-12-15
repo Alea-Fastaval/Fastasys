@@ -1,13 +1,13 @@
 import { IdCardDataSource, IdCardItemType, IdCardTemplateItem } from '@shared/types';
 
-// The rules of Infosys's template editor (public/js/idtemplate.js) that move and size items
+// The rules of the previous system's template editor (public/js/idtemplate.js) that move and size items
 
 export interface CardSize {
   width: number;
   height: number;
 }
 
-// Infosys moveElement: moves the item and keeps it on the card; an item wider or taller than the card is shrunk to fit
+// The previous system moveElement: moves the item and keeps it on the card; an item wider or taller than the card is shrunk to fit
 export function moveItem(item: IdCardTemplateItem, dx: number, dy: number, card: CardSize): IdCardTemplateItem {
   let { x, y, width, height } = item;
   x = Math.max(0, x + dx);
@@ -32,7 +32,7 @@ export function moveItem(item: IdCardTemplateItem, dx: number, dy: number, card:
   return { ...item, x, y, width, height };
 }
 
-// Infosys constrainTemplateElements, after a new background: items that stick out are moved back onto the card
+// The previous system constrainTemplateElements, after a new background: items that stick out are moved back onto the card
 export function constrainItem(item: IdCardTemplateItem, card: CardSize): IdCardTemplateItem {
   let { x, y, width, height } = item;
   if (width + x > card.width) x -= width + x - card.width;
@@ -48,14 +48,14 @@ export function constrainItem(item: IdCardTemplateItem, card: CardSize): IdCardT
   return { ...item, x, y, width, height };
 }
 
-// Infosys manualPositionHandler: a rotation of 360 or more wraps around, a negative one gets 360 added
+// The previous system manualPositionHandler: a rotation of 360 or more wraps around, a negative one gets 360 added
 export function normalizeRotation(rotation: number): number {
   if (rotation >= 360) return rotation % 360;
   if (rotation < 0) return rotation + 360;
   return rotation;
 }
 
-// The typed position, size and rotation of the selected item (Infosys manualPositionHandler): the position goes
+// The typed position, size and rotation of the selected item (the previous system manualPositionHandler): the position goes
 // through moveItem, so the item stays on the card
 export function applyManualPosition(
   item: IdCardTemplateItem,
@@ -66,7 +66,7 @@ export function applyManualPosition(
   return { ...moved, width: typed.width, height: typed.height, rotation: normalizeRotation(typed.rotation) };
 }
 
-// Infosys addPhotoBlock, addBarcodeBlock and addTextBlock: a new item in the top left corner. A text item shows the
+// The previous system addPhotoBlock, addBarcodeBlock and addTextBlock: a new item in the top left corner. A text item shows the
 // participant's ID until another data source is chosen.
 export function newItem(type: IdCardItemType): IdCardTemplateItem {
   const sizes: Record<IdCardItemType, [number, number]> = { Photo: [213, 295], Barcode: [200, 100], Text: [200, 50] };
@@ -75,7 +75,7 @@ export function newItem(type: IdCardItemType): IdCardTemplateItem {
   return { type, x: 0, y: 0, width, height, rotation: 0, dataSource };
 }
 
-// Infosys updateSizeIndicator: "Render size (at 300 DPI)" in whole centimetres and millimetres. Infosys's
+// The previous system updateSizeIndicator: "Render size (at 300 DPI)" in whole centimetres and millimetres. The previous system's
 // Math.round(x, 1) meant one decimal, but JavaScript's Math.round has no second argument, so it rounds to whole numbers.
 export function renderSize(card: CardSize): { widthCm: number; heightCm: number; widthMm: number; heightMm: number } {
   return {
@@ -86,7 +86,7 @@ export function renderSize(card: CardSize): { widthCm: number; heightCm: number;
   };
 }
 
-// The SVG transform that turns the item around its centre, like Infosys's preview (makeRotationPoint)
+// The SVG transform that turns the item around its centre, like the previous system's preview (makeRotationPoint)
 export function itemTransform(item: IdCardTemplateItem): string | null {
   if (!item.rotation) return null;
   return `rotate(${item.rotation} ${item.x + item.width / 2} ${item.y + item.height / 2})`;

@@ -19,7 +19,7 @@ public record FoodOfferDto(Guid Id, int ParticipantId, string ParticipantName, i
 
 [ApiController]
 [Route("api/food/servings/{servingId:int}")]
-public class FoodOperationsController(InfosysDbContext db) : ControllerBase
+public class FoodOperationsController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet("participants/{lookup}")]
     [Authorize(Policy = "FoodParticipantLookup")]

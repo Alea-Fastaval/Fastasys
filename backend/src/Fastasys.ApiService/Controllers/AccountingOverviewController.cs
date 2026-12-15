@@ -21,7 +21,7 @@ public sealed record AccountingOverview(
 [Route("api/accounting-overview")]
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AccountingOverviewController(InfosysDbContext db) : ControllerBase
+public sealed class AccountingOverviewController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<AccountingOverview>> Get(CancellationToken ct)

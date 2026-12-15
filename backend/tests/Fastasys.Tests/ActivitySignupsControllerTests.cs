@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.Tests;
 
-// Pins the "Tilmeldinger" tables of the Infosys activity page (visaktivitet.phtml, ActivityModel::getDoubleBookings
+// Pins the "Tilmeldinger" tables of the previous system activity page (visaktivitet.phtml, ActivityModel::getDoubleBookings
 // and getDesiredActivityStats, Afviklinger::getSignupByType, Deltagere::isBusyBetween)
 public class ActivitySignupsControllerTests
 {
@@ -27,15 +27,15 @@ public class ActivitySignupsControllerTests
             Task.FromResult(mayEditParticipants ? AuthorizationResult.Success() : AuthorizationResult.Failed());
     }
 
-    private static ActivitySignupsController CreateController(InfosysDbContext db, bool mayEditParticipants = true) =>
+    private static ActivitySignupsController CreateController(FastasysDbContext db, bool mayEditParticipants = true) =>
         new(db, new FakeAuthorization(mayEditParticipants), new KarmaService(db));
 
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
-        var context = new InfosysDbContext(options);
+        var context = new FastasysDbContext(options);
         context.Database.EnsureCreated();
         return context;
     }
@@ -45,7 +45,7 @@ public class ActivitySignupsControllerTests
 
     // Activity 1 ("Spillet", time-exclusive, can't be replayed) with schedules 10 (Wednesday 10-14) and 11 (18-22),
     // run 100 on schedule 10 and run 110 on schedule 11; activity 2 ("Andet") with schedule 20 at the given time
-    private static async Task<InfosysDbContext> SeedAsync(Action<InfosysDbContext> setup, DateTime? otherStart = null, bool replayable = false, bool timeExclusive = true)
+    private static async Task<FastasysDbContext> SeedAsync(Action<FastasysDbContext> setup, DateTime? otherStart = null, bool replayable = false, bool timeExclusive = true)
     {
         var db = CreateDbContext();
         db.Rooms.Add(new Room { Id = 1, Name = "Lokale" });
@@ -79,7 +79,7 @@ public class ActivitySignupsControllerTests
     private static RunSeat Seat(int runId, int seatNumber, int participantId, RunSeatRole role = RunSeatRole.Player) =>
         new() { RunId = runId, SeatNumber = seatNumber, ParticipantId = participantId, Role = role };
 
-    private static async Task<IReadOnlyList<SignupPoolRowDto>> RowsAsync(InfosysDbContext db, int scheduleId, bool mayEditParticipants = true) =>
+    private static async Task<IReadOnlyList<SignupPoolRowDto>> RowsAsync(FastasysDbContext db, int scheduleId, bool mayEditParticipants = true) =>
         Ok(await CreateController(db, mayEditParticipants).Get(1)).Single(s => s.ScheduleId == scheduleId).Signups;
 
     [Fact]
@@ -112,7 +112,7 @@ public class ActivitySignupsControllerTests
     [Fact]
     public async Task Get_ShowsEachParticipantsCurrentKarma_AsTheRunsDo()
     {
-        // Infosys's table has a karma column; it is the participant's total over all wishes and seats
+        // The previous system's table has a karma column; it is the participant's total over all wishes and seats
         using var db = await SeedAsync(d =>
         {
             d.Activities.Single(a => a.Id == 2).KarmaType = KarmaType.Big;
@@ -133,8 +133,8 @@ public class ActivitySignupsControllerTests
     [Fact]
     public async Task Get_ShowsTheChosenName()
     {
-        // The nickname when there is one, otherwise the legal name, trimmed like Infosys Deltagere::getName
-        // (agreed 2026-11-21; Infosys's table shows fornavn and efternavn)
+        // The nickname when there is one, otherwise the legal name, trimmed like the previous system Deltagere::getName
+        // (agreed 2026-11-21; the previous system's table shows fornavn and efternavn)
         using var db = await SeedAsync(d =>
         {
             d.Participants.Single(p => p.Id == 1).Nickname = "Kaldenavn";
@@ -172,9 +172,9 @@ public class ActivitySignupsControllerTests
         Assert.True(rows[0].Age >= 26);
         Assert.Equal("uk", rows[0].Language);
         Assert.Equal("Glæder mig", rows[0].Note);
-        // Infosys shows a flag only for exactly Danish or exactly English
+        // The previous system shows a flag only for exactly Danish or exactly English
         Assert.Null(rows[1].Language);
-        // An unknown birth date has no age (Infosys: the years since 1970)
+        // An unknown birth date has no age (the previous system: the years since 1970)
         Assert.Null(rows[1].Age);
         // The notes are for users who may edit participants
         Assert.Null(hidden[0].Note);
@@ -287,7 +287,7 @@ public class ActivitySignupsControllerTests
     {
         // Participant 1 wants 2 and plays 2: a filled heart. Participant 2 wants 3 and plays 1: an empty one.
         // Participant 3 wants none: no heart. Participant 4 wants 2 and plays 2 with two wishes on the activity: a filled
-        // heart (fixed 2026-11-14: Infosys counted each seat once per wish, so it showed an empty one).
+        // heart (fixed 2026-11-14: the previous system counted each seat once per wish, so it showed an empty one).
         using var db = await SeedAsync(d =>
         {
             d.Participants.Single(p => p.Id == 1).DesiredActivities = 2;

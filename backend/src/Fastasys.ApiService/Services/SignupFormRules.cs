@@ -4,26 +4,26 @@ using System.Text.Json.Nodes;
 namespace Fastasys.ApiService.Services;
 
 /// <summary>
-/// Checks the signup form's pages and config modules before they are stored. Infosys checked nothing: its editor wrote
+/// Checks the signup form's pages and config modules before they are stored. The previous system checked nothing: its editor wrote
 /// whatever the browser sent into the files, and developers edited the files by hand. Since the form now lives in the
 /// database and the editor can change every rule ("Avanceret", agreed 2026-12-05), the server checks that a page has
-/// the shape the signup understands: the keys Infosys's renderer (js/signup/render.js) and the signup plugin
+/// the shape the signup understands: the keys the previous system's renderer (js/signup/render.js) and the signup plugin
 /// (fv-tilmelding scripts/logic.js) read, with values of the right kind. Texts themselves are free.
 /// </summary>
 public static class SignupFormRules
 {
-    // Every item type the signup renders (InfosysSignupRender.render_*)
+    // Every item type the signup renders (SignupRender.render_*)
     public static readonly string[] ItemTypes =
         ["paragraph", "text_input", "text_area", "checkbox", "date", "telephone", "email", "radio", "select", "list", "hidden"];
 
-    // The types Infosys's editor can add ("Tilføj Tekstelement" … "Tilføj liste"); select and hidden came from the files
+    // The types the previous system's editor can add ("Tilføj Tekstelement" … "Tilføj liste"); select and hidden came from the files
     public static readonly string[] AddableItemTypes =
         ["paragraph", "text_input", "text_area", "checkbox", "date", "telephone", "email", "radio", "list"];
 
     // Items without an input, which need no infosys_id
     public static readonly string[] TextItemTypes = ["paragraph", "list"];
 
-    // Items with choices ("Tilføj Valgmulighed"; Infosys's editor only offered it for radio, a typo, fixed 2026-12-05)
+    // Items with choices ("Tilføj Valgmulighed"; the previous system's editor only offered it for radio, a typo, fixed 2026-12-05)
     public static readonly string[] OptionItemTypes = ["radio", "select"];
 
     // The keys besides the edited ones, per level, as the signup reads them
@@ -67,9 +67,9 @@ public static class SignupFormRules
         return errors.Count == 0 ? (true, string.Empty) : (false, string.Join("\n", errors));
     }
 
-    // Infosys's "Indstillinger" changes one value at a time and can't add or remove keys. A value keeps its kind:
-    // text stays text and a number stays a number (Infosys's editor stored numbers as text, fixed 2026-12-05). Values
-    // in lists can change too (Infosys's save of them always failed, fixed 2026-12-05).
+    // The previous system's "Indstillinger" changes one value at a time and can't add or remove keys. A value keeps its kind:
+    // text stays text and a number stays a number (the previous system's editor stored numbers as text, fixed 2026-12-05). Values
+    // in lists can change too (the previous system's save of them always failed, fixed 2026-12-05).
     public static (bool IsValid, string Error) ValidateConfigValue(JsonNode? current, JsonElement value)
     {
         var currentKind = current?.GetValueKind() ?? JsonValueKind.Null;
@@ -125,9 +125,9 @@ public static class SignupFormRules
 
         CheckTexts(item.Text, $"{path}.text", errors);
 
-        if (item.Type != null && !TextItemTypes.Contains(item.Type) && string.IsNullOrWhiteSpace(item.InfosysId))
+        if (item.Type != null && !TextItemTypes.Contains(item.Type) && string.IsNullOrWhiteSpace(item.FieldKey))
         {
-            errors.Add($"{path}.infosys_id: an input needs one");
+            errors.Add($"{path}: an input needs a field key");
         }
 
         if (item.Options != null)
@@ -202,8 +202,8 @@ public static class SignupFormRules
             ? CheckRules(value, at, displayStatus: false)
             : CheckRule(value, at, displayStatus: false),
         "require_one_if" => CheckRequireOneIf(value, at),
-        "excludes" => IsText(value) || IsTextList(value) ? null : $"{at}: must be an infosys_id or a list of them",
-        "require_one" => IsTextList(value) ? null : $"{at}: must be a list of infosys_ids",
+        "excludes" => IsText(value) || IsTextList(value) ? null : $"{at}: must be a field key or a list of field keys",
+        "require_one" => IsTextList(value) ? null : $"{at}: must be a list of field keys",
         "section_id" or "special_require_error" or "text_id" or "equals" =>
             IsText(value) ? null : $"{at}: must be a text",
         "folding" => CheckFolding(value, at),
@@ -308,7 +308,7 @@ public static class SignupFormRules
         }
 
         return CheckRules(rules, $"{at}.rules", displayStatus: false)
-            ?? (IsTextList(required) ? null : $"{at}.required: must be a list of infosys_ids");
+            ?? (IsTextList(required) ? null : $"{at}.required: must be a list of field keys");
     }
 
     // {"show": texts, "hide": texts}
@@ -398,7 +398,7 @@ public static class SignupFormRules
         && value.TryGetProperty("en", out var english) && IsText(english)
         && value.TryGetProperty("da", out var danish) && IsText(danish);
 
-    // true/false, or Infosys's "true"/"false" texts
+    // true/false, or the previous system's "true"/"false" texts
     private static bool IsTrueOrFalse(JsonElement value) =>
         value.ValueKind is JsonValueKind.True or JsonValueKind.False
         || (value.ValueKind == JsonValueKind.String && value.GetString() is "true" or "false");

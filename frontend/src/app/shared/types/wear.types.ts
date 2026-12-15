@@ -1,9 +1,9 @@
-// The kinds of wear attributes, in the order Infosys shows them (Wear::getAttributeOrder)
+// The kinds of wear attributes, in the order the previous system shows them (Wear::getAttributeOrder)
 export type WearAttributeKind = 'Model' | 'Design' | 'Color' | 'Size';
 
 export const WEAR_ATTRIBUTE_KINDS: readonly WearAttributeKind[] = ['Model', 'Design', 'Color', 'Size'];
 
-// A value a wear type comes in, e.g. the size "M" (Infosys wear_attributes)
+// A value a wear type comes in, e.g. the size "M" (the previous system wear_attributes)
 export interface WearAttribute {
   id: number;
   kind: WearAttributeKind;
@@ -38,7 +38,7 @@ export interface WearImageLink {
   attributeId: number | null;
 }
 
-// A wear type with its variants, prices and image links (Infosys wear/viswear/:id: and the edit form)
+// A wear type with its variants, prices and image links (the previous system wear/viswear/:id: and the edit form)
 export interface WearTypeDetail {
   id: number;
   nameDanish: string;

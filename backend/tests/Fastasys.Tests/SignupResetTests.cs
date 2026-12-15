@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Fastasys.Tests;
 
-// Infosys "Nulstil tilmelding" (AdminController::resetSignups), ported 2026-12-08: only the Admin role, only when
+// The previous system "Nulstil tilmelding" (AdminController::resetSignups), ported 2026-12-08: only the Admin role, only when
 // confirmed, deletes every participant with what belongs to them and every signup submission; the switch and the
 // convention's setup are kept.
 public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
@@ -44,7 +44,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
             return factory.CreateClient();
         var username = $"signup-reset-{Guid.NewGuid():N}";
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var role = new Role { Name = admin ? "Admin" : username };
         role.RolePrivileges.Add(
             new RolePrivilege
@@ -67,7 +67,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
         return client;
     }
 
-    // Infosys showed the page only to admin. The admin's request here isn't confirmed, so nothing in the shared
+    // The previous system showed the page only to admin. The admin's request here isn't confirmed, so nothing in the shared
     // database is deleted.
     [Theory]
     [InlineData(null, false, HttpStatusCode.Unauthorized)]
@@ -81,7 +81,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
         Assert.Equal(expected, response.StatusCode);
     }
 
-    private static SignupResetController Controller(InfosysDbContext db, ListLogger logger) =>
+    private static SignupResetController Controller(FastasysDbContext db, ListLogger logger) =>
         new(db, logger)
         {
             ControllerContext = new ControllerContext
@@ -95,7 +95,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
 
     // Two participants with seats, hero force shifts, a confirmed signup and a shop sale, plus a signup from a new
     // participant, and the signup switched on
-    private static async Task SeedAsync(InfosysDbContext db)
+    private static async Task SeedAsync(FastasysDbContext db)
     {
         await db.Database.EnsureCreatedAsync(Ct);
         db.Participants.AddRange(
@@ -194,8 +194,8 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
     [Fact]
     public async Task NothingIsDeletedWithoutTheConfirmation()
     {
-        using var db = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        using var db = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
         await SeedAsync(db);
         var logger = new ListLogger();
@@ -211,8 +211,8 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
     [Fact]
     public async Task DeletesEveryParticipantAndSubmission_AndKeepsTheSetupAndTheSales()
     {
-        using var db = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        using var db = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
         await SeedAsync(db);
         var logger = new ListLogger();
@@ -241,7 +241,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
         Assert.True(await db.HeroForceShifts.AnyAsync(s => s.Id == 40, Ct));
         Assert.True((await db.SignupSettings.SingleAsync(Ct)).IsOpen);
 
-        // Infosys "AUTO_INCREMENT = 1": the next participant is number 1
+        // The previous system "AUTO_INCREMENT = 1": the next participant is number 1
         Assert.Equal(1, ParticipantRules.LowestFreeId(await db.Participants.Select(p => p.Id).ToListAsync(Ct)));
     }
 
@@ -251,7 +251,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
     public async Task OnPostgres_TheCascadeRemovesEverythingThatBelongsToTheParticipants()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using (var db = new InfosysDbContext(database.Options))
+        await using (var db = new FastasysDbContext(database.Options))
         {
             await db.Database.MigrateAsync(Ct);
             await SeedAsync(db);
@@ -300,13 +300,13 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
             await db.SaveChangesAsync(Ct);
         }
 
-        await using (var db = new InfosysDbContext(database.Options))
+        await using (var db = new FastasysDbContext(database.Options))
         {
             var result = await Controller(db, new ListLogger()).Reset(new ResetSignupDto { Confirm = true }, Ct);
             Assert.IsType<OkObjectResult>(result.Result);
         }
 
-        await using (var db = new InfosysDbContext(database.Options))
+        await using (var db = new FastasysDbContext(database.Options))
         {
             Assert.False(await db.Participants.AnyAsync(Ct));
             Assert.False(await db.RunSeats.AnyAsync(Ct));

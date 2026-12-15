@@ -4,7 +4,7 @@ namespace Fastasys.ApiService.Data;
 
 public static class DbSeeder
 {
-    public static void Seed(InfosysDbContext db)
+    public static void Seed(FastasysDbContext db)
     {
         // Roles & Privileges
         var adminRole = db.Roles.FirstOrDefault(r => r.Name == "Admin");
@@ -107,7 +107,7 @@ public static class DbSeeder
 
         // Default Roles with default privileges
 
-        // Infosys's Infonaut role checks participants in (agreed 2026-12-08)
+        // The previous system's Infonaut role checks participants in (agreed 2026-12-08)
         SeedRole(db, "Infonaut", "Member of the Info", ["checkin_edit"]);
         SeedRole(db, "Infoboss", "Manager of the Info", []);
         SeedRole(db, "Food distribution", "Food distribution role", []);
@@ -318,7 +318,7 @@ public static class DbSeeder
     // If there is already a role named `roleName` then do nothing.
     // Else we create it, and populate it with the privileges found in privilegeKeys.
     // the privileges found in privilegeKeys must already exist in the database.
-    private static void SeedRole(InfosysDbContext db, string roleName, string roleDescription, string[] privilegeKeys)
+    private static void SeedRole(FastasysDbContext db, string roleName, string roleDescription, string[] privilegeKeys)
     {
         var role = db.Roles.FirstOrDefault(r => r.Name == roleName);
         if (role == null)

@@ -83,7 +83,7 @@ describe('conventionLocalToIso', () => {
   it('handles the hours around the spring change (clocks go from 02:00 to 03:00 on 28 March 2027)', () => {
     expect(conventionLocalToIso('2027-03-28T01:30')).toBe('2027-03-28T00:30:00.000Z');
     expect(conventionLocalToIso('2027-03-28T03:30')).toBe('2027-03-28T01:30:00.000Z');
-    // 02:00-02:59 doesn't exist that night. Like Infosys (PHP strtotime), such a time silently becomes an hour
+    // 02:00-02:59 doesn't exist that night. Like the previous system (PHP strtotime), such a time silently becomes an hour
     // later; this was kept on purpose (2026-11-11).
     expect(conventionLocalToIso('2027-03-28T02:00')).toBe('2027-03-28T01:00:00.000Z');
     expect(conventionLocalToIso('2027-03-28T02:30')).toBe('2027-03-28T01:30:00.000Z');

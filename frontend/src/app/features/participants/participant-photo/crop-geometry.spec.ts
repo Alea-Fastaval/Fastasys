@@ -15,7 +15,7 @@ import {
 // A landscape phone photo
 const photo = { width: 4000, height: 3000 };
 
-describe('the photo cut-out (Infosys photo-cropper.js with cropit, 213 x 295)', () => {
+describe('the photo cut-out (the previous system photo-cropper.js with cropit, 213 x 295)', () => {
   it('turns the size with a quarter turn', () => {
     expect(turnedSize(photo, 90)).toEqual({ width: 3000, height: 4000 });
     expect(turnedSize(photo, 180)).toEqual(photo);

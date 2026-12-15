@@ -1,25 +1,25 @@
 import { RunSeatRole } from './runs.types';
 import { TicketChoice, TicketTypeOption } from './tickets.types';
 
-// Infosys deltagere.main_lang (da, en)
+// The previous system deltagere.main_lang (da, en)
 export const PREFERRED_LANGUAGES = ['Danish', 'English'] as const;
 export type PreferredLanguage = (typeof PREFERRED_LANGUAGES)[number];
 
-// Infosys deltagere.sprog (dansk, engelsk, skandinavisk)
+// The previous system deltagere.sprog (dansk, engelsk, skandinavisk)
 export const PARTICIPANT_LANGUAGES = ['Danish', 'English', 'Scandinavian'] as const;
 export type ParticipantLanguage = (typeof PARTICIPANT_LANGUAGES)[number];
 
-// Infosys deltagere.sleeping_area
+// The previous system deltagere.sleeping_area
 export const SLEEPING_AREAS = ['Regular', 'Sober', 'Youth', 'Organizer', 'Family'] as const;
 export type SleepingArea = (typeof SLEEPING_AREAS)[number];
 
-// Infosys deltager/visalle: id and "fornavn efternavn"
+// The previous system deltager/visalle: id and "fornavn efternavn"
 export interface ParticipantSummary {
   id: number;
   name: string;
 }
 
-// Infosys search box: Søgelogik, the combination with the previous result, and Fødselsdato Før/Efter/Samme
+// The previous system search box: Søgelogik, the combination with the previous result, and Fødselsdato Før/Efter/Samme
 export const SEARCH_LOGICS = ['And', 'Or'] as const;
 export type SearchLogic = (typeof SEARCH_LOGICS)[number];
 export const SEARCH_COMBINATIONS = ['New', 'Intersection', 'Union', 'Difference'] as const;
@@ -27,7 +27,7 @@ export type SearchCombination = (typeof SEARCH_COMBINATIONS)[number];
 export const BIRTH_DATE_RANGES = ['Before', 'After', 'Same'] as const;
 export type BirthDateRange = (typeof BIRTH_DATE_RANGES)[number];
 
-// The fields of the Infosys search box; a field that is left out is not used
+// The fields of the previous system search box; a field that is left out is not used
 export interface ParticipantCriteria {
   id?: string;
   birthDate?: string;
@@ -89,7 +89,7 @@ export interface ParticipantSearchResult {
   rows: ParticipantRow[];
 }
 
-// Infosys deltager/visdeltager. details is null when the user may only view participants; programme is null when they
+// The previous system deltager/visdeltager. details is null when the user may only view participants; programme is null when they
 // may not view activities either.
 export interface Participant {
   id: number;
@@ -131,7 +131,7 @@ export interface Participant {
 // API)
 export interface ParticipantPrice {
   // "Oprindelig pris fra tilmelding": the price the signup calculated when it was confirmed; not part of the totals.
-  // 0 for a participant who never confirmed a signup (Infosys's default).
+  // 0 for a participant who never confirmed a signup (the previous system's default).
   originalPrice: number;
   // "Indgang + overnatning"
   entry: number;
@@ -245,7 +245,7 @@ export interface ParticipantHeroSignup {
 }
 
 // One row of the Aktivitetstilmeldinger box (see ParticipantActivitySignupDto in the API). Priority is 1-4 for players;
-// a game master wish has 0 (from the Infosys signup) or 1.
+// a game master wish has 0 (from the previous system signup) or 1.
 export interface ParticipantActivitySignup {
   activityId: number;
   title: string;
@@ -312,10 +312,10 @@ export interface ParticipantSleepingPlace {
   room: string;
 }
 
-// One order in the Wear box on the Infosys participant page
+// One order in the Wear box on the previous system participant page
 export interface ParticipantWearOrder {
   amount: number;
-  // The wear's name with its model/design/color, e.g. "T-shirt-Sort" (Danish, as Infosys shows it)
+  // The wear's name with its model/design/color, e.g. "T-shirt-Sort" (Danish, as the previous system shows it)
   name: string;
   // The size's Danish name, or null when the order has no size
   size: string | null;
@@ -387,7 +387,7 @@ export interface CheckInUndoResult {
   name: string;
 }
 
-// The fields of the Infosys create form
+// The fields of the previous system create form
 export interface ParticipantFieldsDto {
   birthDate: string | null;
   categoryId: number;
@@ -424,7 +424,7 @@ export interface UpdateParticipantDto extends ParticipantFieldsDto {
   isAnnulled: boolean;
 }
 
-// Infosys deltager/updateaktivitet ("Opdater Aktiviteter", the "Ret/slet" link of the Aktiviteter box)
+// The previous system deltager/updateaktivitet ("Opdater Aktiviteter", the "Ret/slet" link of the Aktiviteter box)
 export interface ParticipantSeats {
   participantId: number;
   // The participant's seats on runs, by start time
@@ -494,7 +494,7 @@ export interface UpdateParticipantSeatsResult {
   fullRunIds: number[];
 }
 
-// Infosys deltager/updatetilmelding ("Opdater Aktivitets-tilmeldinger") and the row dialog of the Aktivitetstilmeldinger box
+// The previous system deltager/updatetilmelding ("Opdater Aktivitets-tilmeldinger") and the row dialog of the Aktivitetstilmeldinger box
 export interface ParticipantSignups {
   participantId: number;
   signups: ParticipantActivitySignup[];

@@ -14,15 +14,15 @@ public record WearImageDto(int Id, string FileName);
 // "Upload billede til wear": the chosen file's name and the file as a data URL ("data:image/png;base64,...")
 public record CreateWearImageDto(string? FileName, string? Data);
 
-// Infosys WearController::uploadImage and WearModel::getImages. Infosys kept the files in its public uploads folder
+// The previous system WearController::uploadImage and WearModel::getImages. The previous system kept the files in its public uploads folder
 // under the name they were uploaded with, so a file with a PHP name and an image header could be run on the server;
 // here the images are stored in the database behind login, and the bytes must be a PNG, JPEG or GIF image of at most
-// 10 MB (agreed 2026-11-26). Infosys has no way to delete an image. The signup's public access comes with the signup
+// 10 MB (agreed 2026-11-26). The previous system has no way to delete an image. The signup's public access comes with the signup
 // endpoints.
 [ApiController]
 [Route("api/wear-images")]
 [Authorize]
-public class WearImagesController(InfosysDbContext db, ILogger<WearImagesController> logger) : ControllerBase
+public class WearImagesController(FastasysDbContext db, ILogger<WearImagesController> logger) : ControllerBase
 {
     // The reasons tell the page which message to show
     private static readonly object NotImage = new
@@ -60,7 +60,7 @@ public class WearImagesController(InfosysDbContext db, ILogger<WearImagesControl
         return image == null ? NotFound(new { message = "Wear image not found" }) : File(image.Data, image.ContentType);
     }
 
-    // "Upload". Infosys refused a file name that was already uploaded ("Der findes allerede en fil med samme navn").
+    // "Upload". The previous system refused a file name that was already uploaded ("Der findes allerede en fil med samme navn").
     // The request may be as large as nginx lets through (32 MB, the ID photo's limit too), so an image of up to about
     // 24 MB gets the "too large" answer below; Kestrel's own 413 for a larger request becomes a 500 in the exception
     // handler.
@@ -106,7 +106,7 @@ public class WearImagesController(InfosysDbContext db, ILogger<WearImagesControl
         return Ok(new WearImageDto(image.Id, image.FileName));
     }
 
-    // Infosys basename(): only the name, without any folder the browser sent
+    // The previous system basename(): only the name, without any folder the browser sent
     public static string FileNameOf(string? name)
     {
         if (string.IsNullOrEmpty(name))

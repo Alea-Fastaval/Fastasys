@@ -1,12 +1,12 @@
 namespace Fastasys.ApiService.Services;
 
 /// <summary>
-/// Reads uploaded images for the ID cards: what kind of image the bytes really are, and how large it is. Infosys
+/// Reads uploaded images for the ID cards: what kind of image the bytes really are, and how large it is. The previous system
 /// accepted PNG, JPEG and GIF and trusted the type the browser declared in the data URL; here the bytes decide.
 /// </summary>
 public static class ImageFiles
 {
-    // The largest image accepted (a phone photo is a few MB). Infosys had no limit.
+    // The largest image accepted (a phone photo is a few MB). The previous system had no limit.
     public const int MaxBytes = 10 * 1024 * 1024;
 
     public sealed record ImageInfo(string ContentType, int Width, int Height);

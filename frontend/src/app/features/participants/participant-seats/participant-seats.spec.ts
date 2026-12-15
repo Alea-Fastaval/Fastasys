@@ -57,7 +57,7 @@ const run = (canUsePlayers: boolean, needsGameMasters: boolean): SeatRunOption =
   needsGameMasters,
 });
 
-describe('runOptionDisabled and roleOptionDisabled (Infosys aktivitet/gethold and getholdneeds)', () => {
+describe('runOptionDisabled and roleOptionDisabled (the previous system aktivitet/gethold and getholdneeds)', () => {
   it('disables a run that can use no more players and needs no more game masters', () => {
     expect(runOptionDisabled(run(false, false))).toBe(true);
     expect(runOptionDisabled(run(true, false))).toBe(false);
@@ -91,7 +91,7 @@ describe('canAddSeat ("Tilføj Aktivitet")', () => {
 });
 
 describe('updateMessage ("Opdater")', () => {
-  // Fixed 2026-11-21: Infosys always said "Deltageren blev opdateret."
+  // Fixed 2026-11-21: the previous system always said "Deltageren blev opdateret."
   it('says the participant was updated when something was saved and every run had room', () => {
     expect(updateMessage({ isChanged: true, fullRunIds: [] })).toEqual({ type: 'success', key: 'updated' });
   });
@@ -123,7 +123,7 @@ describe('isLocked', () => {
   });
 });
 
-describe('ParticipantSeatsComponent (Infosys deltager/updateaktivitet)', () => {
+describe('ParticipantSeatsComponent (the previous system deltager/updateaktivitet)', () => {
   let httpMock: HttpTestingController;
 
   afterEach(() => {
@@ -199,7 +199,7 @@ describe('ParticipantSeatsComponent (Infosys deltager/updateaktivitet)', () => {
   });
 
   it('lists the wishes and adds a seat from one with "Tilføj"', async () => {
-    // Fixed: Infosys's "Tilføj" needed Prototype.js and never worked
+    // Fixed: the previous system's "Tilføj" needed Prototype.js and never worked
     const { fixture, element } = await setup();
     httpMock.expectOne('/api/participants/7/seats').flush({
       ...page,

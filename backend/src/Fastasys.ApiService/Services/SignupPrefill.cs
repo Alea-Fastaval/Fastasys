@@ -7,14 +7,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Fastasys.ApiService.Services;
 
 /// <summary>
-/// A participant's signup as the signup form's values (Infosys SignupApiModel::loadSignup), for api/signup/load and as
+/// A participant's signup as the signup form's values (the previous system SignupApiModel::loadSignup), for api/signup/load and as
 /// the earlier state an edit is checked against (<see cref="SignupEngine.Context.PreviousValues"/>). The keys are the
 /// form's: every item of every page, "" when the participant has nothing for it, and the modules' keys (pronouns,
 /// food, hero, activity, wear_orders) in the formats api/signup/submit takes.
 ///
-/// Fixes of Infosys's load: B13, anything that can't be shown is a warning and the rest is still loaded (Infosys
-/// answered 400 and the plugin gave up); B19, every value is the text the form has (Infosys's JSON_NUMERIC_CHECK made
-/// "0800" the number 800 and dropped a phone number's "+"); the junior contact is read line by line (Infosys's explode
+/// Fixes of the previous system's load: B13, anything that can't be shown is a warning and the rest is still loaded (the previous system
+/// answered 400 and the plugin gave up); B19, every value is the text the form has (the previous system's JSON_NUMERIC_CHECK made
+/// "0800" the number 800 and dropped a phone number's "+"); the junior contact is read line by line (the previous system's explode
 /// made a stray "junior:" key of the last empty line and cut values with a colon).
 /// </summary>
 public static class SignupPrefill
@@ -82,10 +82,10 @@ public static class SignupPrefill
         var warnings = new JsonArray();
         var equals = new List<(string Key, string Other)>();
 
-        // Infosys: every item of every page; a field of the participant gets its value, any other item ""
+        // The previous system: every item of every page; a field of the participant gets its value, any other item ""
         foreach (var item in Items(context))
         {
-            var key = item.InfosysId!;
+            var key = item.FieldKey!;
             if (key.Contains(':', StringComparison.Ordinal))
             {
                 signup[key] = string.Empty;
@@ -117,7 +117,7 @@ public static class SignupPrefill
         }
 
         // Fastasys: the nickname's part of the form is opened by this checkbox, which isn't sent
-        if (participant.Nickname.Length > 0 && Items(context).Any(item => item.InfosysId == "use_nickname"))
+        if (participant.Nickname.Length > 0 && Items(context).Any(item => item.FieldKey == "use_nickname"))
         {
             signup["use_nickname"] = "on";
         }
@@ -155,16 +155,16 @@ public static class SignupPrefill
             .ThenBy(page => page.Key, StringComparer.Ordinal)
             .SelectMany(page => page.Value.Sections ?? [])
             .SelectMany(section => section.Items ?? [])
-            .Where(item => item.InfosysId != null);
+            .Where(item => item.FieldKey != null);
 
     // A field of the participant as the form has it, the reverse of SignupEngine's ApplyField; null when the key isn't a
-    // field. A ticked checkbox is "on", an unticked one "" (Infosys: ja and nej).
+    // field. A ticked checkbox is "on", an unticked one "" (the previous system: ja and nej).
     public static string? FieldValue(Participant participant, string key) =>
         key switch
         {
             "participant" => CategoryValue(participant),
             "organizer" => Tick(participant.OrganizerAreaId != null),
-            // Infosys: the author collection, role for a scenario author and board for a board game designer
+            // The previous system: the author collection, role for a scenario author and board for a board game designer
             "author" => Tick(
                 participant.IsAuthorOrDesigner && participant.OrganizerAreaId == OrganizerArea.ScenarioAuthorId
             ),
@@ -204,7 +204,7 @@ public static class SignupPrefill
             _ => null,
         };
 
-    // Infosys: Arrangør for an organizer category, else the category's name; Fastasys's categories are named Junior and
+    // The previous system: Arrangør for an organizer category, else the category's name; Fastasys's categories are named Junior and
     // Forældre, so the signup's values are used for them. A category staff gave (Freeloader) is sent by its name, which
     // an edit sends back to keep it.
     private static string CategoryValue(Participant participant)
@@ -251,7 +251,7 @@ public static class SignupPrefill
     }
 
     // food:<serving id> = <food type id>: the serving of the order's day that has its food type. An inactive food type
-    // isn't in the signup and its orders stay when the participant edits (Infosys: hidden), so it isn't shown.
+    // isn't in the signup and its orders stay when the participant edits (the previous system: hidden), so it isn't shown.
     private static void AddFood(
         Participant participant,
         SignupEngine.Context context,
@@ -307,7 +307,7 @@ public static class SignupPrefill
     }
 
     // activity:<schedule id> = the priority, N + 1 for a game master and N + 2 for a game master who also wishes to
-    // play (N priorities); a game master wish ticks together:gm, or together:rules on a board game. Infosys added the
+    // play (N priorities); a game master wish ticks together:gm, or together:rules on a board game. The previous system added the
     // two numbers, so a game master who wished to play with priority 2 got N + 3, which the form doesn't have; such a
     // wish is shown as N + 2. Only wishes on runs the signup offers are shown; the others stay when the participant
     // edits.
@@ -335,7 +335,7 @@ public static class SignupPrefill
         }
     }
 
-    // wear_orders: [{id, wear_id, amount, price, price_category, attributes: {kind: attribute id}}] (Infosys: an object
+    // wear_orders: [{id, wear_id, amount, price, price_category, attributes: {kind: attribute id}}] (the previous system: an object
     // by order id); the shape api/signup/submit takes, with the order's id and price
     private static JsonArray WearOrders(Participant participant)
     {
@@ -362,7 +362,7 @@ public static class SignupPrefill
         return orders;
     }
 
-    // note:<name>, and the junior contact (Infosys's note junior_ward, "Navn: …\nTelefon: …\nEmail: …\n") as the junior
+    // note:<name>, and the junior contact (the previous system's note junior_ward, "Navn: …\nTelefon: …\nEmail: …\n") as the junior
     // page's fields
     private static void AddNotes(Participant participant, JsonObject signup)
     {

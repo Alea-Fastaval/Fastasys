@@ -8,11 +8,11 @@ namespace Fastasys.ApiService.Services;
 public static class ScheduleWriteLock
 {
     // Room allocation and restoration use the same ordered locks before checking active bookings.
-    public static Task AcquireRoomsAsync(InfosysDbContext db) => db.Database.IsNpgsql()
+    public static Task AcquireRoomsAsync(FastasysDbContext db) => db.Database.IsNpgsql()
         ? db.Database.ExecuteSqlRawAsync("SELECT \"Id\" FROM \"Rooms\" ORDER BY \"Id\" FOR UPDATE")
         : Task.CompletedTask;
 
-    public static async Task<IDbContextTransaction?> AcquireAsync(InfosysDbContext db, int scheduleId)
+    public static async Task<IDbContextTransaction?> AcquireAsync(FastasysDbContext db, int scheduleId)
     {
         // Unit tests use EF's in-memory provider; deployed data uses PostgreSQL.
         if (!db.Database.IsNpgsql()) return null;
@@ -30,7 +30,7 @@ public static class ScheduleWriteLock
     }
 
     // The same lock inside a transaction the caller has begun (the signup's confirm)
-    public static async Task LockAsync(InfosysDbContext db, IEnumerable<int> scheduleIds, CancellationToken ct)
+    public static async Task LockAsync(FastasysDbContext db, IEnumerable<int> scheduleIds, CancellationToken ct)
     {
         if (!db.Database.IsNpgsql()) return;
         var ids = scheduleIds.Distinct().Order().ToArray();
@@ -42,7 +42,7 @@ public static class ScheduleWriteLock
 
     // The participant editors save several schedules at once. The rows are locked in id order, so two requests
     // can't deadlock.
-    public static async Task<IDbContextTransaction?> AcquireAsync(InfosysDbContext db, IEnumerable<int> scheduleIds)
+    public static async Task<IDbContextTransaction?> AcquireAsync(FastasysDbContext db, IEnumerable<int> scheduleIds)
     {
         if (!db.Database.IsNpgsql()) return null;
         var ids = scheduleIds.Distinct().Order().ToArray();

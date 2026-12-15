@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Controllers;
 
-// A ticket type (Infosys indgang) with the number of participants who have it (Infosys "Antal solgt"), not counting
+// A ticket type (the previous system indgang) with the number of participants who have it (the previous system "Antal solgt"), not counting
 // annulled participants (see SoldTickets)
 public record TicketTypeDto(
     int Id,
@@ -27,8 +27,8 @@ public record TicketTypeDto(
     int? TicketCategoryId = null
 );
 
-// The fields of the Infosys create/edit form (indgang/createentry, indgang/editentry): Type, Pris and Start ("Dag"
-// here), plus the fields that say what the type is (agreed 2026-11-24 and 2026-12-06, replacing Infosys's words in the
+// The fields of the previous system create/edit form (indgang/createentry, indgang/editentry): Type, Pris and Start ("Dag"
+// here), plus the fields that say what the type is (agreed 2026-11-24 and 2026-12-06, replacing the previous system's words in the
 // name). Fields a kind doesn't use are stored as their defaults (see TicketTypesController.Apply).
 public abstract record TicketTypeFieldsDto
 {
@@ -64,9 +64,9 @@ public record CreateTicketTypeDto : TicketTypeFieldsDto;
 
 public record UpdateTicketTypeDto : TicketTypeFieldsDto;
 
-// One heading of the Infosys statistics page (entry/stats): the ticket types with the same name, with the number of
+// One heading of the previous system statistics page (entry/stats): the ticket types with the same name, with the number of
 // participants who have each. The heading is the name, with the kind of the first type under it (agreed 2026-11-25;
-// Infosys's heading was only the kind, Indgang::getProperType, so different types looked the same).
+// The previous system's heading was only the kind, Indgang::getProperType, so different types looked the same).
 public record TicketStatsGroupDto(
     string Name,
     TicketKind Kind,
@@ -78,13 +78,13 @@ public record TicketStatsGroupDto(
 // (see TicketTypesController.HasOwnDay)
 public record TicketStatsTypeDto(int Id, DateOnly Day, TicketKind Kind, bool IsAllConvention, int Count);
 
-// Infosys EntranceController (the Indgang menu): all ticket types, one type, create, edit, delete and statistics.
-// Infosys lets superuser and Infonaut use all of it; here entrance_view may look and entrance_edit may change.
+// The previous system EntranceController (the Indgang menu): all ticket types, one type, create, edit, delete and statistics.
+// The previous system lets superuser and Infonaut use all of it; here entrance_view may look and entrance_edit may change.
 [ApiController]
 [Route("api/ticket-types")]
 [Authorize(Policy = "TicketTypeView")]
 public class TicketTypesController(
-    InfosysDbContext db,
+    FastasysDbContext db,
     IOptions<ConventionOptions> convention,
     ILogger<TicketTypesController> logger
 ) : ControllerBase
@@ -98,7 +98,7 @@ public class TicketTypesController(
         reason = "inUse",
     };
 
-    // Infosys indgang/entrytypes ("Alle indgangs-typer"): sorted by name with strcmp (byte-wise, case-sensitive) and
+    // The previous system indgang/entrytypes ("Alle indgangs-typer"): sorted by name with strcmp (byte-wise, case-sensitive) and
     // ties in id order. Ordinal comparison gives the same order without depending on the database collation.
     [HttpGet]
     public async Task<ActionResult<IEnumerable<TicketTypeDto>>> GetAll()
@@ -115,7 +115,7 @@ public class TicketTypesController(
         return Ok(sorted);
     }
 
-    // Infosys indgang/entry/:id:
+    // The previous system indgang/entry/:id:
     [HttpGet("{id:int}")]
     public async Task<ActionResult<TicketTypeDto>> Get(int id)
     {
@@ -127,7 +127,7 @@ public class TicketTypesController(
         return Ok(ToDto(type, new Dictionary<int, int> { [id] = count }));
     }
 
-    // Infosys entry/stats ("Statistik")
+    // The previous system entry/stats ("Statistik")
     [HttpGet("stats")]
     public async Task<ActionResult<IEnumerable<TicketStatsGroupDto>>> GetStats()
     {
@@ -136,7 +136,7 @@ public class TicketTypesController(
         return Ok(ToStats(types, counts));
     }
 
-    // Infosys indgang/createentry ("Opret indgangs-type")
+    // The previous system indgang/createentry ("Opret indgangs-type")
     [HttpPost]
     [Authorize(Policy = "TicketTypeManagement")]
     public async Task<ActionResult<TicketTypeDto>> Create([FromBody] CreateTicketTypeDto dto)
@@ -166,7 +166,7 @@ public class TicketTypesController(
         return CreatedAtAction(nameof(Get), new { id = type.Id }, ToDto(type, new Dictionary<int, int>()));
     }
 
-    // Infosys indgang/editentry/:id: ("Opdater")
+    // The previous system indgang/editentry/:id: ("Opdater")
     [HttpPut("{id:int}")]
     [Authorize(Policy = "TicketTypeManagement")]
     public async Task<ActionResult<TicketTypeDto>> Update(int id, [FromBody] UpdateTicketTypeDto dto)
@@ -202,7 +202,7 @@ public class TicketTypesController(
         return Ok(ToDto(type, new Dictionary<int, int> { [id] = count }));
     }
 
-    // Infosys indgang/deleteentry/:id:. Infosys's foreign key from deltagere_indgang refuses to delete a type that
+    // The previous system indgang/deleteentry/:id:. The previous system's foreign key from deltagere_indgang refuses to delete a type that
     // participants have, which showed an error page; it is refused with a reason instead (agreed 2026-11-24).
     [HttpDelete("{id:int}")]
     [Authorize(Policy = "TicketTypeManagement")]
@@ -247,8 +247,8 @@ public class TicketTypesController(
         return categories.Count == 1;
     }
 
-    // Infosys EntranceModel::getEntryStats and entrystats.phtml: the types grouped by name, the headings in the order
-    // their name first appears (id order). Every type is listed, in id order. Infosys keyed the types by name and start
+    // The previous system EntranceModel::getEntryStats and entrystats.phtml: the types grouped by name, the headings in the order
+    // their name first appears (id order). Every type is listed, in id order. The previous system keyed the types by name and start
     // ($return[$type][$start] = $entry), so a later type with the same name and start hid the earlier one and its
     // count; every partout type now has the same day, so that would hide types (fixed 2026-11-25).
     public static IReadOnlyList<TicketStatsGroupDto> ToStats(
@@ -290,13 +290,13 @@ public class TicketTypesController(
         DateOnly? currentDay = null
     )
     {
-        // Infosys refuses a type that PHP's empty() calls empty, which includes "0"
+        // The previous system refuses a type that PHP's empty() calls empty, which includes "0"
         if (string.IsNullOrEmpty(dto.Name) || dto.Name == "0")
             return (false, "Type is required");
         if (dto.Name.Length > TicketType.MaxNameLength)
             return (false, $"Type can be at most {TicketType.MaxNameLength} characters");
 
-        // Infosys's create form takes digits only (ctype_digit): whole kroner, 0 or more. Its edit form took anything
+        // The previous system's create form takes digits only (ctype_digit): whole kroner, 0 or more. Its edit form took anything
         // and stored text or an empty price as 0; it is checked like create (fixed 2026-11-24).
         if (dto.Price is null or < 0)
             return (false, "Price must be a whole number of 0 or more");
@@ -310,14 +310,14 @@ public class TicketTypesController(
         if (dto.AgeGroup is { } ageGroup && !Enum.IsDefined(ageGroup))
             return (false, "Unknown age group");
 
-        // Infosys turned an empty or unreadable start into 1 January 1970 (fixed 2026-11-24)
+        // The previous system turned an empty or unreadable start into 1 January 1970 (fixed 2026-11-24)
         var hasOwnDay = HasOwnDay(kind, dto.IsAllConvention);
         if (DayToStore(dto, convention, currentDay) is not { } day)
         {
             return hasOwnDay ? (false, "Day is required") : (false, "The convention's first day is not configured");
         }
 
-        // The day is picked from the convention's days (agreed 2026-11-25; Infosys's date picker only suggested them).
+        // The day is picked from the convention's days (agreed 2026-11-25; the previous system's date picker only suggested them).
         // A type keeps a day outside them when it isn't changed. Without the dates in the configuration it can't be
         // checked.
         if (
@@ -335,7 +335,7 @@ public class TicketTypesController(
     }
 
     // The day to store. A type without a day of its own (partout, or an Alea membership; see HasOwnDay) gets the
-    // convention's first day, whatever was sent, like Infosys's partout types had (agreed 2026-11-25; the form hides
+    // convention's first day, whatever was sent, like the previous system's partout types had (agreed 2026-11-25; the form hides
     // "Dag" for it). Without that date in the configuration it keeps its day, or takes the one sent. null when there is
     // no day to store.
     public static DateOnly? DayToStore(
@@ -368,8 +368,8 @@ public class TicketTypesController(
         type.IsOfferedInSignup = dto.TicketCategoryId is null && dto.IsOfferedInSignup;
     }
 
-    // The tickets "Antal solgt" and the statistics count (Infosys EntranceModel::getNumbersSold,
-    // Indgang::getParticipantCount). Infosys counted the tickets of annulled participants too; they are left out
+    // The tickets "Antal solgt" and the statistics count (the previous system EntranceModel::getNumbersSold,
+    // Indgang::getParticipantCount). The previous system counted the tickets of annulled participants too; they are left out
     // (agreed 2026-11-25). Their tickets still exist, so they still keep a type from being deleted.
     private IQueryable<ParticipantTicket> SoldTickets() => db.ParticipantTickets.Where(t => !t.Participant.IsAnnulled);
 

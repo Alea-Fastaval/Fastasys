@@ -9,9 +9,9 @@ import { ParticipantWearComponent, wearOrderText } from './participant-wear';
 const shirt: ParticipantWearOrder = { amount: 2, name: 'T-shirt-Sort', size: 'L', unitPrice: 150, isReceived: false };
 const mug: ParticipantWearOrder = { amount: 1, name: 'Krus', size: null, unitPrice: 60, isReceived: true };
 
-describe('wearOrderText (an order in the Infosys Wear box)', () => {
+describe('wearOrderText (an order in the previous system Wear box)', () => {
   it('shows the amount, name, size, total and price for one piece', () => {
-    // Infosys wrote "300,- (150,-)"; DKK since 2026-11-21
+    // The previous system wrote "300,- (150,-)"; DKK since 2026-11-21
     expect(wearOrderText(shirt, 'stk.', 'str.')).toBe('2 stk. T-shirt-Sort, str. L — 300 DKK (150 DKK)');
   });
 
@@ -50,14 +50,14 @@ describe('ParticipantWearComponent', () => {
     ]);
   });
 
-  it('shows an empty box for a participant without orders, like Infosys', async () => {
+  it('shows an empty box for a participant without orders, like the previous system', async () => {
     const element = await render([]);
 
     expect(element.querySelectorAll('.wear-orders li').length).toBe(0);
   });
 
   it('links "Ret/slet" to the edit page for users who may change wear', async () => {
-    // Infosys deltager/updatemadwear/:id:
+    // The previous system deltager/updatemadwear/:id:
     const element = await render([shirt], true);
 
     expect(element.querySelector('app-button.edit-wear a')?.getAttribute('href')).toBe(

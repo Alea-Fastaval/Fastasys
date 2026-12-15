@@ -22,7 +22,7 @@ public sealed class AnnualCalendarTests
         const string publicPath = "/api/public/annual-calendar";
         var ct = TestContext.Current.CancellationToken;
         await using var testDb = await PostgresTestDatabase.CreateAsync(ct);
-        await using var db = new InfosysDbContext(testDb.Options);
+        await using var db = new FastasysDbContext(testDb.Options);
         await db.Database.MigrateAsync(ct);
         var admin = new User
         {

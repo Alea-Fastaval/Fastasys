@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
 
-// Infosys deltager/updatetilmelding/:id: ("Opdater Aktivitets-tilmeldinger", the "Ret/slet" link of the
+// The previous system deltager/updatetilmelding/:id: ("Opdater Aktivitets-tilmeldinger", the "Ret/slet" link of the
 // Aktivitetstilmeldinger box) and the dialog that opens when a row of that box is clicked
 public record ParticipantSignupsDto(
     int ParticipantId,
@@ -17,8 +17,8 @@ public record ParticipantSignupsDto(
     IReadOnlyList<SignupActivityOptionDto> Activities
 );
 
-// An activity the pages can offer, in id order (Infosys getAllAktiviteter has no order). The edit page's "Aktivitet"
-// select offers those with CanSignUp (Infosys kan_tilmeldes). The row dialog offers the schedules of the wish's own
+// An activity the pages can offer, in id order (the previous system getAllAktiviteter has no order). The edit page's "Aktivitet"
+// select offers those with CanSignUp (the previous system kan_tilmeldes). The row dialog offers the schedules of the wish's own
 // activity, so the activities of the participant's wishes are included even when they can't be signed up for.
 // HasGameMasters is false for an activity without game masters, which can't get a game master wish.
 public record SignupActivityOptionDto(
@@ -29,27 +29,27 @@ public record SignupActivityOptionDto(
     bool HasGameMasters,
     IReadOnlyList<SignupScheduleOptionDto> Schedules);
 
-// A schedule in the "Tid" selects, in id order. Infosys doesn't grey out busy schedules for wishes.
+// A schedule in the "Tid" selects, in id order. The previous system doesn't grey out busy schedules for wishes.
 public record SignupScheduleOptionDto(int Id, DateTime Start, DateTime End);
 
-// The edit page's "Opdater" (Infosys afvikling_id[], type[] and prioritet[])
+// The edit page's "Opdater" (the previous system afvikling_id[], type[] and prioritet[])
 public record UpdateParticipantSignupsDto(IReadOnlyList<ParticipantSignupChoiceDto> Signups);
 
 public record ParticipantSignupChoiceDto(int ScheduleId, RunSeatRole Role, int Priority);
 
-// The row dialog's "Opdater" (Infosys deltager/ajax/updateschedule): the wish's new schedule, role and priority
+// The row dialog's "Opdater" (the previous system deltager/ajax/updateschedule): the wish's new schedule, role and priority
 public record UpdateSignupDto(int ScheduleId, RunSeatRole Role, int Priority);
 
 // "fine", or "conflict" with the player wishes at the same time that the user must sort ("Sorter efter prioritet")
 public record SignupUpdateResultDto(string Status, IReadOnlyList<ParticipantActivitySignupDto> Conflicts);
 
-// Infosys deltager/ajax/updateschedulepriorities: the schedules of the player wishes in the order the user sorted them
+// The previous system deltager/ajax/updateschedulepriorities: the schedules of the player wishes in the order the user sorted them
 public record SignupPrioritiesDto(IReadOnlyList<int> ScheduleIds);
 
-// Infosys ParticipantController::updateTilmeldinger, ajaxUpdateSchedule, ajaxUpdateSchedulePriorities and
-// ajaxRemoveSchedule. Infosys lets every role with ParticipantController/* use them, so here the right to edit
+// The previous system ParticipantController::updateTilmeldinger, ajaxUpdateSchedule, ajaxUpdateSchedulePriorities and
+// ajaxRemoveSchedule. The previous system lets every role with ParticipantController/* use them, so here the right to edit
 // participants is enough (agreed 2026-11-13). Fixed on 2026-11-13, as agreed: the server refuses an activity-locked
-// participant (Infosys only hid the link), a wish is changed or removed by schedule and role (Infosys hit both wishes
+// participant (the previous system only hid the link), a wish is changed or removed by schedule and role (the previous system hit both wishes
 // on a schedule with a game master and a player wish), and errors are reported instead of dropped.
 [ApiController]
 [Route("api/participants/{participantId:int}/signups")]
@@ -64,14 +64,14 @@ public class ParticipantSignupsController : ControllerBase
     private static readonly object NotSignedUp = new { message = "Participant is not signed up for the schedule", reason = "notSignedUp" };
     private static readonly object AlreadySignedUp = new { message = "Participant is already signed up for the schedule", reason = "alreadySignedUp" };
     private static readonly object NoGameMasters = new { message = "The activity has no game masters", reason = "noGameMasters" };
-    // A cancelled schedule (not in Infosys) gets no new wishes, like it gets no new runs or seats (agreed 2026-11-21).
+    // A cancelled schedule (not in the previous system) gets no new wishes, like it gets no new runs or seats (agreed 2026-11-21).
     // Its existing wishes can still have their priority changed or be removed.
     private static readonly object Cancelled = new { message = "Schedule is cancelled", reason = "cancelled" };
 
-    private readonly InfosysDbContext _db;
+    private readonly FastasysDbContext _db;
     private readonly ILogger<ParticipantSignupsController> _logger;
 
-    public ParticipantSignupsController(InfosysDbContext db, ILogger<ParticipantSignupsController> logger)
+    public ParticipantSignupsController(FastasysDbContext db, ILogger<ParticipantSignupsController> logger)
     {
         _db = db;
         _logger = logger;
@@ -105,11 +105,11 @@ public class ParticipantSignupsController : ControllerBase
         return Ok(new ParticipantSignupsDto(participantId, signups.Select(s => s.ToDto()).ToList(), activities));
     }
 
-    // The edit page's "Opdater": Infosys ParticipantModel::updateTilmeldinger. The list replaces the participant's
-    // wishes: a wish on a schedule and role in the list is kept with the list's priority (Infosys kept the old priority),
+    // The edit page's "Opdater": the previous system ParticipantModel::updateTilmeldinger. The list replaces the participant's
+    // wishes: a wish on a schedule and role in the list is kept with the list's priority (the previous system kept the old priority),
     // the others are removed, and the new ones are added. The same schedule and role can't be in the list twice
-    // (Infosys's page could add it twice), and a game master wish for an activity without game masters is refused
-    // (Infosys dropped it silently).
+    // (the previous system's page could add it twice), and a game master wish for an activity without game masters is refused
+    // (the previous system dropped it silently).
     [HttpPut]
     public async Task<IActionResult> Update(int participantId, [FromBody] UpdateParticipantSignupsDto dto)
     {
@@ -173,7 +173,7 @@ public class ParticipantSignupsController : ControllerBase
         return NoContent();
     }
 
-    // The row dialog's "Opdater": Infosys ParticipantModel::updateSchedule. A game master wish gets priority 1. Moving
+    // The row dialog's "Opdater": the previous system ParticipantModel::updateSchedule. A game master wish gets priority 1. Moving
     // the wish to a schedule and role the participant already has is refused ("Kan ikke flytte afvikling - deltageren
     // er allerede tilmeldt afviklingen der flyttes til"). Afterwards a player wish is checked for priority conflicts
     // with the participant's other player wishes at the same time (see SignupRules.HasPriorityConflict).
@@ -231,7 +231,7 @@ public class ParticipantSignupsController : ControllerBase
             : Ok(new SignupUpdateResultDto(FineStatus, []));
     }
 
-    // "Sorter efter prioritet": Infosys ParticipantModel::updateSignupPriorities. The player wishes on the listed
+    // "Sorter efter prioritet": the previous system ParticipantModel::updateSignupPriorities. The player wishes on the listed
     // schedules get 1, 2, 3 and then 4 for the rest, in the listed order.
     [HttpPut("priorities")]
     public async Task<IActionResult> UpdatePriorities(int participantId, [FromBody] SignupPrioritiesDto dto)
@@ -260,7 +260,7 @@ public class ParticipantSignupsController : ControllerBase
         return NoContent();
     }
 
-    // The row dialog's "Slet": Infosys ParticipantModel::removeParticipantSchedule
+    // The row dialog's "Slet": the previous system ParticipantModel::removeParticipantSchedule
     [HttpDelete("{scheduleId:int}/{role}")]
     public async Task<IActionResult> Delete(int participantId, int scheduleId, RunSeatRole role)
     {

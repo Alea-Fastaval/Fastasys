@@ -14,7 +14,7 @@ public class HeroCoordinationMigrationPostgresTests
         const string heroMigration = "20261212192731_LinkHeroForceAvailability";
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(votingMigration, ct);
         await db.Database.ExecuteSqlRawAsync(

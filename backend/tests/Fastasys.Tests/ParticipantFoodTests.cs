@@ -10,10 +10,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Fastasys.Tests;
 
-// Pins the Mad part of Infosys's "Rediger indgang, mad og wear" page (deltager/updatemadwear,
+// Pins the Mad part of the previous system's "Rediger indgang, mad og wear" page (deltager/updatemadwear,
 // ParticipantModel::handleFoodUpdate), ported on 2026-12-13 onto main's food orders: "Tilføj" adds a dish on a day,
 // each row has its portions (agreed 2026-12-13), "Slet" removes a row, and "Opdater" replaces the list. Kept orders
-// keep their handouts (Infosys's delete and re-insert reset "Udleveret"), and handed-out or offered portions can't be
+// keep their handouts (the previous system's delete and re-insert reset "Udleveret"), and handed-out or offered portions can't be
 // taken away (main's rule).
 public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
 {
@@ -32,16 +32,16 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
     private const int Deleted = 14;
     private const int Sandwich = 15;
 
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var context = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        var context = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
         context.Database.EnsureCreated();
         return context;
     }
 
-    private static ParticipantFoodController Food(InfosysDbContext db) =>
+    private static ParticipantFoodController Food(FastasysDbContext db) =>
         new(db, NullLogger<ParticipantFoodController>.Instance);
 
     private static T Value<T>(ActionResult<T> result) =>
@@ -50,7 +50,7 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
     // Participant 1 has Thursday's Lasagne (3 portions: 2 handed out, 1 handout undone), Thursday's breakfast (1
     // portion, offered on the marketplace), Wednesday's dinner (1 portion) and Thursday's Grøntsagslasagne with 0
     // portions. Participant 2 (annulled) has Wednesday's dinner.
-    private static async Task SeedAsync(InfosysDbContext db)
+    private static async Task SeedAsync(FastasysDbContext db)
     {
         db.Participants.AddRange(
             new Participant
@@ -170,7 +170,7 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
     private static ParticipantFoodOrderFieldsDto Wanted(int foodTypeId, int day, int quantity) =>
         new(foodTypeId, Day(day), quantity);
 
-    private static async Task<Dictionary<(int, int, DateTime), int>> QuantitiesAsync(InfosysDbContext db) =>
+    private static async Task<Dictionary<(int, int, DateTime), int>> QuantitiesAsync(FastasysDbContext db) =>
         await db
             .ParticipantFoods.AsNoTracking()
             .ToDictionaryAsync(o => (o.ParticipantId, o.FoodTypeId, o.Date), o => o.Quantity, Ct);
@@ -292,7 +292,7 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
             },
             await QuantitiesAsync(db)
         );
-        // The handouts and the offer are still there ("Udleveret" isn't reset, unlike Infosys)
+        // The handouts and the offer are still there ("Udleveret" isn't reset, unlike the previous system)
         Assert.Equal(3, await db.FoodHandouts.CountAsync(Ct));
         Assert.Equal(2, await db.FoodOffers.CountAsync(Ct));
     }
@@ -361,9 +361,9 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
     }
 
     [Fact]
-    public async Task Update_AnAnnulledParticipantsFood_CanBeChanged_LikeInfosys()
+    public async Task Update_AnAnnulledParticipantsFood_CanBeChanged()
     {
-        // Main's food page refuses annulled participants; Infosys's edit page, and this page's tickets and wear, don't
+        // Main's food page refuses annulled participants; the previous system's edit page, and this page's tickets and wear, don't
         using var db = CreateDbContext();
         await SeedAsync(db);
 

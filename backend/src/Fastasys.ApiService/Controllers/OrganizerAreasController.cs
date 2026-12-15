@@ -28,7 +28,7 @@ public record OrganizerAreaInput(
 [Route("api/organizer-areas")]
 [Authorize(Roles = RequireActiveAdminFilter.Role)]
 [TypeFilter(typeof(RequireActiveAdminFilter))]
-public class OrganizerAreasController(InfosysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
+public class OrganizerAreasController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)

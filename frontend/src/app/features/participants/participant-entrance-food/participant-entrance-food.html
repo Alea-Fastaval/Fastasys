@@ -26,7 +26,7 @@
   <div class="line meals">
     <strong>{{ 'participants.entranceFood.meals' | translate }}:</strong>
     @if (meals().length) {
-    <!-- Infosys shows no list for a participant without meals -->
+    <!-- The previous system shows no list for a participant without meals -->
     <ul class="meal-list">
       @for (meal of meals(); track $index) {
       <li>

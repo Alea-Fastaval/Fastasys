@@ -18,7 +18,7 @@ public class ActivitySettingsTests(TestWebApplicationFactory factory) : IClassFi
             return factory.CreateClient();
         var username = $"settings-{Guid.NewGuid():N}";
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var role = new Role { Name = admin ? "Admin" : username };
         role.RolePrivileges.Add(
             new RolePrivilege
@@ -81,7 +81,7 @@ public class ActivitySettingsTests(TestWebApplicationFactory factory) : IClassFi
         int runId;
         using (var scope = factory.Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             var run = new Run
             {
                 Number = 1,

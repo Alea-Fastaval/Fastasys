@@ -6,7 +6,7 @@
     <app-button appearance="primary" class="photo-upload" [route]="['/participants', participantId(), 'photo']"
       >{{ 'participants.idCard.photoUpload' | translate }}</app-button
     >
-    <!-- Infosys opens the card in a new tab -->
+    <!-- The previous system opens the card in a new tab -->
     <app-button class="show-id-card" [href]="'/id-cards?ids=' + participantId()" target="_blank"
       >{{ 'participants.idCard.idCard' | translate }}</app-button
     >

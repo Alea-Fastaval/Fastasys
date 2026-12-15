@@ -1,6 +1,6 @@
 import { ActivityType } from './activities.types';
 
-// Infosys pladser.type: spiller, spilleder
+// The previous system pladser.type: spiller, spilleder
 export const RUN_SEAT_ROLES = ['Player', 'GameMaster'] as const;
 export type RunSeatRole = (typeof RUN_SEAT_ROLES)[number];
 
@@ -12,7 +12,7 @@ export interface RunSeat {
   role: RunSeatRole;
 }
 
-// Infosys: hold
+// The previous system: hold
 export interface Run {
   isCancelled: boolean;
   id: number;

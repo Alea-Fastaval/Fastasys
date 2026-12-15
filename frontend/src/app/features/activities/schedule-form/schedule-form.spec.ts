@@ -48,7 +48,7 @@ describe('toScheduleForm across the switch to summer time (28 March 2027)', () =
 describe('withDefaultRoom', () => {
   const form = { start: '2027-03-24T10:00', end: '2027-03-24T14:00' };
 
-  it('selects the first room for a schedule without a meeting room, like the Infosys select', () => {
+  it('selects the first room for a schedule without a meeting room, like the previous system select', () => {
     expect(withDefaultRoom({ ...form, roomId: null }, rooms).roomId).toBe(4);
   });
 
@@ -157,7 +157,7 @@ describe('ScheduleFormComponent', () => {
     req.flush(schedule);
   });
 
-  it('sends a time from the skipped hour on 28 March 2027 as the hour after, like Infosys', async () => {
+  it('sends a time from the skipped hour on 28 March 2027 as the hour after, like the previous system', async () => {
     const { component } = await setup();
     load();
 
@@ -170,7 +170,7 @@ describe('ScheduleFormComponent', () => {
     req.flush(schedule);
   });
 
-  it('returns to the activity with the Infosys error when the update is refused', async () => {
+  it('returns to the activity with the previous system error when the update is refused', async () => {
     const { component, navigate, flash } = await setup();
     load();
 
@@ -251,7 +251,7 @@ describe('ScheduleFormComponent', () => {
     expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.scheduleDeleteHasSignups');
   });
 
-  it('shows the Infosys error when the delete fails for another reason', async () => {
+  it('shows the previous system error when the delete fails for another reason', async () => {
     const { component, flash } = await setup();
     load();
 
@@ -273,7 +273,7 @@ describe('ScheduleFormComponent', () => {
     expect(flash).not.toHaveBeenCalled();
   });
 
-  it('shows the Infosys not-found text for an unknown schedule', async () => {
+  it('shows the previous system not-found text for an unknown schedule', async () => {
     const { component, fixture, render } = await setup();
 
     httpMock.expectOne('/api/activities/5').flush(activity);

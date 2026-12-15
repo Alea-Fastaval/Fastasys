@@ -144,7 +144,7 @@ public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestW
         int scheduleId;
         using (var scope = factory.Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             var starts = new DateTime(2027, 3, 25, 16, 0, 0, DateTimeKind.Utc);
             var schedule = new Schedule
             {
@@ -167,7 +167,7 @@ public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestW
         Assert.Equal("roomInUse", error.GetProperty("reason").GetString());
 
         using var verification = factory.Services.CreateScope();
-        var database = verification.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var database = verification.ServiceProvider.GetRequiredService<FastasysDbContext>();
         Assert.True(await database.Rooms.AnyAsync(candidate => candidate.Id == room.Id, Ct));
         var stored = await database.Schedules.SingleAsync(schedule => schedule.Id == scheduleId, Ct);
         Assert.Equal(hasRun ? (int?)null : room.Id, stored.RoomId);

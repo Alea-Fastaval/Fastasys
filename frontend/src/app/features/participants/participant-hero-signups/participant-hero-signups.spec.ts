@@ -31,7 +31,7 @@ describe('weekdayOf (the day of a date in Denmark)', () => {
   });
 });
 
-describe('heroSignupPeriodText (a period in the Infosys Heltestyrken, Tilmeldinger box)', () => {
+describe('heroSignupPeriodText (a period in the previous system Heltestyrken, Tilmeldinger box)', () => {
   it("shows the day's name and the hours, like getMeaningfulPeriod with danishDayNames", () => {
     expect(heroSignupPeriodText(kitchen, weekday => danish[weekday])).toBe('Onsdag 7-12');
     expect(heroSignupPeriodText(sunday, weekday => danish[weekday])).toBe('Søndag 17-22');
@@ -56,14 +56,14 @@ describe('ParticipantHeroSignupsComponent', () => {
     return fixture.nativeElement as HTMLElement;
   };
 
-  it('shows "Alle" for a period for any category (Infosys showed no name)', async () => {
+  it('shows "Alle" for a period for any category (the previous system showed no name)', async () => {
     const element = await render([{ category: null, date: '2027-03-24', hours: '12-17' }]);
 
     expect(element.querySelector('.category strong')?.textContent?.trim()).toBe('participants.heroSignups.anyCategory');
   });
 
   it('links "Ret/slet" to the edit page for users who may change it', async () => {
-    // Infosys deltager/updategdstilmeldinger/:id:, hidden from its Read-only roles
+    // The previous system deltager/updategdstilmeldinger/:id:, hidden from its Read-only roles
     expect((await render([kitchen], true)).querySelector('app-button.edit-hero-signups a')?.getAttribute('href')).toBe(
       '/participants/7/hero-availability',
     );
@@ -84,7 +84,7 @@ describe('ParticipantHeroSignupsComponent', () => {
     expect(element.querySelector('.category strong')?.textContent?.trim()).toBe('Forplejning');
   });
 
-  it('shows no rows for a participant without signups, like Infosys', async () => {
+  it('shows no rows for a participant without signups, like the previous system', async () => {
     const element = await render([]);
 
     expect(element.querySelectorAll('.hero-table tr').length).toBe(0);

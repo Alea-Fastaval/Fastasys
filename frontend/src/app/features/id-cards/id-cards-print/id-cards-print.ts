@@ -7,8 +7,8 @@ import { TranslatePipe } from '@shared/pipes';
 import { QueryParamsService } from '@shared/services';
 import { IdCardRendererService, RenderedCard } from '../id-card-renderer.service';
 
-// Infosys id-card/render?ids=1-2-3 (the "Idkort" button of the participant page): the participants' ID cards.
-// Infosys drew them on the server and made the browser save them as idcards.pdf, laid out on A4 pages with cut lines.
+// The previous system id-card/render?ids=1-2-3 (the "Idkort" button of the participant page): the participants' ID cards.
+// The previous system drew them on the server and made the browser save them as idcards.pdf, laid out on A4 pages with cut lines.
 // Here the browser draws them and lays them out the same way at 300 DPI; "Print" opens the browser's print dialog,
 // which can also save a PDF (agreed 2026-11-18).
 @Component({

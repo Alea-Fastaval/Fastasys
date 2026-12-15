@@ -214,7 +214,7 @@ describe('ActivityDetailComponent', () => {
     expect(text).not.toContain('ageMax');
   });
 
-  it('shows the Infosys not-found text for an unknown id', () => {
+  it('shows the previous system not-found text for an unknown id', () => {
     const fixture = render();
 
     httpMock
@@ -264,7 +264,7 @@ describe('ActivityDetailComponent', () => {
     expect(component.busy()).toBe(false);
   });
 
-  it('shows the Infosys error when no run can be created', () => {
+  it('shows the previous system error when no run can be created', () => {
     const fixture = renderLoaded();
     const component = fixture.componentInstance;
 
@@ -364,7 +364,7 @@ describe('ActivityDetailComponent', () => {
     expect(component.schedules()[0].isCancelled).toBe(true);
   });
 
-  it('shows the Infosys error when the schedule cannot be created', () => {
+  it('shows the previous system error when the schedule cannot be created', () => {
     const fixture = renderLoaded([]);
     const component = fixture.componentInstance;
 
@@ -378,7 +378,7 @@ describe('ActivityDetailComponent', () => {
     expect(component.message()).toEqual({ type: 'error', key: 'activities.messages.scheduleCreateFailed' });
   });
 
-  // --- The "Tilmeldinger" table and dragging (Infosys visaktivitet.phtml and activity.js) ---
+  // --- The "Tilmeldinger" table and dragging (the previous system visaktivitet.phtml and activity.js) ---
 
   const row = (overrides: Partial<SignupPoolRow>): SignupPoolRow => ({
     participantId: 30,
@@ -441,7 +441,7 @@ describe('ActivityDetailComponent', () => {
     expect(anna.querySelector('.flag')?.textContent).toBe('DK');
     expect(anna.getAttribute('title')).toContain('participants.notes.commentNote: Glæder mig');
     expect(anna.getAttribute('draggable')).toBe('true');
-    // Busy: grey and not draggable, with Infosys's title on the name
+    // Busy: grey and not draggable, with the previous system's title on the name
     expect(shown[1].classList).toContain('busy');
     expect(shown[1].getAttribute('draggable')).toBeNull();
     expect(shown[1].querySelector('a')?.getAttribute('title')).toBe('activities.signups.busy');
@@ -480,7 +480,7 @@ describe('ActivityDetailComponent', () => {
     component.endDrag();
 
     httpMock.expectOne(r => r.url === '/api/runs/21/seats/11' && r.method === 'DELETE').flush(fullRun);
-    // They keep the role of their seat (agreed 2026-11-14; Infosys gave them the role of their last row: player)
+    // They keep the role of their seat (agreed 2026-11-14; the previous system gave them the role of their last row: player)
     const req = httpMock.expectOne(r => r.url === '/api/runs/20/seats' && r.method === 'POST');
     expect(req.request.body).toEqual({ participantId: 11, role: 'GameMaster' });
     req.flush(emptyRun);
@@ -507,7 +507,7 @@ describe('ActivityDetailComponent', () => {
     // Busy and activity-locked rows
     component.startRowDrag(dragEvent(), 9, signups[0].signups[2]);
     expect(component.dragging()).toBeNull();
-    // A participant on a run without a wish on the schedule can't be dragged off it (Infosys has no row for them)
+    // A participant on a run without a wish on the schedule can't be dragged off it (the previous system has no row for them)
     expect(component.canDragSeat(9, 99)).toBe(false);
 
     httpMock.expectNone(r => r.url.startsWith('/api/runs'));

@@ -9,7 +9,7 @@
   <p class="error">{{ 'participants.messages.' + key | translate }}</p>
   }
 
-  <!-- Infosys shows the headers even when the participant has no wishes -->
+  <!-- The previous system shows the headers even when the participant has no wishes -->
   <table class="signup-table" [class.editable]="canEdit()">
     <thead>
       <tr>
@@ -95,7 +95,7 @@
   </table>
 
   @if (conflicts(); as list) {
-  <!-- Infosys's "Sorter efter prioritet" dialog: the wishes at the same time, sorted by dragging -->
+  <!-- The previous system's "Sorter efter prioritet" dialog: the wishes at the same time, sorted by dragging -->
   <div class="conflict-sort">
     <h4>{{ 'participants.signups.sortTitle' | translate }}</h4>
     <ol cdkDropList (cdkDropListDropped)="drop($event)">

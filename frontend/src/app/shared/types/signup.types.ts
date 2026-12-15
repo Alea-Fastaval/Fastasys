@@ -1,4 +1,4 @@
-// The signup form's pages and config modules, in Infosys's JSON shape (include/signup/pages/*.json and
+// The signup form's pages and config modules, in the previous system's JSON shape (include/signup/pages/*.json and
 // include/signup/config/*.json). The keys are the document's own ("en"/"da", "infosys_id"), not camelCase, because the
 // signup reads the documents as they are.
 

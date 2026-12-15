@@ -18,7 +18,7 @@ public sealed class PostgresFactAttribute : FactAttribute
 /// <summary>Creates and drops only a generated database, never the database in FASTASYS_TEST_POSTGRES.</summary>
 internal sealed class PostgresTestDatabase(string connectionString, string name) : IAsyncDisposable
 {
-    public DbContextOptions<InfosysDbContext> Options { get; } = new DbContextOptionsBuilder<InfosysDbContext>()
+    public DbContextOptions<FastasysDbContext> Options { get; } = new DbContextOptionsBuilder<FastasysDbContext>()
         .UseNpgsql(new NpgsqlConnectionStringBuilder(connectionString) { Database = name, Pooling = false }.ConnectionString).Options;
 
     public static async Task<PostgresTestDatabase> CreateAsync(CancellationToken ct)

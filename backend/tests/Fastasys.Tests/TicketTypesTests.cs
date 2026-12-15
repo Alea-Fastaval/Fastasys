@@ -11,16 +11,16 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.Tests;
 
-// Pins Infosys's Indgang pages (EntranceController) and the tickets on the participant (deltagere_indgang), ported on
+// Pins the previous system's Indgang pages (EntranceController) and the tickets on the participant (deltagere_indgang), ported on
 // 2026-11-24 with explicit kind fields instead of words in the name and the four agreed bug fixes.
 public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var context = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        var context = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
         context.Database.EnsureCreated();
         return context;
@@ -33,10 +33,10 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         End = new DateOnly(2027, 3, 29),
     };
 
-    private static TicketTypesController Types(InfosysDbContext db) =>
+    private static TicketTypesController Types(FastasysDbContext db) =>
         new(db, Options.Create(Convention), NullLogger<TicketTypesController>.Instance);
 
-    private static ParticipantTicketsController Tickets(InfosysDbContext db) =>
+    private static ParticipantTicketsController Tickets(FastasysDbContext db) =>
         new(db, NullLogger<ParticipantTicketsController>.Instance);
 
     private static TicketType Type(
@@ -80,7 +80,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
 
     private static async Task SeedAsync(
-        InfosysDbContext db,
+        FastasysDbContext db,
         IEnumerable<TicketType> types,
         params (int Participant, int Type)[] tickets
     )
@@ -105,7 +105,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
     [Fact]
     public async Task GetAll_SortsByNameLikeStrcmp_WithTheNumberSold()
     {
-        // Infosys entryTypes: usort with strcmp (byte-wise, so capitals first), ties in id order; "Antal solgt"
+        // The previous system entryTypes: usort with strcmp (byte-wise, so capitals first), ties in id order; "Antal solgt"
         // counts every participant who has the type
         using var db = CreateDbContext();
         await SeedAsync(
@@ -130,7 +130,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
     [Fact]
     public async Task TheCountsLeaveOutAnnulledParticipants()
     {
-        // Infosys counted the tickets of annulled participants too; they are left out (agreed 2026-11-25), in "Antal
+        // The previous system counted the tickets of annulled participants too; they are left out (agreed 2026-11-25), in "Antal
         // solgt" and in the statistics. Their tickets still keep the type from being deleted.
         using var db = CreateDbContext();
         await SeedAsync(
@@ -214,7 +214,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         new()
         {
             { ValidCreate(), true },
-            // Infosys: empty($post->type), which is also true for "0"
+            // The previous system: empty($post->type), which is also true for "0"
             { ValidCreate() with { Name = null }, false },
             { ValidCreate() with { Name = "" }, false },
             { ValidCreate() with { Name = "0" }, false },
@@ -222,11 +222,11 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             // indgang.type is varchar(64)
             { ValidCreate() with { Name = new string('x', 64) }, true },
             { ValidCreate() with { Name = new string('x', 65) }, false },
-            // Infosys create: ctype_digit, whole kroner of 0 or more
+            // The previous system create: ctype_digit, whole kroner of 0 or more
             { ValidCreate() with { Price = 0 }, true },
             { ValidCreate() with { Price = -1 }, false },
             { ValidCreate() with { Price = null }, false },
-            // Infosys turned an empty start into 1970-01-01 (fixed 2026-11-24)
+            // The previous system turned an empty start into 1970-01-01 (fixed 2026-11-24)
             { DayTicket() with { Day = null }, false },
             // The day is one of the convention's days (agreed 2026-11-25)
             { DayTicket() with { Day = new DateOnly(2027, 3, 29) }, true },
@@ -347,7 +347,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
     [Fact]
     public async Task Update_ChecksThePriceLikeCreate()
     {
-        // Infosys's edit form stored any price ("abc" or empty became 0); it is checked like create (fixed 2026-11-24)
+        // The previous system's edit form stored any price ("abc" or empty became 0); it is checked like create (fixed 2026-11-24)
         using var db = CreateDbContext();
         await SeedAsync(db, [Type(1, "Indgang - Enkelt")]);
         var update = new UpdateTicketTypeDto
@@ -385,7 +385,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
     [Fact]
     public async Task Update_KeepsADayOutsideTheConvention_ButDoesntMoveToOne()
     {
-        // Infosys's own Billetgebyr was for a day in February, before the convention
+        // The previous system's own Billetgebyr was for a day in February, before the convention
         using var db = CreateDbContext();
         var fee = Type(1, "Billetgebyr", kind: TicketKind.Other);
         fee.Day = new DateOnly(2027, 2, 3);
@@ -408,7 +408,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
     [Fact]
     public async Task CreateAndUpdate_StoreTheSignupFields()
     {
-        // The fields that replace Infosys's words in the name for the signup (agreed 2026-12-06): "Indgang - Partout -
+        // The fields that replace the previous system's words in the name for the signup (agreed 2026-12-06): "Indgang - Partout -
         // Arrangør - Alea" for a young organizer who is an Alea member, not offered in the signup
         using var db = CreateDbContext();
         var dto = ValidCreate() with
@@ -537,7 +537,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
     [Fact]
     public async Task Delete_RefusesATypeThatParticipantsHave()
     {
-        // Infosys's foreign key from deltagere_indgang refused it with an error page; it is refused with a reason
+        // The previous system's foreign key from deltagere_indgang refused it with an error page; it is refused with a reason
         using var db = CreateDbContext();
         await SeedAsync(db, [Type(1, "Indgang - Partout"), Type(2, "Ottofest")], (1, 1));
 
@@ -598,7 +598,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
     [Fact]
     public void ToStats_ListsEveryTypeWithTheSameNameAndDay()
     {
-        // Infosys keyed the types by name and start, so a later type with the same name and start hid the earlier one
+        // The previous system keyed the types by name and start, so a later type with the same name and start hid the earlier one
         // and its count. Every partout type has the same day now, so they would hide each other (fixed 2026-11-25).
         var types = new List<TicketType>
         {
@@ -670,8 +670,8 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
     [Fact]
     public async Task ParticipantTickets_UpdateReplacesTheTickets()
     {
-        // Infosys handleEntranceUpdate deletes the participant's tickets and inserts the posted ones. An id that isn't
-        // a ticket type is skipped, as in Infosys; a type posted twice is kept once (Infosys crashed, fixed 2026-11-24).
+        // The previous system handleEntranceUpdate deletes the participant's tickets and inserts the posted ones. An id that isn't
+        // a ticket type is skipped, as in the previous system; a type posted twice is kept once (the previous system crashed, fixed 2026-11-24).
         using var db = CreateDbContext();
         await SeedAsync(
             db,
@@ -702,7 +702,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             return factory.CreateClient();
         var username = $"tickets-{Guid.NewGuid():N}";
         using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<InfosysDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var role = new Role { Name = username };
         role.RolePrivileges.Add(
             new RolePrivilege

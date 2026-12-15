@@ -167,7 +167,7 @@ describe('editorValue', () => {
   });
 });
 
-describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
+describe('ParticipantDetailComponent (the previous system deltager/visdeltager)', () => {
   let httpMock: HttpTestingController;
 
   afterEach(() => {
@@ -247,7 +247,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(element.textContent).toContain('Testa');
     expect(element.textContent).toContain('03-02-2001');
     expect(element.textContent).toContain('Brætspilsdesigner');
-    // Infosys shows the raw set values
+    // The previous system shows the raw set values
     expect(element.textContent).toContain('dansk, engelsk');
     expect(element.textContent).toContain('organizer');
     // Annulleret: Ja in red
@@ -256,7 +256,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     const notes = element.querySelectorAll('.notes app-card');
     expect(notes.length).toBe(4);
     expect(element.textContent).toContain('Glæder mig');
-    // The boxes are in Infosys's order and say that their features are not ported while the API sends no data
+    // The boxes are in the previous system's order and say that their features are not ported while the API sends no data
     const boxes = [...element.querySelectorAll('.info-boxes > *')].map(box => box.tagName.toLowerCase());
     expect(boxes).toEqual([
       'app-participant-entrance-food',
@@ -276,7 +276,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(element.querySelector('.info-boxes app-participant-sleeping .not-ported')).not.toBeNull();
     // The Pris breakdown is ported too
     expect(element.querySelector('.info-boxes app-participant-price .price-breakdown')).not.toBeNull();
-    // Aktiviteter comes after the notes, as in Infosys
+    // Aktiviteter comes after the notes, as in the previous system
     expect(element.querySelector('.notes + .activity-boxes app-participant-activities')).not.toBeNull();
     expect(element.querySelector('app-participant-activities .activity-table tbody')?.textContent).toContain(
       'Andet spil',
@@ -298,7 +298,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(edit?.getAttribute('href') ?? null).toBe(isShown ? '/participants/7/entrance-food-wear' : null);
   });
 
-  it("shows Infosys's buttons above the page, disabled until they are ported", async () => {
+  it("shows the previous system's buttons above the page, disabled until they are ported", async () => {
     // The fixture's participant is annulled, so there is no check-in
     const { element } = await setup();
 
@@ -335,7 +335,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     );
   });
 
-  // Infosys participant.js checkIn: the participant owes 150, so the page asks first, then checks in and reloads
+  // The previous system participant.js checkIn: the participant owes 150, so the page asks first, then checks in and reloads
   it('checks the participant in after "Marker betalt og fortsæt" and shows the balance', async () => {
     const owing: Participant = {
       ...participant,
@@ -381,7 +381,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(without.element.querySelector('.in-hero-force dd')?.textContent?.trim()).toBe('common.no');
   });
 
-  it('shows Tilmeldt in white on red for a late signup, like Infosys', async () => {
+  it('shows Tilmeldt in white on red for a late signup, like the previous system', async () => {
     const late = await setup({ ...participant, details: { ...details, isLateSignup: true } });
     const signedUp = late.element.querySelector('.signed-up');
     expect(signedUp?.textContent?.trim()).toBe('2026-11-01');
@@ -418,7 +418,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(viewer.element.querySelector('.under-18-tag')).not.toBeNull();
   });
 
-  it('repeats "Vis forrige" and "Vis næste" at the bottom of the page, like Infosys', async () => {
+  it('repeats "Vis forrige" and "Vis næste" at the bottom of the page, like the previous system', async () => {
     const { element } = await setup();
 
     const links = [...element.querySelectorAll('.page-footer a')].map(a => a.getAttribute('href'));
@@ -481,7 +481,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
   it('shows the Aktivitetstilmeldinger box after Aktiviteter and reloads the participant when a wish changes', async () => {
     const { fixture, element } = await setup();
 
-    // Infosys's two rows: Aktiviteter | Heltestyrke, Opgaver and Aktivitetstilmeldinger | Heltestyrken, Tilmeldinger
+    // The previous system's two rows: Aktiviteter | Heltestyrke, Opgaver and Aktivitetstilmeldinger | Heltestyrken, Tilmeldinger
     const boxes = [...element.querySelectorAll('.activity-boxes > *')].map(box => box.tagName.toLowerCase());
     expect(boxes).toEqual([
       'app-participant-activities',
@@ -520,7 +520,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
   });
 
   it('has no seat editor link for users who may not edit activities, or when the participant is activity-locked', async () => {
-    // Infosys hides "Ret/slet" when Aktivitets-låst is ja; without Activity-admin, Infonaut or admin it shows "no access"
+    // The previous system hides "Ret/slet" when Aktivitets-låst is ja; without Activity-admin, Infonaut or admin it shows "no access"
     const withoutRight = await setup(participant, false);
     expect(withoutRight.element.querySelector('app-button.edit-seats a')).toBeNull();
 
@@ -536,7 +536,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     expect(element.textContent).toContain('Testa');
     expect(element.querySelector('.notes')).toBeNull();
     expect(element.querySelector('.editable')).toBeNull();
-    // Infosys hides the Indgang/Mad, IDkort, Soveplads and Wear boxes from its Read-only roles too, but shows them the
+    // The previous system hides the Indgang/Mad, IDkort, Soveplads and Wear boxes from its Read-only roles too, but shows them the
     // Pris breakdown
     const boxes = [...element.querySelectorAll('.info-boxes > *')].map(box => box.tagName.toLowerCase());
     expect(boxes).toEqual(['app-participant-price']);
@@ -545,7 +545,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
     // Clicking does nothing
     component.startEdit(field(component, 'firstName'), shown(component));
     expect(component.editor()).toBeNull();
-    // Of the buttons, Infosys's Read-only role can use the character sheet and the payment mode
+    // Of the buttons, the previous system's Read-only role can use the character sheet and the payment mode
     const actions = [...element.querySelectorAll<HTMLElement>('app-participant-actions .action')].map(
       a => a.dataset['action'],
     );
@@ -600,7 +600,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
   });
 
   it('shows the boxes below the notes, read-only, to viewers who may view activities', async () => {
-    // Infosys's "Read-only activity" role (agreed 2026-11-18): the API sends the programme but not the details
+    // The previous system's "Read-only activity" role (agreed 2026-11-18): the API sends the programme but not the details
     const { element } = await setup({ ...participant, canEdit: false, details: null }, true);
 
     expect(element.querySelector('.notes')).toBeNull();
@@ -652,7 +652,7 @@ describe('ParticipantDetailComponent (Infosys deltager/visdeltager)', () => {
   });
 
   it('shows pronouns not given yet blank and saves only once some are picked', async () => {
-    // Infosys showed "Ingen" and could save it; since 2026-11-21 nobody can be given no pronouns
+    // The previous system showed "Ingen" and could save it; since 2026-11-21 nobody can be given no pronouns
     const { component, fixture, element } = await setup({ ...participant, pronouns: 'none' });
     const def = field(component, 'pronouns');
     const editing = () => {

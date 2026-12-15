@@ -8,7 +8,7 @@ using static Fastasys.ApiService.Services.SignupEngine;
 
 namespace Fastasys.Tests;
 
-// Pins the signup's dry run (Infosys SignupApiModel::applySignup), ported on 2026-12-06 as step 9b, with the fixes
+// Pins the signup's dry run (the previous system SignupApiModel::applySignup), ported on 2026-12-06 as step 9b, with the fixes
 // agreed on 2026-11-24 and 2026-12-06 (B2, B3, B5–B11, B16, the parent line, required pronouns).
 public class SignupEngineTests
 {
@@ -45,7 +45,7 @@ public class SignupEngineTests
         return new()
         {
             Type = type,
-            InfosysId = id,
+            FieldKey = id,
             Required = required,
             Disabled = disabled,
             Options = options?.Select(value => new SignupOptionDefinition { Value = value }).ToList(),
@@ -361,7 +361,7 @@ public class SignupEngineTests
         Assert.Equal(ParticipantCategory.ParticipantId, participant.CategoryId);
         Assert.Equal("Test", participant.FirstName);
         Assert.Equal("Testesen", participant.LastName);
-        // Infosys normalized both on every save
+        // The previous system normalized both on every save
         Assert.Equal("test@example.invalid", participant.Email);
         Assert.Equal("12345678", participant.PhoneNumber);
         Assert.Equal("Testy", participant.Nickname);
@@ -405,7 +405,7 @@ public class SignupEngineTests
     [Fact]
     public void TheBreakdown_LeavesOutEmptyZeroAndUntickedFields()
     {
-        // Infosys: if ($value === "" || $value == 0 || $value === "off") no line
+        // The previous system: if ($value === "" || $value == 0 || $value === "off") no line
         var signup = Valid();
         signup["practical"]!["efternavn"] = "";
         signup["practical"]!["desired_activities"] = "0";
@@ -426,7 +426,7 @@ public class SignupEngineTests
     [InlineData(true)]
     public void ARequiredItem_MustBeSent_NullIsNotSent(bool sendNull)
     {
-        // Infosys: isset($signup[$page][$key]) for required items. Required items that are disabled or no_submit (a
+        // The previous system: isset($signup[$page][$key]) for required items. Required items that are disabled or no_submit (a
         // text that sends nothing) aren't required.
         var signup = Valid();
         signup["practical"]!.AsObject().Remove("fornavn");
@@ -455,7 +455,7 @@ public class SignupEngineTests
             [
                 original.Sections![0] with
                 {
-                    Items = original.Sections[0].Items!.Select(item => item.InfosysId == "fornavn"
+                    Items = original.Sections[0].Items!.Select(item => item.FieldKey == "fornavn"
                         ? Item("fornavn", required: true, advanced: """{"digits_only":true}""")
                         : item).ToArray(),
                 },
@@ -501,7 +501,7 @@ public class SignupEngineTests
     public void AnItemTheEngineDoesNotKnow_IsNoField(string key)
     {
         // Also an item that isn't submitted (no_submit, e.g. email-confirm or together:hero) when it is sent anyway:
-        // Infosys's applySignup only skipped those when loading a signup
+        // The previous system's applySignup only skipped those when loading a signup
         var signup = Valid();
         signup["practical"]![key] = "blå";
 
@@ -513,7 +513,7 @@ public class SignupEngineTests
     [Fact]
     public void AKey_IsOnlyReadOnItsOwnPage()
     {
-        // Fixed: Infosys read any key on any page, so a page closed during the late signup could be filled through
+        // Fixed: the previous system read any key on any page, so a page closed during the late signup could be filled through
         // another page
         var signup = Valid("entry", new JsonObject { ["email"] = "test@example.invalid", ["supergds"] = "on" });
 
@@ -541,7 +541,7 @@ public class SignupEngineTests
     [Fact]
     public void AMainSignupOnlyPage_IsDisabled_DuringTheLateSignup()
     {
-        // Infosys: the page gets [{special_module: submit, warning: page_disabled}] and is not read
+        // The previous system: the page gets [{special_module: submit, warning: page_disabled}] and is not read
         var signup = Valid("activity", new JsonObject { ["activity:1"] = "1" });
 
         var (outcome, _) = Apply(signup, BaseContext with { IsLate = true });
@@ -570,7 +570,7 @@ public class SignupEngineTests
     [Fact]
     public void TheJuniorPage_IsDisabled_BeforeTheJuniorSignupOpens()
     {
-        // Infosys only disabled the late pages; the junior page is left out of the page list before it opens, so it
+        // The previous system only disabled the late pages; the junior page is left out of the page list before it opens, so it
         // can't be sent then either
         var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Seventeen);
 
@@ -622,7 +622,7 @@ public class SignupEngineTests
     [Fact]
     public void TheNickname_MayHave20Characters_CountedAsTheReaderSeesThem()
     {
-        // B10: Infosys cut it to 17 bytes; it may now have 20 characters, an emoji counting as one
+        // B10: the previous system cut it to 17 bytes; it may now have 20 characters, an emoji counting as one
         var signup = Valid();
         signup["practical"]!["nickname"] = string.Concat(Enumerable.Repeat("👍🏽", 20));
 
@@ -697,7 +697,7 @@ public class SignupEngineTests
     [InlineData(Child, 2)]
     public void TheAleaEntrance_IsForAleaMembersFrom15(string birthDate, int ticketId)
     {
-        // Infosys: the Alea partout for Alea members of age_kid and over; the membership itself is a ticket too
+        // The previous system: the Alea partout for Alea members of age_kid and over; the membership itself is a ticket too
         var signup = Valid(
             "entry",
             new JsonObject { ["entry:partout"] = "on", ["misc:alea"] = "on" },
@@ -722,7 +722,7 @@ public class SignupEngineTests
     [Fact]
     public void TheTicks_MustMatchExactly()
     {
-        // B5: an Alea member who is an organizer needs a type ticked for both; Infosys took the first that had one
+        // B5: an Alea member who is an organizer needs a type ticked for both; the previous system took the first that had one
         var signup = Valid("entry", new JsonObject { ["entry:partout"] = "on", ["misc:alea"] = "on" }, "Arrangør");
 
         var (outcome, _) = Apply(signup);
@@ -756,7 +756,7 @@ public class SignupEngineTests
     [InlineData("sleeping:1", 11)]
     public void ADayTicket_IsTheTypeOnThatDay(string key, int ticketId)
     {
-        // Infosys: day N is con.start + N - 1
+        // The previous system: day N is con.start + N - 1
         var (outcome, _) = Apply(Valid("entry", new JsonObject { [key] = "on" }));
 
         Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
@@ -785,7 +785,7 @@ public class SignupEngineTests
     )
     {
         // Agreed 2026-12-06: the signup never picks a sleeping type for Alea members. FastaFamily is read from the
-        // same page, as in Infosys.
+        // same page, as in the previous system.
         var entry = new JsonObject { ["sleeping:partout"] = "on" };
         if (alea)
             entry["misc:alea"] = "on";
@@ -819,7 +819,7 @@ public class SignupEngineTests
     [Fact]
     public void TheOrderOfThePagesAndKeys_DoesNotMatter()
     {
-        // B3: Infosys read the age, Alea membership and category as it came to them, so an entrance before the birth
+        // B3: the previous system read the age, Alea membership and category as it came to them, so an entrance before the birth
         // date or the Alea tick got the wrong type
         var signup = new JsonObject
         {
@@ -838,7 +838,7 @@ public class SignupEngineTests
     [InlineData(2, 14, 110)]
     public void TheJuniorEntrance_IsTheReserve_OnceTheJuniorTicketsAreGone(int juniors, int ticketId, int price)
     {
-        // Infosys: max_junior_tickets against the junior participants (annulled ones aren't counted, agreed 2026-12-06)
+        // The previous system: max_junior_tickets against the junior participants (annulled ones aren't counted, agreed 2026-12-06)
         var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Seventeen);
 
         var (outcome, _) = Apply(signup, BaseContext with { JuniorParticipantCount = juniors });
@@ -850,7 +850,7 @@ public class SignupEngineTests
     [Fact]
     public void AParent_GetsTheParentTicket_FirstInTheEntryBreakdown()
     {
-        // Fixed (agreed 2026-12-06): Infosys put the parent ticket in the entry part, and the entry page then
+        // Fixed (agreed 2026-12-06): the previous system put the parent ticket in the entry part, and the entry page then
         // overwrote it. The line is there whichever page comes first.
         var signup = new JsonObject
         {
@@ -923,7 +923,7 @@ public class SignupEngineTests
     [InlineData(Adult, true)]
     public void ChildrenPayNoTicketFee(string birthDate, bool pays)
     {
-        // Infosys: no fee under age_kid, and no line either
+        // The previous system: no fee under age_kid, and no line either
         var (outcome, _) = Apply(Valid("entry", new JsonObject { ["misc:ticket_fee"] = "on" }, birthDate: birthDate));
 
         Assert.False(outcome.HasErrors);
@@ -938,7 +938,7 @@ public class SignupEngineTests
     [InlineData("misc:secret_support", "200", 22)]
     public void Support_BuysTheUncleOfThatManyWholeHundreds_AtMost1500(string key, string amount, int ticketId)
     {
-        // Infosys: min(15, intval($value / 100)) hundreds; the line shows "on"
+        // The previous system: min(15, intval($value / 100)) hundreds; the line shows "on"
         var (outcome, _) = Apply(Valid("entry", new JsonObject { [key] = amount }));
 
         Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
@@ -1035,7 +1035,7 @@ public class SignupEngineTests
     [Fact]
     public void AnEmptyFoodPage_StillReplacesTheFood()
     {
-        // Infosys removed the participant's food when the page was sent
+        // The previous system removed the participant's food when the page was sent
         var (outcome, _) = Apply(Valid("food", new JsonObject()));
 
         Assert.True(outcome.Plan.ReplacesFoods);
@@ -1046,7 +1046,7 @@ public class SignupEngineTests
     [Fact]
     public void FinancialSupport_TheFreeMealsGoByDate_AndTheLeftoversAreAWarning()
     {
-        // B3: Infosys gave the free meals to the first meals sent; they go by date like the participant's price
+        // B3: the previous system gave the free meals to the first meals sent; they go by date like the participant's price
         var signup = Valid(
             "food",
             new JsonObject
@@ -1095,7 +1095,7 @@ public class SignupEngineTests
     [Fact]
     public void HeroAvailability_IsSentByDateAndTimeOfDay()
     {
-        // B11: Infosys sent a weekday number and counted from con.start as if it were a Wednesday
+        // B11: the previous system sent a weekday number and counted from con.start as if it were a Wednesday
         var signup = Valid(
             "hero",
             new JsonObject { ["hero:2027-03-24-morning"] = "on", ["hero:2027-03-29-evening"] = "on" }
@@ -1208,7 +1208,7 @@ public class SignupEngineTests
     [Fact]
     public void AGameMasterWish_OnAnActivityWithoutGameMasters_IsRefused()
     {
-        // B7 (agreed 2026-12-06): Infosys saved it
+        // B7 (agreed 2026-12-06): the previous system saved it
         var (outcome, _) = Apply(Activities(new JsonObject { ["activity:2"] = "5" }));
 
         AssertJson("""[{"type":"no_game_masters","activity":11,"module":"activities"}]""", outcome.Errors["activity"]);
@@ -1237,7 +1237,7 @@ public class SignupEngineTests
     [Fact]
     public void TheActivityLanguagesAndSleepingAreas_AreAlwaysSet()
     {
-        // Infosys set both from what was sent, also when nothing was
+        // The previous system set both from what was sent, also when nothing was
         var (_, participant) = Apply(Valid());
 
         Assert.Empty(participant.ActivityLanguages);
@@ -1296,7 +1296,7 @@ public class SignupEngineTests
         int price
     )
     {
-        // B16 (agreed 2026-12-06): Infosys's charged price
+        // B16 (agreed 2026-12-06): the previous system's charged price
         var attributes = wearId == 1 ? new JsonArray(201) : null;
 
         var (outcome, _) = Apply(Wear(category, WearOrder(wearId, 1, attributes)));
@@ -1323,7 +1323,7 @@ public class SignupEngineTests
     [InlineData("Arrangør", 2, 3, 2)]
     public void TheAmount_IsFrom1ToTheWearsMaximum(string category, int wearId, int amount, int max)
     {
-        // Infosys: max_order, or 10 when it is 0
+        // The previous system: max_order, or 10 when it is 0
         var (outcome, _) = Apply(Wear(category, WearOrder(wearId, amount, wearId == 1 ? new JsonArray(201) : null)));
 
         var error = Error(outcome, "wear", "wear_order_range");
@@ -1346,7 +1346,7 @@ public class SignupEngineTests
     [MemberData(nameof(WrongAttributes))]
     public void TheAttributes_MustBeOneChoiceOfAVariant(int wearId, string attributes)
     {
-        // Checked since 2026-11-26; Infosys saved what it was sent
+        // Checked since 2026-11-26; the previous system saved what it was sent
         var (outcome, _) = Apply(Wear("Deltager", WearOrder(wearId, 1, JsonNode.Parse(attributes))));
 
         Assert.Equal(["wear_order_fail"], ErrorTypes(outcome, "wear"));
@@ -1355,7 +1355,7 @@ public class SignupEngineTests
     [Fact]
     public void EveryWrongWearOrder_IsReported()
     {
-        // Infosys stopped at the first order out of range
+        // The previous system stopped at the first order out of range
         var (outcome, _) = Apply(
             Wear("Deltager", WearOrder(9, 1), WearOrder(1, 11, new JsonArray(201)), JsonValue.Create("x")!)
         );
@@ -1415,7 +1415,7 @@ public class SignupEngineTests
     [InlineData(null)]
     public void TheGdprConsent_MustBeGiven(string? value)
     {
-        // B9: Infosys only checked that it was sent
+        // B9: the previous system only checked that it was sent
         var signup = Valid();
         signup["practical"]!.AsObject().Remove("gdpr_accept");
         if (value != null)
@@ -1435,7 +1435,7 @@ public class SignupEngineTests
     [InlineData("fsfo", null)]
     public void Pronouns_AreRequired(string? value, string? type)
     {
-        // Agreed 2026-11-21: Infosys's "none" isn't a choice any more
+        // Agreed 2026-11-21: the previous system's "none" isn't a choice any more
         var signup = Valid();
         signup["practical"]!.AsObject().Remove("pronouns");
         if (value != null)
@@ -1496,7 +1496,7 @@ public class SignupEngineTests
         Assert.Equal(400, Number(Line(outcome, "entry", "sub_total")["value"]));
     }
 
-    // Infosys's own form and config modules (Data/Seed/Signup)
+    // The previous system's own form and config modules (Data/Seed/Signup)
     private static readonly Dictionary<string, SignupPageDefinition> SeededPages = SignupFormSeed
         .ReadResources("pages")
         .ToDictionary(
@@ -1576,7 +1576,7 @@ public class SignupEngineTests
     private static Context WithItems(string pageKey, params SignupItemDefinition[] items)
     {
         var page = Pages[pageKey];
-        var ids = items.Select(item => item.InfosysId).ToHashSet();
+        var ids = items.Select(item => item.FieldKey).ToHashSet();
         var first = page.Sections![0];
         var pages = new Dictionary<string, SignupPageDefinition>(Pages)
         {
@@ -1586,7 +1586,7 @@ public class SignupEngineTests
                 [
                     first with
                     {
-                        Items = [.. first.Items!.Where(item => !ids.Contains(item.InfosysId)), .. items],
+                        Items = [.. first.Items!.Where(item => !ids.Contains(item.FieldKey)), .. items],
                     },
                     .. page.Sections.Skip(1),
                 ],
@@ -2384,7 +2384,7 @@ public class SignupEngineTests
     [Fact]
     public void AnEdit_KeepsStaffGivenTickets_AndTheBankFee_WhenTheirTickIsntSent()
     {
-        // Infosys kept only the bank fee (its id 37); the entrance the signup sold is replaced by what is sent now
+        // The previous system kept only the bank fee (its id 37); the entrance the signup sold is replaced by what is sent now
         var signup = Valid("entry", new JsonObject { ["entry:1"] = "on" });
         var own = new[] { StaffPartout, BankFee, TicketType(1) };
 
@@ -2399,7 +2399,7 @@ public class SignupEngineTests
     public void AKeptStaffGivenTicket_IsInTheBreakdownAndTheTotal()
     {
         // The user, 2026-12-07: last on the page of its tick, or the entry page when it has none. The bank fee and the
-        // other kept tickets stay out, as in Infosys.
+        // other kept tickets stay out, as in the previous system.
         var party = Ticket(32, 75, TicketKind.Party) with
         {
             IsOfferedInSignup = false,
@@ -2446,7 +2446,7 @@ public class SignupEngineTests
     [Fact]
     public void AnEdit_KeepsACategoryStaffGave()
     {
-        // The user, 2026-12-07. The load sends the category's name, which the form sends back; Infosys set the category
+        // The user, 2026-12-07. The load sends the category's name, which the form sends back; the previous system set the category
         // the form sent, so a Freeloader who edited became a Deltager.
         var (outcome, participant) = EditByFreeloader(Valid("Freeloader"), BaseContext);
 
@@ -2494,8 +2494,8 @@ public class SignupEngineTests
     [InlineData(false, new[] { 24 })]
     public void AnEdit_KeepsTheTicketsWhoseTickCantBeSent(bool late, int[] kept)
     {
-        // B4: in the late signup the junior page is closed, so Infosys dropped a junior's junior ticket; the sparkling
-        // wine's item is closed too (Infosys kept its id 81). A type no tick buys (Other) can't be sent either. The
+        // B4: in the late signup the junior page is closed, so the previous system dropped a junior's junior ticket; the sparkling
+        // wine's item is closed too (the previous system kept its id 81). A type no tick buys (Other) can't be sent either. The
         // mattress's tick can be sent, so it goes when it isn't ticked.
         var context = BaseContext with
         {
@@ -2531,7 +2531,7 @@ public class SignupEngineTests
     [InlineData(true, 13)]
     public void AJuniorWithAJuniorTicket_KeepsIt_WhenTheJuniorTicketsAreGone(bool hasJuniorTicket, int ticket)
     {
-        // Infosys: the reserve ticket once the junior tickets are gone, unless the participant has a junior ticket
+        // The previous system: the reserve ticket once the junior tickets are gone, unless the participant has a junior ticket
         var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Seventeen);
         var context = BaseContext with
         {
@@ -2581,8 +2581,8 @@ public class SignupEngineTests
         ParticipantLanguage[] languages
     )
     {
-        // The activity page is closed in the late signup; Infosys emptied the languages. On time, an open page that
-        // isn't sent has none ticked, as in Infosys.
+        // The activity page is closed in the late signup; the previous system emptied the languages. On time, an open page that
+        // isn't sent has none ticked, as in the previous system.
         var context = BaseContext with
         {
             IsLate = late,
@@ -2660,7 +2660,7 @@ public class SignupEngineTests
         string? value
     )
     {
-        // Infosys loadSignup; day 0 is the day before the convention
+        // The previous system loadSignup; day 0 is the day before the convention
         var tick = TickOf(Ticket(1, 300, kind, partout, day), Start);
 
         Assert.Equal(key, tick?.Key);

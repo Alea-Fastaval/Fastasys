@@ -1,4 +1,4 @@
-// What a ticket type (Infosys indgang) is. Infosys worked it out from words in the name; here it is a field
+// What a ticket type (the previous system indgang) is. The previous system worked it out from words in the name; here it is a field
 // (agreed 2026-11-24). The signup's kinds came with the signup (agreed 2026-12-06): the junior, junior reserve and
 // parent entrances, and the extras it sells once each.
 export const TICKET_KINDS = [
@@ -27,7 +27,7 @@ export interface TicketCategory {
   ticketCount: number;
 }
 
-// The kinds Infosys counted as entrances ("Indgang" in the name): Indgang line, Indgang headings in the statistics
+// The kinds the previous system counted as entrances ("Indgang" in the name): Indgang line, Indgang headings in the statistics
 export const ENTRANCE_KINDS: readonly TicketKind[] = ['Entrance', 'Junior', 'JuniorReserve', 'Parent'];
 
 // The age a type is for (Child below 15, Young below 21, else Adult, at the convention's start). The signup prefers a
@@ -35,13 +35,13 @@ export const ENTRANCE_KINDS: readonly TicketKind[] = ['Entrance', 'Junior', 'Jun
 export const TICKET_AGE_GROUPS = ['All', 'Child', 'Young', 'Adult'] as const;
 export type TicketAgeGroup = (typeof TICKET_AGE_GROUPS)[number];
 
-// A ticket type with the number of participants who have it (Infosys "Antal solgt")
+// A ticket type with the number of participants who have it (the previous system "Antal solgt")
 export interface TicketType {
   id: number;
   name: string;
   // Whole DKK
   price: number;
-  // "yyyy-mm-dd": one of the convention's days (Infosys start; only the day is kept). A partout type gets the first
+  // "yyyy-mm-dd": one of the convention's days (the previous system start; only the day is kept). A partout type gets the first
   // day; the pages show "Partout" for it.
   day: string;
   kind: TicketKind;
@@ -105,7 +105,7 @@ export interface TicketTypeOption {
   isAllConvention: boolean;
 }
 
-// The Indgang part of Infosys's "Rediger indgang, mad og wear": the participant's tickets and every ticket type
+// The Indgang part of the previous system's "Rediger indgang, mad og wear": the participant's tickets and every ticket type
 export interface ParticipantTickets {
   participantId: number;
   tickets: TicketTypeOption[];

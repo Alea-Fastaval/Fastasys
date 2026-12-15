@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Fastasys.Tests;
 
-// Pins the Infosys behaviour of aktivitet/opretafvikling, aktivitet/editafvikling, aktivitet/sletafvikling and the
+// Pins the previous system behaviour of aktivitet/opretafvikling, aktivitet/editafvikling, aktivitet/sletafvikling and the
 // schedules (afviklinger) on aktivitet/vis.
 public class ActivitySchedulesTests
 {
@@ -18,20 +18,20 @@ public class ActivitySchedulesTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
-        var context = new InfosysDbContext(options);
+        var context = new FastasysDbContext(options);
         context.Database.EnsureCreated();
         return context;
     }
 
-    private static ActivitiesController CreateController(InfosysDbContext db) =>
+    private static ActivitiesController CreateController(FastasysDbContext db) =>
         new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db));
 
-    private static async Task<Activity> AddActivityAsync(InfosysDbContext db, string title = "Testscenarie")
+    private static async Task<Activity> AddActivityAsync(FastasysDbContext db, string title = "Testscenarie")
     {
         var activity = new Activity { Title = title, MinPlayersPerTeam = 3, MaxPlayersPerTeam = 5, GameMastersPerTeam = 1 };
         db.Activities.Add(activity);
@@ -39,7 +39,7 @@ public class ActivitySchedulesTests
         return activity;
     }
 
-    private static async Task<Room> AddRoomAsync(InfosysDbContext db, string name = "Mødelokale")
+    private static async Task<Room> AddRoomAsync(FastasysDbContext db, string name = "Mødelokale")
     {
         var room = new Room { Name = name };
         db.Rooms.Add(room);
@@ -111,7 +111,7 @@ public class ActivitySchedulesTests
     [Fact]
     public async Task CreateSchedule_RefreshesActivityUpdatedAt()
     {
-        // Infosys sets aktiviteter.updated when a schedule is created
+        // The previous system sets aktiviteter.updated when a schedule is created
         using var db = CreateDbContext();
         var activity = await AddActivityAsync(db);
         var old = DateTimeOffset.UtcNow.AddDays(-3);
@@ -129,7 +129,7 @@ public class ActivitySchedulesTests
     [InlineData(0)]
     public async Task CreateSchedule_NoRoomOrZero_MeansNoMeetingRoom(int? roomId)
     {
-        // Infosys stores intval(lokale_id); 0 shows "Mødested: spørg venligst i informationen."
+        // The previous system stores intval(lokale_id); 0 shows "Mødested: spørg venligst i informationen."
         using var db = CreateDbContext();
         var activity = await AddActivityAsync(db);
 
@@ -168,7 +168,7 @@ public class ActivitySchedulesTests
     [Fact]
     public async Task CreateSchedule_SameStartAndEndTwice_IsRefused()
     {
-        // Infosys checks for an existing afvikling with the same aktivitet_id, start and slut
+        // The previous system checks for an existing afvikling with the same aktivitet_id, start and slut
         using var db = CreateDbContext();
         var activity = await AddActivityAsync(db);
         var controller = CreateController(db);
@@ -280,7 +280,7 @@ public class ActivitySchedulesTests
     private static readonly DateTimeOffset NewStart = new(2027, 3, 25, 12, 0, 0, TimeSpan.FromHours(1));
     private static readonly DateTimeOffset NewEnd = NewStart.AddHours(3);
 
-    private static async Task<Schedule> AddScheduleAsync(InfosysDbContext db, Activity activity, DateTimeOffset start, DateTimeOffset end, int? roomId = null)
+    private static async Task<Schedule> AddScheduleAsync(FastasysDbContext db, Activity activity, DateTimeOffset start, DateTimeOffset end, int? roomId = null)
     {
         var schedule = new Schedule { ActivityId = activity.Id, StartTime = start.UtcDateTime, EndTime = end.UtcDateTime, RoomId = roomId };
         db.Schedules.Add(schedule);
@@ -288,7 +288,7 @@ public class ActivitySchedulesTests
         return schedule;
     }
 
-    private static async Task<Run> AddRunAsync(InfosysDbContext db, Schedule schedule, Room room, int number = 1)
+    private static async Task<Run> AddRunAsync(FastasysDbContext db, Schedule schedule, Room room, int number = 1)
     {
         var run = new Run { ScheduleId = schedule.Id, Number = number, RoomId = room.Id };
         db.Runs.Add(run);
@@ -296,7 +296,7 @@ public class ActivitySchedulesTests
         return run;
     }
 
-    private static async Task<Schedule> ReloadAsync(InfosysDbContext db, int scheduleId) =>
+    private static async Task<Schedule> ReloadAsync(FastasysDbContext db, int scheduleId) =>
         await db.Schedules.AsNoTracking().SingleAsync(s => s.Id == scheduleId, Ct);
 
     [Fact]
@@ -358,7 +358,7 @@ public class ActivitySchedulesTests
     [Fact]
     public async Task UpdateSchedule_RefreshesActivityUpdatedAt()
     {
-        // Infosys sets aktiviteter.updated when a schedule is updated
+        // The previous system sets aktiviteter.updated when a schedule is updated
         using var db = CreateDbContext();
         var activity = await AddActivityAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
@@ -377,7 +377,7 @@ public class ActivitySchedulesTests
     [InlineData(0)]
     public async Task UpdateSchedule_NoRoomOrZero_RemovesTheMeetingRoom(int? roomId)
     {
-        // Infosys stores intval(lokale_id)
+        // The previous system stores intval(lokale_id)
         using var db = CreateDbContext();
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
@@ -392,7 +392,7 @@ public class ActivitySchedulesTests
     [Fact]
     public async Task UpdateSchedule_KeepingItsOwnTimes_IsAllowed()
     {
-        // Infosys looks for another afvikling (id != this one) with the same aktivitet_id, start and slut
+        // The previous system looks for another afvikling (id != this one) with the same aktivitet_id, start and slut
         using var db = CreateDbContext();
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
@@ -491,7 +491,7 @@ public class ActivitySchedulesTests
     [Fact]
     public async Task UpdateSchedule_KeepsTheRunsAndTheirRooms()
     {
-        // Infosys only updates the afvikling row; its hold keep their numbers and rooms
+        // The previous system only updates the afvikling row; its hold keep their numbers and rooms
         using var db = CreateDbContext();
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
@@ -525,7 +525,7 @@ public class ActivitySchedulesTests
     [Fact]
     public async Task DeleteSchedule_WithRuns_IsRefused_AndKeepsEverything()
     {
-        // Infosys: the hold foreign key has no ON DELETE CASCADE, so the delete fails and nothing is removed
+        // The previous system: the hold foreign key has no ON DELETE CASCADE, so the delete fails and nothing is removed
         using var db = CreateDbContext();
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
@@ -542,7 +542,7 @@ public class ActivitySchedulesTests
     [Fact]
     public async Task DeleteSchedule_WithSignupWishes_IsRefused_AndSaysWhy()
     {
-        // Infosys: deltagere_tilmeldinger's foreign key has no ON DELETE CASCADE either (agreed 2026-11-13)
+        // The previous system: deltagere_tilmeldinger's foreign key has no ON DELETE CASCADE either (agreed 2026-11-13)
         using var db = CreateDbContext();
         var activity = await AddActivityAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
@@ -560,7 +560,7 @@ public class ActivitySchedulesTests
     [Fact]
     public async Task DeleteSchedule_DoesNotTouchActivityUpdatedAt()
     {
-        // Infosys deleteAfvikling, unlike opretAfvikling and updateAfvikling, doesn't set aktiviteter.updated
+        // The previous system deleteAfvikling, unlike opretAfvikling and updateAfvikling, doesn't set aktiviteter.updated
         using var db = CreateDbContext();
         var activity = await AddActivityAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);

@@ -235,7 +235,7 @@
           <ng-container *ngTemplateOutlet="texts; context: { node: loaded.page, name: 'slug', multiline: false }" />
           <ng-container *ngTemplateOutlet="texts; context: { node: loaded.page, name: 'title', multiline: false }" />
           <ng-container *ngTemplateOutlet="advanced; context: { node: loaded.page }" />
-          <!-- With the page selected, Infosys's menu only offered a section, which went last -->
+          <!-- With the page selected, the previous system's menu only offered a section, which went last -->
           <div class="element-actions">
             <app-button class="add-section" size="small" icon="plus" [disabled]="busy()" (click)="addSection(null)">
               {{ 'signupPages.addSection' | translate }}
@@ -337,9 +337,9 @@
                 <ng-container *ngTemplateOutlet="texts; context: { node: item, name: 'text', multiline: true }" />
                 <details class="field-settings">
                   <summary>{{ 'signupPages.fieldSettings' | translate }}</summary>
-                  @if (item.infosysId !== null) {
+                  @if (item.fieldKey !== null) {
                   <ng-container
-                    *ngTemplateOutlet="text; context: { node: item, field: 'infosys_id', multiline: false, label: 'infosysId' }"
+                    *ngTemplateOutlet="text; context: { node: item, field: 'fieldKey', multiline: false, label: 'fieldKey' }"
                   />
                   } @if (item.type === 'text_input') {
                   <app-checkbox
@@ -533,7 +533,7 @@
     </app-button>
   </div>
 
-  <!-- Infosys's context menu for this element: only what can be added here -->
+  <!-- The previous system's context menu for this element: only what can be added here -->
   <ng-template #addMenu>
     <div cdkMenu class="toolbar-menu add-menu">
       <button type="button" cdkMenuItem class="add-section" (cdkMenuItemTriggered)="addSection(node.uid)">

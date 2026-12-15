@@ -49,7 +49,7 @@ public record UpdateSalesOutletProduct(
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/sales-outlets")]
-public class SalesOutletsController(InfosysDbContext db, ILogger<SalesOutletsController> logger) : ControllerBase
+public class SalesOutletsController(FastasysDbContext db, ILogger<SalesOutletsController> logger) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<SalesOutletDto>>> List(CancellationToken ct)

@@ -15,7 +15,7 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.Tests;
 
-// Pins api/signup/submit (Infosys SignupApiController::submitSignup), ported on 2026-12-06 as step 9b: a dry run that
+// Pins api/signup/submit (the previous system SignupApiController::submitSignup), ported on 2026-12-06 as step 9b: a dry run that
 // returns the errors and the price breakdown, and stores a signup without errors under a random token (S3).
 public class SignupSubmitTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
 {
@@ -47,10 +47,10 @@ public class SignupSubmitTests(TestWebApplicationFactory factory) : IClassFixtur
             {
                 Items =
                 [
-                    new SignupItemDefinition { InfosysId = "participant", Required = true },
-                    new SignupItemDefinition { InfosysId = "fornavn", Required = true },
-                    new SignupItemDefinition { InfosysId = "birthdate" },
-                    new SignupItemDefinition { InfosysId = "gdpr_accept" },
+                    new SignupItemDefinition { FieldKey = "participant", Required = true },
+                    new SignupItemDefinition { FieldKey = "fornavn", Required = true },
+                    new SignupItemDefinition { FieldKey = "birthdate" },
+                    new SignupItemDefinition { FieldKey = "gdpr_accept" },
                 ],
             },
             new SignupSectionDefinition { Module = "pronouns" },
@@ -60,13 +60,13 @@ public class SignupSubmitTests(TestWebApplicationFactory factory) : IClassFixtur
     private static readonly SignupPageDefinition Entry = new()
     {
         Order = 2,
-        Sections = [new SignupSectionDefinition { Items = [new SignupItemDefinition { InfosysId = "entry:partout" }] }],
+        Sections = [new SignupSectionDefinition { Items = [new SignupItemDefinition { FieldKey = "entry:partout" }] }],
     };
 
-    private static async Task<InfosysDbContext> FormAsync(bool open = true)
+    private static async Task<FastasysDbContext> FormAsync(bool open = true)
     {
-        var db = new InfosysDbContext(
-            new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        var db = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
         await db.Database.EnsureCreatedAsync(Ct);
         (await db.SignupSettings.SingleAsync(Ct)).IsOpen = open;
@@ -93,7 +93,7 @@ public class SignupSubmitTests(TestWebApplicationFactory factory) : IClassFixtur
         return db;
     }
 
-    private static SignupController Signup(InfosysDbContext db) =>
+    private static SignupController Signup(FastasysDbContext db) =>
         new(
             db,
             Options.Create(Convention),
@@ -128,7 +128,7 @@ public class SignupSubmitTests(TestWebApplicationFactory factory) : IClassFixtur
     [Fact]
     public async Task AValidSignup_IsStored_UnderARandomToken()
     {
-        // S3: Infosys named the file after the md5 of the signup and the time, and returned that as its hash
+        // S3: the previous system named the file after the md5 of the signup and the time, and returned that as its hash
         using var db = await FormAsync();
 
         var (status, response) = Result(await Signup(db).Submit(Request(ValidSignup(), "en"), Ct));
@@ -146,7 +146,7 @@ public class SignupSubmitTests(TestWebApplicationFactory factory) : IClassFixtur
     }
 
     [Fact]
-    public async Task TheResult_HasTheBreakdownAndTotal_InInfosysShape()
+    public async Task TheResult_UsesTheSignupResponseBreakdownAndTotal()
     {
         using var db = await FormAsync();
 
@@ -164,7 +164,7 @@ public class SignupSubmitTests(TestWebApplicationFactory factory) : IClassFixtur
     [Fact]
     public async Task ASignupWithErrors_IsABadRequest_AndNotStored()
     {
-        // Infosys wrote every submit to a file; only a signup without errors is stored (S3)
+        // The previous system wrote every submit to a file; only a signup without errors is stored (S3)
         using var db = await FormAsync();
         var signup = ValidSignup();
         signup["practical"]!.AsObject().Remove("fornavn");
@@ -183,7 +183,7 @@ public class SignupSubmitTests(TestWebApplicationFactory factory) : IClassFixtur
     [Fact]
     public async Task NobodyCanSubmit_WhileTheSignupIsClosed()
     {
-        // Agreed 2026-12-06; Infosys's submit worked whatever the dates
+        // Agreed 2026-12-06; the previous system's submit worked whatever the dates
         using var db = await FormAsync(open: false);
 
         var (status, response) = Result(await Signup(db).Submit(Request(ValidSignup()), Ct));
@@ -211,7 +211,7 @@ public class SignupSubmitTests(TestWebApplicationFactory factory) : IClassFixtur
     [Fact]
     public async Task Submit_HasItsOwnLimitPerAddress()
     {
-        // S2: Infosys had no limit. The submits count apart from the reads.
+        // S2: the previous system had no limit. The submits count apart from the reads.
         using var app = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("SignupClient:SubmitRequestsPerMinute", "2");

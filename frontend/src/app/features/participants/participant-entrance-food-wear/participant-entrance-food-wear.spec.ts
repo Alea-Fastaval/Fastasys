@@ -251,7 +251,7 @@ describe('ParticipantEntranceFoodWearComponent', () => {
     expect(component.chosenTicketId).toBe(1);
   });
 
-  it('shows only the parts the user may change, Indgang, Mad and Wear in Infosys order', async () => {
+  it('shows only the parts the user may change, Indgang, Mad and Wear in the previous system order', async () => {
     const { fixture } = await render(['wear_participant_edit', 'food_participant_edit']);
     const element = fixture.nativeElement as HTMLElement;
 
@@ -385,7 +385,7 @@ describe('ParticipantEntranceFoodWearComponent', () => {
     component.chosenWearTypeId = 1;
     component.wearTypeChanged();
     fixture.detectChanges();
-    // The first price and the first attribute of each kind, as the browser chose in Infosys
+    // The first price and the first attribute of each kind, as the browser chose in the previous system
     expect(component.chosenPriceId).toBe(1);
     expect(component.chosenAttributeIds).toEqual([101, 111, 12]);
     expect(element.querySelectorAll('.attribute-select').length).toBe(3);
@@ -410,7 +410,7 @@ describe('ParticipantEntranceFoodWearComponent', () => {
     component.wearTypeChanged();
     component.wearAmount = 1;
     component.addWear();
-    // Infosys's Antal starts at 0; nothing is added without an amount
+    // The previous system's Antal starts at 0; nothing is added without an amount
     component.wearAmount = 0;
     component.addWear();
     expect(component.wearRows().map(r => [r.id, r.name, r.amount, r.isReceived])).toEqual([

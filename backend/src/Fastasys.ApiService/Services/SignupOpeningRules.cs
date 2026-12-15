@@ -19,7 +19,7 @@ public static class SignupOpeningRules
     public static bool ExistsInCopenhagen(DateTime wallClock) =>
         !Copenhagen.IsInvalidTime(DateTime.SpecifyKind(wallClock, DateTimeKind.Unspecified));
 
-    // Infosys left the junior page out before con.juniorsignup. The junior signup is part of the signup, so it also
+    // The previous system left the junior page out before con.juniorsignup. The junior signup is part of the signup, so it also
     // needs the signup to be open. Closed while its start isn't set (the 2027 date isn't known yet).
     public static bool IsJuniorOpen(bool isSignupOpen, DateTime? juniorSignupStart, DateTime nowUtc) =>
         isSignupOpen && juniorSignupStart is DateTime start && nowUtc >= CopenhagenToUtc(start);
@@ -29,7 +29,7 @@ public static class SignupOpeningRules
 
     // A Danish wall-clock time as a UTC instant. A time that doesn't exist because the clocks are put forward
     // (02:00-03:00 on the last Sunday of March) is moved an hour later, as agreed on 2026-11-11 for the datetime
-    // forms (Infosys's strtotime does the same). A time that exists twice in October is read as winter time.
+    // forms (the previous system's strtotime does the same). A time that exists twice in October is read as winter time.
     public static DateTime CopenhagenToUtc(DateTime wallClock)
     {
         var local = DateTime.SpecifyKind(wallClock, DateTimeKind.Unspecified);

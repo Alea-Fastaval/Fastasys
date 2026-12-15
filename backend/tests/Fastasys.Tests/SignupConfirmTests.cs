@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.Tests;
 
-// Pins api/signup/confirm, api/signup/load and an edit's api/signup/submit (Infosys SignupApiController
+// Pins api/signup/confirm, api/signup/load and an edit's api/signup/submit (the previous system SignupApiController
 // confirmSignup/loadSignup), ported on 2026-12-07 as step 9d: one transaction (B1), a token confirmed once, the
 // participant's password (6 digits, hashed, shown once, 10 wrong tries lock it for 15 minutes, a limit per address),
 // what an edit keeps, and the load with warnings (B13).
@@ -49,7 +49,7 @@ public class SignupConfirmTests
     private SignupPasswordGuard guard = new(Options.Create(new SignupClientOptions()));
 
     private static SignupItemDefinition Item(string id, bool required = false) =>
-        new() { InfosysId = id, Required = required };
+        new() { FieldKey = id, Required = required };
 
     private static SignupPageDefinition Page(int order, string? module, params SignupItemDefinition[] items) =>
         new()
@@ -64,10 +64,10 @@ public class SignupConfirmTests
             ],
         };
 
-    private static async Task<InfosysDbContext> FormAsync(DbContextOptions<InfosysDbContext>? options = null)
+    private static async Task<FastasysDbContext> FormAsync(DbContextOptions<FastasysDbContext>? options = null)
     {
-        var db = new InfosysDbContext(
-            options ?? new DbContextOptionsBuilder<InfosysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        var db = new FastasysDbContext(
+            options ?? new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
         if (db.Database.IsNpgsql())
             await db.Database.MigrateAsync(Ct);
@@ -157,7 +157,7 @@ public class SignupConfirmTests
             IsOfferedInSignup = offered,
         };
 
-    private SignupController Signup(InfosysDbContext db, SignupQuoteAccess? quoteAccess = null) =>
+    private SignupController Signup(FastasysDbContext db, SignupQuoteAccess? quoteAccess = null) =>
         new(
             db,
             Options.Create(Convention),
@@ -190,7 +190,7 @@ public class SignupConfirmTests
         return (objectResult.StatusCode ?? 200, Assert.IsAssignableFrom<T>(objectResult.Value));
     }
 
-    private async Task<string> SubmitAsync(InfosysDbContext db, JsonObject signup, SignupInfoDto? info = null)
+    private async Task<string> SubmitAsync(FastasysDbContext db, JsonObject signup, SignupInfoDto? info = null)
     {
         var (status, response) = Result(
             await Signup(db)
@@ -209,13 +209,13 @@ public class SignupConfirmTests
     }
 
     private async Task<(int Status, SignupConfirmResponseDto Response)> ConfirmAsync(
-        InfosysDbContext db,
+        FastasysDbContext db,
         string token,
         SignupInfoDto? info = null
     ) => Result(await Signup(db).Confirm(new SignupConfirmRequestDto { Token = token, Info = info }, Ct));
 
     private async Task<(int Status, SignupLoadResponseDto Response)> LoadAsync(
-        InfosysDbContext db,
+        FastasysDbContext db,
         string id,
         string password
     ) => Result(await Signup(db).Load(new SignupLoadRequestDto { Id = id, Password = password }, Ct));
@@ -223,7 +223,7 @@ public class SignupConfirmTests
     private static string ErrorType(JsonObject errors) => (string)errors["confirm"]![0]!["type"]!;
 
     // A participant who signed up before, with the given password
-    private static async Task<Participant> ExistingAsync(InfosysDbContext db, int id, string password = "123456")
+    private static async Task<Participant> ExistingAsync(FastasysDbContext db, int id, string password = "123456")
     {
         var participant = new Participant
         {
@@ -456,7 +456,7 @@ public class SignupConfirmTests
     [Fact]
     public async Task ConfirmingANewSignup_CreatesTheParticipant_AndShowsTheirPasswordOnce()
     {
-        // S1: Infosys stored the password in plain text; only a BCrypt hash is kept
+        // S1: the previous system stored the password in plain text; only a BCrypt hash is kept
         using var db = await FormAsync();
         var token = await SubmitAsync(db, NewSignup());
 
@@ -505,7 +505,7 @@ public class SignupConfirmTests
     [Fact]
     public async Task AToken_IsConfirmedOnce()
     {
-        // Agreed 2026-12-07; Infosys made a second participant
+        // Agreed 2026-12-07; the previous system made a second participant
         using var db = await FormAsync();
         var token = await SubmitAsync(db, NewSignup());
         await ConfirmAsync(db, token);
@@ -547,7 +547,7 @@ public class SignupConfirmTests
     [Fact]
     public async Task AConfirmWithErrors_WritesNothing()
     {
-        // B1: Infosys wrote as it went and left an empty participant behind. The signup is run again, since things may
+        // B1: the previous system wrote as it went and left an empty participant behind. The signup is run again, since things may
         // have changed since the submit (here the activity's signup closed).
         using var db = await FormAsync();
         var token = await SubmitAsync(db, NewSignup());
@@ -640,7 +640,7 @@ public class SignupConfirmTests
     [Fact]
     public async Task AnEdit_NeedsTheParticipantsPassword()
     {
-        // Infosys's submit took the participant's number without the password
+        // The previous system's submit took the participant's number without the password
         using var db = await FormAsync();
         await ExistingAsync(db, 5);
 
@@ -693,7 +693,7 @@ public class SignupConfirmTests
     public async Task ConfirmingAnEdit_ReplacesTheSignup_AndKeepsWhatTheFormCantSend()
     {
         // Agreed 2026-12-07: GRATIST Partout is the participant's entrance for entry:partout and isn't sold again; the
-        // bank fee stays (Infosys: id 37); the day ticket goes. Hero availability for a category (staff's) stays.
+        // bank fee stays (the previous system: id 37); the day ticket goes. Hero availability for a category (staff's) stays.
         using var db = await FormAsync();
         await ExistingAsync(db, 5);
         db.ParticipantTickets.AddRange(
@@ -756,7 +756,7 @@ public class SignupConfirmTests
     [Fact]
     public async Task AFreeloadersEdit_KeepsTheirCategory_AndChargesTheirStaffGivenTicket()
     {
-        // The user, 2026-12-07: a category staff gave stays through an edit (Infosys made the Freeloader a Deltager),
+        // The user, 2026-12-07: a category staff gave stays through an edit (the previous system made the Freeloader a Deltager),
         // and a kept staff-given ticket is in the breakdown, the total and the original price
         const int freeloader = 5;
         const int staffExtra = 6;
@@ -841,7 +841,7 @@ public class SignupConfirmTests
     [InlineData(" p5@example.invalid ")]
     public async Task Load_FindsTheParticipant_ByNumberOrEmail(string id)
     {
-        // Infosys: by number, else by e-mail address (MySQL compared it without case)
+        // The previous system: by number, else by e-mail address (MySQL compared it without case)
         using var db = await FormAsync();
         await ExistingAsync(db, 5);
 
@@ -900,7 +900,7 @@ public class SignupConfirmTests
     [Fact]
     public async Task OfTwoParticipantsWithOneEmail_ThePasswordsOwnerIsLoaded()
     {
-        // Infosys looked the e-mail address up together with the password. The other participant's password isn't
+        // The previous system looked the e-mail address up together with the password. The other participant's password isn't
         // counted as tried.
         using var db = await FormAsync();
         await ExistingAsync(db, 5, "111111");
@@ -957,7 +957,7 @@ public class SignupConfirmTests
     [Fact]
     public async Task AnAddress_IsStopped_AfterItsWrongPasswords()
     {
-        // S1/S2: Infosys had no limit. Only wrong passwords count, and then no password is tried, not even the right one.
+        // S1/S2: the previous system had no limit. Only wrong passwords count, and then no password is tried, not even the right one.
         using var db = await FormAsync();
         await ExistingAsync(db, 5);
         await ExistingAsync(db, 6);
@@ -1035,7 +1035,7 @@ public class SignupConfirmTests
     [Fact]
     public void Passwords_AreSixDigits_ThatDontStartWithZero()
     {
-        // Infosys: sprintf('%06d', mt_rand(100000, 999999)); the Fastaval app needs 6 digits
+        // The previous system: sprintf('%06d', mt_rand(100000, 999999)); the Fastaval app needs 6 digits
         var passwords = Enumerable.Range(0, 200).Select(_ => ParticipantPasswords.Generate()).ToList();
 
         Assert.All(passwords, password => Assert.Matches("^[1-9][0-9]{5}$", password));

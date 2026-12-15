@@ -8,7 +8,7 @@ import { AuthService, TranslationService } from '@shared/services';
 import { priceText } from '../../participants/participant-price/participant-price';
 import { dayWithDate, hasAudience, hasOwnDay, translatedLongDay } from '../ticket-texts';
 
-// Infosys indgang/entry/:id: (showtype.phtml): Id, Type, Pris and Start, with a "ret/slet" link. Infosys's heading
+// The previous system indgang/entry/:id: (showtype.phtml): Id, Type, Pris and Start, with a "ret/slet" link. The previous system's heading
 // was a description made from words in the name ("Indgang Alea Ung Partout"); the name is shown instead, and the fields
 // that now say what the type is (agreed 2026-11-24) are listed too.
 @Component({

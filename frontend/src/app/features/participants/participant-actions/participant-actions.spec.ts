@@ -11,8 +11,8 @@ const price = { checkInTotal: 450 } as ParticipantPrice;
 const editorView = { id: 7, canEdit: true, details, price, amountPaid: 450 } as Participant;
 const viewerView = { id: 7, canEdit: false, details: null, price, amountPaid: 450 } as Participant;
 
-describe('participantActions (the buttons at the top of the Infosys participant page)', () => {
-  it('shows editors every button in the Infosys order', () => {
+describe('participantActions (the buttons at the top of the previous system participant page)', () => {
+  it('shows editors every button in the previous system order', () => {
     expect(participantActions(editorView)).toEqual([
       'printCharacterSheet',
       'checkIn',
@@ -38,7 +38,7 @@ describe('participantActions (the buttons at the top of the Infosys participant 
   });
 });
 
-describe('checkInDifference (Infosys "Difference ved check-ind")', () => {
+describe('checkInDifference (the previous system "Difference ved check-ind")', () => {
   const withTotal = (checkInTotal: number, amountPaid: number): Participant => ({
     ...editorView,
     price: { ...price, checkInTotal },

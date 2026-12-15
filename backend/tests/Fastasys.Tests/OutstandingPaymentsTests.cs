@@ -12,7 +12,7 @@ public class OutstandingPaymentsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static InfosysDbContext MemoryDb() => new(new DbContextOptionsBuilder<InfosysDbContext>()
+    private static FastasysDbContext MemoryDb() => new(new DbContextOptionsBuilder<FastasysDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
     [Fact]
@@ -34,12 +34,12 @@ public class OutstandingPaymentsTests
     public async Task OutstandingProjectionRunsAgainstPostgres()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(Ct);
         await VerifyFixture(db);
     }
 
-    private static OutstandingPaymentsController Controller(InfosysDbContext db, string privilege)
+    private static OutstandingPaymentsController Controller(FastasysDbContext db, string privilege)
     {
         var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("privilege", privilege)], "test"));
         return new OutstandingPaymentsController(db)
@@ -48,7 +48,7 @@ public class OutstandingPaymentsTests
         };
     }
 
-    private static async Task VerifyFixture(InfosysDbContext db)
+    private static async Task VerifyFixture(FastasysDbContext db)
     {
         var outstanding = new Participant { FirstName = "Test", Nickname = "Volunteer", AmountPaid = 80, CheckInBalance = 20, OriginalPrice = 999, FinancialSupport = true };
         var settled = new Participant { FirstName = "Settled", AmountPaid = 100 };

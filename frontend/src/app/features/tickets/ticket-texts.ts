@@ -11,7 +11,7 @@ export function hasOwnDay(type: { kind: TicketKind | null; isAllConvention: bool
 // The name of a day in the page's language, e.g. "Ons" or "Onsdag"
 export type ShortDay = (weekday: Weekday) => string;
 
-// Infosys writes its day names with PHP date('D'), in English on some pages and in Danish on others. Fastasys uses the
+// The previous system writes its day names with PHP date('D'), in English on some pages and in Danish on others. Fastasys uses the
 // page's language everywhere (common.weekdaysShort).
 export function translatedShortDay(translation: TranslationService): ShortDay {
   return translatedDayName(translation, 'common.weekdaysShort');
@@ -30,7 +30,7 @@ function translatedDayName(translation: TranslationService, key: string): ShortD
   };
 }
 
-// "Ons 24/03" (Infosys date('D d/m')), or "Onsdag 24/03" with the full day names
+// "Ons 24/03" (the previous system date('D d/m')), or "Onsdag 24/03" with the full day names
 export function dayWithDate(day: string, dayName: ShortDay): string {
   const [, month, dayOfMonth] = day.split('-');
   return `${dayName(weekdayOfDate(day))} ${dayOfMonth}/${month}`;
@@ -43,7 +43,7 @@ export function ticketDayOptions(start: string | null, end: string | null, curre
   return current && !days.includes(current) ? [...days, current].sort() : days;
 }
 
-// The Type column of "Alle indgangs-typer": "Indgang - Enkelt - Ons 24/03" (entrytypes.phtml). Infosys showed a day
+// The Type column of "Alle indgangs-typer": "Indgang - Enkelt - Ons 24/03" (entrytypes.phtml). The previous system showed a day
 // for every type; a type without a day of its own shows "Partout", or only its name for an Alea membership
 // (agreed 2026-11-25).
 export function ticketTypeListText(
@@ -56,7 +56,7 @@ export function ticketTypeListText(
 }
 
 // A ticket type in the participant's ticket editor: "Indgang - Enkelt (Ons)" (viseditmadwear.phtml), "(Partout)" for a
-// ticket for the whole convention, or only the name for an Alea membership (Infosys showed a day for every type)
+// ticket for the whole convention, or only the name for an Alea membership (the previous system showed a day for every type)
 export function ticketOptionText(option: TicketTypeOption, shortDay: ShortDay, partout: string): string {
   if (hasOwnDay(option)) return `${option.name} (${shortDay(weekdayOfDate(option.day))})`;
   return option.kind === 'AleaMembership' ? option.name : `${option.name} (${partout})`;
@@ -69,9 +69,9 @@ export function ticketSearchText(option: TicketTypeOption, shortDay: ShortDay): 
 }
 
 // The line under a heading on the statistics page: what kind of tickets they are, like Indgang::getProperType. The
-// heading itself is the name (agreed 2026-11-25): Infosys's heading was only this, so an Alea membership or an
+// heading itself is the name (agreed 2026-11-25): the previous system's heading was only this, so an Alea membership or an
 // "Andet" type for the whole convention looked like "Indgang, partout". The junior and parent entrances are entrances,
-// as their names made them in Infosys; the signup's other kinds show their own name, like "Andet".
+// as their names made them in the previous system; the signup's other kinds show their own name, like "Andet".
 export function statsKindKey(group: Pick<TicketStatsGroup, 'kind' | 'isAllConvention'>): string {
   if (group.kind === 'Sleeping') {
     return group.isAllConvention ? 'tickets.stats.sleepingPartout' : 'tickets.stats.sleepingDay';
@@ -87,7 +87,7 @@ export function hasAudience(kind: TicketKind | null): boolean {
   return kind === 'Entrance' || kind === 'Sleeping';
 }
 
-// A day on the statistics page: "Ons, 24" (Infosys DanishDayNames(date('D, j')))
+// A day on the statistics page: "Ons, 24" (the previous system DanishDayNames(date('D, j')))
 export function statsDayText(day: string, shortDay: ShortDay): string {
   return `${shortDay(weekdayOfDate(day))}, ${Number(day.split('-')[2])}`;
 }

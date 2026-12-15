@@ -1,6 +1,6 @@
 import { JsonObject, JsonValue, SignupTexts } from '@shared/types';
 
-// The editor's copy of a signup page (Infosys: include/signup/pages/<key>.json). The fields Infosys's "Tilpas sider"
+// The editor's copy of a signup page (the previous system: include/signup/pages/<key>.json). The fields the previous system's "Tilpas sider"
 // edits are typed; every other key (display_logic, required_if, excludes …) stays in `advanced`, which the editor shows
 // as JSON. Every section, item and option gets a uid, so unsaved texts stay with their element when elements are
 // added, moved or deleted.
@@ -8,7 +8,7 @@ import { JsonObject, JsonValue, SignupTexts } from '@shared/types';
 export type Lang = 'en' | 'da';
 export const languages: readonly Lang[] = ['en', 'da'];
 
-// The item types Infosys's editor can add, in its menu order ("Tilføj Tekstelement" … "Tilføj liste")
+// The item types the previous system's editor can add, in its menu order ("Tilføj Tekstelement" … "Tilføj liste")
 export const addableItemTypes = [
   'paragraph',
   'text_input',
@@ -25,10 +25,10 @@ export type AddableItemType = (typeof addableItemTypes)[number];
 // Items without an input, which get no infosys_id
 export const textItemTypes: readonly string[] = ['paragraph', 'list'];
 
-// Items with "Påkrævet" and "Deaktiveret" (InfosysSignupAdminRender.item)
+// Items with "Påkrævet" and "Deaktiveret" (SignupAdminRender.item)
 export const tickItemTypes: readonly string[] = ['text_input', 'telephone', 'checkbox', 'date', 'email', 'radio'];
 
-// Items with options. Infosys's editor meant to offer "Tilføj Valgmulighed" for both, but a typo ('tiem:select') left
+// Items with options. The previous system's editor meant to offer "Tilføj Valgmulighed" for both, but a typo ('tiem:select') left
 // select out; fixed (agreed 2026-12-05).
 export const optionItemTypes: readonly string[] = ['radio', 'select'];
 
@@ -43,7 +43,7 @@ export interface EditorItem {
   uid: string;
   type: string;
   text: SignupTexts;
-  infosysId: string | null;
+  fieldKey: string | null;
   required: boolean;
   disabled: boolean;
   options: EditorOption[] | null;
@@ -71,17 +71,20 @@ export type EditorNode = EditorPage | EditorSection | EditorItem | EditorOption;
 
 export const pageUid = 'page';
 
+// Stored signup definitions and the signup API use this JSON key.
+export const signupFieldKeyProperty = 'infosys_id';
+
 // The keys each level edits directly; the rest is "Avanceret"
 export const reservedKeys = {
   page: ['slug', 'title', 'order', 'sections'],
   section: ['headline', 'module', 'items'],
-  item: ['type', 'text', 'infosys_id', 'required', 'disabled', 'options'],
+  item: ['type', 'text', signupFieldKeyProperty, 'required', 'disabled', 'options'],
   option: ['value', 'text'],
 } as const;
 
 export type NodeLevel = keyof typeof reservedKeys;
 
-// The texts an element has, as Infosys's editor shows them
+// The texts an element has, as the previous system's editor shows them
 export type TextField =
   | 'slug.en'
   | 'slug.da'
@@ -92,7 +95,7 @@ export type TextField =
   | 'module'
   | 'text.en'
   | 'text.da'
-  | 'infosys_id'
+  | 'fieldKey'
   | 'value';
 
 let lastUid = 0;
@@ -106,7 +109,7 @@ const texts = (value: JsonValue | undefined): SignupTexts => {
 const text = (value: JsonValue | undefined): string | null =>
   typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : null;
 
-// "true" as text counts too: that is how Infosys's editor saved the ticks
+// "true" as text counts too: that is how the previous system's editor saved the ticks
 const flag = (value: JsonValue | undefined): boolean => value === true || value === 'true';
 
 export function fromDocument(document: JsonObject): EditorPage {
@@ -133,12 +136,20 @@ function sectionFromDocument(document: JsonObject): EditorSection {
 }
 
 function itemFromDocument(document: JsonObject): EditorItem {
-  const { type, text: itemText, infosys_id, required, disabled, options, ...advanced } = document;
+  const {
+    type,
+    text: itemText,
+    [signupFieldKeyProperty]: storedFieldKey,
+    required,
+    disabled,
+    options,
+    ...advanced
+  } = document;
   return {
     uid: newUid(),
     type: typeof type === 'string' ? type : '',
     text: texts(itemText),
-    infosysId: text(infosys_id),
+    fieldKey: text(storedFieldKey),
     required: flag(required),
     disabled: flag(disabled),
     options: options ? (options as JsonObject[]).map(optionFromDocument) : null,
@@ -170,12 +181,12 @@ function sectionToDocument(section: EditorSection): JsonObject {
   };
 }
 
-// Påkrævet/Deaktiveret are stored as true, and left out when off as Infosys did
+// Påkrævet/Deaktiveret are stored as true, and left out when off as the previous system did
 function itemToDocument(item: EditorItem): JsonObject {
   return {
     type: item.type,
     text: { ...item.text },
-    ...(item.infosysId !== null ? { infosys_id: item.infosysId } : {}),
+    ...(item.fieldKey !== null ? { [signupFieldKeyProperty]: item.fieldKey } : {}),
     ...(item.required ? { required: true } : {}),
     ...(item.disabled ? { disabled: true } : {}),
     ...(item.options ? { options: item.options.map(optionToDocument) } : {}),
@@ -194,7 +205,7 @@ export function levelOf(node: EditorNode): NodeLevel {
   return 'option';
 }
 
-// The selected element and the elements around it, as Infosys's context menu looked them up (closest fieldset)
+// The selected element and the elements around it, as the previous system's context menu looked them up (closest fieldset)
 export interface SelectionContext {
   section: EditorSection | null;
   item: EditorItem | null;
@@ -244,14 +255,13 @@ export function updateNode(page: EditorPage, uid: string, change: (node: EditorN
 
 export function fieldText(node: EditorNode, field: TextField): string {
   const [name, lang] = field.split('.') as [string, Lang | undefined];
-  const value = (node as unknown as Record<string, unknown>)[name === 'infosys_id' ? 'infosysId' : name];
+  const value = (node as unknown as Record<string, unknown>)[name];
   if (lang) return (value as SignupTexts | null)?.[lang] ?? '';
   return (value as string | null) ?? '';
 }
 
 export function withText(page: EditorPage, uid: string, field: TextField, value: string): EditorPage {
-  const [name, lang] = field.split('.') as [string, Lang | undefined];
-  const key = name === 'infosys_id' ? 'infosysId' : name;
+  const [key, lang] = field.split('.') as [string, Lang | undefined];
   return updateNode(page, uid, node => {
     const current = (node as unknown as Record<string, unknown>)[key];
     const next = lang ? { ...(current as SignupTexts), [lang]: value } : value;
@@ -290,7 +300,7 @@ export function parseAdvanced(text: string, level: NodeLevel): AdvancedResult {
 
 // ---- Adding, moving and deleting ----
 
-// Infosys's defaults for new elements (SignupPageControls.add_section, insert_item, add_option)
+// The previous system's defaults for new elements (SignupPageControls.add_section, insert_item, add_option)
 export function newSection(): EditorSection {
   return {
     uid: newUid(),
@@ -306,7 +316,7 @@ export function newItem(type: AddableItemType): EditorItem {
     uid: newUid(),
     type,
     text: { en: 'New Item', da: 'Nyt Element' },
-    infosysId: textItemTypes.includes(type) ? null : 'unknown',
+    fieldKey: textItemTypes.includes(type) ? null : 'unknown',
     required: false,
     disabled: false,
     options: null,

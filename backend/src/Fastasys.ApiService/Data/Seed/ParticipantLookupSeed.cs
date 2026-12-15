@@ -5,7 +5,7 @@ namespace Fastasys.ApiService.Data.Seed;
 // The participant categories and organizer areas the user gave on 2026-11-11.
 public static class ParticipantLookupSeed
 {
-    // Only Arrangør is an organizer category, as in Infosys after migration 1035
+    // Only Arrangør is an organizer category, as in the previous system after migration 1035
     public static readonly ParticipantCategory[] Categories =
     [
         new() { Id = ParticipantCategory.ParticipantId, Name = "Deltager" },
@@ -15,7 +15,7 @@ public static class ParticipantLookupSeed
         new() { Id = 5, Name = "Freeloader" },
     ];
 
-    // 1 and 2 keep the ids Infosys code depends on; the rest follow in the order the user listed them.
+    // 1 and 2 keep the ids the previous system code depends on; the rest follow in the order the user listed them.
     // English names were not given.
     private static readonly string[] OtherAreas =
     [

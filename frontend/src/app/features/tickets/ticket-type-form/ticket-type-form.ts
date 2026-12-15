@@ -38,7 +38,7 @@ export interface TicketTypeForm {
   isOfferedInSignup: boolean;
 }
 
-// Infosys's create form starts empty. A new type is for everyone and offered in the signup.
+// The previous system's create form starts empty. A new type is for everyone and offered in the signup.
 export function newTicketTypeForm(): TicketTypeForm {
   return {
     name: '',
@@ -91,7 +91,7 @@ export function toDto(form: TicketTypeForm): TicketTypeFieldsDto {
 
 // The rules the API checks (TicketTypesController.Validate): a type that isn't empty or "0" (PHP empty()), at most 64
 // characters, a whole price of 0 or more, a kind, and a day for a type with a day of its own (not partout, not an Alea
-// membership). Infosys's edit form didn't check the price, and an empty start became 1 January 1970 (both fixed
+// membership). The previous system's edit form didn't check the price, and an empty start became 1 January 1970 (both fixed
 // 2026-11-24).
 export function canSubmitTicketType(form: TicketTypeForm): boolean {
   return (
@@ -106,8 +106,8 @@ export function canSubmitTicketType(form: TicketTypeForm): boolean {
   );
 }
 
-// Infosys indgang/createentry and indgang/editentry/:id: ("Opret indgang" / "Opdater indgang"), with the delete
-// confirmation (displaydelete.phtml, "Slet indgang?"). Infosys's "Start" was a date picker that suggested the
+// The previous system indgang/createentry and indgang/editentry/:id: ("Opret indgang" / "Opdater indgang"), with the delete
+// confirmation (displaydelete.phtml, "Slet indgang?"). The previous system's "Start" was a date picker that suggested the
 // convention's days; here "Dag" is a dropdown of the convention's days (Convention:Start to Convention:End, agreed
 // 2026-11-25), read from the signup status.
 @Component({
@@ -230,7 +230,7 @@ export class TicketTypeFormComponent implements OnInit {
     }
   }
 
-  // Infosys "Fortryd" on the edit form reports "indgangs-typen blev ikke opdateret." on the type's page
+  // The previous system "Fortryd" on the edit form reports "indgangs-typen blev ikke opdateret." on the type's page
   public cancel(): void {
     if (this.inlineType() !== undefined) {
       this.canceled.emit();
@@ -244,7 +244,7 @@ export class TicketTypeFormComponent implements OnInit {
     this.confirmingDelete.set(true);
   }
 
-  // Infosys goes to its Indgang page after a delete, and back to the type when it fails
+  // The previous system goes to its Indgang page after a delete, and back to the type when it fails
   public confirmDelete(): void {
     const id = this.typeId();
     if (id === null) return;
@@ -262,7 +262,7 @@ export class TicketTypeFormComponent implements OnInit {
     });
   }
 
-  // Infosys "Fortryd" on the delete confirmation goes back to the type, without a message
+  // The previous system "Fortryd" on the delete confirmation goes back to the type, without a message
   public cancelDelete(): void {
     void this.router.navigate(['/resources/tickets', this.typeId()]);
   }
@@ -301,7 +301,7 @@ export class TicketTypeFormComponent implements OnInit {
     this.completed.emit(type);
   }
 
-  // The form keeps what was typed, like the activity form (Infosys went to another page)
+  // The form keeps what was typed, like the activity form (the previous system went to another page)
   private fail(key: string): void {
     this.busy.set(false);
     this.saving.emit(false);

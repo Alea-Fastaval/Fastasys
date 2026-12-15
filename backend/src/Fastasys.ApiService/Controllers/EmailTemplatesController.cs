@@ -37,7 +37,7 @@ public sealed record PreviewEmailTemplateRequest(string? Subject, string? Body);
 [ApiController]
 [Authorize(Policy = "EmailTemplateManagement")]
 [Route("api/management/email-templates")]
-public sealed class EmailTemplatesController(InfosysDbContext db) : ControllerBase
+public sealed class EmailTemplatesController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
     public ActionResult<EmailTemplateSummary[]> List() =>

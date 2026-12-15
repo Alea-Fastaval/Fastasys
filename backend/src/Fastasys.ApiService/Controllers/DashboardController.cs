@@ -37,7 +37,7 @@ public record DashboardDto(
 [ApiController]
 [Authorize]
 [Route("api/dashboard")]
-public class DashboardController(InfosysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock) : ControllerBase
+public class DashboardController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock) : ControllerBase
 {
     private static readonly TimeZoneInfo Copenhagen = TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
 

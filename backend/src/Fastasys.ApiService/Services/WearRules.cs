@@ -3,12 +3,12 @@ using Fastasys.ApiService.Data.Entities;
 namespace Fastasys.ApiService.Services;
 
 /// <summary>
-/// The wear rules Infosys spreads over Wear, DeltagereWear and WearModel: an order's texts, whether an order's
+/// The wear rules the previous system spreads over Wear, DeltagereWear and WearModel: an order's texts, whether an order's
 /// attributes fit the wear type's variants, and the counts of Bestillings-oversigt.
 /// </summary>
 public static class WearRules
 {
-    // The order Infosys shows the attribute kinds in (Wear::getAttributeOrder): model, design, color, then size
+    // The order the previous system shows the attribute kinds in (Wear::getAttributeOrder): model, design, color, then size
     public static readonly WearAttributeKind[] NonSizeKinds =
     [
         WearAttributeKind.Model,
@@ -19,7 +19,7 @@ public static class WearRules
     // An attribute as the rules need it
     public sealed record Attribute(int Id, WearAttributeKind Kind, string NameDanish, int Position);
 
-    // An attribute of a wear type's variant (Infosys wear_attribute_available)
+    // An attribute of a wear type's variant (the previous system wear_attribute_available)
     public sealed record VariantAttribute(int Variant, Attribute Attribute);
 
     // An order counted in Bestillings-oversigt
@@ -29,7 +29,7 @@ public static class WearRules
     public sealed record WearTypeVariants(int Id, string Name, IReadOnlyList<VariantAttribute> VariantAttributes);
 
     // A row of Bestillings-oversigt: the wear type and its model/design/color, the total, the amount without a size and
-    // the amount per size attribute id. StartsVariant marks the first row of each variant (Infosys's 'first' class).
+    // the amount per size attribute id. StartsVariant marks the first row of each variant (the previous system's 'first' class).
     public sealed record BreakdownRow(
         int WearTypeId,
         string WearTypeName,
@@ -41,7 +41,7 @@ public static class WearRules
     );
 
     // DeltagereWear::getAttributes(false): the attributes that aren't a size, one per kind, in the order model, design,
-    // color. Infosys reads them by position and keeps the last one of each kind.
+    // color. The previous system reads them by position and keeps the last one of each kind.
     public static IReadOnlyList<Attribute> NonSize(IEnumerable<Attribute> attributes)
     {
         var byKind = attributes
@@ -68,7 +68,7 @@ public static class WearRules
             ?.NameDanish;
 
     // Whether an order's attributes are one choice in one of the wear type's variants: exactly one attribute of each
-    // kind the variant has, all of them in that variant. A wear type without variants takes no attributes. Infosys only
+    // kind the variant has, all of them in that variant. A wear type without variants takes no attributes. The previous system only
     // limited the choice in the browser and saved whatever it was sent (fixed 2026-11-26).
     public static bool MatchesVariant(
         IReadOnlyCollection<Attribute> chosen,
@@ -93,9 +93,9 @@ public static class WearRules
 
     // WearModel::getWearBreakdown ("Bestillings-oversigt"). Each wear type, in the order given, gets a row per
     // combination of model, design and color in each of its variants (one row without attributes when it has no
-    // variants or a variant has only sizes); a row counts the orders with that combination, per size. Like Infosys, an
+    // variants or a variant has only sizes); a row counts the orders with that combination, per size. Like the previous system, an
     // order is counted on the first row with its combination, so a combination in two variants shows 0 on the second.
-    // Infosys left out orders whose combination isn't in any variant any more (they were only in an HTML comment);
+    // The previous system left out orders whose combination isn't in any variant any more (they were only in an HTML comment);
     // they get rows of their own after the wear type's rows (fixed 2026-11-26).
     public static IReadOnlyList<BreakdownRow> Breakdown(
         IReadOnlyList<WearTypeVariants> wearTypes,

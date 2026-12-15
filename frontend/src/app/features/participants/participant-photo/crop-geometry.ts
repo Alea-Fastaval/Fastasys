@@ -1,4 +1,4 @@
-// The cut-out of the photo upload page (Infosys photo-cropper.js with cropit: 213 x 295 pixels, the image fills the
+// The cut-out of the photo upload page (the previous system photo-cropper.js with cropit: 213 x 295 pixels, the image fills the
 // frame, zoom from "fill" to the image's own size, rotation in quarter turns)
 
 export const PHOTO_WIDTH = 213;

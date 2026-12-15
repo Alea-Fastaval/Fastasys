@@ -7,24 +7,24 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Fastasys.Tests;
 
-// Pins Infosys deltager/updateaktivitet (ParticipantController::updateAktiviteter, ParticipantModel::updateAktiviteter,
+// Pins the previous system deltager/updateaktivitet (ParticipantController::updateAktiviteter, ParticipantModel::updateAktiviteter,
 // editaktiviteter.phtml, imwedit.js setupAktivitet and ActivityController's getafviklinger/gethold/getholdneeds).
 public class ParticipantSeatsControllerTests
 {
     // Wednesday 24 March 2027 at the given UTC hour
     private static DateTime Wednesday(int hour) => new(2027, 3, 24, hour, 0, 0, DateTimeKind.Utc);
 
-    private static InfosysDbContext CreateDbContext()
+    private static FastasysDbContext CreateDbContext()
     {
-        var options = new DbContextOptionsBuilder<InfosysDbContext>()
+        var options = new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
-        var context = new InfosysDbContext(options);
+        var context = new FastasysDbContext(options);
         context.Database.EnsureCreated();
         return context;
     }
 
-    private static ParticipantSeatsController CreateController(InfosysDbContext db) =>
+    private static ParticipantSeatsController CreateController(FastasysDbContext db) =>
         new(db, NullLogger<ParticipantSeatsController>.Instance);
 
     private static T Ok<T>(ActionResult<T> result) =>
@@ -32,7 +32,7 @@ public class ParticipantSeatsControllerTests
 
     // An activity with one schedule and one run (room 1), for 2-3 players and 1 game master
     private static (Activity Activity, Schedule Schedule, Run Run) AddGame(
-        InfosysDbContext db, int id, string title, DateTime start, bool timeExclusive = true, bool canSignUp = true)
+        FastasysDbContext db, int id, string title, DateTime start, bool timeExclusive = true, bool canSignUp = true)
     {
         var activity = new Activity
         {
@@ -51,7 +51,7 @@ public class ParticipantSeatsControllerTests
         return (activity, schedule, run);
     }
 
-    private static async Task<InfosysDbContext> SeedAsync(Action<InfosysDbContext> setup, Action<Participant>? participant = null)
+    private static async Task<FastasysDbContext> SeedAsync(Action<FastasysDbContext> setup, Action<Participant>? participant = null)
     {
         var db = CreateDbContext();
         db.Rooms.Add(new Room { Id = 1, Name = "Lokale A1", Location = "Skolen" });
@@ -89,7 +89,7 @@ public class ParticipantSeatsControllerTests
     [Fact]
     public async Task Get_RefusesAnActivityLockedParticipant()
     {
-        // Infosys: "Deltagerens aktiviteter kan ikke ændres." and back to the participant page
+        // The previous system: "Deltagerens aktiviteter kan ikke ændres." and back to the participant page
         using var db = await SeedAsync(_ => { }, p => p.IsActivityLocked = true);
 
         Assert.IsType<ConflictObjectResult>((await CreateController(db).Get(1)).Result);
@@ -141,7 +141,7 @@ public class ParticipantSeatsControllerTests
     [Fact]
     public async Task Get_MarksTimeExclusiveSchedulesThatClashWithTheParticipantsSeats()
     {
-        // Infosys ajaxGetAfviklinger: a schedule is disabled when its activity is time-exclusive and the participant
+        // The previous system ajaxGetAfviklinger: a schedule is disabled when its activity is time-exclusive and the participant
         // is busy then. Busy means a seat on a time-exclusive activity.
         using var db = await SeedAsync(d =>
         {
@@ -169,7 +169,7 @@ public class ParticipantSeatsControllerTests
     [Fact]
     public async Task Get_CountsADesignersOwnGameAsBusyButDoesNotListIt()
     {
-        // Infosys isBusyBetween goes through getPladser, so a designer's rows count; they are not seats, so they can't
+        // The previous system isBusyBetween goes through getPladser, so a designer's rows count; they are not seats, so they can't
         // be edited
         using var db = await SeedAsync(
             d =>
@@ -188,8 +188,8 @@ public class ParticipantSeatsControllerTests
     [Fact]
     public async Task Get_ListsTheWishesWithTheRunTheirAddButtonGivesASeatOn()
     {
-        // Infosys editaktiviteter.phtml shows "Tilføj" for a wish when a run of the schedule has room for the role
-        // (Afviklinger::getGroupNeeding) and the participant isn't busy then (for time-exclusive activities). Infosys's
+        // The previous system editaktiviteter.phtml shows "Tilføj" for a wish when a run of the schedule has room for the role
+        // (Afviklinger::getGroupNeeding) and the participant isn't busy then (for time-exclusive activities). The previous system's
         // button never worked; fixed on 2026-11-13.
         static ScheduleSignup Wish(int scheduleId, RunSeatRole role, int priority) =>
             new() { ParticipantId = 1, ScheduleId = scheduleId, Role = role, Priority = priority };
@@ -255,7 +255,7 @@ public class ParticipantSeatsControllerTests
     [Fact]
     public async Task Update_ChangesTheRoleOfAKeptSeat()
     {
-        // Fixed 2026-11-21: Infosys's updateAktiviteter matched on hold_id only, so a kept seat kept its old role
+        // Fixed 2026-11-21: the previous system's updateAktiviteter matched on hold_id only, so a kept seat kept its old role
         using var db = await SeedAsync(d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
@@ -289,7 +289,7 @@ public class ParticipantSeatsControllerTests
     [Fact]
     public async Task Update_SavesTheRestAndNamesARunWithoutRoomForTheRole()
     {
-        // Pladser::setDeltagerPlads refuses. Fixed 2026-11-21: Infosys skipped the run without telling anyone and still
+        // Pladser::setDeltagerPlads refuses. Fixed 2026-11-21: the previous system skipped the run without telling anyone and still
         // said "Deltageren blev opdateret."
         using var db = await SeedAsync(d =>
         {
@@ -327,7 +327,7 @@ public class ParticipantSeatsControllerTests
     [Fact]
     public async Task Update_SaysNothingChangedForTheSameList()
     {
-        // Fixed 2026-11-21: Infosys said "Deltageren blev opdateret." here too
+        // Fixed 2026-11-21: the previous system said "Deltageren blev opdateret." here too
         using var db = await SeedAsync(d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));

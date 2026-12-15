@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
 
-// Infosys wear/breakdown ("Bestillings-oversigt"): the size columns (every size attribute by position) and the rows
+// The previous system wear/breakdown ("Bestillings-oversigt"): the size columns (every size attribute by position) and the rows
 // (see WearRules.Breakdown). A row reads "({WearTypeId}) {WearTypeName} - {attribute} - ...", then I alt (Total),
 // Ingen størrelse (NoSize) and the amount per size (SizeCounts, sizes with none left out).
 public record WearBreakdownDto(IReadOnlyList<WearAttributeDto> Sizes, IReadOnlyList<WearBreakdownRowDto> Rows);
@@ -37,7 +37,7 @@ public record WearOrderLineDto(
     bool IsReceived
 );
 
-// Infosys wear/detailed ("Alle bestillinger") and wear/unfilled ("Alle ikke-udleverede"): a participant with their
+// The previous system wear/detailed ("Alle bestillinger") and wear/unfilled ("Alle ikke-udleverede"): a participant with their
 // orders. "ID: {ParticipantId} — Navn: {Name} — {CategoryName}".
 public record WearOrderListParticipantDto(
     int ParticipantId,
@@ -46,7 +46,7 @@ public record WearOrderListParticipantDto(
     IReadOnlyList<WearOrderLineDto> Orders
 );
 
-// Infosys wear/detailed/:id: ("Liste over {WearTypeName} - {attribute} - ... bestillinger"), the list behind a number
+// The previous system wear/detailed/:id: ("Liste over {WearTypeName} - {attribute} - ... bestillinger"), the list behind a number
 // of Bestillings-oversigt
 public record WearMiniListDto(
     int WearTypeId,
@@ -72,14 +72,14 @@ internal sealed class RequireWearParticipantListAttribute : Attribute, IAuthoriz
     }
 }
 
-// Infosys WearController's order pages. Annulled participants are left out of the counts and lists (agreed
-// 2026-11-26; Infosys counted them). Bestillings-oversigt takes wear_view (Infosys's Read-only role saw it); the lists
+// The previous system WearController's order pages. Annulled participants are left out of the counts and lists (agreed
+// 2026-11-26; the previous system counted them). Bestillings-oversigt takes wear_view (the previous system's Read-only role saw it); the lists
 // show participants and take wear_list_view; marking an order takes wear_distribute_edit
-// (WearController/* in Infosys).
+// (WearController/* in the previous system).
 [ApiController]
 [Route("api/wear-orders")]
 [Authorize]
-public class WearOrdersController(InfosysDbContext db, ILogger<WearOrdersController> logger) : ControllerBase
+public class WearOrdersController(FastasysDbContext db, ILogger<WearOrdersController> logger) : ControllerBase
 {
     // WearModel::getWearBreakdown: the wear types by position
     [HttpGet("breakdown")]
@@ -151,8 +151,8 @@ public class WearOrdersController(InfosysDbContext db, ILogger<WearOrdersControl
         );
     }
 
-    // Infosys wear/detailed (unfilled false) and wear/unfilled (unfilled true): the participants with orders, by id.
-    // "Alle ikke-udleverede" lists only the orders that aren't handed out; Infosys listed every order of a participant
+    // The previous system wear/detailed (unfilled false) and wear/unfilled (unfilled true): the participants with orders, by id.
+    // "Alle ikke-udleverede" lists only the orders that aren't handed out; the previous system listed every order of a participant
     // with one of them (changed 2026-11-26).
     [HttpGet]
     [Authorize(Policy = "WearListView")]
@@ -196,8 +196,8 @@ public class WearOrdersController(InfosysDbContext db, ILogger<WearOrdersControl
         );
     }
 
-    // Infosys wear/detailed/:id:?model=..&size=..: the type's orders that have every attribute given. noSize is the
-    // "Ingen størrelse" column: orders without a size. Infosys skipped an attribute no order had, which is how its
+    // The previous system wear/detailed/:id:?model=..&size=..: the type's orders that have every attribute given. noSize is the
+    // "Ingen størrelse" column: orders without a size. The previous system skipped an attribute no order had, which is how its
     // size=none link showed every order of the type (fixed 2026-11-26).
     [HttpGet("by-type/{wearTypeId:int}")]
     [Authorize(Policy = "WearListView")]
@@ -257,7 +257,7 @@ public class WearOrdersController(InfosysDbContext db, ILogger<WearOrdersControl
         );
     }
 
-    // Infosys wear/detailed/ajax/ flipped the first order with the participant and price, so with two orders of the
+    // The previous system wear/detailed/ajax/ flipped the first order with the participant and price, so with two orders of the
     // same wear and price (e.g. two sizes) it could change the wrong one; here the order itself is marked (fixed
     // 2026-11-26)
     [HttpPut("{id:int}/received")]

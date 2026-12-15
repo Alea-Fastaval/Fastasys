@@ -12,10 +12,10 @@ public class AccountingOverviewTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static InfosysDbContext MemoryDb() => new(new DbContextOptionsBuilder<InfosysDbContext>()
+    private static FastasysDbContext MemoryDb() => new(new DbContextOptionsBuilder<FastasysDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
-    private static AccountingOverviewController Controller(InfosysDbContext db, string privilege)
+    private static AccountingOverviewController Controller(FastasysDbContext db, string privilege)
     {
         var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("privilege", privilege)], "test"));
         return new AccountingOverviewController(db)
@@ -43,12 +43,12 @@ public class AccountingOverviewTests
     public async Task AccountingProjectionRunsAgainstPostgres()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(Ct);
         await VerifyFixture(db);
     }
 
-    private static async Task VerifyFixture(InfosysDbContext db)
+    private static async Task VerifyFixture(FastasysDbContext db)
     {
         var person = new Participant { FirstName = "Test", FinancialSupport = true, AmountPaid = 200, CheckInBalance = 25 };
         var annulled = new Participant { FirstName = "Annulled", IsAnnulled = true, AmountPaid = 50 };

@@ -57,7 +57,7 @@ public class ImageFilesTests
     [Fact]
     public void TheBytesDecideTheType_NotTheDataUrl()
     {
-        // Infosys trusted the type the browser declared; here a GIF declared as PNG is a GIF
+        // The previous system trusted the type the browser declared; here a GIF declared as PNG is a GIF
         var bytes = ImageFiles.FromDataUrl(TestImages.DataUrl(TestImages.Gif(5, 5), "image/png"));
 
         Assert.Equal("image/gif", ImageFiles.Inspect(bytes!)!.ContentType);

@@ -22,7 +22,7 @@ public record ActivitySettingsDto
 [ApiController]
 [Route("api/management/activity-settings")]
 [Authorize(Policy = "ActivityManagement")]
-public class ActivitySettingsController(InfosysDbContext db) : ControllerBase
+public class ActivitySettingsController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<ActivitySettingsDto>> Get(CancellationToken ct)

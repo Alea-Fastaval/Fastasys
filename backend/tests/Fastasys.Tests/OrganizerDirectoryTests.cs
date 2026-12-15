@@ -11,9 +11,9 @@ public class OrganizerDirectoryTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static async Task<InfosysDbContext> CreateDb()
+    private static async Task<FastasysDbContext> CreateDb()
     {
-        var db = new InfosysDbContext(new DbContextOptionsBuilder<InfosysDbContext>()
+        var db = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options);
         await db.Database.EnsureCreatedAsync(Ct);

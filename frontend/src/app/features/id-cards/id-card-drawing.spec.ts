@@ -37,7 +37,7 @@ describe('wordwrap (PHP wordwrap without cutting words)', () => {
   });
 });
 
-describe('layoutText (Infosys IdTemplateRenderer::addTextElement)', () => {
+describe('layoutText (the previous system IdTemplateRenderer::addTextElement)', () => {
   it('centres a text that fits on one line, with its baseline at the top of the box', () => {
     expect(layoutText('Anna', 200, measure)).toEqual([{ text: 'Anna', x: 80, y: 0 }]);
   });
@@ -111,14 +111,14 @@ const template: IdCardTemplate = {
   ],
 };
 
-describe('drawIdCard (Infosys IdTemplateRenderer::processTemplate)', () => {
+describe('drawIdCard (the previous system IdTemplateRenderer::processTemplate)', () => {
   it('draws the background at the card size, then the items in their order', () => {
     const { calls, context } = recordingContext();
 
     drawIdCard(context, template, card, { background: {} as CanvasImageSource, photo: {} as CanvasImageSource });
 
     expect(calls[0]).toBe('image 0,0 1011x638');
-    // The photo stretched into its box, without the rotation (as Infosys)
+    // The photo stretched into its box, without the rotation (as the previous system)
     expect(calls[1]).toBe('image 30,40 213x295');
     // The text turns around the start of its line; the line is centred in the box
     expect(calls.slice(2, 5)).toEqual(['translate 380,100', 'rotate 90', 'text "Anna" 0,0']);

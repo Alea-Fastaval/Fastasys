@@ -4,8 +4,8 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Fastasys.ApiService.Data.Entities;
 
 /// <summary>
-/// A page of the signup form (Infosys: include/signup/pages/&lt;Key&gt;.json): its slug, title, order, sections, items,
-/// options and display rules, kept as one JSON document in Infosys's shape (agreed 2026-12-05). The editor and the
+/// A page of the signup form (the previous system: include/signup/pages/&lt;Key&gt;.json): its slug, title, order, sections, items,
+/// options and display rules, kept as one JSON document in the previous system's shape (agreed 2026-12-05). The editor and the
 /// signup read it through SignupFormDefinitions; SignupFormRules checks every change.
 /// </summary>
 [Table("signup_form_pages")]
@@ -13,12 +13,12 @@ public class SignupFormPage
 {
     public const int MaxKeyLength = 32;
 
-    // Infosys: the file name, e.g. "practical"
+    // The previous system: the file name, e.g. "practical"
     [Key]
     [MaxLength(MaxKeyLength)]
     public string Key { get; set; } = string.Empty;
 
-    // "json", not "jsonb": jsonb reorders object keys, and the order of keys is part of the content (Infosys shows the
+    // "json", not "jsonb": jsonb reorders object keys, and the order of keys is part of the content (the previous system shows the
     // keys in file order)
     [Column(TypeName = "json")]
     public string Definition { get; set; } = "{}";
@@ -30,7 +30,7 @@ public class SignupFormPage
 }
 
 /// <summary>
-/// A module of the signup's settings and texts (Infosys: include/signup/config/&lt;Key&gt;.json, e.g. "main" or
+/// A module of the signup's settings and texts (the previous system: include/signup/config/&lt;Key&gt;.json, e.g. "main" or
 /// "submit"), kept as one JSON document like the file (agreed 2026-12-05). Only its values can change, not its keys.
 /// </summary>
 [Table("signup_config_modules")]

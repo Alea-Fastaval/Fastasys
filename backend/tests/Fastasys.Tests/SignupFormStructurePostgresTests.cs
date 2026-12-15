@@ -17,7 +17,7 @@ public class SignupFormStructurePostgresTests
     public async Task AdminAndPublicFormUseSavedOrderAndRetainTheOriginalDefinitions()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new InfosysDbContext(database.Options);
+        await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(Ct);
         SignupFormSeed.Seed(db);
         var admin = new SignupFormController(db, NullLogger<SignupFormController>.Instance);
@@ -48,7 +48,7 @@ public class SignupFormStructurePostgresTests
         Assert.Equal(ordered.Select(entry => entry.Key), reordered.Select(entry => entry.Key));
         Assert.IsType<ConflictObjectResult>((await admin.UpdatePageOrder(new(ordered), Ct)).Result);
 
-        await using var readDb = new InfosysDbContext(database.Options);
+        await using var readDb = new FastasysDbContext(database.Options);
         var readAdmin = new SignupFormController(readDb, NullLogger<SignupFormController>.Instance);
         Assert.Equal(reordered, Value(await readAdmin.GetPages(Ct)));
         var after = await readDb.SignupFormPages.AsNoTracking().SingleAsync(page => page.Key == "practical", Ct);

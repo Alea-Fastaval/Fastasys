@@ -4,7 +4,7 @@ import { IdCards } from '@shared/types';
 import { fetchImage } from './auth-images';
 import { CARD_FONT, MM_PER_PIXEL, drawIdCard } from './id-card-drawing';
 
-// A drawn card, ready to print at its size in millimetres (300 DPI, as in Infosys)
+// A drawn card, ready to print at its size in millimetres (300 DPI, as in the previous system)
 export interface RenderedCard {
   participantId: number;
   src: string;
@@ -13,7 +13,7 @@ export interface RenderedCard {
 }
 
 // Draws the cards from api/id-cards: fetches each template's background and each participant's photo (behind login)
-// and draws every card on a canvas of its template's size (Infosys IdTemplateRenderer, agreed 2026-11-18 to draw in
+// and draws every card on a canvas of its template's size (the previous system IdTemplateRenderer, agreed 2026-11-18 to draw in
 // the browser)
 @Injectable({ providedIn: 'root' })
 export class IdCardRendererService {
