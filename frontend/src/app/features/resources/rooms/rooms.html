@@ -256,6 +256,9 @@
     </div>
     @if (mayEditRooms()) {
     <div class="actions">
+      <app-button icon="picture" [disabled]="loading() || !photoRooms().length" (click)="photoWalkOpen.set(true)">
+        {{ 'resources.roomPhotoWalkTitle' | translate }}
+      </app-button>
       <app-button icon="setting" (click)="editingDefinitions.set(true)"
         >{{ 'resources.roomAttributes' | translate }}</app-button
       >
@@ -341,7 +344,11 @@
         <ng-template #tableBody>
           @for (room of roomTable.displayedRows; track room.id) { @let venue = venueMapFor(room);
           <tr>
-            <th scope="row">{{ room.name }}</th>
+            <th scope="row">
+              <app-button class="room-name-link" size="small" appearance="quiet" (click)="openDetails(room)"
+                >{{ room.name }}</app-button
+              >
+            </th>
             <td class="room-description">{{ room.description || '—' }}</td>
             <td class="room-compact-column">{{ roomLocationLabel(room, venue) || '—' }}</td>
             <td>{{ room.capacity }}</td>
@@ -394,10 +401,59 @@
 </div>
 
 <app-drawer
+  [visible]="!!detailsRoom()"
+  [title]="'resources.roomDetailsTitle' | translate"
+  width="min(40rem, 100vw)"
+  [keyboard]="!detailsOverlay()"
+  [closable]="!detailsOverlay()"
+  [maskClosable]="!detailsOverlay()"
+  (closed)="closeDetails()"
+>
+  <ng-template>
+    @if (detailsRoom(); as room) {
+    <app-room-details
+      [roomId]="room.id"
+      [name]="room.name"
+      [location]="roomLocationLabel(room, venueMapFor(room))"
+      [description]="room.description"
+      [capacity]="room.capacity"
+      [sleepingCapacity]="roomSleepingCapacity(room)"
+      [bookable]="room.isBookable ?? true"
+      [mayEdit]="mayEditRooms()"
+      [attributes]="readAttributes(room)"
+      (edit)="openEdit(room)"
+      (photoCountChange)="updatePhotoCount(room.id, $event)"
+      (overlayBusy)="detailsOverlay.set($event)"
+    />
+    }
+  </ng-template>
+</app-drawer>
+
+<app-drawer
+  [visible]="photoWalkOpen()"
+  [title]="'resources.roomPhotoWalkTitle' | translate"
+  width="min(32rem, 100vw)"
+  [keyboard]="!photoNavigationLocked()"
+  [closable]="!photoNavigationLocked()"
+  [maskClosable]="!photoNavigationLocked()"
+  (closed)="closePhotoWalk()"
+>
+  <ng-template>
+    @if (photoWalkOpen() && mayEditRooms()) {
+    <app-room-photo-walk
+      [rooms]="photoRooms()"
+      (photoSaved)="updatePhotoCount($event.roomId)"
+      (navigationLocked)="photoNavigationLocked.set($event)"
+    />
+    }
+  </ng-template>
+</app-drawer>
+
+<app-drawer
   [visible]="!!draft()"
   [keyboard]="!deleteTarget()"
   [title]="(editingId() === null ? 'resources.roomCreate' : 'resources.roomEdit') | translate"
-  width="min(32rem, 100vw)"
+  width="min(38rem, 100vw)"
   (closed)="closeCreate()"
 >
   <ng-template>
@@ -441,21 +497,23 @@
           [ngModel]="room.capacity"
           (ngModelChange)="setCapacity($event)"
         />
-        <div class="room-sleep-field">
-          <app-input
-            class="room-capacity-input"
-            type="number"
-            [label]="'resources.roomSleepingCapacity' | translate"
-            [min]="0"
-            [max]="maxRoomCapacity"
-            [disabled]="!room.allowsSleeping"
-            [ngModel]="room.allowsSleeping ? room.sleepingCapacity : null"
-            (ngModelChange)="setSleepingCapacity($event)"
-          />
-          <app-checkbox [checked]="room.allowsSleeping" (checkedChange)="changeAllowsSleeping($event)">
-            {{ 'resources.roomAllowsSleeping' | translate }}
-          </app-checkbox>
-        </div>
+        <app-input
+          class="room-capacity-input"
+          type="number"
+          [label]="'resources.roomSleepingCapacity' | translate"
+          [min]="0"
+          [max]="maxRoomCapacity"
+          [ngModel]="room.sleepingCapacity"
+          (ngModelChange)="patchDraft({sleepingCapacity: $event})"
+        />
+        <app-checkbox
+          class="room-booking-field"
+          [checked]="room.isBookable"
+          [disabled]="saving()"
+          (checkedChange)="patchDraft({ isBookable: $event })"
+        >
+          {{ 'resources.roomBookable' | translate }}
+        </app-checkbox>
       </div>
       @if (invalidCapacity()) {
       <p class="room-capacity-error" role="alert">{{ 'resources.roomCapacityRange' | translate }}</p>

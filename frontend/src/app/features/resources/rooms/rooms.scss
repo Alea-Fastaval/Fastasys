@@ -413,15 +413,20 @@ p {
 }
 .room-capacity-fields {
   justify-content: space-between;
+  align-items: flex-end;
   flex-wrap: wrap;
 }
 .room-capacity-input {
   inline-size: 8rem;
 }
-.room-sleep-field {
-  display: grid;
-  justify-items: end;
-  gap: 6px;
+.room-booking-field {
+  min-block-size: var(--fs-control-height);
+  display: flex;
+  align-items: center;
+}
+.room-name-link {
+  display: inline-flex;
+  margin-inline-start: -8px;
 }
 .room-capacity-error {
   color: var(--fs-danger);

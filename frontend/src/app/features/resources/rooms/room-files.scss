@@ -1,0 +1,81 @@
+.files-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.files-header h3,
+.room-files h4,
+.room-files p {
+  margin: 0;
+}
+.file-section,
+.file-draft {
+  inline-size: 100%;
+  display: grid;
+  gap: 10px;
+}
+.file-draft {
+  padding: 12px;
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+  background: var(--fs-raised);
+}
+.file-draft img {
+  max-inline-size: 100%;
+  max-block-size: 14rem;
+  object-fit: contain;
+}
+.photo-grid,
+.document-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.photo-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.photo-grid li,
+.document-list li {
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+  overflow: hidden;
+  min-inline-size: 0;
+}
+.photo-grid img {
+  display: block;
+  inline-size: 100%;
+  block-size: 8.5rem;
+  object-fit: cover;
+}
+.photo-footer,
+.document-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+}
+.document-name {
+  display: grid;
+  flex: 1 1 7rem;
+  min-inline-size: 0;
+}
+.photo-footer span,
+.document-name strong,
+.file-draft p {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.document-name small {
+  color: var(--fs-muted);
+}
+.file-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}

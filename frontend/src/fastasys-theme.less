@@ -85,6 +85,11 @@
 @radio-button-checked-bg: var(--fs-selected);
 @radio-button-checked-color: var(--fs-link);
 
+@tabs-highlight-color: var(--fs-primary);
+@tabs-hover-color: var(--fs-primary-hover);
+@tabs-active-color: var(--fs-primary-active);
+@tabs-ink-bar-color: var(--fs-primary);
+
 @table-border-color: @separator;
 @table-header-bg: var(--fs-raised);
 @table-row-hover-bg: var(--fs-selected);
@@ -433,6 +438,16 @@ input.ant-input:is([type='date'], [type='datetime-local'], [type='time']):not(:d
 }
 
 // Keep page numbers readable and visibly selected in both Fastasys themes.
+app-tabs .ant-tabs-top > .ant-tabs-nav .ant-tabs-tab {
+  padding-inline: var(--fs-space-3);
+}
+
+app-tabs .ant-tabs-top > .ant-tabs-nav .ant-tabs-tab-active {
+  background: color-mix(in srgb, var(--fs-primary) 16%, var(--fs-surface));
+  border-start-start-radius: var(--fs-radius);
+  border-start-end-radius: var(--fs-radius);
+}
+
 .ant-table-pagination.ant-pagination {
   flex-wrap: wrap;
   row-gap: var(--fs-space-1);

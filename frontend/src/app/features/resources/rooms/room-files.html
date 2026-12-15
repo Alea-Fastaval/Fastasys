@@ -1,0 +1,143 @@
+<div class="room-files">
+  <header class="files-header">
+    <h3>{{ 'resources.roomFilesTitle' | translate }}</h3>
+    @if (mayEdit()) {
+    <input #picker type="file" accept=".jpg,.jpeg,.png,.pdf,.txt" hidden (change)="selected(picker)" />
+    <app-button size="small" appearance="primary" icon="plus" [disabled]="busy() || !!draft()" (click)="choose(picker)">
+      {{ 'resources.roomFilesAdd' | translate }}
+    </app-button>
+    <ng-template #fileActions let-file>
+      <app-button
+        size="small"
+        appearance="quiet"
+        icon="swap"
+        iconOnly
+        [tooltip]="'resources.roomFilesReplace' | translate"
+        [disabled]="busy() || !!draft()"
+        (click)="choose(picker, file)"
+      />
+      <app-button
+        size="small"
+        appearance="quiet"
+        icon="delete"
+        iconOnly
+        [tooltip]="'resources.roomFilesDelete' | translate"
+        [disabled]="busy() || !!draft()"
+        (click)="askRemove(file)"
+      />
+    </ng-template>
+    @if (draft(); as selectedFile) {
+    <section class="file-draft">
+      <h4>{{ (selectedFile.replaces ? 'resources.roomFilesReplace' : 'resources.roomFilesAdd') | translate }}</h4>
+      @if (selectedFile.preview) { <img [src]="selectedFile.preview" [alt]="selectedFile.file.name" /> }
+      <p>{{ selectedFile.file.name }}</p>
+      @if (selectedFile.replaces) {
+      <p>{{ 'resources.roomFilesKeepOriginal' | translate }}</p>
+      } @if (error(); as message) {
+      <p role="alert">{{ message | translate }}</p>
+      } @if (busy()) {
+      <p role="status">{{ 'resources.roomFilesUploading' | translate }}</p>
+      }
+      <div class="file-actions">
+        <app-button size="small" [disabled]="busy()" (click)="cancelDraft()"
+          >{{ 'resources.roomCancel' | translate }}</app-button
+        >
+        <app-button size="small" appearance="primary" [disabled]="busy()" (click)="save()"
+          >{{ 'resources.roomFilesSave' | translate }}</app-button
+        >
+      </div>
+    </section>
+    } @if (!draft() && !removeTarget() && error(); as message) {
+    <p role="alert">{{ message | translate }}</p>
+    }
+    <ng-container *ngTemplateOutlet="fileList; context: { actions: fileActions }" />
+    } @else {
+    <ng-container *ngTemplateOutlet="fileList; context: { actions: null }" />
+    }
+  </header>
+</div>
+
+<ng-template #fileList let-actions="actions">
+  @if (loading()) {
+  <p class="file-section" role="status">{{ 'resources.roomFilesLoading' | translate }}</p>
+  } @else if (failed()) {
+  <div class="file-section">
+    <p role="alert">{{ 'resources.roomFilesLoadFailed' | translate }}</p>
+    <app-button size="small" (click)="load()">{{ 'resources.roomRetry' | translate }}</app-button>
+  </div>
+  } @else if (!files().length) {
+  <p class="file-section">{{ 'resources.roomFilesEmpty' | translate }}</p>
+  } @else { @if (photos().length) {
+  <section class="file-section">
+    <h4>{{ 'resources.roomFilesPhotos' | translate }}</h4>
+    <ul class="photo-grid">
+      @for (file of photos(); track file.id) {
+      <li>
+        @if (previews()[file.id]; as url) { <img [src]="url" [alt]="file.fileName" loading="lazy" /> }
+        <div class="photo-footer">
+          <span>{{ file.fileName }}</span>
+          <div class="file-actions">
+            <app-button
+              size="small"
+              appearance="quiet"
+              icon="arrow-down"
+              iconOnly
+              [tooltip]="('resources.roomFilesDownload' | translate) + ': ' + file.fileName"
+              (click)="download(file)"
+            />
+            <ng-container *ngTemplateOutlet="actions; context: { $implicit: file }" />
+          </div>
+        </div>
+      </li>
+      }
+    </ul>
+  </section>
+  } @if (documents().length) {
+  <section class="file-section">
+    <h4>{{ 'resources.roomFilesDocuments' | translate }}</h4>
+    <ul class="document-list">
+      @for (file of documents(); track file.id) {
+      <li>
+        <app-icon type="file-text" />
+        <div class="document-name"><strong>{{ file.fileName }}</strong><small>{{ formatSize(file.size) }}</small></div>
+        <div class="file-actions">
+          <app-button
+            size="small"
+            appearance="quiet"
+            icon="arrow-down"
+            iconOnly
+            [tooltip]="('resources.roomFilesDownload' | translate) + ': ' + file.fileName"
+            (click)="download(file)"
+          />
+          <ng-container *ngTemplateOutlet="actions; context: { $implicit: file }" />
+        </div>
+      </li>
+      }
+    </ul>
+  </section>
+  } }
+</ng-template>
+
+<app-modal
+  [visible]="!!removeTarget()"
+  [title]="'resources.roomFilesDelete' | translate"
+  [cancelText]="'resources.roomCancel' | translate"
+  [okText]="'resources.roomFilesDelete' | translate"
+  [okDanger]="true"
+  [okLoading]="busy()"
+  [okDisabled]="busy()"
+  [maskClosable]="false"
+  [keyboard]="!busy()"
+  [closable]="!busy()"
+  (cancelled)="cancelRemove()"
+  (confirmed)="remove()"
+>
+  <ng-template>
+    @if (removeTarget(); as target) {
+    <p><strong>{{ target.fileName }}</strong></p>
+    <p>{{ 'resources.roomFilesDeleteWarning' | translate }}</p>
+    @if (error(); as message) {
+    <p role="alert">{{ message | translate }}</p>
+    } }
+  </ng-template>
+</app-modal>

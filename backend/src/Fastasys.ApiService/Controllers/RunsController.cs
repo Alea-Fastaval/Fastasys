@@ -126,7 +126,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
         await ScheduleWriteLock.AcquireRoomsAsync(db);
         var bookings = await LoadRoomBookingsAsync();
-        var roomIds = await db.Rooms.OrderBy(r => r.Id).Select(r => r.Id).ToListAsync();
+        var roomIds = await db.Rooms.Where(r => r.IsBookable).OrderBy(r => r.Id).Select(r => r.Id).ToListAsync();
         var freeRoomId = roomIds
             .Where(roomId =>
                 !RunRules.IsRoomOccupied(
@@ -184,11 +184,10 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             return NotFound(new { message = "Run not found" });
 
         var bookings = await LoadRoomBookingsAsync();
-        var rooms = await db.Rooms.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
+        var rooms = await db.Rooms.AsNoTracking().Where(r => r.IsBookable && r.Id != run.RoomId).OrderBy(r => r.Id).ToListAsync();
 
         // The previous system lists the current room twice when its activity doesn't fill the room; it is listed once here.
         var available = rooms
-            .Where(room => room.Id != run.RoomId)
             .Where(room =>
                 !RunRules.IsRoomOccupied(
                     room.Id,
@@ -428,8 +427,12 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         if (roomId == run.RoomId)
             return (true, string.Empty);
 
-        if (!await db.Rooms.AnyAsync(r => r.Id == roomId))
+        var isBookable = await db.Rooms.AsNoTracking().Where(room => room.Id == roomId)
+            .Select(room => (bool?)room.IsBookable).SingleOrDefaultAsync();
+        if (isBookable is null)
             return (false, "Unknown room");
+        if (isBookable == false)
+            return (false, "Room is not bookable");
 
         var bookings = await LoadRoomBookingsAsync();
         if (

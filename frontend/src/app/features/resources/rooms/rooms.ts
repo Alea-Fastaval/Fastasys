@@ -45,6 +45,8 @@ import {
   roomMaps,
 } from './room-maps';
 import { RoomAttributeCatalog } from './room-attribute-catalog';
+import { RoomDetails } from './room-details';
+import { RoomPhotoWalk } from './room-photo-walk';
 import { RoomMapPan } from './room-map-pan';
 import type { RoomAttributeDefinition, RoomAttributeValue } from './room-attributes';
 
@@ -52,6 +54,8 @@ type Room = CatalogRoom & {
   readonly attributes?: readonly RoomAttributeValue[];
   readonly allowsSleeping?: boolean;
   readonly sleepingCapacity?: number | null;
+  readonly isBookable?: boolean;
+  readonly photoCount?: number;
 };
 type AttributeDraft = Readonly<Partial<Record<number, RoomAttributeValue['value'] | null>>>;
 
@@ -66,8 +70,8 @@ interface RoomDraft {
   readonly name: string;
   readonly location: string;
   readonly capacity: number | null;
-  readonly allowsSleeping: boolean;
   readonly sleepingCapacity: number | null;
+  readonly isBookable: boolean;
   readonly description: string;
   readonly attributes: AttributeDraft;
 }
@@ -75,8 +79,8 @@ const emptyDraft: RoomDraft = {
   name: '',
   location: roomMaps[0].name,
   capacity: 0,
-  allowsSleeping: false,
   sleepingCapacity: null,
+  isBookable: true,
   description: '',
   attributes: {},
 };
@@ -93,7 +97,9 @@ const emptyDraft: RoomDraft = {
     Input,
     Modal,
     RoomAttributeCatalog,
+    RoomDetails,
     RoomMapPan,
+    RoomPhotoWalk,
     Select,
     Table,
     Tooltip,
@@ -232,6 +238,24 @@ export class RoomsComponent implements OnInit, OnDestroy {
       ]),
     );
   });
+  protected readonly detailsId = signal<number | null>(null);
+  protected readonly detailsOverlay = signal(false);
+  protected readonly detailsRoom = computed(() => this.rooms().find(room => room.id === this.detailsId()));
+  protected readonly photoWalkOpen = signal(false);
+  protected readonly photoNavigationLocked = signal(false);
+  protected readonly photoRooms = computed(() => {
+    const site = this.filter();
+    return this.rooms()
+      .filter(room => !site || mapForRoom(room)?.id === site)
+      .map(room => ({
+        id: room.id,
+        name: room.name,
+        location: this.roomLocationLabel(room, mapForRoom(room)),
+        photoCount: room.photoCount ?? 0,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  });
+
   protected readonly draft = signal<RoomDraft | null>(null);
   protected readonly maxRoomCapacity = MAX_ROOM_CAPACITY;
   protected readonly draftSite = computed(() => mapForLocation(this.draft()?.location ?? '')?.id ?? null);
@@ -240,7 +264,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
     if (!draft) return false;
     return (
       (draft.capacity !== null && !this.roomCapacityValid(draft.capacity)) ||
-      (draft.allowsSleeping && draft.sleepingCapacity !== null && !this.roomCapacityValid(draft.sleepingCapacity))
+      (draft.sleepingCapacity !== null && !this.roomCapacityValid(draft.sleepingCapacity))
     );
   });
   protected readonly editingId = signal<number | null>(null);
@@ -258,7 +282,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
       !!draft?.name.trim() &&
       !!this.draftSite() &&
       this.roomCapacityValid(draft.capacity) &&
-      (!draft.allowsSleeping || this.roomCapacityValid(draft.sleepingCapacity)) &&
+      (draft.sleepingCapacity === null || this.roomCapacityValid(draft.sleepingCapacity)) &&
       !this.attributeLimitExceeded() &&
       (this.definitions() ?? []).every(def => this.validAttribute(def, draft.attributes[def.id]))
     );
@@ -603,14 +627,6 @@ export class RoomsComponent implements OnInit, OnDestroy {
     this.patchDraft({ location: roomMaps.find(map => map.id === id)?.name ?? '' });
   }
 
-  protected changeAllowsSleeping(allowsSleeping: boolean): void {
-    this.patchDraft({ allowsSleeping });
-  }
-
-  protected setSleepingCapacity(value: string | number | null): void {
-    this.patchDraft({ sleepingCapacity: value === '' || value === null ? null : Number(value) });
-  }
-
   private roomCapacityValid(value: number | null): boolean {
     return value !== null && Number.isInteger(value) && value >= 0 && value <= MAX_ROOM_CAPACITY;
   }
@@ -697,19 +713,40 @@ export class RoomsComponent implements OnInit, OnDestroy {
     }
   }
 
+  protected openDetails(room: Room): void {
+    this.detailsOverlay.set(false);
+    this.detailsId.set(room.id);
+  }
+
+  protected closeDetails(): void {
+    if (!this.detailsOverlay()) this.detailsId.set(null);
+  }
+
+  protected closePhotoWalk(): void {
+    if (!this.photoNavigationLocked()) this.photoWalkOpen.set(false);
+  }
+
+  protected updatePhotoCount(roomId: number, count?: number): void {
+    this.rooms.update(rooms =>
+      rooms.map(room => (room.id === roomId ? { ...room, photoCount: count ?? (room.photoCount ?? 0) + 1 } : room)),
+    );
+  }
+
   protected openCreate(): void {
     this.editingId.set(null);
     this.draft.set(emptyDraft);
   }
 
   protected openEdit(room: Room): void {
+    this.detailsOverlay.set(false);
+    this.detailsId.set(null);
     this.editingId.set(room.id);
     this.draft.set({
       name: room.name,
       location: room.location,
       capacity: room.capacity,
-      allowsSleeping: room.allowsSleeping ?? false,
-      sleepingCapacity: room.sleepingCapacity ?? null,
+      sleepingCapacity: this.roomSleepingCapacity(room),
+      isBookable: room.isBookable ?? true,
       description: room.description,
       attributes: Object.fromEntries((room.attributes ?? []).map(a => [a.definitionId, a.value])),
     });
@@ -732,8 +769,9 @@ export class RoomsComponent implements OnInit, OnDestroy {
       name: draft.name.trim(),
       location: draft.location.trim(),
       capacity: draft.capacity,
-      allowsSleeping: draft.allowsSleeping,
-      sleepingCapacity: draft.allowsSleeping ? draft.sleepingCapacity : null,
+      allowsSleeping: draft.sleepingCapacity !== null,
+      sleepingCapacity: draft.sleepingCapacity,
+      isBookable: draft.isBookable,
       description: draft.description.trim(),
       attributes:
         this.definitions() === null

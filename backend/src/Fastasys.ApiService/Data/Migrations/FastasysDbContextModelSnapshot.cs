@@ -3527,6 +3527,11 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("IsBookable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Location")
                         .IsRequired()
                         .HasColumnType("text");
@@ -3544,6 +3549,42 @@ namespace Fastasys.ApiService.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_Rooms_SleepingCapacity", "(\"AllowsSleeping\" AND \"SleepingCapacity\" IS NOT NULL AND \"SleepingCapacity\" >= 0) OR (NOT \"AllowsSleeping\" AND \"SleepingCapacity\" IS NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.RoomAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Bytes")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("character varying(180)");
+
+                    b.Property<int>("RoomId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Size")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoomId");
+
+                    b.ToTable("room_attachments", (string)null);
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.RoomAttributeDefinition", b =>
@@ -4981,6 +5022,15 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Privilege");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.RoomAttachment", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.RoomAttributeValue", b =>

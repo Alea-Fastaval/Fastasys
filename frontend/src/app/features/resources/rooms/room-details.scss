@@ -1,0 +1,97 @@
+.room-details,
+.room-overview {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+.details-heading {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+.details-heading h2,
+.details-heading p,
+.room-summary,
+.detail-attributes {
+  margin: 0;
+}
+.details-heading p,
+.room-summary dt {
+  color: var(--fs-muted);
+}
+.room-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 12px;
+  background: var(--fs-raised);
+  padding: 12px;
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+}
+.room-summary dd,
+.detail-attributes dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.room-summary dd {
+  font-weight: 700;
+}
+.room-summary-description,
+.detail-attributes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.detail-attributes {
+  display: grid;
+  gap: 6px;
+  padding-block: 4px;
+}
+.detail-attributes > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.detail-attributes dt {
+  font-weight: 600;
+}
+.activity-panel {
+  display: grid;
+  gap: 10px;
+}
+.activity-scroll {
+  max-block-size: 19rem;
+  overflow: auto;
+  background: var(--fs-surface);
+}
+.activity-scroll th {
+  text-align: start;
+}
+.activity-scroll th[scope='col']::before {
+  display: none;
+}
+.activity-time,
+.activity-team {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+.activity-scroll .activity-team {
+  text-align: end;
+}
+.activity-name {
+  max-inline-size: 0;
+  inline-size: 100%;
+}
+.activity-link {
+  display: inline-flex;
+  max-inline-size: 100%;
+  margin-inline-start: -8px;
+}
+.activity-title {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
