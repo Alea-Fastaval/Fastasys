@@ -4,7 +4,8 @@ const domains = [
   { id: 'participants', prefixes: /^(participant|checkin|entrance|nametag|tag_template)(_|$)/ },
   {
     id: 'program',
-    prefixes: /^(annual_calendar|activity|run|boardgame|vote_list|room|sleeping_assignment|sleeping_participant)(_|$)/,
+    prefixes:
+      /^(annual_calendar|activity|run|boardgame|scenario_vote|vote_list|room|sleeping_assignment|sleeping_participant)(_|$)/,
   },
   { id: 'signup', prefixes: /^(signup|email_template|send_participant)(_|$)/ },
   { id: 'logistics', prefixes: /^(food|wear|hero_force)(_|$)/ },

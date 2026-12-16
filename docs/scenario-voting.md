@@ -10,8 +10,11 @@ deadline set by the admin (displayed in Copenhagen time).
 Voters review the scenario title and explicitly choose Yes or No. Doing
 nothing is not counted as No. Redeeming a code records a single choice
 even if requests arrive simultaneously. Results contain per-scenario
-counts, not people or codes. Grant **View Scenario Votes** to the jury
-role that should read them; the migration does not grant it automatically.
+counts, not people or codes. Grant **Se scenariestemmer** (View scenario votes)
+to the jury role that should read them. It is the existing
+`scenario_vote_jury` privilege; changing the label does not change role
+assignments. Ballot code issuance remains Admin-only. There is no
+staff action to edit or delete a recorded choice.
 Issued ballots prevent deleting the associated session. A cancelled
 session cannot accept more votes; recorded choices remain in the tally.
 
