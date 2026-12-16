@@ -168,17 +168,20 @@ describe('ActivityDetailComponent', () => {
     schedulerOnly = true;
     const fixture = renderLoaded([]);
     expect((fixture.nativeElement as HTMLElement).querySelector('.page-actions')).toBeNull();
-    const practical = (fixture.nativeElement as HTMLElement).querySelector('details.practical')!;
+    const practical = (fixture.nativeElement as HTMLElement).querySelector('details.practical');
+    if (!practical) throw new Error('Missing practical information');
     practical.setAttribute('open', '');
     fixture.detectChanges();
     await fixture.whenStable();
     const select = fixture.debugElement
       .queryAll(By.directive(Select))
       .find(node => node.nativeElement.getAttribute('inputid') === 'activity-detail-karma');
-    expect(select).toBeDefined();
-    (select!.componentInstance as Select<string>).choose('Small');
+    if (!select) throw new Error('Missing karma selector');
+    (select.componentInstance as Select<string>).choose('Small');
     fixture.detectChanges();
-    practical.querySelector<HTMLButtonElement>('.karma-editor button')!.click();
+    const save = practical.querySelector<HTMLButtonElement>('.karma-editor button');
+    if (!save) throw new Error('Missing karma save action');
+    save.click();
     const req = httpMock.expectOne('/api/activities/5/karma');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ karmaType: 'Small' });
@@ -309,18 +312,23 @@ describe('ActivityDetailComponent', () => {
     httpMock.expectNone('/api/activities/5/schedules/9/cancellation');
   });
 
-  it('loads and shows the activity', () => {
+  it('loads and shows the activity', async () => {
     const fixture = render();
 
     httpMock.expectOne('/api/activities/5').flush(activity);
     flushArtwork();
     flushSchedules([]);
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
     const text: string = fixture.nativeElement.textContent;
     expect(text).toContain('Testscenarie');
     expect(text).toContain('activities.types.Scenario');
-    expect(text).toContain('activities.karmaTypes.Big');
+    const karma = fixture.debugElement
+      .queryAll(By.directive(Select))
+      .find(node => node.nativeElement.getAttribute('inputid') === 'activity-detail-karma');
+    expect((karma?.componentInstance as Select<string> | undefined)?.displayValue()).toBe('Big');
     expect(text).toContain('activities.autoSignupCategories.Author');
     expect(text).not.toContain('ageMax');
     expect(text).not.toContain('activities.fields.id');
