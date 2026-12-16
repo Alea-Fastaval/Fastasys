@@ -5,12 +5,11 @@ import { CanActivateFn, CanDeactivateFn, Router } from '@angular/router';
 import { Badge, Button, Card, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
+import { EMAIL_TEMPLATE_EDIT, EMAIL_TEMPLATE_VIEW } from '@shared/types/module-privileges';
 import { EmailTemplate, EmailTemplateApi, EmailTemplateContent, EmailTemplateSummary } from './email-template-api';
 
-export const EMAIL_TEMPLATE_PRIVILEGE = 'email_template_edit';
-
 export const emailTemplateAccessGuard: CanActivateFn = () =>
-  inject(AuthService).hasPrivilege(EMAIL_TEMPLATE_PRIVILEGE) || inject(Router).createUrlTree(['/']);
+  inject(AuthService).hasPrivilege(...EMAIL_TEMPLATE_VIEW) || inject(Router).createUrlTree(['/']);
 
 export const emailTemplateUnsavedGuard: CanDeactivateFn<EmailTemplatesComponent> = component => component.canLeave();
 
@@ -25,6 +24,8 @@ type Field = 'subject' | 'body';
 })
 export class EmailTemplatesComponent implements OnInit {
   private readonly api = inject(EmailTemplateApi);
+  private readonly auth = inject(AuthService);
+  public readonly canEdit = computed(() => this.auth.hasPrivilege(EMAIL_TEMPLATE_EDIT));
   private readonly destroy = inject(DestroyRef);
   private readonly i18n = inject(TranslationService);
   private readonly subjectInput = viewChild<Input>('subjectInput');
@@ -122,7 +123,7 @@ export class EmailTemplatesComponent implements OnInit {
   }
 
   public edit(field: Field, value: string) {
-    if (this.saving()) return;
+    if (!this.canEdit() || this.saving()) return;
     this.focusedField.set(field);
     this[field].set(value);
     this.saved.set(false);
@@ -135,6 +136,7 @@ export class EmailTemplatesComponent implements OnInit {
 
   public insertPlaceholder(key: string) {
     if (
+      !this.canEdit() ||
       this.saving() ||
       !this.canInsertPlaceholder(key) ||
       !this.template()?.placeholders.some(item => item.key === key)
@@ -159,7 +161,8 @@ export class EmailTemplatesComponent implements OnInit {
 
   public save() {
     const template = this.template();
-    if (!template || !this.dirty() || !this.valid() || this.saving() || this.error() === 'conflict') return;
+    if (!this.canEdit() || !template || !this.dirty() || !this.valid() || this.saving() || this.error() === 'conflict')
+      return;
     this.saving.set(true);
     this.saved.set(false);
     this.error.set(null);

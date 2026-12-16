@@ -35,7 +35,7 @@ public sealed record UpdateEmailTemplateRequest(string? Subject, string? Body, i
 public sealed record PreviewEmailTemplateRequest(string? Subject, string? Body);
 
 [ApiController]
-[Authorize(Policy = "EmailTemplateManagement")]
+[Authorize(Policy = "EmailTemplateView")]
 [Route("api/management/email-templates")]
 public sealed class EmailTemplatesController(FastasysDbContext db) : ControllerBase
 {
@@ -61,6 +61,7 @@ public sealed class EmailTemplatesController(FastasysDbContext db) : ControllerB
     }
 
     [HttpPut("{key}/{lang}")]
+    [Authorize(Policy = "EmailTemplateManagement")]
     public async Task<ActionResult<EmailTemplateDetail>> Update(
         string key,
         string lang,
@@ -120,6 +121,7 @@ public sealed class EmailTemplatesController(FastasysDbContext db) : ControllerB
     }
 
     [HttpPost("{key}/{lang}/preview")]
+    [Authorize(Policy = "EmailTemplateManagement")]
     public ActionResult<EmailTemplateText> Preview(string key, string lang, PreviewEmailTemplateRequest request)
     {
         if (!EmailTemplateCatalog.All.TryGetValue(key, out var template) || !template.Versions.ContainsKey(lang))

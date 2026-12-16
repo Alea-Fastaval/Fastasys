@@ -771,6 +771,7 @@
     },
     "named": {
       "activity_settings_edit": "Edit activity settings",
+      "email_template_view": "View email templates",
       "annual_calendar_edit": "Edit annual calendar",
       "sales_outlet_view": "View sales outlets",
       "sales_outlet_edit": "Edit sales outlets",
@@ -2241,6 +2242,8 @@
     "forbidden": "You do not have permission to manage activity settings."
   },
   "emailTemplates": {
+    "content": "Template content",
+    "readOnlyDescription": "View templates and examples. You cannot edit templates or send emails from here.",
     "title": "Email templates",
     "description": "Edit email templates imported from Infosys. Preview and save do not send email.",
     "library": "Template library",

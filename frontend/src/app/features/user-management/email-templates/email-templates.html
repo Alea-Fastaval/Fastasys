@@ -1,7 +1,7 @@
 <div class="page-container">
   <header>
     <h1>{{ 'emailTemplates.title' | translate }}</h1>
-    <p>{{ 'emailTemplates.description' | translate }}</p>
+    <p>{{ (canEdit() ? 'emailTemplates.description' : 'emailTemplates.readOnlyDescription') | translate }}</p>
   </header>
 
   @if (error(); as currentError) {
@@ -70,6 +70,7 @@
       }
       <div class="edit-grid">
         <app-card>
+          @if (canEdit()) {
           <form aria-labelledby="email-editor-heading" (submit)="$event.preventDefault(); save()">
             <h3 id="email-editor-heading">{{ 'emailTemplates.editor' | translate }}</h3>
             <label for="email-template-subject">{{ 'emailTemplates.subject' | translate }}</label>
@@ -145,6 +146,15 @@
               }
             </div>
           </form>
+          } @else {
+          <h3>{{ 'emailTemplates.content' | translate }}</h3>
+          <dl>
+            <dt>{{ 'emailTemplates.subject' | translate }}</dt>
+            <dd>{{ currentTemplate.subject }}</dd>
+            <dt>{{ 'emailTemplates.body' | translate }}</dt>
+            <dd class="preview-body">{{ currentTemplate.body }}</dd>
+          </dl>
+          }
         </app-card>
 
         <app-card>

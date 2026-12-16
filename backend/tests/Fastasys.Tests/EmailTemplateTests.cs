@@ -15,6 +15,17 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
     private const string EditPrivilege = "email_template_edit";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    [PostgresFact]
+    public async Task ProductionMigrationRegistersViewPrivilegeWithoutAssigningIt()
+    {
+        await using var testDb = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var db = new FastasysDbContext(testDb.Options);
+        await db.Database.MigrateAsync(Ct);
+
+        var right = await db.Privileges.SingleAsync(x => x.Key == "email_template_view", Ct);
+        Assert.False(await db.RolePrivileges.AnyAsync(grant => grant.PrivilegeId == right.Id, Ct));
+    }
+
     [Fact]
     public async Task DeniesAnonymousAndNonEditorsForAllEndpoints()
     {
@@ -52,6 +63,21 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
                 ).StatusCode
             );
         }
+    }
+
+    [Fact]
+    public async Task ReaderCanViewTemplatesButCannotUpdateOrSubmitDraftPreviews()
+    {
+        using var client = await ClientAsync("email_template_view");
+        var catalog = await client.GetFromJsonAsync<EmailTemplateSummary[]>(Url, Ct);
+        Assert.NotEmpty(catalog!);
+        var detail = await client.GetFromJsonAsync<EmailTemplateDetail>(Payment + "/en", Ct);
+        Assert.NotNull(detail);
+        var input = new { subject = detail.Subject, body = detail.Body, revision = detail.Revision };
+        using var update = await client.PutAsJsonAsync(Payment + "/en", input, Ct);
+        using var preview = await client.PostAsJsonAsync(Payment + "/en/preview", input, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, update.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, preview.StatusCode);
     }
 
     [Fact]

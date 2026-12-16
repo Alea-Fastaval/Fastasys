@@ -772,6 +772,7 @@
     "named": {
       "activity_settings_edit": "Rediger aktivitetsindstillinger",
       "annual_calendar_edit": "Rediger årshjulet",
+      "email_template_view": "Se e-mailskabeloner",
       "sales_outlet_view": "Se salgssteder",
       "sales_outlet_edit": "Rediger salgssteder",
       "entrance_participant_edit": "Tildel indgang til deltagere",
@@ -2303,6 +2304,8 @@
     "forbidden": "Du har ikke adgang til at ændre aktivitetsindstillinger."
   },
   "emailTemplates": {
+    "content": "Skabelonens indhold",
+    "readOnlyDescription": "Se skabeloner og eksempler. Du kan ikke ændre skabeloner eller sende mails herfra.",
     "title": "E-mailskabeloner",
     "description": "Rediger e-mailskabeloner fra Infosys. Forhåndsvisning og gemning sender ingen mails.",
     "library": "Skabelonbibliotek",
