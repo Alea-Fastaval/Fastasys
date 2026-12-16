@@ -378,10 +378,8 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         var end = dto.EndTime!.Value.UtcDateTime;
         var roomId = NormalizeRoomId(dto.RoomId);
 
-        if (roomId != null && !await db.Rooms.AnyAsync(r => r.Id == roomId))
-        {
-            return BadRequest(new { message = "Unknown room" });
-        }
+        if (await ValidateNewRoom(roomId, schedule.RoomId) is { } roomError)
+            return BadRequest(new { message = roomError });
 
         var briefing = await ResolveBriefing(
             dto.BriefingEnabled, dto.BriefingStartTime, dto.BriefingRoomId, start, schedule
@@ -483,10 +481,8 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         var end = dto.EndTime!.Value.UtcDateTime;
         var roomId = NormalizeRoomId(dto.RoomId);
 
-        if (roomId != null && !await db.Rooms.AnyAsync(r => r.Id == roomId))
-        {
-            return BadRequest(new { message = "Unknown room" });
-        }
+        if (await ValidateNewRoom(roomId) is { } roomError)
+            return BadRequest(new { message = roomError });
 
         var briefing = await ResolveBriefing(dto.BriefingEnabled, dto.BriefingStartTime, dto.BriefingRoomId, start);
         if (briefing.Error is not null)
@@ -599,10 +595,30 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             return (null, null, "briefing_time_and_room_required");
         if (briefingStart.Value.UtcDateTime >= occurrenceStart)
             return (null, null, "briefing_must_precede_occurrence");
-        if (!await db.Rooms.AnyAsync(room => room.Id == briefingRoomId))
+        var bookable = await db.Rooms.Where(room => room.Id == briefingRoomId)
+            .Select(room => (bool?)room.IsBookable).SingleOrDefaultAsync();
+        if (bookable is null)
             return (null, null, "briefing_room_not_found");
+        if (bookable == false && briefingRoomId != current?.BriefingRoomId)
+            return (null, null, "briefing_room_not_bookable");
 
         return (briefingStart.Value.ToUniversalTime(), briefingRoomId, null);
+    }
+
+    // A room made unbookable later may stay assigned, but cannot be chosen for a new assignment.
+    private async Task<string?> ValidateNewRoom(int? roomId, int? currentRoomId = null)
+    {
+        if (roomId == null || roomId == currentRoomId)
+            return null;
+
+        var bookable = await db.Rooms.Where(room => room.Id == roomId)
+            .Select(room => (bool?)room.IsBookable).SingleOrDefaultAsync();
+        return bookable switch
+        {
+            null => "Unknown room",
+            false => "Room is not bookable",
+            _ => null,
+        };
     }
 
     // The previous system stores intval(lokale_id), and 0 means no meeting room

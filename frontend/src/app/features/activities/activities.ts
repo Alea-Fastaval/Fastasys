@@ -1,12 +1,23 @@
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ACTIVITY_TYPES, ActivitySummary, ActivityType } from '@shared/types';
-import { Badge, Button, Input, Select, SelectChoice, Table, TableColumn } from '@shared/components';
+import {
+  Badge,
+  Button,
+  Input,
+  Modal,
+  Notifications,
+  Select,
+  SelectChoice,
+  Table,
+  TableColumn,
+} from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { ACTIVITY_EDIT } from '@shared/types/module-privileges';
+
+import { activityErrorKey } from './activity-errors';
 
 const normalize = (text: string): string => text.normalize('NFC').trim().toLocaleLowerCase('da');
 
@@ -25,7 +36,7 @@ export function filterActivities(
 
 @Component({
   selector: 'app-activities',
-  imports: [Badge, Button, Input, Select, SelectChoice, RouterLink, FormsModule, Table, TranslatePipe],
+  imports: [Badge, Button, Input, Select, SelectChoice, Modal, FormsModule, Table, TranslatePipe],
   templateUrl: './activities.html',
   styleUrl: './activities.scss',
 })
@@ -33,6 +44,9 @@ export class ActivitiesComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly translation = inject(TranslationService);
+  private readonly notifications = inject(Notifications);
+  protected readonly pendingDelete = signal<ActivitySummary | null>(null);
+  protected readonly deleting = signal(false);
   protected readonly mayCreate = computed(() => this.auth.hasPrivilege(...ACTIVITY_EDIT));
   protected readonly types = ACTIVITY_TYPES;
   protected readonly search = signal('');
@@ -52,21 +66,40 @@ export class ActivitiesComponent implements OnInit {
     return [
       { key: 'activity', title: t('runs.fields.activity'), sort: text(row => row.title || row.titleEnglish) },
       { key: 'type', title: t('activities.fields.type'), sort: text(row => t('activities.types.' + row.type)) },
-      {
-        key: 'occurrences',
-        title: t('activityLists.occurrences'),
-        sort: (a, b) => (a.scheduleCount ?? -1) - (b.scheduleCount ?? -1),
-      },
-      {
-        key: 'visibility',
-        title: t('activityLists.visibility'),
-        sort: (a, b) => Number(a.isHidden ?? -1) - Number(b.isHidden ?? -1),
-      },
+      { key: 'actions', title: t('activityLists.actions') },
     ];
   });
 
   public ngOnInit(): void {
     this.load();
+  }
+
+  protected dismissDelete(): void {
+    if (!this.deleting()) this.pendingDelete.set(null);
+  }
+
+  protected confirmDelete(): void {
+    const activity = this.pendingDelete();
+    if (!activity || !this.mayCreate() || this.deleting()) return;
+
+    this.deleting.set(true);
+    this.http.delete(`/api/activities/${activity.id}`).subscribe({
+      next: () => {
+        this.activities.update(rows => rows?.filter(row => row.id !== activity.id) ?? null);
+        this.deleting.set(false);
+        this.dismissDelete();
+        this.notifications.showTranslated('success', 'activities.messages.deleted');
+      },
+      error: (error: unknown) => {
+        this.deleting.set(false);
+        this.dismissDelete();
+        const key =
+          error instanceof HttpErrorResponse && error.status === HttpStatusCode.Conflict
+            ? 'deleteHasSchedules'
+            : activityErrorKey(error, 'deleteFailed');
+        this.notifications.showTranslated('error', 'activities.messages.' + key);
+      },
+    });
   }
 
   protected load(): void {

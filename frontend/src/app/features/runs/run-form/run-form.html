@@ -16,11 +16,17 @@
     <form (ngSubmit)="submit()">
       <div class="form-field room-field">
         <label for="run-form-roomId">{{ 'runs.chooseRoom' | translate }}</label>
-        <app-select inputId="run-form-roomId" name="roomId" [(ngModel)]="roomId">
-          @for (room of rooms(); track room.id) {
-          <app-select-option [value]="room.id" [label]="(roomLabel(room))" />
-          }
-        </app-select>
+        <app-select
+          inputId="run-form-roomId"
+          name="roomId"
+          [ngModel]="shownRoom(rooms(), roomId)"
+          (ngModelChange)="roomId = $event"
+          [options]="roomChoices()"
+          searchable
+        />
+        @if (roomId !== null && shownRoom(rooms(), roomId) === null) {
+        <small>{{ 'activityLists.currentRoom' | translate: { room: r.roomName } }}</small>
+        }
       </div>
 
       <div class="form-actions">

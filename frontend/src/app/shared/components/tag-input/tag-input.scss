@@ -1,0 +1,43 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-1);
+  margin: 0 0 var(--fs-space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.125rem;
+  max-inline-size: 100%;
+  padding: 0.125rem 0.2rem 0.125rem 0.6rem;
+  border-radius: var(--fs-radius);
+  background: var(--fs-selected);
+
+  span {
+    align-self: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+.tag-input-controls {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fs-space-2);
+
+  app-input {
+    flex: 1;
+    min-inline-size: 0;
+  }
+}
+
+.tag-error {
+  color: var(--fs-danger, var(--fs-text));
+}

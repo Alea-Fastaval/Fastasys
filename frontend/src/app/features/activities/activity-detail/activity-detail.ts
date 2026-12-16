@@ -21,6 +21,7 @@ import {
 } from '@shared/types';
 import {
   NotificationOutlet,
+  Badge,
   Icon,
   Card,
   Button,
@@ -29,13 +30,26 @@ import {
   Select,
   SelectChoice,
   Modal,
+  Tooltip,
 } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso, formatClock, toConventionLocalInput, toConventionTime } from '@shared/utils';
+import { bookingRoomOptions } from '../../resources/rooms/booking-room-options';
 import { activityErrorKey } from '../activity-errors';
 import { DragItem, SeatChange, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
+
+const seatNameOrder = new Intl.Collator('da', { sensitivity: 'base', numeric: true });
+
+export function sortedTeamSeats(seats: readonly RunSeat[]): RunSeat[] {
+  return [...seats].sort(
+    (a, b) =>
+      Number(b.role === 'GameMaster') - Number(a.role === 'GameMaster') ||
+      seatNameOrder.compare(a.participantName, b.participantName) ||
+      a.seatNumber - b.seatNumber,
+  );
+}
 
 // datetime-local values in Copenhagen time
 export interface ScheduleForm {
@@ -63,8 +77,10 @@ export interface PageMessage {
   selector: 'app-activity-detail',
   imports: [
     NotificationOutlet,
+    Badge,
     Icon,
     Modal,
+    Tooltip,
     Select,
     SelectChoice,
     Button,
@@ -108,6 +124,10 @@ export class ActivityDetailComponent implements OnInit {
   public readonly notFound = signal(false);
   public readonly schedules = signal<ActivitySchedule[]>([]);
   public readonly rooms = signal<BookingRoomOption[]>([]);
+  protected readonly roomChoices = computed(() => {
+    this.translation.translations();
+    return bookingRoomOptions(this.rooms(), key => this.translation.translate(key));
+  });
   public readonly scheduleForm = signal<ScheduleForm | null>(null);
   public readonly assignment = signal<Assignment | null>(null);
   public readonly assignmentRunId = signal<number | null>(null);
@@ -342,6 +362,28 @@ export class ActivityDetailComponent implements OnInit {
     });
   }
 
+  public removeSeat(run: Run, seat: RunSeat): void {
+    if (!this.canAssign() || this.busy() || this.assigning()) return;
+
+    this.busy.set(true);
+    this.http
+      .delete<Run>(`/api/runs/${run.id}/seats/${seat.participantId}`)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.message.set({ type: 'success', key: 'activities.detailFlow.assignment.removed' });
+          this.loadSchedules();
+        },
+        error: err => {
+          const key = activityErrorKey(err, 'removeFailed');
+          this.show(
+            'error',
+            key === 'removeFailed' ? 'runs.messages.participantRemoveFailed' : 'activities.messages.' + key,
+          );
+        },
+      });
+  }
+
   public signupWishCount(scheduleId: number): number | null {
     return this.signups().find(item => item.scheduleId === scheduleId)?.signups.length ?? null;
   }
@@ -349,6 +391,8 @@ export class ActivityDetailComponent implements OnInit {
   public assignedSeatCount(schedule: ActivitySchedule): number {
     return schedule.runs.reduce((count, run) => count + run.seats.length, 0);
   }
+
+  protected readonly sortedTeamSeats = sortedTeamSeats;
 
   public seatRoleCount(run: Run, role: RunSeatRole): number {
     return run.seats.filter(seat => seat.role === role).length;
