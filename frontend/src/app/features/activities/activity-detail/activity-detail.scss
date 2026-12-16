@@ -179,6 +179,13 @@ tr.failed {
 }
 
 .run-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--fs-space-2);
+}
+
+.run-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -190,10 +197,12 @@ tr.failed {
   }
 }
 
-// The previous system marks what a team is missing with a red background
-.missing {
-  background: var(--fs-danger-bg);
-  padding: 0 0.3rem;
+.team-warning app-icon {
+  margin-inline-end: 0.25rem;
+}
+
+.delete-run {
+  justify-self: end;
 }
 
 .seats {
@@ -206,6 +215,26 @@ tr.failed {
     padding: 0.2rem 0.4rem;
     border-top: 1px solid var(--fs-canvas);
     text-align: left;
+  }
+
+  .role {
+    width: 1%;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .role app-icon {
+    color: var(--fs-warning);
+  }
+
+  .seat-action {
+    width: 1%;
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .seat-action app-button {
+    cursor: pointer;
   }
 
   .karma {

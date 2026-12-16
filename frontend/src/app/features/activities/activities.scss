@@ -23,8 +23,7 @@ h1 {
 }
 .page-intro,
 .result-count,
-.activity-name small,
-.occurrences {
+.activity-name small {
   color: var(--fs-muted);
 }
 .result-count {
@@ -43,15 +42,20 @@ h1 {
   overflow-x: auto;
 }
 .activity-name {
-  min-inline-size: 11rem;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
-.activity-name small,
-.occurrences {
-  display: block;
-}
-.activity-name a {
-  color: var(--fs-text);
+.activity-name strong {
   text-decoration: underline;
   text-underline-offset: 0.15em;
+}
+.activity-name small {
+  margin-inline-start: var(--fs-space-1);
+}
+.row-actions {
+  display: flex;
+  gap: var(--fs-space-1);
+}
+
+.action-cell {
+  width: 1%;
 }

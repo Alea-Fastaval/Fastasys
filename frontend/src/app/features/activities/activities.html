@@ -53,27 +53,38 @@
         @for (activity of table.displayedRows; track activity.id) {
         <tr>
           <td class="activity-name">
-            <a [routerLink]="['/activities', activity.id]">
-              <strong>{{ activity.title || activity.titleEnglish }}</strong>
-            </a>
+            <strong>{{ activity.title || activity.titleEnglish }}</strong>
             @if (activity.title && activity.titleEnglish && activity.titleEnglish !== activity.title) {
-            <small>{{ activity.titleEnglish }}</small>
-            }
-          </td>
-          <td><app-badge>{{ 'activities.types.' + activity.type | translate }}</app-badge></td>
-          <td>
-            {{ activity.scheduleCount ?? '—' }} @if (activity.upcomingScheduleCount) {
-            <small class="occurrences">
-              {{ 'activityLists.upcoming' | translate: { count: activity.upcomingScheduleCount.toString() } }}
-            </small>
+            <small lang="en">({{ activity.titleEnglish }})</small>
             }
           </td>
           <td>
-            @if (activity.isHidden === true) {
-            <app-badge variant="neutral">{{ 'activityLists.hidden' | translate }}</app-badge>
-            } @else if (activity.isHidden === false) {
-            <app-badge variant="success">{{ 'activityLists.visible' | translate }}</app-badge>
-            } @else { — }
+            <app-badge
+              [variant]="activity.type === 'BoardGame' ? 'primary' : activity.type === 'Scenario' ? 'warning' : 'neutral'"
+            >
+              {{ 'activities.types.' + activity.type | translate }}
+            </app-badge>
+          </td>
+          <td class="action-cell">
+            <div class="row-actions">
+              <app-button
+                size="small"
+                [route]="['/activities', activity.id]"
+                [icon]="mayCreate() ? 'edit' : 'eye'"
+                [tooltip]="(mayCreate() ? 'activityLists.editActivity' : 'activityLists.viewActivity') | translate"
+                iconOnly
+              />
+              @if (mayCreate()) {
+              <app-button
+                appearance="danger"
+                size="small"
+                icon="delete"
+                [tooltip]="'activityLists.deleteActivity' | translate"
+                iconOnly
+                (click)="pendingDelete.set(activity)"
+              />
+              }
+            </div>
           </td>
         </tr>
         }
@@ -82,3 +93,23 @@
   </div>
   }
 </div>
+
+<app-modal
+  [visible]="pendingDelete() !== null"
+  [title]="'activities.deleteConfirmTitle' | translate"
+  [cancelText]="'activities.buttons.cancel' | translate"
+  [okText]="'activities.buttons.delete' | translate"
+  [okLoading]="deleting()"
+  [maskClosable]="false"
+  okDanger
+  centered
+  (cancelled)="dismissDelete()"
+  (confirmed)="confirmDelete()"
+>
+  <ng-template>
+    <p>
+      {{ 'activityLists.confirmDelete' | translate: { title: pendingDelete()?.title || pendingDelete()?.titleEnglish ||
+      '' } }}
+    </p>
+  </ng-template>
+</app-modal>

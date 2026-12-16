@@ -200,6 +200,12 @@ describe('RunsComponent', () => {
     expect(element.querySelector('tbody a')?.getAttribute('href')).toBe('/runs/3');
   });
 
+  it('links back to all activities from the page header', async () => {
+    const { element } = await open('/runs', []);
+    expect(element.querySelector('.page-header a')?.getAttribute('href')).toBe('/activities');
+    expect(element.querySelector('.page-header a')?.textContent?.trim()).toBe('nav.allActivities');
+  });
+
   it('shows the previous system no-results text when there are no runs', async () => {
     const { element } = await open('/runs', []);
 

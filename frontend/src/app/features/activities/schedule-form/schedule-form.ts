@@ -1,13 +1,15 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { Activity, ActivitySchedule, BookingRoomOption, UpdateScheduleDto } from '@shared/types';
-import { Notifications, Card, Button, Input, Select, SelectChoice } from '@shared/components';
+import { Notifications, Card, Button, Input, Select } from '@shared/components';
+import { TranslationService } from '@shared/services';
 import { TranslatePipe } from '@shared/pipes';
 import { conventionLocalToIso, toConventionLocalInput } from '@shared/utils';
 import type { ScheduleForm } from '../activity-detail/activity-detail';
+import { bookingRoomOptions, shownRoom } from '../../resources/rooms/booking-room-options';
 import { activityErrorKey } from '../activity-errors';
 
 // The message after a failed delete. The API refuses a schedule with runs or signups with 409; "signups" says which.
@@ -37,7 +39,7 @@ interface ScheduleEditorForm extends ScheduleForm {
 // confirmation. Every outcome returns to the activity page.
 @Component({
   selector: 'app-schedule-form',
-  imports: [Select, SelectChoice, Button, Input, FormsModule, Card, TranslatePipe],
+  imports: [Select, Button, Input, FormsModule, Card, TranslatePipe],
   templateUrl: './schedule-form.html',
   styleUrl: './schedule-form.scss',
 })
@@ -45,11 +47,19 @@ export class ScheduleFormComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly translation = inject(TranslationService);
+  protected readonly shownRoom = shownRoom;
+  protected readonly existingMeetingRoom = signal<string | null>(null);
+  protected readonly existingBriefingRoom = signal<string | null>(null);
   private readonly notifications = inject(Notifications);
 
   public readonly activityTitle = signal('');
   public readonly form = signal<ScheduleEditorForm | null>(null);
   public readonly rooms = signal<BookingRoomOption[]>([]);
+  protected readonly roomChoices = computed(() => {
+    this.translation.translations();
+    return bookingRoomOptions(this.rooms(), key => this.translation.translate(key));
+  });
   public readonly notFound = signal(false);
   public readonly busy = signal(false);
   public readonly confirmingDelete = signal(false);
@@ -68,6 +78,8 @@ export class ScheduleFormComponent implements OnInit {
     }).subscribe({
       next: ({ activity, schedule }) => {
         this.activityTitle.set(activity.title);
+        this.existingMeetingRoom.set(schedule.roomName);
+        this.existingBriefingRoom.set(schedule.briefingRoomName ?? null);
         this.isCancelled.set(schedule.isCancelled);
         this.form.set({
           ...toScheduleForm(schedule),

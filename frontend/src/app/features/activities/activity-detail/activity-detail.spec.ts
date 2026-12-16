@@ -317,10 +317,40 @@ describe('ActivityDetailComponent', () => {
     expect(text).toContain('activities.detailFlow.noRoom');
     expect(text).toContain('runs.runLink');
     expect(text).toContain('Test Spilleder');
-    expect(text).toContain('runs.roleShort.GameMaster');
+    expect(fixture.nativeElement.querySelector('.seats .role app-icon')?.getAttribute('aria-label')).toBe(
+      'activities.signups.gameMaster',
+    );
     expect(fixture.nativeElement.querySelectorAll('section.run').length).toBe(2);
     // The empty run misses both players and game masters; the other run only players
-    expect(fixture.nativeElement.querySelectorAll('.run-header .missing').length).toBe(3);
+    const headers = fixture.nativeElement.querySelectorAll('.run-header');
+    expect(headers[0].querySelectorAll('app-badge .warning')).toHaveLength(2);
+    expect(headers[1].querySelectorAll('app-badge .warning')).toHaveLength(1);
+    expect(headers[1].textContent).not.toContain('runs.fields.needsGameMasters');
+    expect(headers[0].textContent).not.toContain('activities.yes');
+    expect(headers[0].querySelector('.delete-run button')?.getAttribute('aria-label')).toBe('runs.deleteRun');
+  });
+
+  it('puts game masters first with a crown and sorts players alphabetically', () => {
+    const seats: Run['seats'] = [
+      { seatNumber: 1, participantId: 1, participantName: 'Åse', karma: 0, role: 'Player' },
+      { seatNumber: 2, participantId: 2, participantName: 'Zac', karma: 0, role: 'GameMaster' },
+      { seatNumber: 3, participantId: 3, participantName: 'Bo', karma: 0, role: 'Player' },
+      { seatNumber: 4, participantId: 4, participantName: 'Anne', karma: 0, role: 'Player' },
+    ];
+    const page = renderLoaded([{ ...schedule, runs: [{ ...fullRun, seats }] }]).nativeElement as HTMLElement;
+    expect([...page.querySelectorAll('.seats tbody tr')].map(tr => tr.children[1].textContent?.trim())).toEqual([
+      'Zac',
+      'Anne',
+      'Bo',
+      'Åse',
+    ]);
+    expect(page.querySelector('.seats th.role')?.textContent?.trim()).toBe('');
+    expect([...page.querySelectorAll('.seats tbody td.role')].map(td => !!td.querySelector('app-icon'))).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('each schedule links to its "Ret/slet" page', () => {
@@ -409,14 +439,14 @@ describe('ActivityDetailComponent', () => {
     expect(document.querySelector('.ant-modal .schedule-form')).toBeNull();
 
     create.click();
-    httpMock.expectOne('/api/rooms/booking-options').flush([{ id: 4, name: 'Lokale 4' }]);
+    httpMock.expectOne('/api/rooms/booking-options').flush([{ id: 4, name: 'Lokale 4', location: 'Gymnasiet' }]);
     fixture.detectChanges();
     await fixture.whenStable();
     const modal = document.querySelector<HTMLElement>('.ant-modal');
     if (!modal) throw new Error('Missing schedule creation modal');
     expect(modal.querySelector('form')).not.toBeNull();
     expect(page.querySelector('app-card form')).toBeNull();
-    expect(modal.querySelector('.room-field label')?.textContent?.trim()).toBe('activities.scheduleFields.room *');
+    expect(modal.querySelector('.room-field label')?.textContent?.trim()).toBe('activities.editor.meetingPlace *');
     expect(modal.querySelector('.ant-modal-footer')).toBeNull();
     expect(modal.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
     const cancel = modal.querySelector<HTMLButtonElement>('.form-actions button[type="button"]');
@@ -433,8 +463,8 @@ describe('ActivityDetailComponent', () => {
 
     component.openScheduleForm();
     httpMock.expectOne('/api/rooms/booking-options').flush([
-      { id: 4, name: 'Mødelokale' },
-      { id: 6, name: 'Andet lokale' },
+      { id: 4, name: 'Mødelokale', location: 'Gymnasiet' },
+      { id: 6, name: 'Andet lokale', location: 'Idrætscenteret' },
     ]);
     const form = component.scheduleForm();
     expect(form?.roomId).toBeNull();
@@ -542,6 +572,41 @@ describe('ActivityDetailComponent', () => {
       dataTransfer: { setData: vi.fn(), effectAllowed: '', dropEffect: '' },
     }) as unknown as DragEvent;
   const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLTableRowElement>('.signup-pool tbody tr')];
+
+  it('removes only the selected seat and returns its signup to the unassigned list', () => {
+    const fixture = renderLoaded([schedule], signups);
+    const page = fixture.nativeElement as HTMLElement;
+    const remove = page.querySelector<HTMLButtonElement>('.seats .seat-action button');
+    expect(remove?.getAttribute('aria-label')).toBe('activities.detailFlow.assignment.removePerson');
+    remove?.click();
+
+    const req = httpMock.expectOne('/api/runs/21/seats/11');
+    expect(req.request.method).toBe('DELETE');
+    const changedRun = { ...fullRun, seats: [] };
+    req.flush(changedRun);
+    const refreshedPool = signups.map(group => ({
+      ...group,
+      signups: group.signups.map(signup => (signup.participantId === 11 ? { ...signup, isOnTeam: false } : signup)),
+    }));
+    flushSchedules([{ ...schedule, runs: [emptyRun, changedRun] }], refreshedPool);
+    fixture.detectChanges();
+
+    expect(page.querySelector('.seats')).toBeNull();
+    expect(page.querySelector('.signup-pool')?.textContent).toContain('Test Spilleder');
+    expect(fixture.componentInstance.message()?.key).toBe('activities.detailFlow.assignment.removed');
+  });
+
+  it('labels all icon headings for both keyboard and mouse users', () => {
+    const page = renderLoaded().nativeElement as HTMLElement;
+    const headings = [...page.querySelectorAll('.signup-pool th.icon[tabindex="0"]')];
+    expect(headings.map(th => th.getAttribute('aria-label'))).toEqual([
+      'activities.signups.karma',
+      'activities.signups.age',
+      'activities.signups.desiredReached',
+      'activities.signups.language',
+      'participants.notes.commentNote',
+    ]);
+  });
 
   it('shows the signups of each schedule, without those already on a team', () => {
     const fixture = renderLoaded([schedule], signups);

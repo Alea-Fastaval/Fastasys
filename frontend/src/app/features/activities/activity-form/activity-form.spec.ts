@@ -166,7 +166,7 @@ describe('ActivityFormComponent', () => {
     const { component, fixture } = await setup(null);
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('#activity-form-contentWarningsDanish')).not.toBeNull();
-    expect(page.querySelector('#activity-form-contentWarningsEnglish')?.getAttribute('maxlength')).toBe('1500');
+    expect(page.querySelector('#activity-form-contentWarningsEnglish')).not.toBeNull();
     const form = loadedForm(component);
     component.form.set({ ...form, title: 'Nyt spil', contentWarningsEnglish: 'x'.repeat(1501) });
     component.submit();
@@ -256,13 +256,13 @@ describe('ActivityFormComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('cancelling a create goes to the list with "not updated"', async () => {
+  it('cancelling a create goes to the list without a notification', async () => {
     const { component, navigate, flash } = await setup(null);
 
     component.cancel();
 
     expect(navigate).toHaveBeenCalledWith(['/activities']);
-    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.notUpdated');
+    expect(flash).not.toHaveBeenCalled();
   });
 
   it('loads an existing activity and updates it', async () => {
@@ -282,14 +282,30 @@ describe('ActivityFormComponent', () => {
     expect(flash).toHaveBeenLastCalledWith('success', 'activities.messages.updated');
   });
 
-  it('cancelling an edit goes back to the activity with "not updated"', async () => {
+  it('cancelling an edit goes back to the activity without a notification', async () => {
     const { component, navigate, flash } = await setup('5');
     loadExisting();
 
     component.cancel();
 
     expect(navigate).toHaveBeenCalledWith(['/activities', 5]);
-    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.notUpdated');
+    expect(flash).not.toHaveBeenCalled();
+  });
+
+  it('offers matching submit buttons at both ends but deletion only in the header', async () => {
+    const { fixture } = await setup('5');
+    loadExisting();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelectorAll('.section-stack app-card')).toHaveLength(5);
+    expect(page.querySelectorAll('.section-stack details:not([open])')).toHaveLength(4);
+    expect(page.querySelector('.editor-header button[type="submit"]')).not.toBeNull();
+    expect(page.querySelector('.save-row button[type="submit"]')).not.toBeNull();
+    expect(page.querySelectorAll('.editor-header .form-actions app-button')).toHaveLength(3);
+    expect(page.querySelectorAll('.save-row app-button')).toHaveLength(2);
   });
 
   it('deletes after confirmation and goes to the list', async () => {

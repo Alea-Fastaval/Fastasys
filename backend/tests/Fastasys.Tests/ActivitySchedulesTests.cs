@@ -86,6 +86,10 @@ public class ActivitySchedulesTests
         Assert.Equal(briefingTime.UtcDateTime, schedule.BriefingStartTime?.UtcDateTime);
         Assert.Equal("Briefingrum", schedule.BriefingRoomName);
 
+        meeting.IsBookable = false;
+        briefing.IsBookable = false;
+        await db.SaveChangesAsync(Ct);
+
         var legacy = await controller.UpdateSchedule(activity.Id, schedule.Id, new UpdateScheduleDto(Start, End, meeting.Id));
         Assert.Equal(briefing.Id, Assert.IsType<ScheduleDto>(Assert.IsType<OkObjectResult>(legacy.Result).Value).BriefingRoomId);
 
@@ -94,6 +98,36 @@ public class ActivitySchedulesTests
         Assert.Null(clearedDto.BriefingRoomId);
         Assert.Null(clearedDto.BriefingStartTime);
         Assert.Equal(meeting.Id, clearedDto.RoomId);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdateSchedule_RejectUnbookableMeetingAndBriefingRooms()
+    {
+        using var db = CreateDbContext();
+        var activity = await AddActivityAsync(db);
+        var bookable = await AddRoomAsync(db);
+        var unavailable = await AddRoomAsync(db, "Ikke bookbar");
+        unavailable.IsBookable = false;
+        await db.SaveChangesAsync(Ct);
+        var controller = CreateController(db);
+        var briefingTime = Start.AddMinutes(-30);
+        Assert.IsType<BadRequestObjectResult>((await controller.CreateSchedule(
+            activity.Id, new CreateScheduleDto(Start, End, unavailable.Id)
+        )).Result);
+        Assert.IsType<BadRequestObjectResult>((await controller.CreateSchedule(
+            activity.Id, new CreateScheduleDto(Start, End, bookable.Id, true, briefingTime, unavailable.Id)
+        )).Result);
+        var created = await controller.CreateSchedule(activity.Id, new CreateScheduleDto(Start, End, bookable.Id));
+        var schedule = Assert.IsType<ScheduleDto>(Assert.IsType<CreatedAtActionResult>(created.Result).Value);
+        Assert.IsType<BadRequestObjectResult>((await controller.UpdateSchedule(
+            activity.Id, schedule.Id, new UpdateScheduleDto(Start, End, unavailable.Id)
+        )).Result);
+        Assert.IsType<BadRequestObjectResult>((await controller.UpdateSchedule(
+            activity.Id, schedule.Id, new UpdateScheduleDto(Start, End, bookable.Id, true, briefingTime, unavailable.Id)
+        )).Result);
+        var stored = await db.Schedules.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(bookable.Id, stored.RoomId);
+        Assert.Null(stored.BriefingRoomId);
     }
 
     [Fact]

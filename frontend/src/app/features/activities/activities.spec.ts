@@ -60,7 +60,26 @@ describe('ActivitiesComponent', () => {
     expect(host.querySelector('tbody')?.textContent).toContain('Skjult spil');
     expect(host.querySelector('tbody')?.textContent).toContain('Hidden game');
     expect(host.querySelector('.activity-id')).toBeNull();
-    expect(host.querySelector('tbody a')?.getAttribute('href')).toBe('/activities/7');
+    expect(host.querySelector('.activity-name a')).toBeNull();
+    expect(host.querySelector('.activity-name small')?.textContent?.trim()).toBe('(Hidden game)');
+    expect(host.querySelector('.row-actions a')?.getAttribute('href')).toBe('/activities/7');
+    expect(host.querySelector('.row-actions button')).toBeNull();
+    expect(host.querySelectorAll('thead th')).toHaveLength(3);
+  });
+
+  it('uses different badge colors for board games and scenarios without changing their labels', async () => {
+    const fixture = render();
+    httpMock.expectOne('/api/activities').flush([
+      { id: 1, title: 'Board game', titleEnglish: '', type: 'BoardGame' },
+      { id: 2, title: 'Scenario', titleEnglish: '', type: 'Scenario' },
+    ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-badge .primary')?.textContent?.trim()).toBe('activities.types.BoardGame');
+    expect(host.querySelector('app-badge .warning')?.textContent?.trim()).toBe('activities.types.Scenario');
   });
 
   it('shows a useful empty result when there are no activities', async () => {
@@ -92,6 +111,34 @@ describe('ActivitiesComponent', () => {
     httpMock.expectOne('/api/activities').flush([]);
     fixture.detectChanges();
     expect(!!(fixture.nativeElement as HTMLElement).querySelector('a[href="/activities/new"]')).toBe(visible);
+  });
+
+  it('only sends the delete request after confirmation and then removes the row', async () => {
+    TestBed.inject(AuthService).currentUser.set({
+      id: 2,
+      username: 'helper',
+      firstName: 'Test',
+      lastName: 'Helper',
+      email: '',
+      roles: [],
+      privileges: ['activity_edit'],
+    });
+    const fixture = render();
+    httpMock.expectOne('/api/activities').flush([{ id: 7, title: 'Spil', titleEnglish: 'Game', type: 'Scenario' }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('.row-actions button')?.click();
+    fixture.detectChanges();
+    httpMock.expectNone('/api/activities/7');
+    expect(document.querySelector('.ant-modal-body')?.textContent).toContain('activityLists.confirmDelete');
+    document.querySelector<HTMLButtonElement>('.ant-modal-footer button:last-child')?.click();
+    const req = httpMock.expectOne('/api/activities/7');
+    expect(req.request.method).toBe('DELETE');
+    req.flush({});
+    expect(fixture.componentInstance.visibleActivities()).toEqual([]);
   });
 
   it('does not replay a notification after navigation', () => {

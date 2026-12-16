@@ -24,7 +24,7 @@ public record RoomFieldsDto(string? Name, string? Location, int? Capacity, strin
     bool? IsBookable = null);
 
 public record RoomAttributeAssignmentDto(int DefinitionId, JsonElement Value);
-public record BookingRoomOptionDto(int Id, string Name);
+public record BookingRoomOptionDto(int Id, string Name, string Location);
 public record RoomActivityDto(int Id, int ActivityId, string ActivityName, DateTime Start, DateTime End, int TeamNumber);
 
 [ApiController]
@@ -87,8 +87,8 @@ public class RoomsController(FastasysDbContext db, IOptions<ConventionOptions> c
     [HttpGet("booking-options")]
     [Authorize(Policy = "ActivityManagement")]
     public async Task<ActionResult<IReadOnlyList<BookingRoomOptionDto>>> GetBookingOptions(CancellationToken ct) =>
-        Ok(await db.Rooms.AsNoTracking().OrderBy(room => room.Id)
-            .Select(room => new BookingRoomOptionDto(room.Id, room.Name))
+        Ok(await db.Rooms.AsNoTracking().Where(room => room.IsBookable).OrderBy(room => room.Id)
+            .Select(room => new BookingRoomOptionDto(room.Id, room.Name, room.Location))
             .ToListAsync(ct));
 
     [HttpPost]

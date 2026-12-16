@@ -62,253 +62,6 @@
       }
     </aside>
   </div>
-  <section class="occurrences" aria-labelledby="activity-occurrences-title">
-    <h2 id="activity-occurrences-title">{{ 'activities.detailFlow.occurrences' | translate }}</h2>
-    @for (schedule of schedules(); track schedule.id) {
-    <app-card class="schedule" [class.inactive]="dragging() !== null && dragging()?.scheduleId !== schedule.id">
-      <header class="schedule-header">
-        <div class="schedule-summary">
-          <h3>
-            {{ 'activities.scheduleLegend' | translate: { time: (schedule.startTime | timeSpan: schedule.endTime : true)
-            } }}
-          </h3>
-          <p class="schedule-room">
-            <app-icon type="environment" />
-            <span
-              >{{ 'activities.detailFlow.meetingPoint' | translate }}: {{ schedule.roomName ??
-              ('activities.detailFlow.noRoom' | translate) }}</span
-            >
-          </p>
-          @if (schedule.briefingStartTime; as start) {
-          <p class="schedule-room">
-            <app-icon type="clock-circle" />
-            <span
-              >{{ 'activities.detailFlow.briefing' | translate }}: {{ briefingClock(start) }} · {{
-              schedule.briefingRoomName ?? ('activities.detailFlow.noRoom' | translate) }}</span
-            >
-          </p>
-          }
-        </div>
-        @if (canManage()) {
-        <div class="schedule-actions">
-          <app-button [disabled]="busy()" (click)="setCancellation(schedule)">
-            {{ (schedule.isCancelled ? 'activities.restoreSchedule' : 'activities.cancelSchedule') | translate }}
-          </app-button>
-          <app-button
-            class="edit-schedule"
-            [route]="['/activities', a.id, 'schedules', schedule.id, 'edit']"
-            icon="edit"
-          >
-            {{ 'activities.editDelete' | translate }}
-          </app-button>
-          <app-button [disabled]="busy() || schedule.isCancelled" (click)="createRun(schedule)" icon="usergroup-add">
-            {{ 'runs.addRun' | translate }}
-          </app-button>
-        </div>
-        }
-      </header>
-      @if (schedule.isCancelled) {
-      <p class="cancelled-label">{{ 'activities.messages.cancelledHelp' | translate }}</p>
-      }
-
-      <dl class="occurrence-stats">
-        <div>
-          <dt>{{ 'activities.detailFlow.signupWishes' | translate }}</dt>
-          <dd>{{ signupWishCount(schedule.id) ?? '—' }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'activities.detailFlow.unassignedWishes' | translate }}</dt>
-          <dd>{{ signupWishCount(schedule.id) === null ? '—' : poolRows(schedule.id).length }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'activities.detailFlow.assignedSeats' | translate }}</dt>
-          <dd>{{ assignedSeatCount(schedule) }}</dd>
-        </div>
-      </dl>
-      <div class="schedule-body">
-        <section class="runs" [attr.aria-label]="'activities.detailFlow.teams' | translate">
-          <h4>{{ 'activities.detailFlow.teams' | translate }}</h4>
-          @for (run of schedule.runs; track run.id) {
-          <section
-            class="run"
-            [class.hovered]="hoveredRunId() === run.id"
-            (dragover)="dragOverRun($event, schedule.id, run)"
-            (dragleave)="dragLeaveRun(run)"
-            (drop)="dropOnRun($event, schedule.id, run)"
-          >
-            <header class="run-header">
-              <a [routerLink]="['/runs', run.id]"
-                >{{ 'runs.runLink' | translate: { number: run.number.toString() } }}</a
-              >
-              <span [class.missing]="run.needsPlayers">
-                {{ 'runs.fields.needsPlayers' | translate }}: {{ (run.needsPlayers ? 'activities.yes' : 'activities.no')
-                | translate }}
-              </span>
-              <span [class.missing]="run.needsGameMasters">
-                {{ 'runs.fields.needsGameMasters' | translate }}: {{ (run.needsGameMasters ? 'activities.yes' :
-                'activities.no') | translate }}
-              </span>
-              @if (canManage()) {
-              <app-button appearance="danger" size="small" [disabled]="busy()" (click)="deleteRun(run)">
-                {{ 'runs.deleteRun' | translate }}
-              </app-button>
-              }
-            </header>
-            <p class="run-room">
-              <app-icon type="environment" />
-              {{ 'activities.detailFlow.teamRoom' | translate }}: {{ run.roomName }}
-            </p>
-            <p class="run-count">
-              {{ 'activities.detailFlow.players' | translate }}: {{ seatRoleCount(run, 'Player') }} / {{
-              a.maxPlayersPerTeam }}
-              <span aria-hidden="true"> · </span>
-              {{ 'activities.detailFlow.gameMasters' | translate }}: {{ seatRoleCount(run, 'GameMaster') }} / {{
-              a.gameMastersPerTeam }}
-            </p>
-            @if (run.seats.length > 0) {
-            <table class="seats">
-              <thead>
-                <tr>
-                  <th scope="col">{{ 'runs.fields.role' | translate }}</th>
-                  <th scope="col">{{ 'runs.fields.name' | translate }}</th>
-                  <th
-                    scope="col"
-                    class="karma"
-                    [attr.aria-label]="'runs.fields.karma' | translate"
-                    [title]="'runs.fields.karma' | translate"
-                  >
-                    <app-icon type="dashboard" />
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (seat of run.seats; track seat.seatNumber) {
-                <tr
-                  [class.draggable]="canDragSeat(schedule.id, seat.participantId)"
-                  [class.failed]="isFailed(schedule.id, seat.participantId)"
-                  [attr.draggable]="canDragSeat(schedule.id, seat.participantId) ? 'true' : null"
-                  (dragstart)="startSeatDrag($event, schedule.id, run, seat)"
-                  (dragend)="endDrag()"
-                >
-                  <td class="role">{{ 'runs.roleShort.' + seat.role | translate }}</td>
-                  <td>{{ seat.participantName }}</td>
-                  <td class="karma">{{ seat.karma }}</td>
-                </tr>
-                }
-              </tbody>
-            </table>
-            }
-          </section>
-          } @empty {
-          <p class="empty-state">{{ 'activities.detailFlow.noTeams' | translate }}</p>
-          }
-        </section>
-
-        <!-- Preserve the signup metadata while allowing keyboard and touch placement. -->
-        <fieldset class="signups">
-          <legend>{{ 'activities.detailFlow.signups' | translate }}</legend>
-          <p class="signup-help">{{ 'activities.detailFlow.signupsHelp' | translate }}</p>
-          <div class="signup-scroll">
-            <table class="signup-pool">
-              <thead>
-                <tr>
-                  <th scope="col" class="icon" [attr.aria-label]="'activities.signups.gameMaster' | translate"></th>
-                  <th class="name">{{ 'activities.signups.name' | translate }}</th>
-                  <th>{{ 'activities.signups.priority' | translate }}</th>
-                  <th class="icon">
-                    <app-icon type="dashboard" [ariaLabel]="'activities.signups.karma' | translate" />
-                  </th>
-                  <th class="icon">
-                    <app-icon type="gift" [ariaLabel]="'activities.signups.age' | translate" />
-                  </th>
-                  <th class="icon">
-                    <app-icon type="heart" [ariaLabel]="'participants.fields.desiredActivities' | translate" />
-                  </th>
-                  <th class="icon">
-                    <app-icon type="flag" [ariaLabel]="'activities.signups.language' | translate" />
-                  </th>
-                  <th class="icon">
-                    <app-icon type="message" [ariaLabel]="'participants.notes.commentNote' | translate" />
-                  </th>
-                  @if (canAssign()) {
-                  <th scope="col">{{ 'activities.detailFlow.assignment.title' | translate }}</th>
-                  }
-                </tr>
-              </thead>
-              <tbody>
-                @for (row of poolRows(schedule.id); track row.participantId + row.role) {
-                <tr
-                  class="participant"
-                  [class.busy]="row.isBusy"
-                  [class.locked]="row.isLocked"
-                  [class.double-booked]="row.isDoubleBooked"
-                  [title]="rowInfo(row)"
-                >
-                  <td class="icon">
-                    @if (row.role === 'GameMaster') {
-                    <app-icon type="trophy" [ariaLabel]="'activities.signups.gameMaster' | translate" />
-                    }
-                  </td>
-                  <td class="name">
-                    <a
-                      draggable="false"
-                      [routerLink]="['/participants', row.participantId]"
-                      [title]="row.isBusy ? ('activities.signups.busy' | translate) : ''"
-                      >{{ row.name }}</a
-                    >
-                  </td>
-                  <td>{{ row.priority }}</td>
-                  <td class="karma">{{ row.karma }}</td>
-                  <td>{{ row.age }}</td>
-                  <td class="icon">
-                    @if (row.desiredActivitiesReached !== null) {
-                    <app-icon [type]="row.desiredActivitiesReached ? 'heart' : 'minus-circle'" class="heart" />
-                    }
-                  </td>
-                  <td class="language">
-                    @if (row.language) {
-                    <span class="flag">{{ row.language.toUpperCase() }}</span>
-                    }
-                  </td>
-                  <td class="icon">
-                    @if (row.note) {
-                    <app-icon type="message" />
-                    }
-                  </td>
-                  @if (canAssign()) {
-                  <td class="assignment-action">
-                    @if (assignmentBlocker(schedule, row); as blocker) {
-                    <span class="assignment-blocker"
-                      >{{ 'activities.detailFlow.assignment.' + blocker | translate }}</span
-                    >
-                    } @else {
-                    <app-button
-                      size="small"
-                      appearance="quiet"
-                      [disabled]="busy() || assigning()"
-                      [ariaLabel]="'activities.detailFlow.assignment.assignPerson' | translate: {name: row.name}"
-                      (click)="openAssignment(schedule, row)"
-                    >
-                      {{ 'activities.detailFlow.assignment.title' | translate }}
-                    </app-button>
-                    }
-                  </td>
-                  }
-                </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          @if (signupWishCount(schedule.id) !== null && !poolRows(schedule.id).length) {
-          <p class="empty-state">{{ 'activities.detailFlow.noUnassignedWishes' | translate }}</p>
-          }
-        </fieldset>
-      </div>
-    </app-card>
-    } @empty { @if (!busy()) {
-    <p class="empty-state">{{ 'activities.detailFlow.noOccurrences' | translate }}</p>
-    } }
-  </section>
   <details class="practical">
     <summary>{{ 'activities.detailFlow.practical' | translate }}</summary>
     <app-card>
@@ -402,6 +155,317 @@
       </dl>
     </app-card>
   </details>
+  <section class="occurrences" aria-labelledby="activity-occurrences-title">
+    <h2 id="activity-occurrences-title">{{ 'activities.detailFlow.occurrences' | translate }}</h2>
+    @for (schedule of schedules(); track schedule.id) {
+    <app-card class="schedule" [class.inactive]="dragging() !== null && dragging()?.scheduleId !== schedule.id">
+      <header class="schedule-header">
+        <div class="schedule-summary">
+          <h3>
+            {{ 'activities.scheduleLegend' | translate: { time: (schedule.startTime | timeSpan: schedule.endTime : true)
+            } }}
+          </h3>
+          <p class="schedule-room">
+            <app-icon type="environment" />
+            <span
+              >{{ 'activities.detailFlow.meetingPoint' | translate }}: {{ schedule.roomName ??
+              ('activities.detailFlow.noRoom' | translate) }}</span
+            >
+          </p>
+          @if (schedule.briefingStartTime; as start) {
+          <p class="schedule-room">
+            <app-icon type="clock-circle" />
+            <span
+              >{{ 'activities.detailFlow.briefing' | translate }}: {{ briefingClock(start) }} · {{
+              schedule.briefingRoomName ?? ('activities.detailFlow.noRoom' | translate) }}</span
+            >
+          </p>
+          }
+        </div>
+        @if (canManage()) {
+        <div class="schedule-actions">
+          <app-button [disabled]="busy()" (click)="setCancellation(schedule)">
+            {{ (schedule.isCancelled ? 'activities.restoreSchedule' : 'activities.cancelSchedule') | translate }}
+          </app-button>
+          <app-button
+            class="edit-schedule"
+            [route]="['/activities', a.id, 'schedules', schedule.id, 'edit']"
+            icon="edit"
+          >
+            {{ 'activities.editDelete' | translate }}
+          </app-button>
+          <app-button [disabled]="busy() || schedule.isCancelled" (click)="createRun(schedule)" icon="usergroup-add">
+            {{ 'runs.addRun' | translate }}
+          </app-button>
+        </div>
+        }
+      </header>
+      @if (schedule.isCancelled) {
+      <p class="cancelled-label">{{ 'activities.messages.cancelledHelp' | translate }}</p>
+      }
+
+      <dl class="occurrence-stats">
+        <div>
+          <dt>{{ 'activities.detailFlow.signupWishes' | translate }}</dt>
+          <dd>{{ signupWishCount(schedule.id) ?? '—' }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.detailFlow.unassignedWishes' | translate }}</dt>
+          <dd>{{ signupWishCount(schedule.id) === null ? '—' : poolRows(schedule.id).length }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.detailFlow.assignedSeats' | translate }}</dt>
+          <dd>{{ assignedSeatCount(schedule) }}</dd>
+        </div>
+      </dl>
+      <div class="schedule-body">
+        <section class="runs" [attr.aria-label]="'activities.detailFlow.teams' | translate">
+          <h4>{{ 'activities.detailFlow.teams' | translate }}</h4>
+          @for (run of schedule.runs; track run.id) {
+          <section
+            class="run"
+            [class.hovered]="hoveredRunId() === run.id"
+            (dragover)="dragOverRun($event, schedule.id, run)"
+            (dragleave)="dragLeaveRun(run)"
+            (drop)="dropOnRun($event, schedule.id, run)"
+          >
+            <header class="run-header">
+              <div class="run-heading">
+                <a [routerLink]="['/runs', run.id]"
+                  >{{ 'runs.runLink' | translate: { number: run.number.toString() } }}</a
+                >
+                @if (run.needsPlayers && !run.isCancelled && !schedule.isCancelled) {
+                <app-badge variant="warning" class="team-warning">
+                  <app-icon type="exclamation-circle" />
+                  {{ 'runs.fields.needsPlayers' | translate }}
+                </app-badge>
+                } @if (run.needsGameMasters && !run.isCancelled && !schedule.isCancelled) {
+                <app-badge variant="warning" class="team-warning">
+                  <app-icon type="exclamation-circle" />
+                  {{ 'runs.fields.needsGameMasters' | translate }}
+                </app-badge>
+                }
+              </div>
+              @if (canManage()) {
+              <app-button
+                appearance="danger"
+                class="delete-run"
+                size="small"
+                icon="delete"
+                [tooltip]="'runs.deleteRun' | translate"
+                iconOnly
+                [disabled]="busy()"
+                (click)="deleteRun(run)"
+              />
+              }
+            </header>
+            <p class="run-room">
+              <app-icon type="environment" />
+              {{ 'activities.detailFlow.teamRoom' | translate }}: {{ run.roomName }}
+            </p>
+            <p class="run-count">
+              {{ 'activities.detailFlow.players' | translate }}: {{ seatRoleCount(run, 'Player') }} / {{
+              a.maxPlayersPerTeam }}
+              <span aria-hidden="true"> · </span>
+              {{ 'activities.detailFlow.gameMasters' | translate }}: {{ seatRoleCount(run, 'GameMaster') }} / {{
+              a.gameMastersPerTeam }}
+            </p>
+            @if (run.seats.length > 0) {
+            <table class="seats">
+              <thead>
+                <tr>
+                  <th scope="col" class="role" [attr.aria-label]="'runs.fields.role' | translate"></th>
+                  <th scope="col">{{ 'runs.fields.name' | translate }}</th>
+                  <th
+                    scope="col"
+                    class="karma"
+                    [attr.aria-label]="'runs.fields.karma' | translate"
+                    [title]="'runs.fields.karma' | translate"
+                  >
+                    <app-icon type="dashboard" />
+                  </th>
+                  @if (canAssign()) {
+                  <th scope="col" class="seat-action" [attr.aria-label]="'activityLists.actions' | translate"></th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (seat of sortedTeamSeats(run.seats); track seat.seatNumber) {
+                <tr
+                  [class.draggable]="canDragSeat(schedule.id, seat.participantId)"
+                  [class.failed]="isFailed(schedule.id, seat.participantId)"
+                  [attr.draggable]="canDragSeat(schedule.id, seat.participantId) ? 'true' : null"
+                  (dragstart)="startSeatDrag($event, schedule.id, run, seat)"
+                  (dragend)="endDrag()"
+                >
+                  <td class="role">
+                    @if (seat.role === 'GameMaster') {
+                    <app-icon type="crown" [ariaLabel]="'activities.signups.gameMaster' | translate" />
+                    }
+                  </td>
+                  <td>{{ seat.participantName }}</td>
+                  <td class="karma">{{ seat.karma }}</td>
+                  @if (canAssign()) {
+                  <td class="seat-action">
+                    <app-button
+                      size="small"
+                      appearance="secondary"
+                      icon="user-delete"
+                      iconOnly
+                      draggable="false"
+                      [tooltip]="'activities.detailFlow.assignment.removePerson' | translate: { name: seat.participantName }"
+                      [disabled]="busy() || assigning()"
+                      (dragstart)="$event.preventDefault(); $event.stopPropagation()"
+                      (click)="removeSeat(run, seat)"
+                    />
+                  </td>
+                  }
+                </tr>
+                }
+              </tbody>
+            </table>
+            }
+          </section>
+          } @empty {
+          <p class="empty-state">{{ 'activities.detailFlow.noTeams' | translate }}</p>
+          }
+        </section>
+
+        <!-- Preserve the signup metadata while allowing keyboard and touch placement. -->
+        <fieldset class="signups">
+          <legend>{{ 'activities.detailFlow.signups' | translate }}</legend>
+          <p class="signup-help">{{ 'activities.detailFlow.signupsHelp' | translate }}</p>
+          <div class="signup-scroll">
+            <table class="signup-pool">
+              <thead>
+                <tr>
+                  <th scope="col" class="icon" [attr.aria-label]="'activities.signups.gameMaster' | translate"></th>
+                  <th class="name">{{ 'activities.signups.name' | translate }}</th>
+                  <th>{{ 'activities.signups.priority' | translate }}</th>
+                  <th
+                    scope="col"
+                    class="icon"
+                    tabindex="0"
+                    [attr.aria-label]="'activities.signups.karma' | translate"
+                    [appTooltip]="'activities.signups.karma' | translate"
+                  >
+                    <app-icon type="dashboard" />
+                  </th>
+                  <th
+                    scope="col"
+                    class="icon"
+                    tabindex="0"
+                    [attr.aria-label]="'activities.signups.age' | translate"
+                    [appTooltip]="'activities.signups.age' | translate"
+                  >
+                    <app-icon type="gift" />
+                  </th>
+                  <th
+                    scope="col"
+                    class="icon"
+                    tabindex="0"
+                    [attr.aria-label]="'activities.signups.desiredReached' | translate"
+                    [appTooltip]="'activities.signups.desiredReached' | translate"
+                  >
+                    <app-icon type="heart" />
+                  </th>
+                  <th
+                    scope="col"
+                    class="icon"
+                    tabindex="0"
+                    [attr.aria-label]="'activities.signups.language' | translate"
+                    [appTooltip]="'activities.signups.language' | translate"
+                  >
+                    <app-icon type="flag" />
+                  </th>
+                  <th
+                    scope="col"
+                    class="icon"
+                    tabindex="0"
+                    [attr.aria-label]="'participants.notes.commentNote' | translate"
+                    [appTooltip]="'participants.notes.commentNote' | translate"
+                  >
+                    <app-icon type="message" />
+                  </th>
+                  @if (canAssign()) {
+                  <th scope="col">{{ 'activities.detailFlow.assignment.title' | translate }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of poolRows(schedule.id); track row.participantId + row.role) {
+                <tr
+                  class="participant"
+                  [class.busy]="row.isBusy"
+                  [class.locked]="row.isLocked"
+                  [class.double-booked]="row.isDoubleBooked"
+                  [title]="rowInfo(row)"
+                >
+                  <td class="icon">
+                    @if (row.role === 'GameMaster') {
+                    <app-icon type="trophy" [ariaLabel]="'activities.signups.gameMaster' | translate" />
+                    }
+                  </td>
+                  <td class="name">
+                    <a
+                      draggable="false"
+                      [routerLink]="['/participants', row.participantId]"
+                      [title]="row.isBusy ? ('activities.signups.busy' | translate) : ''"
+                      >{{ row.name }}</a
+                    >
+                  </td>
+                  <td>{{ row.priority }}</td>
+                  <td class="karma">{{ row.karma }}</td>
+                  <td>{{ row.age }}</td>
+                  <td class="icon">
+                    @if (row.desiredActivitiesReached !== null) {
+                    <app-icon [type]="row.desiredActivitiesReached ? 'heart' : 'minus-circle'" class="heart" />
+                    }
+                  </td>
+                  <td class="language">
+                    @if (row.language) {
+                    <span class="flag">{{ row.language.toUpperCase() }}</span>
+                    }
+                  </td>
+                  <td class="icon">
+                    @if (row.note) {
+                    <app-icon type="message" />
+                    }
+                  </td>
+                  @if (canAssign()) {
+                  <td class="assignment-action">
+                    @if (assignmentBlocker(schedule, row); as blocker) {
+                    <span class="assignment-blocker"
+                      >{{ 'activities.detailFlow.assignment.' + blocker | translate }}</span
+                    >
+                    } @else {
+                    <app-button
+                      size="small"
+                      appearance="quiet"
+                      [disabled]="busy() || assigning()"
+                      [ariaLabel]="'activities.detailFlow.assignment.assignPerson' | translate: {name: row.name}"
+                      (click)="openAssignment(schedule, row)"
+                    >
+                      {{ 'activities.detailFlow.assignment.title' | translate }}
+                    </app-button>
+                    }
+                  </td>
+                  }
+                </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (signupWishCount(schedule.id) !== null && !poolRows(schedule.id).length) {
+          <p class="empty-state">{{ 'activities.detailFlow.noUnassignedWishes' | translate }}</p>
+          }
+        </fieldset>
+      </div>
+    </app-card>
+    } @empty { @if (!busy()) {
+    <p class="empty-state">{{ 'activities.detailFlow.noOccurrences' | translate }}</p>
+    } }
+  </section>
 
   }
 </div>
@@ -479,12 +543,14 @@
         <app-input inputId="activity-detail-end" type="datetime-local" name="end" required [(ngModel)]="form.end" />
       </div>
       <div class="form-field room-field">
-        <label for="activity-detail-roomId">{{ 'activities.scheduleFields.room' | translate }} *</label>
-        <app-select inputId="activity-detail-roomId" name="roomId" [(ngModel)]="form.roomId">
-          @for (room of rooms(); track room.id) {
-          <app-select-option [value]="room.id" [label]="(room.name)" />
-          }
-        </app-select>
+        <label for="activity-detail-roomId">{{ 'activities.editor.meetingPlace' | translate }} *</label>
+        <app-select
+          inputId="activity-detail-roomId"
+          name="roomId"
+          [(ngModel)]="form.roomId"
+          [options]="roomChoices()"
+          searchable
+        />
       </div>
       <fieldset class="briefing-fields">
         <legend>{{ 'activities.detailFlow.briefing' | translate }}</legend>
@@ -504,11 +570,13 @@
         </div>
         <div class="form-field">
           <label for="activity-briefing-room">{{ 'activities.detailFlow.briefingRoom' | translate }} *</label>
-          <app-select inputId="activity-briefing-room" name="briefingRoom" [(ngModel)]="form.briefingRoomId">
-            @for (room of rooms(); track room.id) {
-            <app-select-option [value]="room.id" [label]="room.name" />
-            }
-          </app-select>
+          <app-select
+            inputId="activity-briefing-room"
+            name="briefingRoom"
+            [(ngModel)]="form.briefingRoomId"
+            [options]="roomChoices()"
+            searchable
+          />
         </div>
         <p class="empty-state">{{ 'activities.detailFlow.briefingHint' | translate }}</p>
         }

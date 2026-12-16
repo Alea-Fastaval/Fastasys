@@ -23,8 +23,8 @@ const schedule: ActivitySchedule = {
 };
 
 const rooms: BookingRoomOption[] = [
-  { id: 4, name: 'Mødelokale' },
-  { id: 6, name: 'Andet lokale' },
+  { id: 4, name: 'Mødelokale', location: 'Gymnasiet' },
+  { id: 6, name: 'Andet lokale', location: 'Idrætscenteret' },
 ];
 
 describe('toScheduleForm', () => {

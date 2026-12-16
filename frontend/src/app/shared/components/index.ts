@@ -19,3 +19,4 @@ export * from './zorro/dialog-services';
 export * from './icon/icon';
 export * from './tooltip/tooltip';
 export * from './tabs/tabs';
+export * from './tag-input/tag-input';

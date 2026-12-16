@@ -35,11 +35,14 @@ public sealed class RoomBookingTests(TestWebApplicationFactory factory) : IClass
 
         using var activityEditor = await new TestHelper(factory).CreateClientWithPrivilegeAsync("activity_edit");
         var meetingPoints = await activityEditor.GetFromJsonAsync<BookingRoomOptionDto[]>("/api/rooms/booking-options", Ct);
-        Assert.Contains(meetingPoints!, option => option.Id == disabled.Id);
+        Assert.DoesNotContain(meetingPoints!, option => option.Id == disabled.Id);
+        Assert.Contains(meetingPoints!, option => option.Id == defaults.Id && option.Location == "Fastaval");
 
         using var explicitlyEnable = await editor.PutAsJsonAsync(url, Fields with { IsBookable = true }, Ct);
         explicitlyEnable.EnsureSuccessStatusCode();
         Assert.True(Assert.IsType<RoomDto>(await editor.GetFromJsonAsync<RoomDto>(url, Ct)).IsBookable);
+        var updatedChoices = await activityEditor.GetFromJsonAsync<BookingRoomOptionDto[]>("/api/rooms/booking-options", Ct);
+        Assert.Contains(updatedChoices!, option => option.Id == disabled.Id);
     }
 
     [Fact]
@@ -110,7 +113,7 @@ public sealed class RoomBookingTests(TestWebApplicationFactory factory) : IClass
 
         var runs = new RunsController(db, NullLogger<RunsController>.Instance, new KarmaService(db));
         var choices = Assert.IsType<OkObjectResult>((await runs.GetAvailableRooms(existing.Id)).Result);
-        Assert.Equal([retained.Id, available.Id], Assert.IsAssignableFrom<IEnumerable<RunRoomDto>>(choices.Value).Select(option => option.Id));
+        Assert.Equal(available.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<RunRoomDto>>(choices.Value)).Id);
         Assert.IsType<BadRequestObjectResult>((await runs.Update(existing.Id, new UpdateRunDto(unavailable.Id))).Result);
         Assert.IsType<OkObjectResult>((await runs.Update(existing.Id, new UpdateRunDto(retained.Id))).Result);
         Assert.Equal(retained.Id, existing.RoomId);
