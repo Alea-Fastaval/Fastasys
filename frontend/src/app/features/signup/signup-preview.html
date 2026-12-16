@@ -355,9 +355,9 @@
                 type="button"
                 class="back"
                 (click)="goToStep(step.key)"
-                [attr.aria-label]="copy('Redigér', 'Edit') + ' ' + pageTitle(step)"
+                [attr.aria-label]="copy('Rediger', 'Edit') + ' ' + pageTitle(step)"
               >
-                {{ copy('Redigér', 'Edit') }}
+                {{ copy('Rediger', 'Edit') }}
               </button>
             </div>
             @let answers = answersForReview(step); @if (answers.length) {

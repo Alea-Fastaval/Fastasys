@@ -378,7 +378,7 @@ describe('internal participant signup preview', () => {
     prepareReview();
     http.expectOne('/api/signup/submit').flush({ token: 'old-price', result });
     fixture.detectChanges();
-    click('button[aria-label="Redigér Dine oplysninger"]');
+    click('button[aria-label="Rediger Dine oplysninger"]');
     expect(host.querySelector('.price-summary')).toBeNull();
     fill('#preview-practical-0-1', 'Changed');
     expect(query<HTMLInputElement>('#preview-practical-0-1').value).toBe('Changed');
