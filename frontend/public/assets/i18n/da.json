@@ -811,7 +811,8 @@
       "karma_list_view": "Se karmalisten",
       "nametag_participant_view": "Se deltageres navneskilte",
       "participant_schedule_view": "Se deltagernes program",
-      "wear_list_view": "Se den fulde wearliste"
+      "wear_list_view": "Se den fulde wearliste",
+      "scenario_vote_jury": "Se scenariestemmer"
     }
   },
   "participantSheet": {

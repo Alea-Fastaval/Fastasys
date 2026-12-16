@@ -749,7 +749,8 @@
     "named": {
       "annual_calendar_edit": "Edit annual calendar",
       "sales_outlet_view": "View sales outlets",
-      "sales_outlet_edit": "Edit sales outlets"
+      "sales_outlet_edit": "Edit sales outlets",
+      "scenario_vote_jury": "View scenario votes"
     }
   },
   "participantSheet": {
