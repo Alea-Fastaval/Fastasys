@@ -1410,6 +1410,7 @@
       "karma": "Karma",
       "age": "Age",
       "language": "Language",
+      "desiredReached": "Has reached the requested number of activities",
       "busy": "The participant is busy at this time"
     },
     "detailFlow": {
@@ -1435,6 +1436,8 @@
       "assignment": {
         "title": "Assign to team",
         "assignPerson": "Assign {{name}} to a team",
+        "removePerson": "Remove {{name}} from the team",
+        "removed": "The participant was removed from the team.",
         "selectTeam": "Select a team",
         "scheduleCancelled": "Cancelled",
         "participantLocked": "Locked",

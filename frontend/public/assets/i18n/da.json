@@ -1472,6 +1472,7 @@
       "karma": "Karma",
       "age": "Alder",
       "language": "Sprog",
+      "desiredReached": "Har fået det ønskede antal aktiviteter",
       "busy": "Deltageren er optaget på dette tidspunkt"
     },
     "detailFlow": {
@@ -1497,6 +1498,8 @@
       "assignment": {
         "title": "Tildel hold",
         "assignPerson": "Tildel {{name}} et hold",
+        "removePerson": "Fjern {{name}} fra holdet",
+        "removed": "Deltageren er fjernet fra holdet.",
         "selectTeam": "Vælg hold",
         "scheduleCancelled": "Aflyst",
         "participantLocked": "Låst",

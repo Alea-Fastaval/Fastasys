@@ -274,7 +274,7 @@
             <table class="seats">
               <thead>
                 <tr>
-                  <th scope="col">{{ 'runs.fields.role' | translate }}</th>
+                  <th scope="col" class="role" [attr.aria-label]="'runs.fields.role' | translate"></th>
                   <th scope="col">{{ 'runs.fields.name' | translate }}</th>
                   <th
                     scope="col"
@@ -284,10 +284,13 @@
                   >
                     <app-icon type="dashboard" />
                   </th>
+                  @if (canAssign()) {
+                  <th scope="col" class="seat-action" [attr.aria-label]="'activityLists.actions' | translate"></th>
+                  }
                 </tr>
               </thead>
               <tbody>
-                @for (seat of run.seats; track seat.seatNumber) {
+                @for (seat of sortedTeamSeats(run.seats); track seat.seatNumber) {
                 <tr
                   [class.draggable]="canDragSeat(schedule.id, seat.participantId)"
                   [class.failed]="isFailed(schedule.id, seat.participantId)"
@@ -295,9 +298,28 @@
                   (dragstart)="startSeatDrag($event, schedule.id, run, seat)"
                   (dragend)="endDrag()"
                 >
-                  <td class="role">{{ 'runs.roleShort.' + seat.role | translate }}</td>
+                  <td class="role">
+                    @if (seat.role === 'GameMaster') {
+                    <app-icon type="crown" [ariaLabel]="'activities.signups.gameMaster' | translate" />
+                    }
+                  </td>
                   <td>{{ seat.participantName }}</td>
                   <td class="karma">{{ seat.karma }}</td>
+                  @if (canAssign()) {
+                  <td class="seat-action">
+                    <app-button
+                      size="small"
+                      appearance="secondary"
+                      icon="user-delete"
+                      iconOnly
+                      draggable="false"
+                      [tooltip]="'activities.detailFlow.assignment.removePerson' | translate: { name: seat.participantName }"
+                      [disabled]="busy() || assigning()"
+                      (dragstart)="$event.preventDefault(); $event.stopPropagation()"
+                      (click)="removeSeat(run, seat)"
+                    />
+                  </td>
+                  }
                 </tr>
                 }
               </tbody>
@@ -320,20 +342,50 @@
                   <th scope="col" class="icon" [attr.aria-label]="'activities.signups.gameMaster' | translate"></th>
                   <th class="name">{{ 'activities.signups.name' | translate }}</th>
                   <th>{{ 'activities.signups.priority' | translate }}</th>
-                  <th class="icon">
-                    <app-icon type="dashboard" [ariaLabel]="'activities.signups.karma' | translate" />
+                  <th
+                    scope="col"
+                    class="icon"
+                    tabindex="0"
+                    [attr.aria-label]="'activities.signups.karma' | translate"
+                    [appTooltip]="'activities.signups.karma' | translate"
+                  >
+                    <app-icon type="dashboard" />
                   </th>
-                  <th class="icon">
-                    <app-icon type="gift" [ariaLabel]="'activities.signups.age' | translate" />
+                  <th
+                    scope="col"
+                    class="icon"
+                    tabindex="0"
+                    [attr.aria-label]="'activities.signups.age' | translate"
+                    [appTooltip]="'activities.signups.age' | translate"
+                  >
+                    <app-icon type="gift" />
                   </th>
-                  <th class="icon">
-                    <app-icon type="heart" [ariaLabel]="'participants.fields.desiredActivities' | translate" />
+                  <th
+                    scope="col"
+                    class="icon"
+                    tabindex="0"
+                    [attr.aria-label]="'activities.signups.desiredReached' | translate"
+                    [appTooltip]="'activities.signups.desiredReached' | translate"
+                  >
+                    <app-icon type="heart" />
                   </th>
-                  <th class="icon">
-                    <app-icon type="flag" [ariaLabel]="'activities.signups.language' | translate" />
+                  <th
+                    scope="col"
+                    class="icon"
+                    tabindex="0"
+                    [attr.aria-label]="'activities.signups.language' | translate"
+                    [appTooltip]="'activities.signups.language' | translate"
+                  >
+                    <app-icon type="flag" />
                   </th>
-                  <th class="icon">
-                    <app-icon type="message" [ariaLabel]="'participants.notes.commentNote' | translate" />
+                  <th
+                    scope="col"
+                    class="icon"
+                    tabindex="0"
+                    [attr.aria-label]="'participants.notes.commentNote' | translate"
+                    [appTooltip]="'participants.notes.commentNote' | translate"
+                  >
+                    <app-icon type="message" />
                   </th>
                   @if (canAssign()) {
                   <th scope="col">{{ 'activities.detailFlow.assignment.title' | translate }}</th>

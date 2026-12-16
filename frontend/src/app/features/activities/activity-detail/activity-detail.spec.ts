@@ -317,7 +317,9 @@ describe('ActivityDetailComponent', () => {
     expect(text).toContain('activities.detailFlow.noRoom');
     expect(text).toContain('runs.runLink');
     expect(text).toContain('Test Spilleder');
-    expect(text).toContain('runs.roleShort.GameMaster');
+    expect(fixture.nativeElement.querySelector('.seats .role app-icon')?.getAttribute('aria-label')).toBe(
+      'activities.signups.gameMaster',
+    );
     expect(fixture.nativeElement.querySelectorAll('section.run').length).toBe(2);
     // The empty run misses both players and game masters; the other run only players
     const headers = fixture.nativeElement.querySelectorAll('.run-header');
@@ -326,6 +328,29 @@ describe('ActivityDetailComponent', () => {
     expect(headers[1].textContent).not.toContain('runs.fields.needsGameMasters');
     expect(headers[0].textContent).not.toContain('activities.yes');
     expect(headers[0].querySelector('.delete-run button')?.getAttribute('aria-label')).toBe('runs.deleteRun');
+  });
+
+  it('puts game masters first with a crown and sorts players alphabetically', () => {
+    const seats: Run['seats'] = [
+      { seatNumber: 1, participantId: 1, participantName: 'Åse', karma: 0, role: 'Player' },
+      { seatNumber: 2, participantId: 2, participantName: 'Zac', karma: 0, role: 'GameMaster' },
+      { seatNumber: 3, participantId: 3, participantName: 'Bo', karma: 0, role: 'Player' },
+      { seatNumber: 4, participantId: 4, participantName: 'Anne', karma: 0, role: 'Player' },
+    ];
+    const page = renderLoaded([{ ...schedule, runs: [{ ...fullRun, seats }] }]).nativeElement as HTMLElement;
+    expect([...page.querySelectorAll('.seats tbody tr')].map(tr => tr.children[1].textContent?.trim())).toEqual([
+      'Zac',
+      'Anne',
+      'Bo',
+      'Åse',
+    ]);
+    expect(page.querySelector('.seats th.role')?.textContent?.trim()).toBe('');
+    expect([...page.querySelectorAll('.seats tbody td.role')].map(td => !!td.querySelector('app-icon'))).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('each schedule links to its "Ret/slet" page', () => {
@@ -547,6 +572,41 @@ describe('ActivityDetailComponent', () => {
       dataTransfer: { setData: vi.fn(), effectAllowed: '', dropEffect: '' },
     }) as unknown as DragEvent;
   const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLTableRowElement>('.signup-pool tbody tr')];
+
+  it('removes only the selected seat and returns its signup to the unassigned list', () => {
+    const fixture = renderLoaded([schedule], signups);
+    const page = fixture.nativeElement as HTMLElement;
+    const remove = page.querySelector<HTMLButtonElement>('.seats .seat-action button');
+    expect(remove?.getAttribute('aria-label')).toBe('activities.detailFlow.assignment.removePerson');
+    remove?.click();
+
+    const req = httpMock.expectOne('/api/runs/21/seats/11');
+    expect(req.request.method).toBe('DELETE');
+    const changedRun = { ...fullRun, seats: [] };
+    req.flush(changedRun);
+    const refreshedPool = signups.map(group => ({
+      ...group,
+      signups: group.signups.map(signup => (signup.participantId === 11 ? { ...signup, isOnTeam: false } : signup)),
+    }));
+    flushSchedules([{ ...schedule, runs: [emptyRun, changedRun] }], refreshedPool);
+    fixture.detectChanges();
+
+    expect(page.querySelector('.seats')).toBeNull();
+    expect(page.querySelector('.signup-pool')?.textContent).toContain('Test Spilleder');
+    expect(fixture.componentInstance.message()?.key).toBe('activities.detailFlow.assignment.removed');
+  });
+
+  it('labels all icon headings for both keyboard and mouse users', () => {
+    const page = renderLoaded().nativeElement as HTMLElement;
+    const headings = [...page.querySelectorAll('.signup-pool th.icon[tabindex="0"]')];
+    expect(headings.map(th => th.getAttribute('aria-label'))).toEqual([
+      'activities.signups.karma',
+      'activities.signups.age',
+      'activities.signups.desiredReached',
+      'activities.signups.language',
+      'participants.notes.commentNote',
+    ]);
+  });
 
   it('shows the signups of each schedule, without those already on a team', () => {
     const fixture = renderLoaded([schedule], signups);

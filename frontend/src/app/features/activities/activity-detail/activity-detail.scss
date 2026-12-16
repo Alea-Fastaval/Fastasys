@@ -217,6 +217,26 @@ tr.failed {
     text-align: left;
   }
 
+  .role {
+    width: 1%;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .role app-icon {
+    color: var(--fs-warning);
+  }
+
+  .seat-action {
+    width: 1%;
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .seat-action app-button {
+    cursor: pointer;
+  }
+
   .karma {
     width: 3rem;
     text-align: right;
