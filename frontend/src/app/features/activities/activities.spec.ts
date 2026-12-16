@@ -79,7 +79,7 @@ describe('ActivitiesComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('app-badge .primary')?.textContent?.trim()).toBe('activities.types.BoardGame');
-    expect(host.querySelector('app-badge .neutral')?.textContent?.trim()).toBe('activities.types.Scenario');
+    expect(host.querySelector('app-badge .warning')?.textContent?.trim()).toBe('activities.types.Scenario');
   });
 
   it('shows a useful empty result when there are no activities', async () => {

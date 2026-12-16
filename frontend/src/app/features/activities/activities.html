@@ -59,7 +59,9 @@
             }
           </td>
           <td>
-            <app-badge [variant]="activity.type === 'BoardGame' ? 'primary' : 'neutral'">
+            <app-badge
+              [variant]="activity.type === 'BoardGame' ? 'primary' : activity.type === 'Scenario' ? 'warning' : 'neutral'"
+            >
               {{ 'activities.types.' + activity.type | translate }}
             </app-badge>
           </td>
