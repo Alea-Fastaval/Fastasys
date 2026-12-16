@@ -4,6 +4,7 @@ import { Routes } from '@angular/router';
 import { authGuard, requireAllPrivileges, requireAnyPrivilege } from '@shared/guards';
 import {
   ACTIVITY_EDIT,
+  ACTIVITY_SETTINGS_EDIT,
   ACTIVITY_VIEW,
   ANNUAL_CALENDAR_EDIT,
   BOARDGAME_VIEW,
@@ -136,7 +137,7 @@ export const routes: Routes = [
   {
     path: 'management/activity-settings',
     component: ActivitySettingsComponent,
-    canActivate: [requireAnyPrivilege(ACTIVITY_EDIT)],
+    canActivate: [requireAnyPrivilege(ACTIVITY_SETTINGS_EDIT)],
     data: { page: ['nav.activities', 'activitySettings.title'] },
   },
   {

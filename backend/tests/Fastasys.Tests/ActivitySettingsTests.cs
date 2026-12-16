@@ -45,9 +45,10 @@ public class ActivitySettingsTests(TestWebApplicationFactory factory) : IClassFi
     [InlineData(null, false, HttpStatusCode.Unauthorized)]
     [InlineData("activity_view", false, HttpStatusCode.Forbidden)]
     [InlineData("participant_view", false, HttpStatusCode.Forbidden)]
-    [InlineData("activity_edit", false, HttpStatusCode.OK)]
+    [InlineData("activity_edit", false, HttpStatusCode.Forbidden)]
+    [InlineData("activity_settings_edit", false, HttpStatusCode.OK)]
     [InlineData("unrelated", true, HttpStatusCode.OK)]
-    public async Task SettingsRequireActivityEditAccess(string? privilege, bool admin, HttpStatusCode expected)
+    public async Task SettingsRequireDedicatedManagementAccess(string? privilege, bool admin, HttpStatusCode expected)
     {
         using var client = await ClientAsync(privilege, admin);
         Assert.Equal(expected, (await client.GetAsync(Url, Ct)).StatusCode);
@@ -63,10 +64,23 @@ public class ActivitySettingsTests(TestWebApplicationFactory factory) : IClassFi
         }
     }
 
+    [Theory]
+    [InlineData("activity_view", HttpStatusCode.Forbidden)]
+    [InlineData("activity_edit", HttpStatusCode.OK)]
+    [InlineData("activity_settings_edit", HttpStatusCode.Forbidden)]
+    public async Task ActivityEditorsCanReadKarmaDefaultsWithoutAccessToSettings(string privilege, HttpStatusCode expected)
+    {
+        using var client = await ClientAsync(privilege);
+        const string defaultsUrl = "/api/activities/karma-defaults";
+        using var response = await client.GetAsync(defaultsUrl, Ct);
+        Assert.Equal(expected, response.StatusCode);
+    }
+
     [Fact]
     public async Task SettingsPersist_RejectInvalidValues_AndImmediatelyAffectPlanningScores()
     {
-        using var client = await ClientAsync("activity_edit");
+        using var client = await ClientAsync("activity_settings_edit");
+        using var editor = await ClientAsync("activity_edit");
         var defaults = await client.GetFromJsonAsync<ActivitySettingsDto>(Url, Ct);
         Assert.Equal(
             new ActivitySettingsDto
@@ -105,7 +119,7 @@ public class ActivitySettingsTests(TestWebApplicationFactory factory) : IClassFi
             runId = run.Id;
         }
         async Task<int> CurrentKarma() =>
-            Assert.Single((await client.GetFromJsonAsync<RunDto>($"/api/runs/{runId}", Ct))!.Seats).Karma;
+            Assert.Single((await editor.GetFromJsonAsync<RunDto>($"/api/runs/{runId}", Ct))!.Seats).Karma;
         Assert.Equal(0, await CurrentKarma());
         var values = new ActivitySettingsDto
         {

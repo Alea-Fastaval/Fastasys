@@ -114,7 +114,7 @@ describe('ActivityFormComponent', () => {
     const fixture = TestBed.createComponent(ActivityFormComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
-    const settingsRequest = httpMock.expectOne('/api/management/activity-settings');
+    const settingsRequest = httpMock.expectOne('/api/activities/karma-defaults');
     if (settings) {
       settingsRequest.flush(settings);
     } else {
@@ -172,9 +172,16 @@ describe('ActivityFormComponent', () => {
     const { component, navigate } = await setup(null);
 
     component.submit();
-    httpMock.expectOne('/api/activities').flush({ message: 'bad' }, { status: 400, statusText: 'Bad Request' });
+    httpMock.expectNone('/api/activities');
+    const draft = component.form();
+    if (!draft) throw new Error('Missing activity draft');
+    component.form.set({ ...draft, title: 'Nyt spil' });
+    component.submit();
+    httpMock
+      .expectOne('/api/activities')
+      .flush({ code: 'access_preview_read_only' }, { status: 403, statusText: 'Forbidden' });
 
-    expect(component.errorKey()).toBe('createFailed');
+    expect(component.errorKey()).toBe('readOnlyPreview');
     expect(component.busy()).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
   });

@@ -29,6 +29,7 @@ import {
   UpdateActivityDto,
 } from '@shared/types';
 import { TranslatePipe } from '@shared/pipes';
+import { activityErrorKey } from '../activity-errors';
 
 // Number inputs can be left empty, so they are nullable until the form is submitted
 export interface ActivityForm {
@@ -124,6 +125,7 @@ export function toForm(activity: Activity): ActivityForm {
 export function toDto(form: ActivityForm): ActivityFieldsDto {
   return {
     ...form,
+    title: form.title.trim(),
     durationHours: form.durationHours ?? 0,
     minPlayersPerTeam: form.minPlayersPerTeam ?? 0,
     maxPlayersPerTeam: form.maxPlayersPerTeam ?? 0,
@@ -174,7 +176,7 @@ export class ActivityFormComponent implements OnInit {
   public readonly confirmingDelete = signal(false);
 
   public ngOnInit(): void {
-    this.http.get<ActivitySettings>('/api/management/activity-settings').subscribe({
+    this.http.get<ActivitySettings>('/api/activities/karma-defaults').subscribe({
       next: settings =>
         this.karmaPoints.set({
           None: 0,
@@ -203,7 +205,7 @@ export class ActivityFormComponent implements OnInit {
 
   public submit(): void {
     const form = this.form();
-    if (!form) return;
+    if (!form?.title.trim() || this.busy()) return;
 
     const id = this.activityId();
     this.busy.set(true);
@@ -255,7 +257,7 @@ export class ActivityFormComponent implements OnInit {
         this.notifications.showTranslated('success', 'activities.messages.created');
         this.router.navigate(['/activities', created.id]);
       },
-      error: () => this.fail('createFailed'),
+      error: err => this.fail(activityErrorKey(err, 'createFailed')),
     });
   }
 
@@ -265,7 +267,7 @@ export class ActivityFormComponent implements OnInit {
         this.notifications.showTranslated('success', 'activities.messages.updated');
         this.router.navigate(['/activities', id]);
       },
-      error: () => this.fail('updateFailed'),
+      error: err => this.fail(activityErrorKey(err, 'updateFailed')),
     });
   }
 

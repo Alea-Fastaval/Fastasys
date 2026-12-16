@@ -31,7 +31,7 @@ public sealed class ModulePrivilegeCatalogMigrationPostgresTests
             "participant_view", "participant_edit", "activity_view", "activity_edit", "room_view", "room_edit",
             "food_view", "food_edit", "accounting_view", "accounting_edit", "hero_force_view", "hero_force_edit",
             "boardgame_view", "boardgame_edit", "boardgame_distribute_edit", "sales_outlet_view", "sales_outlet_edit",
-            "annual_calendar_edit", "finance_receipt_manage",
+            "annual_calendar_edit", "finance_receipt_manage", "activity_settings_edit",
         };
         var registered = await db.Privileges.AsNoTracking().Where(privilege => keys.Contains(privilege.Key)).ToArrayAsync(ct);
         Assert.Equal(keys.Order(), registered.Select(privilege => privilege.Key).Order());
