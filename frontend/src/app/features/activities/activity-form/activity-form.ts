@@ -1,4 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
+import { AuthService } from '@shared/services';
 import {
   NotificationOutlet,
   Notifications,
@@ -13,7 +15,7 @@ import {
   TagInput,
   splitTags,
 } from '@shared/components';
-import { Component, DestroyRef, OnInit, signal, inject, viewChildren } from '@angular/core';
+import { Component, DestroyRef, OnInit, signal, inject, computed, viewChildren } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -133,7 +135,7 @@ export function toForm(activity: Activity): ActivityForm {
     isReplayable: activity.isReplayable,
     playerLanguage: activity.playerLanguage,
     gameMasterLanguage: activity.gameMasterLanguage,
-    karmaType: activity.karmaType,
+    karmaType: activity.karmaType ?? 'None',
     autoSignupCategory: activity.autoSignupCategory,
     wordPressId: activity.wordPressId,
   };
@@ -202,6 +204,8 @@ export class ActivityFormComponent implements OnInit {
     this.destroy.onDestroy(() => this.replacePreview(null));
   }
 
+  private readonly auth = inject(AuthService);
+  protected readonly mayPlaceTeams = computed(() => this.auth.hasPrivilege(...TEAM_ASSIGNMENT_EDIT));
   public readonly types = ACTIVITY_TYPES;
   public readonly languages = ACTIVITY_LANGUAGES;
   public readonly karmaTypes = KARMA_TYPES;
@@ -225,16 +229,17 @@ export class ActivityFormComponent implements OnInit {
   public readonly confirmingDelete = signal(false);
 
   public ngOnInit(): void {
-    this.http.get<ActivitySettings>('/api/activities/karma-defaults').subscribe({
-      next: settings =>
-        this.karmaPoints.set({
-          None: 0,
-          Small: settings.smallKarma,
-          Medium: settings.mediumKarma,
-          Big: settings.bigKarma,
-        }),
-      error: () => this.karmaPoints.set(null),
-    });
+    if (this.mayPlaceTeams())
+      this.http.get<ActivitySettings>('/api/activities/karma-defaults').subscribe({
+        next: settings =>
+          this.karmaPoints.set({
+            None: 0,
+            Small: settings.smallKarma,
+            Medium: settings.mediumKarma,
+            Big: settings.bigKarma,
+          }),
+        error: () => this.karmaPoints.set(null),
+      });
 
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
@@ -295,10 +300,12 @@ export class ActivityFormComponent implements OnInit {
     this.busy.set(true);
     this.errorKey.set(null);
 
+    const dto = toDto(form);
+    if (!this.mayPlaceTeams()) delete dto.karmaType;
     if (id === null) {
-      this.create(toDto(form));
+      this.create(dto);
     } else {
-      this.update(id, toDto(form));
+      this.update(id, dto);
     }
   }
 

@@ -1,6 +1,7 @@
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,7 @@ public record SignupPoolRowDto(
     string Name,
     RunSeatRole Role,
     int Priority,
-    int Karma,
+    int? Karma,
     int? Age,
     string? Language,
     IReadOnlyList<ParticipantLanguage> ActivityLanguages,
@@ -106,7 +107,9 @@ public class ActivitySignupsController : ControllerBase
             .Select(w => new { w.ParticipantId, w.ScheduleId, w.Role, w.Schedule.StartTime, w.Schedule.EndTime })
             .ToListAsync();
         var spots = await ParticipantSpots.LoadManyAsync(_db, participants.Values.ToList());
-        var karma = await _karma.CalculateAsync(participantIds);
+        var karma = TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User)
+            ? await _karma.CalculateAsync(participantIds)
+            : null;
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen"));
 
         bool IsDoubleBooked(int participantId, int scheduleId, DateTime start, DateTime end) =>
@@ -139,7 +142,7 @@ public class ActivitySignupsController : ControllerBase
                         p.DisplayName(),
                         w.Role,
                         w.Priority,
-                        karma[p.Id],
+                        karma?.GetValueOrDefault(p.Id),
                         ParticipantRules.AgeOn(p.BirthDate, today),
                         SignupRules.LanguageFlag(p.ActivityLanguages),
                         p.ActivityLanguages,

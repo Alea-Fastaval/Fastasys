@@ -34,7 +34,9 @@
           >{{ 'runs.buttons.update' | translate }}</app-button
         >
         <app-button appearance="quiet" (click)="cancel()">{{ 'runs.buttons.cancel' | translate }}</app-button>
+        @if (mayDelete()) {
         <app-button appearance="danger" (click)="askDelete()">{{ 'runs.buttons.delete' | translate }}</app-button>
+        }
       </div>
     </form>
   </app-card>

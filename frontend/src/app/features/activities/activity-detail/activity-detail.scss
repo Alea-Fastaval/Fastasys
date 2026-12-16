@@ -68,14 +68,14 @@ app-card {
   }
 }
 
-.runs {
+.team-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
 }
 
 .run {
+  background: var(--fs-surface);
   border: 1px solid var(--fs-divider);
   border-radius: 8px;
   padding: 0.75rem;
@@ -100,15 +100,26 @@ tr.failed {
   background: var(--fs-danger-bg);
 }
 
-.signups {
+.occurrence-panel {
+  --panel-background: color-mix(in srgb, var(--fs-surface) 55%, var(--fs-select-background));
+  min-inline-size: 0;
   margin: 1rem 0 0;
   padding: 0.5rem 0.75rem 0.75rem;
   border: 1px solid var(--fs-divider);
-  border-radius: 8px;
+  border-radius: var(--fs-radius, 8px);
+  background: var(--panel-background);
 
-  legend {
-    padding: 0 0.35rem;
-    font-weight: 600;
+  > legend {
+    float: none;
+    width: auto;
+    margin: 0;
+    padding: 0.125rem 0.45rem;
+    border-radius: var(--fs-radius, 6px);
+    background: var(--panel-background);
+    color: var(--fs-text);
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.25;
   }
 }
 
@@ -446,21 +457,6 @@ tr.failed {
   font-size: 0.85rem;
 }
 
-.runs {
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.65rem;
-
-  > h4 {
-    margin: 0;
-    font-size: 1rem;
-  }
-}
-
-.signups {
-  min-width: 0;
-}
-
 .signup-scroll {
   overflow-inline: auto;
   max-width: 100%;
@@ -530,4 +526,14 @@ tr.failed {
   cursor: pointer;
   font-weight: 700;
   margin-block: 0.6rem;
+}
+
+.karma-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fs-space-2);
+}
+.karma-editor app-select {
+  min-inline-size: 7rem;
 }

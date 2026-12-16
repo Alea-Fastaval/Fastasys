@@ -96,7 +96,7 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
     [Fact]
     public async Task Activity_EnumsAreSerializedAsNames()
     {
-        var client = await _testHelper.CreateClientWithPrivilegeAsync(["activity_view", "activity_edit"]);
+        var client = await _testHelper.CreateClientWithPrivilegeAsync(["activity_edit", "team_assignment_edit"]);
         var ct = TestContext.Current.CancellationToken;
 
         var getActivities = await client.GetAsync("/api/activities", ct);
@@ -117,6 +117,41 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
         Assert.Equal("Big", json.RootElement.GetProperty("karmaType").GetString());
         Assert.Equal("Danish", json.RootElement.GetProperty("playerLanguage").GetString());
         Assert.Equal("None", json.RootElement.GetProperty("autoSignupCategory").GetString());
+    }
+
+    [Fact]
+    public async Task ActivityEditorCannotReadOrOverwriteKarmaWithoutTeamPlacement()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var editor = await _testHelper.CreateClientWithPrivilegeAsync("activity_edit");
+        using var scheduler = await _testHelper.CreateClientWithPrivilegeAsync("team_assignment_edit");
+        using var both = await _testHelper.CreateClientWithPrivilegeAsync(["activity_edit", "team_assignment_edit"]);
+        var created = await both.PostAsJsonAsync("/api/activities",
+            NewActivity<CreateActivityDto>("Karmatjek") with { KarmaType = KarmaType.Small }, ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var activity = Assert.IsType<ActivityDto>(await created.Content.ReadFromJsonAsync<ActivityDto>(ct));
+        var url = $"/api/activities/{activity.Id}";
+        Assert.Null((await editor.GetFromJsonAsync<ActivityDto>(url, ct))!.KarmaType);
+
+        // A legacy or crafted client cannot change karma when saving an ordinary activity edit.
+        var edit = NewActivity<UpdateActivityDto>("Ny titel") with { KarmaType = KarmaType.Big };
+        using var changed = await editor.PutAsJsonAsync(url, edit, ct);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.Null((await changed.Content.ReadFromJsonAsync<ActivityDto>(ct))!.KarmaType);
+        var viewed = Assert.IsType<ActivityDto>(await scheduler.GetFromJsonAsync<ActivityDto>(url, ct));
+        Assert.Equal("Ny titel", viewed.Title);
+        Assert.Equal(KarmaType.Small, viewed.KarmaType);
+        Assert.Equal(HttpStatusCode.Forbidden, (await scheduler.PutAsJsonAsync(url, edit, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await both.PutAsJsonAsync(url, edit, ct)).StatusCode);
+        Assert.Equal(KarmaType.Big, (await scheduler.GetFromJsonAsync<ActivityDto>(url, ct))!.KarmaType);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await editor.PatchAsJsonAsync(url + "/karma", new UpdateActivityKarmaDto(KarmaType.None), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await scheduler.PatchAsJsonAsync(url + "/karma", new UpdateActivityKarmaDto(null), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await scheduler.PatchAsJsonAsync(url + "/karma", new UpdateActivityKarmaDto(KarmaType.None), ct)).StatusCode);
+        Assert.Equal(KarmaType.None, (await scheduler.GetFromJsonAsync<ActivityDto>(url, ct))!.KarmaType);
+        Assert.Equal("Ny titel", (await scheduler.GetFromJsonAsync<ActivityDto>(url, ct))!.Title);
     }
 
     [Fact]

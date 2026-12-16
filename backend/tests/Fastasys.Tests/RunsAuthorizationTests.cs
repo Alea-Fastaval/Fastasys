@@ -112,9 +112,10 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
     }
 
     [Fact]
-    public async Task EditPrivilege_CanCreateScheduleAndRun_PlaceParticipants_ChangeRoom_AndDelete()
+    public async Task TeamSchedulerCanAllocateTeamsWhileActivityEditorCanManageScheduleAndRooms()
     {
-        var client = await _testHelper.CreateClientWithPrivilegeAsync(["activity_edit", "activity_view"]);
+        using var client = await _testHelper.CreateClientWithPrivilegeAsync("activity_edit");
+        using var scheduler = await _testHelper.CreateClientWithPrivilegeAsync("team_assignment_edit");
         var ct = TestContext.Current.CancellationToken;
 
         // The test database is shared, so use a time nobody else books
@@ -140,7 +141,8 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
         var schedule = await scheduleResponse.Content.ReadFromJsonAsync<ScheduleDto>(ct);
         Assert.NotNull(schedule);
 
-        var runResponse = await client.PostAsJsonAsync("/api/runs", new CreateRunDto(schedule.Id), ct);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/runs", new CreateRunDto(schedule.Id), ct)).StatusCode);
+        var runResponse = await scheduler.PostAsJsonAsync("/api/runs", new CreateRunDto(schedule.Id), ct);
         Assert.Equal(HttpStatusCode.Created, runResponse.StatusCode);
         var run = await runResponse.Content.ReadFromJsonAsync<RunDto>(ct);
         Assert.NotNull(run);
@@ -149,7 +151,7 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
         var scheduleUrl = $"/api/activities/{activity.Id}/schedules/{schedule.Id}";
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync(scheduleUrl, ct)).StatusCode);
 
-        var addSeat = await client.PostAsJsonAsync(
+        var addSeat = await scheduler.PostAsJsonAsync(
             $"/api/runs/{run.Id}/seats",
             new CreateRunSeatDto(participant.Id, RunSeatRole.GameMaster),
             ct
@@ -157,7 +159,11 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
         Assert.Equal(HttpStatusCode.OK, addSeat.StatusCode);
 
         // The role is serialized by name and a GM without preferences has zero karma
-        var get = await client.GetAsync($"/api/runs/{run.Id}", ct);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await client.PostAsJsonAsync($"/api/runs/{run.Id}/seats", new CreateRunSeatDto(participant.Id, RunSeatRole.GameMaster), ct)).StatusCode);
+        var get = await scheduler.GetAsync($"/api/runs/{run.Id}", ct);
+        var editorRun = Assert.IsType<RunDto>(await client.GetFromJsonAsync<RunDto>($"/api/runs/{run.Id}", ct));
+        Assert.Null(Assert.Single(editorRun.Seats).Karma);
         using (var json = JsonDocument.Parse(await get.Content.ReadAsStringAsync(ct)))
         {
             var seat = json.RootElement.GetProperty("seats")[0];
@@ -174,9 +180,11 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
         var otherRoom = await AddAsync(new Room { Name = "Holdtest lokale B" });
         var rooms = await client.GetAsync($"/api/runs/{run.Id}/available-rooms", ct);
         var update = await client.PutAsJsonAsync($"/api/runs/{run.Id}", new UpdateRunDto(otherRoom.Id), ct);
-        var deleteRefused = await client.DeleteAsync($"/api/runs/{run.Id}", ct);
-        var removeSeat = await client.DeleteAsync($"/api/runs/{run.Id}/seats/{participant.Id}", ct);
-        var delete = await client.DeleteAsync($"/api/runs/{run.Id}", ct);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/runs/{run.Id}", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/runs/{run.Id}/seats/{participant.Id}", ct)).StatusCode);
+        var deleteRefused = await scheduler.DeleteAsync($"/api/runs/{run.Id}", ct);
+        var removeSeat = await scheduler.DeleteAsync($"/api/runs/{run.Id}/seats/{participant.Id}", ct);
+        var delete = await scheduler.DeleteAsync($"/api/runs/{run.Id}", ct);
 
         Assert.Equal(HttpStatusCode.OK, rooms.StatusCode);
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);

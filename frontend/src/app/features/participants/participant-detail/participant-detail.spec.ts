@@ -188,7 +188,7 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);
-    // Only the seat editor link asks; it needs activity_edit
+    // Only the seat editor link asks; it needs team_assignment_edit
     vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation((...keys: string[]) =>
       privileges ? keys.some(key => privileges.includes(key)) : mayEditActivities,
     );

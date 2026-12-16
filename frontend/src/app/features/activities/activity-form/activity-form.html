@@ -268,6 +268,7 @@
               </app-select>
             </div>
 
+            @if (mayPlaceTeams()) {
             <div class="form-field">
               <label for="activity-form-karmaType">{{ 'activities.fields.karmaType' | translate }}</label>
               @let points = karmaPoints();
@@ -280,6 +281,7 @@
                 }
               </app-select>
             </div>
+            }
           </div>
         </details>
       </app-card>

@@ -2,7 +2,8 @@ export const PARTICIPANT_VIEW = ['participant_view', 'participant_edit'] as cons
 export const PARTICIPANT_EDIT = ['participant_edit'] as const;
 export const CHECK_IN = ['participant_edit', 'checkin_edit'] as const;
 
-export const ACTIVITY_VIEW = ['activity_view', 'activity_edit'] as const;
+export const TEAM_ASSIGNMENT_EDIT = ['team_assignment_edit'] as const;
+export const ACTIVITY_VIEW = ['activity_view', 'activity_edit', ...TEAM_ASSIGNMENT_EDIT] as const;
 export const ACTIVITY_EDIT = ['activity_edit'] as const;
 export const ACTIVITY_SETTINGS_EDIT = ['activity_settings_edit'] as const;
 

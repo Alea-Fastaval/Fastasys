@@ -316,12 +316,14 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
     }
 
     // The previous system deltager/updateaktivitet: the ParticipantController roles, and in the method Activity-admin, Infonaut or
-    // admin. Fastasys asks for both participant_edit and activity_edit.
+    // admin. Fastasys asks for both participant_edit and team_assignment_edit.
     [Theory]
-    [InlineData("participant_view,activity_edit")]
+    [InlineData("participant_view,team_assignment_edit")]
+    [InlineData("participant_edit,activity_edit")]
+    [InlineData("team_assignment_edit")]
     [InlineData("participant_edit")]
     [InlineData("activity_edit")]
-    public async Task SeatEditor_NeedsTheRightToEditBothParticipantsAndActivities(string privileges)
+    public async Task SeatEditor_NeedsBothParticipantEditAndTeamPlacement(string privileges)
     {
         var ct = TestContext.Current.CancellationToken;
         var editor = await CreateClientWithPrivilegeAsync("participant_edit");
@@ -387,10 +389,10 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
     }
 
     [Fact]
-    public async Task SeatEditor_IsOpenToUsersWhoMayEditParticipantsAndActivities()
+    public async Task SeatEditor_IsOpenToUsersWhoMayEditParticipantsAndPlaceTeams()
     {
         var ct = TestContext.Current.CancellationToken;
-        var client = await CreateClientWithPrivilegesAsync("participant_edit", "activity_edit");
+        var client = await CreateClientWithPrivilegesAsync("participant_edit", "team_assignment_edit");
         var created = await (await client.PostAsJsonAsync("/api/participants", NewParticipant(), ct)).Content.ReadFromJsonAsync<ParticipantDto>(ct);
         Assert.NotNull(created);
 

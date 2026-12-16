@@ -10,8 +10,10 @@ import { routes } from '../../app.routes';
 import { ScenarioJuryComponent } from '../scenario-voting/scenario-voting';
 import { BoardgameVotingComponent } from './boardgame-voting';
 
-@Component({ template: '' })
-class DashboardStub {}
+@Component({ template: '{{ title }}' })
+class DashboardStub {
+  protected readonly title = 'Dashboard';
+}
 
 describe('Board-game voting results route', () => {
   const page = '/activities/boardgame-voting';
@@ -57,7 +59,8 @@ describe('Board-game voting results route', () => {
     const opened = harness.navigateByUrl(page, BoardgameVotingComponent);
     await vi.waitFor(session);
     await opened;
-    const element = harness.routeNativeElement!;
+    const element = harness.routeNativeElement;
+    if (!element) throw new Error('Expected the results route to render.');
     expect(element.querySelector('[role=status]')?.textContent).toContain('boardgameVoting.loading');
     const req = http.expectOne(api);
     expect(req.request.method).toBe('GET');
@@ -80,12 +83,12 @@ describe('Board-game voting results route', () => {
     const titleHeader = Array.from(element.querySelectorAll('th')).find(header =>
       header.textContent?.includes('boardgameVoting.game'),
     );
-    expect(titleHeader).toBeDefined();
-    titleHeader!.click();
+    if (!titleHeader) throw new Error('Expected a sortable game column.');
+    titleHeader.click();
     harness.detectChanges();
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(titleHeader?.getAttribute('aria-sort')).toBe('ascending');
+    expect(titleHeader.getAttribute('aria-sort')).toBe('ascending');
 
     element.querySelector<HTMLButtonElement>('app-button button')?.click();
     http.expectOne(api).flush({ year: null, ballotCount: 0, rows: [] });

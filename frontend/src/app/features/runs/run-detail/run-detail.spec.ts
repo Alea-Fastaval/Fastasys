@@ -50,7 +50,7 @@ describe('RunDetailComponent', () => {
       lastName: 'Helper',
       email: '',
       roles: [],
-      privileges: ['activity_edit'],
+      privileges: ['activity_edit', 'team_assignment_edit'],
     });
   });
 

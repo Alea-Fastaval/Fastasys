@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -68,11 +69,11 @@ public record UpdateParticipantSeatsResultDto(bool IsChanged, IReadOnlyList<int>
 
 // The previous system ParticipantController::updateAktiviteter and ParticipantModel::updateAktiviteter. The previous system lets the roles
 // Activity-admin, Infonaut and admin use it (plus one hard-coded e-mail address, which is not ported). Here it takes
-// the right to edit participants and the right to edit activities (whose seats it changes, like the run page).
+// the right to edit participants and the team placement right.
 [ApiController]
 [Route("api/participants/{participantId:int}/seats")]
 [Authorize(Policy = "ParticipantManagement")]
-[Authorize(Policy = "ActivityManagement")]
+[Authorize(Policy = TeamPlacementAccess.Policy)]
 public class ParticipantSeatsController : ControllerBase
 {
     // The previous system: "Deltagerens aktiviteter kan ikke ændres." The reason tells it apart from a seat taken at the same time.
