@@ -19,6 +19,7 @@ import {
 } from '@shared/types';
 import {
   NotificationOutlet,
+  Badge,
   Icon,
   Card,
   Button,
@@ -61,6 +62,7 @@ export interface PageMessage {
   selector: 'app-activity-detail',
   imports: [
     NotificationOutlet,
+    Badge,
     Icon,
     Modal,
     Select,

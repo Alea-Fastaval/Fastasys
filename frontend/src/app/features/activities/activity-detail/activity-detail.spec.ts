@@ -320,7 +320,12 @@ describe('ActivityDetailComponent', () => {
     expect(text).toContain('runs.roleShort.GameMaster');
     expect(fixture.nativeElement.querySelectorAll('section.run').length).toBe(2);
     // The empty run misses both players and game masters; the other run only players
-    expect(fixture.nativeElement.querySelectorAll('.run-header .missing').length).toBe(3);
+    const headers = fixture.nativeElement.querySelectorAll('.run-header');
+    expect(headers[0].querySelectorAll('app-badge .warning')).toHaveLength(2);
+    expect(headers[1].querySelectorAll('app-badge .warning')).toHaveLength(1);
+    expect(headers[1].textContent).not.toContain('runs.fields.needsGameMasters');
+    expect(headers[0].textContent).not.toContain('activities.yes');
+    expect(headers[0].querySelector('.delete-run button')?.getAttribute('aria-label')).toBe('runs.deleteRun');
   });
 
   it('each schedule links to its "Ret/slet" page', () => {

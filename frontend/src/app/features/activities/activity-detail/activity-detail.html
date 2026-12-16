@@ -230,21 +230,33 @@
             (drop)="dropOnRun($event, schedule.id, run)"
           >
             <header class="run-header">
-              <a [routerLink]="['/runs', run.id]"
-                >{{ 'runs.runLink' | translate: { number: run.number.toString() } }}</a
-              >
-              <span [class.missing]="run.needsPlayers">
-                {{ 'runs.fields.needsPlayers' | translate }}: {{ (run.needsPlayers ? 'activities.yes' : 'activities.no')
-                | translate }}
-              </span>
-              <span [class.missing]="run.needsGameMasters">
-                {{ 'runs.fields.needsGameMasters' | translate }}: {{ (run.needsGameMasters ? 'activities.yes' :
-                'activities.no') | translate }}
-              </span>
+              <div class="run-heading">
+                <a [routerLink]="['/runs', run.id]"
+                  >{{ 'runs.runLink' | translate: { number: run.number.toString() } }}</a
+                >
+                @if (run.needsPlayers && !run.isCancelled && !schedule.isCancelled) {
+                <app-badge variant="warning" class="team-warning">
+                  <app-icon type="exclamation-circle" />
+                  {{ 'runs.fields.needsPlayers' | translate }}
+                </app-badge>
+                } @if (run.needsGameMasters && !run.isCancelled && !schedule.isCancelled) {
+                <app-badge variant="warning" class="team-warning">
+                  <app-icon type="exclamation-circle" />
+                  {{ 'runs.fields.needsGameMasters' | translate }}
+                </app-badge>
+                }
+              </div>
               @if (canManage()) {
-              <app-button appearance="danger" size="small" [disabled]="busy()" (click)="deleteRun(run)">
-                {{ 'runs.deleteRun' | translate }}
-              </app-button>
+              <app-button
+                appearance="danger"
+                class="delete-run"
+                size="small"
+                icon="delete"
+                [tooltip]="'runs.deleteRun' | translate"
+                iconOnly
+                [disabled]="busy()"
+                (click)="deleteRun(run)"
+              />
               }
             </header>
             <p class="run-room">
