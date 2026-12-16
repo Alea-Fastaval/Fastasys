@@ -132,6 +132,43 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("activities");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ActivityArtwork", b =>
+                {
+                    b.Property<int>("ActivityId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AltText")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<byte[]>("Bytes")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsPublic")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ActivityId");
+
+                    b.ToTable("activity_artwork", (string)null);
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ActivitySettings", b =>
                 {
                     b.Property<int>("Id")
@@ -3822,6 +3859,12 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<int>("ActivityId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("BriefingRoomId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("BriefingStartTime")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3837,6 +3880,8 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ActivityId");
+
+                    b.HasIndex("BriefingRoomId");
 
                     b.HasIndex("RoomId");
 
@@ -4650,6 +4695,17 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("FoodServingTypes");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ActivityArtwork", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Activity", "Activity")
+                        .WithOne()
+                        .HasForeignKey("Fastasys.ApiService.Data.Entities.ActivityArtwork", "ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Activity");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.BoardgameLoan", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.Boardgame", "Boardgame")
@@ -5143,11 +5199,18 @@ namespace Fastasys.ApiService.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Room", "BriefingRoom")
+                        .WithMany()
+                        .HasForeignKey("BriefingRoomId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Fastasys.ApiService.Data.Entities.Room", "Room")
                         .WithMany("Schedules")
                         .HasForeignKey("RoomId");
 
                     b.Navigation("Activity");
+
+                    b.Navigation("BriefingRoom");
 
                     b.Navigation("Room");
                 });

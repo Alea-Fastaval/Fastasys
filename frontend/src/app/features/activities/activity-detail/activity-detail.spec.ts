@@ -109,6 +109,10 @@ describe('ActivityDetailComponent', () => {
     return fixture;
   };
 
+  function flushArtwork(): void {
+    httpMock.expectOne('/api/activities/5/artwork').flush(null, { status: 404, statusText: 'Not Found' });
+  }
+
   // The page loads the schedules and their signup tables together
   const flushSchedules = (schedules: ActivitySchedule[], signups: ScheduleSignups[] = []) => {
     httpMock.expectOne(r => r.url === '/api/activities/5/schedules' && r.method === 'GET').flush(schedules);
@@ -118,10 +122,54 @@ describe('ActivityDetailComponent', () => {
   const renderLoaded = (schedules: ActivitySchedule[] = [schedule], signups: ScheduleSignups[] = []) => {
     const fixture = render();
     httpMock.expectOne('/api/activities/5').flush(activity);
+    flushArtwork();
     flushSchedules(schedules, signups);
     fixture.detectChanges();
     return fixture;
   };
+
+  it('adds an unassigned signup through the strict picker without removing any seats', () => {
+    const row: SignupPoolRow = {
+      participantId: 99,
+      name: 'Testperson',
+      role: 'Player',
+      priority: 1,
+      karma: 0,
+      age: null,
+      language: null,
+      activityLanguages: [],
+      desiredActivities: 0,
+      desiredActivitiesReached: null,
+      note: null,
+      isOnTeam: false,
+      isBusy: false,
+      isLocked: false,
+      isDoubleBooked: false,
+    };
+    const pool = [{ scheduleId: 9, signups: [row] }];
+    const fixture = renderLoaded([schedule], pool);
+    const component = fixture.componentInstance;
+    expect(component.signupWishCount(9)).toBe(1);
+    expect(component.assignedSeatCount(schedule)).toBe(1);
+
+    component.openAssignment(schedule, row);
+    component.confirmAssignment();
+    httpMock.expectNone('/api/runs/20/seats');
+    component.assignmentRunId.set(20);
+    component.confirmAssignment();
+    const request = httpMock.expectOne('/api/runs/20/seats');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ participantId: 99, role: 'Player', requireEligibleSignup: true });
+    request.flush(null, { status: 409, statusText: 'Conflict' });
+    expect(component.assignment()).not.toBeNull();
+    expect(component.assignmentError()).toBe('activities.detailFlow.assignment.conflict');
+    httpMock.expectNone(request => request.method === 'DELETE');
+
+    component.confirmAssignment();
+    httpMock.expectOne('/api/runs/20/seats').flush(emptyRun);
+    flushSchedules([schedule], pool);
+    expect(component.assignment()).toBeNull();
+  });
 
   it('cancels an occurrence and reloads every visible run with updated karma', () => {
     const fixture = renderLoaded();
@@ -206,6 +254,7 @@ describe('ActivityDetailComponent', () => {
     const fixture = render();
 
     httpMock.expectOne('/api/activities/5').flush(activity);
+    flushArtwork();
     flushSchedules([]);
     fixture.detectChanges();
 
@@ -235,7 +284,7 @@ describe('ActivityDetailComponent', () => {
 
     const text: string = fixture.nativeElement.textContent;
     expect(text).toContain('activities.scheduleLegend');
-    expect(text).toContain('activities.noMeetingRoom');
+    expect(text).toContain('activities.detailFlow.noRoom');
     expect(text).toContain('runs.runLink');
     expect(text).toContain('Test Spilleder');
     expect(text).toContain('runs.roleShort.GameMaster');
@@ -468,7 +517,9 @@ describe('ActivityDetailComponent', () => {
     const fixture = renderLoaded([schedule], signups);
     const element: HTMLElement = fixture.nativeElement;
 
-    expect(element.querySelector('fieldset.signups legend')?.textContent).toContain('activities.signups.title');
+    expect(element.querySelector('fieldset.signups legend')?.textContent).toContain(
+      'activities.detailFlow.unassignedWishes',
+    );
     const shown = rows(element);
     expect(shown.map(tr => tr.querySelector('td.name')?.textContent?.trim())).toEqual([
       'Anna Spiller',

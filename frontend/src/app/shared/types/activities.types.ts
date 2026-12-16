@@ -50,6 +50,9 @@ export interface ActivitySummary {
   title: string;
   titleEnglish: string;
   type: ActivityType;
+  isHidden?: boolean;
+  scheduleCount?: number;
+  upcomingScheduleCount?: number;
 }
 
 export interface Activity {
@@ -126,6 +129,9 @@ export interface ActivitySchedule {
   runs: Run[];
   isCancelled: boolean;
   cancelledAt: string | null;
+  briefingStartTime?: string | null;
+  briefingRoomId?: number | null;
+  briefingRoomName?: string | null;
 }
 
 // Times are ISO instants; null room means no meeting room
@@ -133,6 +139,9 @@ export interface CreateScheduleDto {
   startTime: string;
   endTime: string;
   roomId: number | null;
+  briefingEnabled?: boolean;
+  briefingStartTime?: string | null;
+  briefingRoomId?: number | null;
 }
 
 // The previous system aktivitet/editafvikling: the same fields as creating

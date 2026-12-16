@@ -46,3 +46,17 @@ promises that the related features are already implemented.
   Keep any legacy external ID needed by existing API clients while omitting it
   from staff screens. Upload limits, file validation, public visibility, and
   image replacement must be enforced by the API, not only in the design.
+
+## First Fastasys implementation
+
+The organizer views keep the existing Fastasys shell and permissions. Search and
+filter the two lists; on the activity detail, use **Tildel hold** for an eligible
+unassigned wish. The server verifies the wish, role, current team allocation
+and capacity before creating a seat. The new picker adds a seat only; existing
+seat moves are a separate operation.
+
+An organizer can enter a briefing time and room on an occurrence. Briefing
+details are currently available to authorized staff on the activity; the mobile
+participant's personal program is not yet connected. An optional activity image
+can be uploaded, replaced or deleted, with explicit public opt-in. WordPress and
+the app are not configured here to consume the new image endpoint.

@@ -1,10 +1,61 @@
 .page-container {
-  max-width: 1000px;
+  max-width: 77rem;
+  margin-inline: auto;
+}
+
+.editor-header {
+  margin-bottom: 1.25rem;
+
+  p {
+    color: var(--fs-muted);
+    margin-block: 0.125rem 0.25rem;
+  }
+
+  h1 {
+    margin: 0;
+  }
+}
+
+.form-section {
+  padding: 1rem 0 0.5rem;
+
+  & + .form-section {
+    border-top: 1px solid var(--fs-border);
+    margin-top: 0.5rem;
+  }
+}
+
+.section-title {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+
+  h2 {
+    font-size: 1.15rem;
+    margin: 0;
+  }
+
+  p {
+    color: var(--fs-muted);
+    margin: 0.2rem 0 0;
+  }
+}
+
+.section-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  background: var(--fs-selected);
+  color: var(--fs-text);
+  font-weight: 650;
 }
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0 1rem;
 
   .wide {
@@ -17,21 +68,73 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1rem;
 }
 
 .field-label {
   font-weight: 600;
 }
 
+.required-hint {
+  color: var(--fs-danger, var(--fs-text));
+}
+
+.artwork-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.artwork-preview {
+  display: grid;
+  place-items: center;
+  min-height: 7rem;
+  border: 1px dashed var(--fs-border);
+  border-radius: 0.75rem;
+  color: var(--fs-muted);
+  text-align: center;
+  background: var(--fs-surface);
+  overflow: hidden;
+
+  p {
+    margin: 0.75rem;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    max-height: 14rem;
+    object-fit: contain;
+  }
+}
+
+.artwork-actions,
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
-  margin-top: 1rem;
+}
+
+.artwork-actions {
+  margin-bottom: 0.75rem;
+}
+
+.save-row {
+  border-top: 1px solid var(--fs-border);
+  margin-top: 0.75rem;
+  padding-top: 1rem;
+  justify-content: flex-end;
+
+  .delete-button {
+    margin-inline-end: auto;
+  }
 }
 
 @media (max-width: 700px) {
-  .form-grid {
+  .form-grid,
+  .artwork-grid {
     grid-template-columns: 1fr;
   }
 }

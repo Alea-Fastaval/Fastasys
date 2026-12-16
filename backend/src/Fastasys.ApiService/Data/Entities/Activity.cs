@@ -136,6 +136,11 @@ public class Schedule
     public int? RoomId { get; set; }
     public virtual Room? Room { get; set; }
 
+    // Staff schedule data; this is neither the common meeting point nor an allocated team room.
+    public DateTimeOffset? BriefingStartTime { get; set; }
+    public int? BriefingRoomId { get; set; }
+    public virtual Room? BriefingRoom { get; set; }
+
     public virtual ICollection<Run> Runs { get; set; } = new List<Run>();
 
     public virtual ICollection<ScheduleSignup> Signups { get; set; } = new List<ScheduleSignup>();

@@ -40,7 +40,9 @@ public record RunSummaryDto(
     string RoomName,
     bool NeedsPlayers,
     bool NeedsGameMasters,
-    bool IsCancelled
+    bool IsCancelled,
+    int PlayerCount = 0,
+    int GameMasterCount = 0
 );
 
 public record RunRoomDto(int Id, string Name, string Location);
@@ -49,7 +51,7 @@ public record CreateRunDto(int ScheduleId);
 
 public record UpdateRunDto(int RoomId);
 
-public record CreateRunSeatDto(int ParticipantId, RunSeatRole Role);
+public record CreateRunSeatDto(int ParticipantId, RunSeatRole Role, bool RequireEligibleSignup = false);
 
 // The previous system: hold (GroupsController, GroupsModel, entities Hold and Pladser)
 [ApiController]
@@ -95,7 +97,9 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             r.RoomName,
             !r.IsCancelled && RunRules.NeedsPlayers(r.Players, r.MinPlayersPerTeam),
             !r.IsCancelled && RunRules.NeedsGameMasters(r.GameMasters, r.GameMastersPerTeam),
-            r.IsCancelled
+            r.IsCancelled,
+            r.Players,
+            r.GameMasters
         ));
 
         return Ok(runs);
@@ -281,13 +285,22 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         if (run == null)
             return NotFound(new { message = "Run not found" });
 
-        if (!await db.Participants.AnyAsync(p => p.Id == dto.ParticipantId))
-        {
+        // Picker transactions for different schedules can affect the same participant.
+        // Lock that row after the occurrence lock to serialize concurrent picker assignments.
+        if (dto.RequireEligibleSignup && db.Database.IsNpgsql())
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM participants WHERE \"Id\" = {dto.ParticipantId} FOR UPDATE"
+            );
+
+        var participant = await db.Participants.AsNoTracking().SingleOrDefaultAsync(p => p.Id == dto.ParticipantId);
+        if (participant == null)
             return NotFound(new { message = "Participant not found" });
-        }
 
         if (run.Schedule.CancelledAt != null)
             return Conflict(new { message = "Schedule is cancelled" });
+
+        if (dto.RequireEligibleSignup && !await CanAssignSignupAsync(run.Schedule, participant, dto.Role))
+            return Conflict(new { code = "signup_not_eligible", message = "This signup is no longer eligible for assignment" });
 
         var (isValid, error) = ValidateSeat(run, dto);
         if (!isValid)
@@ -395,6 +408,31 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             seats,
             isCancelled
         );
+    }
+
+    private async Task<bool> CanAssignSignupAsync(Schedule schedule, Participant participant, RunSeatRole role)
+    {
+        if (participant.IsAnnulled || participant.IsActivityLocked ||
+            !SignupRules.CanWish(role, schedule.Activity.GameMastersPerTeam) ||
+            !await db.ScheduleSignups.AnyAsync(wish =>
+                wish.ParticipantId == participant.Id && wish.ScheduleId == schedule.Id && wish.Role == role))
+            return false;
+
+        var seats = db.RunSeats.AsNoTracking()
+            .Where(seat => seat.ParticipantId == participant.Id && seat.Run.Schedule.CancelledAt == null);
+        if (await seats.AnyAsync(seat => seat.Run.ScheduleId == schedule.Id))
+            return false;
+
+        if (role == RunSeatRole.Player && !schedule.Activity.IsReplayable &&
+            await seats.AnyAsync(seat => seat.Role == RunSeatRole.Player && seat.Run.Schedule.ActivityId == schedule.ActivityId))
+            return false;
+
+        if (!schedule.Activity.IsTimeExclusive)
+            return true;
+
+        var spots = await ParticipantSpots.LoadAsync(db, participant);
+        return !ParticipantRules.IsBusyBetween(
+            ParticipantSpots.BusyPeriods(spots.Where(spot => !spot.IsCancelled)), schedule.StartTime, schedule.EndTime);
     }
 
     // Returns whether the participant can get a seat on the run and, if not, why
