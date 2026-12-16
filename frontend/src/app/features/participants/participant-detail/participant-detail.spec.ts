@@ -256,28 +256,21 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     const notes = element.querySelectorAll('.notes app-card');
     expect(notes.length).toBe(4);
     expect(element.textContent).toContain('Glæder mig');
-    // The boxes are in the previous system's order and say that their features are not ported while the API sends no data
-    const boxes = [...element.querySelectorAll('.info-boxes > *')].map(box => box.tagName.toLowerCase());
-    expect(boxes).toEqual([
-      'app-participant-entrance-food',
-      'app-participant-id-card',
-      'app-participant-sleeping',
-      'app-participant-wear',
-      'app-participant-price',
-    ]);
+    const sidebar = [...element.querySelectorAll('.info-boxes > *')].map(box => box.tagName.toLowerCase());
+    expect(sidebar).toEqual(['app-participant-id-card', 'app-participant-price']);
     // Tickets, food and wear are ported (the participant has none)
-    expect(element.querySelector('.info-boxes app-participant-entrance-food .line.entrance')).not.toBeNull();
-    expect(element.querySelector('.info-boxes app-participant-entrance-food .line.meals')).not.toBeNull();
-    expect(element.querySelector('.info-boxes app-participant-wear .wear-orders')).not.toBeNull();
+    expect(element.querySelector('.detail-main app-participant-entrance-food .line.entrance')).not.toBeNull();
+    expect(element.querySelector('.detail-main app-participant-entrance-food .line.meals')).not.toBeNull();
+    expect(element.querySelector('.detail-main app-participant-wear .wear-orders')).not.toBeNull();
     // The IDkort box works: photo upload, the card, and the template
     expect(
       element.querySelector('.info-boxes app-participant-id-card app-button.photo-upload a')?.getAttribute('href'),
     ).toBe('/participants/7/photo');
-    expect(element.querySelector('.info-boxes app-participant-sleeping .not-ported')).not.toBeNull();
+    expect(element.querySelector('.detail-main app-participant-sleeping .not-ported')).not.toBeNull();
     // The Pris breakdown is ported too
     expect(element.querySelector('.info-boxes app-participant-price .price-breakdown')).not.toBeNull();
-    // Aktiviteter comes after the notes, as in the previous system
-    expect(element.querySelector('.notes + .activity-boxes app-participant-activities')).not.toBeNull();
+    // The Stamkort groups activities above the notes, in the main column.
+    expect(element.querySelector('.detail-main .activity-boxes + .notes')).not.toBeNull();
     expect(element.querySelector('app-participant-activities .activity-table tbody')?.textContent).toContain(
       'Andet spil',
     );
@@ -314,6 +307,32 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector<HTMLButtonElement>('.card-actions app-button.character-sheet button')?.disabled).toBe(
       true,
     );
+  });
+
+  it('summarizes the participant and places the ID card and prices next to the record', async () => {
+    const { element } = await setup({
+      ...participant,
+      details: { ...details, isAnnulled: false, checkedInAt: '2027-03-24T09:00:00Z' },
+    });
+
+    const identity = element.querySelector('.identity-card');
+    expect(identity?.querySelector('h1')?.textContent?.trim()).toBe('Testa Testesen');
+    expect(identity?.querySelector('.identity-id')?.textContent?.trim()).toBe('#7');
+    expect(identity?.querySelector('.identity-badges')?.textContent).toContain('Deltager');
+    expect(identity?.querySelector('.identity-badges')?.textContent).toContain('participants.fields.checkedInAt');
+    expect(element.querySelector('.detail-main')?.textContent).toContain('testa@example.invalid');
+    expect(element.querySelector('.info-boxes app-participant-id-card')).not.toBeNull();
+    expect(element.querySelector('.info-boxes app-participant-price')).not.toBeNull();
+  });
+
+  it('does not expose organizer status, check-in status or notes for a basic participant response', async () => {
+    const { element } = await setup({ ...participant, details: null, programme: null, canEdit: false });
+
+    expect(element.querySelector('.identity-badges')?.textContent?.trim()).toBe('Deltager');
+    expect(element.querySelector('.identity-meta')?.textContent).not.toContain('Brætspilsdesigner');
+    expect(element.querySelector('.identity-actions [data-action="checkIn"]')).toBeNull();
+    expect(element.querySelector('.notes')).toBeNull();
+    expect(element.querySelector('.info-boxes app-participant-id-card')).toBeNull();
   });
 
   it('shows the check-in buttons for a participant who is neither checked in nor annulled', async () => {
@@ -395,10 +414,10 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
   it('marks a participant who is under 18 with a banner and a tag next to Fødselsdato', async () => {
     const { element } = await setup({ ...participant, birthDate: '2011-02-03', isUnder18: true });
 
-    // Above Personlig info
+    // Above the participant record, where staff can see it before the detailed fields
     const banner = element.querySelector('.under-18-banner');
     expect(banner?.textContent?.trim()).toBe('participants.under18');
-    expect(banner?.nextElementSibling?.tagName.toLowerCase()).toBe('app-card');
+    expect(banner?.nextElementSibling?.classList.contains('detail-grid')).toBe(true);
     const birthDate = [...element.querySelectorAll('.field')].find(f =>
       f.querySelector('dt')?.textContent?.includes('participants.fields.birthDate'),
     );
@@ -599,7 +618,7 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(component.passwordBusy()).toBe(false);
   });
 
-  it('shows the boxes below the notes, read-only, to viewers who may view activities', async () => {
+  it('shows the activity boxes, read-only, to viewers who may view activities', async () => {
     // The previous system's "Read-only activity" role (agreed 2026-11-18): the API sends the programme but not the details
     const { element } = await setup({ ...participant, canEdit: false, details: null }, true);
 

@@ -3,72 +3,72 @@
     <h1>
       {{ (searchLabel() === null ? 'participants.allParticipants' : 'participants.list.searchTitle') | translate }}
     </h1>
+    <div class="page-actions">
+      @if (mayEditIdCards) {
+      <app-button class="id-card-templates" route="/id-card-templates" icon="idcard">
+        {{ 'idCardTemplates.title' | translate }}
+      </app-button>
+      }
+      <app-button appearance="primary" route="/participants/new" icon="user-add">
+        {{ 'participants.createTitle' | translate }}
+      </app-button>
+    </div>
   </header>
 
   @if (unknownQueryValues(); as values) {
-  <p class="page-message error unknown-query" role="alert">{{ 'common.unknownQueryValues' | translate: { values } }}</p>
+  <p class="page-message error" role="alert">{{ 'common.unknownQueryValues' | translate: { values } }}</p>
   } @if (failed()) {
   <p class="page-message error" role="alert">{{ 'participants.messages.listFailed' | translate }}</p>
   }
 
   <app-card class="participant-command">
     <div class="command-band">
-      <label class="result-filter">
-        <span>{{ 'participants.list.filterResults' | translate }}</span>
-        <app-input type="search" name="filter" [ngModel]="filter() ?? ''" (ngModelChange)="setFilter($event)" />
-      </label>
-      <div class="command-actions">
-        <app-button class="open-search" (click)="toggleSearch()" icon="search" [expanded]="showSearch()">
-          {{ 'participants.list.advancedSearch' | translate }}
-        </app-button>
-        @if (mayEditIdCards) {
-        <app-button class="id-card-templates" route="/id-card-templates" icon="idcard">
-          {{ 'idCardTemplates.title' | translate }}
-        </app-button>
-        }
-        <app-button appearance="primary" route="/participants/new" icon="user-add">
-          {{ 'participants.createTitle' | translate }}
-        </app-button>
+      <div class="result-filter">
+        <label for="participant-filter">{{ 'participants.list.findParticipant' | translate }}</label>
+        <div class="lookup-control">
+          <app-input
+            #lookup
+            type="text"
+            inputmode="search"
+            enterkeyhint="search"
+            inputId="participant-filter"
+            name="filter"
+            ariaDescribedBy="participant-filter-hint"
+            autocomplete="off"
+            [ngModel]="filter()"
+            (ngModelChange)="setFilter($event)"
+          />
+          @if (filter()) {
+          <app-button
+            appearance="quiet"
+            icon="close"
+            iconOnly
+            [tooltip]="'participants.list.resetFilter' | translate"
+            (click)="setFilter(''); lookup.focus()"
+          />
+          }
+        </div>
+        <span id="participant-filter-hint">{{ 'participants.list.findParticipantHint' | translate }}</span>
       </div>
+      <app-button class="open-search" (click)="toggleSearch()" icon="search" [expanded]="showSearch()">
+        {{ 'participants.list.advancedSearch' | translate }}
+      </app-button>
     </div>
-    @if (rows() !== null || searchLabel() !== null || filter()) {
+    @if (searchLabel() !== null) {
     <div class="result-summary">
-      @if (rows() !== null) {
-      <span class="result-count"
-        >{{ 'participants.list.resultsCount' | translate: { count: '' + filtered().length } }}</span
-      >
-      } @if (searchLabel() !== null) {
       <span class="filter-chip reset-search">
-        <span
-          >{{ 'participants.list.searchLabel' | translate }}@if (searchLabel()) {:
-          <strong>{{ searchLabel() }}</strong>}</span
-        >
-        <button
-          appButton
-          appearance="bare"
-          type="button"
-          class="link"
-          [attr.aria-label]="'participants.list.resetSearch' | translate"
-          (click)="resetSearch()"
-        >
-          <app-icon type="close" />
-        </button>
+        <span>
+          {{ 'participants.list.searchLabel' | translate }}@if (searchLabel()) {:
+          <strong>{{ searchLabel() }}</strong>}
+        </span>
+        <app-button
+          appearance="quiet"
+          icon="close"
+          iconOnly
+          [tooltip]="'participants.list.resetSearch' | translate"
+          (click)="resetSearch(); lookup.focus()"
+        />
       </span>
-      } @if (filter(); as term) {
-      <span class="filter-chip">
-        <span>{{ 'participants.list.filterResults' | translate }}: <strong>{{ term }}</strong></span>
-        <button
-          appButton
-          appearance="bare"
-          type="button"
-          class="link"
-          [attr.aria-label]="'participants.list.resetFilter' | translate"
-          (click)="setFilter('')"
-        >
-          <app-icon type="close" />
-        </button>
-      </span>
-      }
     </div>
     }
   </app-card>
@@ -83,84 +83,92 @@
   }
 
   <app-card class="participant-results">
-    <div class="list-helpers">
-      <button
-        appButton
-        appearance="bare"
-        type="button"
-        class="link more-columns"
-        (click)="showColumns.set(!showColumns())"
-        [attr.aria-expanded]="showColumns()"
-      >
-        <app-icon type="plus" /> {{ 'participants.list.moreColumns' | translate }}
-      </button>
-      <button appButton appearance="bare" type="button" class="link reset-columns" (click)="resetColumns()">
-        <app-icon type="close" /> {{ 'participants.list.resetColumns' | translate }}
-      </button>
+    <div class="table-toolbar">
+      <span class="result-count" role="status">
+        @if (rows() !== null) { {{ 'participants.list.resultsCount' | translate: { count: '' + filtered().length } }} }
+      </span>
+      <div class="table-controls">
+        <div class="page-size">
+          <label for="participant-page-size">{{ 'participants.list.rowsPerPage' | translate }}</label>
+          <app-select
+            inputId="participant-page-size"
+            [options]="pageSizeOptions()"
+            [value]="pageSize()"
+            (valueChange)="$event !== null && setPageSize($event)"
+          />
+        </div>
+        <app-button
+          icon="setting"
+          class="more-columns"
+          [expanded]="showColumns()"
+          (click)="showColumns.set(!showColumns())"
+        >
+          {{ 'participants.list.columns' | translate }}
+        </app-button>
+      </div>
     </div>
 
     @if (showColumns()) {
-    <div class="available-columns">
-      @for (c of availableColumns(); track c.column) {
-      <button
-        appButton
-        appearance="bare"
-        type="button"
-        class="addable-column"
-        [class.active]="isShown(c.column)"
-        [attr.aria-pressed]="isShown(c.column)"
-        (click)="toggleColumn(c.column)"
-      >
-        {{ c.label }}
-      </button>
-      }
-    </div>
-    }
-
-    <div class="table-controls">
-      <label class="page-size" for="participant-page-size">
-        {{ 'participants.list.show' | translate }}
-        <app-select
-          inputId="participant-page-size"
-          [options]="pageSizeOptions()"
-          [value]="pageSize()"
-          (valueChange)="$event !== null && setPageSize($event)"
+    <div class="columns-panel">
+      <div class="columns-controls">
+        <app-input
+          class="column-filter"
+          type="search"
+          [label]="'participants.list.findColumn' | translate"
+          [ngModel]="columnFilter()"
+          (ngModelChange)="columnFilter.set($event ?? '')"
         />
-        {{ 'participants.list.entries' | translate }}
-      </label>
+        <app-button appearance="quiet" class="reset-columns" (click)="resetColumns()">
+          {{ 'participants.list.resetColumns' | translate }}
+        </app-button>
+      </div>
+      <div class="available-columns">
+        @for (column of matchingColumns(); track column.column) {
+        <app-checkbox [checked]="isShown(column.column)" (checkedChange)="toggleColumn(column.column)">
+          {{ column.label }}
+        </app-checkbox>
+        } @empty {
+        <p>{{ 'participants.list.noMatchingColumns' | translate }}</p>
+        }
+      </div>
     </div>
-
+    } @if (!failed()) {
     <div class="table-scroll">
-      <table class="participants-table">
-        <thead>
+      <app-table
+        size="small"
+        [data]="visibleRows()"
+        [showPagination]="false"
+        [loading]="rows() === null"
+        [noResult]="
+          (rows() === null
+            ? 'participants.list.processing'
+            : rows()?.length === 0
+              ? 'participants.list.emptyTable'
+              : 'participants.list.zeroRecords'
+          ) | translate
+        "
+      >
+        <ng-template #tableHead>
           <tr>
-            <th [attr.aria-sort]="sortState('id')">
+            @for (heading of ['id', 'name']; track heading) {
+            <th scope="col" [class]="heading + '-heading'" [attr.aria-sort]="sortState(heading)">
               <app-button
                 appearance="quiet"
                 class="column-sort"
-                (click)="sortBy('id')"
+                [class.active-sort]="sortState(heading) !== null"
+                (click)="sortBy(heading)"
                 [ariaDescription]="'participants.list.sortAction' | translate"
               >
-                {{ 'participants.columns.id' | translate }}
-                <app-icon [type]="sortIcon('id')" />
+                {{ 'participants.columns.' + heading | translate }}
+                <app-icon [type]="sortIcon(heading)" />
               </app-button>
             </th>
-            <th [attr.aria-sort]="sortState('name')">
+            } @for (column of columns(); track column) {
+            <th scope="col" class="optional-heading" [attr.aria-sort]="sortState(column)">
               <app-button
                 appearance="quiet"
                 class="column-sort"
-                (click)="sortBy('name')"
-                [ariaDescription]="'participants.list.sortAction' | translate"
-              >
-                {{ 'participants.columns.name' | translate }}
-                <app-icon [type]="sortIcon('name')" />
-              </app-button>
-            </th>
-            @for (column of columns(); track column) {
-            <th [attr.aria-sort]="sortState(column)">
-              <app-button
-                appearance="quiet"
-                class="column-sort"
+                [class.active-sort]="sortState(column) !== null"
                 (click)="sortBy(column)"
                 [ariaDescription]="'participants.list.sortAction' | translate"
               >
@@ -170,50 +178,35 @@
             </th>
             }
           </tr>
-        </thead>
-        <tbody>
-          @if (rows() === null && !failed()) {
+        </ng-template>
+        <ng-template #tableBody>
+          @for (row of visibleRows(); track row.id) {
           <tr>
-            <td class="empty" [attr.colspan]="columns().length + 2">
-              {{ 'participants.list.processing' | translate }}
-            </td>
-          </tr>
-          } @else if (rows()?.length === 0) {
-          <tr>
-            <td class="empty" [attr.colspan]="columns().length + 2">
-              {{ 'participants.list.emptyTable' | translate }}
-            </td>
-          </tr>
-          } @else if (filtered().length === 0) {
-          <tr>
-            <td class="empty" [attr.colspan]="columns().length + 2">
-              {{ 'participants.list.zeroRecords' | translate }}
-            </td>
-          </tr>
-          } @for (row of visibleRows(); track row.id) {
-          <tr>
-            <td>
+            <td class="participant-number">
               <a [routerLink]="['/participants', row.id]">{{ row.id }}</a>
             </td>
-            <td>
+            <th class="participant-name" scope="row">
               <a [routerLink]="['/participants', row.id]">{{ row.name }}</a>
-            </td>
+              @let nickname = text(row, 'nickname'); @if (nickname && !isShown('nickname')) {
+              <span>{{ nickname }}</span>
+              }
+            </th>
             @for (column of columns(); track column) {
-            <td>{{ text(row, column) }}</td>
+            <td class="optional-value">{{ text(row, column) }}</td>
             }
           </tr>
           }
-        </tbody>
-      </table>
+        </ng-template>
+      </app-table>
     </div>
-
-    @if (rows(); as all) {
+    } @if (rows(); as all) {
     <div class="table-footer">
       <span class="info">
         {{ 'participants.list.info' | translate: { start: '' + firstShown(), end: '' + lastShown(), total: '' +
         filtered().length } }} @if (filtered().length !== all.length) { {{ 'participants.list.infoFiltered' | translate:
         { max: '' + all.length } }} }
       </span>
+      @if (pageCount() > 1) {
       <span class="pager">
         <app-button appearance="quiet" [disabled]="page() === 0" (click)="goTo(0)">
           {{ 'participants.list.first' | translate }}
@@ -229,6 +222,7 @@
           {{ 'participants.list.last' | translate }}
         </app-button>
       </span>
+      }
     </div>
     }
   </app-card>

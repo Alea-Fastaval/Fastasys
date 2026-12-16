@@ -1,24 +1,139 @@
 .page-container {
-  max-width: 1000px;
+  width: 100%;
+  max-width: 90rem;
+  container-type: inline-size;
+  min-width: 0;
 }
 
-.page-header {
+.page-header,
+.page-footer,
+.card-actions,
+.identity-badges,
+.identity-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: var(--fs-space-2);
+}
+
+.page-header {
+  margin-bottom: var(--fs-space-4);
 
   .spacer {
     flex: 1;
   }
 }
 
+.identity-card {
+  margin-bottom: var(--fs-space-4);
+}
+
+.identity-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--fs-space-3);
+}
+
+.identity-avatar {
+  display: grid;
+  place-items: center;
+  width: clamp(2.5rem, 11cqi, 4rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--fs-divider);
+  background: var(--fs-selected);
+  color: var(--fs-text);
+  font-weight: 700;
+}
+
+.identity-heading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  h1 {
+    margin: 0 0 var(--fs-space-2);
+    font-size: clamp(1.35rem, 4cqi, 2rem);
+    line-height: 1.15;
+  }
+}
+
+.identity-id,
+.identity-meta {
+  margin: 0;
+  color: var(--fs-muted);
+}
+
+.identity-id {
+  font-variant-numeric: tabular-nums;
+}
+
+.identity-meta {
+  margin-top: var(--fs-space-2);
+}
+
 .card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  grid-column: 1 / -1;
+}
+
+.identity-actions {
+  display: grid;
+  gap: var(--fs-space-2);
+  margin-top: var(--fs-space-4);
+  padding-top: var(--fs-space-4);
+  border-top: 1px solid var(--fs-divider);
+
+  app-participant-sheet-preview {
+    margin-block: 0;
+  }
+}
+
+.detail-grid,
+.detail-main,
+.paired-cards,
+.info-boxes,
+.notes,
+.activity-boxes {
+  display: grid;
+  gap: var(--fs-space-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+
+  > * {
+    min-width: 0;
+  }
+}
+
+@container (min-width: 42rem) {
+  .identity-summary {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 40%);
+  }
+
+  .card-actions {
+    grid-column: auto;
+    justify-content: flex-end;
+  }
+
+  .paired-cards:not(.single-card),
+  .notes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 60rem) {
+  .detail-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
+  }
+}
+
+@container (min-width: 84rem) {
+  .activity-boxes {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.note-audience {
+  margin: 0 0 var(--fs-space-2);
 }
 
 // Under 18 on the convention's first day: coral with black text, like the previous system's check-in message
@@ -54,30 +169,17 @@ dd.not-ported {
   font-style: italic;
 }
 
-// The previous system repeats "Vis forrige" and "Vis næste" at the bottom of the page
 .page-footer {
-  display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
-  padding-top: 1rem;
+  margin-top: var(--fs-space-4);
+  padding-top: var(--fs-space-4);
   border-top: 1px solid var(--fs-divider);
-}
-
-app-card {
-  display: block;
-  margin-bottom: 1.5rem;
-}
-
-hr {
-  border: none;
-  border-top: 1px solid var(--fs-divider);
-  margin: 1rem 0;
 }
 
 .field-list {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.75rem 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--fs-space-3);
   margin: 0;
 
   .wide {
@@ -86,21 +188,23 @@ hr {
 }
 
 .field {
-  display: flex;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-  align-items: baseline;
-  border-radius: 4px;
+  min-width: 0;
+  padding: var(--fs-space-1) 0;
+  border-radius: var(--fs-radius);
   transition: background-color 2s;
 
   dt {
+    color: var(--fs-muted);
     font-weight: 600;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
   }
 
   dd {
     margin: 0;
-    min-width: 2rem;
+    min-width: 0;
     min-height: 1.2em;
+    overflow-wrap: anywhere;
   }
 
   // The previous system flashes a field green when it was saved and red when it failed
@@ -120,9 +224,13 @@ hr {
   border-bottom: 1px dashed var(--fs-control-border);
 
   &:hover,
-  &:focus {
+  &:focus-visible {
     background: var(--fs-canvas);
-    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--fs-focus);
+    outline-offset: 2px;
   }
 }
 
@@ -140,46 +248,9 @@ hr {
   align-items: center;
   gap: 0.4rem;
 
-  app-input[data-multiline] {
-    width: 100%;
-    min-width: 20rem;
-  }
-}
-
-// The boxes the previous system shows next to the personal info (Indgang/Mad, IDkort, Soveplads, Wear, Pris breakdown)
-.info-boxes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  align-items: start;
-  gap: 0 1.5rem;
-
   > * {
-    margin-bottom: 1.5rem;
-  }
-}
-
-.notes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 0 1.5rem;
-}
-
-// Below the notes. the previous system puts Heltestyrke, Opgaver next to Aktiviteter; until it comes, Aktiviteter is full width.
-// Below the notes, two rows like the previous system: Aktiviteter | Heltestyrke, Opgaver and Aktivitetstilmeldinger | Heltestyrken,
-// Tilmeldinger. the previous system makes the activity boxes 700px and the hero force boxes 500px wide on a wider page; here the
-// activity tables get two thirds, so their five columns fit.
-.activity-boxes {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 0 1.5rem;
-
-  > * {
-    margin-bottom: 1.5rem;
-  }
-
-  @media (max-width: 900px) {
-    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    max-width: 100%;
   }
 }
 
@@ -211,7 +282,7 @@ hr {
   &:focus-visible {
     outline: none;
     border-color: var(--fs-focus);
-    box-shadow: 0 0 0 2px rgba(63, 81, 181, 0.25);
+    box-shadow: 0 0 0 1px var(--fs-focus);
   }
 
   // Only the note keeps its line breaks, not the spaces around it in the template
@@ -240,10 +311,4 @@ hr {
 .note.failed .note-box {
   background-color: var(--fs-danger-bg);
   transition: none;
-}
-
-@media (max-width: 700px) {
-  .field-list {
-    grid-template-columns: 1fr;
-  }
 }

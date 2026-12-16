@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Participant, ParticipantDetails, ParticipantOptions } from '@shared/types';
-import { NotificationOutlet, Card, Button, Select, SelectChoice } from '@shared/components';
+import { Badge, NotificationOutlet, Card, Button, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { ParticipantWearComponent } from '../participant-wear/participant-wear';
@@ -103,6 +103,7 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
   selector: 'app-participant-detail',
   imports: [
     NotificationOutlet,
+    Badge,
     Input,
     Select,
     SelectChoice,
@@ -237,6 +238,18 @@ export class ParticipantDetailComponent {
       options: () => this.languageOptions,
     },
   ];
+
+  private readonly registrationFieldNames = new Set([
+    'birthDate',
+    'categoryId',
+    'amountPaid',
+    'firstName',
+    'lastName',
+    'nickname',
+    'pronouns',
+  ]);
+  public readonly registrationFields = this.personalFields.filter(def => this.registrationFieldNames.has(def.field));
+  public readonly contactFields = this.personalFields.filter(def => !this.registrationFieldNames.has(def.field));
 
   public readonly organizerFields: EditableField[] = [
     {
@@ -432,6 +445,13 @@ export class ParticipantDetailComponent {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
       this.load(params.get('id') ?? '');
     });
+  }
+
+  public initials(p: Participant): string {
+    return [p.firstName, p.lastName]
+      .map(name => Array.from(name.trim())[0] ?? '')
+      .join('')
+      .toLocaleUpperCase();
   }
 
   public visibleNotes(p: Participant): NoteField[] {

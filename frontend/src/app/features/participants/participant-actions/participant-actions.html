@@ -6,7 +6,7 @@
 <div class="participant-actions">
   @for (action of actions(); track action) { @if (isPorted(action)) {
   <span class="action ported" [attr.data-action]="action">
-    <app-button [disabled]="busy() || outstanding() !== null" (click)="run(action)">
+    <app-button appearance="primary" [disabled]="busy() || outstanding() !== null" (click)="run(action)">
       {{ 'participants.actions.' + action | translate }}
     </app-button>
   </span>

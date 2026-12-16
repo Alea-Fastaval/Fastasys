@@ -1,11 +1,10 @@
-import { ButtonControl } from '../../shared/components/button/button-control';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
-import { Icon, Card, Input, Button, Select } from '@shared/components';
+import { Icon, Card, Input, Button, Checkbox, Select, Table } from '@shared/components';
 import {
   CriteriaSearchStep,
   OrganizerArea,
@@ -26,6 +25,8 @@ import {
   SORT_DIRECTIONS,
   SORT_KEYS,
   cellText,
+  DEFAULT_LIST_COLUMNS,
+  LOOKUP_COLUMNS,
   columnsUsedBy,
   filterRows,
   parseSearch,
@@ -44,20 +45,20 @@ interface SearchRequest {
 }
 
 // The previous system deltager/visalle ("Alle deltagere") and deltager/search_result ("Søgning"): the participants found by the
-// searches, with id, name and the added columns. The searches, the columns, the sorting and the search field are
-// kept in the URL (the previous system kept the searches in the session).
+// searches, with id, name and the added columns. Explicit searches, columns and sorting
+// are kept in the URL. The live lookup stays local so typed contact details are not shared in links.
 @Component({
   selector: 'app-participants',
   imports: [
     Icon,
-    ButtonControl,
     FormsModule,
     RouterLink,
     Button,
+    Checkbox,
     Select,
+    Table,
     Card,
     Input,
-
     TranslatePipe,
     ParticipantSearchFormComponent,
   ],
@@ -77,7 +78,9 @@ export class ParticipantsComponent {
   private readonly chosenColumns = this.query.listOf('columns', LIST_COLUMNS);
   public readonly sortKey = this.query.oneOf('sort', SORT_KEYS);
   public readonly sortDirection = this.query.oneOf('dir', SORT_DIRECTIONS);
-  public readonly filter = this.query.text('filter');
+  private readonly legacyFilter = this.query.text('filter');
+  private readonly lookup = signal<string | null>(null);
+  public readonly filter = computed(() => this.lookup() ?? this.legacyFilter() ?? '');
   private readonly showSearchParam = this.query.oneOf('showSearch', ['true']);
 
   public readonly pageSizeOptions = computed(() =>
@@ -91,6 +94,7 @@ export class ParticipantsComponent {
   public readonly pageSize = signal<number>(25);
   public readonly page = signal(0);
   public readonly showColumns = signal(false);
+  public readonly columnFilter = signal('');
   public readonly showSearch = computed(() => this.showSearchParam() === 'true');
   public readonly categories = signal<ParticipantCategory[]>([]);
   public readonly organizerAreas = signal<OrganizerArea[]>([]);
@@ -104,14 +108,27 @@ export class ParticipantsComponent {
       .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
   });
 
+  public readonly matchingColumns = computed(() => {
+    const term = this.columnFilter().trim().toLocaleLowerCase();
+    return this.availableColumns().filter(column => column.label.toLocaleLowerCase().includes(term));
+  });
+
   public readonly columns = computed(() =>
-    (this.chosenColumns() ?? []).filter(c => this.canEdit || !EDITOR_COLUMNS.includes(c)),
+    (this.chosenColumns() ?? DEFAULT_LIST_COLUMNS).filter(c => this.canEdit || !EDITOR_COLUMNS.includes(c)),
   );
 
-  // Only a change of the searches or the columns fetches the list again
-  private readonly request = computed<SearchRequest>(() => ({ steps: this.steps() ?? [], columns: this.columns() }), {
-    equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  private readonly activeSort = computed(() => {
+    const key = this.sortKey();
+    return key === 'id' || key === 'name' || (key && this.columns().includes(key)) ? key : 'id';
   });
+
+  // Only a change of the searches or the columns fetches the list again
+  private readonly request = computed<SearchRequest>(
+    () => ({ steps: this.steps() ?? [], columns: [...new Set([...LOOKUP_COLUMNS, ...this.columns()])].sort() }),
+    {
+      equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    },
+  );
 
   // ja and nej in the user's language
   private readonly yesNo = computed(() => {
@@ -121,12 +138,12 @@ export class ParticipantsComponent {
 
   private readonly texts = computed(() => {
     const { yes, no } = this.yesNo();
-    const columns = this.columns();
+    const columns = [...new Set([...LOOKUP_COLUMNS, ...this.columns()])];
     return (row: ParticipantRow) => columns.map(c => cellText(c, row.values[c], yes, no));
   });
 
   public readonly filtered = computed(() => filterRows(this.rows() ?? [], this.filter() ?? '', this.texts()));
-  private readonly sorted = computed(() => sortRows(this.filtered(), this.sortKey(), this.sortDirection() ?? 'asc'));
+  private readonly sorted = computed(() => sortRows(this.filtered(), this.activeSort(), this.activeDirection()));
   public readonly pageCount = computed(() =>
     this.pageSize() === 0 ? 1 : Math.max(1, Math.ceil(this.sorted().length / this.pageSize())),
   );
@@ -136,6 +153,9 @@ export class ParticipantsComponent {
     const start = Math.min(this.page(), this.pageCount() - 1) * size;
     return this.sorted().slice(start, start + size);
   });
+  private readonly activeDirection = computed(() =>
+    this.activeSort() === this.sortKey() ? (this.sortDirection() ?? 'asc') : 'asc',
+  );
   public readonly firstShown = computed(() =>
     this.visibleRows().length === 0 ? 0 : Math.min(this.page(), this.pageCount() - 1) * (this.pageSize() || 0) + 1,
   );
@@ -189,8 +209,8 @@ export class ParticipantsComponent {
     // Like DataTables, the list goes back to the first page when its rows, filter or sorting change
     effect(() => {
       this.filtered();
-      this.sortKey();
-      this.sortDirection();
+      this.activeSort();
+      this.activeDirection();
       untracked(() => this.page.set(0));
     });
   }
@@ -210,13 +230,21 @@ export class ParticipantsComponent {
 
   public toggleColumn(column: ListColumn): void {
     const columns = this.isShown(column) ? this.columns().filter(c => c !== column) : [...this.columns(), column];
-    this.query.update({ columns: columns.length ? columns.join(',') : null });
+    this.query.update({
+      columns: columns.join(','),
+      ...(this.sortKey() === column && !columns.includes(column) ? { sort: null, dir: null } : {}),
+    });
   }
 
-  // The previous system "Reset kolonner": back to id and name, and the column list closes
+  // Restore the standard columns and clear any sort on a hidden column.
   public resetColumns(): void {
     this.showColumns.set(false);
-    this.query.update({ columns: null });
+    this.columnFilter.set('');
+    const sort = this.activeSort();
+    this.query.update({
+      columns: null,
+      ...(sort !== 'id' && sort !== 'name' && !DEFAULT_LIST_COLUMNS.includes(sort) ? { sort: null, dir: null } : {}),
+    });
   }
 
   public resetSearch(): void {
@@ -247,13 +275,14 @@ export class ParticipantsComponent {
     const columns = [...new Set([...this.columns(), ...columnsUsedBy(step.criteria)])];
     this.query.update({
       search: serializeSearch(steps),
-      columns: columns.length ? columns.join(',') : null,
+      columns: columns.join(','),
       showSearch: null,
     });
   }
 
-  public setFilter(filter: string): void {
-    this.query.update({ filter: filter || null });
+  public setFilter(filter: string | null): void {
+    this.lookup.set(filter ?? '');
+    if (this.legacyFilter() !== null) this.query.update({ filter: null });
   }
 
   public sortBy(column: string): void {
@@ -261,8 +290,8 @@ export class ParticipantsComponent {
   }
 
   public sortState(column: string): 'ascending' | 'descending' | null {
-    const direction = this.sortDirection();
-    if (this.sortKey() !== column || !direction) return null;
+    const direction = this.activeDirection();
+    if (this.activeSort() !== column) return null;
     return direction === 'asc' ? 'ascending' : 'descending';
   }
 

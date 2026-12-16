@@ -12,8 +12,15 @@ import { ParticipantsComponent } from './participants';
 const rows: ParticipantRow[] = Array.from({ length: 30 }, (_, i) => ({
   id: i + 1,
   name: i === 0 ? 'Anna Hansen' : `Deltager ${i + 1}`,
-  values: { city: i % 2 === 0 ? 'Aarhus' : 'Odense', adminNote: '' },
+  values: {
+    city: i % 2 === 0 ? 'Aarhus' : 'Odense',
+    adminNote: '',
+    ...(i === 0 ? { email: 'anna@example.com', nickname: 'Terningen', phoneNumber: '+45 12 23 34 56' } : {}),
+  },
 }));
+
+const lookupColumns = ['email', 'nickname', 'phoneNumber'];
+const defaultColumns = ['category', ...lookupColumns];
 
 describe('ParticipantsComponent (the previous system deltager/visalle and search_result)', () => {
   let httpMock: HttpTestingController;
@@ -62,10 +69,12 @@ describe('ParticipantsComponent (the previous system deltager/visalle and search
   it('lists everyone 25 at a time with links to the participant', async () => {
     const { harness, element, component } = await open('/participants');
     const req = search();
-    expect(req.request.body).toEqual({ steps: [], columns: [] });
+    expect(req.request.body).toEqual({ steps: [], columns: defaultColumns });
     await answer(harness, req);
 
     expect(element.querySelectorAll('tbody tr').length).toBe(25);
+    expect(element.querySelector('app-table')).not.toBeNull();
+    expect(element.querySelector('th[scope="row"]')?.textContent).toContain('Terningen');
     expect(element.querySelector('tbody a')?.getAttribute('href')).toBe('/participants/1');
     expect(element.querySelector('h1')?.textContent).toContain('participants.allParticipants');
 
@@ -80,7 +89,7 @@ describe('ParticipantsComponent (the previous system deltager/visalle and search
     const req = search();
     expect(req.request.body).toEqual({
       steps: [{ quick: 'anna', criteria: null, logic: 'And', combination: 'New' }],
-      columns: ['city'],
+      columns: ['city', ...lookupColumns],
     });
     await answer(harness, req, rows.slice(0, 1));
 
@@ -108,19 +117,99 @@ describe('ParticipantsComponent (the previous system deltager/visalle and search
     expect(element.querySelectorAll('tbody tr').length).toBe(1);
   });
 
-  it('shows the active results filter next to the command controls and clears it independently', async () => {
-    const { harness, element } = await open('/participants?filter=anna');
+  it('clears the lookup and returns keyboard focus to it without changing advanced search', async () => {
+    const steps = encodeURIComponent('[{"quick":"hansen"}]');
+    const { harness, element } = await open(`/participants?search=${steps}&filter=anna`);
     await answer(harness, search());
 
-    expect(element.querySelector('.participant-command .filter-chip')?.textContent).toContain('anna');
+    const field = element.querySelector<HTMLInputElement>('#participant-filter');
+    expect(field?.value).toBe('anna');
     const clear = element.querySelector<HTMLButtonElement>('[aria-label="participants.list.resetFilter"]');
     expect(clear).not.toBeNull();
     clear?.click();
     await settle(harness);
 
-    expect(TestBed.inject(Router).url).toBe('/participants');
-    expect(element.querySelector('.participant-command .filter-chip')).toBeNull();
+    expect(field?.value).toBe('');
+    expect(TestBed.inject(Router).url).not.toContain('filter=');
+    httpMock.expectNone('/api/participants/search');
+    expect(document.activeElement).toBe(field);
+    expect(element.querySelector('.reset-search strong')?.textContent).toBe('hansen');
     expect(element.querySelectorAll('tbody tr')).toHaveLength(25);
+  });
+
+  it.each(['hansen anna', 'terningen', 'anna@example.com', '+45 12-23-34-56', '#1'])(
+    'finds %s without needing to show a matching column',
+    async term => {
+      const { harness, element } = await open(`/participants?columns=&filter=${encodeURIComponent(term)}`);
+      const req = search();
+      expect(req.request.body.columns).toEqual(lookupColumns);
+      await answer(harness, req);
+
+      expect(element.querySelectorAll('thead th')).toHaveLength(2);
+      expect(element.querySelectorAll('tbody tr:not(.ant-table-placeholder)')).toHaveLength(1);
+      expect(element.querySelector('tbody th[scope="row"]')?.textContent).toContain('Anna Hansen');
+    },
+  );
+
+  it('filters locally when someone types an email or phone number and never puts either in the URL', async () => {
+    const { harness, element } = await open('/participants?columns=');
+    await answer(harness, search());
+
+    const field = element.querySelector<HTMLInputElement>('#participant-filter');
+    if (!field) throw new Error('Missing participant lookup input');
+    for (const lookup of ['anna@example.com', '+45 12 23 34 56']) {
+      field.value = lookup;
+      field.dispatchEvent(new Event('input'));
+      await settle(harness);
+      expect(element.querySelectorAll('tbody tr')).toHaveLength(1);
+      expect(element.querySelector('tbody th[scope="row"]')?.textContent).toContain('Anna Hansen');
+      expect(TestBed.inject(Router).url).toBe('/participants?columns=');
+      httpMock.expectNone('/api/participants/search');
+    }
+  });
+
+  it('filters the column picker, toggles visible columns, and can hide both default columns', async () => {
+    const { harness, element, component } = await open('/participants');
+    await answer(harness, search());
+
+    element.querySelector<HTMLButtonElement>('.more-columns button')?.click();
+    await settle(harness);
+    const field = element.querySelector<HTMLInputElement>('.column-filter input');
+    expect(field).not.toBeNull();
+    if (!field) throw new Error('Missing column filter input');
+    field.value = 'email';
+    field.dispatchEvent(new Event('input'));
+    await settle(harness);
+    expect(element.querySelectorAll('.available-columns app-checkbox')).toHaveLength(1);
+    const email = element.querySelector<HTMLInputElement>('.available-columns input[type=checkbox]');
+    expect(email?.checked).toBe(true);
+    email?.click();
+    await settle(harness);
+    expect(component.columns()).toEqual(['category']);
+    httpMock.expectNone('/api/participants/search'); // Email is still looked up, but is no longer a visible column.
+
+    component.toggleColumn('category');
+    await settle(harness);
+    await answer(harness, search());
+    expect(component.columns()).toEqual([]);
+    expect(TestBed.inject(Router).url).toBe('/participants?columns=');
+  });
+
+  it('uses the sorted column for aria-sort and restores ID ordering when that column is hidden', async () => {
+    const { harness, element, component } = await open('/participants?columns=city&sort=city&dir=asc');
+    await answer(harness, search());
+    const city = element.querySelector<HTMLElement>('th[aria-sort="ascending"]');
+    expect(city?.textContent).toContain('participants.listColumns.city');
+    expect(element.querySelector('tbody td')?.textContent?.trim()).toBe('2');
+    city?.querySelector('button')?.click();
+    await settle(harness);
+    expect(element.querySelector('th[aria-sort="descending"]')?.textContent).toContain('participants.listColumns.city');
+    expect(element.querySelector('tbody td')?.textContent?.trim()).toBe('1');
+
+    component.toggleColumn('city');
+    await settle(harness);
+    await answer(harness, search());
+    expect(element.querySelector('th[aria-sort="ascending"]')?.textContent).toContain('participants.columns.id');
   });
 
   it('adds and removes columns through the URL', async () => {
@@ -129,9 +218,9 @@ describe('ParticipantsComponent (the previous system deltager/visalle and search
 
     component.toggleColumn('city');
     await settle(harness);
-    expect(TestBed.inject(Router).url).toBe('/participants?columns=city');
+    expect(TestBed.inject(Router).url).toBe('/participants?columns=category,email,city');
     const withCity = search();
-    expect(withCity.request.body.columns).toEqual(['city']);
+    expect(withCity.request.body.columns).toEqual(['category', 'city', ...lookupColumns]);
     await answer(harness, withCity);
 
     component.resetColumns();
@@ -151,14 +240,14 @@ describe('ParticipantsComponent (the previous system deltager/visalle and search
       { quick: null, criteria: { city: 'Aarhus' }, logic: 'And', combination: 'New' },
     ]);
     // The column of the field searched on is added
-    expect(first.request.body.columns).toEqual(['city']);
+    expect(first.request.body.columns).toEqual(['category', 'city', ...lookupColumns]);
     await answer(harness, first);
 
     component.search({ criteria: { firstName: 'Anna' }, logic: 'Or', combination: 'Intersection' });
     await settle(harness);
     const second = search();
     expect(second.request.body.steps.length).toBe(2);
-    expect(second.request.body.columns).toEqual(['city', 'firstName']);
+    expect(second.request.body.columns).toEqual(['category', 'city', 'email', 'firstName', 'nickname', 'phoneNumber']);
     await answer(harness, second);
 
     component.resetSearch();
@@ -170,7 +259,7 @@ describe('ParticipantsComponent (the previous system deltager/visalle and search
     canEdit = false;
     const { harness, component } = await open('/participants?columns=city,adminNote');
     const req = search();
-    expect(req.request.body.columns).toEqual(['city']);
+    expect(req.request.body.columns).toEqual(['city', ...lookupColumns]);
     await answer(harness, req);
 
     expect(component.availableColumns().some(c => c.column === 'adminNote')).toBe(false);
