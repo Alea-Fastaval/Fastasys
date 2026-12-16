@@ -7,7 +7,7 @@ import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { UnknownQueryParamError } from '@shared/services';
 import { ActivityType, RunSummary } from '@shared/types';
 import { Notifications } from '@shared/components';
-import { RunSortColumn, RunsComponent, filterByType, sortRuns, toRunSort } from './runs';
+import { RunSortColumn, RunsComponent, filterByDateAndRoom, filterByType, sortRuns, toRunSort } from './runs';
 
 const summary = (id: number, activityType: ActivityType, activityTitle: string, number = 1): RunSummary => ({
   id,
@@ -81,6 +81,15 @@ const sortable: RunSummary[] = [
     isCancelled: false,
   },
 ];
+
+describe('filterByDateAndRoom', () => {
+  it('uses the Copenhagen calendar day and stable room identifier', () => {
+    const late = { ...scenario, startTime: '2027-03-24T23:45:00Z', roomId: 7 };
+    expect(filterByDateAndRoom([scenario, late], '2027-03-25', '7')).toEqual([late]);
+    expect(filterByDateAndRoom([scenario, late], '2027-03-24', '7')).toEqual([]);
+    expect(filterByDateAndRoom([scenario, late], null, '1')).toEqual([scenario]);
+  });
+});
 
 describe('toRunSort', () => {
   it('combines the column and the direction', () => {
@@ -165,7 +174,7 @@ describe('RunsComponent', () => {
   };
 
   const rowIds = (element: HTMLElement) =>
-    Array.from(element.querySelectorAll('tbody tr')).map(tr => tr.querySelector('td')?.textContent?.trim());
+    Array.from(element.querySelectorAll('tbody tr[data-run-id]')).map(tr => tr.getAttribute('data-run-id'));
 
   const toggle = (element: HTMLElement, label: string) =>
     Array.from(element.querySelectorAll<HTMLLabelElement>('label[nz-radio-button]')).find(
@@ -182,16 +191,13 @@ describe('RunsComponent', () => {
     const { element } = await open('/runs', [scenario]);
 
     const cells = Array.from(element.querySelectorAll('tbody td')).map(td => td.textContent?.trim());
-    expect(cells).toEqual([
-      '3',
-      'Testscenarie',
-      'common.weekdays.Wednesday 10:00-14:00',
-      '1',
-      'Lokale 1',
-      'activities.yes',
-      'activities.no',
-    ]);
-    expect(element.querySelectorAll('td.missing').length).toBe(1);
+    expect(cells).toHaveLength(6);
+    expect(cells[0]).toBe('runs.runLink');
+    expect(cells[1]).toContain('Testscenarie');
+    expect(cells[2]).toBe('common.weekdays.Wednesday 10:00-14:00');
+    expect(cells[3]).toBe('Lokale 1');
+    expect(cells[4]).toContain('activityLists.needsPlayers');
+    expect(element.querySelector('tbody a')?.getAttribute('href')).toBe('/runs/3');
   });
 
   it('shows the previous system no-results text when there are no runs', async () => {
@@ -323,13 +329,12 @@ describe('RunsComponent', () => {
 
     const headers = Array.from(element.querySelectorAll('thead th'));
     expect(headers.map(th => th.textContent?.trim())).toEqual([
-      'common.id',
+      'runs.fields.number',
       'runs.fields.activity',
       'runs.fields.time',
-      'runs.fields.number',
-      'runs.fields.room',
-      'runs.fields.needsPlayers',
-      'runs.fields.needsGameMasters',
+      'activityLists.playRoom',
+      'activityLists.players',
+      'activityLists.gameMasters',
     ]);
     expect(headers.every(th => th.querySelector('app-button.column-sort button'))).toBe(true);
     expect(sortedBy(element)).toEqual([]);
@@ -357,11 +362,11 @@ describe('RunsComponent', () => {
   it('sorts another column A-Z when it is clicked', async () => {
     const { harness, element } = await open('/runs?sort=activity&dir=desc', sortable);
 
-    await clickHeader(harness, element, 'runs.fields.room');
+    await clickHeader(harness, element, 'activityLists.playRoom');
 
     expect(TestBed.inject(Router).url).toBe('/runs?sort=room&dir=asc');
     expect(rowIds(element)).toEqual(['3', '2', '4', '1']);
-    expect(sortedBy(element)).toEqual([['runs.fields.room', 'ascending']]);
+    expect(sortedBy(element)).toEqual([['activityLists.playRoom', 'ascending']]);
   });
 
   it('sorts as the URL says when the page is opened', async () => {
@@ -393,6 +398,12 @@ describe('RunsComponent', () => {
     expect(rowIds(element)).toEqual(['4', '2', '1', '3']);
     expect(sortedBy(element)).toEqual([['runs.fields.time', 'ascending']]);
     consoleError.mockRestore();
+  });
+
+  it('combines the day and room in the URL with the type and sort filters', async () => {
+    const additions = sortable.map(run => ({ ...run, roomId: run.roomName === 'Lokale 2' ? 2 : 1 }));
+    const { element } = await open('/runs?day=2027-03-24&room=2&type=BoardGame&sort=time&dir=asc', additions);
+    expect(rowIds(element)).toEqual(['4', '2']);
   });
 
   it('sorts within the type filter, and keeps the sorting when the filter changes', async () => {

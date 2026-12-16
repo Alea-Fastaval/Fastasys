@@ -2,10 +2,11 @@ import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Icon, RadioChoice, RadioGroup, Button } from '@shared/components';
+import { Icon, RadioChoice, RadioGroup, Button, Select, SelectChoice, Table, Badge } from '@shared/components';
 import { ACTIVITY_TYPES, ActivityType, RunSummary } from '@shared/types';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
-import { QueryParamsService } from '@shared/services';
+import { toConventionLocalInput } from '@shared/utils';
+import { QueryParamsService, TranslationService } from '@shared/services';
 
 // The "Alle" choice of the type filter. It is what the list shows when the URL has no ?type=.
 export const ALL_TYPES = 'All';
@@ -13,6 +14,14 @@ export type RunTypeFilter = ActivityType | typeof ALL_TYPES;
 
 export function filterByType(runs: RunSummary[], filter: RunTypeFilter): RunSummary[] {
   return filter === ALL_TYPES ? runs : runs.filter(run => run.activityType === filter);
+}
+
+export function runDate(run: RunSummary): string {
+  return Number.isFinite(Date.parse(run.startTime)) ? toConventionLocalInput(run.startTime).slice(0, 10) : '';
+}
+
+export function filterByDateAndRoom(runs: RunSummary[], day: string | null, room: string | null): RunSummary[] {
+  return runs.filter(run => (!day || runDate(run) === day) && (!room || String(run.roomId) === room));
 }
 
 // The columns of the list, in the order they are shown; each can be sorted
@@ -66,7 +75,20 @@ export function sortRuns(runs: RunSummary[], sort: RunSort | null): RunSummary[]
 // The type filter and the sortable columns are new; the previous system has neither on this list.
 @Component({
   selector: 'app-runs',
-  imports: [Icon, RadioChoice, RadioGroup, RouterLink, FormsModule, Button, TimeSpanPipe, TranslatePipe],
+  imports: [
+    Icon,
+    RadioChoice,
+    RadioGroup,
+    RouterLink,
+    FormsModule,
+    Button,
+    TimeSpanPipe,
+    TranslatePipe,
+    Select,
+    SelectChoice,
+    Table,
+    Badge,
+  ],
   providers: [QueryParamsService],
   templateUrl: './runs.html',
   styleUrl: './runs.scss',
@@ -74,6 +96,10 @@ export function sortRuns(runs: RunSummary[], sort: RunSort | null): RunSummary[]
 export class RunsComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly query = inject(QueryParamsService);
+  private readonly translation = inject(TranslationService);
+  protected readonly day = this.query.text('day');
+  protected readonly room = this.query.text('room');
+  protected readonly error = signal(false);
   private readonly type = this.query.oneOf('type', ACTIVITY_TYPES);
   private readonly sortColumn = this.query.oneOf('sort', RUN_SORT_COLUMNS);
   private readonly sortDirection = this.query.oneOf('dir', RUN_SORT_DIRECTIONS);
@@ -81,20 +107,27 @@ export class RunsComponent implements OnInit {
   public readonly activityTypes = ACTIVITY_TYPES;
   public readonly allTypes = ALL_TYPES;
   public readonly columns: { column: RunSortColumn; label: string }[] = [
-    { column: 'id', label: 'common.id' },
+    { column: 'number', label: 'runs.fields.number' },
     { column: 'activity', label: 'runs.fields.activity' },
     { column: 'time', label: 'runs.fields.time' },
-    { column: 'number', label: 'runs.fields.number' },
-    { column: 'room', label: 'runs.fields.room' },
-    { column: 'needsPlayers', label: 'runs.fields.needsPlayers' },
-    { column: 'needsGameMasters', label: 'runs.fields.needsGameMasters' },
+    { column: 'room', label: 'activityLists.playRoom' },
+    { column: 'needsPlayers', label: 'activityLists.players' },
+    { column: 'needsGameMasters', label: 'activityLists.gameMasters' },
   ];
   public readonly runs = signal<RunSummary[] | null>(null);
   public readonly typeFilter = computed(() => this.type() ?? ALL_TYPES);
   public readonly sort = computed(() => toRunSort(this.sortColumn(), this.sortDirection()));
   public readonly visibleRuns = computed(() =>
-    sortRuns(filterByType(this.runs() ?? [], this.typeFilter()), this.sort()),
+    sortRuns(
+      filterByDateAndRoom(filterByType(this.runs() ?? [], this.typeFilter()), this.day(), this.room()),
+      this.sort(),
+    ),
   );
+  protected readonly dates = computed(() => [...new Set((this.runs() ?? []).map(runDate).filter(Boolean))].sort());
+  protected readonly rooms = computed(() => {
+    const rooms = new Map((this.runs() ?? []).map(run => [String(run.roomId), run.roomName]));
+    return [...rooms].sort((a, b) => collator.compare(a[1], b[1]));
+  });
   // The unknown values that were removed from the URL, e.g. "type=rolle", or '' when there were none
   public readonly unknownQueryValues = computed(() =>
     this.query
@@ -104,10 +137,32 @@ export class RunsComponent implements OnInit {
   );
 
   public ngOnInit(): void {
+    this.load();
+  }
+
+  protected load(): void {
+    this.error.set(false);
     this.http.get<RunSummary[]>('/api/runs').subscribe({
       next: data => this.runs.set(data),
-      error: err => console.error('Failed to load runs:', err),
+      error: () => this.error.set(true),
     });
+  }
+
+  protected formatDay(day: string): string {
+    return new Intl.DateTimeFormat(this.translation.currentLang(), {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(day + 'T12:00:00Z'));
+  }
+
+  protected filterByDay(day: string | null): void {
+    this.query.update({ day });
+  }
+
+  protected filterByRoom(room: string | null): void {
+    this.query.update({ room });
   }
 
   // The filter and the sorting live in the URL, so going back from a run returns to the same list

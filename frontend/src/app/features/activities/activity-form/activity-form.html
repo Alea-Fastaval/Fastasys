@@ -14,260 +14,420 @@
     </div>
   </app-card>
   } @else if (form(); as f) {
-  <app-card [title]="(activityId() === null ? 'activities.createTitle' : 'activities.editTitle') | translate">
+  <header class="editor-header">
+    <p>{{ 'nav.activities' | translate }}</p>
+    <h1>{{ (activityId() === null ? 'activities.createTitle' : 'activities.editTitle') | translate }}</h1>
+    <p>{{ (activityId() === null ? 'activities.editor.createHelp' : 'activities.editor.editHelp') | translate }}</p>
+  </header>
+  <app-card>
     @if (errorKey(); as key) {
     <app-notification variant="error" [message]="'activities.messages.' + key | translate" />
     }
 
-    <form #activityForm="ngForm" (ngSubmit)="submit()">
-      <div class="form-grid">
-        <div class="form-field wide">
-          <label for="activity-form-title">{{ 'activities.fields.title' | translate }} *</label>
-          <app-input inputId="activity-form-title" name="title" [(ngModel)]="f.title" maxlength="256" required />
-          @if (!f.title.trim()) {
-          <small class="form-hint">{{ 'activities.titleRequired' | translate }}</small>
-          }
+    <form class="activity-editor" #activityForm="ngForm" (ngSubmit)="submit()">
+      <section class="form-section" aria-labelledby="activity-section-identity">
+        <div class="section-title">
+          <span class="section-number" aria-hidden="true">1</span>
+          <div>
+            <h2 id="activity-section-identity">{{ 'activities.editor.identity' | translate }}</h2>
+            <p>{{ 'activities.editor.identityHelp' | translate }}</p>
+          </div>
         </div>
-
-        <div class="form-field wide">
-          <label for="activity-form-titleEnglish">{{ 'activities.fields.titleEnglish' | translate }}</label>
-          <app-input
-            inputId="activity-form-titleEnglish"
-            name="titleEnglish"
-            [(ngModel)]="f.titleEnglish"
-            maxlength="256"
-          />
-        </div>
-
-        <div class="form-field wide">
-          <label for="activity-form-author">{{ 'activities.fields.author' | translate }}</label>
-          <app-input inputId="activity-form-author" name="author" [(ngModel)]="f.author" maxlength="256" />
-        </div>
-
-        <div class="form-field">
-          <label for="activity-form-type">{{ 'activities.fields.type' | translate }}</label>
-          <app-select inputId="activity-form-type" name="type" [(ngModel)]="f.type">
-            @for (type of types; track type) {
-            <app-select-option [value]="type" [label]="('activities.types.' + type | translate)" />
-            }
-          </app-select>
-        </div>
-
-        <div class="form-field">
-          <label for="activity-form-durationHours">{{ 'activities.fields.duration' | translate }}</label>
-          <app-input
-            inputId="activity-form-durationHours"
-            type="number"
-            name="durationHours"
-            [(ngModel)]="f.durationHours"
-          />
-          <small class="form-hint">{{ 'activities.hours' | translate }}</small>
-        </div>
-
-        <div class="form-field">
-          <label for="activity-form-minPlayersPerTeam">{{ 'activities.fields.minPlayers' | translate }}</label>
-          <app-input
-            inputId="activity-form-minPlayersPerTeam"
-            type="number"
-            name="minPlayersPerTeam"
-            [(ngModel)]="f.minPlayersPerTeam"
-          />
-        </div>
-
-        <div class="form-field">
-          <label for="activity-form-maxPlayersPerTeam">{{ 'activities.fields.maxPlayers' | translate }}</label>
-          <app-input
-            inputId="activity-form-maxPlayersPerTeam"
-            type="number"
-            name="maxPlayersPerTeam"
-            [(ngModel)]="f.maxPlayersPerTeam"
-          />
-        </div>
-
-        <div class="form-field">
-          <label for="activity-form-gameMastersPerTeam">{{ 'activities.fields.gameMasters' | translate }}</label>
-          <app-input
-            inputId="activity-form-gameMastersPerTeam"
-            type="number"
-            name="gameMastersPerTeam"
-            [(ngModel)]="f.gameMastersPerTeam"
-          />
-        </div>
-
-        <div class="form-field">
-          <label for="activity-form-price">{{ 'activities.fields.price' | translate }}</label>
-          <app-input inputId="activity-form-price" type="number" name="price" [(ngModel)]="f.price" />
-        </div>
-
-        <div class="form-field">
-          <label for="activity-form-canSignUp">{{ 'activities.fields.canSignUp' | translate }}</label>
-          <app-select inputId="activity-form-canSignUp" name="canSignUp" [(ngModel)]="f.canSignUp">
-            <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
-            <app-select-option [value]="false" [label]="('activities.no' | translate)" />
-          </app-select>
-        </div>
-
-        <div class="form-field">
-          <label for="activity-form-isRoomExclusive">{{ 'activities.fields.roomExclusive' | translate }}</label>
-          <app-select inputId="activity-form-isRoomExclusive" name="isRoomExclusive" [(ngModel)]="f.isRoomExclusive">
-            <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
-            <app-select-option [value]="false" [label]="('activities.no' | translate)" />
-          </app-select>
-        </div>
-
-        <div class="form-field">
-          <label for="activity-form-isTimeExclusive">{{ 'activities.fields.timeExclusive' | translate }}</label>
-          <app-select inputId="activity-form-isTimeExclusive" name="isTimeExclusive" [(ngModel)]="f.isTimeExclusive">
-            <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
-            <app-select-option [value]="false" [label]="('activities.no' | translate)" />
-          </app-select>
-        </div>
-
-        <div class="radio-field wide">
-          <span class="field-label" id="player-language-label"
-            >{{ 'activities.fields.playerLanguage' | translate }}</span
-          >
-          <app-radio-group
-            role="radiogroup"
-            aria-labelledby="player-language-label"
-            name="playerLanguage"
-            [(ngModel)]="f.playerLanguage"
-          >
-            @for (language of languages; track language) {
-            <ng-template radioChoice [value]="language"
-              >{{ 'activities.languages.' + language | translate }}</ng-template
+        <div class="form-grid">
+          <div class="form-field wide">
+            <label for="activity-form-title">{{ 'activities.fields.title' | translate }} *</label>
+            <app-input
+              inputId="activity-form-title"
+              name="title"
+              [(ngModel)]="f.title"
+              maxlength="256"
+              [ariaDescribedBy]="!f.title.trim() ? 'activity-title-help' : null"
+              required
+            />
+            @if (!f.title.trim()) {
+            <small class="form-hint required-hint" id="activity-title-help"
+              >{{ 'activities.titleRequired' | translate }}</small
             >
             }
-          </app-radio-group>
-        </div>
+          </div>
 
-        <div class="radio-field wide">
-          <span class="field-label" id="gm-language-label"
-            >{{ 'activities.fields.gameMasterLanguage' | translate }}</span
-          >
-          <app-radio-group
-            role="radiogroup"
-            aria-labelledby="gm-language-label"
-            name="gameMasterLanguage"
-            [(ngModel)]="f.gameMasterLanguage"
-          >
-            @for (language of languages; track language) {
-            <ng-template radioChoice [value]="language"
-              >{{ 'activities.languages.' + language | translate }}</ng-template
+          <div class="form-field wide">
+            <label for="activity-form-titleEnglish">{{ 'activities.fields.titleEnglish' | translate }}</label>
+            <app-input
+              inputId="activity-form-titleEnglish"
+              name="titleEnglish"
+              [(ngModel)]="f.titleEnglish"
+              maxlength="256"
+            />
+          </div>
+
+          <div class="form-field wide">
+            <label for="activity-form-author">{{ 'activities.fields.author' | translate }}</label>
+            <app-input inputId="activity-form-author" name="author" [(ngModel)]="f.author" maxlength="256" />
+          </div>
+
+          <div class="form-field">
+            <label for="activity-form-type">{{ 'activities.fields.type' | translate }}</label>
+            <app-select inputId="activity-form-type" name="type" [(ngModel)]="f.type">
+              @for (type of types; track type) {
+              <app-select-option [value]="type" [label]="('activities.types.' + type | translate)" />
+              }
+            </app-select>
+          </div>
+
+          <div class="form-field">
+            <label for="activity-form-durationHours">{{ 'activities.fields.duration' | translate }}</label>
+            <app-input
+              inputId="activity-form-durationHours"
+              type="number"
+              name="durationHours"
+              [(ngModel)]="f.durationHours"
+            />
+            <small class="form-hint">{{ 'activities.hours' | translate }}</small>
+          </div>
+
+          <div class="radio-field wide">
+            <span class="field-label" id="player-language-label"
+              >{{ 'activities.fields.playerLanguage' | translate }}</span
             >
-            }
-          </app-radio-group>
-        </div>
+            <app-radio-group
+              role="radiogroup"
+              aria-labelledby="player-language-label"
+              name="playerLanguage"
+              [(ngModel)]="f.playerLanguage"
+            >
+              @for (language of languages; track language) {
+              <ng-template radioChoice [value]="language"
+                >{{ 'activities.languages.' + language | translate }}</ng-template
+              >
+              }
+            </app-radio-group>
+          </div>
 
-        <div class="form-field">
-          <label for="activity-form-isReplayable">{{ 'activities.fields.replayable' | translate }}</label>
-          <app-select inputId="activity-form-isReplayable" name="isReplayable" [(ngModel)]="f.isReplayable">
-            <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
-            <app-select-option [value]="false" [label]="('activities.no' | translate)" />
-          </app-select>
+          <div class="radio-field wide">
+            <span class="field-label" id="gm-language-label"
+              >{{ 'activities.fields.gameMasterLanguage' | translate }}</span
+            >
+            <app-radio-group
+              role="radiogroup"
+              aria-labelledby="gm-language-label"
+              name="gameMasterLanguage"
+              [(ngModel)]="f.gameMasterLanguage"
+            >
+              @for (language of languages; track language) {
+              <ng-template radioChoice [value]="language"
+                >{{ 'activities.languages.' + language | translate }}</ng-template
+              >
+              }
+            </app-radio-group>
+          </div>
         </div>
-
-        <div class="form-field">
-          <label for="activity-form-isHidden">{{ 'activities.fields.hidden' | translate }}</label>
-          <app-select inputId="activity-form-isHidden" name="isHidden" [(ngModel)]="f.isHidden">
-            <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
-            <app-select-option [value]="false" [label]="('activities.no' | translate)" />
-          </app-select>
+      </section>
+      <section class="form-section" aria-labelledby="activity-section-participation">
+        <div class="section-title">
+          <span class="section-number" aria-hidden="true">2</span>
+          <div>
+            <h2 id="activity-section-participation">{{ 'activities.editor.participation' | translate }}</h2>
+            <p>{{ 'activities.editor.participationHelp' | translate }}</p>
+          </div>
         </div>
-
-        <div class="form-field">
-          <label for="activity-form-karmaType">{{ 'activities.fields.karmaType' | translate }}</label>
-          @let points = karmaPoints();
-          <app-select inputId="activity-form-karmaType" name="karmaType" [(ngModel)]="f.karmaType">
-            @for (karmaType of karmaTypes; track karmaType) {
-            <app-select-option
-              [value]="karmaType"
-              [label]="('activities.karmaTypes.' + karmaType | translate) + (points ? ' (' + points[karmaType] + ')' : '')"
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="activity-form-minPlayersPerTeam">{{ 'activities.fields.minPlayers' | translate }}</label>
+            <app-input
+              inputId="activity-form-minPlayersPerTeam"
+              type="number"
+              name="minPlayersPerTeam"
+              [(ngModel)]="f.minPlayersPerTeam"
             />
-            }
-          </app-select>
-        </div>
+          </div>
 
-        <div class="form-field">
-          <label for="activity-form-minAge">{{ 'activities.fields.minAge' | translate }}</label>
-          <app-input
-            inputId="activity-form-minAge"
-            type="number"
-            name="minAge"
-            [(ngModel)]="f.minAge"
-            min="0"
-            [max]="highestAllowedAge"
-            step="1"
-          />
-        </div>
-
-        <div class="form-field">
-          <label for="activity-form-maxSignups">{{ 'activities.fields.maxSignups' | translate }}</label>
-          <app-input
-            inputId="activity-form-maxSignups"
-            type="number"
-            name="maxSignups"
-            [(ngModel)]="f.maxSignups"
-            min="0"
-            [max]="maxSignupsLimit"
-            step="1"
-          />
-        </div>
-
-        <div class="form-field">
-          <label for="activity-form-autoSignupCategory">{{ 'activities.fields.autoSignup' | translate }}</label>
-          <app-select
-            inputId="activity-form-autoSignupCategory"
-            name="autoSignupCategory"
-            [(ngModel)]="f.autoSignupCategory"
-          >
-            @for (category of autoSignupCategories; track category) {
-            <app-select-option
-              [value]="category"
-              [label]="('activities.autoSignupCategories.' + category | translate)"
+          <div class="form-field">
+            <label for="activity-form-maxPlayersPerTeam">{{ 'activities.fields.maxPlayers' | translate }}</label>
+            <app-input
+              inputId="activity-form-maxPlayersPerTeam"
+              type="number"
+              name="maxPlayersPerTeam"
+              [(ngModel)]="f.maxPlayersPerTeam"
             />
+          </div>
+
+          <div class="form-field">
+            <label for="activity-form-gameMastersPerTeam">{{ 'activities.fields.gameMasters' | translate }}</label>
+            <app-input
+              inputId="activity-form-gameMastersPerTeam"
+              type="number"
+              name="gameMastersPerTeam"
+              [(ngModel)]="f.gameMastersPerTeam"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="activity-form-minAge">{{ 'activities.fields.minAge' | translate }}</label>
+            <app-input
+              inputId="activity-form-minAge"
+              type="number"
+              name="minAge"
+              [(ngModel)]="f.minAge"
+              min="0"
+              [max]="highestAllowedAge"
+              step="1"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="activity-form-maxSignups">{{ 'activities.fields.maxSignups' | translate }}</label>
+            <app-input
+              inputId="activity-form-maxSignups"
+              type="number"
+              name="maxSignups"
+              [(ngModel)]="f.maxSignups"
+              min="0"
+              [max]="maxSignupsLimit"
+              step="1"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="activity-form-price">{{ 'activities.fields.price' | translate }}</label>
+            <app-input inputId="activity-form-price" type="number" name="price" [(ngModel)]="f.price" />
+          </div>
+
+          <div class="form-field">
+            <label for="activity-form-canSignUp">{{ 'activities.fields.canSignUp' | translate }}</label>
+            <app-select inputId="activity-form-canSignUp" name="canSignUp" [(ngModel)]="f.canSignUp">
+              <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
+              <app-select-option [value]="false" [label]="('activities.no' | translate)" />
+            </app-select>
+          </div>
+
+          <div class="form-field">
+            <label for="activity-form-autoSignupCategory">{{ 'activities.fields.autoSignup' | translate }}</label>
+            <app-select
+              inputId="activity-form-autoSignupCategory"
+              name="autoSignupCategory"
+              [(ngModel)]="f.autoSignupCategory"
+            >
+              @for (category of autoSignupCategories; track category) {
+              <app-select-option
+                [value]="category"
+                [label]="('activities.autoSignupCategories.' + category | translate)"
+              />
+              }
+            </app-select>
+          </div>
+
+          <div class="form-field">
+            <label for="activity-form-karmaType">{{ 'activities.fields.karmaType' | translate }}</label>
+            @let points = karmaPoints();
+            <app-select inputId="activity-form-karmaType" name="karmaType" [(ngModel)]="f.karmaType">
+              @for (karmaType of karmaTypes; track karmaType) {
+              <app-select-option
+                [value]="karmaType"
+                [label]="('activities.karmaTypes.' + karmaType | translate) + (points ? ' (' + points[karmaType] + ')' : '')"
+              />
+              }
+            </app-select>
+          </div>
+        </div>
+      </section>
+      <section class="form-section" aria-labelledby="activity-section-descriptions">
+        <div class="section-title">
+          <span class="section-number" aria-hidden="true">3</span>
+          <div>
+            <h2 id="activity-section-descriptions">{{ 'activities.editor.descriptions' | translate }}</h2>
+            <p>{{ 'activities.editor.descriptionsHelp' | translate }}</p>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-field wide">
+            <label for="activity-form-descriptionDanish">{{ 'activities.fields.descriptionDanish' | translate }}</label>
+            <app-input
+              multiline
+              inputId="activity-form-descriptionDanish"
+              name="descriptionDanish"
+              rows="5"
+              [(ngModel)]="f.descriptionDanish"
+            />
+          </div>
+
+          <div class="form-field wide">
+            <label for="activity-form-descriptionEnglish"
+              >{{ 'activities.fields.descriptionEnglish' | translate }}</label
+            >
+            <app-input
+              multiline
+              inputId="activity-form-descriptionEnglish"
+              name="descriptionEnglish"
+              rows="5"
+              [(ngModel)]="f.descriptionEnglish"
+            />
+          </div>
+          <div class="wide warning-editor">
+            <h3>{{ 'activities.editor.contentWarnings' | translate }}</h3>
+            <p class="form-hint" id="activity-content-warnings-help">
+              {{ 'activities.editor.contentWarningsHelp' | translate }}
+            </p>
+            <div class="warning-fields">
+              <div class="form-field">
+                <label for="activity-form-contentWarningsDanish">
+                  {{ 'activities.fields.contentWarningsDanish' | translate }}
+                </label>
+                <app-input
+                  multiline
+                  inputId="activity-form-contentWarningsDanish"
+                  name="contentWarningsDanish"
+                  rows="3"
+                  [maxlength]="maxContentWarningsLength"
+                  ariaDescribedBy="activity-content-warnings-help"
+                  [(ngModel)]="f.contentWarningsDanish"
+                />
+              </div>
+              <div class="form-field">
+                <label for="activity-form-contentWarningsEnglish">
+                  {{ 'activities.fields.contentWarningsEnglish' | translate }}
+                </label>
+                <app-input
+                  multiline
+                  inputId="activity-form-contentWarningsEnglish"
+                  name="contentWarningsEnglish"
+                  rows="3"
+                  [maxlength]="maxContentWarningsLength"
+                  ariaDescribedBy="activity-content-warnings-help"
+                  [(ngModel)]="f.contentWarningsEnglish"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="form-section" aria-labelledby="activity-section-artwork">
+        <div class="section-title">
+          <span class="section-number" aria-hidden="true">4</span>
+          <div>
+            <h2 id="activity-section-artwork">{{ 'activities.editor.artwork' | translate }}</h2>
+            <p>{{ 'activities.editor.artworkHelp' | translate }}</p>
+          </div>
+        </div>
+        <div class="artwork-grid">
+          <div class="artwork-preview">
+            @if (artworkPreview(); as preview) {
+            <img [src]="preview" [alt]="artworkAlt()" />
+            } @else {
+            <p>
+              {{ (artworkLoading() ? 'activities.editor.artworkLoading' : 'activities.editor.artworkEmpty') | translate
+              }}
+            </p>
             }
-          </app-select>
+          </div>
+          <div>
+            <input #artworkFile type="file" accept="image/png,image/jpeg" hidden (change)="pickArtwork(artworkFile)" />
+            <div class="artwork-actions">
+              <app-button appearance="secondary" [disabled]="busy() || artworkLoading()" (click)="artworkFile.click()">
+                {{ (artworkPreview() ? 'activities.editor.replaceArtwork' : 'activities.editor.chooseArtwork') |
+                translate }}
+              </app-button>
+              @if (artworkPreview()) {
+              <app-button appearance="quiet" [disabled]="busy()" (click)="clearArtwork()">
+                {{ 'activities.editor.removeArtwork' | translate }}
+              </app-button>
+              }
+            </div>
+            @if (artworkPreview()) {
+            <div class="form-field">
+              <label for="activity-artwork-alt">{{ 'activities.editor.artworkAlt' | translate }}</label>
+              <app-input
+                inputId="activity-artwork-alt"
+                name="artworkAlt"
+                maxlength="250"
+                [readOnly]="busy()"
+                [ngModel]="artworkAlt()"
+                (ngModelChange)="artworkAlt.set($event)"
+              />
+            </div>
+            <app-checkbox
+              [checked]="artworkPublic() && canPublishArtwork()"
+              [disabled]="busy() || !canPublishArtwork()"
+              (checkedChange)="artworkPublic.set($event)"
+            >
+              {{ 'activities.editor.publicArtwork' | translate }}
+            </app-checkbox>
+            @if (!canPublishArtwork()) {
+            <p class="form-hint">{{ 'activities.editor.artworkHiddenHelp' | translate }}</p>
+            } @if (!artworkValid()) {
+            <p role="status" class="form-hint required-hint">
+              {{ 'activities.editor.artworkAltRequired' | translate }}
+            </p>
+            } } @if (artworkError(); as artworkIssue) {
+            <p role="alert" class="required-hint">{{ 'activities.editor.' + artworkIssue | translate }}</p>
+            }
+          </div>
         </div>
-
-        <div class="form-field wide">
-          <label for="activity-form-note">{{ 'activities.fields.note' | translate }}</label>
-          <app-input multiline inputId="activity-form-note" name="note" rows="3" [(ngModel)]="f.note" />
+      </section>
+      <section class="form-section" aria-labelledby="activity-section-planning">
+        <div class="section-title">
+          <span class="section-number" aria-hidden="true">5</span>
+          <div>
+            <h2 id="activity-section-planning">{{ 'activities.editor.planning' | translate }}</h2>
+            <p>{{ 'activities.editor.planningHelp' | translate }}</p>
+          </div>
         </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="activity-form-isRoomExclusive">{{ 'activities.fields.roomExclusive' | translate }}</label>
+            <app-select inputId="activity-form-isRoomExclusive" name="isRoomExclusive" [(ngModel)]="f.isRoomExclusive">
+              <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
+              <app-select-option [value]="false" [label]="('activities.no' | translate)" />
+            </app-select>
+          </div>
 
-        <div class="form-field wide">
-          <label for="activity-form-descriptionDanish">{{ 'activities.fields.descriptionDanish' | translate }}</label>
-          <app-input
-            multiline
-            inputId="activity-form-descriptionDanish"
-            name="descriptionDanish"
-            rows="5"
-            [(ngModel)]="f.descriptionDanish"
-          />
+          <div class="form-field">
+            <label for="activity-form-isTimeExclusive">{{ 'activities.fields.timeExclusive' | translate }}</label>
+            <app-select inputId="activity-form-isTimeExclusive" name="isTimeExclusive" [(ngModel)]="f.isTimeExclusive">
+              <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
+              <app-select-option [value]="false" [label]="('activities.no' | translate)" />
+            </app-select>
+          </div>
+
+          <div class="form-field">
+            <label for="activity-form-isReplayable">{{ 'activities.fields.replayable' | translate }}</label>
+            <app-select inputId="activity-form-isReplayable" name="isReplayable" [(ngModel)]="f.isReplayable">
+              <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
+              <app-select-option [value]="false" [label]="('activities.no' | translate)" />
+            </app-select>
+          </div>
+
+          <div class="form-field">
+            <label for="activity-form-isHidden">{{ 'activities.fields.hidden' | translate }}</label>
+            <app-select inputId="activity-form-isHidden" name="isHidden" [(ngModel)]="f.isHidden">
+              <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
+              <app-select-option [value]="false" [label]="('activities.no' | translate)" />
+            </app-select>
+          </div>
+
+          <div class="form-field wide">
+            <label for="activity-form-note">{{ 'activities.fields.note' | translate }}</label>
+            <app-input multiline inputId="activity-form-note" name="note" rows="3" [(ngModel)]="f.note" />
+          </div>
         </div>
+      </section>
 
-        <div class="form-field wide">
-          <label for="activity-form-descriptionEnglish">{{ 'activities.fields.descriptionEnglish' | translate }}</label>
-          <app-input
-            multiline
-            inputId="activity-form-descriptionEnglish"
-            name="descriptionEnglish"
-            rows="5"
-            [(ngModel)]="f.descriptionEnglish"
-          />
-        </div>
-      </div>
-
-      <div class="form-actions">
-        <app-button appearance="primary" type="submit" [disabled]="busy() || activityForm.invalid || !f.title.trim()">
-          {{ (activityId() === null ? 'activities.buttons.create' : 'activities.buttons.update') | translate }}
-        </app-button>
-        <app-button appearance="quiet" (click)="cancel()"> {{ 'activities.buttons.cancel' | translate }} </app-button>
+      <div class="form-actions save-row">
         @if (activityId() !== null) {
-        <app-button appearance="danger" (click)="askDelete()">
+        <app-button appearance="danger" class="delete-button" [disabled]="busy()" (click)="askDelete()">
           {{ 'activities.buttons.delete' | translate }}
         </app-button>
         }
+        <app-button appearance="quiet" [disabled]="busy()" (click)="cancel()">
+          {{ 'activities.buttons.cancel' | translate }}
+        </app-button>
+        <app-button
+          appearance="primary"
+          type="submit"
+          [disabled]="busy() || activityForm.invalid || !f.title.trim() || artworkLoading() || !artworkValid()"
+        >
+          {{ (activityId() === null ? 'activities.buttons.create' : 'activities.buttons.update') | translate }}
+        </app-button>
       </div>
     </form>
   </app-card>

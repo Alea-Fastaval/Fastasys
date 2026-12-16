@@ -57,6 +57,42 @@ public class ActivitiesControllerTests
     private static UpdateActivityDto ValidUpdate() => ValidDto<UpdateActivityDto>();
 
     [Fact]
+    public async Task ContentWarningsUsePlainTextAndAreOnlyClearedWhenExplicitlySubmitted()
+    {
+        using var db = CreateDbContext();
+        var controller = CreateController(db);
+        var created = await controller.Create(ValidCreate() with
+        {
+            ContentWarningsDanish = " Mørke \r\n\r\n Høje lyde ",
+            ContentWarningsEnglish = "Darkness",
+        });
+        var dto = Assert.IsType<ActivityDto>(Assert.IsType<CreatedAtActionResult>(created.Result).Value);
+        Assert.Equal("Mørke\nHøje lyde", dto.ContentWarningsDanish);
+        Assert.Equal("Darkness", dto.ContentWarningsEnglish);
+
+        var legacyUpdate = await controller.Update(dto.Id, ValidUpdate());
+        var retained = Assert.IsType<ActivityDto>(Assert.IsType<OkObjectResult>(legacyUpdate.Result).Value);
+        Assert.Equal(dto.ContentWarningsDanish, retained.ContentWarningsDanish);
+        Assert.Equal(dto.ContentWarningsEnglish, retained.ContentWarningsEnglish);
+
+        var clear = await controller.Update(dto.Id, ValidUpdate() with { ContentWarningsDanish = "" });
+        var cleared = Assert.IsType<ActivityDto>(Assert.IsType<OkObjectResult>(clear.Result).Value);
+        Assert.Empty(cleared.ContentWarningsDanish);
+        Assert.Equal("Darkness", cleared.ContentWarningsEnglish);
+    }
+
+    [Fact]
+    public async Task RejectsContentWarningsExceedingTheLimit()
+    {
+        using var db = CreateDbContext();
+        var result = await CreateController(db).Create(ValidCreate() with
+        {
+            ContentWarningsEnglish = new string('x', Activity.ContentWarningsLimit + 1),
+        });
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
+
+    [Fact]
     public async Task GetAll_ReturnsHiddenActivitiesToo()
     {
         using var db = CreateDbContext();

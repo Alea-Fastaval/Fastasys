@@ -69,6 +69,48 @@ public class ActivitySchedulesTests
     }
 
     [Fact]
+    public async Task BriefingUsesSeparateRoomAndSurvivesLegacyUpdateUntilExplicitlyCleared()
+    {
+        using var db = CreateDbContext();
+        var activity = await AddActivityAsync(db);
+        var meeting = await AddRoomAsync(db, "Fælles mødested");
+        var briefing = await AddRoomAsync(db, "Briefingrum");
+        var controller = CreateController(db);
+        var briefingTime = Start.AddMinutes(-30);
+        var created = await controller.CreateSchedule(
+            activity.Id, new CreateScheduleDto(Start, End, meeting.Id, true, briefingTime, briefing.Id)
+        );
+        var schedule = Assert.IsType<ScheduleDto>(Assert.IsType<CreatedAtActionResult>(created.Result).Value);
+        Assert.Equal(meeting.Id, schedule.RoomId);
+        Assert.Equal(briefing.Id, schedule.BriefingRoomId);
+        Assert.Equal(briefingTime.UtcDateTime, schedule.BriefingStartTime?.UtcDateTime);
+        Assert.Equal("Briefingrum", schedule.BriefingRoomName);
+
+        var legacy = await controller.UpdateSchedule(activity.Id, schedule.Id, new UpdateScheduleDto(Start, End, meeting.Id));
+        Assert.Equal(briefing.Id, Assert.IsType<ScheduleDto>(Assert.IsType<OkObjectResult>(legacy.Result).Value).BriefingRoomId);
+
+        var cleared = await controller.UpdateSchedule(activity.Id, schedule.Id, new UpdateScheduleDto(Start, End, meeting.Id, false));
+        var clearedDto = Assert.IsType<ScheduleDto>(Assert.IsType<OkObjectResult>(cleared.Result).Value);
+        Assert.Null(clearedDto.BriefingRoomId);
+        Assert.Null(clearedDto.BriefingStartTime);
+        Assert.Equal(meeting.Id, clearedDto.RoomId);
+    }
+
+    [Fact]
+    public async Task RejectsMissingBriefingFieldsAndBriefingsAtOrAfterTheOccurrence()
+    {
+        using var db = CreateDbContext();
+        var activity = await AddActivityAsync(db);
+        var room = await AddRoomAsync(db);
+        var controller = CreateController(db);
+        var missing = await controller.CreateSchedule(activity.Id, new CreateScheduleDto(Start, End, room.Id, true));
+        Assert.IsType<BadRequestObjectResult>(missing.Result);
+        var late = await controller.CreateSchedule(activity.Id, new CreateScheduleDto(Start, End, room.Id, true, Start, room.Id));
+        Assert.IsType<BadRequestObjectResult>(late.Result);
+        Assert.Empty(await db.Schedules.ToListAsync(Ct));
+    }
+
+    [Fact]
     public async Task CreateSchedule_AcrossTheSwitchToSummerTime_StoresTheRealInstants()
     {
         // Fastaval 2027: Saturday 27 March 23:00 (UTC+1) to Sunday 28 March 04:00 (UTC+2). The clocks go from 02:00

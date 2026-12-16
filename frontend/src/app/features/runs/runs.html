@@ -1,10 +1,37 @@
 <div class="page-container">
   @if (unknownQueryValues(); as values) {
   <p class="page-message error unknown-query" role="alert">{{ 'common.unknownQueryValues' | translate: { values } }}</p>
-  } @if (runs(); as list) { @if (list.length === 0) {
+  }
+  <header class="page-header">
+    <h1>{{ 'runs.allRuns' | translate }}</h1>
+    <p>{{ 'activityLists.teamDescription' | translate }}</p>
+  </header>
+  @if (error()) {
+  <p class="page-message error" role="alert">{{ 'activityLists.loadTeamsFailed' | translate }}</p>
+  <app-button (click)="load()">{{ 'activityLists.retry' | translate }}</app-button>
+  } @else if (runs(); as list) { @if (list.length === 0) {
   <p class="page-message error" role="alert">{{ 'runs.messages.notFound' | translate }}</p>
   } @else {
-  <h1>{{ 'runs.listTitle' | translate: { count: visibleRuns().length.toString() } }}</h1>
+  <div class="filters">
+    <label for="runs-day">
+      {{ 'activityLists.day' | translate }}
+      <app-select inputId="runs-day" [ngModel]="day()" (ngModelChange)="filterByDay($event)">
+        <app-select-option [value]="null" [label]="'activityLists.allDays' | translate" />
+        @for (date of dates(); track date) {
+        <app-select-option [value]="date" [label]="formatDay(date)" />
+        }
+      </app-select>
+    </label>
+    <label for="runs-room">
+      {{ 'activityLists.playRoom' | translate }}
+      <app-select inputId="runs-room" [ngModel]="room()" (ngModelChange)="filterByRoom($event)">
+        <app-select-option [value]="null" [label]="'activityLists.allRooms' | translate" />
+        @for (option of rooms(); track option[0]) {
+        <app-select-option [value]="option[0]" [label]="option[1]" />
+        }
+      </app-select>
+    </label>
+  </div>
   <app-radio-group
     appearance="button"
     name="runType"
@@ -19,49 +46,61 @@
     <ng-template radioChoice [value]="type">{{ 'activities.types.' + type | translate }}</ng-template>
     }
   </app-radio-group>
+  <p class="result-count" aria-live="polite">
+    {{ 'activityLists.resultCount' | translate: { count: visibleRuns().length.toString(), total: list.length.toString()
+    } }}
+  </p>
   @if (visibleRuns().length === 0) {
   <p class="page-message error" role="alert">{{ 'runs.messages.notFound' | translate }}</p>
   } @else {
-  <table class="runs-table">
-    <thead>
-      <tr>
-        @for (c of columns; track c.column) {
-        <th [attr.aria-sort]="sortState(c.column)">
-          <app-button
-            appearance="quiet"
-            class="column-sort"
-            (click)="sortBy(c.column)"
-            [ariaDescription]="'runs.sortAction' | translate"
-          >
-            {{ c.label | translate }}
-            <app-icon [type]="sortIcon(c.column)" />
-          </app-button>
-        </th>
+  <div class="table-scroll">
+    <app-table size="small" [data]="visibleRuns()" [frontPagination]="false" [showPagination]="false">
+      <ng-template #tableHead>
+        <tr>
+          @for (c of columns; track c.column) {
+          <th [attr.aria-sort]="sortState(c.column)">
+            <app-button
+              appearance="quiet"
+              class="column-sort"
+              (click)="sortBy(c.column)"
+              [ariaDescription]="'runs.sortAction' | translate"
+            >
+              {{ c.label | translate }}
+              <app-icon [type]="sortIcon(c.column)" />
+            </app-button>
+          </th>
+          }
+        </tr>
+      </ng-template>
+      <ng-template #tableBody>
+        @for (run of visibleRuns(); track run.id) {
+        <tr [attr.data-run-id]="run.id">
+          <td>
+            <a [routerLink]="['/runs', run.id]">{{ 'runs.runLink' | translate: { number: run.number.toString() } }}</a>
+          </td>
+          <td>
+            <a [routerLink]="['/activities', run.activityId]">{{ run.activityTitle }}</a>
+            <small class="team-type">{{ 'activities.types.' + run.activityType | translate }}</small>
+            @if (run.isCancelled) { <app-badge variant="neutral">{{ 'activities.cancelled' | translate }}</app-badge> }
+          </td>
+          <td>{{ run.startTime | timeSpan: run.endTime }}</td>
+          <td>{{ run.roomName }}</td>
+          <td [class.missing]="run.needsPlayers">
+            {{ run.playerCount ?? '—' }} @if (run.needsPlayers && !run.isCancelled) {
+            <app-badge variant="warning">{{ 'activityLists.needsPlayers' | translate }}</app-badge>
+            }
+          </td>
+          <td [class.missing]="run.needsGameMasters">
+            {{ run.gameMasterCount ?? '—' }} @if (run.needsGameMasters && !run.isCancelled) {
+            <app-badge variant="warning">{{ 'activityLists.needsGameMasters' | translate }}</app-badge>
+            }
+          </td>
+        </tr>
         }
-      </tr>
-    </thead>
-    <tbody>
-      @for (run of visibleRuns(); track run.id) {
-      <tr>
-        <td>
-          <a [routerLink]="['/runs', run.id]">{{ run.id }}</a>
-        </td>
-        <td>
-          <a [routerLink]="['/activities', run.activityId]">{{ run.activityTitle }}</a>
-          @if (run.isCancelled) { <span class="cancelled-label">{{ 'activities.cancelled' | translate }}</span> }
-        </td>
-        <td>{{ run.startTime | timeSpan: run.endTime }}</td>
-        <td>{{ run.number }}</td>
-        <td>{{ run.roomName }}</td>
-        <td [class.missing]="run.needsPlayers">
-          {{ (run.needsPlayers ? 'activities.yes' : 'activities.no') | translate }}
-        </td>
-        <td [class.missing]="run.needsGameMasters">
-          {{ (run.needsGameMasters ? 'activities.yes' : 'activities.no') | translate }}
-        </td>
-      </tr>
-      }
-    </tbody>
-  </table>
-  } } }
+      </ng-template>
+    </app-table>
+  </div>
+  } } } @else {
+  <app-table size="small" [loading]="true" [showPagination]="false" />
+  }
 </div>

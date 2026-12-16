@@ -27,6 +27,12 @@ export function toScheduleForm(schedule: ActivitySchedule): ScheduleForm {
   };
 }
 
+interface ScheduleEditorForm extends ScheduleForm {
+  briefingEnabled: boolean;
+  briefingStart: string;
+  briefingRoomId: number | null;
+}
+
 // The previous system aktivitet/editafvikling/:id: (start, slut and mødelokale; Opdater, Fortryd and Slet) and its delete
 // confirmation. Every outcome returns to the activity page.
 @Component({
@@ -42,7 +48,7 @@ export class ScheduleFormComponent implements OnInit {
   private readonly notifications = inject(Notifications);
 
   public readonly activityTitle = signal('');
-  public readonly form = signal<ScheduleForm | null>(null);
+  public readonly form = signal<ScheduleEditorForm | null>(null);
   public readonly rooms = signal<BookingRoomOption[]>([]);
   public readonly notFound = signal(false);
   public readonly busy = signal(false);
@@ -63,11 +69,35 @@ export class ScheduleFormComponent implements OnInit {
       next: ({ activity, schedule }) => {
         this.activityTitle.set(activity.title);
         this.isCancelled.set(schedule.isCancelled);
-        this.form.set(toScheduleForm(schedule));
+        this.form.set({
+          ...toScheduleForm(schedule),
+          briefingEnabled: !!schedule.briefingStartTime || schedule.briefingRoomId != null,
+          briefingStart: schedule.briefingStartTime ? toConventionLocalInput(schedule.briefingStartTime) : '',
+          briefingRoomId: schedule.briefingRoomId ?? null,
+        });
         this.loadRooms();
       },
       error: () => this.notFound.set(true),
     });
+  }
+
+  public enableBriefing(enabled: boolean): void {
+    const draft = this.form();
+    if (!draft) return;
+    const start = conventionLocalToIso(draft.start);
+    const suggested = start ? toConventionLocalInput(new Date(Date.parse(start) - 30 * 60_000).toISOString()) : '';
+    this.form.set({
+      ...draft,
+      briefingEnabled: enabled,
+      briefingStart: enabled ? draft.briefingStart || suggested : draft.briefingStart,
+    });
+  }
+
+  public briefingValid(draft: ScheduleEditorForm): boolean {
+    if (!draft.briefingEnabled) return true;
+    const occurrenceStart = conventionLocalToIso(draft.start);
+    const briefingStart = conventionLocalToIso(draft.briefingStart);
+    return draft.briefingRoomId !== null && !!briefingStart && !!occurrenceStart && briefingStart < occurrenceStart;
   }
 
   // The previous system returns to the activity with a success or an error message
@@ -82,7 +112,18 @@ export class ScheduleFormComponent implements OnInit {
       return;
     }
 
-    const dto: UpdateScheduleDto = { startTime, endTime, roomId: form.roomId };
+    if (!this.briefingValid(form)) {
+      this.notifications.showTranslated('error', 'activities.editor.briefingHelp');
+      return;
+    }
+    const dto: UpdateScheduleDto = {
+      startTime,
+      endTime,
+      roomId: form.roomId,
+      briefingEnabled: form.briefingEnabled,
+      briefingStartTime: form.briefingEnabled ? conventionLocalToIso(form.briefingStart) : null,
+      briefingRoomId: form.briefingEnabled ? form.briefingRoomId : null,
+    };
     this.busy.set(true);
     this.http.put<ActivitySchedule>(this.scheduleUrl(), dto).subscribe({
       next: () => this.returnToActivity('success', 'scheduleUpdated'),

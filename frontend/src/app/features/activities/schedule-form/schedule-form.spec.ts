@@ -95,9 +95,14 @@ describe('ScheduleFormComponent', () => {
     render();
 
     expect(component.activityTitle()).toBe('Testscenarie');
-    expect(component.form()).toEqual({ start: '2027-03-24T10:00', end: '2027-03-24T14:00', roomId: 6 });
+    expect(component.form()).toMatchObject({
+      start: '2027-03-24T10:00',
+      end: '2027-03-24T14:00',
+      roomId: 6,
+      briefingEnabled: false,
+    });
     expect(component.rooms()).toEqual(rooms);
-    expect(fixture.nativeElement.textContent).toContain('activities.scheduleEditTitle');
+    expect(fixture.nativeElement.textContent).toContain('activities.editor.editSchedule');
   });
 
   it('preserves an unassigned room until the editor chooses a room', async () => {
@@ -111,7 +116,14 @@ describe('ScheduleFormComponent', () => {
     const { component, navigate, flash } = await setup();
     load();
 
-    component.form.set({ start: '2027-03-25T12:00', end: '2027-03-25T15:00', roomId: 4 });
+    component.form.set({
+      briefingEnabled: false,
+      briefingStart: '',
+      briefingRoomId: null,
+      start: '2027-03-25T12:00',
+      end: '2027-03-25T15:00',
+      roomId: 4,
+    });
     component.submit();
 
     const req = httpMock.expectOne(r => r.url === '/api/activities/5/schedules/9' && r.method === 'PUT');
@@ -119,11 +131,36 @@ describe('ScheduleFormComponent', () => {
       startTime: '2027-03-25T11:00:00.000Z',
       endTime: '2027-03-25T14:00:00.000Z',
       roomId: 4,
+      briefingEnabled: false,
+      briefingStartTime: null,
+      briefingRoomId: null,
     });
     req.flush({ ...schedule, roomId: 4 });
 
     expect(navigate).toHaveBeenCalledWith(['/activities', '5']);
     expect(flash).toHaveBeenLastCalledWith('success', 'activities.messages.scheduleUpdated');
+  });
+
+  it('suggests a briefing time only after enabling it and requires a room before saving', async () => {
+    const { component } = await setup();
+    load();
+    expect(component.form()?.briefingStart).toBe('');
+    component.enableBriefing(true);
+    expect(component.form()?.briefingStart).toBe('2027-03-24T09:30');
+    component.submit();
+    httpMock.expectNone(r => r.method === 'PUT');
+
+    const form = component.form();
+    if (!form) throw new Error('Schedule form missing');
+    component.form.set({ ...form, briefingRoomId: 4 });
+    component.submit();
+    const update = httpMock.expectOne(r => r.method === 'PUT');
+    expect(update.request.body).toMatchObject({
+      briefingEnabled: true,
+      briefingStartTime: '2027-03-24T08:30:00.000Z',
+      briefingRoomId: 4,
+    });
+    update.flush(schedule);
   });
 
   it('keeps the instants of a schedule across the switch to summer time when it is saved unchanged', async () => {
@@ -145,7 +182,14 @@ describe('ScheduleFormComponent', () => {
     const { component } = await setup();
     load();
 
-    component.form.set({ start: '2027-03-27T23:00', end: '2027-03-28T02:30', roomId: 4 });
+    component.form.set({
+      briefingEnabled: false,
+      briefingStart: '',
+      briefingRoomId: null,
+      start: '2027-03-27T23:00',
+      end: '2027-03-28T02:30',
+      roomId: 4,
+    });
     component.submit();
 
     const req = httpMock.expectOne(r => r.url === '/api/activities/5/schedules/9' && r.method === 'PUT');
@@ -174,7 +218,14 @@ describe('ScheduleFormComponent', () => {
     const { component, navigate, flash } = await setup();
     load();
 
-    component.form.set({ start: '', end: '2027-03-25T15:00', roomId: 4 });
+    component.form.set({
+      briefingEnabled: false,
+      briefingStart: '',
+      briefingRoomId: null,
+      start: '',
+      end: '2027-03-25T15:00',
+      roomId: 4,
+    });
     component.submit();
 
     httpMock.expectNone(r => r.method === 'PUT');

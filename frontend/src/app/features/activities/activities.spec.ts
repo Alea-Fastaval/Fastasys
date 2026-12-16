@@ -4,27 +4,20 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { ActivitySummary } from '@shared/types';
-import { ActivitiesComponent, groupByType } from './activities';
+import { ActivitiesComponent, filterActivities } from './activities';
 import { AuthService } from '@shared/services';
 import { Notifications } from '@shared/components';
 
-describe('groupByType', () => {
-  it('groups in the configured type order and keeps the API order inside each group', () => {
-    const activities: ActivitySummary[] = [
-      { id: 3, title: 'Alfa', titleEnglish: 'Alpha', type: 'BoardGame' },
-      { id: 1, title: 'Beta', titleEnglish: 'Beta', type: 'Scenario' },
-      { id: 2, title: 'Gamma', titleEnglish: 'Gamma', type: 'BoardGame' },
-      { id: 4, title: 'Delta', titleEnglish: 'Delta', type: 'Quest' },
-    ];
+describe('filterActivities', () => {
+  const games: ActivitySummary[] = [
+    { id: 1, title: 'Tårn af støv', titleEnglish: 'Tower of dust', type: 'Scenario' },
+    { id: 2, title: 'Støvet sti', titleEnglish: 'Dusty trail', type: 'Quest' },
+  ];
 
-    const groups = groupByType(activities);
-
-    expect(groups.map(g => g.type)).toEqual(['Scenario', 'Quest', 'BoardGame']);
-    expect(groups[2].activities.map(a => a.id)).toEqual([3, 2]);
-  });
-
-  it('leaves out types without activities', () => {
-    expect(groupByType([])).toEqual([]);
+  it('searches both titles with normalized Danish text and the selected activity type', () => {
+    expect(filterActivities(games, ' TÅRN ', null)).toEqual([games[0]]);
+    expect(filterActivities(games, 'dust', 'Quest')).toEqual([games[1]]);
+    expect(filterActivities(games, 'no hit', null)).toEqual([]);
   });
 });
 
@@ -51,7 +44,7 @@ describe('ActivitiesComponent', () => {
     return fixture;
   };
 
-  it('loads all activities on initialization', () => {
+  it('shows activity names and hides technical IDs in the shared table', async () => {
     const fixture = render();
 
     const req = httpMock.expectOne('/api/activities');
@@ -59,20 +52,27 @@ describe('ActivitiesComponent', () => {
     req.flush([{ id: 7, title: 'Skjult spil', titleEnglish: 'Hidden game', type: 'Junior' }]);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.groups()).toHaveLength(1);
-    expect(fixture.nativeElement.textContent).toContain('Skjult spil / Hidden game');
-    expect(fixture.nativeElement.querySelector('.activity-id')?.textContent).toContain('activities.fields.id 7');
-    expect(fixture.nativeElement.querySelector('.activity-list a')?.getAttribute('href')).toBe('/activities/7');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.visibleActivities()).toHaveLength(1);
+    expect(host.querySelector('app-table')).not.toBeNull();
+    expect(host.querySelector('tbody')?.textContent).toContain('Skjult spil');
+    expect(host.querySelector('tbody')?.textContent).toContain('Hidden game');
+    expect(host.querySelector('.activity-id')).toBeNull();
+    expect(host.querySelector('tbody a')?.getAttribute('href')).toBe('/activities/7');
   });
 
-  it('shows the previous system no-results text when there are no activities', () => {
+  it('shows a useful empty result when there are no activities', async () => {
     const fixture = render();
 
     httpMock.expectOne('/api/activities').flush([]);
     fixture.detectChanges();
 
     // Translations are flushed empty, so the pipe renders the key
-    expect(fixture.nativeElement.textContent).toContain('activities.messages.notFound');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('activityLists.noActivities');
   });
 
   it.each([

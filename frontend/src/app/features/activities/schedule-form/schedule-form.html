@@ -1,4 +1,10 @@
 <div class="page-container">
+  <header class="editor-header">
+    <p>{{ 'nav.activities' | translate }}</p>
+    <h1>{{ 'activities.editor.editSchedule' | translate }}</h1>
+    <p>{{ activityTitle() }}</p>
+  </header>
+
   @if (isCancelled()) {
   <p class="page-message">{{ 'activities.messages.cancelledHelp' | translate }}</p>
   } @if (notFound()) {
@@ -16,31 +22,96 @@
     </div>
   </app-card>
   } @else if (form(); as f) {
-  <app-card [title]="'activities.scheduleEditTitle' | translate: { title: activityTitle() }">
+  <app-card>
     <form class="schedule-form" #editScheduleForm="ngForm" (ngSubmit)="submit()">
-      <div class="form-field">
-        <label for="schedule-form-start">{{ 'activities.scheduleFields.start' | translate }}</label>
-        <app-input inputId="schedule-form-start" type="datetime-local" name="start" required [(ngModel)]="f.start" />
-      </div>
-      <div class="form-field">
-        <label for="schedule-form-end">{{ 'activities.scheduleFields.end' | translate }}</label>
-        <app-input inputId="schedule-form-end" type="datetime-local" name="end" required [(ngModel)]="f.end" />
-      </div>
-      <div class="form-field room-field">
-        <label for="schedule-form-roomId">{{ 'activities.scheduleFields.room' | translate }}</label>
-        <app-select inputId="schedule-form-roomId" name="roomId" [(ngModel)]="f.roomId">
-          @for (room of rooms(); track room.id) {
-          <app-select-option [value]="room.id" [label]="(room.name)" />
-          }
-        </app-select>
-      </div>
-      <div class="form-actions">
-        <app-button appearance="primary" type="submit" [disabled]="busy() || editScheduleForm.invalid">
-          {{ 'activities.buttons.update' | translate }}
-        </app-button>
-        <app-button appearance="quiet" (click)="cancel()"> {{ 'activities.buttons.cancel' | translate }} </app-button>
-        <app-button appearance="danger" (click)="askDelete()">
+      <section class="form-section" aria-labelledby="schedule-time-heading">
+        <h2 id="schedule-time-heading">{{ 'activities.editor.timeAndPlace' | translate }}</h2>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="schedule-form-start">{{ 'activities.scheduleFields.start' | translate }} *</label>
+            <app-input
+              inputId="schedule-form-start"
+              type="datetime-local"
+              name="start"
+              required
+              [(ngModel)]="f.start"
+            />
+          </div>
+          <div class="form-field">
+            <label for="schedule-form-end">{{ 'activities.scheduleFields.end' | translate }} *</label>
+            <app-input inputId="schedule-form-end" type="datetime-local" name="end" required [(ngModel)]="f.end" />
+          </div>
+          <div class="form-field wide">
+            <label for="schedule-form-roomId">{{ 'activities.editor.meetingPlace' | translate }}</label>
+            <app-select
+              inputId="schedule-form-roomId"
+              name="roomId"
+              [placeholder]="'activities.noMeetingRoom' | translate"
+              [(ngModel)]="f.roomId"
+            >
+              @for (room of rooms(); track room.id) {
+              <app-select-option [value]="room.id" [label]="room.name" />
+              }
+            </app-select>
+            <small class="form-hint">{{ 'activities.editor.meetingPlaceHelp' | translate }}</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section" aria-labelledby="briefing-heading">
+        <div class="section-title">
+          <div>
+            <h2 id="briefing-heading">{{ 'activities.editor.briefing' | translate }}</h2>
+            <p>{{ 'activities.editor.briefingOptional' | translate }}</p>
+          </div>
+          <app-button appearance="secondary" [pressed]="f.briefingEnabled" (click)="enableBriefing(!f.briefingEnabled)">
+            {{ (f.briefingEnabled ? 'activities.editor.removeBriefing' : 'activities.editor.addBriefing') | translate }}
+          </app-button>
+        </div>
+        @if (f.briefingEnabled) {
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="schedule-form-briefing-start">{{ 'activities.editor.briefingStart' | translate }} *</label>
+            <app-input
+              inputId="schedule-form-briefing-start"
+              type="datetime-local"
+              name="briefingStart"
+              required
+              [(ngModel)]="f.briefingStart"
+            />
+          </div>
+          <div class="form-field">
+            <label for="schedule-form-briefing-room">{{ 'activities.editor.briefingRoom' | translate }} *</label>
+            <app-select
+              inputId="schedule-form-briefing-room"
+              name="briefingRoomId"
+              [(ngModel)]="f.briefingRoomId"
+              [placeholder]="'activities.noMeetingRoom' | translate"
+            >
+              @for (room of rooms(); track room.id) {
+              <app-select-option [value]="room.id" [label]="room.name" />
+              }
+            </app-select>
+          </div>
+        </div>
+        @if (!briefingValid(f)) {
+        <p class="form-hint required-hint">{{ 'activities.editor.briefingHelp' | translate }}</p>
+        } }
+      </section>
+
+      <div class="form-actions save-row">
+        <app-button appearance="danger" class="delete-button" [disabled]="busy()" (click)="askDelete()">
           {{ 'activities.buttons.delete' | translate }}
+        </app-button>
+        <app-button appearance="quiet" [disabled]="busy()" (click)="cancel()">
+          {{ 'activities.buttons.cancel' | translate }}
+        </app-button>
+        <app-button
+          appearance="primary"
+          type="submit"
+          [disabled]="busy() || editScheduleForm.invalid || !briefingValid(f)"
+        >
+          {{ 'activities.buttons.update' | translate }}
         </app-button>
       </div>
     </form>

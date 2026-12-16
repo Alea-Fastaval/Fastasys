@@ -110,6 +110,20 @@ public class ActivitySignupsControllerTests
     }
 
     [Fact]
+    public async Task Get_DoesNotExposeAnnulledParticipantsInTheSignupPool()
+    {
+        using var db = await SeedAsync(d =>
+        {
+            d.Participants.Single(p => p.Id == 1).IsAnnulled = true;
+            d.ScheduleSignups.AddRange(
+                Wish(1, 10, RunSeatRole.Player, 1),
+                Wish(2, 10, RunSeatRole.Player, 2));
+        });
+
+        Assert.Equal(2, Assert.Single(await RowsAsync(db, 10)).ParticipantId);
+    }
+
+    [Fact]
     public async Task Get_ShowsEachParticipantsCurrentKarma_AsTheRunsDo()
     {
         // The previous system's table has a karma column; it is the participant's total over all wishes and seats

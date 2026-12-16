@@ -340,6 +340,10 @@ public class RunsControllerTests
         var runs = Assert.IsAssignableFrom<IEnumerable<RunSummaryDto>>(ok.Value).ToList();
         Assert.Equal(new[] { full.Id, empty.Id }, runs.Select(r => r.Id));
         Assert.Equal("Fyldt", runs[0].ActivityTitle);
+        Assert.Equal(3, runs[0].PlayerCount);
+        Assert.Equal(1, runs[0].GameMasterCount);
+        Assert.Equal(0, runs[1].PlayerCount);
+        Assert.Equal(0, runs[1].GameMasterCount);
         Assert.False(runs[0].NeedsPlayers);
         Assert.False(runs[0].NeedsGameMasters);
         Assert.Equal("Tomt", runs[1].ActivityTitle);
@@ -484,6 +488,67 @@ public class RunsControllerTests
 
         Assert.IsType<OkObjectResult>(result.Result);
         Assert.Equal(2, db.RunSeats.Count(s => s.ParticipantId == participant.Id));
+    }
+
+    [Theory]
+    [InlineData("valid", true)]
+    [InlineData("no wish", false)]
+    [InlineData("wrong role", false)]
+    [InlineData("annulled", false)]
+    [InlineData("locked", false)]
+    [InlineData("already seated", false)]
+    [InlineData("busy", false)]
+    [InlineData("cancelled overlap", true)]
+    [InlineData("cancelled schedule", false)]
+    public async Task AssignFromWishlist_RequiresAStillEligibleSignup(string mode, bool canAssign)
+    {
+        using var db = CreateDbContext();
+        var activity = NewActivity();
+        activity.IsTimeExclusive = true;
+        var schedule = await AddScheduleAsync(db, activity);
+        var room = (await AddRoomsAsync(db, 1))[0];
+        var run = await AddRunAsync(db, schedule, room);
+        var participant = await AddParticipantAsync(db);
+        participant.IsAnnulled = mode == "annulled";
+        participant.IsActivityLocked = mode == "locked";
+        if (mode != "no wish")
+        {
+            db.ScheduleSignups.Add(new ScheduleSignup
+            {
+                ParticipantId = participant.Id,
+                ScheduleId = schedule.Id,
+                Role = mode == "wrong role" ? RunSeatRole.GameMaster : RunSeatRole.Player,
+                Priority = 1,
+            });
+        }
+
+        if (mode == "already seated")
+        {
+            var otherRun = await AddRunAsync(db, schedule, room, number: 2);
+            await AddSeatAsync(db, otherRun, participant, RunSeatRole.Player, 1);
+        }
+        if (mode is "busy" or "cancelled overlap")
+        {
+            var otherActivity = NewActivity();
+            otherActivity.IsTimeExclusive = true;
+            var other = await AddScheduleAsync(db, otherActivity);
+            if (mode == "cancelled overlap")
+                other.CancelledAt = DateTimeOffset.UtcNow;
+            var otherRun = await AddRunAsync(db, other, room);
+            await AddSeatAsync(db, otherRun, participant, RunSeatRole.Player, 1);
+        }
+        if (mode == "cancelled schedule")
+            schedule.CancelledAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(Ct);
+
+        var result = await CreateController(db).CreateSeat(
+            run.Id, new CreateRunSeatDto(participant.Id, RunSeatRole.Player, RequireEligibleSignup: true));
+
+        if (canAssign)
+            Assert.IsType<OkObjectResult>(result.Result);
+        else
+            Assert.IsType<ConflictObjectResult>(result.Result);
+        Assert.Equal(canAssign, await db.RunSeats.AnyAsync(s => s.RunId == run.Id, Ct));
     }
 
     [Fact]
