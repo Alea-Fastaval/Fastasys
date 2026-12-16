@@ -78,7 +78,7 @@ const schedule: ActivitySchedule = {
 
 describe('ActivityDetailComponent', () => {
   let httpMock: HttpTestingController;
-  // Whether the user may edit activities (and so drag participants onto runs)
+  // Whether the user may edit activities and move existing seats
   let mayPlace: boolean;
 
   beforeEach(async () => {
@@ -212,6 +212,7 @@ describe('ActivityDetailComponent', () => {
     expect(text).toContain('activities.karmaTypes.Big');
     expect(text).toContain('activities.autoSignupCategories.Author');
     expect(text).not.toContain('ageMax');
+    expect(text).not.toContain('activities.fields.id');
   });
 
   it('shows the previous system not-found text for an unknown id', () => {
@@ -243,7 +244,9 @@ describe('ActivityDetailComponent', () => {
   it('each schedule links to its "Ret/slet" page', () => {
     const fixture = renderLoaded();
 
-    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('app-card.schedule app-button.edit-schedule a');
+    const link: HTMLAnchorElement = fixture.nativeElement.querySelector(
+      'app-card.schedule .schedule-header app-button.edit-schedule a',
+    );
     expect(link.getAttribute('href')).toBe('/activities/5/schedules/9/edit');
     expect(link.textContent).toContain('activities.editDelete');
   });
@@ -312,6 +315,35 @@ describe('ActivityDetailComponent', () => {
     confirm.mockRestore();
   });
 
+  it('opens the schedule creation popup from the top toolbar and cancels without saving', async () => {
+    const fixture = renderLoaded([]);
+    const page: HTMLElement = fixture.nativeElement;
+    const toolbar = page.querySelector<HTMLElement>('.page-header');
+    const create = toolbar?.querySelector<HTMLButtonElement>('.page-actions button');
+    if (!toolbar || !create) throw new Error('Missing activity toolbar or create button');
+    expect(toolbar.querySelector('a[href="/activities"]')).not.toBeNull();
+    expect(toolbar.querySelector('.page-actions a[href="/activities/5/edit"]')).not.toBeNull();
+    expect(page.querySelector('app-card .page-actions')).toBeNull();
+    expect(document.querySelector('.ant-modal .schedule-form')).toBeNull();
+
+    create.click();
+    httpMock.expectOne('/api/rooms/booking-options').flush([{ id: 4, name: 'Lokale 4' }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const modal = document.querySelector<HTMLElement>('.ant-modal');
+    if (!modal) throw new Error('Missing schedule creation modal');
+    expect(modal.querySelector('form')).not.toBeNull();
+    expect(page.querySelector('app-card form')).toBeNull();
+    expect(modal.querySelector('.room-field label')?.textContent?.trim()).toBe('activities.scheduleFields.room');
+    expect(modal.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+    const cancel = modal.querySelector<HTMLButtonElement>('.form-actions button[type="button"]');
+    if (!cancel) throw new Error('Missing modal cancel button');
+    cancel.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scheduleForm()).toBeNull();
+    httpMock.expectNone(r => r.url === '/api/activities/5/schedules' && r.method === 'POST');
+  });
+
   it('"Opret afvikling" preselects the first room and sends the Copenhagen times as UTC', () => {
     const fixture = renderLoaded([]);
     const component = fixture.componentInstance;
@@ -378,7 +410,7 @@ describe('ActivityDetailComponent', () => {
     expect(component.message()).toEqual({ type: 'error', key: 'activities.messages.scheduleCreateFailed' });
   });
 
-  // --- The "Tilmeldinger" table and dragging (the previous system visaktivitet.phtml and activity.js) ---
+  // --- Read-only signups and moving existing seats ---
 
   const row = (overrides: Partial<SignupPoolRow>): SignupPoolRow => ({
     participantId: 30,
@@ -414,6 +446,7 @@ describe('ActivityDetailComponent', () => {
         row({ participantId: 31, name: 'Bo Optaget', priority: 2, isBusy: true }),
         row({ participantId: 32, name: 'Carl Låst', priority: 3, isLocked: true, isDoubleBooked: true }),
         row({ participantId: 11, name: 'Test Spilleder', priority: 4, isOnTeam: true }),
+        row({ participantId: 33, name: 'Dora Spilleder', role: 'GameMaster' }),
       ],
     },
   ];
@@ -434,13 +467,16 @@ describe('ActivityDetailComponent', () => {
       'Anna Spiller',
       'Bo Optaget',
       'Carl Låst',
+      'Dora Spilleder',
     ]);
     const anna = shown[0];
     expect(anna.querySelector('a')?.getAttribute('href')).toBe('/participants/30');
     expect(anna.querySelector('.heart .anticon-minus-circle') !== null).toBe(true);
     expect(anna.querySelector('.flag')?.textContent).toBe('DK');
     expect(anna.getAttribute('title')).toContain('participants.notes.commentNote: Glæder mig');
-    expect(anna.getAttribute('draggable')).toBe('true');
+    expect(anna.getAttribute('draggable')).toBeNull();
+    expect(element.querySelector('.signup-pool thead app-icon[type="trophy"]')).toBeNull();
+    expect(shown[3].querySelector('app-icon[type="trophy"]')).not.toBeNull();
     // Busy: grey and not draggable, with the previous system's title on the name
     expect(shown[1].classList).toContain('busy');
     expect(shown[1].getAttribute('draggable')).toBeNull();
@@ -451,24 +487,17 @@ describe('ActivityDetailComponent', () => {
     expect(shown[2].getAttribute('draggable')).toBeNull();
   });
 
-  it('places a dragged row on the run it is dropped on, with the role of the wish', () => {
+  it('does not drag signup-table rows onto runs', () => {
     const fixture = renderLoaded([schedule], signups);
     const component = fixture.componentInstance;
-    const anna = signups[0].signups[1];
+    const signup = rows(fixture.nativeElement as HTMLElement)[0];
 
-    component.startRowDrag(dragEvent(), 9, anna);
-    const over = dragEvent();
-    component.dragOverRun(over, 9, emptyRun);
-    expect(over.preventDefault).toHaveBeenCalled();
-    expect(component.hoveredRunId()).toBe(20);
+    signup.dispatchEvent(new Event('dragstart', { bubbles: true }));
     component.dropOnRun(dragEvent(), 9, emptyRun);
-    component.endDrag();
+    signup.dispatchEvent(new Event('dragend', { bubbles: true }));
 
-    const req = httpMock.expectOne(r => r.url === '/api/runs/20/seats' && r.method === 'POST');
-    expect(req.request.body).toEqual({ participantId: 30, role: 'Player' });
-    req.flush(emptyRun);
-    flushSchedules([schedule], signups);
     expect(component.dragging()).toBeNull();
+    httpMock.expectNone(r => r.url.startsWith('/api/runs'));
   });
 
   it('moves a participant dragged from one run to another', () => {
@@ -498,26 +527,16 @@ describe('ActivityDetailComponent', () => {
     flushSchedules([schedule], signups);
   });
 
-  it('does nothing with a row dropped elsewhere, or with rows that may not be dragged', () => {
+  it('does not let a seat be dragged without a corresponding signup', () => {
     const fixture = renderLoaded([schedule], signups);
-    const component = fixture.componentInstance;
-
-    component.startRowDrag(dragEvent(), 9, signups[0].signups[1]);
-    component.endDrag();
-    // Busy and activity-locked rows
-    component.startRowDrag(dragEvent(), 9, signups[0].signups[2]);
-    expect(component.dragging()).toBeNull();
-    // A participant on a run without a wish on the schedule can't be dragged off it (the previous system has no row for them)
-    expect(component.canDragSeat(9, 99)).toBe(false);
-
-    httpMock.expectNone(r => r.url.startsWith('/api/runs'));
+    expect(fixture.componentInstance.canDragSeat(9, 99)).toBe(false);
   });
 
   it("doesn't take a drop on another schedule's run", () => {
     const fixture = renderLoaded([schedule], signups);
     const component = fixture.componentInstance;
 
-    component.startRowDrag(dragEvent(), 9, signups[0].signups[1]);
+    component.startSeatDrag(dragEvent(), 9, fullRun, fullRun.seats[0]);
     const over = dragEvent();
     component.dragOverRun(over, 10, { ...emptyRun, id: 40, scheduleId: 10 });
 
@@ -525,21 +544,22 @@ describe('ActivityDetailComponent', () => {
     expect(component.hoveredRunId()).toBeNull();
   });
 
-  it('flashes the row red when the run refuses the participant', () => {
+  it('flashes the seat red when moving it is refused', () => {
     vi.useFakeTimers();
     const fixture = renderLoaded([schedule], signups);
     const component = fixture.componentInstance;
 
-    component.startRowDrag(dragEvent(), 9, signups[0].signups[1]);
-    component.dropOnRun(dragEvent(), 9, fullRun);
+    component.startSeatDrag(dragEvent(), 9, fullRun, fullRun.seats[0]);
+    component.dropOnRun(dragEvent(), 9, emptyRun);
     httpMock
-      .expectOne(r => r.url === '/api/runs/21/seats' && r.method === 'POST')
-      .flush({ message: 'The run cannot use more players' }, { status: 409, statusText: 'Conflict' });
+      .expectOne(r => r.url === '/api/runs/21/seats/11' && r.method === 'DELETE')
+      .flush({ message: 'The seat cannot be moved' }, { status: 409, statusText: 'Conflict' });
+    httpMock.expectNone(r => r.url === '/api/runs/20/seats');
 
-    expect(component.isFailed(9, 30)).toBe(true);
+    expect(component.isFailed(9, 11)).toBe(true);
     flushSchedules([schedule], signups);
     vi.advanceTimersByTime(700);
-    expect(component.isFailed(9, 30)).toBe(false);
+    expect(component.isFailed(9, 11)).toBe(false);
     vi.useRealTimers();
   });
 

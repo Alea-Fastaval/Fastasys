@@ -1221,15 +1221,15 @@
     "deleteConfirmTitle": "Delete activity?",
     "deleteConfirm": "Are you sure you want to delete",
     "createSchedule": "Create schedule",
-    "scheduleLegend": "Schedule: {{time}} (ID: {{id}})",
-    "scheduleEditTitle": "Edit/delete schedule for {{title}} (ID: {{id}})",
+    "scheduleLegend": "Schedule: {{time}}",
+    "scheduleEditTitle": "Edit/delete schedule for {{title}}",
     "scheduleDeleteConfirmTitle": "Delete schedule?",
     "scheduleDeleteConfirm": "Are you sure you want to delete this schedule?",
     "noMeetingRoom": "Ask at the information for room.",
     "scheduleFields": {
       "start": "Start",
       "end": "End",
-      "meetingRoom": "Meeting room"
+      "room": "Room"
     },
     "fields": {
       "id": "Id",
@@ -1613,6 +1613,7 @@
     "roomDetailsTitle": "Room details",
     "roomDetailsOverview": "Overview",
     "roomBookingStatus": "Room allocation",
+    "roomBookableOnly": "Only show bookable rooms",
     "roomBookable": "Bookable",
     "roomNotBookable": "Not bookable",
     "roomActivities": "Activities in this room",
@@ -1682,6 +1683,8 @@
     "roomAttributeOptions": "Options",
     "roomAttributeOption": "Option",
     "roomAttributeAddOption": "Add option",
+    "roomAttributeMoveOptionUp": "Move option up",
+    "roomAttributeMoveOptionDown": "Move option down",
     "roomAttributeRemoveOption": "Remove option",
     "roomAttributeOptionInUse": "This option is used by a room and cannot be removed.",
     "roomAttributeOptionsInvalid": "Add at least one option. Option names must be distinct.",

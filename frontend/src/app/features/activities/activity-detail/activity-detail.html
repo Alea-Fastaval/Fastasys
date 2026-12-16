@@ -3,6 +3,16 @@
     <app-button appearance="quiet" route="/activities" icon="arrow-left">
       {{ 'nav.activities' | translate }}</app-button
     >
+    @if (activity(); as a) { @if (canManage()) {
+    <div class="page-actions">
+      <app-button [route]="['/activities', a.id, 'edit']" icon="edit">
+        {{ 'activities.editDelete' | translate }}
+      </app-button>
+      <app-button [disabled]="busy()" (click)="openScheduleForm()" icon="calendar">
+        {{ 'activities.createSchedule' | translate }}
+      </app-button>
+    </div>
+    } }
   </header>
 
   @if (message(); as m) {
@@ -11,20 +21,7 @@
   <p class="page-message error" role="alert">{{ 'activities.messages.notFound' | translate }}</p>
   } @if (activity(); as a) {
   <app-card [title]="'activities.detailTitle' | translate">
-    <div class="card-actions">
-      <app-button [route]="['/activities', a.id, 'edit']" icon="edit">
-        {{ 'activities.editDelete' | translate }}
-      </app-button>
-      <app-button (click)="openScheduleForm()" icon="calendar">
-        {{ 'activities.createSchedule' | translate }}
-      </app-button>
-    </div>
-
     <dl class="field-list">
-      <div class="wide">
-        <dt>{{ 'activities.fields.id' | translate }}:</dt>
-        <dd>{{ a.id }}</dd>
-      </div>
       <div class="wide">
         <dt>{{ 'activities.fields.title' | translate }}:</dt>
         <dd>{{ a.title }}</dd>
@@ -131,71 +128,35 @@
     </dl>
   </app-card>
 
-  @if (scheduleForm(); as form) {
-  <app-card [title]="'activities.createSchedule' | translate">
-    <form class="schedule-form" #newScheduleForm="ngForm" (ngSubmit)="createSchedule()">
-      <div class="form-field">
-        <label for="activity-detail-start">{{ 'activities.scheduleFields.start' | translate }}</label>
-        <app-input
-          inputId="activity-detail-start"
-          type="datetime-local"
-          name="start"
-          required
-          [(ngModel)]="form.start"
-        />
+  @for (schedule of schedules(); track schedule.id) {
+  <app-card class="schedule" [class.inactive]="dragging() !== null && dragging()?.scheduleId !== schedule.id">
+    <header class="schedule-header">
+      <div class="schedule-summary">
+        <h3>
+          {{ 'activities.scheduleLegend' | translate: { time: (schedule.startTime | timeSpan: schedule.endTime : true) }
+          }}
+        </h3>
+        <p class="schedule-room">{{ schedule.roomName ?? ('activities.noMeetingRoom' | translate) }}</p>
       </div>
-      <div class="form-field">
-        <label for="activity-detail-end">{{ 'activities.scheduleFields.end' | translate }}</label>
-        <app-input inputId="activity-detail-end" type="datetime-local" name="end" required [(ngModel)]="form.end" />
-      </div>
-      <div class="form-field">
-        <label for="activity-detail-roomId">{{ 'activities.scheduleFields.meetingRoom' | translate }}</label>
-        <app-select inputId="activity-detail-roomId" name="roomId" [(ngModel)]="form.roomId">
-          @for (room of rooms(); track room.id) {
-          <app-select-option [value]="room.id" [label]="(room.name)" />
-          }
-        </app-select>
-      </div>
-      <div class="form-actions">
-        <app-button appearance="primary" type="submit" [disabled]="busy() || newScheduleForm.invalid">
-          {{ 'activities.createSchedule' | translate }}
+      @if (canManage()) {
+      <div class="schedule-actions">
+        <app-button [disabled]="busy()" (click)="setCancellation(schedule)">
+          {{ (schedule.isCancelled ? 'activities.restoreSchedule' : 'activities.cancelSchedule') | translate }}
         </app-button>
-        <app-button appearance="quiet" (click)="cancelScheduleForm()">
-          {{ 'activities.buttons.cancel' | translate }}
+        <app-button class="edit-schedule" [route]="['/activities', a.id, 'schedules', schedule.id, 'edit']" icon="edit">
+          {{ 'activities.editDelete' | translate }}
+        </app-button>
+        <app-button [disabled]="busy() || schedule.isCancelled" (click)="createRun(schedule)" icon="usergroup-add">
+          {{ 'runs.addRun' | translate }}
         </app-button>
       </div>
-    </form>
-  </app-card>
-  } @for (schedule of schedules(); track schedule.id) {
-  <app-card
-    class="schedule"
-    [class.inactive]="dragging() !== null && dragging()?.scheduleId !== schedule.id"
-    [title]="
-      'activities.scheduleLegend'
-        | translate: { time: (schedule.startTime | timeSpan: schedule.endTime : true), id: schedule.id.toString() }
-    "
-  >
-    <p class="meeting-room">{{ schedule.roomName ?? ('activities.noMeetingRoom' | translate) }}</p>
+      }
+    </header>
     @if (schedule.isCancelled) {
     <p class="cancelled-label">{{ 'activities.messages.cancelledHelp' | translate }}</p>
     }
-    <div class="card-actions">
-      @if (canManage()) {
-      <app-button [disabled]="busy()" (click)="setCancellation(schedule)">
-        {{ (schedule.isCancelled ? 'activities.restoreSchedule' : 'activities.cancelSchedule') | translate }}
-      </app-button>
-      }
-      <app-button class="edit-schedule" [route]="['/activities', a.id, 'schedules', schedule.id, 'edit']" icon="edit">
-        {{ 'activities.editDelete' | translate }}
-      </app-button>
-      <app-button [disabled]="busy() || schedule.isCancelled" (click)="createRun(schedule)" icon="usergroup-add">
-        {{ 'runs.addRun' | translate }}
-      </app-button>
-    </div>
 
-    <!-- The previous system: the runs on the left, the schedule's signups on the right. A row of the signups, or a participant on a
-         run, can be dragged onto a run of the same schedule; a participant dragged off a run and dropped anywhere else
-         leaves it. -->
+    <!-- Existing seats remain movable between runs; the signup list is read-only. -->
     <div class="schedule-body">
       <div class="runs">
         @for (run of schedule.runs; track run.id) {
@@ -263,9 +224,7 @@
         <table class="signup-pool">
           <thead>
             <tr>
-              <th class="icon">
-                <app-icon type="trophy" [ariaLabel]="'activities.signups.gameMaster' | translate" />
-              </th>
+              <th scope="col" class="icon" [attr.aria-label]="'activities.signups.gameMaster' | translate"></th>
               <th class="name">{{ 'activities.signups.name' | translate }}</th>
               <th>{{ 'activities.signups.priority' | translate }}</th>
               <th class="icon">
@@ -292,12 +251,7 @@
               [class.busy]="row.isBusy"
               [class.locked]="row.isLocked"
               [class.double-booked]="row.isDoubleBooked"
-              [class.draggable]="canDragRow(row)"
-              [class.failed]="isFailed(schedule.id, row.participantId)"
-              [attr.draggable]="canDragRow(row) ? 'true' : null"
               [title]="rowInfo(row)"
-              (dragstart)="startRowDrag($event, schedule.id, row)"
-              (dragend)="endDrag()"
             >
               <td class="icon">
                 @if (row.role === 'GameMaster') {
@@ -339,3 +293,50 @@
   </app-card>
   } }
 </div>
+
+<app-modal
+  [visible]="!!scheduleForm()"
+  [title]="'activities.createSchedule' | translate"
+  [centered]="true"
+  [closable]="!busy()"
+  [keyboard]="!busy()"
+  [maskClosable]="!busy()"
+  (cancelled)="cancelScheduleForm()"
+>
+  <ng-template>
+    @if (scheduleForm(); as form) {
+    <form class="schedule-form" #newScheduleForm="ngForm" (ngSubmit)="createSchedule()">
+      <div class="form-field">
+        <label for="activity-detail-start">{{ 'activities.scheduleFields.start' | translate }}</label>
+        <app-input
+          inputId="activity-detail-start"
+          type="datetime-local"
+          name="start"
+          required
+          [(ngModel)]="form.start"
+        />
+      </div>
+      <div class="form-field">
+        <label for="activity-detail-end">{{ 'activities.scheduleFields.end' | translate }}</label>
+        <app-input inputId="activity-detail-end" type="datetime-local" name="end" required [(ngModel)]="form.end" />
+      </div>
+      <div class="form-field room-field">
+        <label for="activity-detail-roomId">{{ 'activities.scheduleFields.room' | translate }}</label>
+        <app-select inputId="activity-detail-roomId" name="roomId" [(ngModel)]="form.roomId">
+          @for (room of rooms(); track room.id) {
+          <app-select-option [value]="room.id" [label]="(room.name)" />
+          }
+        </app-select>
+      </div>
+      <div class="form-actions">
+        <app-button [disabled]="busy()" (click)="cancelScheduleForm()">
+          {{ 'activities.buttons.cancel' | translate }}
+        </app-button>
+        <app-button appearance="primary" type="submit" [disabled]="busy() || newScheduleForm.invalid">
+          {{ 'activities.createSchedule' | translate }}
+        </app-button>
+      </div>
+    </form>
+    }
+  </ng-template>
+</app-modal>

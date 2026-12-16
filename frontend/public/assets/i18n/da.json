@@ -1285,15 +1285,15 @@
     "deleteConfirmTitle": "Slet aktivitet?",
     "deleteConfirm": "Er du sikker på du vil slette",
     "createSchedule": "Opret afvikling",
-    "scheduleLegend": "Afvikling: {{time}} (ID: {{id}})",
-    "scheduleEditTitle": "Ret/slet Afvikling for {{title}} (ID: {{id}})",
+    "scheduleLegend": "Afvikling: {{time}}",
+    "scheduleEditTitle": "Ret/slet afvikling for {{title}}",
     "scheduleDeleteConfirmTitle": "Slet afvikling?",
     "scheduleDeleteConfirm": "Er du sikker på du vil slette denne afvikling?",
     "noMeetingRoom": "Mødested: spørg venligst i informationen.",
     "scheduleFields": {
       "start": "Start",
       "end": "Slut",
-      "meetingRoom": "Mødelokale"
+      "room": "Lokale"
     },
     "fields": {
       "id": "Id",
@@ -1677,6 +1677,7 @@
     "roomDetailsTitle": "Vis lokale",
     "roomDetailsOverview": "Overblik",
     "roomBookingStatus": "Lokaletildeling",
+    "roomBookableOnly": "Vis kun lokaler, der kan bookes",
     "roomBookable": "Kan bookes",
     "roomNotBookable": "Kan ikke bookes",
     "roomActivities": "Aktiviteter i lokalet",
@@ -1746,6 +1747,8 @@
     "roomAttributeOptions": "Valgmuligheder",
     "roomAttributeOption": "Valgmulighed",
     "roomAttributeAddOption": "Tilføj valgmulighed",
+    "roomAttributeMoveOptionUp": "Flyt valgmulighed op",
+    "roomAttributeMoveOptionDown": "Flyt valgmulighed ned",
     "roomAttributeRemoveOption": "Fjern valgmulighed",
     "roomAttributeOptionInUse": "Valgmuligheden bruges af et lokale og kan ikke fjernes.",
     "roomAttributeOptionsInvalid": "Tilføj mindst én valgmulighed. Valgmulighederne skal have forskellige navne.",

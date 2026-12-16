@@ -15,11 +15,11 @@ import {
   ScheduleSignups,
   SignupPoolRow,
 } from '@shared/types';
-import { NotificationOutlet, Icon, Card, Button, Input, Select, SelectChoice } from '@shared/components';
+import { NotificationOutlet, Icon, Card, Button, Input, Select, SelectChoice, Modal } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso } from '@shared/utils';
-import { DragItem, SeatChange, canDragRow, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
+import { DragItem, SeatChange, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
 
 // datetime-local values in Copenhagen time
 export interface ScheduleForm {
@@ -39,6 +39,7 @@ export interface PageMessage {
   imports: [
     NotificationOutlet,
     Icon,
+    Modal,
     Select,
     SelectChoice,
     Button,
@@ -69,11 +70,9 @@ export class ActivityDetailComponent implements OnInit {
 
   // The "Tilmeldinger" tables, one per schedule
   public readonly signups = signal<ScheduleSignups[]>([]);
-  // Placing participants by dragging needs the right to edit activities (the previous system: Activity-admin, Infonaut, admin)
-  public readonly mayPlace = inject(AuthService).hasPrivilege('activity_edit');
   public readonly dragging = signal<DragItem | null>(null);
   public readonly hoveredRunId = signal<number | null>(null);
-  // "scheduleId-participantId" of a drop that was refused, for the red flash
+  // "scheduleId-participantId" of a rejected seat move, for the red flash
   public readonly failed = signal<string | null>(null);
 
   private activityId = '';
@@ -92,12 +91,14 @@ export class ActivityDetailComponent implements OnInit {
 
   // The previous system "Opret afvikling" opens a form with start, end and a meeting room; the first room is preselected
   public openScheduleForm(): void {
-    this.scheduleForm.set({ start: '', end: '', roomId: null });
+    if (!this.canManage() || this.busy() || this.scheduleForm()) return;
+    const draft: ScheduleForm = { start: '', end: '', roomId: null };
+    this.scheduleForm.set(draft);
     this.http.get<BookingRoomOption[]>('/api/rooms/booking-options').subscribe({
       next: rooms => {
         this.rooms.set(rooms);
         const form = this.scheduleForm();
-        if (form && form.roomId === null && rooms.length > 0) {
+        if (form === draft && form.roomId === null && rooms.length > 0) {
           this.scheduleForm.set({ ...form, roomId: rooms[0].id });
         }
       },
@@ -106,12 +107,12 @@ export class ActivityDetailComponent implements OnInit {
   }
 
   public cancelScheduleForm(): void {
-    this.scheduleForm.set(null);
+    if (!this.busy()) this.scheduleForm.set(null);
   }
 
   public createSchedule(): void {
     const form = this.scheduleForm();
-    if (!form) return;
+    if (!form || !this.canManage() || this.busy()) return;
 
     const startTime = conventionLocalToIso(form.start);
     const endTime = conventionLocalToIso(form.end);
@@ -190,19 +191,15 @@ export class ActivityDetailComponent implements OnInit {
     });
   }
 
-  // --- The "Tilmeldinger" tables and dragging participants onto runs (the previous system activity.js) ---
+  // --- Read-only signups and dragging seats between runs ---
 
   // The rows the table shows (participants who are on a team are hidden)
   public poolRows(scheduleId: number): SignupPoolRow[] {
     return visibleRows(this.allRows(scheduleId));
   }
 
-  public canDragRow(row: SignupPoolRow): boolean {
-    return this.mayPlace && canDragRow(row);
-  }
-
   public canDragSeat(scheduleId: number, participantId: number): boolean {
-    return this.mayPlace && canDragSeat(this.allRows(scheduleId), participantId);
+    return this.canManage() && canDragSeat(this.allRows(scheduleId), participantId);
   }
 
   // Hovering a row shows the participant's languages, age, wanted activities and note (the previous system's info popup)
@@ -219,11 +216,6 @@ export class ActivityDetailComponent implements OnInit {
 
   public isFailed(scheduleId: number, participantId: number): boolean {
     return this.failed() === `${scheduleId}-${participantId}`;
-  }
-
-  public startRowDrag(event: DragEvent, scheduleId: number, row: SignupPoolRow): void {
-    if (!this.canDragRow(row)) return;
-    this.startDrag(event, { scheduleId, participantId: row.participantId, role: row.role, fromRunId: null });
   }
 
   // A participant moved to another run keeps the role of their seat (agreed 2026-11-14)
@@ -279,10 +271,7 @@ export class ActivityDetailComponent implements OnInit {
     if (!change) return;
     const { participantId } = item;
     const add = change.add;
-    const remove$: Observable<unknown> =
-      change.removeFromRunId === null
-        ? of(null)
-        : this.http.delete(`/api/runs/${change.removeFromRunId}/seats/${participantId}`);
+    const remove$ = this.http.delete(`/api/runs/${change.removeFromRunId}/seats/${participantId}`);
     const add$: Observable<unknown> =
       add === null
         ? of(null)

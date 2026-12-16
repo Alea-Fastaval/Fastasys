@@ -306,6 +306,9 @@
         [value]="filter()"
         (valueChange)="filter.set($event)"
       />
+      <app-checkbox [checked]="bookableOnly()" (checkedChange)="bookableOnly.set($event)">
+        {{ 'resources.roomBookableOnly' | translate }}
+      </app-checkbox>
     </div>
     @if (loadFailed()) {
     <p class="panel-info" role="alert">
@@ -326,6 +329,9 @@
         <ng-template #tableHead>
           <tr>
             <th scope="col">{{ 'resources.roomName' | translate }}</th>
+            <th scope="col" class="room-bookable-column" [attr.aria-label]="'resources.roomBookable' | translate">
+              <app-icon type="calendar" [appTooltip]="'resources.roomBookable' | translate" />
+            </th>
             <th scope="col" class="room-description-heading">{{ 'resources.roomDescription' | translate }}</th>
             <th scope="col" class="room-compact-column">{{ 'resources.location' | translate }}</th>
             @for (key of ['resources.capacity', 'resources.roomSleepingCapacity']; track key) { @let label = key |
@@ -344,11 +350,24 @@
         <ng-template #tableBody>
           @for (room of roomTable.displayedRows; track room.id) { @let venue = venueMapFor(room);
           <tr>
-            <th scope="row">
-              <app-button class="room-name-link" size="small" appearance="quiet" (click)="openDetails(room)"
-                >{{ room.name }}</app-button
-              >
-            </th>
+            <th scope="row">{{ room.name }}</th>
+            <td class="room-bookable-column">
+              @if (isRoomBookable(room)) {
+              <app-icon
+                class="room-bookable-icon"
+                type="check"
+                [ariaLabel]="'resources.roomBookable' | translate"
+                [appTooltip]="'resources.roomBookable' | translate"
+              />
+              } @else {
+              <app-icon
+                class="room-not-bookable-icon"
+                type="minus-circle"
+                [ariaLabel]="'resources.roomNotBookable' | translate"
+                [appTooltip]="'resources.roomNotBookable' | translate"
+              />
+              }
+            </td>
             <td class="room-description">{{ room.description || '—' }}</td>
             <td class="room-compact-column">{{ roomLocationLabel(room, venue) || '—' }}</td>
             <td>{{ room.capacity }}</td>
@@ -370,7 +389,16 @@
                   [tooltip]="('resources.roomMapShow' | translate) + ': ' + room.name"
                   [route]="mapUrl(venue, room.id)"
                 />
-                } @if (mayEditRooms()) {
+                }
+                <app-button
+                  size="small"
+                  appearance="quiet"
+                  icon="eye"
+                  iconOnly
+                  [tooltip]="('resources.roomDetailsTitle' | translate) + ': ' + room.name"
+                  (click)="openDetails(room)"
+                />
+                @if (mayEditRooms()) {
                 <app-button
                   size="small"
                   appearance="quiet"
@@ -418,7 +446,7 @@
       [description]="room.description"
       [capacity]="room.capacity"
       [sleepingCapacity]="roomSleepingCapacity(room)"
-      [bookable]="room.isBookable ?? true"
+      [bookable]="isRoomBookable(room)"
       [mayEdit]="mayEditRooms()"
       [attributes]="readAttributes(room)"
       (edit)="openEdit(room)"
