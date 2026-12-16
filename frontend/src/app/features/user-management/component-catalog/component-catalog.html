@@ -157,22 +157,18 @@
           {{ 'catalog.disableStripedRows' | translate }}
         </app-checkbox>
       </div>
+      <p>{{ 'catalog.tableSortGuide' | translate }}</p>
       <app-table
         #sampleTable="fastasysTable"
         [disableStripedRows]="disableStriping()"
         [data]="tableRows()"
+        [columns]="tableColumns()"
+        multipleSort
         [showPagination]="false"
         [loading]="tableState() === 'loading'"
         [attr.aria-busy]="tableState() === 'loading'"
         size="small"
       >
-        <ng-template #tableHead>
-          <tr>
-            <th scope="col">{{ 'catalog.name' | translate }}</th>
-            <th appCellAlign scope="col" align="right">{{ 'catalog.capacity' | translate }}</th>
-            <th scope="col">{{ 'catalog.status' | translate }}</th>
-          </tr>
-        </ng-template>
         <ng-template #tableBody>
           @for (row of sampleTable.displayedRows; track row.id) {
           <tr>

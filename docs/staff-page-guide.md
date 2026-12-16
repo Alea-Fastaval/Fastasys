@@ -113,3 +113,27 @@ runs them.
 - Run frontend format, lint, test and build checks. For a meaningful
   visual change, show screenshots of the rendered Fastasys build with
   synthetic data, not just the design mock.
+
+### Sortable and filterable tables
+
+Use the shared `app-table` `columns` input for this variant. Pass the table an array
+of `TableColumn<Row>` descriptions in the same order as the cells rendered in
+`#tableBody`. Each description has a stable `key`, a translated `title`, and
+optional `align`, `sort`, and `filter`. The table creates the heading instead of
+using the optional `#tableHead` template. Leave `columns` unset for existing tables
+that need fully custom headings.
+
+- A `sort` comparator compares two rows in ascending order. The shared table cycles
+  through ascending, descending and no sort. Without `multipleSort` only one column
+  can be active. With it, selecting the first heading sets first priority;
+  selecting another sets the next priority. The numbers next to active headings
+  show that order. Clear and reselect a column to move it to the end of the sort.
+- A `filter` supplies its `options` (translated label and stable primitive value)
+  and a `matches(row, value)` predicate. Options in one column match any selected
+  value, while filters in different columns all apply. Set `multiple: false` for
+  radio-button selection.
+- Render `table.displayedRows` from the template reference
+  `#table="fastasysTable"` so sorting and filtering run before client-side pagination,
+  or on the complete supplied list when pagination is hidden. These controls
+  process the supplied rows and do not implement a server-side query. The **Tables**
+  section of the Component Catalog has a working example.

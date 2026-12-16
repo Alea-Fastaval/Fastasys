@@ -9,6 +9,7 @@ import {
   DatePicker,
   Icon,
   Table,
+  type TableColumn,
   Notifications,
   Badge,
   Button,
@@ -67,6 +68,7 @@ export class ComponentCatalogComponent {
   readonly rows = [
     { id: 'a', name: 'catalog.sampleRoom', quantity: 24, status: 'success' },
     { id: 'b', name: 'catalog.sampleWorkshop', quantity: 12, status: 'warning' },
+    { id: 'c', name: 'catalog.sampleQuietRoom', quantity: 12, status: 'success' },
   ] as const;
   readonly options = computed(() => {
     this.i18n.translations();
@@ -81,6 +83,31 @@ export class ComponentCatalogComponent {
   readonly tableStates = ['data', 'empty', 'loading'] as const;
   readonly disableStriping = signal(false);
   readonly tableState = signal<'data' | 'empty' | 'loading'>('data');
+  readonly tableColumns = computed<readonly TableColumn<(typeof this.rows)[number]>[]>(() => [
+    {
+      key: 'name',
+      title: this.i18n.translate('catalog.name'),
+      sort: (left, right) =>
+        this.i18n.translate(left.name).localeCompare(this.i18n.translate(right.name), this.i18n.currentLang()),
+    },
+    {
+      key: 'quantity',
+      title: this.i18n.translate('catalog.capacity'),
+      align: 'right',
+      sort: (left, right) => left.quantity - right.quantity,
+    },
+    {
+      key: 'status',
+      title: this.i18n.translate('catalog.status'),
+      filter: {
+        options: (['success', 'warning'] as const).map(value => ({
+          label: this.i18n.translate('catalog.badge.' + value),
+          value,
+        })),
+        matches: (row, value) => row.status === value,
+      },
+    },
+  ]);
   readonly tableRows = computed(() => (this.tableState() === 'data' ? [...this.rows] : []));
   readonly exampleDate = signal<Date | null>(new Date(2027, 2, 24));
 
