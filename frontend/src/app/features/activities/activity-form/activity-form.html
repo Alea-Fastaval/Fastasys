@@ -20,14 +20,13 @@
     }
 
     <form #activityForm="ngForm" (ngSubmit)="submit()">
-      @if (activityId() !== null) {
-      <p><strong>{{ 'activities.fields.id' | translate }}:</strong> {{ activityId() }}</p>
-      }
-
       <div class="form-grid">
         <div class="form-field wide">
-          <label for="activity-form-title">{{ 'activities.fields.title' | translate }}</label>
-          <app-input inputId="activity-form-title" name="title" [(ngModel)]="f.title" maxlength="256" />
+          <label for="activity-form-title">{{ 'activities.fields.title' | translate }} *</label>
+          <app-input inputId="activity-form-title" name="title" [(ngModel)]="f.title" maxlength="256" required />
+          @if (!f.title.trim()) {
+          <small class="form-hint">{{ 'activities.titleRequired' | translate }}</small>
+          }
         </div>
 
         <div class="form-field wide">
@@ -43,11 +42,6 @@
         <div class="form-field wide">
           <label for="activity-form-author">{{ 'activities.fields.author' | translate }}</label>
           <app-input inputId="activity-form-author" name="author" [(ngModel)]="f.author" maxlength="256" />
-        </div>
-
-        <div class="form-field">
-          <label for="activity-form-wordPressId">{{ 'activities.fields.wordPressId' | translate }}</label>
-          <app-input inputId="activity-form-wordPressId" type="number" name="wordPressId" [(ngModel)]="f.wordPressId" />
         </div>
 
         <div class="form-field">
@@ -265,7 +259,7 @@
       </div>
 
       <div class="form-actions">
-        <app-button appearance="primary" type="submit" [disabled]="busy() || activityForm.invalid">
+        <app-button appearance="primary" type="submit" [disabled]="busy() || activityForm.invalid || !f.title.trim()">
           {{ (activityId() === null ? 'activities.buttons.create' : 'activities.buttons.update') | translate }}
         </app-button>
         <app-button appearance="quiet" (click)="cancel()"> {{ 'activities.buttons.cancel' | translate }} </app-button>

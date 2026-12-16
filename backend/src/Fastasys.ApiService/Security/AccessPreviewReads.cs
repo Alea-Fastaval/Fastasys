@@ -14,6 +14,7 @@ internal static class AccessPreviewReads
         "ActivitiesController.GetAll",
         "ActivitiesController.GetSchedule",
         "ActivitiesController.GetSchedules",
+        "ActivitySettingsController.Defaults",
         "ActivitySettingsController.Get",
         "ActivitySignupsController.Get",
         "AnnualCalendarController.List",

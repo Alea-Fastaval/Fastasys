@@ -19,6 +19,7 @@ import { NotificationOutlet, Icon, Card, Button, Input, Select, SelectChoice, Mo
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso } from '@shared/utils';
+import { activityErrorKey } from '../activity-errors';
 import { DragItem, SeatChange, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
 
 // datetime-local values in Copenhagen time
@@ -65,6 +66,7 @@ export class ActivityDetailComponent implements OnInit {
   public readonly schedules = signal<ActivitySchedule[]>([]);
   public readonly rooms = signal<BookingRoomOption[]>([]);
   public readonly scheduleForm = signal<ScheduleForm | null>(null);
+  public readonly pendingCancellation = signal<ActivitySchedule | null>(null);
   public readonly message = signal<PageMessage | null>(null);
   public readonly busy = signal(false);
 
@@ -89,20 +91,14 @@ export class ActivityDetailComponent implements OnInit {
     });
   }
 
-  // The previous system "Opret afvikling" opens a form with start, end and a meeting room; the first room is preselected
+  // a room must be chosen explicitly for a new occurrence.
   public openScheduleForm(): void {
     if (!this.canManage() || this.busy() || this.scheduleForm()) return;
     const draft: ScheduleForm = { start: '', end: '', roomId: null };
     this.scheduleForm.set(draft);
     this.http.get<BookingRoomOption[]>('/api/rooms/booking-options').subscribe({
-      next: rooms => {
-        this.rooms.set(rooms);
-        const form = this.scheduleForm();
-        if (form === draft && form.roomId === null && rooms.length > 0) {
-          this.scheduleForm.set({ ...form, roomId: rooms[0].id });
-        }
-      },
-      error: err => console.error('Failed to load rooms:', err),
+      next: rooms => this.rooms.set(rooms),
+      error: err => this.show('error', 'activities.messages.' + activityErrorKey(err, 'roomOptionsFailed')),
     });
   }
 
@@ -116,8 +112,12 @@ export class ActivityDetailComponent implements OnInit {
 
     const startTime = conventionLocalToIso(form.start);
     const endTime = conventionLocalToIso(form.end);
-    if (!startTime || !endTime) {
-      this.show('error', 'activities.messages.scheduleCreateFailed');
+    if (!startTime || !endTime || startTime >= endTime) {
+      this.show('error', 'activities.messages.invalidScheduleTimes');
+      return;
+    }
+    if (form.roomId === null) {
+      this.show('error', 'activities.messages.scheduleRoomRequired');
       return;
     }
 
@@ -129,7 +129,7 @@ export class ActivityDetailComponent implements OnInit {
         this.show('success', 'activities.messages.scheduleCreated');
         this.loadSchedules();
       },
-      error: () => this.show('error', 'activities.messages.scheduleCreateFailed'),
+      error: err => this.show('error', 'activities.messages.' + activityErrorKey(err, 'scheduleCreateFailed')),
     });
   }
 
@@ -149,9 +149,18 @@ export class ActivityDetailComponent implements OnInit {
 
   public setCancellation(schedule: ActivitySchedule): void {
     if (!this.canManage() || this.busy()) return;
+    this.pendingCancellation.set(schedule);
+  }
+
+  public dismissCancellation(): void {
+    if (!this.busy()) this.pendingCancellation.set(null);
+  }
+
+  public confirmCancellation(): void {
+    const schedule = this.pendingCancellation();
+    if (!schedule || !this.canManage() || this.busy()) return;
+    this.pendingCancellation.set(null);
     const isCancelled = !schedule.isCancelled;
-    const confirmKey = isCancelled ? 'activities.cancelScheduleConfirm' : 'activities.restoreScheduleConfirm';
-    if (!confirm(this.translation.translate(confirmKey))) return;
     this.busy.set(true);
     this.http
       .put<ActivitySchedule>(`/api/activities/${this.activityId}/schedules/${schedule.id}/cancellation`, {
@@ -165,10 +174,11 @@ export class ActivityDetailComponent implements OnInit {
           });
           this.loadSchedules();
         },
-        error: () =>
+        error: err =>
           this.show(
             'error',
-            isCancelled ? 'activities.messages.scheduleCancelFailed' : 'activities.messages.scheduleRestoreFailed',
+            'activities.messages.' +
+              activityErrorKey(err, isCancelled ? 'scheduleCancelFailed' : 'scheduleRestoreFailed'),
           ),
       });
   }

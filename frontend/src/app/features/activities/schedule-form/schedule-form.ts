@@ -7,7 +7,8 @@ import { Activity, ActivitySchedule, BookingRoomOption, UpdateScheduleDto } from
 import { Notifications, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { conventionLocalToIso, toConventionLocalInput } from '@shared/utils';
-import { ScheduleForm } from '../activity-detail/activity-detail';
+import type { ScheduleForm } from '../activity-detail/activity-detail';
+import { activityErrorKey } from '../activity-errors';
 
 // The message after a failed delete. The API refuses a schedule with runs or signups with 409; "signups" says which.
 export function deleteErrorKey(err: HttpErrorResponse): string {
@@ -24,12 +25,6 @@ export function toScheduleForm(schedule: ActivitySchedule): ScheduleForm {
     end: toConventionLocalInput(schedule.endTime),
     roomId: schedule.roomId,
   };
-}
-
-// The previous system room select has no empty option, so for a schedule without a meeting room the browser shows the
-// first room, and "Opdater" saves that room
-export function withDefaultRoom(form: ScheduleForm, rooms: BookingRoomOption[]): ScheduleForm {
-  return form.roomId === null && rooms.length > 0 ? { ...form, roomId: rooms[0].id } : form;
 }
 
 // The previous system aktivitet/editafvikling/:id: (start, slut and mødelokale; Opdater, Fortryd and Slet) and its delete
@@ -78,12 +73,12 @@ export class ScheduleFormComponent implements OnInit {
   // The previous system returns to the activity with a success or an error message
   public submit(): void {
     const form = this.form();
-    if (!form) return;
+    if (!form || this.busy()) return;
 
     const startTime = conventionLocalToIso(form.start);
     const endTime = conventionLocalToIso(form.end);
-    if (!startTime || !endTime) {
-      this.returnToActivity('error', 'scheduleUpdateFailed');
+    if (!startTime || !endTime || startTime >= endTime) {
+      this.notifications.showTranslated('error', 'activities.messages.invalidScheduleTimes');
       return;
     }
 
@@ -91,7 +86,13 @@ export class ScheduleFormComponent implements OnInit {
     this.busy.set(true);
     this.http.put<ActivitySchedule>(this.scheduleUrl(), dto).subscribe({
       next: () => this.returnToActivity('success', 'scheduleUpdated'),
-      error: () => this.returnToActivity('error', 'scheduleUpdateFailed'),
+      error: err => {
+        this.busy.set(false);
+        this.notifications.showTranslated(
+          'error',
+          'activities.messages.' + activityErrorKey(err, 'scheduleUpdateFailed'),
+        );
+      },
     });
   }
 
@@ -121,12 +122,9 @@ export class ScheduleFormComponent implements OnInit {
 
   private loadRooms(): void {
     this.http.get<BookingRoomOption[]>('/api/rooms/booking-options').subscribe({
-      next: rooms => {
-        this.rooms.set(rooms);
-        const form = this.form();
-        if (form) this.form.set(withDefaultRoom(form, rooms));
-      },
-      error: err => console.error('Failed to load rooms:', err),
+      next: rooms => this.rooms.set(rooms),
+      error: err =>
+        this.notifications.showTranslated('error', 'activities.messages.' + activityErrorKey(err, 'roomOptionsFailed')),
     });
   }
 

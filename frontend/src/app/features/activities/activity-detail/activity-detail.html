@@ -35,10 +35,7 @@
         <dd>{{ a.author }}</dd>
       </div>
 
-      <div>
-        <dt>{{ 'activities.fields.wordPressId' | translate }}:</dt>
-        <dd>{{ a.wordPressId }}</dd>
-      </div>
+      <div></div>
       <div>
         <dt>{{ 'activities.fields.type' | translate }}:</dt>
         <dd>{{ 'activities.types.' + a.type | translate }}</dd>
@@ -296,6 +293,7 @@
 
 <app-modal
   [visible]="!!scheduleForm()"
+  [footer]="null"
   [title]="'activities.createSchedule' | translate"
   [centered]="true"
   [closable]="!busy()"
@@ -321,7 +319,7 @@
         <app-input inputId="activity-detail-end" type="datetime-local" name="end" required [(ngModel)]="form.end" />
       </div>
       <div class="form-field room-field">
-        <label for="activity-detail-roomId">{{ 'activities.scheduleFields.room' | translate }}</label>
+        <label for="activity-detail-roomId">{{ 'activities.scheduleFields.room' | translate }} *</label>
         <app-select inputId="activity-detail-roomId" name="roomId" [(ngModel)]="form.roomId">
           @for (room of rooms(); track room.id) {
           <app-select-option [value]="room.id" [label]="(room.name)" />
@@ -332,11 +330,33 @@
         <app-button [disabled]="busy()" (click)="cancelScheduleForm()">
           {{ 'activities.buttons.cancel' | translate }}
         </app-button>
-        <app-button appearance="primary" type="submit" [disabled]="busy() || newScheduleForm.invalid">
+        <app-button
+          appearance="primary"
+          type="submit"
+          [disabled]="busy() || newScheduleForm.invalid || form.roomId === null"
+        >
           {{ 'activities.createSchedule' | translate }}
         </app-button>
       </div>
     </form>
     }
+  </ng-template>
+</app-modal>
+
+<app-modal
+  [visible]="pendingCancellation() !== null"
+  [title]="(pendingCancellation()?.isCancelled ? 'activities.restoreSchedule' : 'activities.cancelSchedule') | translate"
+  [cancelText]="'activities.buttons.cancel' | translate"
+  [okText]="(pendingCancellation()?.isCancelled ? 'activities.restoreSchedule' : 'activities.cancelSchedule') | translate"
+  [okDanger]="!pendingCancellation()?.isCancelled"
+  [centered]="true"
+  (cancelled)="dismissCancellation()"
+  (confirmed)="confirmCancellation()"
+>
+  <ng-template>
+    <p>
+      {{ (pendingCancellation()?.isCancelled ? 'activities.restoreScheduleConfirm' : 'activities.cancelScheduleConfirm')
+      | translate }}
+    </p>
   </ng-template>
 </app-modal>

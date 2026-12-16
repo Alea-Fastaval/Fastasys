@@ -747,6 +747,7 @@
       "other": "Øvrige rettigheder"
     },
     "named": {
+      "activity_settings_edit": "Redigér aktivitetsindstillinger",
       "annual_calendar_edit": "Redigér årshjulet",
       "sales_outlet_view": "Se salgssteder",
       "sales_outlet_edit": "Redigér salgssteder",
@@ -1315,7 +1316,8 @@
     "scheduleEditTitle": "Ret/slet afvikling for {{title}}",
     "scheduleDeleteConfirmTitle": "Slet afvikling?",
     "scheduleDeleteConfirm": "Er du sikker på du vil slette denne afvikling?",
-    "noMeetingRoom": "Mødested: spørg venligst i informationen.",
+    "titleRequired": "Tilføj en dansk titel for at kunne gemme aktiviteten.",
+    "noMeetingRoom": "Intet lokale valgt.",
     "scheduleFields": {
       "start": "Start",
       "end": "Slut",
@@ -1393,6 +1395,15 @@
       "scheduleCreated": "Afviklingen blev oprettet.",
       "scheduleCreateFailed": "Kunne ikke oprette afviklingen.",
       "scheduleUpdated": "Afviklingen blev opdateret.",
+      "readOnlyPreview": "Du ser Fastasys som en anden bruger (kun læsning). Skift tilbage til din egen adgang for at gemme.",
+      "editForbidden": "Du har ikke rettighed til at ændre aktiviteter eller afviklinger.",
+      "editSignInAgain": "Log ind igen for at gemme dine ændringer.",
+      "invalidScheduleTimes": "Udfyld start og slut. Tidspunktet for slut skal være efter start.",
+      "unknownScheduleRoom": "Det valgte lokale findes ikke længere. Vælg et andet.",
+      "duplicateScheduleTimes": "Aktiviteten har allerede en afvikling med den start- og sluttid.",
+      "restoreRoomOccupied": "Afviklingen kan ikke genåbnes, fordi et af holdenes lokaler er optaget.",
+      "scheduleRoomRequired": "Vælg et lokale til afviklingen.",
+      "roomOptionsFailed": "Lokalerne kunne ikke hentes. Prøv igen.",
       "scheduleUpdateFailed": "Kunne ikke opdatere afviklingen.",
       "scheduleNotUpdated": "Afviklingen blev ikke opdateret.",
       "scheduleDeleted": "Afviklingen blev slettet.",

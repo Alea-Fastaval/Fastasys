@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { describe, afterEach, it, expect, vi } from 'vitest';
 import { Activity, ActivitySchedule, BookingRoomOption } from '@shared/types';
 import { Notifications } from '@shared/components';
-import { ScheduleFormComponent, toScheduleForm, withDefaultRoom } from './schedule-form';
+import { ScheduleFormComponent, toScheduleForm } from './schedule-form';
 
 const activity = { id: 5, title: 'Testscenarie' } as Activity;
 
@@ -42,22 +42,6 @@ describe('toScheduleForm across the switch to summer time (28 March 2027)', () =
   it('fills in each end in its own offset', () => {
     const night = { ...schedule, startTime: '2027-03-27T22:00:00Z', endTime: '2027-03-28T02:00:00Z' };
     expect(toScheduleForm(night)).toMatchObject({ start: '2027-03-27T23:00', end: '2027-03-28T04:00' });
-  });
-});
-
-describe('withDefaultRoom', () => {
-  const form = { start: '2027-03-24T10:00', end: '2027-03-24T14:00' };
-
-  it('selects the first room for a schedule without a meeting room, like the previous system select', () => {
-    expect(withDefaultRoom({ ...form, roomId: null }, rooms).roomId).toBe(4);
-  });
-
-  it("keeps the schedule's own meeting room", () => {
-    expect(withDefaultRoom({ ...form, roomId: 6 }, rooms).roomId).toBe(6);
-  });
-
-  it('leaves the room empty when there are no rooms', () => {
-    expect(withDefaultRoom({ ...form, roomId: null }, []).roomId).toBeNull();
   });
 });
 
@@ -116,11 +100,11 @@ describe('ScheduleFormComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('activities.scheduleEditTitle');
   });
 
-  it('selects the first room when the schedule has no meeting room', async () => {
+  it('preserves an unassigned room until the editor chooses a room', async () => {
     const { component } = await setup();
     load({ ...schedule, roomId: null, roomName: null });
 
-    expect(component.form()?.roomId).toBe(4);
+    expect(component.form()?.roomId).toBeNull();
   });
 
   it('"Opdater" sends the Copenhagen times as UTC and returns to the activity with a success message', async () => {
@@ -170,7 +154,7 @@ describe('ScheduleFormComponent', () => {
     req.flush(schedule);
   });
 
-  it('returns to the activity with the previous system error when the update is refused', async () => {
+  it('stays on the form and explains a conflicting schedule', async () => {
     const { component, navigate, flash } = await setup();
     load();
 
@@ -182,8 +166,8 @@ describe('ScheduleFormComponent', () => {
         { status: 409, statusText: 'Conflict' },
       );
 
-    expect(navigate).toHaveBeenCalledWith(['/activities', '5']);
-    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.scheduleUpdateFailed');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.duplicateScheduleTimes');
   });
 
   it('reports the update as failed without calling the server when a time is not a date and time', async () => {
@@ -194,8 +178,8 @@ describe('ScheduleFormComponent', () => {
     component.submit();
 
     httpMock.expectNone(r => r.method === 'PUT');
-    expect(navigate).toHaveBeenCalledWith(['/activities', '5']);
-    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.scheduleUpdateFailed');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(flash).toHaveBeenLastCalledWith('error', 'activities.messages.invalidScheduleTimes');
   });
 
   it('"Fortryd" returns to the activity with "Afviklingen blev ikke opdateret."', async () => {
