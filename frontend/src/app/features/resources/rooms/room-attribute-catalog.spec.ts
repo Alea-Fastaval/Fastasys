@@ -181,6 +181,31 @@ describe('Room attribute dropdown options', () => {
     http.verify();
   });
 
+  it('reorders existing options without changing their IDs or deleting an option in use', () => {
+    const { fixture, page, http, received, click, submit } = setup();
+    fixture.componentRef.setInput('definitions', [dropdown]);
+    fixture.componentRef.setInput('usedOptions', new Map([[33, new Map([[dropdown.options[0].id, ['B34']]])]]));
+    fixture.detectChanges();
+    click('button[aria-label="resources.roomAttributeEdit: Fløj"]');
+    expect(
+      page.querySelector<HTMLButtonElement>('button[aria-label="resources.roomAttributeMoveOptionUp: Nord"]')?.disabled,
+    ).toBe(true);
+    expect(
+      page.querySelector<HTMLButtonElement>('button[aria-label="resources.roomAttributeMoveOptionDown: Syd"]')
+        ?.disabled,
+    ).toBe(true);
+    click('button[aria-label="resources.roomAttributeMoveOptionDown: Nord"]');
+    click('button[aria-label="resources.roomAttributeMoveOptionUp: Nord"]');
+    click('button[aria-label="resources.roomAttributeMoveOptionUp: Syd"]');
+    const order = [...dropdown.options].reverse();
+    submit();
+    const request = http.expectOne({ method: 'PUT', url: `${ROOM_ATTRIBUTES_API}/33` });
+    expect(request.request.body).toEqual({ name: 'Fløj', type: 'dropdown', options: order });
+    request.flush({ ...dropdown, options: order });
+    expect(received[0]?.[0].options).toEqual(order);
+    http.verify();
+  });
+
   it('keeps assigned options and saves a rename under the original ID', async () => {
     const { fixture, page, http, click, fill, submit } = setup();
     fixture.componentRef.setInput('definitions', [dropdown]);

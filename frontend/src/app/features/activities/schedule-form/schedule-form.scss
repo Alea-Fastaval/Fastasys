@@ -13,3 +13,7 @@
   display: flex;
   gap: 0.75rem;
 }
+
+.room-field {
+  flex: 0 1 min(100%, 22rem);
+}

@@ -16,7 +16,7 @@
     </div>
   </app-card>
   } @else if (form(); as f) {
-  <app-card [title]="'activities.scheduleEditTitle' | translate: { title: activityTitle(), id: scheduleId }">
+  <app-card [title]="'activities.scheduleEditTitle' | translate: { title: activityTitle() }">
     <form class="schedule-form" #editScheduleForm="ngForm" (ngSubmit)="submit()">
       <div class="form-field">
         <label for="schedule-form-start">{{ 'activities.scheduleFields.start' | translate }}</label>
@@ -26,8 +26,8 @@
         <label for="schedule-form-end">{{ 'activities.scheduleFields.end' | translate }}</label>
         <app-input inputId="schedule-form-end" type="datetime-local" name="end" required [(ngModel)]="f.end" />
       </div>
-      <div class="form-field">
-        <label for="schedule-form-roomId">{{ 'activities.scheduleFields.meetingRoom' | translate }}</label>
+      <div class="form-field room-field">
+        <label for="schedule-form-roomId">{{ 'activities.scheduleFields.room' | translate }}</label>
         <app-select inputId="schedule-form-roomId" name="roomId" [(ngModel)]="f.roomId">
           @for (room of rooms(); track room.id) {
           <app-select-option [value]="room.id" [label]="(room.name)" />

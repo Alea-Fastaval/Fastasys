@@ -16,6 +16,8 @@ async function setup() {
     'resources.roomSiteSportsCentre': 'Idrætscenteret',
     'resources.roomAttributeNo': 'Nej',
     'resources.roomAttributeYes': 'Ja',
+    'resources.roomBookable': 'Kan bookes',
+    'resources.roomNotBookable': 'Kan ikke bookes',
   };
   TestBed.configureTestingModule({
     providers: [
@@ -62,6 +64,7 @@ async function setup() {
       capacity: 0,
       allowsSleeping: false,
       sleepingCapacity: 88,
+      isBookable: false,
       attributes: [{ definitionId: 1, value: 'rpg-id' }],
     },
   ]);
@@ -86,7 +89,7 @@ async function setup() {
     return Array.from(page.querySelectorAll('tbody th[scope="row"]'), row => row.textContent?.trim());
   }
 
-  return { fixture, page, search };
+  return { fixture, page, search, http };
 }
 
 describe('Room table search', () => {
@@ -116,5 +119,36 @@ describe('Room table search', () => {
     expect(await search('rollespil')).toEqual(['Beta']);
     expect(await search('alfa')).toEqual([]);
     expect(await search('   ')).toEqual(['Beta']);
+  });
+});
+
+describe('Room actions and bookability', () => {
+  it('offers the read-only room overview from an explicit action, not the room name', async () => {
+    const { fixture, page, http } = await setup();
+    expect(page.querySelector('tbody th[scope="row"] button')).toBeNull();
+    const view = page.querySelector<HTMLButtonElement>('button[aria-label="resources.roomDetailsTitle: Alfa"]');
+    expect(view).not.toBeNull();
+    view?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    http.expectOne('/api/rooms/1/activities').flush([]);
+    http.verify();
+  });
+
+  it('indicates bookability and combines the booking filter with search and site', async () => {
+    const { fixture, page, search } = await setup();
+    expect(page.querySelector('tbody .room-bookable-column [aria-label="Kan bookes"]')).not.toBeNull();
+    expect(page.querySelector('tbody .room-bookable-column [aria-label="Kan ikke bookes"]')).not.toBeNull();
+    const filter = page.querySelector<HTMLInputElement>('.filters input[type="checkbox"]');
+    expect(filter).not.toBeNull();
+    filter?.click();
+    fixture.detectChanges();
+    expect(await search('rollespil')).toEqual(['Alfa']);
+    selectLabel(fixture, page.querySelector('.filters app-select'), 'Hobro Idrætscenter');
+    expect(await search('rollespil')).toEqual([]);
+    filter?.click();
+    fixture.detectChanges();
+    expect(await search('rollespil')).toEqual(['Beta']);
   });
 });
