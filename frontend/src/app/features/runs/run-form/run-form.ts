@@ -9,6 +9,11 @@ import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { bookingRoomOptions, shownRoom } from '../../resources/rooms/booking-room-options';
 
+// The previous system shows a room as trim("beskrivelse, omraade, skole", ' ,'); Fastasys rooms have a name and a location
+export function roomLabel(room: Pick<RunRoom, 'name' | 'location'>): string {
+  return `${room.name}, ${room.location}`.replace(/^[ ,]+|[ ,]+$/g, '');
+}
+
 // The previous system hold/edit/:id: (only the room can be changed) and its delete confirmation
 @Component({
   selector: 'app-run-form',

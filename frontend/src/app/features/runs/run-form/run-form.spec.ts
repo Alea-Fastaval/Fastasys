@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { describe, afterEach, it, expect, vi } from 'vitest';
 import { Run, RunRoom } from '@shared/types';
 import { Notifications } from '@shared/components';
-import { RunFormComponent } from './run-form';
+import { RunFormComponent, roomLabel } from './run-form';
 
 const run: Run = {
   id: 7,
@@ -28,6 +28,14 @@ const rooms: RunRoom[] = [
   { id: 1, name: 'Lokale 1', location: 'Bygning A' },
   { id: 3, name: 'Lokale 3', location: '' },
 ];
+
+describe('roomLabel', () => {
+  it('joins name and location and trims spaces and commas at the ends, like the previous system', () => {
+    expect(roomLabel({ name: 'Lokale 1', location: 'Bygning A' })).toBe('Lokale 1, Bygning A');
+    expect(roomLabel({ name: 'Lokale 1', location: '' })).toBe('Lokale 1');
+    expect(roomLabel({ name: '', location: 'Bygning A' })).toBe('Bygning A');
+  });
+});
 
 describe('RunFormComponent', () => {
   let httpMock: HttpTestingController;
