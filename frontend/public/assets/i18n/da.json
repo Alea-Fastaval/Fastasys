@@ -1,6 +1,13 @@
 {
   "activityLists": {
-    "activityDescription": "Find aktiviteter og se deres afviklinger og synlighed.",
+    "activityDescription": "Find aktiviteter efter navn eller type.",
+    "actions": "Handlinger",
+    "editActivity": "Rediger",
+    "viewActivity": "Se aktivitet",
+    "deleteActivity": "Slet aktivitet",
+    "confirmDelete": "Vil du slette „{{title}}“? Det kan ikke fortrydes.",
+    "otherRoomLocation": "Øvrige lokaler",
+    "currentRoom": "Nuværende lokale: {{room}} (kan ikke bookes på ny).",
     "teamDescription": "Find hold og deres spillelokaler for hver afvikling.",
     "searchActivities": "Søg efter aktivitet",
     "loadActivitiesFailed": "Kunne ikke hente aktiviteterne.",
@@ -1426,6 +1433,8 @@
       "editForbidden": "Du har ikke rettighed til at ændre aktiviteter eller afviklinger.",
       "editSignInAgain": "Log ind igen for at gemme dine ændringer.",
       "invalidScheduleTimes": "Udfyld start og slut. Tidspunktet for slut skal være efter start.",
+      "deleteHasSchedules": "Aktiviteten kan ikke slettes, fordi den har afviklinger.",
+      "scheduleRoomNotBookable": "Lokalet kan ikke bookes. Vælg et andet lokale.",
       "unknownScheduleRoom": "Det valgte lokale findes ikke længere. Vælg et andet.",
       "duplicateScheduleTimes": "Aktiviteten har allerede en afvikling med den start- og sluttid.",
       "restoreRoomOccupied": "Afviklingen kan ikke genåbnes, fordi et af holdenes lokaler er optaget.",

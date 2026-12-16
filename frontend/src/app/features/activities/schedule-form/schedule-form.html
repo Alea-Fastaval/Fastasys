@@ -47,12 +47,16 @@
               inputId="schedule-form-roomId"
               name="roomId"
               [placeholder]="'activities.noMeetingRoom' | translate"
-              [(ngModel)]="f.roomId"
+              [ngModel]="shownRoom(rooms(), f.roomId)"
+              (ngModelChange)="f.roomId = $event"
+              [options]="roomChoices()"
+              searchable
+            />
+            @if (f.roomId !== null && shownRoom(rooms(), f.roomId) === null && existingMeetingRoom()) {
+            <small class="form-hint"
+              >{{ 'activityLists.currentRoom' | translate: { room: existingMeetingRoom() ?? '' } }}</small
             >
-              @for (room of rooms(); track room.id) {
-              <app-select-option [value]="room.id" [label]="room.name" />
-              }
-            </app-select>
+            }
             <small class="form-hint">{{ 'activities.editor.meetingPlaceHelp' | translate }}</small>
           </div>
         </div>
@@ -85,13 +89,17 @@
             <app-select
               inputId="schedule-form-briefing-room"
               name="briefingRoomId"
-              [(ngModel)]="f.briefingRoomId"
+              [ngModel]="shownRoom(rooms(), f.briefingRoomId)"
+              (ngModelChange)="f.briefingRoomId = $event"
               [placeholder]="'activities.noMeetingRoom' | translate"
+              [options]="roomChoices()"
+              searchable
+            />
+            @if (f.briefingRoomId !== null && shownRoom(rooms(), f.briefingRoomId) === null && existingBriefingRoom()) {
+            <small class="form-hint"
+              >{{ 'activityLists.currentRoom' | translate: { room: existingBriefingRoom() ?? '' } }}</small
             >
-              @for (room of rooms(); track room.id) {
-              <app-select-option [value]="room.id" [label]="room.name" />
-              }
-            </app-select>
+            }
           </div>
         </div>
         @if (!briefingValid(f)) {

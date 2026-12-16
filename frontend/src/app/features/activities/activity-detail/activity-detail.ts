@@ -31,6 +31,7 @@ import {
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso, formatClock, toConventionLocalInput, toConventionTime } from '@shared/utils';
+import { bookingRoomOptions } from '../../resources/rooms/booking-room-options';
 import { activityErrorKey } from '../activity-errors';
 import { DragItem, SeatChange, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
 
@@ -105,6 +106,10 @@ export class ActivityDetailComponent implements OnInit {
   public readonly notFound = signal(false);
   public readonly schedules = signal<ActivitySchedule[]>([]);
   public readonly rooms = signal<BookingRoomOption[]>([]);
+  protected readonly roomChoices = computed(() => {
+    this.translation.translations();
+    return bookingRoomOptions(this.rooms(), key => this.translation.translate(key));
+  });
   public readonly scheduleForm = signal<ScheduleForm | null>(null);
   public readonly assignment = signal<Assignment | null>(null);
   public readonly assignmentRunId = signal<number | null>(null);

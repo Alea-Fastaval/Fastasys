@@ -1,6 +1,13 @@
 {
   "activityLists": {
-    "activityDescription": "Find activities and see their scheduled sessions and visibility.",
+    "activityDescription": "Find activities by name or type.",
+    "actions": "Actions",
+    "editActivity": "Edit",
+    "viewActivity": "View activity",
+    "deleteActivity": "Delete activity",
+    "confirmDelete": "Delete “{{title}}”? This cannot be undone.",
+    "otherRoomLocation": "Other rooms",
+    "currentRoom": "Current room: {{room}} (not available for new bookings).",
     "teamDescription": "Find teams and their rooms for each session.",
     "searchActivities": "Search activities",
     "loadActivitiesFailed": "Could not load activities.",
@@ -1364,6 +1371,8 @@
       "editForbidden": "You do not have permission to change activities or occurrences.",
       "editSignInAgain": "Sign in again before saving changes.",
       "invalidScheduleTimes": "Enter a start and end time. The end must be after the start.",
+      "deleteHasSchedules": "The activity cannot be deleted because it has sessions.",
+      "scheduleRoomNotBookable": "This room is not bookable. Choose another room.",
       "unknownScheduleRoom": "The selected room no longer exists. Choose another room.",
       "duplicateScheduleTimes": "The activity already has an occurrence with those start and end times.",
       "restoreRoomOccupied": "The occurrence cannot be restored because one of its team rooms is occupied.",

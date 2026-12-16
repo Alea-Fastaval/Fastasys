@@ -6,7 +6,10 @@ export function activityErrorKey(error: unknown, fallback: string): string {
   if (response?.code === 'access_preview_read_only') return 'readOnlyPreview';
   if (error.status === HttpStatusCode.Forbidden) return 'editForbidden';
   if (error.status === HttpStatusCode.Unauthorized) return 'editSignInAgain';
+  if (response?.code === 'briefing_room_not_bookable') return 'scheduleRoomNotBookable';
   switch (response?.message) {
+    case 'Room is not bookable':
+      return 'scheduleRoomNotBookable';
     case 'Start and end are required':
     case 'Start must be before end':
       return 'invalidScheduleTimes';

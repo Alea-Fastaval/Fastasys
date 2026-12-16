@@ -62,6 +62,99 @@
       }
     </aside>
   </div>
+  <details class="practical">
+    <summary>{{ 'activities.detailFlow.practical' | translate }}</summary>
+    <app-card>
+      <dl class="field-list">
+        <div>
+          <dt>{{ 'activities.fields.type' | translate }}:</dt>
+          <dd>{{ 'activities.types.' + a.type | translate }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.fields.duration' | translate }}:</dt>
+          <dd>{{ a.durationHours }} {{ 'activities.hours' | translate }}</dd>
+        </div>
+
+        <div>
+          <dt>{{ 'activities.fields.minPlayers' | translate }}:</dt>
+          <dd>{{ a.minPlayersPerTeam }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.fields.maxPlayers' | translate }}:</dt>
+          <dd>{{ a.maxPlayersPerTeam }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.fields.gameMasters' | translate }}:</dt>
+          <dd>{{ a.gameMastersPerTeam }}</dd>
+        </div>
+
+        <div>
+          <dt>{{ 'activities.fields.price' | translate }}:</dt>
+          <dd>{{ a.price }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.fields.canSignUp' | translate }}:</dt>
+          <dd>{{ (a.canSignUp ? 'activities.yes' : 'activities.no') | translate }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.fields.roomExclusive' | translate }}:</dt>
+          <dd>{{ (a.isRoomExclusive ? 'activities.yes' : 'activities.no') | translate }}</dd>
+        </div>
+
+        <div>
+          <dt>{{ 'activities.fields.timeExclusive' | translate }}:</dt>
+          <dd>{{ (a.isTimeExclusive ? 'activities.yes' : 'activities.no') | translate }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.fields.playerLanguage' | translate }}:</dt>
+          <dd>{{ 'activities.languages.' + a.playerLanguage | translate }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.fields.gameMasterLanguage' | translate }}:</dt>
+          <dd>{{ 'activities.languages.' + a.gameMasterLanguage | translate }}</dd>
+        </div>
+
+        <div>
+          <dt>{{ 'activities.fields.replayable' | translate }}:</dt>
+          <dd>{{ (a.isReplayable ? 'activities.yes' : 'activities.no') | translate }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.fields.hidden' | translate }}:</dt>
+          <dd>{{ (a.isHidden ? 'activities.yes' : 'activities.no') | translate }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.fields.karmaType' | translate }}:</dt>
+          <dd>{{ 'activities.karmaTypes.' + a.karmaType | translate }}</dd>
+        </div>
+
+        <div class="double">
+          <dt>{{ 'activities.fields.ageLimit' | translate }}:</dt>
+          <dd>{{ 'activities.fields.ageMin' | translate }}: <strong>{{ a.minAge }}</strong></dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.fields.maxSignups' | translate }}:</dt>
+          <dd>{{ a.maxSignups }}</dd>
+        </div>
+
+        <div class="wide">
+          <dt>{{ 'activities.fields.autoSignup' | translate }}:</dt>
+          <dd>{{ 'activities.autoSignupCategories.' + a.autoSignupCategory | translate }}</dd>
+        </div>
+        <div class="wide">
+          <dt>{{ 'activities.fields.note' | translate }}:</dt>
+          <dd class="multiline">{{ a.note }}</dd>
+        </div>
+        <div class="wide">
+          <dt>{{ 'activities.fields.descriptionDanish' | translate }}:</dt>
+          <dd class="multiline">{{ a.descriptionDanish }}</dd>
+        </div>
+        <div class="wide">
+          <dt>{{ 'activities.fields.descriptionEnglish' | translate }}:</dt>
+          <dd class="multiline">{{ a.descriptionEnglish }}</dd>
+        </div>
+      </dl>
+    </app-card>
+  </details>
   <section class="occurrences" aria-labelledby="activity-occurrences-title">
     <h2 id="activity-occurrences-title">{{ 'activities.detailFlow.occurrences' | translate }}</h2>
     @for (schedule of schedules(); track schedule.id) {
@@ -309,99 +402,6 @@
     <p class="empty-state">{{ 'activities.detailFlow.noOccurrences' | translate }}</p>
     } }
   </section>
-  <details class="practical">
-    <summary>{{ 'activities.detailFlow.practical' | translate }}</summary>
-    <app-card>
-      <dl class="field-list">
-        <div>
-          <dt>{{ 'activities.fields.type' | translate }}:</dt>
-          <dd>{{ 'activities.types.' + a.type | translate }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'activities.fields.duration' | translate }}:</dt>
-          <dd>{{ a.durationHours }} {{ 'activities.hours' | translate }}</dd>
-        </div>
-
-        <div>
-          <dt>{{ 'activities.fields.minPlayers' | translate }}:</dt>
-          <dd>{{ a.minPlayersPerTeam }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'activities.fields.maxPlayers' | translate }}:</dt>
-          <dd>{{ a.maxPlayersPerTeam }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'activities.fields.gameMasters' | translate }}:</dt>
-          <dd>{{ a.gameMastersPerTeam }}</dd>
-        </div>
-
-        <div>
-          <dt>{{ 'activities.fields.price' | translate }}:</dt>
-          <dd>{{ a.price }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'activities.fields.canSignUp' | translate }}:</dt>
-          <dd>{{ (a.canSignUp ? 'activities.yes' : 'activities.no') | translate }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'activities.fields.roomExclusive' | translate }}:</dt>
-          <dd>{{ (a.isRoomExclusive ? 'activities.yes' : 'activities.no') | translate }}</dd>
-        </div>
-
-        <div>
-          <dt>{{ 'activities.fields.timeExclusive' | translate }}:</dt>
-          <dd>{{ (a.isTimeExclusive ? 'activities.yes' : 'activities.no') | translate }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'activities.fields.playerLanguage' | translate }}:</dt>
-          <dd>{{ 'activities.languages.' + a.playerLanguage | translate }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'activities.fields.gameMasterLanguage' | translate }}:</dt>
-          <dd>{{ 'activities.languages.' + a.gameMasterLanguage | translate }}</dd>
-        </div>
-
-        <div>
-          <dt>{{ 'activities.fields.replayable' | translate }}:</dt>
-          <dd>{{ (a.isReplayable ? 'activities.yes' : 'activities.no') | translate }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'activities.fields.hidden' | translate }}:</dt>
-          <dd>{{ (a.isHidden ? 'activities.yes' : 'activities.no') | translate }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'activities.fields.karmaType' | translate }}:</dt>
-          <dd>{{ 'activities.karmaTypes.' + a.karmaType | translate }}</dd>
-        </div>
-
-        <div class="double">
-          <dt>{{ 'activities.fields.ageLimit' | translate }}:</dt>
-          <dd>{{ 'activities.fields.ageMin' | translate }}: <strong>{{ a.minAge }}</strong></dd>
-        </div>
-        <div>
-          <dt>{{ 'activities.fields.maxSignups' | translate }}:</dt>
-          <dd>{{ a.maxSignups }}</dd>
-        </div>
-
-        <div class="wide">
-          <dt>{{ 'activities.fields.autoSignup' | translate }}:</dt>
-          <dd>{{ 'activities.autoSignupCategories.' + a.autoSignupCategory | translate }}</dd>
-        </div>
-        <div class="wide">
-          <dt>{{ 'activities.fields.note' | translate }}:</dt>
-          <dd class="multiline">{{ a.note }}</dd>
-        </div>
-        <div class="wide">
-          <dt>{{ 'activities.fields.descriptionDanish' | translate }}:</dt>
-          <dd class="multiline">{{ a.descriptionDanish }}</dd>
-        </div>
-        <div class="wide">
-          <dt>{{ 'activities.fields.descriptionEnglish' | translate }}:</dt>
-          <dd class="multiline">{{ a.descriptionEnglish }}</dd>
-        </div>
-      </dl>
-    </app-card>
-  </details>
 
   }
 </div>
@@ -479,12 +479,14 @@
         <app-input inputId="activity-detail-end" type="datetime-local" name="end" required [(ngModel)]="form.end" />
       </div>
       <div class="form-field room-field">
-        <label for="activity-detail-roomId">{{ 'activities.scheduleFields.room' | translate }} *</label>
-        <app-select inputId="activity-detail-roomId" name="roomId" [(ngModel)]="form.roomId">
-          @for (room of rooms(); track room.id) {
-          <app-select-option [value]="room.id" [label]="(room.name)" />
-          }
-        </app-select>
+        <label for="activity-detail-roomId">{{ 'activities.editor.meetingPlace' | translate }} *</label>
+        <app-select
+          inputId="activity-detail-roomId"
+          name="roomId"
+          [(ngModel)]="form.roomId"
+          [options]="roomChoices()"
+          searchable
+        />
       </div>
       <fieldset class="briefing-fields">
         <legend>{{ 'activities.detailFlow.briefing' | translate }}</legend>
@@ -504,11 +506,13 @@
         </div>
         <div class="form-field">
           <label for="activity-briefing-room">{{ 'activities.detailFlow.briefingRoom' | translate }} *</label>
-          <app-select inputId="activity-briefing-room" name="briefingRoom" [(ngModel)]="form.briefingRoomId">
-            @for (room of rooms(); track room.id) {
-            <app-select-option [value]="room.id" [label]="room.name" />
-            }
-          </app-select>
+          <app-select
+            inputId="activity-briefing-room"
+            name="briefingRoom"
+            [(ngModel)]="form.briefingRoomId"
+            [options]="roomChoices()"
+            searchable
+          />
         </div>
         <p class="empty-state">{{ 'activities.detailFlow.briefingHint' | translate }}</p>
         }

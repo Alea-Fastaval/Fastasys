@@ -49,6 +49,7 @@ export interface UpdateParticipantFoodDto {
 export interface BookingRoomOption {
   id: number;
   name: string;
+  location: string;
 }
 
 export interface Room {

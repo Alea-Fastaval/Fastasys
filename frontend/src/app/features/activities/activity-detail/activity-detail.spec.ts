@@ -409,14 +409,14 @@ describe('ActivityDetailComponent', () => {
     expect(document.querySelector('.ant-modal .schedule-form')).toBeNull();
 
     create.click();
-    httpMock.expectOne('/api/rooms/booking-options').flush([{ id: 4, name: 'Lokale 4' }]);
+    httpMock.expectOne('/api/rooms/booking-options').flush([{ id: 4, name: 'Lokale 4', location: 'Gymnasiet' }]);
     fixture.detectChanges();
     await fixture.whenStable();
     const modal = document.querySelector<HTMLElement>('.ant-modal');
     if (!modal) throw new Error('Missing schedule creation modal');
     expect(modal.querySelector('form')).not.toBeNull();
     expect(page.querySelector('app-card form')).toBeNull();
-    expect(modal.querySelector('.room-field label')?.textContent?.trim()).toBe('activities.scheduleFields.room *');
+    expect(modal.querySelector('.room-field label')?.textContent?.trim()).toBe('activities.editor.meetingPlace *');
     expect(modal.querySelector('.ant-modal-footer')).toBeNull();
     expect(modal.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
     const cancel = modal.querySelector<HTMLButtonElement>('.form-actions button[type="button"]');
@@ -433,8 +433,8 @@ describe('ActivityDetailComponent', () => {
 
     component.openScheduleForm();
     httpMock.expectOne('/api/rooms/booking-options').flush([
-      { id: 4, name: 'Mødelokale' },
-      { id: 6, name: 'Andet lokale' },
+      { id: 4, name: 'Mødelokale', location: 'Gymnasiet' },
+      { id: 6, name: 'Andet lokale', location: 'Idrætscenteret' },
     ]);
     const form = component.scheduleForm();
     expect(form?.roomId).toBeNull();

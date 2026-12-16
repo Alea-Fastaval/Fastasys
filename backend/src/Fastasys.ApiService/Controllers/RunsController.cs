@@ -203,7 +203,9 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             )
             .Select(room => new RunRoomDto(room.Id, room.Name, room.Location));
 
-        return Ok(available.Prepend(new RunRoomDto(run.Room.Id, run.Room.Name, run.Room.Location)).ToList());
+        return Ok((run.Room.IsBookable
+            ? available.Prepend(new RunRoomDto(run.Room.Id, run.Room.Name, run.Room.Location))
+            : available).ToList());
     }
 
     // The previous system hold/edit/:id: only the room can be changed
