@@ -167,3 +167,16 @@
     width: clamp(8rem, 42vw, 16rem);
   }
 }
+
+.access-preview-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fs-space-1) var(--fs-space-3);
+  padding: var(--fs-space-1) var(--fs-space-4);
+  border-bottom: 1px solid currentColor;
+  background: var(--fs-warning-bg);
+  color: var(--fs-warning);
+  overflow-wrap: anywhere;
+}

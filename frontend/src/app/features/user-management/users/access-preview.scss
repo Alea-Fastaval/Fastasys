@@ -1,0 +1,31 @@
+.preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+  margin-block-end: var(--fs-space-4);
+}
+
+.preview-section {
+  max-width: 56rem;
+  margin-block-end: var(--fs-space-4);
+  padding: var(--fs-space-4);
+  border: 1px solid var(--fs-divider);
+  border-radius: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.preview-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preview-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+  padding-block: var(--fs-space-2);
+  border-block-end: 1px solid var(--fs-divider);
+}

@@ -1,0 +1,85 @@
+<div class="page-container">
+  <header class="page-header">
+    <div>
+      <h1>{{ 'accessPreview.title' | translate }}</h1>
+      <p>{{ 'accessPreview.description' | translate }}</p>
+    </div>
+    @if (!account()) {
+    <app-button appearance="quiet" icon="close" route="/user-management/users">
+      {{ 'accessPreview.exit' | translate }}
+    </app-button>
+    }
+  </header>
+
+  @if (account(); as user) { @if (canOpenBudget()) {
+  <div class="preview-actions">
+    <app-button
+      appearance="quiet"
+      [pressed]="selectedSection() === 'overview'"
+      (click)="selectedSection.set('overview')"
+    >
+      {{ 'nav.overview' | translate }}
+    </app-button>
+    <app-button appearance="quiet" [pressed]="selectedSection() === 'budget'" (click)="selectedSection.set('budget')">
+      {{ 'festivalBudget.title' | translate }}
+    </app-button>
+  </div>
+  } @if (selectedSection() === 'budget' && canOpenBudget()) { @if (targetId(); as id) {
+  <app-festival-budget [accessPreviewUserId]="id" />
+  } } @else {
+  <section class="preview-section">
+    <h2>{{ user.username }}</h2>
+    @if (!user.isActive) {
+    <p>{{ 'accessPreview.inactive' | translate }}</p>
+    } @else if (isTargetAdmin()) {
+    <p>{{ 'accessPreview.adminAccess' | translate }}</p>
+    }
+
+    <h3>{{ 'accessPreview.roles' | translate }}</h3>
+    <ul class="preview-list">
+      @for (role of user.roles; track role.id) {
+      <li>
+        <strong>{{ role.name }}</strong>
+        <span>{{ role.privileges.length ? '' : ('accessPreview.noPrivileges' | translate) }}</span>
+        @if (role.privileges.length) {
+        <ul>
+          @for (privilege of role.privileges; track privilege.key) {
+          <li>{{ privilege.name }} <code>{{ privilege.key }}</code></li>
+          }
+        </ul>
+        }
+      </li>
+      } @empty {
+      <li>{{ 'users.noRoles' | translate }}</li>
+      }
+    </ul>
+  </section>
+
+  <section class="preview-section">
+    <h2>{{ 'accessPreview.menu' | translate }}</h2>
+    <ul class="preview-list">
+      @for (group of menu(); track group.label) {
+      <li>
+        @if (group.links.length > 1) {
+        <h3>{{ group.label | translate }}</h3>
+        }
+        <ul class="preview-list">
+          @for (link of group.links; track link.label) {
+          <li class="preview-item">
+            <span>{{ link.label | translate }}</span>
+            <app-badge [variant]="link.status === 'available' ? 'success' : 'neutral'">
+              {{ ('accessPreview.' + link.status) | translate }}
+            </app-badge>
+          </li>
+          }
+        </ul>
+      </li>
+      }
+    </ul>
+  </section>
+  } } @else if (failed()) {
+  <p role="status">{{ 'accessPreview.failed' | translate }}</p>
+  } @else {
+  <p role="status">{{ 'accessPreview.loading' | translate }}</p>
+  }
+</div>

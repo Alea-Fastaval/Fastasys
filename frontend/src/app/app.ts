@@ -22,7 +22,7 @@ export class App {
   private readonly translation = inject(TranslationService);
   private readonly nzI18n = inject(ComponentLocale);
 
-  readonly showNavigation = this.auth.isAuthenticated;
+  readonly showNavigation = computed(() => this.auth.isAuthenticated() && !this.accessPreviewPage());
   readonly narrow = toSignal(this.breakpoints.observe(narrowScreen).pipe(map(state => state.matches)), {
     initialValue: this.breakpoints.isMatched(narrowScreen),
   });
@@ -36,6 +36,7 @@ export class App {
     return route.data;
   });
   readonly page = computed(() => (this.pageData()?.['page'] as readonly string[] | undefined) ?? []);
+  readonly accessPreviewPage = computed(() => this.pageData()?.['accessPreviewPage'] === true);
   readonly standalonePage = computed(() => this.pageData()?.['standalonePage'] === true);
 
   constructor() {

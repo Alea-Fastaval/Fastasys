@@ -88,6 +88,15 @@
               size="small"
               iconOnly
               appearance="quiet"
+              [route]="['/user-management/users', u.id, 'access-preview']"
+              [ariaLabel]="('accessPreview.title' | translate) + ': ' + u.username"
+              [tooltip]="'accessPreview.title' | translate"
+              icon="eye"
+            />
+            <app-button
+              size="small"
+              iconOnly
+              appearance="quiet"
               (click)="openEditUserModal(u)"
               [tooltip]="'users.editUser' | translate"
               icon="edit"

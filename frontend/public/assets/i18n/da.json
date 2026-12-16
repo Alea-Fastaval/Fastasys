@@ -1,4 +1,23 @@
 {
+  "accessPreview": {
+    "title": "Se brugerens adgang",
+    "banner": "Adgangsvisning: {{username}} (kun læsning)",
+    "exit": "Afslut adgangsvisning",
+    "description": "Dit login er uændret. Du kan se menuadgang og åbne den rigtige budgetside med brugerens områdeadgang. Resten af systemet kan endnu ikke åbnes i adgangsvisningen. Intet kan gemmes her.",
+    "roles": "Tildelte roller og rettigheder",
+    "noPrivileges": "Ingen særskilt tildelte rettigheder",
+    "adminAccess": "Admin giver adgang til alle rettigheder.",
+    "inactive": "Kontoen er deaktiveret og kan ikke logge ind.",
+    "menu": "Menuadgang",
+    "available": "Tilgængelig",
+    "unavailable": "Ingen adgang",
+    "unimplemented": "Ikke tilgængelig i appen",
+    "loading": "Henter brugerens adgang…",
+    "failed": "Brugerens adgang kunne ikke hentes.",
+    "canDraftBudget": "Brugeren har adgang til at redigere budgetforslag.",
+    "canReviewBudget": "Brugeren har adgang til at godkende budgetter.",
+    "canOnlyReadBudget": "Brugeren har kun læseadgang til dette budget."
+  },
   "budgetScenarios": {
     "title": "Regnescenarier",
     "help": "Prøv andre priser, antal eller rabatter side om side. Tallene er midlertidige og ændrer ikke budgettet eller tilmeldingen.",

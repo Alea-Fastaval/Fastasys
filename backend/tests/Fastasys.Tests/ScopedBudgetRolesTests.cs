@@ -57,6 +57,28 @@ public sealed class ScopedBudgetRolesTests
         var line = new BudgetLine(Guid.NewGuid(), "FastaQuests", "Test line", "expense", 1, 200m, "required", null);
         var draft = await Ok(await edit.PutAsJsonAsync(url, new BudgetCommand(null, "save", [line], null), ct));
         await ReaderSees("draft");
+
+        var target = await Ok(await admin.GetAsync($"/api/users/{organizer.Id}/access-preview", ct));
+        Assert.Equal(organizer.Username, target.GetProperty("username").GetString());
+        Assert.False(target.TryGetProperty("email", out _));
+        Assert.False(target.TryGetProperty("token", out _));
+
+        var readerPreview = $"/api/users/{organizer.Id}/access-preview/budgets/2027";
+        var leadPreview = $"/api/users/{lead.Id}/access-preview/budgets/2027";
+        var visible = await Ok(await admin.GetAsync(readerPreview, ct));
+        Assert.Equal(area.Id, Assert.Single(visible.EnumerateArray()).GetProperty("scope").GetProperty("id").GetInt32());
+        var readerDetail = await Ok(await admin.GetAsync($"{readerPreview}/{area.Id}", ct));
+        Assert.False(readerDetail.GetProperty("canDraft").GetBoolean());
+        var leadDetail = await Ok(await admin.GetAsync($"{leadPreview}/{area.Id}", ct));
+        Assert.True(leadDetail.GetProperty("canDraft").GetBoolean());
+        await Status(await admin.GetAsync($"{readerPreview}/{other.Id}", ct), HttpStatusCode.Forbidden);
+        await Status(await admin.GetAsync($"{readerPreview}/0", ct), HttpStatusCode.Forbidden);
+        await Status(await read.GetAsync($"{leadPreview}/{area.Id}", ct), HttpStatusCode.Forbidden);
+        await Status(
+            await admin.PutAsJsonAsync($"{leadPreview}/{area.Id}", new BudgetCommand(Stamp(draft), "submit", [line], null), ct),
+            HttpStatusCode.MethodNotAllowed
+        );
+        await ReaderSees("draft");
         Assert.Equal(area.Id, Assert.Single((await Ok(await read.GetAsync("/api/economy/budgets/2027", ct))).EnumerateArray())
             .GetProperty("scope").GetProperty("id").GetInt32());
         await Status(await read.GetAsync($"/api/economy/budgets/2027/{other.Id}", ct), HttpStatusCode.Forbidden);
@@ -79,6 +101,7 @@ public sealed class ScopedBudgetRolesTests
 
         await Ok(await admin.PutAsJsonAsync(areaUrl, memberships with { OrganizerUserIds = [] }, ct));
         await Status(await read.GetAsync(url, ct), HttpStatusCode.Forbidden);
+        await Status(await admin.GetAsync($"{readerPreview}/{area.Id}", ct), HttpStatusCode.Forbidden);
 
         async Task ReaderSees(string stage)
         {

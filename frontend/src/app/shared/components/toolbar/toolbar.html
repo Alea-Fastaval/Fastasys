@@ -1,14 +1,20 @@
 <header class="main-toolbar">
   <div class="brand-group">
+    @if (accessPreviewPage()) {
+    <span class="brand">
+      <span class="brand-logo" aria-hidden="true"></span>
+      {{ 'nav.brand' | translate }}
+    </span>
+    } @else {
     <a class="brand" routerLink="/">
       <span class="brand-logo" aria-hidden="true"></span>
       {{ 'nav.brand' | translate }}
     </a>
-    @if (festivalYear.year(); as year) { <span class="fastival-badge">{{ year }}</span> }
+    } @if (festivalYear.year(); as year) { <span class="fastival-badge">{{ year }}</span> }
   </div>
 
   <div class="page-context">
-    @if (authService.isAuthenticated()) {
+    @if (authService.isAuthenticated() && !accessPreviewPage()) {
     <app-button
       class="sidebar-toggle"
       appearance="quiet"
@@ -82,7 +88,7 @@
       (click)="toggleAppearance()"
     />
 
-    @if (authService.isAuthenticated()) { @let user = account();
+    @if (authService.isAuthenticated() && !accessPreviewPage()) { @let user = account();
     <app-button
       appearance="quiet"
       class="account-trigger"
@@ -100,6 +106,15 @@
     }
   </div>
 </header>
+
+@if (accessPreview.activeUsername(); as username) {
+<div class="access-preview-banner">
+  <strong role="status">{{ 'accessPreview.banner' | translate: { username } }}</strong>
+  <app-button appearance="quiet" icon="close" route="/user-management/users">
+    {{ 'accessPreview.exit' | translate }}
+  </app-button>
+</div>
+}
 
 <ng-template #accountMenu>
   <div cdkMenu class="toolbar-menu">

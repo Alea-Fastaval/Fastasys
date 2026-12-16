@@ -18,6 +18,9 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
     [
         (HttpMethod.Get, "/api/users"),
         (HttpMethod.Get, "/api/users/1234"),
+        (HttpMethod.Get, "/api/users/1234/access-preview"),
+        (HttpMethod.Get, "/api/users/1234/access-preview/budgets/2027"),
+        (HttpMethod.Get, "/api/users/1234/access-preview/budgets/2027/0"),
         (HttpMethod.Post, "/api/users"),
         (HttpMethod.Put, "/api/users/1234"),
         (HttpMethod.Post, "/api/users/1234/toggle-active"),
@@ -143,6 +146,10 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
 
             using var denied = await client.GetAsync("/api/users/roles", Ct);
             Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+            using var preview = await client.GetAsync($"/api/users/{userId}/access-preview", Ct);
+            Assert.Equal(HttpStatusCode.Forbidden, preview.StatusCode);
+            using var budgetPreview = await client.GetAsync($"/api/users/{userId}/access-preview/budgets/2027", Ct);
+            Assert.Equal(HttpStatusCode.Forbidden, budgetPreview.StatusCode);
         }
     }
 

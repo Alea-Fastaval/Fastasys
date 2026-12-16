@@ -14,6 +14,7 @@ import { Icon } from '../icon/icon';
 import { Button } from '../button/button';
 import { Divider } from '../divider/divider';
 import { Input } from '../input/input';
+import { UserAccessPreview } from '@shared/services/user-access-preview.service';
 
 @Component({
   selector: 'app-toolbar',
@@ -22,6 +23,7 @@ import { Input } from '../input/input';
   styleUrl: './toolbar.scss',
 })
 export class Toolbar {
+  readonly accessPreviewPage = input(false);
   readonly page = input<readonly string[]>([]);
   readonly navigationExpanded = input(false);
   readonly mobileNavigation = input(false);
@@ -34,10 +36,14 @@ export class Toolbar {
     { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
   ];
   readonly authService = inject(AuthService);
+  readonly accessPreview = inject(UserAccessPreview);
   readonly translationService = inject(TranslationService);
   readonly searchTerm = signal('');
   readonly canSearchParticipants = computed(
-    () => this.authService.isAuthenticated() && this.authService.hasPrivilege('participant_view', 'participant_edit'),
+    () =>
+      !this.accessPreviewPage() &&
+      this.authService.isAuthenticated() &&
+      this.authService.hasPrivilege('participant_view', 'participant_edit'),
   );
   readonly languageActionKey = computed(() =>
     this.translationService.currentLang() === 'da' ? 'nav.switchToEnglish' : 'nav.switchToDanish',

@@ -15,11 +15,17 @@
     </div>
     @if (detail(); as data) {
     <div class="actions">
-      @if (editable()) {
+      @if (isAccessPreview()) { @if (data.canDraft) {
+      <span>{{ 'accessPreview.canDraftBudget' | translate }}</span>
+      } @if (data.canReview) {
+      <span>{{ 'accessPreview.canReviewBudget' | translate }}</span>
+      } @if (!data.canDraft && !data.canReview) {
+      <span>{{ 'accessPreview.canOnlyReadBudget' | translate }}</span>
+      } } @if (editable()) {
       <app-button icon="plus" [disabled]="busy() || working().length >= 500" (click)="edit()"
         >{{ 'festivalBudget.add' | translate }}</app-button
       >
-      } @if (data.canDraft && data.stage === 'draft') {
+      } @if (!isAccessPreview() && data.canDraft && data.stage === 'draft') {
       <app-button [disabled]="!dirty() || busy()" (click)="change('save')"
         >{{ 'festivalBudget.save' | translate }}</app-button
       >
@@ -30,22 +36,22 @@
       >
         {{ 'festivalBudget.submit' | translate }}
       </app-button>
-      } @if (data.canDraft && data.stage === 'submitted') {
+      } @if (!isAccessPreview() && data.canDraft && data.stage === 'submitted') {
       <app-button [disabled]="busy()" (click)="confirm('withdraw')"
         >{{ 'festivalBudget.withdraw' | translate }}</app-button
       >
-      } @if (data.canReview && data.stage === 'submitted') {
+      } @if (!isAccessPreview() && data.canReview && data.stage === 'submitted') {
       <app-button [disabled]="busy()" (click)="confirm('return')">{{ 'festivalBudget.return' | translate }}</app-button>
       <app-button appearance="primary" [disabled]="busy()" (click)="confirm('approve')"
         >{{ 'festivalBudget.approve' | translate }}</app-button
       >
-      } @if (data.canDraft && data.stage === 'approved' && !correcting()) {
+      } @if (!isAccessPreview() && data.canDraft && data.stage === 'approved' && !correcting()) {
       <app-button [disabled]="busy()" (click)="confirm('revise')">{{ 'festivalBudget.revise' | translate }}</app-button>
       @if (data.canReview) {
       <app-button [disabled]="busy()" (click)="correcting.set(true)"
         >{{ 'festivalBudget.correct' | translate }}</app-button
       >
-      } } @if (correcting()) {
+      } } @if (!isAccessPreview() && correcting()) {
       <app-button appearance="primary" [disabled]="!dirty() || busy()" (click)="confirm('correct')"
         >{{ 'festivalBudget.approveCorrection' | translate }}</app-button
       >

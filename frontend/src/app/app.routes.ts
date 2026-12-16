@@ -406,6 +406,12 @@ export const routes: Routes = [
     data: { page: ['nav.boardgames'] },
   },
   {
+    path: 'user-management/users/:id/access-preview',
+    loadComponent: () => import('./features/user-management/users/access-preview').then(m => m.UserAccessPreviewPage),
+    canActivate: [authGuard, adminManagementGuard],
+    data: { page: ['nav.admin', 'accessPreview.title'], accessPreviewPage: true },
+  },
+  {
     path: 'user-management/users',
     component: UsersComponent,
     canActivate: [authGuard, adminManagementGuard],
