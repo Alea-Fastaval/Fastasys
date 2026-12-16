@@ -390,6 +390,13 @@ describe('ActivityDetailComponent', () => {
     ]);
   });
 
+  it('uses matching legends for teams and signups in each occurrence', () => {
+    const page = renderLoaded().nativeElement as HTMLElement;
+    expect(
+      [...page.querySelectorAll('.schedule-body .occurrence-panel > legend')].map(legend => legend.textContent?.trim()),
+    ).toEqual(['activities.detailFlow.teams', 'activities.detailFlow.signups']);
+  });
+
   it('each schedule links to its "Ret/slet" page', () => {
     const fixture = renderLoaded();
 
