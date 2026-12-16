@@ -1469,14 +1469,14 @@
       "briefingHint": "Vælg et tidspunkt før afviklingen og et lokale.",
       "briefingInvalid": "Briefingen skal have et lokale og begynde før afviklingen.",
       "signupWishes": "Tilmeldingsønsker",
-      "unassignedWishes": "Ønsker uden hold",
+      "unassignedWishes": "Ikke på hold",
       "assignedSeats": "Tildelte pladser",
       "teams": "Hold",
       "teamRoom": "Spillelokale",
       "players": "Spillere",
       "gameMasters": "Spilledere",
       "noTeams": "Der er endnu ingen hold.",
-      "noUnassignedWishes": "Der er ingen ønsker uden hold.",
+      "noUnassignedWishes": "Der er ingen tilmeldte uden hold.",
       "noOccurrences": "Der er endnu ingen afviklinger.",
       "assignment": {
         "title": "Tildel hold",
@@ -1490,7 +1490,9 @@
         "assigned": "Deltageren er sat på holdet.",
         "conflict": "Tildelingen kunne ikke gennemføres. Kontrollér holdets pladser og deltagerens tilmelding.",
         "failed": "Kunne ikke tildele hold. Prøv igen."
-      }
+      },
+      "signups": "Tilmeldinger",
+      "signupsHelp": "Her vises tilmeldte, der endnu ikke er sat på et hold."
     },
     "editor": {
       "createHelp": "Tilføj de vigtigste oplysninger først. Du kan planlægge afviklinger, når aktiviteten er oprettet.",

@@ -33,7 +33,24 @@
       <p class="byline">{{ 'activities.fields.author' | translate }}: {{ a.author }}</p>
       } @if (a.teaserDanish || a.teaserEnglish) {
       <p class="teaser">{{ a.teaserDanish || a.teaserEnglish }}</p>
-      } @if (contentWarnings(); as warnings) {
+      }
+    </div>
+    <aside class="hero-facts">
+      <dl class="hero-meta">
+        <div>
+          <dt>{{ 'activities.fields.duration' | translate }}</dt>
+          <dd>{{ a.durationHours }} {{ 'activities.hours' | translate }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.fields.ageLimit' | translate }}</dt>
+          <dd>{{ a.minAge ? a.minAge + '+' : '—' }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'activities.fields.maxPlayers' | translate }}</dt>
+          <dd>{{ a.maxPlayersPerTeam }}</dd>
+        </div>
+      </dl>
+      @if (contentWarnings(); as warnings) {
       <section class="hero-warnings" aria-labelledby="activity-content-warnings-title">
         <h2 id="activity-content-warnings-title">{{ 'activities.editor.contentWarnings' | translate }}</h2>
         <ul [attr.lang]="warnings.language">
@@ -43,21 +60,7 @@
         </ul>
       </section>
       }
-    </div>
-    <dl class="hero-meta">
-      <div>
-        <dt>{{ 'activities.fields.duration' | translate }}</dt>
-        <dd>{{ a.durationHours }} {{ 'activities.hours' | translate }}</dd>
-      </div>
-      <div>
-        <dt>{{ 'activities.fields.ageLimit' | translate }}</dt>
-        <dd>{{ a.minAge ? a.minAge + '+' : '—' }}</dd>
-      </div>
-      <div>
-        <dt>{{ 'activities.fields.maxPlayers' | translate }}</dt>
-        <dd>{{ a.maxPlayersPerTeam }}</dd>
-      </div>
-    </dl>
+    </aside>
   </div>
   <section class="occurrences" aria-labelledby="activity-occurrences-title">
     <h2 id="activity-occurrences-title">{{ 'activities.detailFlow.occurrences' | translate }}</h2>
@@ -203,7 +206,8 @@
 
         <!-- Preserve the signup metadata while allowing keyboard and touch placement. -->
         <fieldset class="signups">
-          <legend>{{ 'activities.detailFlow.unassignedWishes' | translate }}</legend>
+          <legend>{{ 'activities.detailFlow.signups' | translate }}</legend>
+          <p class="signup-help">{{ 'activities.detailFlow.signupsHelp' | translate }}</p>
           <div class="signup-scroll">
             <table class="signup-pool">
               <thead>

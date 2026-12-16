@@ -547,9 +547,7 @@ describe('ActivityDetailComponent', () => {
     const fixture = renderLoaded([schedule], signups);
     const element: HTMLElement = fixture.nativeElement;
 
-    expect(element.querySelector('fieldset.signups legend')?.textContent).toContain(
-      'activities.detailFlow.unassignedWishes',
-    );
+    expect(element.querySelector('fieldset.signups legend')?.textContent).toContain('activities.detailFlow.signups');
     const shown = rows(element);
     expect(shown.map(tr => tr.querySelector('td.name')?.textContent?.trim())).toEqual([
       'Anna Spiller',

@@ -1407,14 +1407,14 @@
       "briefingHint": "Choose a time before the occurrence and a room.",
       "briefingInvalid": "The briefing needs a room and must begin before the occurrence.",
       "signupWishes": "Signup wishes",
-      "unassignedWishes": "Unassigned wishes",
+      "unassignedWishes": "Not on a team",
       "assignedSeats": "Assigned seats",
       "teams": "Teams",
       "teamRoom": "Team room",
       "players": "Players",
       "gameMasters": "Game masters",
       "noTeams": "No teams yet.",
-      "noUnassignedWishes": "No unassigned wishes.",
+      "noUnassignedWishes": "There are no unassigned signups.",
       "noOccurrences": "No occurrences yet.",
       "assignment": {
         "title": "Assign to team",
@@ -1428,7 +1428,9 @@
         "assigned": "Participant assigned to the team.",
         "conflict": "Cannot complete assignment. Check the team capacity and participant signup.",
         "failed": "Could not assign team. Try again."
-      }
+      },
+      "signups": "Signups",
+      "signupsHelp": "Shows signups not yet assigned to a team."
     },
     "editor": {
       "createHelp": "Start with the main details. You can schedule sessions after creating the activity.",
