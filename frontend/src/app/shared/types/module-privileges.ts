@@ -18,5 +18,7 @@ export const HERO_FORCE_VIEW = ['hero_force_view', 'hero_force_edit', 'hero_forc
 export const BOARDGAME_DISTRIBUTION = ['boardgame_distribute_edit'] as const;
 export const BOARDGAME_VIEW = ['boardgame_view', 'boardgame_edit', ...BOARDGAME_DISTRIBUTION] as const;
 export const SALES_OUTLET_VIEW = ['sales_outlet_view', 'sales_outlet_edit'] as const;
+export const EMAIL_TEMPLATE_EDIT = 'email_template_edit';
+export const EMAIL_TEMPLATE_VIEW = ['email_template_view', EMAIL_TEMPLATE_EDIT] as const;
 export const ANNUAL_CALENDAR_EDIT = ['annual_calendar_edit'] as const;
 export const ENTRANCE_VIEW = ['entrance_view', 'entrance_edit'] as const;

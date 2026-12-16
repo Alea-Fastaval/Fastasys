@@ -747,6 +747,7 @@
       "other": "Øvrige rettigheder"
     },
     "named": {
+      "email_template_view": "Se e-mailskabeloner",
       "annual_calendar_edit": "Redigér årshjulet",
       "sales_outlet_view": "Se salgssteder",
       "sales_outlet_edit": "Redigér salgssteder",
@@ -2184,6 +2185,8 @@
     "forbidden": "Du har ikke adgang til at ændre aktivitetsindstillinger."
   },
   "emailTemplates": {
+    "content": "Skabelonens indhold",
+    "readOnlyDescription": "Se skabeloner og eksempler. Du kan ikke ændre skabeloner eller sende mails herfra.",
     "title": "E-mailskabeloner",
     "description": "Redigér e-mailskabeloner fra Infosys. Forhåndsvisning og gemning sender ingen mails.",
     "library": "Skabelonbibliotek",

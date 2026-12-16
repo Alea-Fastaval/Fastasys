@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../public/assets/i18n/en.json';
 import { AuthService } from '@shared/services';
 import { EmailTemplate, EmailTemplateSummary } from './email-template-api';
-import { EMAIL_TEMPLATE_PRIVILEGE, EmailTemplatesComponent, emailTemplateAccessGuard } from './email-templates';
+import { EMAIL_TEMPLATE_EDIT, EMAIL_TEMPLATE_VIEW } from '@shared/types/module-privileges';
+import { EmailTemplatesComponent, emailTemplateAccessGuard } from './email-templates';
 
 const api = '/api/management/email-templates';
 const summary: EmailTemplateSummary = {
@@ -41,11 +42,18 @@ const template: EmailTemplate = {
 describe('Email template editor', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<EmailTemplatesComponent>;
+  let editor: boolean;
 
   beforeEach(() => {
+    editor = true;
     localStorage.setItem('fastasys_lang', 'en');
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: AuthService, useValue: { hasPrivilege: (key: string) => key === EMAIL_TEMPLATE_EDIT && editor } },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -78,6 +86,20 @@ describe('Email template editor', () => {
     fixture.detectChanges();
     return field;
   }
+
+  it('shows the saved template and example without editing or sending controls for readers', () => {
+    editor = false;
+    start();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('form')).toBeNull();
+    expect(host.querySelector('[data-action="save"], [data-placeholder]')).toBeNull();
+    expect(host.textContent).toContain(template.subject);
+    expect(host.querySelector('.preview-subject')?.textContent).toBe('Registration 2027');
+    fixture.componentInstance.edit('subject', 'Not editable');
+    fixture.componentInstance.save();
+    expect(fixture.componentInstance.subject()).toBe(template.subject);
+    http.expectNone(request => request.method !== 'GET');
+  });
 
   it('switches language and identifies a historical template', async () => {
     start();
@@ -184,14 +206,14 @@ describe('Email template editor', () => {
 });
 
 describe('Email template route', () => {
-  it('checks the dedicated edit privilege before exposing the page', () => {
+  it('checks the view and edit privileges before exposing the page', () => {
     const hasPrivilege = vi.fn().mockReturnValue(false);
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: AuthService, useValue: { hasPrivilege } }],
     });
     const check = () => TestBed.runInInjectionContext(() => emailTemplateAccessGuard({} as never, {} as never));
     expect(check()).toEqual(TestBed.inject(Router).createUrlTree(['/']));
-    expect(hasPrivilege).toHaveBeenCalledWith(EMAIL_TEMPLATE_PRIVILEGE);
+    expect(hasPrivilege).toHaveBeenCalledWith(...EMAIL_TEMPLATE_VIEW);
     hasPrivilege.mockReturnValue(true);
     expect(check()).toBe(true);
   });

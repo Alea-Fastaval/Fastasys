@@ -289,6 +289,7 @@ describe('Sidebar', () => {
     ['hero_force_management', 'nav.heroForceMenu', ['/hero-force', '/hero-force/coordination']],
     ['budget_area_view', 'nav.economy', ['/economy/budget']],
     ['annual_calendar_edit', 'nav.admin', ['/user-management/aarshjul']],
+    ['email_template_view', 'nav.admin', ['/user-management/email-templates']],
   ] as const)('shows only permitted %s children', (privilege, parent, expected) => {
     const user = TestBed.inject(AuthService).currentUser;
     user.update(current => current && { ...current, roles: [], privileges: [privilege] });

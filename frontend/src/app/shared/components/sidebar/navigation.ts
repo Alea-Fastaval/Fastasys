@@ -5,6 +5,7 @@ import {
   ANNUAL_CALENDAR_EDIT,
   BOARDGAME_VIEW,
   CHECK_IN,
+  EMAIL_TEMPLATE_VIEW,
   ENTRANCE_VIEW,
   FOOD_PICKUP,
   FOOD_WORKSPACE,
@@ -174,7 +175,7 @@ export const navigation: readonly NavigationItem[] = [
         label: 'emailTemplates.title',
         icon: 'file-text',
         path: '/user-management/email-templates',
-        privileges: ['email_template_edit'],
+        privileges: EMAIL_TEMPLATE_VIEW,
       },
       {
         label: 'catalog.title',

@@ -103,6 +103,7 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("RoomMapEdit", "room_map_edit")
     // Opening the signup; later also editing the signup form (agreed 2026-11-24)
     .AddPolicy("SignupManagement", "signup_form_edit")
+    .AddPolicy("EmailTemplateView", "email_template_view", "email_template_edit")
     .AddPolicy("EmailTemplateManagement", "email_template_edit")
     // The previous system: the Indgang pages (EntranceController/*) are for superuser and Infonaut; any role with
     // ParticipantController/* may change a participant's tickets. Fastasys uses its entrance privileges for them.
