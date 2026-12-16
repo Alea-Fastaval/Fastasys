@@ -99,10 +99,8 @@ export const navigation: readonly NavigationItem[] = [
     label: 'nav.rooms',
     icon: 'home',
     activePaths: ['/resources/rooms'],
-    links: [
-      { label: 'nav.allRooms', path: '/resources/rooms', privileges: ROOM_VIEW_PRIVILEGES },
-      { label: 'nav.sleepingStatistics' },
-    ],
+    path: '/resources/rooms',
+    privileges: ROOM_VIEW_PRIVILEGES,
   },
   {
     label: 'nav.wear',
