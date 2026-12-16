@@ -28,7 +28,7 @@ public class ActivitySignupsControllerTests
     }
 
     private static ActivitySignupsController CreateController(FastasysDbContext db, bool mayEditParticipants = true) =>
-        new(db, new FakeAuthorization(mayEditParticipants), new KarmaService(db));
+        new(db, new FakeAuthorization(mayEditParticipants), new KarmaService(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static FastasysDbContext CreateDbContext()
     {

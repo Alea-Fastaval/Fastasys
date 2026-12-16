@@ -59,6 +59,7 @@
         <tr>
           <th>{{ 'runs.fields.id' | translate }}</th>
           <th>{{ 'runs.fields.name' | translate }}</th>
+          @if (mayPlaceTeams()) {
           <th
             scope="col"
             class="karma"
@@ -67,8 +68,9 @@
           >
             <app-icon type="dashboard" />
           </th>
+          }
           <th>{{ 'runs.fields.role' | translate }}</th>
-          @if (mayEdit()) {
+          @if (mayPlaceTeams()) {
           <th><span class="visually-hidden">{{ 'runs.buttons.remove' | translate }}</span></th>
           }
         </tr>
@@ -78,9 +80,11 @@
         <tr>
           <td>{{ seat.participantId }}</td>
           <td>{{ seat.participantName }}</td>
+          @if (mayPlaceTeams()) {
           <td class="karma">{{ seat.karma }}</td>
+          }
           <td>{{ 'runs.roles.' + seat.role | translate }}</td>
-          @if (mayEdit()) {
+          @if (mayPlaceTeams()) {
           <td>
             <app-button appearance="danger" [disabled]="busy()" (click)="delete(seat.participantId)">
               {{ 'runs.buttons.remove' | translate }}
@@ -92,7 +96,7 @@
       </tbody>
     </table>
 
-    @if (mayEdit() && !r.isCancelled) {
+    @if (mayPlaceTeams() && !r.isCancelled) {
     <form class="add-participant" #seatForm="ngForm" (ngSubmit)="create()">
       <h4>{{ 'runs.addParticipant' | translate }}</h4>
       <div class="form-field">

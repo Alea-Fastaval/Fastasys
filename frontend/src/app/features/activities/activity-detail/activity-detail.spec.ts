@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { Select } from '@shared/components';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -80,9 +82,11 @@ describe('ActivityDetailComponent', () => {
   let httpMock: HttpTestingController;
   // Whether the user may edit activities and move existing seats
   let mayPlace: boolean;
+  let schedulerOnly: boolean;
 
   beforeEach(async () => {
     mayPlace = true;
+    schedulerOnly = false;
     await TestBed.configureTestingModule({
       imports: [ActivityDetailComponent],
       providers: [
@@ -102,7 +106,9 @@ describe('ActivityDetailComponent', () => {
   });
 
   const render = () => {
-    vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockReturnValue(mayPlace);
+    vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation(
+      (...keys: string[]) => mayPlace && (!schedulerOnly || keys.includes('team_assignment_edit')),
+    );
     const fixture = TestBed.createComponent(ActivityDetailComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
@@ -156,6 +162,29 @@ describe('ActivityDetailComponent', () => {
       'Røg',
       'Pludselige lyde',
     ]);
+  });
+
+  it('lets a Holdlægger save just the karma type, without activity edit rights', async () => {
+    schedulerOnly = true;
+    const fixture = renderLoaded([]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.page-actions')).toBeNull();
+    const practical = (fixture.nativeElement as HTMLElement).querySelector('details.practical')!;
+    practical.setAttribute('open', '');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const select = fixture.debugElement
+      .queryAll(By.directive(Select))
+      .find(node => node.nativeElement.getAttribute('inputid') === 'activity-detail-karma');
+    expect(select).toBeDefined();
+    (select!.componentInstance as Select<string>).choose('Small');
+    fixture.detectChanges();
+    practical.querySelector<HTMLButtonElement>('.karma-editor button')!.click();
+    const req = httpMock.expectOne('/api/activities/5/karma');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ karmaType: 'Small' });
+    req.flush({ karmaType: 'Small' });
+    flushSchedules([]);
+    expect(fixture.componentInstance.activity()?.karmaType).toBe('Small');
   });
 
   it('adds an unassigned signup through the strict picker without removing any seats', () => {

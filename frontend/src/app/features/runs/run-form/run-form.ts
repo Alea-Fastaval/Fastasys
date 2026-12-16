@@ -1,4 +1,6 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
+import { AuthService } from '@shared/services';
+import { Component, OnInit, signal, inject, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -29,6 +31,10 @@ export class RunFormComponent implements OnInit {
   public readonly notFound = signal(false);
   public readonly busy = signal(false);
   public readonly confirmingDelete = signal(false);
+  private readonly auth = inject(AuthService);
+  protected readonly mayDelete = computed(
+    () => this.auth.hasPrivilege(...TEAM_ASSIGNMENT_EDIT) && !this.auth.accessPreview(),
+  );
 
   public roomId: number | null = null;
 
@@ -76,13 +82,13 @@ export class RunFormComponent implements OnInit {
   }
 
   public askDelete(): void {
-    this.confirmingDelete.set(true);
+    if (this.mayDelete()) this.confirmingDelete.set(true);
   }
 
   // The previous system delete confirmation always removes the participants' seats together with the run
   public confirmDelete(): void {
     const run = this.run();
-    if (!run) return;
+    if (!run || !this.mayDelete()) return;
 
     this.busy.set(true);
     this.http.delete(`/api/runs/${run.id}`, { params: { removeParticipants: true } }).subscribe({

@@ -89,8 +89,9 @@
           </p>
           }
         </div>
-        @if (canManage()) {
+        @if (canManage() || mayPlaceTeams()) {
         <div class="schedule-actions">
+          @if (canManage()) {
           <app-button [disabled]="busy()" (click)="setCancellation(schedule)">
             {{ (schedule.isCancelled ? 'activities.restoreSchedule' : 'activities.cancelSchedule') | translate }}
           </app-button>
@@ -101,9 +102,15 @@
           >
             {{ 'activities.editDelete' | translate }}
           </app-button>
-          <app-button [disabled]="busy() || schedule.isCancelled" (click)="createRun(schedule)" icon="usergroup-add">
+          } @if (mayPlaceTeams()) {
+          <app-button
+            [disabled]="!canAssign() || busy() || schedule.isCancelled"
+            (click)="createRun(schedule)"
+            icon="usergroup-add"
+          >
             {{ 'runs.addRun' | translate }}
           </app-button>
+          }
         </div>
         }
       </header>
@@ -148,8 +155,8 @@
                 {{ 'runs.fields.needsGameMasters' | translate }}: {{ (run.needsGameMasters ? 'activities.yes' :
                 'activities.no') | translate }}
               </span>
-              @if (canManage()) {
-              <app-button appearance="danger" size="small" [disabled]="busy()" (click)="deleteRun(run)">
+              @if (mayPlaceTeams()) {
+              <app-button appearance="danger" size="small" [disabled]="!canAssign() || busy()" (click)="deleteRun(run)">
                 {{ 'runs.deleteRun' | translate }}
               </app-button>
               }
@@ -171,6 +178,7 @@
                 <tr>
                   <th scope="col">{{ 'runs.fields.role' | translate }}</th>
                   <th scope="col">{{ 'runs.fields.name' | translate }}</th>
+                  @if (mayPlaceTeams()) {
                   <th
                     scope="col"
                     class="karma"
@@ -179,6 +187,7 @@
                   >
                     <app-icon type="dashboard" />
                   </th>
+                  }
                 </tr>
               </thead>
               <tbody>
@@ -192,7 +201,9 @@
                 >
                   <td class="role">{{ 'runs.roleShort.' + seat.role | translate }}</td>
                   <td>{{ seat.participantName }}</td>
+                  @if (mayPlaceTeams()) {
                   <td class="karma">{{ seat.karma }}</td>
+                  }
                 </tr>
                 }
               </tbody>
@@ -215,9 +226,11 @@
                   <th scope="col" class="icon" [attr.aria-label]="'activities.signups.gameMaster' | translate"></th>
                   <th class="name">{{ 'activities.signups.name' | translate }}</th>
                   <th>{{ 'activities.signups.priority' | translate }}</th>
+                  @if (mayPlaceTeams()) {
                   <th class="icon">
                     <app-icon type="dashboard" [ariaLabel]="'activities.signups.karma' | translate" />
                   </th>
+                  }
                   <th class="icon">
                     <app-icon type="gift" [ariaLabel]="'activities.signups.age' | translate" />
                   </th>
@@ -258,7 +271,9 @@
                     >
                   </td>
                   <td>{{ row.priority }}</td>
+                  @if (mayPlaceTeams()) {
                   <td class="karma">{{ row.karma }}</td>
+                  }
                   <td>{{ row.age }}</td>
                   <td class="icon">
                     @if (row.desiredActivitiesReached !== null) {
@@ -369,10 +384,31 @@
           <dt>{{ 'activities.fields.hidden' | translate }}:</dt>
           <dd>{{ (a.isHidden ? 'activities.yes' : 'activities.no') | translate }}</dd>
         </div>
+        @if (mayPlaceTeams()) {
         <div>
-          <dt>{{ 'activities.fields.karmaType' | translate }}:</dt>
-          <dd>{{ 'activities.karmaTypes.' + a.karmaType | translate }}</dd>
+          <dt>
+            <label for="activity-detail-karma">{{ 'activities.fields.karmaType' | translate }}</label>
+          </dt>
+          <dd class="karma-editor">
+            <app-select
+              inputId="activity-detail-karma"
+              [ngModel]="selectedKarma()"
+              (ngModelChange)="pendingKarma.set($event)"
+              [disabled]="!canAssign() || savingKarma()"
+            >
+              @for (type of karmaTypes; track type) {
+              <app-select-option [value]="type" [label]="'activities.karmaTypes.' + type | translate" />
+              }
+            </app-select>
+            <app-button
+              size="small"
+              [disabled]="!canAssign() || savingKarma() || !selectedKarma() || selectedKarma() === a.karmaType"
+              (click)="saveKarma()"
+              >{{ 'activities.buttons.update' | translate }}</app-button
+            >
+          </dd>
         </div>
+        }
 
         <div class="double">
           <dt>{{ 'activities.fields.ageLimit' | translate }}:</dt>

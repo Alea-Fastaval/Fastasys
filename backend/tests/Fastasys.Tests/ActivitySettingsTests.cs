@@ -66,9 +66,10 @@ public class ActivitySettingsTests(TestWebApplicationFactory factory) : IClassFi
 
     [Theory]
     [InlineData("activity_view", HttpStatusCode.Forbidden)]
-    [InlineData("activity_edit", HttpStatusCode.OK)]
+    [InlineData("activity_edit", HttpStatusCode.Forbidden)]
+    [InlineData("team_assignment_edit", HttpStatusCode.OK)]
     [InlineData("activity_settings_edit", HttpStatusCode.Forbidden)]
-    public async Task ActivityEditorsCanReadKarmaDefaultsWithoutAccessToSettings(string privilege, HttpStatusCode expected)
+    public async Task OnlyTeamSchedulersCanReadKarmaDefaultsWithoutAccessToSettings(string privilege, HttpStatusCode expected)
     {
         using var client = await ClientAsync(privilege);
         const string defaultsUrl = "/api/activities/karma-defaults";
@@ -80,7 +81,7 @@ public class ActivitySettingsTests(TestWebApplicationFactory factory) : IClassFi
     public async Task SettingsPersist_RejectInvalidValues_AndImmediatelyAffectPlanningScores()
     {
         using var client = await ClientAsync("activity_settings_edit");
-        using var editor = await ClientAsync("activity_edit");
+        using var editor = await ClientAsync("team_assignment_edit");
         var defaults = await client.GetFromJsonAsync<ActivitySettingsDto>(Url, Ct);
         Assert.Equal(
             new ActivitySettingsDto
@@ -118,7 +119,7 @@ public class ActivitySettingsTests(TestWebApplicationFactory factory) : IClassFi
             await db.SaveChangesAsync(Ct);
             runId = run.Id;
         }
-        async Task<int> CurrentKarma() =>
+        async Task<int?> CurrentKarma() =>
             Assert.Single((await editor.GetFromJsonAsync<RunDto>($"/api/runs/{runId}", Ct))!.Seats).Karma;
         Assert.Equal(0, await CurrentKarma());
         var values = new ActivitySettingsDto

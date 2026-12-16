@@ -96,7 +96,8 @@ builder.Services.AddAuthorizationBuilder()
     // The previous system: Infonaut and Admin check participants in. Here participant editors and the check-in privilege, which the
     // Infonaut role gets (agreed 2026-12-08).
     .AddPolicy("CheckIn", "participant_edit", "checkin_edit")
-    .AddPolicy("ActivityView", "activity_view", "activity_edit")
+    .AddPolicy("ActivityView", "activity_view", "activity_edit", TeamPlacementAccess.Privilege)
+    .AddPolicy(TeamPlacementAccess.Policy, TeamPlacementAccess.Privilege)
     .AddPolicy("ActivityManagement", "activity_edit")
     .AddPolicy("ActivitySettingsManagement", "activity_settings_edit")
     .AddPolicy("RoomView", "room_view", "room_edit", "room_map_edit")

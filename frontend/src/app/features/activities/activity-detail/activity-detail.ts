@@ -10,6 +10,8 @@ import {
   CreateRunDto,
   CreateRunSeatDto,
   CreateScheduleDto,
+  KARMA_TYPES,
+  KarmaType,
   BookingRoomOption,
   Run,
   RunSeat,
@@ -29,6 +31,7 @@ import {
   Modal,
 } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
+import { TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso, formatClock, toConventionLocalInput, toConventionTime } from '@shared/utils';
 import { activityErrorKey } from '../activity-errors';
@@ -110,7 +113,37 @@ export class ActivityDetailComponent implements OnInit {
   public readonly assignmentRunId = signal<number | null>(null);
   public readonly assignmentError = signal<string | null>(null);
   public readonly assigning = signal(false);
-  public readonly canAssign = computed(() => this.canManage() && !this.auth.accessPreview());
+  public readonly mayPlaceTeams = computed(() => this.auth.hasPrivilege(...TEAM_ASSIGNMENT_EDIT));
+  public readonly canAssign = computed(() => this.mayPlaceTeams() && !this.auth.accessPreview());
+  protected readonly karmaTypes = KARMA_TYPES;
+  protected readonly pendingKarma = signal<KarmaType | null>(null);
+  protected readonly savingKarma = signal(false);
+  protected readonly selectedKarma = computed(() => this.pendingKarma() ?? this.activity()?.karmaType ?? null);
+
+  protected saveKarma(): void {
+    const activity = this.activity();
+    const karmaType = this.selectedKarma();
+    if (!activity || !karmaType || activity.karmaType === karmaType || !this.canAssign() || this.savingKarma()) return;
+
+    this.savingKarma.set(true);
+    this.http
+      .patch<{ karmaType: KarmaType }>(`/api/activities/${activity.id}/karma`, { karmaType })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          this.activity.update(current => (current ? { ...current, karmaType: result.karmaType } : null));
+          this.pendingKarma.set(null);
+          this.savingKarma.set(false);
+          this.show('success', 'activities.messages.updated');
+          this.loadSchedules();
+        },
+        error: err => {
+          this.savingKarma.set(false);
+          this.show('error', 'activities.messages.' + activityErrorKey(err, 'updateFailed'));
+        },
+      });
+  }
+
   public readonly assignmentSignup = computed(() => {
     const assignment = this.assignment();
     return assignment
@@ -242,7 +275,7 @@ export class ActivityDetailComponent implements OnInit {
 
   // The previous system "Tilføj hold": the server picks the next number and the first free room
   public createRun(schedule: ActivitySchedule): void {
-    if (!this.canManage() || this.busy() || schedule.isCancelled) return;
+    if (!this.canAssign() || this.busy() || schedule.isCancelled) return;
     const dto: CreateRunDto = { scheduleId: schedule.id };
     this.busy.set(true);
     this.http.post<Run>('/api/runs', dto).subscribe({
@@ -293,7 +326,7 @@ export class ActivityDetailComponent implements OnInit {
   // The previous system "Slet hold" deletes an empty run straight away; with participants it asks first and then removes
   // their seats too
   public deleteRun(run: Run): void {
-    if (!this.canManage() || this.busy()) return;
+    if (!this.canAssign() || this.busy()) return;
     const removeParticipants = run.seats.length > 0;
     if (removeParticipants && !confirm(this.translation.translate('runs.messages.deleteWithParticipants'))) {
       return;
@@ -409,7 +442,7 @@ export class ActivityDetailComponent implements OnInit {
   }
 
   public canDragSeat(scheduleId: number, participantId: number): boolean {
-    return this.canManage() && canDragSeat(this.allRows(scheduleId), participantId);
+    return this.canAssign() && canDragSeat(this.allRows(scheduleId), participantId);
   }
 
   // Hovering a row shows the participant's languages, age, wanted activities and note (the previous system's info popup)

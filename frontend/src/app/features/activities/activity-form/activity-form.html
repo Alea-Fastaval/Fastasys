@@ -217,6 +217,7 @@
             </app-select>
           </div>
 
+          @if (mayPlaceTeams()) {
           <div class="form-field">
             <label for="activity-form-karmaType">{{ 'activities.fields.karmaType' | translate }}</label>
             @let points = karmaPoints();
@@ -229,6 +230,7 @@
               }
             </app-select>
           </div>
+          }
         </div>
       </section>
       <section class="form-section" aria-labelledby="activity-section-descriptions">

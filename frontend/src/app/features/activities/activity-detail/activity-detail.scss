@@ -502,3 +502,13 @@ tr.failed {
   font-weight: 700;
   margin-block: 0.6rem;
 }
+
+.karma-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fs-space-2);
+}
+.karma-editor app-select {
+  min-inline-size: 7rem;
+}
