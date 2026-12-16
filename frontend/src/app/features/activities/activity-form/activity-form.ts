@@ -4,13 +4,15 @@ import {
   RadioChoice,
   RadioGroup,
   Card,
+  Checkbox,
   Button,
   Input,
   Select,
   SelectChoice,
 } from '@shared/components';
-import { Component, OnInit, signal, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Component, DestroyRef, OnInit, signal, inject } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -29,6 +31,14 @@ import {
   UpdateActivityDto,
 } from '@shared/types';
 import { TranslatePipe } from '@shared/pipes';
+import { activityErrorKey } from '../activity-errors';
+
+interface ArtworkMetadata {
+  altText: string;
+  isPublic: boolean;
+}
+
+const artworkLimit = 8 * 1024 * 1024;
 
 // Number inputs can be left empty, so they are nullable until the form is submitted
 export interface ActivityForm {
@@ -38,6 +48,8 @@ export interface ActivityForm {
   type: ActivityType;
   descriptionDanish: string;
   descriptionEnglish: string;
+  contentWarningsDanish: string;
+  contentWarningsEnglish: string;
   note: string;
   durationHours: number | null;
   minPlayersPerTeam: number | null;
@@ -70,6 +82,8 @@ export function newActivityForm(): ActivityForm {
     type: 'BoardGame',
     descriptionDanish: '',
     descriptionEnglish: '',
+    contentWarningsDanish: '',
+    contentWarningsEnglish: '',
     note: '',
     durationHours: null,
     minPlayersPerTeam: null,
@@ -99,6 +113,8 @@ export function toForm(activity: Activity): ActivityForm {
     type: activity.type,
     descriptionDanish: activity.descriptionDanish,
     descriptionEnglish: activity.descriptionEnglish,
+    contentWarningsDanish: activity.contentWarningsDanish ?? '',
+    contentWarningsEnglish: activity.contentWarningsEnglish ?? '',
     note: activity.note,
     durationHours: activity.durationHours,
     minPlayersPerTeam: activity.minPlayersPerTeam,
@@ -124,6 +140,7 @@ export function toForm(activity: Activity): ActivityForm {
 export function toDto(form: ActivityForm): ActivityFieldsDto {
   return {
     ...form,
+    title: form.title.trim(),
     durationHours: form.durationHours ?? 0,
     minPlayersPerTeam: form.minPlayersPerTeam ?? 0,
     maxPlayersPerTeam: form.maxPlayersPerTeam ?? 0,
@@ -146,6 +163,7 @@ export function toDto(form: ActivityForm): ActivityFieldsDto {
     Input,
     FormsModule,
     Card,
+    Checkbox,
     TranslatePipe,
   ],
   templateUrl: './activity-form.html',
@@ -156,12 +174,35 @@ export class ActivityFormComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
+  private readonly destroy = inject(DestroyRef);
+  private savedArtwork: ArtworkMetadata | null = null;
+  private savedBlob: Blob | null = null;
+  private selectedArtwork: File | null = null;
+  private removeSavedArtwork = false;
+  public readonly artworkPreview = signal('');
+  public readonly artworkAlt = signal('');
+  public readonly artworkPublic = signal(false);
+  public readonly artworkLoading = signal(false);
+  public readonly artworkError = signal<string | null>(null);
+  public canPublishArtwork(): boolean {
+    const form = this.form();
+    return !!form && !form.isHidden && form.type !== 'System';
+  }
+
+  public artworkValid(): boolean {
+    return !this.artworkPreview() || !this.canPublishArtwork() || !this.artworkPublic() || !!this.artworkAlt().trim();
+  }
+
+  public constructor() {
+    this.destroy.onDestroy(() => this.replacePreview(null));
+  }
 
   public readonly types = ACTIVITY_TYPES;
   public readonly languages = ACTIVITY_LANGUAGES;
   public readonly karmaTypes = KARMA_TYPES;
   public readonly karmaPoints = signal<Record<KarmaType, number> | null>(null);
   public readonly autoSignupCategories = AUTO_SIGNUP_CATEGORIES;
+  public readonly maxContentWarningsLength = 1500;
   public readonly highestAllowedAge = 200;
   public readonly maxSignupsLimit = 1000;
 
@@ -174,7 +215,7 @@ export class ActivityFormComponent implements OnInit {
   public readonly confirmingDelete = signal(false);
 
   public ngOnInit(): void {
-    this.http.get<ActivitySettings>('/api/management/activity-settings').subscribe({
+    this.http.get<ActivitySettings>('/api/activities/karma-defaults').subscribe({
       next: settings =>
         this.karmaPoints.set({
           None: 0,
@@ -196,14 +237,51 @@ export class ActivityFormComponent implements OnInit {
       next: activity => {
         this.activityTitle.set(activity.title);
         this.form.set(toForm(activity));
+        this.loadArtwork(Number(id));
       },
       error: () => this.notFound.set(true),
     });
   }
 
+  public pickArtwork(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) this.selectArtwork(file);
+  }
+
+  public selectArtwork(file: File): void {
+    if (this.busy() || this.artworkLoading()) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type) || !file.size || file.size > artworkLimit) {
+      this.artworkError.set('artworkInvalid');
+      return;
+    }
+    this.artworkError.set(null);
+    this.selectedArtwork = file;
+    this.removeSavedArtwork = false;
+    this.replacePreview(file);
+  }
+
+  public clearArtwork(): void {
+    if (this.busy() || this.artworkLoading()) return;
+    this.selectedArtwork = null;
+    this.removeSavedArtwork = !!this.savedArtwork;
+    this.artworkAlt.set('');
+    this.artworkPublic.set(false);
+    this.artworkError.set(null);
+    this.replacePreview(null);
+  }
+
   public submit(): void {
     const form = this.form();
-    if (!form) return;
+    if (
+      !form?.title.trim() ||
+      form.contentWarningsDanish.length > this.maxContentWarningsLength ||
+      form.contentWarningsEnglish.length > this.maxContentWarningsLength ||
+      !this.artworkValid() ||
+      this.artworkLoading() ||
+      this.busy()
+    )
+      return;
 
     const id = this.activityId();
     this.busy.set(true);
@@ -252,21 +330,97 @@ export class ActivityFormComponent implements OnInit {
   private create(dto: CreateActivityDto): void {
     this.http.post<Activity>('/api/activities', dto).subscribe({
       next: created => {
-        this.notifications.showTranslated('success', 'activities.messages.created');
-        this.router.navigate(['/activities', created.id]);
+        this.activityTitle.set(created.title);
+        this.activityId.set(created.id);
+        this.finishSave(created.id, 'created');
       },
-      error: () => this.fail('createFailed'),
+      error: err => this.fail(activityErrorKey(err, 'createFailed')),
     });
   }
 
   private update(id: number, dto: UpdateActivityDto): void {
     this.http.put<Activity>(`/api/activities/${id}`, dto).subscribe({
-      next: () => {
-        this.notifications.showTranslated('success', 'activities.messages.updated');
-        this.router.navigate(['/activities', id]);
-      },
-      error: () => this.fail('updateFailed'),
+      next: () => this.finishSave(id, 'updated'),
+      error: err => this.fail(activityErrorKey(err, 'updateFailed')),
     });
+  }
+
+  private loadArtwork(id: number): void {
+    const url = `/api/activities/${id}/artwork`;
+    this.artworkLoading.set(true);
+    this.http
+      .get<ArtworkMetadata>(url)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: metadata => {
+          this.http
+            .get(url + '/content', { responseType: 'blob' })
+            .pipe(takeUntilDestroyed(this.destroy))
+            .subscribe({
+              next: blob => {
+                this.savedArtwork = metadata;
+                this.savedBlob = blob;
+                this.artworkAlt.set(metadata.altText);
+                this.artworkPublic.set(metadata.isPublic);
+                this.replacePreview(blob);
+                this.artworkLoading.set(false);
+              },
+              error: () => {
+                this.artworkError.set('artworkLoadFailed');
+                this.artworkLoading.set(false);
+              },
+            });
+        },
+        error: (error: HttpErrorResponse) => {
+          if (error.status !== 404) this.artworkError.set('artworkLoadFailed');
+          this.artworkLoading.set(false);
+        },
+      });
+  }
+
+  private finishSave(id: number, success: 'created' | 'updated'): void {
+    const url = `/api/activities/${id}/artwork`;
+    const done = () => {
+      this.notifications.showTranslated('success', 'activities.messages.' + success);
+      void this.router.navigate(['/activities', id]);
+    };
+    const artworkFailed = (error: unknown) => {
+      const result = error instanceof HttpErrorResponse ? (error.error as { code?: string } | null) : null;
+      const reasons: Readonly<Record<string, string>> = {
+        invalid_activity_artwork: 'artworkSaveInvalid',
+        invalid_activity_artwork_alt: 'artworkSaveAlt',
+        activity_artwork_not_public: 'artworkSaveNotPublic',
+        activity_artwork_changed: 'artworkSaveConflict',
+      };
+      this.artworkError.set((result?.code && reasons[result.code]) || 'artworkSaveFailed');
+      this.busy.set(false);
+    };
+    if (this.removeSavedArtwork) {
+      this.http.delete(url).pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: done, error: artworkFailed });
+      return;
+    }
+    const altText = this.artworkAlt().trim();
+    const isPublic = this.artworkPublic() && this.canPublishArtwork();
+    const changed =
+      !!this.savedArtwork && (altText !== this.savedArtwork.altText || isPublic !== this.savedArtwork.isPublic);
+    const file = this.selectedArtwork ?? (changed ? this.savedBlob : null);
+    if (!file) {
+      done();
+      return;
+    }
+    const body = new FormData();
+    body.set('file', file, this.selectedArtwork?.name ?? (file.type === 'image/png' ? 'cover.png' : 'cover.jpg'));
+    body.set('altText', altText);
+    body.set('isPublic', String(isPublic));
+    this.http.put<ArtworkMetadata>(url, body).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: done,
+      error: artworkFailed,
+    });
+  }
+
+  private replacePreview(blob: Blob | null): void {
+    if (this.artworkPreview()) URL.revokeObjectURL(this.artworkPreview());
+    this.artworkPreview.set(blob ? URL.createObjectURL(blob) : '');
   }
 
   private fail(key: string): void {

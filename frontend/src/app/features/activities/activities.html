@@ -1,8 +1,11 @@
 <div class="page-container">
   <header class="page-header">
-    <h1>{{ 'activities.title' | translate }}</h1>
+    <div>
+      <h1>{{ 'nav.allActivities' | translate }}</h1>
+      <p class="page-intro">{{ 'activityLists.activityDescription' | translate }}</p>
+    </div>
     <div class="header-actions">
-      <app-button route="/runs" icon="team"> {{ 'runs.allRuns' | translate }} </app-button>
+      <app-button route="/runs" icon="team">{{ 'runs.allRuns' | translate }}</app-button>
       @if (mayCreate()) {
       <app-button appearance="primary" route="/activities/new" icon="plus">
         {{ 'activities.create' | translate }}
@@ -11,24 +14,71 @@
     </div>
   </header>
 
-  @if (activities(); as list) { @if (list.length === 0) {
-  <p class="page-message error" role="alert">{{ 'activities.messages.notFound' | translate }}</p>
-  }
-  <div class="groups">
-    @for (group of groups(); track group.type) {
-    <app-card [title]="'activities.types.' + group.type | translate">
-      <ul class="activity-list">
-        @for (activity of group.activities; track activity.id) {
-        <li>
-          <a [routerLink]="['/activities', activity.id]">
-            <strong>{{ activity.title }} / {{ activity.titleEnglish }}</strong>
-            <span class="activity-id">{{ 'activities.fields.id' | translate }} {{ activity.id }}</span>
-          </a>
-        </li>
+  @if (loadError()) {
+  <p class="page-message error" role="alert">{{ 'activityLists.loadActivitiesFailed' | translate }}</p>
+  <app-button (click)="load()">{{ 'activityLists.retry' | translate }}</app-button>
+  } @else {
+  <div class="filters">
+    <label class="filter-label" for="activities-search">
+      {{ 'activityLists.searchActivities' | translate }}
+      <app-input inputId="activities-search" type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    </label>
+    <label class="filter-label" for="activities-type">
+      {{ 'activities.fields.type' | translate }}
+      <app-select inputId="activities-type" [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)">
+        <app-select-option [value]="null" [label]="'runs.allTypes' | translate" />
+        @for (type of types; track type) {
+        <app-select-option [value]="type" [label]="'activities.types.' + type | translate" />
         }
-      </ul>
-    </app-card>
-    }
+      </app-select>
+    </label>
+  </div>
+  @if (activities(); as list) {
+  <p class="result-count" aria-live="polite">
+    {{ 'activityLists.resultCount' | translate: { count: visibleActivities().length.toString(), total:
+    list.length.toString() } }}
+  </p>
+  }
+  <div class="table-scroll">
+    <app-table
+      #table="fastasysTable"
+      size="small"
+      [data]="visibleActivities()"
+      [columns]="columns()"
+      [pageSize]="20"
+      [loading]="activities() === null"
+      [noResult]="'activityLists.noActivities' | translate"
+    >
+      <ng-template #tableBody>
+        @for (activity of table.displayedRows; track activity.id) {
+        <tr>
+          <td class="activity-name">
+            <a [routerLink]="['/activities', activity.id]">
+              <strong>{{ activity.title || activity.titleEnglish }}</strong>
+            </a>
+            @if (activity.title && activity.titleEnglish && activity.titleEnglish !== activity.title) {
+            <small>{{ activity.titleEnglish }}</small>
+            }
+          </td>
+          <td><app-badge>{{ 'activities.types.' + activity.type | translate }}</app-badge></td>
+          <td>
+            {{ activity.scheduleCount ?? '—' }} @if (activity.upcomingScheduleCount) {
+            <small class="occurrences">
+              {{ 'activityLists.upcoming' | translate: { count: activity.upcomingScheduleCount.toString() } }}
+            </small>
+            }
+          </td>
+          <td>
+            @if (activity.isHidden === true) {
+            <app-badge variant="neutral">{{ 'activityLists.hidden' | translate }}</app-badge>
+            } @else if (activity.isHidden === false) {
+            <app-badge variant="success">{{ 'activityLists.visible' | translate }}</app-badge>
+            } @else { — }
+          </td>
+        </tr>
+        }
+      </ng-template>
+    </app-table>
   </div>
   }
 </div>

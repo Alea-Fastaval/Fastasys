@@ -1,8 +1,9 @@
-import { Component, OnInit, signal, inject, computed } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Component, DestroyRef, OnInit, signal, inject, computed } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Observable, concatMap, of } from 'rxjs';
+import { Observable, concatMap, map, of, switchMap } from 'rxjs';
 import {
   Activity,
   ActivitySchedule,
@@ -12,13 +13,25 @@ import {
   BookingRoomOption,
   Run,
   RunSeat,
+  RunSeatRole,
   ScheduleSignups,
   SignupPoolRow,
 } from '@shared/types';
-import { NotificationOutlet, Icon, Card, Button, Input, Select, SelectChoice, Modal } from '@shared/components';
+import {
+  NotificationOutlet,
+  Icon,
+  Card,
+  Button,
+  Checkbox,
+  Input,
+  Select,
+  SelectChoice,
+  Modal,
+} from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-import { conventionLocalToIso } from '@shared/utils';
+import { conventionLocalToIso, formatClock, toConventionLocalInput, toConventionTime } from '@shared/utils';
+import { activityErrorKey } from '../activity-errors';
 import { DragItem, SeatChange, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
 
 // datetime-local values in Copenhagen time
@@ -26,6 +39,15 @@ export interface ScheduleForm {
   start: string;
   end: string;
   roomId: number | null;
+  briefingEnabled?: boolean;
+  briefingStart?: string;
+  briefingRoomId?: number | null;
+}
+
+interface Assignment {
+  scheduleId: number;
+  participantId: number;
+  role: RunSeatRole;
 }
 
 export interface PageMessage {
@@ -43,6 +65,7 @@ export interface PageMessage {
     Select,
     SelectChoice,
     Button,
+    Checkbox,
     Input,
     FormsModule,
     RouterLink,
@@ -56,15 +79,53 @@ export interface PageMessage {
 export class ActivityDetailComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly translation = inject(TranslationService);
   private readonly auth = inject(AuthService);
   public readonly canManage = computed(() => this.auth.hasPrivilege('activity_edit'));
 
   public readonly activity = signal<Activity | null>(null);
+  public readonly contentWarnings = computed(() => {
+    const activity = this.activity();
+    if (!activity) return null;
+    const preferred = this.translation.currentLang();
+    const fallback = preferred === 'da' ? 'en' : 'da';
+    for (const language of [preferred, fallback]) {
+      const value = language === 'da' ? activity.contentWarningsDanish : activity.contentWarningsEnglish;
+      const lines =
+        value
+          ?.split(/\r\n?|\n/)
+          .map(line => line.trim())
+          .filter(Boolean) ?? [];
+      if (lines.length > 0) return { language, lines };
+    }
+    return null;
+  });
+  public readonly cover = signal<{ url: string; altText: string } | null>(null);
   public readonly notFound = signal(false);
   public readonly schedules = signal<ActivitySchedule[]>([]);
   public readonly rooms = signal<BookingRoomOption[]>([]);
   public readonly scheduleForm = signal<ScheduleForm | null>(null);
+  public readonly assignment = signal<Assignment | null>(null);
+  public readonly assignmentRunId = signal<number | null>(null);
+  public readonly assignmentError = signal<string | null>(null);
+  public readonly assigning = signal(false);
+  public readonly canAssign = computed(() => this.canManage() && !this.auth.accessPreview());
+  public readonly assignmentSignup = computed(() => {
+    const assignment = this.assignment();
+    return assignment
+      ? this.allRows(assignment.scheduleId).find(
+          row => row.participantId === assignment.participantId && row.role === assignment.role,
+        )
+      : undefined;
+  });
+  public readonly assignmentRuns = computed(() => {
+    const assignment = this.assignment();
+    const signup = this.assignmentSignup();
+    const schedule = this.schedules().find(item => item.id === assignment?.scheduleId);
+    return schedule && signup ? this.eligibleRuns(schedule, signup) : [];
+  });
+  public readonly pendingCancellation = signal<ActivitySchedule | null>(null);
   public readonly message = signal<PageMessage | null>(null);
   public readonly busy = signal(false);
 
@@ -80,30 +141,62 @@ export class ActivityDetailComponent implements OnInit {
 
   public ngOnInit(): void {
     this.activityId = this.route.snapshot.paramMap.get('id') ?? '';
+    this.destroyRef.onDestroy(() => {
+      const current = this.cover();
+      if (current) URL.revokeObjectURL(current.url);
+    });
     this.http.get<Activity>(`/api/activities/${this.activityId}`).subscribe({
       next: data => {
         this.activity.set(data);
+        this.loadArtwork();
         this.loadSchedules();
       },
       error: () => this.notFound.set(true),
     });
   }
 
-  // The previous system "Opret afvikling" opens a form with start, end and a meeting room; the first room is preselected
+  private loadArtwork(): void {
+    const endpoint = `/api/activities/${this.activityId}/artwork`;
+    this.http
+      .get<{ altText: string }>(endpoint)
+      .pipe(
+        switchMap(metadata =>
+          this.http
+            .get(`${endpoint}/content`, { responseType: 'blob' })
+            .pipe(map(blob => ({ blob, altText: metadata.altText }))),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: ({ blob, altText }) => this.cover.set({ url: URL.createObjectURL(blob), altText }),
+        // Artwork is optional. A missing or unreadable image must not block planning.
+        error: () => this.cover.set(null),
+      });
+  }
+
+  public briefingClock(instant: string): string {
+    this.translation.translations();
+    const local = toConventionTime(instant);
+    return `${this.translation.translate(`common.weekdays.${local.weekday}`)} ${formatClock(local)}`;
+  }
+
+  // A room must be chosen explicitly for a new occurrence.
   public openScheduleForm(): void {
     if (!this.canManage() || this.busy() || this.scheduleForm()) return;
     const draft: ScheduleForm = { start: '', end: '', roomId: null };
     this.scheduleForm.set(draft);
     this.http.get<BookingRoomOption[]>('/api/rooms/booking-options').subscribe({
-      next: rooms => {
-        this.rooms.set(rooms);
-        const form = this.scheduleForm();
-        if (form === draft && form.roomId === null && rooms.length > 0) {
-          this.scheduleForm.set({ ...form, roomId: rooms[0].id });
-        }
-      },
-      error: err => console.error('Failed to load rooms:', err),
+      next: rooms => this.rooms.set(rooms),
+      error: err => this.show('error', 'activities.messages.' + activityErrorKey(err, 'roomOptionsFailed')),
     });
+  }
+
+  public setBriefingEnabled(enabled: boolean): void {
+    const form = this.scheduleForm();
+    if (!form) return;
+    const start = conventionLocalToIso(form.start);
+    const suggested = start ? toConventionLocalInput(new Date(Date.parse(start) - 30 * 60_000).toISOString()) : '';
+    this.scheduleForm.set({ ...form, briefingEnabled: enabled, briefingStart: form.briefingStart || suggested });
   }
 
   public cancelScheduleForm(): void {
@@ -116,12 +209,26 @@ export class ActivityDetailComponent implements OnInit {
 
     const startTime = conventionLocalToIso(form.start);
     const endTime = conventionLocalToIso(form.end);
-    if (!startTime || !endTime) {
-      this.show('error', 'activities.messages.scheduleCreateFailed');
+    if (!startTime || !endTime || startTime >= endTime) {
+      this.show('error', 'activities.messages.invalidScheduleTimes');
+      return;
+    }
+    if (form.roomId === null) {
+      this.show('error', 'activities.messages.scheduleRoomRequired');
       return;
     }
 
     const dto: CreateScheduleDto = { startTime, endTime, roomId: form.roomId };
+    if (form.briefingEnabled) {
+      const briefingStartTime = conventionLocalToIso(form.briefingStart || '');
+      if (!briefingStartTime || Date.parse(briefingStartTime) >= Date.parse(startTime) || !form.briefingRoomId) {
+        this.show('error', 'activities.detailFlow.briefingInvalid');
+        return;
+      }
+      dto.briefingEnabled = true;
+      dto.briefingRoomId = form.briefingRoomId;
+      dto.briefingStartTime = briefingStartTime;
+    }
     this.busy.set(true);
     this.http.post<ActivitySchedule>(`/api/activities/${this.activityId}/schedules`, dto).subscribe({
       next: () => {
@@ -129,13 +236,13 @@ export class ActivityDetailComponent implements OnInit {
         this.show('success', 'activities.messages.scheduleCreated');
         this.loadSchedules();
       },
-      error: () => this.show('error', 'activities.messages.scheduleCreateFailed'),
+      error: err => this.show('error', 'activities.messages.' + activityErrorKey(err, 'scheduleCreateFailed')),
     });
   }
 
   // The previous system "Tilføj hold": the server picks the next number and the first free room
   public createRun(schedule: ActivitySchedule): void {
-    if (schedule.isCancelled) return;
+    if (!this.canManage() || this.busy() || schedule.isCancelled) return;
     const dto: CreateRunDto = { scheduleId: schedule.id };
     this.busy.set(true);
     this.http.post<Run>('/api/runs', dto).subscribe({
@@ -149,9 +256,18 @@ export class ActivityDetailComponent implements OnInit {
 
   public setCancellation(schedule: ActivitySchedule): void {
     if (!this.canManage() || this.busy()) return;
+    this.pendingCancellation.set(schedule);
+  }
+
+  public dismissCancellation(): void {
+    if (!this.busy()) this.pendingCancellation.set(null);
+  }
+
+  public confirmCancellation(): void {
+    const schedule = this.pendingCancellation();
+    if (!schedule || !this.canManage() || this.busy()) return;
+    this.pendingCancellation.set(null);
     const isCancelled = !schedule.isCancelled;
-    const confirmKey = isCancelled ? 'activities.cancelScheduleConfirm' : 'activities.restoreScheduleConfirm';
-    if (!confirm(this.translation.translate(confirmKey))) return;
     this.busy.set(true);
     this.http
       .put<ActivitySchedule>(`/api/activities/${this.activityId}/schedules/${schedule.id}/cancellation`, {
@@ -165,10 +281,11 @@ export class ActivityDetailComponent implements OnInit {
           });
           this.loadSchedules();
         },
-        error: () =>
+        error: err =>
           this.show(
             'error',
-            isCancelled ? 'activities.messages.scheduleCancelFailed' : 'activities.messages.scheduleRestoreFailed',
+            'activities.messages.' +
+              activityErrorKey(err, isCancelled ? 'scheduleCancelFailed' : 'scheduleRestoreFailed'),
           ),
       });
   }
@@ -176,6 +293,7 @@ export class ActivityDetailComponent implements OnInit {
   // The previous system "Slet hold" deletes an empty run straight away; with participants it asks first and then removes
   // their seats too
   public deleteRun(run: Run): void {
+    if (!this.canManage() || this.busy()) return;
     const removeParticipants = run.seats.length > 0;
     if (removeParticipants && !confirm(this.translation.translate('runs.messages.deleteWithParticipants'))) {
       return;
@@ -191,7 +309,99 @@ export class ActivityDetailComponent implements OnInit {
     });
   }
 
-  // --- Read-only signups and dragging seats between runs ---
+  public signupWishCount(scheduleId: number): number | null {
+    return this.signups().find(item => item.scheduleId === scheduleId)?.signups.length ?? null;
+  }
+
+  public assignedSeatCount(schedule: ActivitySchedule): number {
+    return schedule.runs.reduce((count, run) => count + run.seats.length, 0);
+  }
+
+  public seatRoleCount(run: Run, role: RunSeatRole): number {
+    return run.seats.filter(seat => seat.role === role).length;
+  }
+
+  public assignmentBlocker(schedule: ActivitySchedule, row: SignupPoolRow): string | null {
+    if (schedule.isCancelled) return 'scheduleCancelled';
+    if (row.isLocked) return 'participantLocked';
+    if (row.isBusy) return 'participantBusy';
+    if (row.isOnTeam || schedule.runs.some(run => run.seats.some(seat => seat.participantId === row.participantId))) {
+      return 'alreadyAssigned';
+    }
+    return this.eligibleRuns(schedule, row).length ? null : 'noAvailableTeam';
+  }
+
+  public openAssignment(schedule: ActivitySchedule, row: SignupPoolRow): void {
+    if (!this.canAssign() || this.busy() || this.assigning() || this.assignmentBlocker(schedule, row)) return;
+    this.assignmentRunId.set(null);
+    this.assignmentError.set(null);
+    this.assignment.set({ scheduleId: schedule.id, participantId: row.participantId, role: row.role });
+  }
+
+  public dismissAssignment(): void {
+    if (this.assigning()) return;
+    this.assignment.set(null);
+    this.assignmentRunId.set(null);
+    this.assignmentError.set(null);
+  }
+
+  public confirmAssignment(): void {
+    const selected = this.assignment();
+    const runId = this.assignmentRunId();
+    if (
+      !selected ||
+      !this.canAssign() ||
+      this.busy() ||
+      this.assigning() ||
+      !this.assignmentRuns().some(run => run.id === runId)
+    ) {
+      return;
+    }
+
+    this.assigning.set(true);
+    this.assignmentError.set(null);
+    this.http
+      .post<Run>(`/api/runs/${runId}/seats`, {
+        participantId: selected.participantId,
+        role: selected.role,
+        requireEligibleSignup: true,
+      })
+      .subscribe({
+        next: () => {
+          this.assigning.set(false);
+          this.dismissAssignment();
+          this.show('success', 'activities.detailFlow.assignment.assigned');
+          this.loadSchedules();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.assigning.set(false);
+          this.assignmentError.set(
+            error.status === 403
+              ? 'activities.messages.' + activityErrorKey(error, 'editForbidden')
+              : error.status === 409
+                ? 'activities.detailFlow.assignment.conflict'
+                : 'activities.detailFlow.assignment.failed',
+          );
+        },
+      });
+  }
+
+  private eligibleRuns(schedule: ActivitySchedule, row: SignupPoolRow): Run[] {
+    if (
+      schedule.isCancelled ||
+      row.isOnTeam ||
+      row.isLocked ||
+      row.isBusy ||
+      schedule.runs.some(run => run.seats.some(seat => seat.participantId === row.participantId))
+    ) {
+      return [];
+    }
+    return schedule.runs.filter(
+      run => !run.isCancelled && (row.role === 'Player' ? run.canUsePlayers : run.needsGameMasters),
+    );
+  }
+
+  // --- Signups and dragging existing seats between runs ---
 
   // The rows the table shows (participants who are on a team are hidden)
   public poolRows(scheduleId: number): SignupPoolRow[] {

@@ -7,7 +7,8 @@ import { Activity, ActivitySchedule, BookingRoomOption, UpdateScheduleDto } from
 import { Notifications, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { conventionLocalToIso, toConventionLocalInput } from '@shared/utils';
-import { ScheduleForm } from '../activity-detail/activity-detail';
+import type { ScheduleForm } from '../activity-detail/activity-detail';
+import { activityErrorKey } from '../activity-errors';
 
 // The message after a failed delete. The API refuses a schedule with runs or signups with 409; "signups" says which.
 export function deleteErrorKey(err: HttpErrorResponse): string {
@@ -26,10 +27,10 @@ export function toScheduleForm(schedule: ActivitySchedule): ScheduleForm {
   };
 }
 
-// The previous system room select has no empty option, so for a schedule without a meeting room the browser shows the
-// first room, and "Opdater" saves that room
-export function withDefaultRoom(form: ScheduleForm, rooms: BookingRoomOption[]): ScheduleForm {
-  return form.roomId === null && rooms.length > 0 ? { ...form, roomId: rooms[0].id } : form;
+interface ScheduleEditorForm extends ScheduleForm {
+  briefingEnabled: boolean;
+  briefingStart: string;
+  briefingRoomId: number | null;
 }
 
 // The previous system aktivitet/editafvikling/:id: (start, slut and mødelokale; Opdater, Fortryd and Slet) and its delete
@@ -47,7 +48,7 @@ export class ScheduleFormComponent implements OnInit {
   private readonly notifications = inject(Notifications);
 
   public readonly activityTitle = signal('');
-  public readonly form = signal<ScheduleForm | null>(null);
+  public readonly form = signal<ScheduleEditorForm | null>(null);
   public readonly rooms = signal<BookingRoomOption[]>([]);
   public readonly notFound = signal(false);
   public readonly busy = signal(false);
@@ -68,30 +69,71 @@ export class ScheduleFormComponent implements OnInit {
       next: ({ activity, schedule }) => {
         this.activityTitle.set(activity.title);
         this.isCancelled.set(schedule.isCancelled);
-        this.form.set(toScheduleForm(schedule));
+        this.form.set({
+          ...toScheduleForm(schedule),
+          briefingEnabled: !!schedule.briefingStartTime || schedule.briefingRoomId != null,
+          briefingStart: schedule.briefingStartTime ? toConventionLocalInput(schedule.briefingStartTime) : '',
+          briefingRoomId: schedule.briefingRoomId ?? null,
+        });
         this.loadRooms();
       },
       error: () => this.notFound.set(true),
     });
   }
 
+  public enableBriefing(enabled: boolean): void {
+    const draft = this.form();
+    if (!draft) return;
+    const start = conventionLocalToIso(draft.start);
+    const suggested = start ? toConventionLocalInput(new Date(Date.parse(start) - 30 * 60_000).toISOString()) : '';
+    this.form.set({
+      ...draft,
+      briefingEnabled: enabled,
+      briefingStart: enabled ? draft.briefingStart || suggested : draft.briefingStart,
+    });
+  }
+
+  public briefingValid(draft: ScheduleEditorForm): boolean {
+    if (!draft.briefingEnabled) return true;
+    const occurrenceStart = conventionLocalToIso(draft.start);
+    const briefingStart = conventionLocalToIso(draft.briefingStart);
+    return draft.briefingRoomId !== null && !!briefingStart && !!occurrenceStart && briefingStart < occurrenceStart;
+  }
+
   // The previous system returns to the activity with a success or an error message
   public submit(): void {
     const form = this.form();
-    if (!form) return;
+    if (!form || this.busy()) return;
 
     const startTime = conventionLocalToIso(form.start);
     const endTime = conventionLocalToIso(form.end);
-    if (!startTime || !endTime) {
-      this.returnToActivity('error', 'scheduleUpdateFailed');
+    if (!startTime || !endTime || startTime >= endTime) {
+      this.notifications.showTranslated('error', 'activities.messages.invalidScheduleTimes');
       return;
     }
 
-    const dto: UpdateScheduleDto = { startTime, endTime, roomId: form.roomId };
+    if (!this.briefingValid(form)) {
+      this.notifications.showTranslated('error', 'activities.editor.briefingHelp');
+      return;
+    }
+    const dto: UpdateScheduleDto = {
+      startTime,
+      endTime,
+      roomId: form.roomId,
+      briefingEnabled: form.briefingEnabled,
+      briefingStartTime: form.briefingEnabled ? conventionLocalToIso(form.briefingStart) : null,
+      briefingRoomId: form.briefingEnabled ? form.briefingRoomId : null,
+    };
     this.busy.set(true);
     this.http.put<ActivitySchedule>(this.scheduleUrl(), dto).subscribe({
       next: () => this.returnToActivity('success', 'scheduleUpdated'),
-      error: () => this.returnToActivity('error', 'scheduleUpdateFailed'),
+      error: err => {
+        this.busy.set(false);
+        this.notifications.showTranslated(
+          'error',
+          'activities.messages.' + activityErrorKey(err, 'scheduleUpdateFailed'),
+        );
+      },
     });
   }
 
@@ -121,12 +163,9 @@ export class ScheduleFormComponent implements OnInit {
 
   private loadRooms(): void {
     this.http.get<BookingRoomOption[]>('/api/rooms/booking-options').subscribe({
-      next: rooms => {
-        this.rooms.set(rooms);
-        const form = this.form();
-        if (form) this.form.set(withDefaultRoom(form, rooms));
-      },
-      error: err => console.error('Failed to load rooms:', err),
+      next: rooms => this.rooms.set(rooms),
+      error: err =>
+        this.notifications.showTranslated('error', 'activities.messages.' + activityErrorKey(err, 'roomOptionsFailed')),
     });
   }
 

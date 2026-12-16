@@ -29,6 +29,15 @@ public class Activity
     public string DescriptionDanish { get; set; } = string.Empty;
     public string DescriptionEnglish { get; set; } = string.Empty;
 
+    // Public-facing, plain-text warnings, kept separate from organizers' internal notes.
+    public const int ContentWarningsLimit = 1500;
+
+    [MaxLength(ContentWarningsLimit)]
+    public string ContentWarningsDanish { get; set; } = string.Empty;
+
+    [MaxLength(ContentWarningsLimit)]
+    public string ContentWarningsEnglish { get; set; } = string.Empty;
+
     // The previous system: teaser_dk / teaser_en. Not editable in the admin UI, only sent to the external APIs.
     public string TeaserDanish { get; set; } = string.Empty;
     public string TeaserEnglish { get; set; } = string.Empty;
@@ -135,6 +144,11 @@ public class Schedule
     // Meeting room; null means none (the previous system shows "Mødested: spørg venligst i informationen.")
     public int? RoomId { get; set; }
     public virtual Room? Room { get; set; }
+
+    // Staff schedule data; this is neither the common meeting point nor an allocated team room.
+    public DateTimeOffset? BriefingStartTime { get; set; }
+    public int? BriefingRoomId { get; set; }
+    public virtual Room? BriefingRoom { get; set; }
 
     public virtual ICollection<Run> Runs { get; set; } = new List<Run>();
 

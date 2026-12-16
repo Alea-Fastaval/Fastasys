@@ -18,6 +18,7 @@ class RoutePage {
 const examples = {
   activities: 'activities',
   'activities/new': 'activities/new',
+  'management/activity-settings': 'management/activity-settings',
   'activities/42': 'activities/:id',
   'participants/42': 'participants/:id',
   'participants/42/edit': 'participants/:id/edit',
@@ -41,6 +42,9 @@ const cases: { path: keyof typeof examples; privileges: string[]; allowed: boole
   { path: 'activities/42', privileges: ['activity_view'], allowed: true },
   { path: 'activities/new', privileges: ['activity_view'], allowed: false },
   { path: 'activities/new', privileges: ['activity_edit'], allowed: true },
+  { path: 'activities/new', privileges: ['activity_settings_edit'], allowed: false },
+  { path: 'management/activity-settings', privileges: ['activity_edit'], allowed: false },
+  { path: 'management/activity-settings', privileges: ['activity_settings_edit'], allowed: true },
   { path: 'participants/42', privileges: ['participant_view'], allowed: true },
   { path: 'participants/42/edit', privileges: ['participant_view'], allowed: false },
   { path: 'participants/42/edit', privileges: ['participant_edit'], allowed: true },

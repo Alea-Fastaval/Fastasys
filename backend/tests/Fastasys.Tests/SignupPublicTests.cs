@@ -584,6 +584,8 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
                 Id = 1,
                 Title = "Æblekrig",
                 TitleEnglish = "Apple war",
+                ContentWarningsDanish = "Mørke",
+                ContentWarningsEnglish = "Darkness",
                 Type = ActivityType.Scenario,
                 GameMastersPerTeam = 1,
                 MinAge = 15,
@@ -749,7 +751,8 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
                 ActivityLanguage.DanishAndEnglish,
                 ActivityLanguage.English,
                 MaxSignups: 2,
-                MaxPlayersPerTeam: 5
+                MaxPlayersPerTeam: 5,
+                new SignupTexts { English = "Darkness", Danish = "Mørke" }
             ),
             scenario
         );

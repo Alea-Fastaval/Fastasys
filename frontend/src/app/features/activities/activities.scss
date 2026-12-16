@@ -1,69 +1,57 @@
 .page-container {
   max-width: 1200px;
 }
-
-.page-header {
+.page-header,
+.header-actions,
+.filters {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
   flex-wrap: wrap;
   gap: var(--fs-space-3);
-  margin-bottom: 1.5rem;
-
-  h1 {
-    margin: 0;
-    font-size: 1.75rem;
-  }
 }
-
-.header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--fs-space-2);
+.page-header {
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: var(--fs-space-5);
 }
-
-.groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  align-items: start;
-  gap: var(--fs-space-4);
-}
-
-.activity-list {
+h1,
+.page-intro,
+.result-count {
   margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li + li {
-    border-top: 1px solid var(--fs-divider);
-  }
-
-  a {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--fs-space-1) var(--fs-space-3);
-    min-height: var(--fs-control-height);
-    padding: var(--fs-space-2) var(--fs-space-3);
-    border-radius: var(--fs-radius);
-    overflow-wrap: anywhere;
-    color: var(--fs-text);
-    text-decoration: none;
-
-    &:hover,
-    &:focus-visible {
-      background: var(--fs-selected);
-
-      strong {
-        text-decoration: underline;
-      }
-    }
-  }
 }
-
-.activity-id {
+h1 {
+  font-size: 1.75rem;
+}
+.page-intro,
+.result-count,
+.activity-name small,
+.occurrences {
   color: var(--fs-muted);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
+}
+.result-count {
+  margin-block: var(--fs-space-3);
+}
+.filter-label {
+  display: grid;
+  gap: var(--fs-space-1);
+  flex: 0 1 17rem;
+  min-inline-size: 0;
+}
+.filter-label:first-child {
+  flex: 1 1 19rem;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.activity-name {
+  min-inline-size: 11rem;
+  overflow-wrap: anywhere;
+}
+.activity-name small,
+.occurrences {
+  display: block;
+}
+.activity-name a {
+  color: var(--fs-text);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }

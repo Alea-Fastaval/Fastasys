@@ -77,7 +77,7 @@ public class ActivitySignupsController : ControllerBase
 
         var wishes = await _db.ScheduleSignups
             .AsNoTracking()
-            .Where(w => scheduleIds.Contains(w.ScheduleId))
+            .Where(w => scheduleIds.Contains(w.ScheduleId) && !w.Participant.IsAnnulled)
             .Select(w => new { w.ScheduleId, w.ParticipantId, w.Role, w.Priority })
             .ToListAsync();
         var participantIds = wishes.Select(w => w.ParticipantId).Distinct().ToList();

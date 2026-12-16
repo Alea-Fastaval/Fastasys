@@ -23,6 +23,7 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
     public DbSet<AnnualCalendarEntry> AnnualCalendarEntries => Set<AnnualCalendarEntry>();
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<Activity> Activities => Set<Activity>();
+    public DbSet<ActivityArtwork> ActivityArtworks => Set<ActivityArtwork>();
     public DbSet<ActivitySettings> ActivitySettings => Set<ActivitySettings>();
     public DbSet<SignupSettings> SignupSettings => Set<SignupSettings>();
     public DbSet<Schedule> Schedules => Set<Schedule>();
@@ -90,6 +91,13 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Schedule>()
+            .HasOne(schedule => schedule.BriefingRoom)
+            .WithMany()
+            .HasForeignKey(schedule => schedule.BriefingRoomId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.ApplyConfiguration(new ActivityArtworkConfiguration());
 
         modelBuilder.Entity<Room>().ToTable("Rooms", table => table.HasCheckConstraint(
             "CK_Rooms_SleepingCapacity",
