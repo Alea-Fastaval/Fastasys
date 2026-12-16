@@ -100,6 +100,17 @@ export class RoomAttributeCatalog {
     this.patchDraft({ options: options.map(option => (option.id === id ? { ...option, label } : option)) });
   }
 
+  protected moveOption(id: string, direction: -1 | 1): void {
+    const options = this.draft()?.options;
+    if (!options || this.busy()) return;
+    const index = options.findIndex(option => option.id === id);
+    const destination = index + direction;
+    if (index < 0 || destination < 0 || destination >= options.length) return;
+    const sorted = [...options];
+    [sorted[index], sorted[destination]] = [sorted[destination], sorted[index]];
+    this.patchDraft({ options: sorted });
+  }
+
   protected usedOptionRooms(id: string): readonly string[] | undefined {
     const definitionId = this.draft()?.id;
     return definitionId === null || definitionId === undefined
