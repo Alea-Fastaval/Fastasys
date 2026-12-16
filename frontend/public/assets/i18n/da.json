@@ -1357,11 +1357,11 @@
     },
     "fields": {
       "id": "Id",
-      "title": "Titel",
+      "title": "Dansk titel",
       "titleEnglish": "Engelsk titel",
       "author": "Forfatter(e)",
       "wordPressId": "WP id",
-      "type": "Spiltype",
+      "type": "Aktivitetstype",
       "duration": "Varighed",
       "minPlayers": "Min Spillere",
       "maxPlayers": "Max Spillere",
@@ -1370,8 +1370,8 @@
       "canSignUp": "Kan tilmeldes",
       "roomExclusive": "Fylder lokale",
       "timeExclusive": "Udelukker samtidige aktiviteter",
-      "playerLanguage": "Sprog",
-      "gameMasterLanguage": "Sprog spilledere",
+      "playerLanguage": "Spillersprog",
+      "gameMasterLanguage": "Spilledersprog",
       "replayable": "Kan spilles flere gange",
       "hidden": "Skjult",
       "karmaType": "Karmatype",
@@ -1388,7 +1388,7 @@
     },
     "types": {
       "Scenario": "Scenarie",
-      "Quest": "Quest",
+      "Quest": "Faste Quest",
       "BoardGame": "Brætspil",
       "Junior": "Junior",
       "System": "System"

@@ -33,8 +33,8 @@
             <p>{{ 'activities.editor.identityHelp' | translate }}</p>
           </div>
         </div>
-        <div class="form-grid">
-          <div class="form-field wide">
+        <div class="form-grid identity-grid">
+          <div class="form-field">
             <label for="activity-form-title">{{ 'activities.fields.title' | translate }} *</label>
             <app-input
               inputId="activity-form-title"
@@ -51,7 +51,7 @@
             }
           </div>
 
-          <div class="form-field wide">
+          <div class="form-field">
             <label for="activity-form-titleEnglish">{{ 'activities.fields.titleEnglish' | translate }}</label>
             <app-input
               inputId="activity-form-titleEnglish"
@@ -66,7 +66,7 @@
             <app-input inputId="activity-form-author" name="author" [(ngModel)]="f.author" maxlength="256" />
           </div>
 
-          <div class="form-field">
+          <div class="form-field type-field">
             <label for="activity-form-type">{{ 'activities.fields.type' | translate }}</label>
             <app-select inputId="activity-form-type" name="type" [(ngModel)]="f.type">
               @for (type of types; track type) {
@@ -75,7 +75,7 @@
             </app-select>
           </div>
 
-          <div class="form-field">
+          <div class="form-field numeric-field">
             <label for="activity-form-durationHours">{{ 'activities.fields.duration' | translate }}</label>
             <app-input
               inputId="activity-form-durationHours"
@@ -86,7 +86,7 @@
             <small class="form-hint">{{ 'activities.hours' | translate }}</small>
           </div>
 
-          <div class="radio-field wide">
+          <div class="radio-field">
             <span class="field-label" id="player-language-label"
               >{{ 'activities.fields.playerLanguage' | translate }}</span
             >
@@ -97,14 +97,21 @@
               [(ngModel)]="f.playerLanguage"
             >
               @for (language of languages; track language) {
-              <ng-template radioChoice [value]="language"
-                >{{ 'activities.languages.' + language | translate }}</ng-template
-              >
+              <ng-template radioChoice [value]="language">
+                <span class="language-choice" [title]="'activities.languages.' + language | translate">
+                  @if (language !== 'English') {
+                  <img src="/assets/img/flag_dk.svg" alt="" />
+                  } @if (language !== 'Danish') {
+                  <img src="/assets/img/flag_en.svg" alt="" />
+                  }
+                  <span class="language-choice-label">{{ 'activities.languages.' + language | translate }}</span>
+                </span>
+              </ng-template>
               }
             </app-radio-group>
           </div>
 
-          <div class="radio-field wide">
+          <div class="radio-field">
             <span class="field-label" id="gm-language-label"
               >{{ 'activities.fields.gameMasterLanguage' | translate }}</span
             >
@@ -115,9 +122,16 @@
               [(ngModel)]="f.gameMasterLanguage"
             >
               @for (language of languages; track language) {
-              <ng-template radioChoice [value]="language"
-                >{{ 'activities.languages.' + language | translate }}</ng-template
-              >
+              <ng-template radioChoice [value]="language">
+                <span class="language-choice" [title]="'activities.languages.' + language | translate">
+                  @if (language !== 'English') {
+                  <img src="/assets/img/flag_dk.svg" alt="" />
+                  } @if (language !== 'Danish') {
+                  <img src="/assets/img/flag_en.svg" alt="" />
+                  }
+                  <span class="language-choice-label">{{ 'activities.languages.' + language | translate }}</span>
+                </span>
+              </ng-template>
               }
             </app-radio-group>
           </div>
@@ -131,8 +145,8 @@
             <p>{{ 'activities.editor.participationHelp' | translate }}</p>
           </div>
         </div>
-        <div class="form-grid">
-          <div class="form-field">
+        <div class="participation-numbers">
+          <div class="form-field numeric-field">
             <label for="activity-form-minPlayersPerTeam">{{ 'activities.fields.minPlayers' | translate }}</label>
             <app-input
               inputId="activity-form-minPlayersPerTeam"
@@ -142,7 +156,7 @@
             />
           </div>
 
-          <div class="form-field">
+          <div class="form-field numeric-field">
             <label for="activity-form-maxPlayersPerTeam">{{ 'activities.fields.maxPlayers' | translate }}</label>
             <app-input
               inputId="activity-form-maxPlayersPerTeam"
@@ -152,7 +166,7 @@
             />
           </div>
 
-          <div class="form-field">
+          <div class="form-field numeric-field">
             <label for="activity-form-gameMastersPerTeam">{{ 'activities.fields.gameMasters' | translate }}</label>
             <app-input
               inputId="activity-form-gameMastersPerTeam"
@@ -162,7 +176,7 @@
             />
           </div>
 
-          <div class="form-field">
+          <div class="form-field numeric-field">
             <label for="activity-form-minAge">{{ 'activities.fields.minAge' | translate }}</label>
             <app-input
               inputId="activity-form-minAge"
@@ -175,7 +189,7 @@
             />
           </div>
 
-          <div class="form-field">
+          <div class="form-field numeric-field">
             <label for="activity-form-maxSignups">{{ 'activities.fields.maxSignups' | translate }}</label>
             <app-input
               inputId="activity-form-maxSignups"
@@ -188,12 +202,13 @@
             />
           </div>
 
-          <div class="form-field">
+          <div class="form-field numeric-field">
             <label for="activity-form-price">{{ 'activities.fields.price' | translate }}</label>
             <app-input inputId="activity-form-price" type="number" name="price" [(ngModel)]="f.price" />
           </div>
-
-          <div class="form-field">
+        </div>
+        <div class="signup-settings">
+          <div class="form-field signup-toggle">
             <label for="activity-form-canSignUp">{{ 'activities.fields.canSignUp' | translate }}</label>
             <app-select inputId="activity-form-canSignUp" name="canSignUp" [(ngModel)]="f.canSignUp">
               <app-select-option [value]="true" [label]="('activities.yes' | translate)" />

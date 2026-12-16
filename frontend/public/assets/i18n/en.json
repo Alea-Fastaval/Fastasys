@@ -1295,11 +1295,11 @@
     },
     "fields": {
       "id": "Id",
-      "title": "Title",
+      "title": "Danish title",
       "titleEnglish": "English title",
       "author": "Author(s)",
       "wordPressId": "WP id",
-      "type": "Game type",
+      "type": "Activity type",
       "duration": "Duration",
       "minPlayers": "Min players",
       "maxPlayers": "Max players",
@@ -1308,7 +1308,7 @@
       "canSignUp": "Open for signup",
       "roomExclusive": "Fills the room",
       "timeExclusive": "Excludes simultaneous activities",
-      "playerLanguage": "Language",
+      "playerLanguage": "Player language",
       "gameMasterLanguage": "Game master language",
       "replayable": "Can be played more than once",
       "hidden": "Hidden",
@@ -1326,7 +1326,7 @@
     },
     "types": {
       "Scenario": "Scenario",
-      "Quest": "Quest",
+      "Quest": "Faste Quest",
       "BoardGame": "Board game",
       "Junior": "Junior",
       "System": "System"
