@@ -1373,7 +1373,9 @@
       "autoSignup": "Automatisk tilmelding",
       "note": "Note",
       "descriptionDanish": "Foromtale",
-      "descriptionEnglish": "Engelsk foromtale"
+      "descriptionEnglish": "Engelsk foromtale",
+      "contentWarningsDanish": "Indholdsadvarsler på dansk",
+      "contentWarningsEnglish": "Indholdsadvarsler på engelsk"
     },
     "types": {
       "Scenario": "Scenarie",
@@ -1529,7 +1531,9 @@
       "artworkSaveInvalid": "Aktiviteten er gemt. Billedet skal være et gyldigt JPG- eller PNG-billede på højst 8 MB.",
       "artworkSaveAlt": "Aktiviteten er gemt. Skriv en gyldig billedbeskrivelse, og prøv igen.",
       "artworkSaveNotPublic": "Aktiviteten er gemt. Kun billeder til synlige aktiviteter kan vises offentligt.",
-      "artworkSaveConflict": "Aktiviteten er gemt. Billedet blev ændret imens. Genåbn aktiviteten, før du prøver igen."
+      "artworkSaveConflict": "Aktiviteten er gemt. Billedet blev ændret imens. Genåbn aktiviteten, før du prøver igen.",
+      "contentWarnings": "Indholdsadvarsler",
+      "contentWarningsHelp": "Skriv én advarsel pr. linje. Advarslerne kan vises i det offentlige program (højst 1.500 tegn pr. sprog)."
     }
   },
   "idCards": {

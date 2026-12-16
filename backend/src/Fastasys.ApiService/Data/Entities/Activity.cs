@@ -29,6 +29,15 @@ public class Activity
     public string DescriptionDanish { get; set; } = string.Empty;
     public string DescriptionEnglish { get; set; } = string.Empty;
 
+    // Public-facing, plain-text warnings, kept separate from organizers' internal notes.
+    public const int ContentWarningsLimit = 1500;
+
+    [MaxLength(ContentWarningsLimit)]
+    public string ContentWarningsDanish { get; set; } = string.Empty;
+
+    [MaxLength(ContentWarningsLimit)]
+    public string ContentWarningsEnglish { get; set; } = string.Empty;
+
     // The previous system: teaser_dk / teaser_en. Not editable in the admin UI, only sent to the external APIs.
     public string TeaserDanish { get; set; } = string.Empty;
     public string TeaserEnglish { get; set; } = string.Empty;

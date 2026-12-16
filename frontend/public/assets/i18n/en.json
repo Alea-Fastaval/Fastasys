@@ -1311,7 +1311,9 @@
       "autoSignup": "Automatic signup",
       "note": "Note",
       "descriptionDanish": "Description",
-      "descriptionEnglish": "English description"
+      "descriptionEnglish": "English description",
+      "contentWarningsDanish": "Content warnings in Danish",
+      "contentWarningsEnglish": "Content warnings in English"
     },
     "types": {
       "Scenario": "Scenario",
@@ -1467,7 +1469,9 @@
       "artworkSaveInvalid": "The activity was saved. The image must be a valid JPG or PNG up to 8 MB.",
       "artworkSaveAlt": "The activity was saved. Add a valid image description, then try again.",
       "artworkSaveNotPublic": "The activity was saved. Only images for visible activities can be public.",
-      "artworkSaveConflict": "The activity was saved. The image changed elsewhere. Reopen the activity before trying again."
+      "artworkSaveConflict": "The activity was saved. The image changed elsewhere. Reopen the activity before trying again.",
+      "contentWarnings": "Content warnings",
+      "contentWarningsHelp": "Write one warning per line. Warnings can appear in the public program (up to 1,500 characters per language)."
     }
   },
   "idCards": {

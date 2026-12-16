@@ -60,3 +60,9 @@ details are currently available to authorized staff on the activity; the mobile
 participant's personal program is not yet connected. An optional activity image
 can be uploaded, replaced or deleted, with explicit public opt-in. WordPress and
 the app are not configured here to consume the new image endpoint.
+
+Content warnings are plain text, one per line, entered separately for Danish
+and English. They appear in the activity header and in the public activity
+catalog for visible non-system activities. `GET /api/signup/activities` returns
+`contentWarnings: { da, en }` on each activity. The catalog does not expose
+internal notes. WordPress still needs to consume the catalog.

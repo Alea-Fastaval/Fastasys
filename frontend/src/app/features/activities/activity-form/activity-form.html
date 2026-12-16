@@ -263,6 +263,42 @@
               [(ngModel)]="f.descriptionEnglish"
             />
           </div>
+          <div class="wide warning-editor">
+            <h3>{{ 'activities.editor.contentWarnings' | translate }}</h3>
+            <p class="form-hint" id="activity-content-warnings-help">
+              {{ 'activities.editor.contentWarningsHelp' | translate }}
+            </p>
+            <div class="warning-fields">
+              <div class="form-field">
+                <label for="activity-form-contentWarningsDanish">
+                  {{ 'activities.fields.contentWarningsDanish' | translate }}
+                </label>
+                <app-input
+                  multiline
+                  inputId="activity-form-contentWarningsDanish"
+                  name="contentWarningsDanish"
+                  rows="3"
+                  [maxlength]="maxContentWarningsLength"
+                  ariaDescribedBy="activity-content-warnings-help"
+                  [(ngModel)]="f.contentWarningsDanish"
+                />
+              </div>
+              <div class="form-field">
+                <label for="activity-form-contentWarningsEnglish">
+                  {{ 'activities.fields.contentWarningsEnglish' | translate }}
+                </label>
+                <app-input
+                  multiline
+                  inputId="activity-form-contentWarningsEnglish"
+                  name="contentWarningsEnglish"
+                  rows="3"
+                  [maxlength]="maxContentWarningsLength"
+                  ariaDescribedBy="activity-content-warnings-help"
+                  [(ngModel)]="f.contentWarningsEnglish"
+                />
+              </div>
+            </div>
+          </div>
         </div>
       </section>
       <section class="form-section" aria-labelledby="activity-section-artwork">

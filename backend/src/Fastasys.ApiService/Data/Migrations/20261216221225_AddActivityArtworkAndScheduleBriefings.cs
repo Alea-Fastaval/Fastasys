@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -11,6 +11,22 @@ namespace Fastasys.ApiService.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AddColumn<string>(
+                name: "ContentWarningsDanish",
+                table: "activities",
+                type: "character varying(1500)",
+                maxLength: 1500,
+                nullable: false,
+                defaultValue: "");
+
+            migrationBuilder.AddColumn<string>(
+                name: "ContentWarningsEnglish",
+                table: "activities",
+                type: "character varying(1500)",
+                maxLength: 1500,
+                nullable: false,
+                defaultValue: "");
+
             migrationBuilder.AddColumn<int>(
                 name: "BriefingRoomId",
                 table: "schedule",
@@ -64,6 +80,14 @@ namespace Fastasys.ApiService.Data.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropColumn(
+                name: "ContentWarningsDanish",
+                table: "activities");
+
+            migrationBuilder.DropColumn(
+                name: "ContentWarningsEnglish",
+                table: "activities");
+
             migrationBuilder.DropForeignKey(
                 name: "FK_schedule_Rooms_BriefingRoomId",
                 table: "schedule");

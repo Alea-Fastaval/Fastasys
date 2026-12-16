@@ -4,7 +4,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { Activity, ActivitySchedule, Run, ScheduleSignups, SignupPoolRow } from '@shared/types';
-import { AuthService } from '@shared/services';
+import { AuthService, TranslationService } from '@shared/services';
 import { ActivityDetailComponent } from './activity-detail';
 
 const activity: Activity = {
@@ -127,6 +127,36 @@ describe('ActivityDetailComponent', () => {
     fixture.detectChanges();
     return fixture;
   };
+
+  it('shows plain-text content warnings in the current language, then falls back to the other language', () => {
+    const fixture = renderLoaded([], []);
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.hero-warnings')).toBeNull();
+
+    const language = TestBed.inject(TranslationService).currentLang;
+    language.set('en');
+    fixture.componentInstance.activity.set({
+      ...activity,
+      contentWarningsDanish: 'Røg\r\n\r\nPludselige lyde',
+      contentWarningsEnglish: '<b>Smoke</b>',
+    });
+    fixture.detectChanges();
+    expect(page.querySelector('.hero-warnings ul')?.getAttribute('lang')).toBe('en');
+    expect(page.querySelector('.hero-warnings li')?.textContent).toBe('<b>Smoke</b>');
+    expect(page.querySelector('.hero-warnings b')).toBeNull();
+
+    fixture.componentInstance.activity.set({
+      ...activity,
+      contentWarningsDanish: 'Røg\r\n\r\nPludselige lyde',
+      contentWarningsEnglish: '  ',
+    });
+    fixture.detectChanges();
+    expect(page.querySelector('.hero-warnings ul')?.getAttribute('lang')).toBe('da');
+    expect(Array.from(page.querySelectorAll('.hero-warnings li'), item => item.textContent)).toEqual([
+      'Røg',
+      'Pludselige lyde',
+    ]);
+  });
 
   it('adds an unassigned signup through the strict picker without removing any seats', () => {
     const row: SignupPoolRow = {

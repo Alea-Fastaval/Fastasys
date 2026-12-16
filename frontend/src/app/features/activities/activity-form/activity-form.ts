@@ -48,6 +48,8 @@ export interface ActivityForm {
   type: ActivityType;
   descriptionDanish: string;
   descriptionEnglish: string;
+  contentWarningsDanish: string;
+  contentWarningsEnglish: string;
   note: string;
   durationHours: number | null;
   minPlayersPerTeam: number | null;
@@ -80,6 +82,8 @@ export function newActivityForm(): ActivityForm {
     type: 'BoardGame',
     descriptionDanish: '',
     descriptionEnglish: '',
+    contentWarningsDanish: '',
+    contentWarningsEnglish: '',
     note: '',
     durationHours: null,
     minPlayersPerTeam: null,
@@ -109,6 +113,8 @@ export function toForm(activity: Activity): ActivityForm {
     type: activity.type,
     descriptionDanish: activity.descriptionDanish,
     descriptionEnglish: activity.descriptionEnglish,
+    contentWarningsDanish: activity.contentWarningsDanish ?? '',
+    contentWarningsEnglish: activity.contentWarningsEnglish ?? '',
     note: activity.note,
     durationHours: activity.durationHours,
     minPlayersPerTeam: activity.minPlayersPerTeam,
@@ -196,6 +202,7 @@ export class ActivityFormComponent implements OnInit {
   public readonly karmaTypes = KARMA_TYPES;
   public readonly karmaPoints = signal<Record<KarmaType, number> | null>(null);
   public readonly autoSignupCategories = AUTO_SIGNUP_CATEGORIES;
+  public readonly maxContentWarningsLength = 1500;
   public readonly highestAllowedAge = 200;
   public readonly maxSignupsLimit = 1000;
 
@@ -266,7 +273,15 @@ export class ActivityFormComponent implements OnInit {
 
   public submit(): void {
     const form = this.form();
-    if (!form?.title.trim() || !this.artworkValid() || this.artworkLoading() || this.busy()) return;
+    if (
+      !form?.title.trim() ||
+      form.contentWarningsDanish.length > this.maxContentWarningsLength ||
+      form.contentWarningsEnglish.length > this.maxContentWarningsLength ||
+      !this.artworkValid() ||
+      this.artworkLoading() ||
+      this.busy()
+    )
+      return;
 
     const id = this.activityId();
     this.busy.set(true);

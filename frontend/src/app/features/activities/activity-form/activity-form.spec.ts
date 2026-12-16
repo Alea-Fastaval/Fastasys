@@ -73,6 +73,16 @@ describe('toDto', () => {
     });
   });
 
+  it('starts warnings empty for legacy records and sends explicit empty values to clear saved warnings', () => {
+    expect(toForm(existing)).toMatchObject({ contentWarningsDanish: '', contentWarningsEnglish: '' });
+    const form = toForm({ ...existing, contentWarningsDanish: 'Røg\nMørke', contentWarningsEnglish: 'Smoke' });
+    expect(form.contentWarningsDanish).toBe('Røg\nMørke');
+    expect(toDto({ ...form, contentWarningsDanish: '' })).toMatchObject({
+      contentWarningsDanish: '',
+      contentWarningsEnglish: 'Smoke',
+    });
+  });
+
   it('does not send the teasers, which are not part of the form', () => {
     const dto = toDto(toForm(existing));
     expect(dto).not.toHaveProperty('teaserDanish');
@@ -150,6 +160,22 @@ describe('ActivityFormComponent', () => {
       'activities.karmaTypes.Big (9)',
     ]);
     expect(loadedForm(component).karmaType).toBe(id ? 'Small' : 'None');
+  });
+
+  it('shows both optional warning fields and refuses oversized content before saving', async () => {
+    const { component, fixture } = await setup(null);
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('#activity-form-contentWarningsDanish')).not.toBeNull();
+    expect(page.querySelector('#activity-form-contentWarningsEnglish')?.getAttribute('maxlength')).toBe('1500');
+    const form = loadedForm(component);
+    component.form.set({ ...form, title: 'Nyt spil', contentWarningsEnglish: 'x'.repeat(1501) });
+    component.submit();
+    httpMock.expectNone('/api/activities');
+    component.form.set({ ...form, title: 'Nyt spil', contentWarningsDanish: 'Røg' });
+    component.submit();
+    const create = httpMock.expectOne('/api/activities');
+    expect(create.request.body).toMatchObject({ contentWarningsDanish: 'Røg', contentWarningsEnglish: '' });
+    create.flush(existing);
   });
 
   it('keeps the activity form usable when karma values cannot be loaded', async () => {

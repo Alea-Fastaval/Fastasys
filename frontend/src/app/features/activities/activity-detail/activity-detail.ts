@@ -85,6 +85,22 @@ export class ActivityDetailComponent implements OnInit {
   public readonly canManage = computed(() => this.auth.hasPrivilege('activity_edit'));
 
   public readonly activity = signal<Activity | null>(null);
+  public readonly contentWarnings = computed(() => {
+    const activity = this.activity();
+    if (!activity) return null;
+    const preferred = this.translation.currentLang();
+    const fallback = preferred === 'da' ? 'en' : 'da';
+    for (const language of [preferred, fallback]) {
+      const value = language === 'da' ? activity.contentWarningsDanish : activity.contentWarningsEnglish;
+      const lines =
+        value
+          ?.split(/\r\n?|\n/)
+          .map(line => line.trim())
+          .filter(Boolean) ?? [];
+      if (lines.length > 0) return { language, lines };
+    }
+    return null;
+  });
   public readonly cover = signal<{ url: string; altText: string } | null>(null);
   public readonly notFound = signal(false);
   public readonly schedules = signal<ActivitySchedule[]>([]);

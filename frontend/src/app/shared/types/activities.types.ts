@@ -63,6 +63,8 @@ export interface Activity {
   type: ActivityType;
   descriptionDanish: string;
   descriptionEnglish: string;
+  contentWarningsDanish?: string;
+  contentWarningsEnglish?: string;
   teaserDanish: string;
   teaserEnglish: string;
   note: string;
@@ -94,6 +96,8 @@ export interface ActivityFieldsDto {
   type: ActivityType;
   descriptionDanish: string;
   descriptionEnglish: string;
+  contentWarningsDanish?: string;
+  contentWarningsEnglish?: string;
   note: string;
   durationHours: number;
   minPlayersPerTeam: number;

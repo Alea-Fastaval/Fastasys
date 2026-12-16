@@ -46,7 +46,9 @@ public record ActivityDto(
     KarmaType KarmaType,
     AutoSignupCategory AutoSignupCategory,
     int WordPressId,
-    DateTimeOffset UpdatedAt
+    DateTimeOffset UpdatedAt,
+    string ContentWarningsDanish,
+    string ContentWarningsEnglish
 );
 
 // The fields of the previous system create and edit forms, which are the same. Teasers are not part of them.
@@ -58,6 +60,8 @@ public abstract record ActivityFieldsDto
     public ActivityType Type { get; init; }
     public string? DescriptionDanish { get; init; }
     public string? DescriptionEnglish { get; init; }
+    public string? ContentWarningsDanish { get; init; }
+    public string? ContentWarningsEnglish { get; init; }
     public string? Note { get; init; }
     public decimal DurationHours { get; init; }
     public int MinPlayersPerTeam { get; init; }
@@ -510,6 +514,10 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         if ((dto.Author?.Length ?? 0) > MaxTextLength)
             return (false, $"Author can be at most {MaxTextLength} characters");
 
+        if (dto.ContentWarningsDanish?.Length > Activity.ContentWarningsLimit ||
+            dto.ContentWarningsEnglish?.Length > Activity.ContentWarningsLimit)
+            return (false, $"Content warnings can be at most {Activity.ContentWarningsLimit} characters per language");
+
         if (!Enum.IsDefined(dto.Type))
             return (false, "Unknown activity type");
         if (!Enum.IsDefined(dto.PlayerLanguage))
@@ -618,6 +626,11 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         activity.Type = dto.Type;
         activity.DescriptionDanish = dto.DescriptionDanish ?? string.Empty;
         activity.DescriptionEnglish = dto.DescriptionEnglish ?? string.Empty;
+        // An older client can omit these fields without erasing warnings. Blank explicitly clears them.
+        if (dto.ContentWarningsDanish is not null)
+            activity.ContentWarningsDanish = NormalizeContentWarnings(dto.ContentWarningsDanish);
+        if (dto.ContentWarningsEnglish is not null)
+            activity.ContentWarningsEnglish = NormalizeContentWarnings(dto.ContentWarningsEnglish);
         activity.Note = dto.Note ?? string.Empty;
         activity.DurationHours = dto.DurationHours;
         activity.MinPlayersPerTeam = dto.MinPlayersPerTeam;
@@ -638,6 +651,9 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         activity.WordPressId = dto.WordPressId;
         activity.UpdatedAt = DateTimeOffset.UtcNow;
     }
+
+    private static string NormalizeContentWarnings(string warnings) =>
+        string.Join('\n', warnings.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
 
     // The previous system removes the age requirement when the posted age is empty(), which includes 0
     private static int? NormalizeAge(int? age) => age is null or 0 ? null : age;
@@ -673,6 +689,8 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             a.KarmaType,
             a.AutoSignupCategory,
             a.WordPressId,
-            a.UpdatedAt
+            a.UpdatedAt,
+            a.ContentWarningsDanish,
+            a.ContentWarningsEnglish
         );
 }

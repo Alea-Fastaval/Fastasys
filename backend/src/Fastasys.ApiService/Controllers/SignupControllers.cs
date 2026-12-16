@@ -122,7 +122,8 @@ public record SignupActivityDto(
     ActivityLanguage GameMasterLanguage,
     // 0 means no limit
     int MaxSignups,
-    int MaxPlayersPerTeam
+    int MaxPlayersPerTeam,
+    SignupTexts ContentWarnings
 );
 
 // A time an activity is played (the previous system afvikling, here a schedule), with the convention day it is listed under and the
@@ -347,7 +348,8 @@ public class SignupController(
                         activity.PlayerLanguage,
                         activity.GameMasterLanguage,
                         activity.MaxSignups,
-                        activity.MaxPlayersPerTeam
+                        activity.MaxPlayersPerTeam,
+                        Texts(activity.ContentWarningsEnglish, activity.ContentWarningsDanish)
                     ))
                     .ToList(),
                 runs

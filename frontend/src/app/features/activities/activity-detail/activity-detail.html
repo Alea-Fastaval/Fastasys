@@ -33,6 +33,15 @@
       <p class="byline">{{ 'activities.fields.author' | translate }}: {{ a.author }}</p>
       } @if (a.teaserDanish || a.teaserEnglish) {
       <p class="teaser">{{ a.teaserDanish || a.teaserEnglish }}</p>
+      } @if (contentWarnings(); as warnings) {
+      <section class="hero-warnings" aria-labelledby="activity-content-warnings-title">
+        <h2 id="activity-content-warnings-title">{{ 'activities.editor.contentWarnings' | translate }}</h2>
+        <ul [attr.lang]="warnings.language">
+          @for (warning of warnings.lines; track $index) {
+          <li>{{ warning }}</li>
+          }
+        </ul>
+      </section>
       }
     </div>
     <dl class="hero-meta">
