@@ -128,18 +128,16 @@ public class ScheduleCancellationPostgresTests
         await using var db = new FastasysDbContext(database.Options);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(KarmaMigration, Ct);
-        var activity = new Activity { Title = "Disagreeing columns" };
-        db.Add(activity);
-        await db.SaveChangesAsync(Ct);
+        var activityId = await AddHistoricalActivityAsync(db, "Disagreeing columns", KarmaType.None, 0);
         var start = new DateTime(2027, 3, 24, 9, 0, 0, DateTimeKind.Utc);
         var cancelledAt = new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
             INSERT INTO schedule ("ActivityId", "StartTime", "EndTime", "IsCancelled", "CancelledAt") VALUES
-                ({activity.Id}, {start}, {start.AddHours(1)}, true, {cancelledAt}),
-                ({activity.Id}, {start.AddHours(1)}, {start.AddHours(2)}, true, NULL),
-                ({activity.Id}, {start.AddHours(2)}, {start.AddHours(3)}, false, {cancelledAt}),
-                ({activity.Id}, {start.AddHours(3)}, {start.AddHours(4)}, false, NULL)
+                ({activityId}, {start}, {start.AddHours(1)}, true, {cancelledAt}),
+                ({activityId}, {start.AddHours(1)}, {start.AddHours(2)}, true, NULL),
+                ({activityId}, {start.AddHours(2)}, {start.AddHours(3)}, false, {cancelledAt}),
+                ({activityId}, {start.AddHours(3)}, {start.AddHours(4)}, false, NULL)
             """,
             Ct
         );
@@ -157,6 +155,30 @@ public class ScheduleCancellationPostgresTests
         Assert.InRange(states[1]!.Value, before.AddSeconds(-1), DateTimeOffset.UtcNow.AddSeconds(1));
         Assert.Null(states[2]);
         Assert.Null(states[3]);
+    }
+
+    // Use only columns present at the historical migration targets, not the current EF model.
+    private static async Task<int> AddHistoricalActivityAsync(
+        FastasysDbContext db, string title, KarmaType karmaType, int maxPlayers
+    )
+    {
+        var ids = await db.Database.SqlQuery<int>(
+            $"""
+            INSERT INTO activities (
+                "Title", "TitleEnglish", "Author", "Type", "DescriptionDanish", "DescriptionEnglish",
+                "TeaserDanish", "TeaserEnglish", "Note", "DurationHours", "MinPlayersPerTeam",
+                "MaxPlayersPerTeam", "GameMastersPerTeam", "Price", "MaxSignups", "CanSignUp",
+                "IsHidden", "IsRoomExclusive", "IsTimeExclusive", "IsReplayable", "PlayerLanguage",
+                "GameMasterLanguage", "KarmaType", "AutoSignupCategory", "WordPressId", "UpdatedAt"
+            ) VALUES (
+                {title}, '', '', 'BoardGame', '', '', '', '', '', 0, 0,
+                {maxPlayers}, 0, 0, 0, false, false, false, false, false, 'Danish',
+                'Danish', {(int)karmaType}, 'None', 0, CURRENT_TIMESTAMP
+            )
+            RETURNING "Id" AS "Value"
+            """
+        ).ToListAsync(Ct);
+        return ids.Single();
     }
 
     private static async Task VerifyAsync(DbContextOptions<FastasysDbContext> options)
@@ -193,26 +215,19 @@ public class ScheduleCancellationPostgresTests
             )
             .ToListAsync(Ct);
         var roomId = roomIds.Single();
-        var activity = new Activity
-        {
-            Title = "Cancellation test",
-            KarmaType = KarmaType.Big,
-            MaxPlayersPerTeam = 4,
-        };
-        db.Add(activity);
-        await db.SaveChangesAsync(Ct);
+        var activityId = await AddHistoricalActivityAsync(db, "Cancellation test", KarmaType.Big, 4);
         var start = new DateTime(2027, 3, 24, 9, 0, 0, DateTimeKind.Utc);
         var end = start.AddHours(4);
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
-            INSERT INTO schedule ("ActivityId", "StartTime", "EndTime") VALUES ({activity.Id}, {start}, {end})
+            INSERT INTO schedule ("ActivityId", "StartTime", "EndTime") VALUES ({activityId}, {start}, {end})
             """,
             Ct
         );
         var scheduleId = await db
             .Database.SqlQuery<int>(
                 $"""
-                SELECT "Id" AS "Value" FROM schedule WHERE "ActivityId" = {activity.Id}
+                SELECT "Id" AS "Value" FROM schedule WHERE "ActivityId" = {activityId}
                 """
             )
             .SingleAsync(Ct);
@@ -239,6 +254,9 @@ public class ScheduleCancellationPostgresTests
         await migrator.MigrateAsync(cancellationToken: Ct);
         var schedule = await db.Schedules.AsNoTracking().SingleAsync(Ct);
         Assert.Null(schedule.CancelledAt);
+        var migrated = await db.Activities.AsNoTracking().SingleAsync(a => a.Id == activityId, Ct);
+        Assert.Empty(migrated.ContentWarningsDanish);
+        Assert.Empty(migrated.ContentWarningsEnglish);
         Assert.False(db.Database.HasPendingModelChanges());
         var defaults = await db.ActivitySettings.AsNoTracking().SingleAsync(Ct);
         Assert.Equal(ActivitySettings.SingletonId, defaults.Id);
@@ -254,7 +272,7 @@ public class ScheduleCancellationPostgresTests
                 context,
                 NullLogger<ActivitiesController>.Instance,
                 new KarmaService(context)
-            ).SetCancellation(activity.Id, scheduleId, new(cancelled));
+            ).SetCancellation(activityId, scheduleId, new(cancelled));
             return Assert.IsType<ScheduleDto>(Assert.IsType<OkObjectResult>(action.Result).Value);
         }
 
@@ -349,7 +367,7 @@ public class ScheduleCancellationPostgresTests
                 restoring,
                 NullLogger<ActivitiesController>.Instance,
                 new KarmaService(restoring)
-            ).SetCancellation(activity.Id, scheduleId, new(false));
+            ).SetCancellation(activityId, scheduleId, new(false));
             await signal.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
             Assert.False(restore.IsCompleted);
             await reservation.CommitAsync(Ct);
