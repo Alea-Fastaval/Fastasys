@@ -65,6 +65,9 @@ p {
 .panel-info {
   padding: 12px 16px;
 }
+.filters {
+  align-items: center;
+}
 .filters app-input {
   min-width: min(230px, 100%);
 }
@@ -90,8 +93,17 @@ p {
   inline-size: 1%;
   white-space: nowrap;
 }
-.table-scroll .room-action-column {
-  text-align: end;
+.table-scroll .room-bookable-column {
+  inline-size: 1%;
+  padding-inline: var(--fs-space-1);
+  text-align: center;
+  white-space: nowrap;
+}
+.room-bookable-icon {
+  color: var(--fs-success);
+}
+.room-not-bookable-icon {
+  color: var(--fs-muted);
 }
 .table-scroll .room-description-heading {
   inline-size: 30%;
@@ -423,10 +435,6 @@ p {
   min-block-size: var(--fs-control-height);
   display: flex;
   align-items: center;
-}
-.room-name-link {
-  display: inline-flex;
-  margin-inline-start: -8px;
 }
 .room-capacity-error {
   color: var(--fs-danger);

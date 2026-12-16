@@ -34,7 +34,7 @@
     @if (field.type === 'dropdown') {
     <fieldset class="field options">
       <legend>{{ 'resources.roomAttributeOptions' | translate }}</legend>
-      @for (option of field.options; track option.id; let number = $index) {
+      @for (option of field.options; track option.id; let number = $index; let first = $first; let last = $last) {
       <div class="option-row">
         <app-input
           [label]="('resources.roomAttributeOption' | translate) + ' ' + (number + 1)"
@@ -45,28 +45,48 @@
           required
           (ngModelChange)="editOption(option.id, $event)"
         />
-        @if (usedOptionRooms(option.id); as rooms) {
-        <span
-          class="used-option"
-          role="button"
-          aria-disabled="true"
-          tabindex="0"
-          [attr.aria-label]="('resources.roomAttributeRemoveOption' | translate) + ': ' + (option.label || number + 1)"
-          [appTooltip]="usedOptionTooltip(rooms)"
-        >
-          <app-button appearance="quiet" size="small" icon="delete" iconOnly disabled aria-hidden="true" />
-        </span>
-        } @else {
-        <app-button
-          appearance="quiet"
-          size="small"
-          icon="delete"
-          iconOnly
-          [tooltip]="'resources.roomAttributeRemoveOption' | translate"
-          [disabled]="busy()"
-          (click)="removeOption(option.id)"
-        />
-        }
+        <div class="option-actions">
+          @if (usedOptionRooms(option.id); as rooms) {
+          <span
+            class="used-option"
+            role="button"
+            aria-disabled="true"
+            tabindex="0"
+            [attr.aria-label]="('resources.roomAttributeRemoveOption' | translate) + ': ' + (option.label || number + 1)"
+            [appTooltip]="usedOptionTooltip(rooms)"
+          >
+            <app-button appearance="quiet" size="small" icon="delete" iconOnly disabled aria-hidden="true" />
+          </span>
+          } @else {
+          <app-button
+            appearance="quiet"
+            size="small"
+            icon="delete"
+            iconOnly
+            [tooltip]="'resources.roomAttributeRemoveOption' | translate"
+            [disabled]="busy()"
+            (click)="removeOption(option.id)"
+          />
+          }
+          <app-button
+            appearance="quiet"
+            size="small"
+            icon="arrow-up"
+            iconOnly
+            [tooltip]="('resources.roomAttributeMoveOptionUp' | translate) + ': ' + (option.label || number + 1)"
+            [disabled]="busy() || first"
+            (click)="moveOption(option.id, -1)"
+          />
+          <app-button
+            appearance="quiet"
+            size="small"
+            icon="arrow-down"
+            iconOnly
+            [tooltip]="('resources.roomAttributeMoveOptionDown' | translate) + ': ' + (option.label || number + 1)"
+            [disabled]="busy() || last"
+            (click)="moveOption(option.id, 1)"
+          />
+        </div>
       </div>
       } @if (!optionListValid()) {
       <p>{{ 'resources.roomAttributeOptionsInvalid' | translate }}</p>

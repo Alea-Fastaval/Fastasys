@@ -127,6 +127,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
   protected readonly query = signal('');
+  protected readonly bookableOnly = signal(false);
   protected readonly filter = signal<string | null>(null);
   protected readonly options = computed(() => [
     { value: null, label: this.i18n.translate('resources.roomMapAllSites') },
@@ -135,11 +136,13 @@ export class RoomsComponent implements OnInit, OnDestroy {
   protected readonly filtered = computed(() => {
     const query = this.query().trim().toLocaleLowerCase();
     const site = this.filter();
+    const bookableOnly = this.bookableOnly();
     const attributes = query ? this.tableAttributeValues() : null;
     return this.rooms()
       .filter(room => {
         const venue = mapForRoom(room);
         if (site && venue?.id !== site) return false;
+        if (bookableOnly && !this.isRoomBookable(room)) return false;
         if (!query) return true;
         const values = [
           room.name,
@@ -148,6 +151,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
           this.roomLocationLabel(room, venue),
           room.capacity,
           this.roomSleepingCapacity(room),
+          this.i18n.translate(this.isRoomBookable(room) ? 'resources.roomBookable' : 'resources.roomNotBookable'),
           ...(attributes?.get(room.id)?.values() ?? []),
         ];
         return values.some(value => value != null && String(value).toLocaleLowerCase().includes(query));
@@ -426,6 +430,10 @@ export class RoomsComponent implements OnInit, OnDestroy {
 
   protected roomLocationLabel(room: Room, venue: RoomMap | undefined): string {
     return venue ? this.i18n.translate(venue.siteLabelKey) : room.location;
+  }
+
+  protected isRoomBookable(room: Room): boolean {
+    return room.isBookable ?? true;
   }
 
   protected roomSleepingCapacity(room: Room): number | null {
@@ -746,7 +754,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
       location: room.location,
       capacity: room.capacity,
       sleepingCapacity: this.roomSleepingCapacity(room),
-      isBookable: room.isBookable ?? true,
+      isBookable: this.isRoomBookable(room),
       description: room.description,
       attributes: Object.fromEntries((room.attributes ?? []).map(a => [a.definitionId, a.value])),
     });

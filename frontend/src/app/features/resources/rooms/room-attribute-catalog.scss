@@ -85,9 +85,11 @@
   gap: 6px;
 }
 
-.option-row > app-button,
-.used-option {
-  margin-block-end: 4px;
+.option-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--fs-space-1);
+  margin-block-end: var(--fs-space-1);
 }
 
 .used-option {
