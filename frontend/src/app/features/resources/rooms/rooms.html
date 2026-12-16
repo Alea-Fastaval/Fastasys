@@ -328,7 +328,7 @@
       >
         <ng-template #tableHead>
           <tr>
-            <th scope="col">{{ 'resources.roomName' | translate }}</th>
+            <th scope="col" class="room-name-column">{{ 'resources.roomName' | translate }}</th>
             <th scope="col" class="room-bookable-column" [attr.aria-label]="'resources.roomBookable' | translate">
               <app-icon type="calendar" [appTooltip]="'resources.roomBookable' | translate" />
             </th>
@@ -350,7 +350,7 @@
         <ng-template #tableBody>
           @for (room of roomTable.displayedRows; track room.id) { @let venue = venueMapFor(room);
           <tr>
-            <th scope="row">{{ room.name }}</th>
+            <th scope="row" class="room-name-column">{{ room.name }}</th>
             <td class="room-bookable-column">
               @if (isRoomBookable(room)) {
               <app-icon
