@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Security;
@@ -57,8 +58,7 @@ public sealed class PublicAnnualCalendarController(FastasysDbContext db, IOption
 }
 
 [ApiController]
-[Authorize(Roles = RequireActiveAdminFilter.Role)]
-[TypeFilter(typeof(RequireActiveAdminFilter))]
+[Authorize]
 [Route("api/annual-calendar")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AnnualCalendarController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
@@ -66,6 +66,7 @@ public sealed class AnnualCalendarController(FastasysDbContext db, IOptions<Conv
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
+        if (await CurrentAccess(ct) is null) return Forbid();
         var year = await ActiveYear(ct);
         var entries = await db.AnnualCalendarEntries.AsNoTracking().Where(entry => entry.Year == year)
             .OrderBy(entry => entry.StartDate).ThenBy(entry => entry.StartTime).ThenBy(entry => entry.Id).ToArrayAsync(ct);
@@ -81,6 +82,7 @@ public sealed class AnnualCalendarController(FastasysDbContext db, IOptions<Conv
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, [FromQuery] Guid stamp, CancellationToken ct)
     {
+        if (await CurrentAccess(ct) is null) return Forbid();
         var year = await ActiveYear(ct);
         var entry = await db.AnnualCalendarEntries.SingleOrDefaultAsync(row => row.Id == id && row.Year == year, ct);
         if (entry is null) return NotFound();
@@ -91,6 +93,8 @@ public sealed class AnnualCalendarController(FastasysDbContext db, IOptions<Conv
 
     private async Task<IActionResult> Save(int? id, AnnualCalendarInput input, CancellationToken ct)
     {
+        var access = await CurrentAccess(ct);
+        if (access is null) return Forbid();
         if (input.Year != await ActiveYear(ct)) return Conflict();
         if (string.IsNullOrWhiteSpace(input.TitleDa) || input.StartDate.Year < input.Year - 1 ||
             input.StartDate.Year > input.Year || input.EndDate < input.StartDate || input.EndDate?.Year > input.Year ||
@@ -110,10 +114,27 @@ public sealed class AnnualCalendarController(FastasysDbContext db, IOptions<Conv
         entry.StartDate = input.StartDate;
         entry.EndDate = input.EndDate;
         entry.StartTime = input.StartTime;
-        entry.IsPublic = input.IsPublic;
+        // Granting calendar CRUD does not grant publishing or unpublishing. Existing visibility stays in effect.
+        if (access.IsAdmin) entry.IsPublic = input.IsPublic;
         entry.Stamp = Guid.NewGuid();
         if (!id.HasValue) db.AnnualCalendarEntries.Add(entry);
         return await Store(ct) ? Ok(entry) : Conflict();
+    }
+
+    private sealed record EditorAccess(bool IsAdmin, bool CanEdit);
+
+    private async Task<EditorAccess?> CurrentAccess(CancellationToken ct)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return null;
+        var access = await db.Users.AsNoTracking().Where(user => user.Id == userId && user.IsActive)
+            .Select(user => new EditorAccess(
+                user.UserRoles.Any(link => link.Role.Name == RequireActiveAdminFilter.Role),
+                user.UserRoles.SelectMany(link => link.Role.RolePrivileges)
+                    .Any(grant => grant.Privilege.Key == EffectivePrivileges.AnnualCalendarEdit)
+            )).SingleOrDefaultAsync(ct);
+        if (access is null) return null;
+        var isAdmin = access.IsAdmin && User.IsInRole(RequireActiveAdminFilter.Role);
+        return isAdmin || access.CanEdit ? access with { IsAdmin = isAdmin } : null;
     }
 
     private async Task<int?> ActiveYear(CancellationToken ct) =>

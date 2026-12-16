@@ -163,7 +163,7 @@ describe('Sidebar', () => {
     expect(sidebar.querySelector(overview)?.getAttribute('aria-current')).toBe('page');
   });
 
-  it('uses the inline submenu and retains disabled entries', async () => {
+  it('uses the inline submenu and leaves out destinations that cannot be opened', async () => {
     const participants = 'button[data-menu-key="nav.participants"]';
     const activities = 'button[data-menu-key="nav.activities"]';
 
@@ -176,7 +176,7 @@ describe('Sidebar', () => {
     const destination = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('.fs-menu-links button')).find(
       item => item.textContent?.trim() === 'nav.importExportActivities',
     );
-    expect(destination?.disabled).toBe(true);
+    expect(destination).toBeUndefined();
     expect(sidebar.querySelector('a[href="/activities/new"]')).not.toBeNull();
   });
 
@@ -264,6 +264,57 @@ describe('Sidebar', () => {
     expect(links()).toEqual(['/check-in']);
     signIn(['participant_edit']);
     expect(links()).toContain('/check-in');
+  });
+
+  it('shows no unusable modules to a signed-in user without rights', () => {
+    const user = TestBed.inject(AuthService).currentUser;
+    user.update(current => current && { ...current, roles: [], privileges: [] });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.items().map(item => item.key)).toEqual(['nav.overview', 'annualCalendar.title']);
+    expect(sidebar.querySelector('a[href="/aarshjul"]')).not.toBeNull();
+    expect(sidebar.querySelector('a[href="/"]')).not.toBeNull();
+  });
+
+  it.each([
+    ['activity_view', 'nav.activities', ['/activities', '/runs', '/runs']],
+    [
+      'activity_edit',
+      'nav.activities',
+      ['/activities', '/activities/new', '/runs', '/runs', '/management/activity-settings'],
+    ],
+    ['participant_view', 'nav.participants', ['/participants', '/participants', '/participants/organizers']],
+    ['food_distribute_edit', 'nav.foodMenu', ['/resources/food/pickup']],
+    ['hero_force_view', 'nav.heroForceMenu', ['/hero-force']],
+    ['hero_force_management', 'nav.heroForceMenu', ['/hero-force', '/hero-force/coordination']],
+    ['budget_area_view', 'nav.economy', ['/economy/budget']],
+    ['annual_calendar_edit', 'nav.admin', ['/user-management/aarshjul']],
+  ] as const)('shows only permitted %s children', (privilege, parent, expected) => {
+    const user = TestBed.inject(AuthService).currentUser;
+    user.update(current => current && { ...current, roles: [], privileges: [privilege] });
+    fixture.detectChanges();
+
+    const group = fixture.componentInstance.items().find(item => item.key === parent);
+    expect(group && 'children' in group && group.children.map(link => link.route)).toEqual(expected);
+  });
+
+  it.each([
+    ['room_view', '/resources/rooms'],
+    ['room_edit', '/resources/rooms'],
+    ['boardgame_view', '/boardgames'],
+    ['boardgame_distribute_edit', '/boardgames'],
+    ['sales_outlet_view', '/sales-outlets'],
+    ['sales_outlet_edit', '/sales-outlets'],
+  ] as const)('shows %s in the sidebar without unrelated destinations', (privilege, href) => {
+    const user = TestBed.inject(AuthService).currentUser;
+    user.update(current => current && { ...current, roles: [], privileges: [privilege] });
+    fixture.detectChanges();
+
+    expect(Array.from(sidebar.querySelectorAll('a')).map(link => link.getAttribute('href'))).toEqual([
+      '/',
+      '/aarshjul',
+      href,
+    ]);
   });
 
   it('marks the single Wear entry active on nested Wear pages', async () => {

@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { ActivitySummary } from '@shared/types';
 import { ActivitiesComponent, groupByType } from './activities';
+import { AuthService } from '@shared/services';
 import { Notifications } from '@shared/components';
 
 describe('groupByType', () => {
@@ -72,6 +73,25 @@ describe('ActivitiesComponent', () => {
 
     // Translations are flushed empty, so the pipe renders the key
     expect(fixture.nativeElement.textContent).toContain('activities.messages.notFound');
+  });
+
+  it.each([
+    ['activity_view', false],
+    ['activity_edit', true],
+  ] as const)('matches the create action to %s', (privilege, visible) => {
+    TestBed.inject(AuthService).currentUser.set({
+      id: 2,
+      username: 'helper',
+      firstName: 'Test',
+      lastName: 'Helper',
+      email: '',
+      roles: [],
+      privileges: [privilege],
+    });
+    const fixture = render();
+    httpMock.expectOne('/api/activities').flush([]);
+    fixture.detectChanges();
+    expect(!!(fixture.nativeElement as HTMLElement).querySelector('a[href="/activities/new"]')).toBe(visible);
   });
 
   it('does not replay a notification after navigation', () => {

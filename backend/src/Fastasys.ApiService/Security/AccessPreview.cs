@@ -50,8 +50,7 @@ public sealed class AccessPreview(IDataProtectionProvider protection)
         return new UserInfoDto(
             user.Id, user.Username, user.Email, user.FirstName, user.LastName,
             user.UserRoles.Select(assignment => assignment.Role.Name).Distinct(),
-            user.UserRoles.SelectMany(assignment => assignment.Role.RolePrivileges)
-                .Select(grant => grant.Privilege.Key).Distinct()
+            await EffectivePrivileges.ForUserAsync(db, user, ct)
         );
     }
 

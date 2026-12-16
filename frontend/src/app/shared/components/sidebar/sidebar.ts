@@ -30,15 +30,15 @@ export class Sidebar {
 
   readonly items = computed<readonly (MenuLink | MenuGroup)[]>(() => {
     const current = this.router.lastSuccessfulNavigation()?.finalUrl;
-    return navigation
-      .filter(item => 'links' in item || !item.hideWhenUnavailable || !!this.menuLink(item).route)
-      .map(item => {
-        if ('links' in item) {
-          const children = item.links.map(link => this.menuLink(link));
-          const active =
-            children.find(link => !!link.queryParams && this.matches(current, link)) ??
-            children.find(link => this.matches(current, link));
-          return {
+    return navigation.flatMap<MenuLink | MenuGroup>(item => {
+      if ('links' in item) {
+        const children = item.links.filter(link => this.isAllowed(link)).map(link => this.menuLink(link));
+        if (children.length === 0) return [];
+        const active =
+          children.find(link => !!link.queryParams && this.matches(current, link)) ??
+          children.find(link => this.matches(current, link));
+        return [
+          {
             key: item.label,
             label: this.translation.translate(item.label),
             icon: item.icon,
@@ -46,18 +46,22 @@ export class Sidebar {
               path => !!current && containsTree(current, this.router.parseUrl(path), { queryParams: 'ignored' }),
             ),
             children: children.map(link => ({ ...link, selected: link === active })),
-          };
-        }
-        const link = this.menuLink(item);
-        const activeChild = item.activePaths?.some(
-          path => !!current && containsTree(current, this.router.parseUrl(path), { queryParams: 'ignored' }),
-        );
-        return {
+          },
+        ];
+      }
+      if (!this.isAllowed(item)) return [];
+      const link = this.menuLink(item);
+      const activeChild = item.activePaths?.some(
+        path => !!current && containsTree(current, this.router.parseUrl(path), { queryParams: 'ignored' }),
+      );
+      return [
+        {
           ...link,
           icon: item.icon,
-          selected: !!link.route && (!!activeChild || this.matches(current, link)),
-        };
-      });
+          selected: !!activeChild || this.matches(current, link),
+        },
+      ];
+    });
   });
 
   private matches(current: UrlTree | undefined, link: MenuLink): boolean {
@@ -69,17 +73,19 @@ export class Sidebar {
     });
   }
 
+  private isAllowed(link: NavigationLink): boolean {
+    if (link.adminOnly && !this.auth.currentUser()?.roles.includes('Admin')) return false;
+    return !link.privileges || this.auth.hasPrivilege(...link.privileges);
+  }
+
   private menuLink(link: NavigationLink): MenuLink {
-    const allowed =
-      (!link.adminOnly || this.auth.currentUser()?.roles.includes('Admin')) &&
-      (!link.privileges || this.auth.hasPrivilege(...link.privileges));
     return {
       key: link.label,
       label: this.translation.translate(link.label),
       icon: link.icon,
-      route: allowed ? link.path : undefined,
+      route: link.path,
       queryParams: link.queryParams,
-      dividerBefore: allowed && link.dividerBefore,
+      dividerBefore: link.dividerBefore,
     };
   }
 }

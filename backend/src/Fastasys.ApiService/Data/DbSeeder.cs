@@ -33,12 +33,16 @@ public static class DbSeeder
             ("Distribute Food", "food_distribute_edit"),
             ("Distribute Wear", "wear_distribute_edit"),
             ("Edit Budget and accounting", "accounting_edit"),
+            ("View budget proposals for assigned areas", "budget_area_view"),
             ("Edit proposals for assigned areas", "budget_area_edit"),
             ("Approve festival budgets", "budget_approve"),
             ("Manage festival receipts and expense claims", "finance_receipt_manage"),
             ("Edit Roles and privileges", "role_edit"),
             ("Assign Roles and privileges", "role_user_edit"),
             ("Edit Activity", "activity_edit"),
+            ("Edit Annual Calendar", "annual_calendar_edit"),
+            ("Edit Sales Outlet Products", "sales_outlet_edit"),
+            ("View Sales Outlets", "sales_outlet_view"),
             ("Edit Boardgame", "boardgame_edit"),
             ("Edit Entrance", "entrance_edit"),
             ("Edit Food marketplace", "food_marketplace_edit"),
@@ -118,7 +122,7 @@ public static class DbSeeder
         SeedRole(db, "Activity Leader", "Game master, rule communicator, activity leader", []);
         SeedRole(db, "Boardgame jury", "Jury member for boardgames", []);
         SeedRole(db, "Scenario jury", "Jury member for scenarios", []);
-        SeedRole(db, "Full Read-only", "All reading privileges", [.. requiredPrivileges.Select(x => x.Item2).Where(x => x.EndsWith("_view"))]);
+        SeedRole(db, "Full Read-only", "All reading privileges", [.. requiredPrivileges.Select(x => x.Item2).Where(x => x.EndsWith("_view") && x is not ("sales_outlet_view" or "budget_area_view"))]);
         SeedRole(db, "Accounting", "Accounting and budget", []);
 
         SignupFormSeed.Seed(db);

@@ -121,7 +121,11 @@ builder.Services.AddAuthorizationBuilder()
     // The previous system: any role with ParticipantController/* may change when a participant can help the hero force (its
     // Read-only roles don't see the link). Fastasys uses its privilege for a participant's hero force.
     .AddPolicy("ParticipantHeroForceManagement", "hero_force_participant_edit")
+    .AddPolicy("HeroForceView", "hero_force_view", "hero_force_edit", "hero_force_management")
+    .AddPolicy("HeroForceEdit", "hero_force_edit", "hero_force_management")
     .AddPolicy("HeroForceManagement", "hero_force_management")
+    .AddPolicy("BoardgameView", "boardgame_view", "boardgame_edit", "boardgame_distribute_edit")
+    .AddPolicy("BoardgameDistribution", "boardgame_distribute_edit")
     .AddPolicy("ShopManagement", "shop_management")
     .AddPolicy("FoodManagement", "food_edit")
     .AddPolicy("FoodOrdering", "food_participant_edit")

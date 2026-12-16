@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,7 @@ public class SalesOutletsController(FastasysDbContext db, ILogger<SalesOutletsCo
     public async Task<ActionResult<IReadOnlyList<SalesOutletDto>>> List(CancellationToken ct)
     {
         if (await CurrentActor(ct) is not { } actor) return Forbid();
+        if (!actor.IsAdmin && !actor.HasModuleGrant && !await VisibleOutlets(actor).AnyAsync(ct)) return Forbid();
         return Ok(await ProjectOutlets(VisibleOutlets(actor).OrderBy(outlet => outlet.Name).ThenBy(outlet => outlet.Id), actor).ToListAsync(ct));
     }
 
@@ -243,7 +245,7 @@ public class SalesOutletsController(FastasysDbContext db, ILogger<SalesOutletsCo
     private Task<Product?> ScopedProduct(int outletId, int productId, CancellationToken ct) =>
         db.Products.SingleOrDefaultAsync(product => product.Id == productId && product.OutletId == outletId, ct);
 
-    private sealed record Actor(int Id, bool IsAdmin);
+    private sealed record Actor(int Id, bool IsAdmin, bool HasModuleGrant);
 
     private Task<Actor?> CurrentActor(CancellationToken ct)
     {
@@ -251,7 +253,13 @@ public class SalesOutletsController(FastasysDbContext db, ILogger<SalesOutletsCo
         // Membership and administrator state are checked in the database on every request.
         // Changes take effect independently of the lifetime of the user's existing token.
         return db.Users.AsNoTracking().Where(user => user.Id == id && user.IsActive)
-            .Select(user => new Actor(user.Id, user.UserRoles.Any(link => link.Role.Name == "Admin"))).SingleOrDefaultAsync(ct);
+            .Select(user => new Actor(
+                user.Id,
+                user.UserRoles.Any(link => link.Role.Name == RequireActiveAdminFilter.Role),
+                user.UserRoles.SelectMany(link => link.Role.RolePrivileges).Any(grant =>
+                    grant.Privilege.Key == EffectivePrivileges.SalesOutletView ||
+                    grant.Privilege.Key == EffectivePrivileges.SalesOutletEdit)
+            )).SingleOrDefaultAsync(ct);
     }
 
     private async Task<bool> SaveUnique(CancellationToken ct)

@@ -1,9 +1,9 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Drawer, Modal, Table, Button, Input, Badge, Select } from '@shared/components';
+import { Drawer, Modal, Table, Button, Input, Badge, Select, Checkbox } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { TranslationService } from '@shared/services';
+import { AuthService, TranslationService } from '@shared/services';
 import { firstValueFrom } from 'rxjs';
 import { CalendarData, CalendarEntry, calendarCategories, calendarDate } from './annual-calendar';
 
@@ -16,13 +16,15 @@ const endpoint = '/api/annual-calendar';
 
 @Component({
   selector: 'app-annual-calendar-admin',
-  imports: [Drawer, Modal, Table, FormsModule, Button, Input, Badge, Select, TranslatePipe],
+  imports: [Drawer, Modal, Table, FormsModule, Button, Input, Badge, Select, Checkbox, TranslatePipe],
   templateUrl: './annual-calendar-admin.html',
   styleUrl: './annual-calendar-admin.scss',
 })
 export class AnnualCalendarAdminComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly i18n = inject(TranslationService);
+  private readonly auth = inject(AuthService);
+  protected readonly mayPublish = computed(() => this.auth.currentUser()?.roles.includes('Admin') ?? false);
   protected readonly categoryOptions = computed(() =>
     calendarCategories.map(value => ({ value, label: this.i18n.translate('annualCalendar.category.' + value) })),
   );
