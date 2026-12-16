@@ -1452,7 +1452,6 @@
       "createHelp": "Start with the main details. You can schedule sessions after creating the activity.",
       "editHelp": "Update the activity details here. Manage schedules and teams from the activity overview.",
       "identity": "Activity details",
-      "identityHelp": "Title, author, activity type, and languages.",
       "participation": "Participation and sign-up",
       "participationHelp": "Set participation rules, sign-up options, and team sizes.",
       "descriptions": "Descriptions",

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   NotificationOutlet,
   Notifications,
@@ -168,6 +169,7 @@ export function toDto(form: ActivityForm): ActivityFieldsDto {
     Checkbox,
     TranslatePipe,
     TagInput,
+    NgTemplateOutlet,
   ],
   templateUrl: './activity-form.html',
   styleUrl: './activity-form.scss',
@@ -300,10 +302,8 @@ export class ActivityFormComponent implements OnInit {
     }
   }
 
-  // The previous system "Fortryd" on both the create and the edit form reports "Aktiviteten blev ikke opdateret."
   public cancel(): void {
     const id = this.activityId();
-    this.notifications.showTranslated('error', 'activities.messages.notUpdated');
     this.router.navigate(id === null ? ['/activities'] : ['/activities', id]);
   }
 

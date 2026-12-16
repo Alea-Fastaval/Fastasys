@@ -16,13 +16,17 @@
   }
 }
 
-.form-section {
-  padding: 1rem 0 0.5rem;
+.editor-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--fs-space-2);
+}
 
-  & + .form-section {
-    border-top: 1px solid var(--fs-border);
-    margin-top: 0.5rem;
-  }
+.section-stack {
+  display: grid;
+  gap: var(--fs-space-3);
 }
 
 .section-title {
@@ -248,14 +252,8 @@
 }
 
 .save-row {
-  border-top: 1px solid var(--fs-border);
-  margin-top: 0.75rem;
-  padding-top: 1rem;
+  margin-block-start: var(--fs-space-4);
   justify-content: flex-end;
-
-  .delete-button {
-    margin-inline-end: auto;
-  }
 }
 
 @media (max-width: 700px) {
