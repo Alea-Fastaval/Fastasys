@@ -18,6 +18,7 @@ async function setup() {
     'resources.roomAttributeYes': 'Ja',
     'resources.roomBookable': 'Kan bookes',
     'resources.roomNotBookable': 'Kan ikke bookes',
+    'nav.sleepingStatistics': 'Sovestatistik',
   };
   TestBed.configureTestingModule({
     providers: [
@@ -91,6 +92,15 @@ async function setup() {
 
   return { fixture, page, search, http };
 }
+
+describe('Room toolbar', () => {
+  it('shows Sleeping statistics as a disabled button on the overview', async () => {
+    const { page } = await setup();
+    const actions = page.querySelectorAll<HTMLButtonElement>('.page-header .actions button');
+    const sleepingStatistics = Array.from(actions).find(button => button.textContent?.trim() === 'Sovestatistik');
+    expect(sleepingStatistics?.disabled).toBe(true);
+  });
+});
 
 describe('Room table search', () => {
   it('finds the name, description, short and full venue labels, and capacities', async () => {

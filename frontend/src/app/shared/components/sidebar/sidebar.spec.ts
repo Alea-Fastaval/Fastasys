@@ -26,6 +26,7 @@ describe('Sidebar', () => {
           { path: 'boardgames', children: [] },
           { path: 'sales-outlets', children: [] },
           { path: 'wear/types/:id', children: [] },
+          { path: 'resources/rooms', children: [] },
           { path: 'user-management/roles', children: [] },
           { path: 'user-management/rights', children: [] },
           { path: 'user-management/components', children: [] },
@@ -62,14 +63,16 @@ describe('Sidebar', () => {
     expect(sidebar.textContent).not.toContain('nav.tasks');
   });
 
-  it('only offers All rooms and disabled Sleeping statistics in the Rooms submenu', async () => {
-    const trigger = 'button[data-menu-key="nav.rooms"]';
-    await click(trigger);
-    const group = sidebar.querySelector(trigger)?.closest('li');
-    const items = [...(group?.querySelectorAll('.fs-menu-links > li') ?? [])];
-    expect(items.map(item => item.textContent?.trim())).toEqual(['nav.allRooms', 'nav.sleepingStatistics']);
-    expect(items[0].querySelector('a[href="/resources/rooms"]')).not.toBeNull();
-    expect(items[1].querySelector('button[disabled]')).not.toBeNull();
+  it('links directly to Rooms without a submenu and marks the link active', async () => {
+    const rooms = 'a[href="/resources/rooms"]';
+    expect(sidebar.querySelectorAll(rooms)).toHaveLength(1);
+    expect(sidebar.querySelector(rooms)?.textContent?.trim()).toBe('nav.rooms');
+    expect(sidebar.querySelector('button[data-menu-key="nav.rooms"]')).toBeNull();
+    expect(sidebar.textContent).not.toContain('nav.sleepingStatistics');
+
+    await click(rooms);
+    expect(router.url).toBe('/resources/rooms');
+    expect(sidebar.querySelector(rooms)?.getAttribute('aria-current')).toBe('page');
   });
 
   it('renders the board games and food icons without duplicating their accessible labels', async () => {
