@@ -1,4 +1,9 @@
 {
+  "tagInput": {
+    "add": "Tilføj",
+    "remove": "Fjern {{tag}}",
+    "tooLong": "Der er plads til højst {{max}} tegn i alt."
+  },
   "activityLists": {
     "activityDescription": "Find aktiviteter efter navn eller type.",
     "actions": "Handlinger",
@@ -1339,8 +1344,8 @@
     "detailTitle": "Aktivitet",
     "editDelete": "Ret/slet",
     "hours": "timer",
-    "yes": "ja",
-    "no": "nej",
+    "yes": "Ja",
+    "no": "Nej",
     "deleteConfirmTitle": "Slet aktivitet?",
     "deleteConfirm": "Er du sikker på du vil slette",
     "createSchedule": "Opret afvikling",
@@ -1394,9 +1399,9 @@
       "System": "System"
     },
     "languages": {
-      "Danish": "dansk",
-      "English": "engelsk",
-      "DanishAndEnglish": "dansk og engelsk"
+      "Danish": "Dansk",
+      "English": "Engelsk",
+      "DanishAndEnglish": "Dansk og engelsk"
     },
     "karmaTypes": {
       "None": "Ingen",

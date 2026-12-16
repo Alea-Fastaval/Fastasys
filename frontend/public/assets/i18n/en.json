@@ -1,4 +1,9 @@
 {
+  "tagInput": {
+    "add": "Add",
+    "remove": "Remove {{tag}}",
+    "tooLong": "There is room for up to {{max}} characters in total."
+  },
   "activityLists": {
     "activityDescription": "Find activities by name or type.",
     "actions": "Actions",
@@ -1277,8 +1282,8 @@
     "detailTitle": "Activity",
     "editDelete": "Edit/delete",
     "hours": "hours",
-    "yes": "yes",
-    "no": "no",
+    "yes": "Yes",
+    "no": "No",
     "deleteConfirmTitle": "Delete activity?",
     "deleteConfirm": "Are you sure you want to delete",
     "createSchedule": "Create schedule",

@@ -166,7 +166,7 @@ describe('ActivityFormComponent', () => {
     const { component, fixture } = await setup(null);
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('#activity-form-contentWarningsDanish')).not.toBeNull();
-    expect(page.querySelector('#activity-form-contentWarningsEnglish')?.getAttribute('maxlength')).toBe('1500');
+    expect(page.querySelector('#activity-form-contentWarningsEnglish')).not.toBeNull();
     const form = loadedForm(component);
     component.form.set({ ...form, title: 'Nyt spil', contentWarningsEnglish: 'x'.repeat(1501) });
     component.submit();

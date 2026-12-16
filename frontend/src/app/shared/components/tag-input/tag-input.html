@@ -1,0 +1,41 @@
+<div class="entry">
+  @if (values().length) {
+  <ul class="tags">
+    @for (tag of values(); track $index) {
+    <li class="tag">
+      <span>{{ tag }}</span>
+      <app-button
+        appearance="quiet"
+        size="small"
+        icon="close"
+        iconOnly
+        [ariaLabel]="'tagInput.remove' | translate: { tag }"
+        [disabled]="disabled()"
+        (click)="remove($index)"
+      />
+    </li>
+    }
+  </ul>
+  }
+  <div class="tag-input-controls">
+    <app-input
+      [inputId]="inputId()"
+      [ngModel]="draft()"
+      [ngModelOptions]="{ standalone: true }"
+      [disabled]="disabled()"
+      [ariaInvalid]="tooLong() ? 'true' : null"
+      [ariaDescribedBy]="tooLong() ? inputId() + '-length' : null"
+      enterkeyhint="done"
+      (ngModelChange)="draft.set($event); tooLong.set(false)"
+      (keydown.enter)="enter($event)"
+    />
+    <app-button appearance="secondary" icon="plus" [disabled]="disabled() || !draft().trim()" (click)="commitDraft()">
+      {{ 'tagInput.add' | translate }}
+    </app-button>
+  </div>
+  @if (tooLong()) {
+  <small class="tag-error" [id]="inputId() + '-length'" role="status">
+    {{ 'tagInput.tooLong' | translate: { max: maxLength()?.toString() ?? '' } }}
+  </small>
+  }
+</div>

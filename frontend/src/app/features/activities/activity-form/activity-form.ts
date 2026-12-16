@@ -9,8 +9,10 @@ import {
   Input,
   Select,
   SelectChoice,
+  TagInput,
+  splitTags,
 } from '@shared/components';
-import { Component, DestroyRef, OnInit, signal, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, signal, inject, viewChildren } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -165,6 +167,7 @@ export function toDto(form: ActivityForm): ActivityFieldsDto {
     Card,
     Checkbox,
     TranslatePipe,
+    TagInput,
   ],
   templateUrl: './activity-form.html',
   styleUrl: './activity-form.scss',
@@ -202,7 +205,12 @@ export class ActivityFormComponent implements OnInit {
   public readonly karmaTypes = KARMA_TYPES;
   public readonly karmaPoints = signal<Record<KarmaType, number> | null>(null);
   public readonly autoSignupCategories = AUTO_SIGNUP_CATEGORIES;
+  protected readonly splitTags = splitTags;
+  protected readonly authorSeparator = '; ';
+  protected readonly warningSeparator = '\n';
+  protected readonly maxAuthorLength = 256;
   public readonly maxContentWarningsLength = 1500;
+  private readonly tagInputs = viewChildren(TagInput);
   public readonly highestAllowedAge = 200;
   public readonly maxSignupsLimit = 1000;
 
@@ -273,13 +281,11 @@ export class ActivityFormComponent implements OnInit {
 
   public submit(): void {
     const form = this.form();
+    if (!form?.title.trim() || !this.artworkValid() || this.artworkLoading() || this.busy()) return;
+    if (!this.tagInputs().every(field => field.commitDraft())) return;
     if (
-      !form?.title.trim() ||
       form.contentWarningsDanish.length > this.maxContentWarningsLength ||
-      form.contentWarningsEnglish.length > this.maxContentWarningsLength ||
-      !this.artworkValid() ||
-      this.artworkLoading() ||
-      this.busy()
+      form.contentWarningsEnglish.length > this.maxContentWarningsLength
     )
       return;
 

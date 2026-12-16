@@ -63,7 +63,14 @@
 
           <div class="form-field wide">
             <label for="activity-form-author">{{ 'activities.fields.author' | translate }}</label>
-            <app-input inputId="activity-form-author" name="author" [(ngModel)]="f.author" maxlength="256" />
+            <app-tag-input
+              inputId="activity-form-author"
+              [values]="splitTags(f.author, authorSeparator)"
+              [separator]="authorSeparator"
+              [maxLength]="maxAuthorLength"
+              [disabled]="busy()"
+              (valuesChange)="f.author = $event.join(authorSeparator)"
+            />
           </div>
 
           <div class="form-field type-field">
@@ -137,14 +144,14 @@
           </div>
         </div>
       </section>
-      <section class="form-section" aria-labelledby="activity-section-participation">
-        <div class="section-title">
+      <details class="form-section collapsible" aria-labelledby="activity-section-participation">
+        <summary class="section-title">
           <span class="section-number" aria-hidden="true">2</span>
           <div>
             <h2 id="activity-section-participation">{{ 'activities.editor.participation' | translate }}</h2>
             <p>{{ 'activities.editor.participationHelp' | translate }}</p>
           </div>
-        </div>
+        </summary>
         <div class="participation-numbers">
           <div class="form-field numeric-field">
             <label for="activity-form-minPlayersPerTeam">{{ 'activities.fields.minPlayers' | translate }}</label>
@@ -245,18 +252,21 @@
             </app-select>
           </div>
         </div>
-      </section>
-      <section class="form-section" aria-labelledby="activity-section-descriptions">
-        <div class="section-title">
+      </details>
+      <details class="form-section collapsible" aria-labelledby="activity-section-descriptions">
+        <summary class="section-title">
           <span class="section-number" aria-hidden="true">3</span>
           <div>
             <h2 id="activity-section-descriptions">{{ 'activities.editor.descriptions' | translate }}</h2>
             <p>{{ 'activities.editor.descriptionsHelp' | translate }}</p>
           </div>
-        </div>
+        </summary>
         <div class="form-grid">
           <div class="form-field wide">
-            <label for="activity-form-descriptionDanish">{{ 'activities.fields.descriptionDanish' | translate }}</label>
+            <label class="flag-label" for="activity-form-descriptionDanish">
+              <img src="/assets/img/flag_dk.svg" alt="" />
+              {{ 'activities.fields.descriptionDanish' | translate }}
+            </label>
             <app-input
               multiline
               inputId="activity-form-descriptionDanish"
@@ -267,9 +277,10 @@
           </div>
 
           <div class="form-field wide">
-            <label for="activity-form-descriptionEnglish"
-              >{{ 'activities.fields.descriptionEnglish' | translate }}</label
-            >
+            <label class="flag-label" for="activity-form-descriptionEnglish">
+              <img src="/assets/img/flag_en.svg" alt="" />
+              {{ 'activities.fields.descriptionEnglish' | translate }}
+            </label>
             <app-input
               multiline
               inputId="activity-form-descriptionEnglish"
@@ -278,52 +289,44 @@
               [(ngModel)]="f.descriptionEnglish"
             />
           </div>
-          <div class="wide warning-editor">
-            <h3>{{ 'activities.editor.contentWarnings' | translate }}</h3>
-            <p class="form-hint" id="activity-content-warnings-help">
-              {{ 'activities.editor.contentWarningsHelp' | translate }}
-            </p>
-            <div class="warning-fields">
-              <div class="form-field">
-                <label for="activity-form-contentWarningsDanish">
-                  {{ 'activities.fields.contentWarningsDanish' | translate }}
-                </label>
-                <app-input
-                  multiline
-                  inputId="activity-form-contentWarningsDanish"
-                  name="contentWarningsDanish"
-                  rows="3"
-                  [maxlength]="maxContentWarningsLength"
-                  ariaDescribedBy="activity-content-warnings-help"
-                  [(ngModel)]="f.contentWarningsDanish"
-                />
-              </div>
-              <div class="form-field">
-                <label for="activity-form-contentWarningsEnglish">
-                  {{ 'activities.fields.contentWarningsEnglish' | translate }}
-                </label>
-                <app-input
-                  multiline
-                  inputId="activity-form-contentWarningsEnglish"
-                  name="contentWarningsEnglish"
-                  rows="3"
-                  [maxlength]="maxContentWarningsLength"
-                  ariaDescribedBy="activity-content-warnings-help"
-                  [(ngModel)]="f.contentWarningsEnglish"
-                />
-              </div>
+          <div class="wide warning-fields">
+            <div class="form-field">
+              <label for="activity-form-contentWarningsDanish">
+                {{ 'activities.fields.contentWarningsDanish' | translate }}
+              </label>
+              <app-tag-input
+                inputId="activity-form-contentWarningsDanish"
+                [values]="splitTags(f.contentWarningsDanish, warningSeparator)"
+                [separator]="warningSeparator"
+                [maxLength]="maxContentWarningsLength"
+                [disabled]="busy()"
+                (valuesChange)="f.contentWarningsDanish = $event.join(warningSeparator)"
+              />
+            </div>
+            <div class="form-field">
+              <label for="activity-form-contentWarningsEnglish">
+                {{ 'activities.fields.contentWarningsEnglish' | translate }}
+              </label>
+              <app-tag-input
+                inputId="activity-form-contentWarningsEnglish"
+                [values]="splitTags(f.contentWarningsEnglish, warningSeparator)"
+                [separator]="warningSeparator"
+                [maxLength]="maxContentWarningsLength"
+                [disabled]="busy()"
+                (valuesChange)="f.contentWarningsEnglish = $event.join(warningSeparator)"
+              />
             </div>
           </div>
         </div>
-      </section>
-      <section class="form-section" aria-labelledby="activity-section-artwork">
-        <div class="section-title">
+      </details>
+      <details class="form-section collapsible" aria-labelledby="activity-section-artwork">
+        <summary class="section-title">
           <span class="section-number" aria-hidden="true">4</span>
           <div>
             <h2 id="activity-section-artwork">{{ 'activities.editor.artwork' | translate }}</h2>
             <p>{{ 'activities.editor.artworkHelp' | translate }}</p>
           </div>
-        </div>
+        </summary>
         <div class="artwork-grid">
           <div class="artwork-preview">
             @if (artworkPreview(); as preview) {
@@ -378,16 +381,16 @@
             }
           </div>
         </div>
-      </section>
-      <section class="form-section" aria-labelledby="activity-section-planning">
-        <div class="section-title">
+      </details>
+      <details class="form-section collapsible" aria-labelledby="activity-section-planning">
+        <summary class="section-title">
           <span class="section-number" aria-hidden="true">5</span>
           <div>
             <h2 id="activity-section-planning">{{ 'activities.editor.planning' | translate }}</h2>
             <p>{{ 'activities.editor.planningHelp' | translate }}</p>
           </div>
-        </div>
-        <div class="form-grid">
+        </summary>
+        <div class="form-grid planning-grid">
           <div class="form-field">
             <label for="activity-form-isRoomExclusive">{{ 'activities.fields.roomExclusive' | translate }}</label>
             <app-select inputId="activity-form-isRoomExclusive" name="isRoomExclusive" [(ngModel)]="f.isRoomExclusive">
@@ -425,7 +428,7 @@
             <app-input multiline inputId="activity-form-note" name="note" rows="3" [(ngModel)]="f.note" />
           </div>
         </div>
-      </section>
+      </details>
 
       <div class="form-actions save-row">
         @if (activityId() !== null) {
