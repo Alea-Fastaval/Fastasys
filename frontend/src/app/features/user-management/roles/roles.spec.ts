@@ -117,6 +117,16 @@ describe('RolesComponent', () => {
     expect(document.querySelector('.fastasys-notification--success')?.textContent).toContain('Changes saved.');
   });
 
+  it('only displays readable permission names while allowing searches by key', () => {
+    setup();
+    openOrganizer();
+    expect(query('.access-groups').textContent).toContain('Edit Email Templates');
+    expect(query('.access-groups').textContent).not.toContain('email_template_edit');
+    fill('#access-role-rights-search', 'email_template_edit');
+    expect(host.querySelectorAll('.right-option')).toHaveLength(1);
+    expect(query('.right-option').textContent).toContain('Edit Email Templates');
+  });
+
   it('retains the unsaved draft after a failed save and requires a decision before switching roles', () => {
     setup();
     openOrganizer();
