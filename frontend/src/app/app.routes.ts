@@ -72,6 +72,11 @@ import { UsersComponent } from './features/user-management/users/users';
 
 export const routes: Routes = [
   {
+    path: 'access-preview-ended',
+    loadComponent: () => import('./features/user-management/preview-ended').then(m => m.AccessPreviewEnded),
+    data: { page: ['accessPreview.endedTitle'] },
+  },
+  {
     path: '',
     component: DashboardComponent,
     pathMatch: 'full',

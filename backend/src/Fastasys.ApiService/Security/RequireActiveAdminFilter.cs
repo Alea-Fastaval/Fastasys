@@ -17,13 +17,16 @@ public sealed class RequireActiveAdminFilter(FastasysDbContext db) : IAsyncAutho
         var principal = context.HttpContext.User;
         if (
             !int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
-            || !await db.Users.AnyAsync(
-                user => user.Id == userId && user.IsActive && user.UserRoles.Any(assignment => assignment.Role.Name == Role),
-                context.HttpContext.RequestAborted
-            )
+            || !await IsActiveAdminAsync(db, userId, context.HttpContext.RequestAborted)
         )
         {
             context.Result = new ForbidResult();
         }
     }
+
+    internal static Task<bool> IsActiveAdminAsync(FastasysDbContext db, int userId, CancellationToken cancellationToken) =>
+        db.Users.AnyAsync(
+            user => user.Id == userId && user.IsActive && user.UserRoles.Any(assignment => assignment.Role.Name == Role),
+            cancellationToken
+        );
 }

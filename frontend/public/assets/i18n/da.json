@@ -1,4 +1,12 @@
 {
+  "accessPreview": {
+    "start": "Se Fastasys som denne bruger",
+    "startFailed": "Adgangsvisningen kunne ikke startes.",
+    "banner": "Du ser Fastasys som {{username}} (kun læsning)",
+    "exit": "Tilbage til min egen adgang",
+    "endedTitle": "Adgangsvisningen er udløbet",
+    "endedBody": "Adgangen til denne visning er udløbet eller fjernet. Brug knappen i topbaren for at vende tilbage til din egen adgang."
+  },
   "budgetScenarios": {
     "title": "Regnescenarier",
     "help": "Prøv andre priser, antal eller rabatter side om side. Tallene er midlertidige og ændrer ikke budgettet eller tilmeldingen.",

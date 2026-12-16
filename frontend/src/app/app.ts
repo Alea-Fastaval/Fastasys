@@ -1,5 +1,15 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
@@ -21,6 +31,9 @@ export class App {
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly translation = inject(TranslationService);
   private readonly nzI18n = inject(ComponentLocale);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly toolbarElement = viewChild(Toolbar, { read: ElementRef<HTMLElement> });
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly showNavigation = this.auth.isAuthenticated;
   readonly narrow = toSignal(this.breakpoints.observe(narrowScreen).pipe(map(state => state.matches)), {
@@ -39,6 +52,15 @@ export class App {
   readonly standalonePage = computed(() => this.pageData()?.['standalonePage'] === true);
 
   constructor() {
+    afterNextRender(() => {
+      const toolbar = this.toolbarElement()?.nativeElement;
+      if (!(toolbar instanceof HTMLElement) || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() =>
+        this.host.nativeElement.style.setProperty('--fs-toolbar-offset', `${toolbar.offsetHeight}px`),
+      );
+      observer.observe(toolbar);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    });
     effect(() => this.nzI18n.setLanguage(this.translation.currentLang()));
     effect(() => {
       if (!this.narrow() || !this.showNavigation()) this.drawerOpen.set(false);

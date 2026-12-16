@@ -104,6 +104,11 @@ export class Toolbar {
       });
   }
 
+  public exitAccessPreview(): void {
+    this.authService.exitAccessPreview();
+    window.location.replace('/user-management/users');
+  }
+
   public logout(): void {
     this.authService.logout();
     void this.router.navigate(['/login']);

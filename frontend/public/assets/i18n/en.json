@@ -1,4 +1,12 @@
 {
+  "accessPreview": {
+    "start": "View Fastasys as this user",
+    "startFailed": "Could not start the access preview.",
+    "banner": "Viewing Fastasys as {{username}} (read-only)",
+    "exit": "Return to my access",
+    "endedTitle": "Access preview has ended",
+    "endedBody": "This preview expired or access was removed. Use the button in the toolbar to return to your own access."
+  },
   "budgetScenarios": {
     "title": "What-if scenarios",
     "help": "Try different prices, quantities or discounts side by side. These figures are temporary and do not change the budget or signup.",

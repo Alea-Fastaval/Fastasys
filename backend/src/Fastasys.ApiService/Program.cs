@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Security;
 using System.Text;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Services;
@@ -56,6 +57,8 @@ builder.Services.AddSignupClientAccess(builder.Configuration);
 
 // Register custom services
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddSingleton<AccessPreview>();
+builder.Services.AddDataProtection();
 builder.Services.AddScoped<KarmaService>();
 builder.Services.AddSingleton<IMockPaymentService, MockPaymentService>();
 builder.Services.AddSingleton<IMockNotificationService, MockNotificationService>();
@@ -180,10 +183,12 @@ if (provisionSignupForm)
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 
+app.UseRouting();
 app.UseCors();
 app.UseRateLimiter();
 
 app.UseAuthentication();
+app.UseMiddleware<AccessPreviewMiddleware>();
 app.UseAuthorization();
 
 // Map controllers first so endpoint routing metadata is available

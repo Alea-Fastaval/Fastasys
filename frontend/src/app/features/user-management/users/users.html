@@ -84,6 +84,18 @@
         </td>
         <td>
           <div class="user-row-actions">
+            @if (canStartPreview() && u.isActive) {
+            <app-button
+              size="small"
+              iconOnly
+              appearance="quiet"
+              [disabled]="startingPreview()"
+              (click)="startPreview(u)"
+              [ariaLabel]="('accessPreview.start' | translate) + ': ' + u.username"
+              [tooltip]="'accessPreview.start' | translate"
+              icon="eye"
+            />
+            }
             <app-button
               size="small"
               iconOnly

@@ -6,6 +6,7 @@ using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -65,6 +66,21 @@ public sealed class ScopedBudgetRolesTests
         await Status(await none.GetAsync(url, ct), HttpStatusCode.Forbidden);
         await Status(await read.PutAsJsonAsync(url, new BudgetCommand(Stamp(draft), "save", [line], null), ct), HttpStatusCode.Forbidden);
         await Status(await read.PutAsJsonAsync(url, new BudgetCommand(Stamp(draft), "submit", [line], null), ct), HttpStatusCode.Forbidden);
+        var grant = await Ok(await admin.PostAsJsonAsync($"/api/admin/access-preview/{organizer.Id}", new { }, ct));
+        admin.DefaultRequestHeaders.Add(AccessPreview.Header, grant.GetProperty("ticket").GetString());
+        try
+        {
+            var list = await Ok(await admin.GetAsync("/api/economy/budgets/2027", ct));
+            Assert.Equal(area.Id, Assert.Single(list.EnumerateArray()).GetProperty("scope").GetProperty("id").GetInt32());
+            Assert.False((await Ok(await admin.GetAsync(url, ct))).GetProperty("canDraft").GetBoolean());
+            await Status(await admin.GetAsync($"/api/economy/budgets/2027/{other.Id}", ct), HttpStatusCode.Forbidden);
+            await Status(await admin.GetAsync("/api/economy/budgets/2027/0", ct), HttpStatusCode.Forbidden);
+            await Status(await admin.PutAsJsonAsync(url, new BudgetCommand(Stamp(draft), "save", [line], null), ct), HttpStatusCode.Forbidden);
+        }
+        finally
+        {
+            admin.DefaultRequestHeaders.Remove(AccessPreview.Header);
+        }
         var submitted = await Ok(await edit.PutAsJsonAsync(url, new BudgetCommand(Stamp(draft), "submit", [line], null), ct));
         await ReaderSees("submitted");
         await Status(await edit.PutAsJsonAsync(url, new BudgetCommand(Stamp(submitted), "approve", null, null), ct), HttpStatusCode.Forbidden);

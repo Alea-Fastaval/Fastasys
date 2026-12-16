@@ -2,6 +2,7 @@ import { Injectable, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { AuthUser as UserInfo, AuthResponse, UserProfile } from '@shared/types';
+import { clearAccessPreview, readAccessPreview, storeAccessPreview, type PreviewSession } from './preview-storage';
 
 @Injectable({
   providedIn: 'root',
@@ -14,10 +15,19 @@ export class AuthService {
 
   public readonly currentUser = signal<UserInfo | null>(null);
   public readonly isAuthenticated = signal(false);
+  public readonly accessPreview = signal<PreviewSession | null>(null);
 
   constructor() {
     if (this.hasUnexpiredToken()) {
-      this.currentUser.set(this.getStoredUser());
+      const actor = this.getStoredUser();
+      const session = readAccessPreview();
+      const preview = session && actor?.id === session.actorId && actor.roles.includes('Admin') ? session : null;
+      if (session && !preview) {
+        this.logout();
+        return;
+      }
+      this.accessPreview.set(preview);
+      this.currentUser.set(preview?.user ?? actor);
       this.isAuthenticated.set(true);
     }
   }
@@ -25,6 +35,8 @@ export class AuthService {
   public login(credentials: { username: string; password: string }): Observable<AuthResponse> {
     return this.http.post<AuthResponse>('/api/auth/login', credentials).pipe(
       tap(res => {
+        clearAccessPreview();
+        this.accessPreview.set(null);
         if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
           localStorage.setItem(this.TOKEN_KEY, res.token);
           localStorage.setItem(this.USER_KEY, JSON.stringify(res.user));
@@ -51,7 +63,19 @@ export class AuthService {
     );
   }
 
+  public startAccessPreview(id: number): Observable<PreviewSession> {
+    return this.http
+      .post<PreviewSession>(`/api/admin/access-preview/${id}`, {})
+      .pipe(tap(session => storeAccessPreview(session)));
+  }
+
+  public exitAccessPreview(): void {
+    clearAccessPreview();
+  }
+
   public logout(): void {
+    clearAccessPreview();
+    this.accessPreview.set(null);
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(this.TOKEN_KEY);
       localStorage.removeItem(this.USER_KEY);

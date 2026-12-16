@@ -101,6 +101,15 @@
   </div>
 </header>
 
+@if (authService.accessPreview?.(); as preview) {
+<div class="access-preview-banner">
+  <strong role="status">{{ 'accessPreview.banner' | translate: { username: preview.user.username } }}</strong>
+  <app-button appearance="quiet" icon="close" (click)="exitAccessPreview()">
+    {{ 'accessPreview.exit' | translate }}
+  </app-button>
+</div>
+}
+
 <ng-template #accountMenu>
   <div cdkMenu class="toolbar-menu">
     @if (account(); as user) {

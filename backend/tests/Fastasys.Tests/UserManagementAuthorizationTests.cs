@@ -5,6 +5,7 @@ using System.Text.Json;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Security;
 using Fastasys.Tests.testHelpers;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +18,7 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
     private static readonly (HttpMethod Method, string Path)[] Endpoints =
     [
         (HttpMethod.Get, "/api/users"),
+        (HttpMethod.Post, "/api/admin/access-preview/1234"),
         (HttpMethod.Get, "/api/users/1234"),
         (HttpMethod.Post, "/api/users"),
         (HttpMethod.Put, "/api/users/1234"),
@@ -64,6 +66,72 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             }
         }
+    }
+
+    [Fact]
+    public async Task PreviewUsesTheTargetForReadsAndNeverForMutationsOrNormalLogin()
+    {
+        var (admin, actorId) = await AdminClientAsync();
+        using var administrator = admin;
+        var (other, _) = await AdminClientAsync();
+        using var otherAdministrator = other;
+        int targetId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var target = new User
+            {
+                Username = $"preview-target-{Guid.NewGuid():N}",
+                PasswordHash = "not-used-to-sign-in",
+                IsActive = true,
+            };
+            db.Users.Add(target);
+            await db.SaveChangesAsync(Ct);
+            targetId = target.Id;
+        }
+
+        using var start = await admin.PostAsJsonAsync($"/api/admin/access-preview/{targetId}", new { }, Ct);
+        Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        var grant = (await start.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("ticket").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(grant));
+
+        admin.DefaultRequestHeaders.Add(AccessPreview.Header, grant);
+        using var who = await admin.GetAsync("/api/auth/me", Ct);
+        Assert.Equal(HttpStatusCode.OK, who.StatusCode);
+        Assert.True(who.Headers.CacheControl?.NoStore);
+        var simulatedIdentity = await who.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(targetId.ToString(), simulatedIdentity.GetProperty("userId").GetString());
+        Assert.Empty(simulatedIdentity.GetProperty("roles").EnumerateArray());
+
+        using var profile = await admin.GetAsync("/api/profile", Ct);
+        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+        using var adminOnly = await admin.GetAsync("/api/users", Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, adminOnly.StatusCode);
+        using var participantSearch = await admin.PostAsJsonAsync("/api/participants/search", new { steps = Array.Empty<object>() }, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, participantSearch.StatusCode);
+        using var mutation = await admin.PutAsJsonAsync("/api/profile", new { }, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, mutation.StatusCode);
+        using var nestedPreview = await admin.PostAsJsonAsync($"/api/admin/access-preview/{actorId}", new { }, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, nestedPreview.StatusCode);
+
+        otherAdministrator.DefaultRequestHeaders.Add(AccessPreview.Header, grant);
+        using var reused = await otherAdministrator.GetAsync("/api/auth/me", Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, reused.StatusCode);
+
+        admin.DefaultRequestHeaders.Remove(AccessPreview.Header);
+        using var restored = await admin.GetAsync("/api/auth/me", Ct);
+        Assert.Equal(actorId.ToString(), (await restored.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("userId").GetString());
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var target = await db.Users.SingleAsync(user => user.Id == targetId, Ct);
+            target.IsActive = false;
+            await db.SaveChangesAsync(Ct);
+        }
+        admin.DefaultRequestHeaders.Add(AccessPreview.Header, grant);
+        using var revoked = await admin.GetAsync("/api/auth/me", Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
     }
 
     [Fact]
