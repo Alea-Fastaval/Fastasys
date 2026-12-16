@@ -139,7 +139,7 @@ export class ParticipantDetailComponent {
   );
   // The seat editor (Aktiviteter "Ret/slet") also needs the right to edit activities. The previous system: Activity-admin,
   // Infonaut or admin.
-  private readonly mayEditSeats = inject(AuthService).hasPrivilege('activity_edit');
+  private readonly mayEditSeats = computed(() => this.auth.hasPrivilege('team_assignment_edit'));
   // The Indgang/Mad box's "Ret/slet" link to the edit page's Indgang and Mad parts, for users who may change either
   public readonly mayEditEntranceFood = inject(AuthService).hasPrivilege(
     'entrance_participant_edit',
@@ -461,7 +461,7 @@ export class ParticipantDetailComponent {
   // The previous system shows the Aktiviteter "Ret/slet" link unless the participant is activity-locked (Aktivitets-låst: ja) or the
   // user is read-only. Only participant editors get the details, which say whether the participant is locked.
   public canEditSeats(p: Participant): boolean {
-    return this.mayEditSeats && this.canEditSignups(p);
+    return this.mayEditSeats() && this.canEditSignups(p);
   }
 
   // The Aktivitetstilmeldinger box's rows and "Ret/slet" link: for participant editors, unless the participant is

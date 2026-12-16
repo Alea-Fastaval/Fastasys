@@ -279,6 +279,7 @@ describe('Sidebar', () => {
   it.each([
     ['activity_view', 'nav.activities', ['/activities', '/runs', '/runs']],
     ['activity_edit', 'nav.activities', ['/activities', '/runs', '/runs']],
+    ['team_assignment_edit', 'nav.activities', ['/activities', '/runs', '/runs']],
     ['activity_settings_edit', 'nav.activities', ['/management/activity-settings']],
     ['participant_view', 'nav.participants', ['/participants', '/participants', '/participants/organizers']],
     ['food_distribute_edit', 'nav.foodMenu', ['/resources/food/pickup']],

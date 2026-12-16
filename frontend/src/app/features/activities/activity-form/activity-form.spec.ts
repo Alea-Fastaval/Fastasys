@@ -1,3 +1,4 @@
+import { AuthService } from '@shared/services';
 import { selectOptions } from '@shared/components/select/select.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -104,6 +105,7 @@ describe('ActivityFormComponent', () => {
   const setup = async (
     id: string | null,
     settings: ActivitySettings | null = { smallKarma: 7, mediumKarma: 0, bigKarma: 10 },
+    holdlaegger = true,
   ) => {
     await TestBed.configureTestingModule({
       imports: [ActivityFormComponent],
@@ -121,14 +123,16 @@ describe('ActivityFormComponent', () => {
     httpMock = TestBed.inject(HttpTestingController);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const flash = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
+    vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockReturnValue(holdlaegger);
     const fixture = TestBed.createComponent(ActivityFormComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
-    const settingsRequest = httpMock.expectOne('/api/activities/karma-defaults');
-    if (settings) {
-      settingsRequest.flush(settings);
+    if (holdlaegger) {
+      const settingsRequest = httpMock.expectOne('/api/activities/karma-defaults');
+      if (settings) settingsRequest.flush(settings);
+      else settingsRequest.flush({}, { status: 500, statusText: 'Server error' });
     } else {
-      settingsRequest.flush({}, { status: 500, statusText: 'Server error' });
+      httpMock.expectNone('/api/activities/karma-defaults');
     }
 
     return { component: fixture.componentInstance, fixture, navigate, flash };
@@ -144,6 +148,18 @@ describe('ActivityFormComponent', () => {
     if (!form) throw new Error('Form is not loaded');
     return form;
   };
+
+  it('lets an ordinary activity editor save without loading or submitting karma', async () => {
+    const { fixture, component } = await setup(null, null, false);
+    loadedForm(component).title = 'Activity title';
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('#activity-form-karmaType')).toBeNull();
+    component.submit();
+    const req = httpMock.expectOne('/api/activities');
+    expect(req.request.body).not.toHaveProperty('karmaType');
+    req.flush(existing);
+  });
 
   it.each([null, '5'])('shows configured karma values in the dropdown for activity id %s', async id => {
     const { fixture, component } = await setup(id, { smallKarma: 2, mediumKarma: 0, bigKarma: 9 });

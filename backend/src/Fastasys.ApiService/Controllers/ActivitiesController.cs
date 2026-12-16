@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -43,7 +44,7 @@ public record ActivityDto(
     bool IsReplayable,
     ActivityLanguage PlayerLanguage,
     ActivityLanguage GameMasterLanguage,
-    KarmaType KarmaType,
+    KarmaType? KarmaType,
     AutoSignupCategory AutoSignupCategory,
     int WordPressId,
     DateTimeOffset UpdatedAt,
@@ -77,7 +78,7 @@ public abstract record ActivityFieldsDto
     public bool IsReplayable { get; init; }
     public ActivityLanguage PlayerLanguage { get; init; }
     public ActivityLanguage GameMasterLanguage { get; init; }
-    public KarmaType KarmaType { get; init; }
+    public KarmaType? KarmaType { get; init; }
     public AutoSignupCategory AutoSignupCategory { get; init; }
     public int WordPressId { get; init; }
 }
@@ -85,6 +86,8 @@ public abstract record ActivityFieldsDto
 public record CreateActivityDto : ActivityFieldsDto;
 
 public record UpdateActivityDto : ActivityFieldsDto;
+
+public record UpdateActivityKarmaDto(KarmaType? KarmaType);
 
 // The previous system: afvikling. The room is the meeting room; each run has its own room.
 public record ScheduleDto(
@@ -135,6 +138,7 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
     public const int MaxSignupsLimit = 1000;
     private const string ScheduleHasRunsMessage = "Schedule has runs and cannot be deleted";
     private readonly KarmaService _karma = karma;
+    private bool MayManageTeams => TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User);
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ActivitySummaryDto>>> GetAll()
@@ -208,6 +212,28 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         return Ok(ToDto(activity));
     }
 
+    [HttpPatch("{id:int}/karma")]
+    [Authorize(Policy = TeamPlacementAccess.Policy)]
+    public async Task<ActionResult<UpdateActivityKarmaDto>> UpdateKarma(int id, UpdateActivityKarmaDto dto)
+    {
+        if (dto.KarmaType is not { } karmaType || !Enum.IsDefined(karmaType))
+            return BadRequest(new { message = "Unknown karma type" });
+
+        var activity = await db.Activities.FindAsync(id);
+        if (activity is null)
+            return NotFound(new { message = "Activity not found" });
+
+        if (activity.KarmaType != karmaType)
+        {
+            activity.KarmaType = karmaType;
+            activity.UpdatedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync();
+            logger.LogInformation("Activity {ActivityId} karma updated by user {UserId}", id, CurrentUserId());
+        }
+
+        return Ok(new UpdateActivityKarmaDto(activity.KarmaType));
+    }
+
     [HttpDelete("{id:int}")]
     [Authorize(Policy = "ActivityManagement")]
     public async Task<IActionResult> Delete(int id)
@@ -242,9 +268,9 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             .ThenBy(s => s.Id)
             .ToListAsync();
 
-        var karma = await _karma.CalculateAsync(
-            schedules.SelectMany(s => s.Runs).SelectMany(r => r.Seats).Select(s => s.ParticipantId)
-        );
+        var karma = MayManageTeams
+            ? await _karma.CalculateAsync(schedules.SelectMany(s => s.Runs).SelectMany(r => r.Seats).Select(s => s.ParticipantId))
+            : null;
         return Ok(schedules.Select(s => ToDto(s, karma)).ToList());
     }
 
@@ -520,7 +546,7 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             return (false, "Unknown player language");
         if (!Enum.IsDefined(dto.GameMasterLanguage))
             return (false, "Unknown game master language");
-        if (!Enum.IsDefined(dto.KarmaType))
+        if (dto.KarmaType is { } karmaType && !Enum.IsDefined(karmaType))
             return (false, "Unknown karma type");
         if (!Enum.IsDefined(dto.AutoSignupCategory))
             return (false, "Unknown auto signup category");
@@ -615,10 +641,12 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
     private async Task<ScheduleDto> ToDtoAsync(Schedule schedule) =>
         ToDto(
             schedule,
-            await _karma.CalculateAsync(schedule.Runs.SelectMany(r => r.Seats).Select(s => s.ParticipantId))
+            MayManageTeams
+                ? await _karma.CalculateAsync(schedule.Runs.SelectMany(r => r.Seats).Select(s => s.ParticipantId))
+                : null
         );
 
-    private static ScheduleDto ToDto(Schedule s, IReadOnlyDictionary<int, int> karma) =>
+    private static ScheduleDto ToDto(Schedule s, IReadOnlyDictionary<int, int>? karma) =>
         new(
             s.Id,
             s.ActivityId,
@@ -634,7 +662,7 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             s.BriefingRoom?.Name
         );
 
-    private static void Apply(Activity activity, ActivityFieldsDto dto)
+    private void Apply(Activity activity, ActivityFieldsDto dto)
     {
         activity.Title = dto.Title ?? string.Empty;
         activity.TitleEnglish = dto.TitleEnglish ?? string.Empty;
@@ -662,7 +690,9 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         activity.IsReplayable = dto.IsReplayable;
         activity.PlayerLanguage = dto.PlayerLanguage;
         activity.GameMasterLanguage = dto.GameMasterLanguage;
-        activity.KarmaType = dto.KarmaType;
+        // Older activity forms always sent this field; do not overwrite existing karma on an ordinary edit.
+        if (MayManageTeams && dto.KarmaType is { } karmaType)
+            activity.KarmaType = karmaType;
         activity.AutoSignupCategory = dto.AutoSignupCategory;
         activity.WordPressId = dto.WordPressId;
         activity.UpdatedAt = DateTimeOffset.UtcNow;
@@ -676,7 +706,7 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
 
     private string? CurrentUserId() => User?.FindFirstValue(ClaimTypes.NameIdentifier);
 
-    private static ActivityDto ToDto(Activity a) =>
+    private ActivityDto ToDto(Activity a) =>
         new(
             a.Id,
             a.Title,
@@ -702,7 +732,7 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             a.IsReplayable,
             a.PlayerLanguage,
             a.GameMasterLanguage,
-            a.KarmaType,
+            MayManageTeams ? a.KarmaType : null,
             a.AutoSignupCategory,
             a.WordPressId,
             a.UpdatedAt,

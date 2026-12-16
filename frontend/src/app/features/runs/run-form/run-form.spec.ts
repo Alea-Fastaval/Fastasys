@@ -1,3 +1,4 @@
+import { AuthService } from '@shared/services';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -58,6 +59,7 @@ describe('RunFormComponent', () => {
     httpMock = TestBed.inject(HttpTestingController);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const flash = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
+    vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockReturnValue(true);
     const fixture = TestBed.createComponent(RunFormComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));

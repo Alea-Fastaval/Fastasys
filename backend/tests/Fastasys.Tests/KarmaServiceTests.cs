@@ -188,8 +188,10 @@ public class KarmaServiceTests
         db.AddRange(freeRoom, otherRoom);
         await db.SaveChangesAsync(Ct);
         var karma = new KarmaService(db);
-        var runs = new RunsController(db, NullLogger<RunsController>.Instance, karma);
-        var activities = new ActivitiesController(db, NullLogger<ActivitiesController>.Instance, karma);
+        var runs = new RunsController(db, NullLogger<RunsController>.Instance, karma)
+        { ControllerContext = TeamPlacementTestContext.Create() };
+        var activities = new ActivitiesController(db, NullLogger<ActivitiesController>.Instance, karma)
+        { ControllerContext = TeamPlacementTestContext.Create() };
         static RunDto RunValue(ActionResult<RunDto> value) =>
             Assert.IsType<RunDto>(Assert.IsType<OkObjectResult>(value.Result).Value);
         static ScheduleDto ScheduleValue(ActionResult<ScheduleDto> value) =>

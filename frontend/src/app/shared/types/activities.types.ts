@@ -15,7 +15,7 @@ export interface SignupPoolRow {
   role: RunSeatRole;
   priority: number;
   // The participant's current karma, as on the runs
-  karma: number;
+  karma: number | null;
   // null when the birth date is unknown
   age: number | null;
   language: 'dk' | 'uk' | null;
@@ -82,7 +82,7 @@ export interface Activity {
   isReplayable: boolean;
   playerLanguage: ActivityLanguage;
   gameMasterLanguage: ActivityLanguage;
-  karmaType: KarmaType;
+  karmaType: KarmaType | null;
   autoSignupCategory: AutoSignupCategory;
   wordPressId: number;
   updatedAt: string;
@@ -113,7 +113,7 @@ export interface ActivityFieldsDto {
   isReplayable: boolean;
   playerLanguage: ActivityLanguage;
   gameMasterLanguage: ActivityLanguage;
-  karmaType: KarmaType;
+  karmaType?: KarmaType;
   autoSignupCategory: AutoSignupCategory;
   wordPressId: number;
 }

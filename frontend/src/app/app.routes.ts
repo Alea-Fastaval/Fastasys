@@ -4,6 +4,7 @@ import { Routes } from '@angular/router';
 import { authGuard, requireAllPrivileges, requireAnyPrivilege } from '@shared/guards';
 import {
   ACTIVITY_EDIT,
+  TEAM_ASSIGNMENT_EDIT,
   ACTIVITY_SETTINGS_EDIT,
   ACTIVITY_VIEW,
   ANNUAL_CALENDAR_EDIT,
@@ -173,7 +174,7 @@ export const routes: Routes = [
   {
     path: 'participants/:id/activities',
     component: ParticipantSeatsComponent,
-    canActivate: [requireAllPrivileges([...PARTICIPANT_EDIT, ...ACTIVITY_EDIT])],
+    canActivate: [requireAllPrivileges([...PARTICIPANT_EDIT, ...TEAM_ASSIGNMENT_EDIT])],
     data: { page: ['nav.participants', 'participants.seats.title'] },
   },
   {

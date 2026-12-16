@@ -29,7 +29,7 @@ public class RunsControllerTests
     }
 
     private static RunsController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<RunsController>.Instance, new KarmaService(db));
+        new(db, NullLogger<RunsController>.Instance, new KarmaService(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static Activity NewActivity(string title = "Testscenarie", bool fillsRoom = true) => new()
     {

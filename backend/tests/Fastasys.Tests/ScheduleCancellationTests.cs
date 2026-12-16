@@ -17,10 +17,10 @@ public class ScheduleCancellationTests
         new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
     private static ActivitiesController Activities(FastasysDbContext db) =>
-        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db));
+        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static RunsController Runs(FastasysDbContext db) =>
-        new(db, NullLogger<RunsController>.Instance, new KarmaService(db));
+        new(db, NullLogger<RunsController>.Instance, new KarmaService(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static ParticipantSignupsController Signups(FastasysDbContext db) =>
         new(db, NullLogger<ParticipantSignupsController>.Instance);

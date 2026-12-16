@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +29,7 @@ public class ActivitySettingsController(FastasysDbContext db) : ControllerBase
     public Task<ActionResult<ActivitySettingsDto>> Get(CancellationToken ct) => ReadDefaults(ct);
 
     [HttpGet("~/api/activities/karma-defaults")]
-    [Authorize(Policy = "ActivityManagement")]
+    [Authorize(Policy = TeamPlacementAccess.Policy)]
     public Task<ActionResult<ActivitySettingsDto>> Defaults(CancellationToken ct) => ReadDefaults(ct);
 
     private async Task<ActionResult<ActivitySettingsDto>> ReadDefaults(CancellationToken ct)

@@ -22,7 +22,7 @@ public class ActivitiesControllerTests
     }
 
     private static ActivitiesController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db));
+        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static T ValidDto<T>() where T : ActivityFieldsDto, new() => new T
     {

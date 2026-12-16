@@ -8,7 +8,7 @@ export interface RunSeat {
   seatNumber: number;
   participantId: number;
   participantName: string;
-  karma: number;
+  karma: number | null;
   role: RunSeatRole;
 }
 
