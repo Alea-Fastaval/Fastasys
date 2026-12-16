@@ -3,7 +3,6 @@ import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CanActivateFn, Router } from '@angular/router';
 import { Table, Button, Card, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
@@ -12,9 +11,6 @@ import { conventionLocalToIso, toConventionLocalInput } from '../../shared/utils
 import { ScenarioBallotPrint, ScenarioPrintBatch } from './scenario-ballot-print';
 
 const api = '/api/scenario-voting';
-export const SCENARIO_JURY_PRIVILEGE = 'scenario_vote_jury';
-export const scenarioJuryGuard: CanActivateFn = () =>
-  inject(AuthService).hasPrivilege(SCENARIO_JURY_PRIVILEGE) || inject(Router).createUrlTree(['/']);
 
 interface Title {
   title: string;
