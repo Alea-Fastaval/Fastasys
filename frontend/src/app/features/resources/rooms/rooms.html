@@ -254,19 +254,22 @@
       <h1>{{ 'resources.roomsTitle' | translate }}</h1>
       <p>{{ 'resources.roomsSubtitle' | translate }}</p>
     </div>
-    @if (mayEditRooms()) {
     <div class="actions">
+      @if (mayEditRooms()) {
       <app-button icon="picture" [disabled]="loading() || !photoRooms().length" (click)="photoWalkOpen.set(true)">
         {{ 'resources.roomPhotoWalkTitle' | translate }}
       </app-button>
+      }
+      <app-button [disabled]="true">{{ 'nav.sleepingStatistics' | translate }}</app-button>
+      @if (mayEditRooms()) {
       <app-button icon="setting" (click)="editingDefinitions.set(true)"
         >{{ 'resources.roomAttributes' | translate }}</app-button
       >
       <app-button appearance="primary" icon="plus" (click)="openCreate()"
         >{{ 'resources.roomCreate' | translate }}</app-button
       >
+      }
     </div>
-    }
   </header>
 
   <section class="venue-grid" [attr.aria-label]="'resources.roomMapTitle' | translate">
