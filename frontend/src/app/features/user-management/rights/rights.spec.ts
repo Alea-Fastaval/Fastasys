@@ -31,6 +31,8 @@ describe('Rights catalog', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelectorAll('.catalog-right')).toHaveLength(3);
+    expect(host.querySelector('.catalog-right code')).toBeNull();
+    expect(host.textContent).not.toContain('email_template_edit');
     expect(host.querySelector('input[type="checkbox"], button[type="submit"]')).toBeNull();
     const search = host.querySelector<HTMLInputElement>('#access-catalog-search');
     if (!search) throw Error('Missing catalog search field');

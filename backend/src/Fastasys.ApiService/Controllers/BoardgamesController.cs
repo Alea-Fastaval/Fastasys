@@ -1,5 +1,6 @@
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,6 +10,7 @@ public record CheckoutBoardgameDto(int ParticipantId);
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Policy = "BoardgameView")]
 public class BoardgamesController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
@@ -26,6 +28,7 @@ public class BoardgamesController(FastasysDbContext db) : ControllerBase
     }
 
     [HttpGet("loans")]
+    [Authorize(Policy = "BoardgameDistribution")]
     public async Task<IActionResult> GetLoans()
     {
         var loans = await db
@@ -49,6 +52,7 @@ public class BoardgamesController(FastasysDbContext db) : ControllerBase
     }
 
     [HttpPost("{id:int}/checkout")]
+    [Authorize(Policy = "BoardgameDistribution")]
     public async Task<IActionResult> Checkout(int id, [FromBody] CheckoutBoardgameDto dto)
     {
         var game = await db.Boardgames.FindAsync(id);
@@ -77,6 +81,7 @@ public class BoardgamesController(FastasysDbContext db) : ControllerBase
     }
 
     [HttpPost("{id:int}/return")]
+    [Authorize(Policy = "BoardgameDistribution")]
     public async Task<IActionResult> Return(int id)
     {
         var game = await db.Boardgames.FindAsync(id);

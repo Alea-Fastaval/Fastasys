@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +8,7 @@ namespace Fastasys.ApiService.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AuthController(IAuthService authService) : ControllerBase
+public class AuthController(IAuthService authService, FastasysDbContext db) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -50,7 +52,8 @@ public class AuthController(IAuthService authService) : ControllerBase
 
     [HttpGet("me")]
     [Authorize]
-    public IActionResult GetCurrentUser()
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetCurrentUser(CancellationToken ct)
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         var username = User.Identity?.Name;
@@ -64,6 +67,7 @@ public class AuthController(IAuthService authService) : ControllerBase
                 username,
                 email,
                 roles,
+                privileges = await EffectivePrivileges.ForSessionAsync(db, User, ct),
             }
         );
     }

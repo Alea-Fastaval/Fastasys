@@ -1,7 +1,9 @@
 <div class="page-container">
   <header class="page-header">
     <h1>Boardgame Library & Loans</h1>
-    <p>Browse game catalog, check out titles, and manage active loans.</p>
+    <p>
+      {{ mayDistribute() ? "Browse game catalog, check out titles, and manage active loans." : "Browse game catalog." }}
+    </p>
   </header>
 
   <div class="search-bar">
@@ -14,7 +16,7 @@
     />
   </div>
 
-  <div class="grid-layout">
+  <div class="grid-layout" [class.with-loans]="mayDistribute()">
     <div class="games-section">
       <h2>Game Catalog</h2>
       <div class="games-cards">
@@ -29,6 +31,7 @@
             <span>👥 {{ game.minPlayers }}-{{ game.maxPlayers }} Players</span>
             <span>⏱️ {{ game.playingTimeMinutes }} mins</span>
           </div>
+          @if (mayDistribute()) {
           <div class="action-bar">
             @if (game.isPresent) {
             <button appButton appearance="primary" type="button" class="btn btn-primary" (click)="checkout(game)">
@@ -40,11 +43,13 @@
             </button>
             }
           </div>
+          }
         </app-card>
         }
       </div>
     </div>
 
+    @if (mayDistribute()) {
     <div class="loans-section">
       <h2>Active Loans</h2>
       <app-card title="Loan Tracking">
@@ -65,5 +70,6 @@
         </div>
       </app-card>
     </div>
+    }
   </div>
 </div>

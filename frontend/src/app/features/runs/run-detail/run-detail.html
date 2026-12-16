@@ -9,9 +9,11 @@
   <p class="page-message">{{ 'activities.messages.cancelledHelp' | translate }}</p>
   }
   <app-card [title]="'runs.detailTitle' | translate">
+    @if (mayEdit()) {
     <app-button class="edit-link" [route]="['/runs', r.id, 'edit']" icon="edit">
       {{ 'runs.editDelete' | translate }}
     </app-button>
+    }
 
     <dl class="field-list">
       <div>
@@ -66,7 +68,9 @@
             <app-icon type="dashboard" />
           </th>
           <th>{{ 'runs.fields.role' | translate }}</th>
+          @if (mayEdit()) {
           <th><span class="visually-hidden">{{ 'runs.buttons.remove' | translate }}</span></th>
+          }
         </tr>
       </thead>
       <tbody>
@@ -76,17 +80,19 @@
           <td>{{ seat.participantName }}</td>
           <td class="karma">{{ seat.karma }}</td>
           <td>{{ 'runs.roles.' + seat.role | translate }}</td>
+          @if (mayEdit()) {
           <td>
             <app-button appearance="danger" [disabled]="busy()" (click)="delete(seat.participantId)">
               {{ 'runs.buttons.remove' | translate }}
             </app-button>
           </td>
+          }
         </tr>
         }
       </tbody>
     </table>
 
-    @if (!r.isCancelled) {
+    @if (mayEdit() && !r.isCancelled) {
     <form class="add-participant" #seatForm="ngForm" (ngSubmit)="create()">
       <h4>{{ 'runs.addParticipant' | translate }}</h4>
       <div class="form-field">

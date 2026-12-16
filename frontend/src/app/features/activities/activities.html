@@ -3,9 +3,11 @@
     <h1>{{ 'activities.title' | translate }}</h1>
     <div class="header-actions">
       <app-button route="/runs" icon="team"> {{ 'runs.allRuns' | translate }} </app-button>
+      @if (mayCreate()) {
       <app-button appearance="primary" route="/activities/new" icon="plus">
         {{ 'activities.create' | translate }}
       </app-button>
+      }
     </div>
   </header>
 

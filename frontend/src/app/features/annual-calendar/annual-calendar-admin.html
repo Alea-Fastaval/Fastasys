@@ -144,13 +144,14 @@
         >{{ 'annualCalendar.descriptionEn' | translate }}
         <app-input multiline name="descriptionEn" [(ngModel)]="form.descriptionEn" maxlength="1200" />
       </label>
-      <label class="publish">
-        <span
-          ><input type="checkbox" name="isPublic" [(ngModel)]="form.isPublic" /> {{ 'annualCalendar.publish' | translate
-          }}</span
+      @if (mayPublish()) {
+      <div class="publish">
+        <app-checkbox name="isPublic" [(ngModel)]="form.isPublic"
+          >{{ 'annualCalendar.publish' | translate }}</app-checkbox
         >
         <small>{{ 'annualCalendar.publishHelp' | translate }}</small>
-      </label>
+      </div>
+      }
       <div class="actions">
         <app-button [disabled]="busy()" (click)="close()">{{ 'common.cancel' | translate }}</app-button>
         <app-button

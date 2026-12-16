@@ -24,7 +24,8 @@ jobs:
         check: [Format, Build, Test, Migrations]
     services:
       postgres:
-        image: ${{ matrix.check == 'Test' && 'postgres:18-alpine' || '' }}
+        # Docker's official mirror avoids Docker Hub rate limits on hosted runners.
+        image: ${{ matrix.check == 'Test' && 'public.ecr.aws/docker/library/postgres:18-alpine' || '' }}
         env:
           POSTGRES_PASSWORD: fastasys-ci-only
         ports:

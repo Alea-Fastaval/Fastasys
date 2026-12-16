@@ -92,6 +92,19 @@ export class AuthService {
     return user.roles.includes('Admin') || keys.some(key => user.privileges.includes(key));
   }
 
+  public syncSessionPrivileges(userId: string, privileges: string[]): void {
+    const current = this.currentUser();
+    if (!current || String(current.id) !== userId) return;
+    if (privileges.length === current.privileges.length && privileges.every(key => current.privileges.includes(key)))
+      return;
+
+    const updatedUser = { ...current, privileges };
+    this.currentUser.set(updatedUser);
+    if (!this.accessPreview() && typeof localStorage !== 'undefined') {
+      localStorage.setItem(this.USER_KEY, JSON.stringify(updatedUser));
+    }
+  }
+
   public getToken(): string | null {
     if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') return null;
     return localStorage.getItem(this.TOKEN_KEY);

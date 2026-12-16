@@ -1,7 +1,21 @@
 import { FestivalEconomyComponent } from './features/festival-economy/festival-economy';
 import { FestivalReceiptsComponent, receiptGuard } from './features/festival-receipts/festival-receipts';
 import { Routes } from '@angular/router';
-import { authGuard } from '@shared/guards';
+import { authGuard, requireAllPrivileges, requireAnyPrivilege } from '@shared/guards';
+import {
+  ACTIVITY_EDIT,
+  ACTIVITY_VIEW,
+  ANNUAL_CALENDAR_EDIT,
+  BOARDGAME_VIEW,
+  CHECK_IN,
+  ENTRANCE_VIEW,
+  FOOD_PICKUP,
+  FOOD_WORKSPACE,
+  HERO_FORCE_VIEW,
+  PARTICIPANT_EDIT,
+  PARTICIPANT_VIEW,
+  SALES_OUTLET_VIEW,
+} from '@shared/types/module-privileges';
 import { FestivalBudgetComponent, budgetGuard } from './features/festival-budget/festival-budget';
 import { AccountingOverviewComponent, accountingViewGuard } from './features/accounting-overview/accounting-overview';
 import { OutstandingPaymentsComponent } from './features/outstanding-payments/outstanding-payments';
@@ -116,19 +130,19 @@ export const routes: Routes = [
   {
     path: 'participants',
     component: ParticipantsComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(PARTICIPANT_VIEW)],
     data: { page: ['nav.participants', 'participants.allParticipants'] },
   },
   {
     path: 'management/activity-settings',
     component: ActivitySettingsComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(ACTIVITY_EDIT)],
     data: { page: ['nav.activities', 'activitySettings.title'] },
   },
   {
     path: 'participants/new',
     component: ParticipantFormComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(PARTICIPANT_EDIT)],
     data: { page: ['nav.participants', 'participants.createTitle'] },
   },
   {
@@ -146,100 +160,105 @@ export const routes: Routes = [
   {
     path: 'participants/:id',
     component: ParticipantDetailComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(PARTICIPANT_VIEW)],
     data: { page: ['nav.participants', 'nav.participantRecord'] },
   },
   {
     path: 'participants/:id/edit',
     component: ParticipantFormComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(PARTICIPANT_EDIT)],
     data: { page: ['nav.participants', 'participants.editTitle'] },
   },
   {
     path: 'participants/:id/activities',
     component: ParticipantSeatsComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAllPrivileges([...PARTICIPANT_EDIT, ...ACTIVITY_EDIT])],
     data: { page: ['nav.participants', 'participants.seats.title'] },
   },
   {
     path: 'participants/:id/signups',
     component: ParticipantSignupsComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(PARTICIPANT_EDIT)],
     data: { page: ['nav.participants', 'participants.signups.title'] },
   },
   {
     path: 'participants/:id/photo',
     component: ParticipantPhotoComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(PARTICIPANT_EDIT)],
     data: { page: ['nav.participants', 'participantPhoto.title'] },
   },
   {
     path: 'id-card-templates',
     component: IdCardTemplatesComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(PARTICIPANT_EDIT)],
     data: { page: ['nav.participants', 'idCardTemplates.title'] },
   },
   {
     path: 'id-cards',
     component: IdCardsPrintComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(PARTICIPANT_EDIT)],
     data: { page: ['nav.participants', 'idCards.title'] },
   },
   {
     path: 'check-in',
     component: CheckInComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(CHECK_IN)],
     data: { page: ['nav.participants', 'nav.checkIn'] },
   },
   {
     path: 'activities',
     component: ActivitiesComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(ACTIVITY_VIEW)],
     data: { page: ['nav.activities', 'nav.allActivities'] },
   },
   {
     path: 'activities/new',
     component: ActivityFormComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(ACTIVITY_EDIT)],
     data: { page: ['nav.activities', 'activities.createTitle'] },
   },
   {
     path: 'activities/:id',
     component: ActivityDetailComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(ACTIVITY_VIEW)],
     data: { page: ['nav.activities', 'nav.activityDetails'] },
   },
   {
     path: 'activities/:id/edit',
     component: ActivityFormComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(ACTIVITY_EDIT)],
     data: { page: ['nav.activities', 'activities.editTitle'] },
   },
   {
     path: 'activities/:id/schedules/:scheduleId/edit',
     component: ScheduleFormComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(ACTIVITY_EDIT)],
     data: { page: ['nav.activities', 'nav.scheduleDetails'] },
   },
   {
     path: 'runs',
     component: RunsComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(ACTIVITY_VIEW)],
     data: { page: ['nav.runs', 'runs.allRuns'] },
   },
   {
     path: 'runs/:id',
     component: RunDetailComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(ACTIVITY_VIEW)],
     data: { page: ['nav.runs', 'nav.runDetails'] },
   },
   {
     path: 'runs/:id/edit',
     component: RunFormComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(ACTIVITY_EDIT)],
     data: { page: ['nav.runs', 'runs.editTitle'] },
   },
-  { path: 'hero-force', component: HeroForceComponent, canActivate: [authGuard], data: { page: ['nav.heroForce'] } },
+  {
+    path: 'hero-force',
+    component: HeroForceComponent,
+    canActivate: [requireAnyPrivilege(HERO_FORCE_VIEW)],
+    data: { page: ['nav.heroForce'] },
+  },
   {
     path: 'hero-force/coordination',
     component: HeroCoordinationComponent,
@@ -250,20 +269,20 @@ export const routes: Routes = [
   {
     path: 'sales-outlets',
     loadComponent: () => import('./features/shop/shop').then(module => module.SalesOutletsComponent),
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(SALES_OUTLET_VIEW)],
     data: { page: ['salesOutlets.title'] },
   },
   { path: 'resources/food', redirectTo: 'resources/food/admin', pathMatch: 'full' },
   {
     path: 'resources/food/admin',
     component: FoodComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(FOOD_WORKSPACE)],
     data: { page: ['nav.food', 'foodManagement.admin'] },
   },
   {
     path: 'resources/food/pickup',
     component: FoodPickupComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(FOOD_PICKUP)],
     data: { page: ['nav.food', 'foodManagement.pickup'] },
   },
   {
@@ -305,13 +324,13 @@ export const routes: Routes = [
   {
     path: 'participants/:id/hero-availability',
     component: ParticipantHeroAvailabilityComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(['hero_force_participant_edit'])],
     data: { page: ['nav.participants', 'participants.heroAvailability.title'] },
   },
   {
     path: 'participants/:id/entrance-food-wear',
     component: ParticipantEntranceFoodWearComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(['entrance_participant_edit', 'food_participant_edit', 'wear_participant_edit'])],
     data: { page: ['nav.participants', 'participants.entranceFoodWear.editTitle'] },
   },
   { path: 'resources/wear', redirectTo: 'wear', pathMatch: 'full' },
@@ -390,7 +409,7 @@ export const routes: Routes = [
   {
     path: 'resources/tickets',
     component: TicketTypesComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(ENTRANCE_VIEW)],
     data: { page: ['nav.admission', 'nav.admissionTypes'] },
   },
   { path: 'resources/tickets/new', pathMatch: 'full', redirectTo: ticketWorkspaceRedirect('new') },
@@ -407,7 +426,7 @@ export const routes: Routes = [
   {
     path: 'boardgames',
     component: BoardgamesComponent,
-    canActivate: [authGuard],
+    canActivate: [requireAnyPrivilege(BOARDGAME_VIEW)],
     data: { page: ['nav.boardgames'] },
   },
   {
@@ -458,7 +477,7 @@ export const routes: Routes = [
     path: 'user-management/aarshjul',
     loadComponent: () =>
       import('./features/annual-calendar/annual-calendar-admin').then(module => module.AnnualCalendarAdminComponent),
-    canActivate: [authGuard, adminManagementGuard],
+    canActivate: [requireAnyPrivilege(ANNUAL_CALENDAR_EDIT)],
     data: { page: ['nav.admin', 'annualCalendar.title'] },
   },
   { path: 'user-management', redirectTo: 'user-management/users', pathMatch: 'full' },
@@ -486,5 +505,5 @@ export const routes: Routes = [
     canActivate: [authGuard, accountingViewGuard],
     data: { page: ['nav.economy', 'economyDashboard.title'] },
   },
-  { path: '**', redirectTo: 'participants' },
+  { path: '**', redirectTo: '' },
 ];

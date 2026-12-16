@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
+import { AuthService } from '@shared/services';
 import { Run } from '@shared/types';
 import { RunDetailComponent } from './run-detail';
 
@@ -42,6 +43,15 @@ describe('RunDetailComponent', () => {
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);
+    TestBed.inject(AuthService).currentUser.set({
+      id: 2,
+      username: 'helper',
+      firstName: 'Test',
+      lastName: 'Helper',
+      email: '',
+      roles: [],
+      privileges: ['activity_edit'],
+    });
   });
 
   afterEach(() => {
@@ -122,6 +132,21 @@ describe('RunDetailComponent', () => {
     component.role = 'Player';
     component.create();
     httpMock.expectNone('/api/runs/7/seats');
+  });
+
+  it('does not expose mutations to a viewer', () => {
+    TestBed.inject(AuthService).currentUser.update(user => user && { ...user, privileges: ['activity_view'] });
+    const fixture = render();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.add-participant')).toBeNull();
+    expect(element.querySelector('.edit-link')).toBeNull();
+    expect(element.textContent).not.toContain('runs.buttons.remove');
+    const component = fixture.componentInstance;
+    component.participantId = 99;
+    component.role = 'Player';
+    component.create();
+    component.delete(11);
+    httpMock.expectNone(request => request.url.includes('/seats'));
   });
 
   it('adds a participant and shows the updated run', () => {

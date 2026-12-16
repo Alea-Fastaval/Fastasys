@@ -31,6 +31,7 @@ public record CreateHeroForceShiftDto(
 
 [ApiController]
 [Route("api/hero-force")]
+[Authorize(Policy = "HeroForceView")]
 public class HeroForceController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet("categories")]
@@ -76,7 +77,7 @@ public class HeroForceController(FastasysDbContext db) : ControllerBase
     }
 
     [HttpPost("shifts")]
-    [Authorize(Policy = "HeroForceManagement")]
+    [Authorize(Policy = "HeroForceEdit")]
     public async Task<ActionResult<HeroForceShiftDto>> CreateShift([FromBody] CreateHeroForceShiftDto dto)
     {
         var category = await db.HeroForceCategories.FindAsync(dto.CategoryId);

@@ -2,10 +2,13 @@ import type { Privilege } from '@shared/types';
 
 const domains = [
   { id: 'participants', prefixes: /^(participant|checkin|entrance|nametag|tag_template)(_|$)/ },
-  { id: 'program', prefixes: /^(activity|run|boardgame|vote_list|room|sleeping_assignment|sleeping_participant)(_|$)/ },
+  {
+    id: 'program',
+    prefixes: /^(annual_calendar|activity|run|boardgame|vote_list|room|sleeping_assignment|sleeping_participant)(_|$)/,
+  },
   { id: 'signup', prefixes: /^(signup|email_template|send_participant)(_|$)/ },
   { id: 'logistics', prefixes: /^(food|wear|hero_force)(_|$)/ },
-  { id: 'finance', prefixes: /^(accounting|payment|shop)(_|$)/ },
+  { id: 'finance', prefixes: /^(accounting|budget|finance|payment|sales_outlet|shop)(_|$)/ },
   { id: 'administration', prefixes: /^(role|user|users|syslog)(_|$)/ },
   { id: 'other', prefixes: /./ },
 ] as const;

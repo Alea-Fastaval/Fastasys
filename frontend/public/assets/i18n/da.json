@@ -747,6 +747,9 @@
       "other": "Øvrige rettigheder"
     },
     "named": {
+      "annual_calendar_edit": "Redigér årshjulet",
+      "sales_outlet_view": "Se salgssteder",
+      "sales_outlet_edit": "Redigér salgssteder",
       "entrance_participant_edit": "Tildel indgang til deltagere",
       "food_participant_edit": "Tildel mad til deltagere",
       "hero_force_participant_edit": "Tildel helteopgaver til deltagere",

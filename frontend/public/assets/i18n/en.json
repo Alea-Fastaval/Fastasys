@@ -745,6 +745,11 @@
       "finance": "Payments and accounting",
       "administration": "Users and administration",
       "other": "Other rights"
+    },
+    "named": {
+      "annual_calendar_edit": "Edit annual calendar",
+      "sales_outlet_view": "View sales outlets",
+      "sales_outlet_edit": "Edit sales outlets"
     }
   },
   "participantSheet": {

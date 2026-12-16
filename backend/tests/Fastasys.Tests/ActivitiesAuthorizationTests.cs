@@ -72,7 +72,7 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
     [Fact]
     public async Task EditPrivilege_CanCreateReadUpdateAndDelete()
     {
-        var client = await _testHelper.CreateClientWithPrivilegeAsync(["activity_edit", "activity_view"]);
+        var client = await _testHelper.CreateClientWithPrivilegeAsync("activity_edit");
         var ct = TestContext.Current.CancellationToken;
 
         var create = await client.PostAsJsonAsync("/api/activities", NewActivity<CreateActivityDto>("Redigerbar"), ct);

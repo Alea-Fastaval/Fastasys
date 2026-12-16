@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 import { ACTIVITY_TYPES, ActivitySummary, ActivityType } from '@shared/types';
 import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
+import { AuthService } from '@shared/services';
+import { ACTIVITY_EDIT } from '@shared/types/module-privileges';
 
 export interface ActivityGroup {
   type: ActivityType;
@@ -25,6 +27,8 @@ export function groupByType(activities: ActivitySummary[]): ActivityGroup[] {
 })
 export class ActivitiesComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
+  protected readonly mayCreate = computed(() => this.auth.hasPrivilege(...ACTIVITY_EDIT));
 
   public readonly activities = signal<ActivitySummary[] | null>(null);
   public readonly groups = computed(() => groupByType(this.activities() ?? []));

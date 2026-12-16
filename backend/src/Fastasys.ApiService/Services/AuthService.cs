@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -38,7 +39,7 @@ public class AuthService(FastasysDbContext db, IConfiguration configuration) : I
         user.LastLoginAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
 
-        return GenerateAuthResponse(user);
+        return await GenerateAuthResponseAsync(user);
     }
 
     public async Task<AuthResponseDto?> RefreshTokenAsync(RefreshTokenDto dto)
@@ -59,7 +60,7 @@ public class AuthService(FastasysDbContext db, IConfiguration configuration) : I
         if (user == null)
             return null;
 
-        return GenerateAuthResponse(user);
+        return await GenerateAuthResponseAsync(user);
     }
 
     public async Task<bool> ResetPasswordRequestAsync(ResetPasswordDto dto)
@@ -72,18 +73,14 @@ public class AuthService(FastasysDbContext db, IConfiguration configuration) : I
         return true;
     }
 
-    private AuthResponseDto GenerateAuthResponse(User user)
+    private async Task<AuthResponseDto> GenerateAuthResponseAsync(User user)
     {
         var jwtSecret = configuration["Jwt:Secret"] ?? "FastasysSuperSecretSecurityKey2026!FormatLengthForHS256";
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var roles = user.UserRoles.Select(ur => ur.Role.Name).Distinct().ToList();
-        var privileges = user
-            .UserRoles.SelectMany(ur => ur.Role.RolePrivileges)
-            .Select(rp => rp.Privilege.Key)
-            .Distinct()
-            .ToList();
+        var privileges = await EffectivePrivileges.ForUserAsync(db, user);
 
         var claims = new List<Claim>
         {

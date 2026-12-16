@@ -36,7 +36,7 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
         Assert.Equal(HttpStatusCode.Unauthorized, anonymousResponse.StatusCode);
         var a = await CreateOutlet(admin, "Kiosk");
         var b = await CreateOutlet(admin, "Bar");
-        Assert.Empty((await outsider.GetFromJsonAsync<SalesOutletDto[]>(Url, Ct))!);
+        Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync(Url, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync($"{Url}/{a.Id}/members", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await outsider.PutAsJsonAsync($"{Url}/{a.Id}/members/{viewerId}", new { role = "Manager" }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await manager.PostAsJsonAsync(Url, new { a.Name }, Ct)).StatusCode);
@@ -50,6 +50,24 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
         Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync($"{Url}/{a.Id}/member-candidates", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"{Url}/{b.Id}/products", Ct)).StatusCode);
 
+        await SetMember(admin, b.Id, managerId, "Viewer");
+        var managerPrivileges = await Privileges(manager);
+        Assert.Contains("sales_outlet_view", managerPrivileges);
+        Assert.Contains("sales_outlet_edit", managerPrivileges);
+        var viewerPrivileges = await Privileges(viewer);
+        Assert.Contains("sales_outlet_view", viewerPrivileges);
+        Assert.DoesNotContain("sales_outlet_edit", viewerPrivileges);
+        var shownOutlets = await manager.GetFromJsonAsync<SalesOutletDto[]>(Url, Ct);
+        Assert.NotNull(shownOutlets);
+        Assert.Contains(shownOutlets, outlet => outlet.Id == b.Id && !outlet.CanManageProducts);
+
+        using var previewResponse = await admin.PostAsJsonAsync($"/api/admin/access-preview/{managerId}", new { }, Ct);
+        previewResponse.EnsureSuccessStatusCode();
+        var preview = await previewResponse.Content.ReadFromJsonAsync<AccessPreviewSession>(Ct);
+        Assert.NotNull(preview);
+        Assert.Contains("sales_outlet_edit", preview.User.Privileges);
+        Assert.DoesNotContain("Admin", preview.User.Roles);
+
         var bProduct = await CreateProduct(admin, b.Id, price: 42, stock: 5);
         var aProduct = await CreateProduct(manager, a.Id, price: 18.5m);
         Assert.Equal(a.Id, aProduct.OutletId);
@@ -61,13 +79,37 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.DeleteAsync($"{Url}/{a.Id}/products/{aProduct.Id}", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await manager.PutAsJsonAsync($"{Url}/{a.Id}/products/{bProduct.Id}", new { name = "No", price = 3 }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await manager.DeleteAsync($"{Url}/{a.Id}/products/{bProduct.Id}", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await manager.PostAsJsonAsync($"{Url}/{b.Id}/products", new { name = "No", price = 3 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.PostAsJsonAsync($"{Url}/{b.Id}/products", new { name = "No", price = 3 }, Ct)).StatusCode);
 
         await SetMember(admin, a.Id, managerId, "Viewer");
+        Assert.DoesNotContain("sales_outlet_edit", await Privileges(manager));
         Assert.Equal(HttpStatusCode.Forbidden, (await manager.DeleteAsync($"{Url}/{a.Id}/products/{aProduct.Id}", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"{Url}/{a.Id}/members/{managerId}", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"{Url}/{a.Id}/products", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync($"{Url}/{a.Id}/products", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"{Url}/{b.Id}/members/{managerId}", Ct)).StatusCode);
+        Assert.DoesNotContain("sales_outlet_view", await Privileges(manager));
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync(Url, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task GlobalOutletEditDoesNotPromoteAViewerOrRevealUnassignedOutlets()
+    {
+        var (admin, _) = await Login(admin: true);
+        var (editor, editorId) = await Login(outletPrivilege: "sales_outlet_edit");
+        using var users = new Clients(admin, editor);
+        var a = await CreateOutlet(admin, "Assigned");
+        var b = await CreateOutlet(admin, "Unassigned");
+        Assert.Contains("sales_outlet_edit", await Privileges(editor));
+        Assert.Empty((await editor.GetFromJsonAsync<SalesOutletDto[]>(Url, Ct))!);
+
+        await SetMember(admin, a.Id, editorId, "Viewer");
+        var visible = Assert.Single((await editor.GetFromJsonAsync<SalesOutletDto[]>(Url, Ct))!);
+        Assert.Equal(a.Id, visible.Id);
+        Assert.False(visible.CanManageProducts);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await editor.PostAsJsonAsync($"{Url}/{a.Id}/products", new { name = "No", price = 3 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync($"{Url}/{b.Id}/products", Ct)).StatusCode);
     }
 
     [Fact]
@@ -233,6 +275,12 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
         Assert.IsType<ConflictObjectResult>(duplicate.Result);
     }
 
+    private static async Task<string[]> Privileges(HttpClient client)
+    {
+        var current = await client.GetFromJsonAsync<JsonElement>("/api/auth/me", Ct);
+        return current.GetProperty("privileges").Deserialize<string[]>()!;
+    }
+
     private static async Task<SalesOutletDto> CreateOutlet(HttpClient client, string label)
     {
         using var response = await client.PostAsJsonAsync(Url, new { name = $"{label} {Guid.NewGuid():N}" }, Ct);
@@ -255,7 +303,7 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
         return (await response.Content.ReadFromJsonAsync<SalesOutletProductDto>(Ct))!;
     }
 
-    private async Task<(HttpClient Client, int Id)> Login(bool admin = false, bool legacyShopPrivilege = false)
+    private async Task<(HttpClient Client, int Id)> Login(bool admin = false, bool legacyShopPrivilege = false, string? outletPrivilege = null)
     {
         var client = factory.CreateClient();
         using var scope = factory.Services.CreateScope();
@@ -269,6 +317,8 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
         var role = new Role { Name = admin ? "Admin" : user.Username };
         if (legacyShopPrivilege)
             role.RolePrivileges.Add(new() { Privilege = new() { Key = "shop_management", Name = "Shop management" } });
+        if (outletPrivilege is not null)
+            role.RolePrivileges.Add(new() { Privilege = new() { Key = outletPrivilege, Name = outletPrivilege } });
         user.UserRoles.Add(new() { Role = role });
         db.Users.Add(user);
         await db.SaveChangesAsync(Ct);

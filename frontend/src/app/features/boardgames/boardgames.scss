@@ -18,11 +18,15 @@
 }
 .grid-layout {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
+
+  &.with-loans {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
   gap: 2rem;
 }
 @media (max-width: 900px) {
-  .grid-layout {
+  .grid-layout.with-loans {
     grid-template-columns: 1fr;
   }
 }
