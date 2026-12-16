@@ -173,7 +173,9 @@ describe('ActivityFormComponent', () => {
 
     component.submit();
     httpMock.expectNone('/api/activities');
-    component.form.set({ ...component.form()!, title: 'Nyt spil' });
+    const draft = component.form();
+    if (!draft) throw new Error('Missing activity draft');
+    component.form.set({ ...draft, title: 'Nyt spil' });
     component.submit();
     httpMock
       .expectOne('/api/activities')

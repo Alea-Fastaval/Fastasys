@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 
-export function activityErrorKey(error: HttpErrorResponse, fallback: string): string {
+export function activityErrorKey(error: unknown, fallback: string): string {
+  if (!(error instanceof HttpErrorResponse)) return fallback;
   const response = error.error as { code?: string; message?: string } | null;
   if (response?.code === 'access_preview_read_only') return 'readOnlyPreview';
   if (error.status === HttpStatusCode.Forbidden) return 'editForbidden';
