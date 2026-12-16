@@ -145,7 +145,7 @@
                   [checked]="draft().privilegeIds.includes(right.id)"
                   (change)="toggleRight(right.id, $any($event.target).checked)"
                 />
-                <span><strong>{{ label(right) }}</strong><code>{{ right.key }}</code></span>
+                <span><strong>{{ label(right) }}</strong></span>
               </label>
               }
             </fieldset>

@@ -28,8 +28,7 @@
 .sublabel,
 .muted,
 .access-header p,
-.role-link small,
-code {
+.role-link small {
   color: var(--fs-muted);
 }
 
@@ -128,8 +127,7 @@ code {
   text-align: start;
 }
 
-.role-link small,
-.right-option code {
+.role-link small {
   display: block;
   line-height: 1.3;
 }
