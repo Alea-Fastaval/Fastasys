@@ -660,6 +660,8 @@
     "roles": "Assigned Roles",
     "noRoles": "No roles",
     "editUser": "Edit User",
+    "updateSucceeded": "The user was updated.",
+    "updateFailed": "The user could not be updated. Try again.",
     "createUser": "Create New User",
     "password": "Password",
     "passwordPlaceholder": "Password (leave blank to keep current)",

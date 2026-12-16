@@ -7,13 +7,15 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { BehaviorSubject } from 'rxjs';
 import { UsersComponent } from './users';
 import { User, Role } from '@shared/types';
-import { describe, beforeEach, afterEach, it, expect } from 'vitest';
+import { Notifications } from '@shared/components';
+import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 
 describe('UsersComponent', () => {
   let component: UsersComponent;
   let fixture: ComponentFixture<UsersComponent>;
   let httpMock: HttpTestingController;
   let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  const showTranslated = vi.fn();
 
   const mockRoles: Role[] = [
     { id: 1, name: 'Admin', description: 'Administrator', privileges: [] },
@@ -34,6 +36,7 @@ describe('UsersComponent', () => {
   ];
 
   beforeEach(async () => {
+    showTranslated.mockClear();
     query = new BehaviorSubject(convertToParamMap({}));
     await TestBed.configureTestingModule({
       imports: [UsersComponent],
@@ -42,6 +45,7 @@ describe('UsersComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { queryParamMap: query } },
+        { provide: Notifications, useValue: { showTranslated } },
       ],
     }).compileComponents();
 
@@ -111,6 +115,45 @@ describe('UsersComponent', () => {
     expect(component.showUserModal()).toBe(true);
     modal.nzOnCancel.emit();
     expect(component.showUserModal()).toBe(false);
+  });
+
+  it('confirms the saved edit even when the user disappears from a filtered list', () => {
+    query.next(convertToParamMap({ roleId: '1' }));
+    handleInit();
+    httpMock.expectOne('/api/users?roleId=1').flush(mockUsers);
+    httpMock.expectOne('/api/users/roles').flush(mockRoles);
+
+    component.openEditUserModal(mockUsers[0]);
+    component.toggleUserRoleSelection(1, false);
+    component.saveUser();
+
+    const update = httpMock.expectOne('/api/users/1');
+    expect(update.request.method).toBe('PUT');
+    expect(update.request.body.roleIds).toEqual([]);
+    expect(showTranslated).not.toHaveBeenCalled();
+
+    update.flush({ ...mockUsers[0], roles: [] });
+    httpMock.expectOne('/api/users?roleId=1').flush([]);
+
+    expect(component.showUserModal()).toBe(false);
+    expect(component.users()).toEqual([]);
+    expect(showTranslated).toHaveBeenCalledExactlyOnceWith('success', 'users.updateSucceeded');
+  });
+
+  it('reports an unsuccessful edit and keeps the form open', () => {
+    handleInit();
+    httpMock.expectOne('/api/users').flush(mockUsers);
+    httpMock.expectOne('/api/users/roles').flush(mockRoles);
+
+    component.openEditUserModal(mockUsers[0]);
+    component.formUser.firstName = 'New name';
+    component.saveUser();
+    httpMock.expectOne('/api/users/1').flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(component.showUserModal()).toBe(true);
+    expect(component.formUser.firstName).toBe('New name');
+    expect(showTranslated).toHaveBeenCalledExactlyOnceWith('error', 'users.updateFailed');
+    httpMock.expectNone('/api/users');
   });
 
   it('should toggle active status for a user', () => {

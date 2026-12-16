@@ -660,6 +660,8 @@
     "roles": "Tildelte roller",
     "noRoles": "Ingen roller",
     "editUser": "Rediger bruger",
+    "updateSucceeded": "Brugeren er opdateret.",
+    "updateFailed": "Brugeren kunne ikke opdateres. Prøv igen.",
     "createUser": "Opret ny bruger",
     "password": "Adgangskode",
     "passwordPlaceholder": "Adgangskode (efterlad blank for uændret)",
