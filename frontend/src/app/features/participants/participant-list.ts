@@ -58,6 +58,9 @@ export const LIST_COLUMNS = [
 ] as const;
 export type ListColumn = (typeof LIST_COLUMNS)[number];
 
+export const DEFAULT_LIST_COLUMNS: readonly ListColumn[] = ['category', 'email'];
+export const LOOKUP_COLUMNS: readonly ListColumn[] = ['email', 'nickname', 'phoneNumber'];
+
 // The notes are only for users who may edit participants, as on the participant page
 export const EDITOR_COLUMNS: readonly ListColumn[] = [
   'adminNote',
@@ -163,19 +166,28 @@ function comparer(key: SortKey): (a: ParticipantRow, b: ParticipantRow) => numbe
 const num = (value: unknown) => (typeof value === 'number' ? value : -Infinity);
 const time = (value: unknown) => (typeof value === 'string' ? Date.parse(value) : -Infinity);
 
-// The list's search field. The previous system looked for the text in the first and the last name separately, so a full name
-// like "Anna Hansen" found nothing; the whole name is searched now (fixed on 2026-11-11). Like the previous system it also
-// looks in the id and the shown columns, without regard to case.
+// Match all terms across the person's identity and chosen columns, without regard to
+// case or name order. A # prefix identifies an exact participant number.
 export function filterRows(
   rows: ParticipantRow[],
   filter: string,
   texts: (row: ParticipantRow) => string[],
 ): ParticipantRow[] {
-  const needle = filter.trim().toLocaleLowerCase('da');
-  if (!needle) return rows;
-  return rows.filter(row =>
-    [String(row.id), row.name, ...texts(row)].some(text => text.toLocaleLowerCase('da').includes(needle)),
-  );
+  const query = filter.trim().toLocaleLowerCase('da');
+  if (!query) return rows;
+  const terms = query.split(/\s+/);
+  const number = query.startsWith('#') && /^#\d+$/.test(query) ? Number(query.slice(1)) : null;
+  const phone = /^[+\d ().-]+$/.test(query) ? query.replace(/\D/g, '') : '';
+
+  return rows.filter(row => {
+    if (number !== null) return row.id === number;
+    const storedPhone = row.values['phoneNumber'];
+    if (phone.length >= 4 && typeof storedPhone === 'string' && storedPhone.replace(/\D/g, '').includes(phone)) {
+      return true;
+    }
+    const haystack = [String(row.id), row.name, ...texts(row)].map(text => text.toLocaleLowerCase('da'));
+    return terms.every(term => haystack.some(text => text.includes(term)));
+  });
 }
 
 // The previous system adds the column of each field used in the search box to the list (activateUsedFields). Fields without a

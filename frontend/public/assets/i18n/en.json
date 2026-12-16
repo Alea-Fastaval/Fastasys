@@ -801,6 +801,13 @@
     "locked": "Payments with a history are corrected under Payments."
   },
   "participants": {
+    "detail": {
+      "contactLanguage": "Contact and language",
+      "organizerPractical": "Organizer and practical details",
+      "registration": "Personal and registration details",
+      "internalNote": "Internal",
+      "visibleToParticipant": "Visible to the participant"
+    },
     "allParticipants": "All participants",
     "createTitle": "Create participant",
     "editTitle": "Edit participant info",
@@ -833,10 +840,16 @@
       "Scandinavian": "sca."
     },
     "columns": {
-      "id": "Id",
+      "id": "Participant no.",
       "name": "Name"
     },
     "list": {
+      "findParticipant": "Find a participant",
+      "findParticipantHint": "Name, nickname, participant number, email, or phone",
+      "columns": "Columns",
+      "findColumn": "Find a column",
+      "noMatchingColumns": "No matching columns.",
+      "rowsPerPage": "Rows per page",
       "searchTitle": "Search",
       "search": "Search",
       "advancedSearch": "Advanced search",
@@ -870,7 +883,7 @@
       "firstName": "First name",
       "lastName": "Last name",
       "email": "E-mail",
-      "phoneNumber": "Mobile no.",
+      "phoneNumber": "Phone number",
       "addressLine1": "Address",
       "zipCode": "Zip code",
       "city": "City",
