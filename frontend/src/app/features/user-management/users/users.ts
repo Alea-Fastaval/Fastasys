@@ -7,7 +7,7 @@ import type { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 
 import { User, Role, CreateUserDto, UpdateUserDto } from '@shared/types';
-import { Modal, Table, Badge, Button, Input, Checkbox, Select, SelectChoice } from '@shared/components';
+import { Modal, Table, Badge, Button, Input, Checkbox, Select, SelectChoice, Notifications } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 
 @Component({
@@ -31,6 +31,7 @@ import { TranslatePipe } from '@shared/pipes';
 })
 export class UsersComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly notifications = inject(Notifications);
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -155,8 +156,9 @@ export class UsersComponent implements OnInit {
         next: () => {
           this.closeUserModal();
           this.loadUsers();
+          this.notifications.showTranslated('success', 'users.updateSucceeded');
         },
-        error: err => console.error('Failed to update user:', err),
+        error: () => this.notifications.showTranslated('error', 'users.updateFailed'),
       });
     } else {
       this.http.post<User>('/api/users', this.formUser).subscribe({
