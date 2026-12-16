@@ -1,22 +1,11 @@
 {
   "accessPreview": {
-    "title": "View user access",
-    "banner": "Access preview: {{username}} (read-only)",
-    "exit": "Exit access preview",
-    "description": "You remain signed in as yourself. You can see menu access and open the real budget page with the user’s area access. Other parts of the app are not yet available in the preview. No changes can be saved here.",
-    "roles": "Assigned roles and permissions",
-    "noPrivileges": "No separately assigned permissions",
-    "adminAccess": "Admin grants all permissions.",
-    "inactive": "This account is disabled and cannot sign in.",
-    "menu": "Menu access",
-    "available": "Available",
-    "unavailable": "No access",
-    "unimplemented": "Not available in the app",
-    "loading": "Loading user access…",
-    "failed": "Could not load user access.",
-    "canDraftBudget": "This user has permission to edit budget proposals.",
-    "canReviewBudget": "This user has permission to approve budgets.",
-    "canOnlyReadBudget": "This user has read-only access to this budget."
+    "start": "View Fastasys as this user",
+    "startFailed": "Could not start the access preview.",
+    "banner": "Viewing Fastasys as {{username}} (read-only)",
+    "exit": "Return to my access",
+    "endedTitle": "Access preview has ended",
+    "endedBody": "This preview expired or access was removed. Use the button in the toolbar to return to your own access."
   },
   "budgetScenarios": {
     "title": "What-if scenarios",

@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
 import { Drawer, Modal, Table, Button, Card, Input, Select, SelectChoice } from '@shared/components';
@@ -100,12 +100,10 @@ export function budgetTotals(lines: readonly Line[]): Totals {
   styleUrl: './festival-budget.scss',
 })
 export class FestivalBudgetComponent implements OnInit {
-  readonly accessPreviewUserId = input<number | null>(null);
-  protected readonly isAccessPreview = computed(() => this.accessPreviewUserId() !== null);
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  protected readonly canCompare = computed(
-    () => !this.isAccessPreview() && this.auth.hasPrivilege('accounting_view', 'accounting_edit', 'budget_approve'),
+  protected readonly canCompare = computed(() =>
+    this.auth.hasPrivilege('accounting_view', 'accounting_edit', 'budget_approve'),
   );
   protected readonly showScenarios = signal(false);
   protected readonly scenariosOpened = signal(false);
@@ -132,8 +130,7 @@ export class FestivalBudgetComponent implements OnInit {
   protected readonly saved = signal(false);
   protected readonly preview = computed(() => budgetTotals(this.working()));
   protected readonly editable = computed(
-    () =>
-      !this.isAccessPreview() && !!this.detail()?.canDraft && (this.detail()?.stage === 'draft' || this.correcting()),
+    () => !!this.detail()?.canDraft && (this.detail()?.stage === 'draft' || this.correcting()),
   );
   protected readonly totalsFields = ['income', 'expense', 'net'] as const;
   protected editor: Line | null = null;
@@ -247,7 +244,7 @@ export class FestivalBudgetComponent implements OnInit {
 
   protected async change(action: Command): Promise<void> {
     const detail = this.detail();
-    if (!detail || this.isAccessPreview()) return;
+    if (!detail) return;
     await this.request(async () => {
       const updated = await firstValueFrom(
         this.http.put<Budget>(this.endpoint(detail.scope.id), {
@@ -273,9 +270,7 @@ export class FestivalBudgetComponent implements OnInit {
   }
 
   private endpoint(scopeId?: number): string {
-    const id = this.accessPreviewUserId();
-    const prefix = id === null ? '/api/economy/budgets' : `/api/users/${id}/access-preview/budgets`;
-    return prefix + '/' + this.year() + (scopeId === undefined ? '' : '/' + scopeId);
+    return '/api/economy/budgets/' + this.year() + (scopeId === undefined ? '' : '/' + scopeId);
   }
 
   private async request(action: () => Promise<void>): Promise<void> {

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, signal, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,6 +9,7 @@ import { FormsModule } from '@angular/forms';
 import { User, Role, CreateUserDto, UpdateUserDto } from '@shared/types';
 import { Modal, Table, Badge, Button, Input, Checkbox, Select, SelectChoice, Notifications } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
+import { AuthService } from '@shared/services';
 
 @Component({
   selector: 'app-users',
@@ -32,6 +33,11 @@ import { TranslatePipe } from '@shared/pipes';
 export class UsersComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly notifications = inject(Notifications);
+  private readonly auth = inject(AuthService);
+  public readonly startingPreview = signal(false);
+  public readonly canStartPreview = computed(
+    () => !this.auth.accessPreview?.() && !!this.auth.currentUser()?.roles.includes('Admin'),
+  );
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -169,6 +175,21 @@ export class UsersComponent implements OnInit {
         error: err => console.error('Failed to create user:', err),
       });
     }
+  }
+
+  public startPreview(user: User): void {
+    if (!this.canStartPreview() || !user.isActive || this.startingPreview()) return;
+    this.startingPreview.set(true);
+    this.auth
+      .startAccessPreview(user.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => window.location.replace('/'),
+        error: () => {
+          this.startingPreview.set(false);
+          this.notifications.showTranslated('error', 'accessPreview.startFailed');
+        },
+      });
   }
 
   public toggleActive(user: User): void {

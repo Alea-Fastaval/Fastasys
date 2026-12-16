@@ -3,7 +3,6 @@ using System.Security.Claims;
 using System.Text.Json;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -39,15 +38,9 @@ public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionO
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     [HttpGet]
-    [HttpGet("~/api/users/{previewUserId:int}/access-preview/budgets/{year:int}")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> List(
-        [Range(2000, 2100)] int year,
-        CancellationToken ct,
-        [FromRoute] int? previewUserId = null
-    )
+    public async Task<IActionResult> List([Range(2000, 2100)] int year, CancellationToken ct)
     {
-        var access = await Access(year, ct, previewUserId);
+        var access = await Access(year, ct);
         if (access is null) return Forbid();
         var areas = await db.OrganizerAreas.AsNoTracking()
             .Where(area => access.ReadAll || access.Areas.Contains(area.Id))
@@ -85,16 +78,9 @@ public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionO
     }
 
     [HttpGet("{scopeId:int}")]
-    [HttpGet("~/api/users/{previewUserId:int}/access-preview/budgets/{year:int}/{scopeId:int}")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> Get(
-        [Range(2000, 2100)] int year,
-        [Range(0, int.MaxValue)] int scopeId,
-        CancellationToken ct,
-        [FromRoute] int? previewUserId = null
-    )
+    public async Task<IActionResult> Get([Range(2000, 2100)] int year, [Range(0, int.MaxValue)] int scopeId, CancellationToken ct)
     {
-        var access = await Access(year, ct, previewUserId);
+        var access = await Access(year, ct);
         if (access is null || !access.CanRead(scopeId)) return Forbid();
         var scope = await GetScope(scopeId, ct);
         if (scope is null) return NotFound();
@@ -195,24 +181,9 @@ public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionO
         : db.OrganizerAreas.AsNoTracking().Where(area => area.Id == scopeId)
             .Select(area => new Scope(area.Id, area.NameDanish, area.NameEnglish, area.Subcategory, area.IsArchived)).SingleOrDefaultAsync(ct);
 
-    private async Task<BudgetAccess?> Access(int year, CancellationToken ct, int? previewUserId = null)
+    private async Task<BudgetAccess?> Access(int year, CancellationToken ct)
     {
         if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return null;
-        if (previewUserId is int targetId)
-        {
-            if (!User.IsInRole(RequireActiveAdminFilter.Role) ||
-                !await RequireActiveAdminFilter.IsActiveAdminAsync(db, id, ct))
-                return null;
-
-            HttpContext.RequestServices.GetRequiredService<ILogger<FestivalBudgetController>>().LogInformation(
-                "Budget access preview requested by admin {ActorUserId} for user {TargetUserId}, year {FestivalYear}",
-                id,
-                targetId,
-                year
-            );
-            id = targetId;
-        }
-
         var actor = await db.Users.AsNoTracking().Where(user => user.Id == id && user.IsActive)
             .Select(user => new
             {

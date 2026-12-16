@@ -4,7 +4,8 @@ import { Router } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { tokenInterceptor } from './token.interceptor';
 import { AuthService } from '@shared/services';
-import { describe, beforeEach, it, expect, vi } from 'vitest';
+import { ACCESS_PREVIEW_HEADER, clearAccessPreview, storeAccessPreview } from '../services/preview-storage';
+import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 
 describe('tokenInterceptor', () => {
   let token: string | null;
@@ -23,6 +24,37 @@ describe('tokenInterceptor', () => {
         { provide: Router, useValue: { navigate } },
       ],
     });
+  });
+
+  afterEach(() => clearAccessPreview());
+
+  it('carries the scoped preview grant across ordinary API and public signup requests without replacing the admin token', () => {
+    token = 'original-admin-jwt';
+    storeAccessPreview({
+      actorId: 5,
+      ticket: 'preview-ticket',
+      expiresAt: '2027-03-24T11:00:00Z',
+      user: { id: 8, username: 'test', email: '', firstName: '', lastName: '', roles: [], privileges: [] },
+    });
+
+    for (const url of ['/api/participants', '/api/signup/status']) {
+      const request = new HttpRequest('GET', url);
+      TestBed.runInInjectionContext(() =>
+        tokenInterceptor(request, modified => {
+          expect(modified.headers.get('Authorization')).toBe('Bearer original-admin-jwt');
+          expect(modified.headers.get(ACCESS_PREVIEW_HEADER)).toBe('preview-ticket');
+          return of(new HttpResponse<unknown>());
+        }),
+      );
+    }
+    const asset = new HttpRequest('GET', '/assets/i18n/da.json');
+    TestBed.runInInjectionContext(() =>
+      tokenInterceptor(asset, modified => {
+        expect(modified.headers.has('Authorization')).toBe(false);
+        expect(modified.headers.has(ACCESS_PREVIEW_HEADER)).toBe(false);
+        return of(new HttpResponse<unknown>());
+      }),
+    );
   });
 
   it('should attach Authorization Bearer header when token exists', () => {

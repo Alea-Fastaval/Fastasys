@@ -16,6 +16,10 @@ export const authGuard: CanActivateFn = (_route, state) => {
   return http.get('/api/auth/me', { cache: 'no-store' }).pipe(
     map(() => authService.hasUnexpiredToken() || login),
     catchError((error: HttpErrorResponse) => {
+      // A revoked or expired preview must not switch back to admin mid-navigation.
+      if (error.status === 403 && authService.accessPreview?.()) {
+        return of(router.createUrlTree(['/access-preview-ended']));
+      }
       if ((error.status === 401 || error.status === 403) && authService.getToken() === token) {
         authService.logout();
         return of(login);

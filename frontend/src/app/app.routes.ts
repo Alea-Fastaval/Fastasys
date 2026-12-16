@@ -72,6 +72,11 @@ import { UsersComponent } from './features/user-management/users/users';
 
 export const routes: Routes = [
   {
+    path: 'access-preview-ended',
+    loadComponent: () => import('./features/user-management/preview-ended').then(m => m.AccessPreviewEnded),
+    data: { page: ['accessPreview.endedTitle'] },
+  },
+  {
     path: '',
     component: DashboardComponent,
     pathMatch: 'full',
@@ -404,12 +409,6 @@ export const routes: Routes = [
     component: BoardgamesComponent,
     canActivate: [authGuard],
     data: { page: ['nav.boardgames'] },
-  },
-  {
-    path: 'user-management/users/:id/access-preview',
-    loadComponent: () => import('./features/user-management/users/access-preview').then(m => m.UserAccessPreviewPage),
-    canActivate: [authGuard, adminManagementGuard],
-    data: { page: ['nav.admin', 'accessPreview.title'], accessPreviewPage: true },
   },
   {
     path: 'user-management/users',

@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Security;
@@ -23,8 +22,6 @@ public record UserDto(
     DateTime? LastLoginAt,
     List<RoleDto> Roles
 );
-
-public record UserAccessPreviewDto(string Username, bool IsActive, List<RoleDto> Roles);
 
 public record CreateUserRequestDto(
     string Username,
@@ -100,34 +97,6 @@ public class UsersController(FastasysDbContext db) : ControllerBase
             return NotFound(new { message = "User not found" });
 
         return Ok(MapToUserDto(user));
-    }
-
-    [HttpGet("{id:int}/access-preview")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<ActionResult<UserAccessPreviewDto>> GetAccessPreview(
-        int id,
-        [FromServices] ILogger<UsersController> logger,
-        CancellationToken cancellationToken
-    )
-    {
-        var user = await db
-            .Users.AsNoTracking()
-            .Include(u => u.UserRoles)
-                .ThenInclude(ur => ur.Role)
-                    .ThenInclude(r => r.RolePrivileges)
-                        .ThenInclude(rp => rp.Privilege)
-            .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
-
-        if (user == null)
-            return NotFound();
-
-        logger.LogInformation(
-            "User access preview requested by admin {ActorUserId} for user {TargetUserId}",
-            User.FindFirstValue(ClaimTypes.NameIdentifier),
-            id
-        );
-
-        return Ok(new UserAccessPreviewDto(user.Username, user.IsActive, MapToUserDto(user).Roles));
     }
 
     [HttpPost]

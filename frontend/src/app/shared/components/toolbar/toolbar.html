@@ -1,20 +1,14 @@
 <header class="main-toolbar">
   <div class="brand-group">
-    @if (accessPreviewPage()) {
-    <span class="brand">
-      <span class="brand-logo" aria-hidden="true"></span>
-      {{ 'nav.brand' | translate }}
-    </span>
-    } @else {
     <a class="brand" routerLink="/">
       <span class="brand-logo" aria-hidden="true"></span>
       {{ 'nav.brand' | translate }}
     </a>
-    } @if (festivalYear.year(); as year) { <span class="fastival-badge">{{ year }}</span> }
+    @if (festivalYear.year(); as year) { <span class="fastival-badge">{{ year }}</span> }
   </div>
 
   <div class="page-context">
-    @if (authService.isAuthenticated() && !accessPreviewPage()) {
+    @if (authService.isAuthenticated()) {
     <app-button
       class="sidebar-toggle"
       appearance="quiet"
@@ -88,7 +82,7 @@
       (click)="toggleAppearance()"
     />
 
-    @if (authService.isAuthenticated() && !accessPreviewPage()) { @let user = account();
+    @if (authService.isAuthenticated()) { @let user = account();
     <app-button
       appearance="quiet"
       class="account-trigger"
@@ -107,10 +101,10 @@
   </div>
 </header>
 
-@if (accessPreview.activeUsername(); as username) {
+@if (authService.accessPreview?.(); as preview) {
 <div class="access-preview-banner">
-  <strong role="status">{{ 'accessPreview.banner' | translate: { username } }}</strong>
-  <app-button appearance="quiet" icon="close" route="/user-management/users">
+  <strong role="status">{{ 'accessPreview.banner' | translate: { username: preview.user.username } }}</strong>
+  <app-button appearance="quiet" icon="close" (click)="exitAccessPreview()">
     {{ 'accessPreview.exit' | translate }}
   </app-button>
 </div>

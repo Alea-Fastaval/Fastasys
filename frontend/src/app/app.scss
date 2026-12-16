@@ -8,14 +8,14 @@
 .app-layout {
   flex-direction: row;
   align-items: flex-start;
-  min-height: calc(100dvh - var(--fs-header-height));
+  min-height: calc(100dvh - var(--fs-toolbar-offset, var(--fs-header-height)));
   background: var(--fs-canvas);
 }
 
 .app-sider {
   position: sticky;
-  top: var(--fs-header-height);
-  min-height: calc(100dvh - var(--fs-header-height));
+  top: var(--fs-toolbar-offset, var(--fs-header-height));
+  min-height: calc(100dvh - var(--fs-toolbar-offset, var(--fs-header-height)));
   background: var(--fs-sidebar);
   border-inline-end: 1px solid var(--fs-divider);
 }
@@ -23,7 +23,7 @@
 .content {
   flex: 1;
   min-width: 0;
-  min-height: calc(100dvh - var(--fs-header-height));
+  min-height: calc(100dvh - var(--fs-toolbar-offset, var(--fs-header-height)));
   background: var(--fs-canvas);
 }
 

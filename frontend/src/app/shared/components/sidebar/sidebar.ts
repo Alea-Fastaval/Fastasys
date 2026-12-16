@@ -16,7 +16,7 @@ import { NavigationLink, navigation } from './navigation';
   styles: `
     :host {
       display: block;
-      max-height: calc(100dvh - var(--fs-header-height));
+      max-height: calc(100dvh - var(--fs-toolbar-offset, var(--fs-header-height)));
       overflow-y: auto;
     }
   `,

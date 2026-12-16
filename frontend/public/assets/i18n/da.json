@@ -1,22 +1,11 @@
 {
   "accessPreview": {
-    "title": "Se brugerens adgang",
-    "banner": "Adgangsvisning: {{username}} (kun læsning)",
-    "exit": "Afslut adgangsvisning",
-    "description": "Dit login er uændret. Du kan se menuadgang og åbne den rigtige budgetside med brugerens områdeadgang. Resten af systemet kan endnu ikke åbnes i adgangsvisningen. Intet kan gemmes her.",
-    "roles": "Tildelte roller og rettigheder",
-    "noPrivileges": "Ingen særskilt tildelte rettigheder",
-    "adminAccess": "Admin giver adgang til alle rettigheder.",
-    "inactive": "Kontoen er deaktiveret og kan ikke logge ind.",
-    "menu": "Menuadgang",
-    "available": "Tilgængelig",
-    "unavailable": "Ingen adgang",
-    "unimplemented": "Ikke tilgængelig i appen",
-    "loading": "Henter brugerens adgang…",
-    "failed": "Brugerens adgang kunne ikke hentes.",
-    "canDraftBudget": "Brugeren har adgang til at redigere budgetforslag.",
-    "canReviewBudget": "Brugeren har adgang til at godkende budgetter.",
-    "canOnlyReadBudget": "Brugeren har kun læseadgang til dette budget."
+    "start": "Se Fastasys som denne bruger",
+    "startFailed": "Adgangsvisningen kunne ikke startes.",
+    "banner": "Du ser Fastasys som {{username}} (kun læsning)",
+    "exit": "Tilbage til min egen adgang",
+    "endedTitle": "Adgangsvisningen er udløbet",
+    "endedBody": "Adgangen til denne visning er udløbet eller fjernet. Brug knappen i topbaren for at vende tilbage til din egen adgang."
   },
   "budgetScenarios": {
     "title": "Regnescenarier",
