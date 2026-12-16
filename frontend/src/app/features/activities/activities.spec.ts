@@ -67,6 +67,21 @@ describe('ActivitiesComponent', () => {
     expect(host.querySelectorAll('thead th')).toHaveLength(3);
   });
 
+  it('uses different badge colors for board games and scenarios without changing their labels', async () => {
+    const fixture = render();
+    httpMock.expectOne('/api/activities').flush([
+      { id: 1, title: 'Board game', titleEnglish: '', type: 'BoardGame' },
+      { id: 2, title: 'Scenario', titleEnglish: '', type: 'Scenario' },
+    ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-badge .primary')?.textContent?.trim()).toBe('activities.types.BoardGame');
+    expect(host.querySelector('app-badge .neutral')?.textContent?.trim()).toBe('activities.types.Scenario');
+  });
+
   it('shows a useful empty result when there are no activities', async () => {
     const fixture = render();
 
