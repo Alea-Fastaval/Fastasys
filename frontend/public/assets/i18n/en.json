@@ -2385,6 +2385,8 @@
     "buttons": "Buttons",
     "forms": "Form controls",
     "tables": "Tables",
+    "tableSortGuide": "Select a heading to sort. The first column you select has priority, then the second. Select again for descending order or to clear the sort. Use the filter icon next to Status to narrow the results.",
+    "sampleQuietRoom": "Quiet room",
     "disableStripedRows": "Disable striped rows",
     "cards": "Cards",
     "feedback": "Messages and badges",

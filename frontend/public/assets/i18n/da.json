@@ -2449,6 +2449,8 @@
     "buttons": "Knapper",
     "forms": "Felter og valg",
     "tables": "Tabeller",
+    "tableSortGuide": "Vælg en kolonneoverskrift for at sortere. Den første kolonne, du vælger, har førsteprioritet, og den næste har andenprioritet. Vælg overskriften igen for faldende sortering eller for at slå den fra. Brug filterikonet ved Status til at indsnævre listen.",
+    "sampleQuietRoom": "Stillerum",
     "disableStripedRows": "Slå zebrastriber fra",
     "cards": "Kort",
     "feedback": "Beskeder og mærkater",
