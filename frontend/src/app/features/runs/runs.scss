@@ -1,37 +1,47 @@
 .page-container {
   max-width: 1200px;
 }
-
-h1 {
+.page-header h1 {
+  margin: 0;
   font-size: 1.75rem;
 }
-
+.page-header p,
+.team-type,
+.result-count {
+  color: var(--fs-muted);
+}
+.page-header p {
+  margin: 0 0 var(--fs-space-4);
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-3);
+  margin-bottom: var(--fs-space-3);
+}
+.filters label {
+  display: grid;
+  flex: 0 1 16rem;
+  min-inline-size: 0;
+  gap: var(--fs-space-1);
+}
 .type-filter {
   flex-wrap: wrap;
-  margin-bottom: 1rem;
+  margin-bottom: var(--fs-space-3);
 }
-
-.runs-table {
-  width: 100%;
-  border-collapse: collapse;
-
-  th,
-  td {
-    text-align: left;
-    padding: 0.4rem 0.6rem;
-    border-bottom: 1px solid var(--fs-divider);
-  }
-
-  tbody tr:nth-child(even) {
-    background: var(--fs-canvas);
-  }
-
-  a {
-    color: inherit;
-  }
+.table-scroll {
+  overflow-x: auto;
 }
-
-// The previous system marks what a team is missing with a red background
-.missing {
-  background: var(--fs-danger-bg);
+.table-scroll td:nth-child(2) {
+  min-inline-size: 10rem;
+  overflow-wrap: anywhere;
+}
+.table-scroll td:nth-child(3) {
+  white-space: nowrap;
+}
+.team-type {
+  display: block;
+}
+.column-sort {
+  white-space: nowrap;
 }

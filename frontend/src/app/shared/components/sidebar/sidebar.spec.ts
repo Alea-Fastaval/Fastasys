@@ -177,7 +177,7 @@ describe('Sidebar', () => {
       item => item.textContent?.trim() === 'nav.importExportActivities',
     );
     expect(destination).toBeUndefined();
-    expect(sidebar.querySelector('a[href="/activities/new"]')).not.toBeNull();
+    expect(sidebar.querySelector('a[href="/activities/new"]')).toBeNull();
   });
 
   // Wear, Tilmelding and Indgang retain separate privileges
@@ -278,11 +278,8 @@ describe('Sidebar', () => {
 
   it.each([
     ['activity_view', 'nav.activities', ['/activities', '/runs', '/runs']],
-    [
-      'activity_edit',
-      'nav.activities',
-      ['/activities', '/activities/new', '/runs', '/runs', '/management/activity-settings'],
-    ],
+    ['activity_edit', 'nav.activities', ['/activities', '/runs', '/runs']],
+    ['activity_settings_edit', 'nav.activities', ['/management/activity-settings']],
     ['participant_view', 'nav.participants', ['/participants', '/participants', '/participants/organizers']],
     ['food_distribute_edit', 'nav.foodMenu', ['/resources/food/pickup']],
     ['hero_force_view', 'nav.heroForceMenu', ['/hero-force']],

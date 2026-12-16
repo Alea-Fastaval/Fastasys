@@ -43,6 +43,8 @@ export interface RunSummary {
   roomName: string;
   needsPlayers: boolean;
   needsGameMasters: boolean;
+  playerCount?: number;
+  gameMasterCount?: number;
 }
 
 export interface RunRoom {
@@ -62,4 +64,5 @@ export interface UpdateRunDto {
 export interface CreateRunSeatDto {
   participantId: number;
   role: RunSeatRole;
+  requireEligibleSignup?: boolean;
 }

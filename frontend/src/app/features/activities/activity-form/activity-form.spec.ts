@@ -73,6 +73,16 @@ describe('toDto', () => {
     });
   });
 
+  it('starts warnings empty for legacy records and sends explicit empty values to clear saved warnings', () => {
+    expect(toForm(existing)).toMatchObject({ contentWarningsDanish: '', contentWarningsEnglish: '' });
+    const form = toForm({ ...existing, contentWarningsDanish: 'Røg\nMørke', contentWarningsEnglish: 'Smoke' });
+    expect(form.contentWarningsDanish).toBe('Røg\nMørke');
+    expect(toDto({ ...form, contentWarningsDanish: '' })).toMatchObject({
+      contentWarningsDanish: '',
+      contentWarningsEnglish: 'Smoke',
+    });
+  });
+
   it('does not send the teasers, which are not part of the form', () => {
     const dto = toDto(toForm(existing));
     expect(dto).not.toHaveProperty('teaserDanish');
@@ -114,7 +124,7 @@ describe('ActivityFormComponent', () => {
     const fixture = TestBed.createComponent(ActivityFormComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
-    const settingsRequest = httpMock.expectOne('/api/management/activity-settings');
+    const settingsRequest = httpMock.expectOne('/api/activities/karma-defaults');
     if (settings) {
       settingsRequest.flush(settings);
     } else {
@@ -122,6 +132,11 @@ describe('ActivityFormComponent', () => {
     }
 
     return { component: fixture.componentInstance, fixture, navigate, flash };
+  };
+
+  const loadExisting = () => {
+    httpMock.expectOne('/api/activities/5').flush(existing);
+    httpMock.expectOne('/api/activities/5/artwork').flush({}, { status: 404, statusText: 'Not Found' });
   };
 
   const loadedForm = (component: ActivityFormComponent) => {
@@ -132,7 +147,7 @@ describe('ActivityFormComponent', () => {
 
   it.each([null, '5'])('shows configured karma values in the dropdown for activity id %s', async id => {
     const { fixture, component } = await setup(id, { smallKarma: 2, mediumKarma: 0, bigKarma: 9 });
-    if (id) httpMock.expectOne('/api/activities/5').flush(existing);
+    if (id) loadExisting();
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
     await fixture.whenStable();
@@ -145,6 +160,22 @@ describe('ActivityFormComponent', () => {
       'activities.karmaTypes.Big (9)',
     ]);
     expect(loadedForm(component).karmaType).toBe(id ? 'Small' : 'None');
+  });
+
+  it('shows both optional warning fields and refuses oversized content before saving', async () => {
+    const { component, fixture } = await setup(null);
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('#activity-form-contentWarningsDanish')).not.toBeNull();
+    expect(page.querySelector('#activity-form-contentWarningsEnglish')?.getAttribute('maxlength')).toBe('1500');
+    const form = loadedForm(component);
+    component.form.set({ ...form, title: 'Nyt spil', contentWarningsEnglish: 'x'.repeat(1501) });
+    component.submit();
+    httpMock.expectNone('/api/activities');
+    component.form.set({ ...form, title: 'Nyt spil', contentWarningsDanish: 'Røg' });
+    component.submit();
+    const create = httpMock.expectOne('/api/activities');
+    expect(create.request.body).toMatchObject({ contentWarningsDanish: 'Røg', contentWarningsEnglish: '' });
+    create.flush(existing);
   });
 
   it('keeps the activity form usable when karma values cannot be loaded', async () => {
@@ -168,13 +199,59 @@ describe('ActivityFormComponent', () => {
     expect(flash).toHaveBeenLastCalledWith('success', 'activities.messages.created');
   });
 
+  it('retries a rejected artwork upload without creating another activity', async () => {
+    const originalUrl = URL;
+    vi.stubGlobal(
+      'URL',
+      class extends originalUrl {
+        static override createObjectURL = () => 'blob:artwork-test';
+        static override revokeObjectURL = () => undefined;
+      },
+    );
+    try {
+      const { component, navigate } = await setup(null);
+      loadedForm(component).title = 'Nyt spil';
+      loadedForm(component).isHidden = false;
+      component.selectArtwork(new File(['fixture'], 'cover.png', { type: 'image/png' }));
+      component.artworkPublic.set(true);
+      component.submit();
+      httpMock.expectNone('/api/activities');
+
+      component.artworkAlt.set('Syntetisk billede');
+      component.submit();
+      httpMock.expectOne('/api/activities').flush({ ...existing, id: 42 });
+      const upload = httpMock.expectOne('/api/activities/42/artwork');
+      expect(upload.request.method).toBe('PUT');
+      expect((upload.request.body as FormData).get('isPublic')).toBe('true');
+      upload.flush({}, { status: 500, statusText: 'Failed' });
+      expect(component.activityId()).toBe(42);
+      expect(component.artworkError()).toBe('artworkSaveFailed');
+      expect(navigate).not.toHaveBeenCalled();
+
+      component.submit();
+      httpMock.expectNone('/api/activities');
+      httpMock.expectOne('/api/activities/42').flush({ ...existing, id: 42 });
+      httpMock.expectOne('/api/activities/42/artwork').flush({ isPublic: true, altText: 'Syntetisk billede' });
+      expect(navigate).toHaveBeenCalledWith(['/activities', 42]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('stays on the form with an error when the create fails', async () => {
     const { component, navigate } = await setup(null);
 
     component.submit();
-    httpMock.expectOne('/api/activities').flush({ message: 'bad' }, { status: 400, statusText: 'Bad Request' });
+    httpMock.expectNone('/api/activities');
+    const draft = component.form();
+    if (!draft) throw new Error('Missing activity draft');
+    component.form.set({ ...draft, title: 'Nyt spil' });
+    component.submit();
+    httpMock
+      .expectOne('/api/activities')
+      .flush({ code: 'access_preview_read_only' }, { status: 403, statusText: 'Forbidden' });
 
-    expect(component.errorKey()).toBe('createFailed');
+    expect(component.errorKey()).toBe('readOnlyPreview');
     expect(component.busy()).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
   });
@@ -190,7 +267,7 @@ describe('ActivityFormComponent', () => {
 
   it('loads an existing activity and updates it', async () => {
     const { component, navigate, flash } = await setup('5');
-    httpMock.expectOne('/api/activities/5').flush(existing);
+    loadExisting();
 
     expect(component.form()).toMatchObject({ title: 'Gammel titel', type: 'Quest', wordPressId: 77 });
     loadedForm(component).title = 'Ny titel';
@@ -207,7 +284,7 @@ describe('ActivityFormComponent', () => {
 
   it('cancelling an edit goes back to the activity with "not updated"', async () => {
     const { component, navigate, flash } = await setup('5');
-    httpMock.expectOne('/api/activities/5').flush(existing);
+    loadExisting();
 
     component.cancel();
 
@@ -217,7 +294,7 @@ describe('ActivityFormComponent', () => {
 
   it('deletes after confirmation and goes to the list', async () => {
     const { component, navigate, flash } = await setup('5');
-    httpMock.expectOne('/api/activities/5').flush(existing);
+    loadExisting();
 
     component.askDelete();
     expect(component.confirmingDelete()).toBe(true);
@@ -233,7 +310,7 @@ describe('ActivityFormComponent', () => {
 
   it('goes to the list with an error when the delete is refused', async () => {
     const { component, navigate, flash } = await setup('5');
-    httpMock.expectOne('/api/activities/5').flush(existing);
+    loadExisting();
 
     component.askDelete();
     component.confirmDelete();
@@ -247,7 +324,7 @@ describe('ActivityFormComponent', () => {
 
   it('cancelling the delete confirmation goes to the list without a message', async () => {
     const { component, navigate, flash } = await setup('5');
-    httpMock.expectOne('/api/activities/5').flush(existing);
+    loadExisting();
 
     component.askDelete();
     component.cancelDelete();

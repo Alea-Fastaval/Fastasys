@@ -1,4 +1,27 @@
 {
+  "activityLists": {
+    "activityDescription": "Find activities and see their scheduled sessions and visibility.",
+    "teamDescription": "Find teams and their rooms for each session.",
+    "searchActivities": "Search activities",
+    "loadActivitiesFailed": "Could not load activities.",
+    "loadTeamsFailed": "Could not load teams.",
+    "retry": "Try again",
+    "occurrences": "Sessions",
+    "visibility": "Visibility",
+    "upcoming": "{{count}} upcoming",
+    "hidden": "Hidden",
+    "visible": "Visible",
+    "resultCount": "Showing {{count}} of {{total}}",
+    "noActivities": "No activities match your filters.",
+    "day": "Day",
+    "allDays": "All days",
+    "playRoom": "Play room",
+    "allRooms": "All rooms",
+    "players": "Players",
+    "gameMasters": "Game masters",
+    "needsPlayers": "Needs players",
+    "needsGameMasters": "Needs game masters"
+  },
   "accessPreview": {
     "start": "View Fastasys as this user",
     "startFailed": "Could not start the access preview.",
@@ -747,10 +770,12 @@
       "other": "Other rights"
     },
     "named": {
+      "activity_settings_edit": "Edit activity settings",
       "email_template_view": "View email templates",
       "annual_calendar_edit": "Edit annual calendar",
       "sales_outlet_view": "View sales outlets",
-      "sales_outlet_edit": "Edit sales outlets"
+      "sales_outlet_edit": "Edit sales outlets",
+      "scenario_vote_jury": "View scenario votes"
     }
   },
   "participantSheet": {
@@ -1254,7 +1279,8 @@
     "scheduleEditTitle": "Edit/delete schedule for {{title}}",
     "scheduleDeleteConfirmTitle": "Delete schedule?",
     "scheduleDeleteConfirm": "Are you sure you want to delete this schedule?",
-    "noMeetingRoom": "Ask at the information for room.",
+    "titleRequired": "Enter a Danish title to save the activity.",
+    "noMeetingRoom": "No room assigned.",
     "scheduleFields": {
       "start": "Start",
       "end": "End",
@@ -1287,7 +1313,9 @@
       "autoSignup": "Automatic signup",
       "note": "Note",
       "descriptionDanish": "Description",
-      "descriptionEnglish": "English description"
+      "descriptionEnglish": "English description",
+      "contentWarningsDanish": "Content warnings in Danish",
+      "contentWarningsEnglish": "Content warnings in English"
     },
     "types": {
       "Scenario": "Scenario",
@@ -1332,6 +1360,15 @@
       "scheduleCreated": "The schedule was created.",
       "scheduleCreateFailed": "Could not create the schedule.",
       "scheduleUpdated": "The schedule was updated.",
+      "readOnlyPreview": "You are viewing Fastasys as another user (read-only). Return to your own access before making changes.",
+      "editForbidden": "You do not have permission to change activities or occurrences.",
+      "editSignInAgain": "Sign in again before saving changes.",
+      "invalidScheduleTimes": "Enter a start and end time. The end must be after the start.",
+      "unknownScheduleRoom": "The selected room no longer exists. Choose another room.",
+      "duplicateScheduleTimes": "The activity already has an occurrence with those start and end times.",
+      "restoreRoomOccupied": "The occurrence cannot be restored because one of its team rooms is occupied.",
+      "scheduleRoomRequired": "Choose a room for the occurrence.",
+      "roomOptionsFailed": "Rooms could not be loaded. Try again.",
       "scheduleUpdateFailed": "Could not update the schedule.",
       "scheduleNotUpdated": "The schedule was not updated.",
       "scheduleDeleted": "The schedule was deleted.",
@@ -1360,6 +1397,85 @@
       "age": "Age",
       "language": "Language",
       "busy": "The participant is busy at this time"
+    },
+    "detailFlow": {
+      "practical": "Practical information",
+      "occurrences": "Occurrences",
+      "meetingPoint": "Common meeting point",
+      "noRoom": "Not specified",
+      "briefing": "Game master briefing",
+      "addBriefing": "Add game master briefing",
+      "briefingRoom": "Briefing room",
+      "briefingHint": "Choose a time before the occurrence and a room.",
+      "briefingInvalid": "The briefing needs a room and must begin before the occurrence.",
+      "signupWishes": "Signup wishes",
+      "unassignedWishes": "Not on a team",
+      "assignedSeats": "Assigned seats",
+      "teams": "Teams",
+      "teamRoom": "Team room",
+      "players": "Players",
+      "gameMasters": "Game masters",
+      "noTeams": "No teams yet.",
+      "noUnassignedWishes": "There are no unassigned signups.",
+      "noOccurrences": "No occurrences yet.",
+      "assignment": {
+        "title": "Assign to team",
+        "assignPerson": "Assign {{name}} to a team",
+        "selectTeam": "Select a team",
+        "scheduleCancelled": "Cancelled",
+        "participantLocked": "Locked",
+        "participantBusy": "Busy",
+        "alreadyAssigned": "Already assigned",
+        "noAvailableTeam": "No eligible teams",
+        "assigned": "Participant assigned to the team.",
+        "conflict": "Cannot complete assignment. Check the team capacity and participant signup.",
+        "failed": "Could not assign team. Try again."
+      },
+      "signups": "Signups",
+      "signupsHelp": "Shows signups not yet assigned to a team."
+    },
+    "editor": {
+      "createHelp": "Start with the main details. You can schedule sessions after creating the activity.",
+      "editHelp": "Update the activity details here. Manage schedules and teams from the activity overview.",
+      "identity": "Activity details",
+      "identityHelp": "Title, author, activity type, and languages.",
+      "participation": "Participation and sign-up",
+      "participationHelp": "Set participation rules, sign-up options, and team sizes.",
+      "descriptions": "Descriptions",
+      "descriptionsHelp": "Write the Danish and English activity descriptions.",
+      "planning": "Planning and visibility",
+      "planningHelp": "Manage visibility, bookings, and internal notes.",
+      "artwork": "Cover image",
+      "artworkHelp": "Choose a JPG or PNG image up to 8 MB.",
+      "artworkEmpty": "No image yet",
+      "artworkLoading": "Loading image…",
+      "chooseArtwork": "Choose image",
+      "replaceArtwork": "Replace image",
+      "removeArtwork": "Remove image",
+      "artworkAlt": "Image description",
+      "publicArtwork": "May appear in the public program",
+      "artworkAltRequired": "Add a brief description before making the image public.",
+      "artworkInvalid": "Choose a JPG or PNG image up to 8 MB.",
+      "artworkLoadFailed": "The image could not be loaded. It will not change unless you choose a new one.",
+      "artworkSaveFailed": "The activity was saved, but the image change failed. Try saving again.",
+      "editSchedule": "Edit schedule",
+      "timeAndPlace": "Time and meeting place",
+      "meetingPlace": "Shared meeting place",
+      "meetingPlaceHelp": "This is where participants gather before the session. Each team has its own room.",
+      "briefing": "Game master briefing",
+      "briefingOptional": "An optional briefing for assigned game masters before the session.",
+      "addBriefing": "Add briefing",
+      "removeBriefing": "Remove briefing",
+      "briefingStart": "Briefing start time",
+      "briefingRoom": "Briefing room",
+      "briefingHelp": "Choose a room and a start time before the session.",
+      "artworkHiddenHelp": "Only visible activities can have images in the public program.",
+      "artworkSaveInvalid": "The activity was saved. The image must be a valid JPG or PNG up to 8 MB.",
+      "artworkSaveAlt": "The activity was saved. Add a valid image description, then try again.",
+      "artworkSaveNotPublic": "The activity was saved. Only images for visible activities can be public.",
+      "artworkSaveConflict": "The activity was saved. The image changed elsewhere. Reopen the activity before trying again.",
+      "contentWarnings": "Content warnings",
+      "contentWarningsHelp": "Write one warning per line. Warnings can appear in the public program (up to 1,500 characters per language)."
     }
   },
   "idCards": {
@@ -1771,7 +1887,10 @@
         "title": "Orders",
         "description": "See order quantities, individual orders and items awaiting handout."
       },
-      "handout": { "title": "Handout", "description": "Find a participant’s order and confirm handout." }
+      "handout": {
+        "title": "Handout",
+        "description": "Find a participant’s order and confirm handout."
+      }
     },
     "youCan": "You can:",
     "links": {

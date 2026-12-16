@@ -21,11 +21,17 @@ public record ActivitySettingsDto
 
 [ApiController]
 [Route("api/management/activity-settings")]
-[Authorize(Policy = "ActivityManagement")]
 public class ActivitySettingsController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<ActivitySettingsDto>> Get(CancellationToken ct)
+    [Authorize(Policy = "ActivitySettingsManagement")]
+    public Task<ActionResult<ActivitySettingsDto>> Get(CancellationToken ct) => ReadDefaults(ct);
+
+    [HttpGet("~/api/activities/karma-defaults")]
+    [Authorize(Policy = "ActivityManagement")]
+    public Task<ActionResult<ActivitySettingsDto>> Defaults(CancellationToken ct) => ReadDefaults(ct);
+
+    private async Task<ActionResult<ActivitySettingsDto>> ReadDefaults(CancellationToken ct)
     {
         var settings = await db
             .ActivitySettings.AsNoTracking()
@@ -35,6 +41,7 @@ public class ActivitySettingsController(FastasysDbContext db) : ControllerBase
     }
 
     [HttpPut]
+    [Authorize(Policy = "ActivitySettingsManagement")]
     public async Task<ActionResult<ActivitySettingsDto>> Update(ActivitySettingsDto values, CancellationToken ct)
     {
         var settings = await db.ActivitySettings.SingleOrDefaultAsync(

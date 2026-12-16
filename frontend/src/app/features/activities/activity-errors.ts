@@ -1,0 +1,22 @@
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+
+export function activityErrorKey(error: unknown, fallback: string): string {
+  if (!(error instanceof HttpErrorResponse)) return fallback;
+  const response = error.error as { code?: string; message?: string } | null;
+  if (response?.code === 'access_preview_read_only') return 'readOnlyPreview';
+  if (error.status === HttpStatusCode.Forbidden) return 'editForbidden';
+  if (error.status === HttpStatusCode.Unauthorized) return 'editSignInAgain';
+  switch (response?.message) {
+    case 'Start and end are required':
+    case 'Start must be before end':
+      return 'invalidScheduleTimes';
+    case 'Unknown room':
+      return 'unknownScheduleRoom';
+    case 'The activity already has a schedule with that start and end':
+      return 'duplicateScheduleTimes';
+    case "Cannot restore schedule: a retained run's room is occupied":
+      return 'restoreRoomOccupied';
+    default:
+      return fallback;
+  }
+}

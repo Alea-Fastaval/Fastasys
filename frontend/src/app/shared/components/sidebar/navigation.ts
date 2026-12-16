@@ -1,6 +1,6 @@
 import { BUDGET_PRIVILEGES, RECEIPT_MANAGE } from '@shared/types/finance-privileges';
 import {
-  ACTIVITY_EDIT,
+  ACTIVITY_SETTINGS_EDIT,
   ACTIVITY_VIEW,
   ANNUAL_CALENDAR_EDIT,
   BOARDGAME_VIEW,
@@ -69,7 +69,6 @@ export const navigation: readonly NavigationItem[] = [
     activePaths: ['/activities', '/runs', '/management/activity-settings'],
     links: [
       { label: 'nav.allActivities', path: '/activities', privileges: ACTIVITY_VIEW },
-      { label: 'activities.create', path: '/activities/new', privileges: ACTIVITY_EDIT },
       { label: 'runs.allRuns', path: '/runs', privileges: ACTIVITY_VIEW },
       {
         label: 'nav.boardgameRuns',
@@ -82,7 +81,7 @@ export const navigation: readonly NavigationItem[] = [
         path: '/activities/scenario-voting',
         privileges: ['scenario_vote_jury'],
       },
-      { label: 'activitySettings.title', path: '/management/activity-settings', privileges: ACTIVITY_EDIT },
+      { label: 'activitySettings.title', path: '/management/activity-settings', privileges: ACTIVITY_SETTINGS_EDIT },
     ],
   },
   {

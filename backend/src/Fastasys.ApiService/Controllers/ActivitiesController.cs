@@ -8,7 +8,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
 
-public record ActivitySummaryDto(int Id, string Title, string TitleEnglish, ActivityType Type);
+public record ActivitySummaryDto(
+    int Id,
+    string Title,
+    string TitleEnglish,
+    ActivityType Type,
+    bool IsHidden,
+    int ScheduleCount,
+    int UpcomingScheduleCount
+);
 
 public record ActivityDto(
     int Id,
@@ -38,7 +46,9 @@ public record ActivityDto(
     KarmaType KarmaType,
     AutoSignupCategory AutoSignupCategory,
     int WordPressId,
-    DateTimeOffset UpdatedAt
+    DateTimeOffset UpdatedAt,
+    string ContentWarningsDanish,
+    string ContentWarningsEnglish
 );
 
 // The fields of the previous system create and edit forms, which are the same. Teasers are not part of them.
@@ -50,6 +60,8 @@ public abstract record ActivityFieldsDto
     public ActivityType Type { get; init; }
     public string? DescriptionDanish { get; init; }
     public string? DescriptionEnglish { get; init; }
+    public string? ContentWarningsDanish { get; init; }
+    public string? ContentWarningsEnglish { get; init; }
     public string? Note { get; init; }
     public decimal DurationHours { get; init; }
     public int MinPlayersPerTeam { get; init; }
@@ -84,14 +96,31 @@ public record ScheduleDto(
     string? RoomName,
     IReadOnlyList<RunDto> Runs,
     bool IsCancelled,
-    DateTimeOffset? CancelledAt
+    DateTimeOffset? CancelledAt,
+    DateTimeOffset? BriefingStartTime,
+    int? BriefingRoomId,
+    string? BriefingRoomName
 );
 
 // The previous system aktivitet/opretafvikling: start, slut and mødelokale. Times are instants; they are stored in UTC.
-public record CreateScheduleDto(DateTimeOffset? StartTime, DateTimeOffset? EndTime, int? RoomId);
+public record CreateScheduleDto(
+    DateTimeOffset? StartTime,
+    DateTimeOffset? EndTime,
+    int? RoomId,
+    bool? BriefingEnabled = null,
+    DateTimeOffset? BriefingStartTime = null,
+    int? BriefingRoomId = null
+);
 
 // The previous system aktivitet/editafvikling: the same fields as creating
-public record UpdateScheduleDto(DateTimeOffset? StartTime, DateTimeOffset? EndTime, int? RoomId);
+public record UpdateScheduleDto(
+    DateTimeOffset? StartTime,
+    DateTimeOffset? EndTime,
+    int? RoomId,
+    bool? BriefingEnabled = null,
+    DateTimeOffset? BriefingStartTime = null,
+    int? BriefingRoomId = null
+);
 
 public record UpdateScheduleCancellationDto(bool? IsCancelled);
 
@@ -110,9 +139,18 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ActivitySummaryDto>>> GetAll()
     {
+        var now = DateTime.UtcNow;
         var activities = await db
             .Activities.AsNoTracking()
-            .Select(a => new ActivitySummaryDto(a.Id, a.Title, a.TitleEnglish, a.Type))
+            .Select(a => new ActivitySummaryDto(
+                a.Id,
+                a.Title,
+                a.TitleEnglish,
+                a.Type,
+                a.IsHidden,
+                a.Schedules.Count,
+                a.Schedules.Count(s => s.CancelledAt == null && s.StartTime >= now)
+            ))
             .ToListAsync();
 
         // The previous system lists every activity, hidden ones included, sorted with strcmp (byte-wise, case-sensitive).
@@ -319,6 +357,12 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             return BadRequest(new { message = "Unknown room" });
         }
 
+        var briefing = await ResolveBriefing(
+            dto.BriefingEnabled, dto.BriefingStartTime, dto.BriefingRoomId, start, schedule
+        );
+        if (briefing.Error is not null)
+            return BadRequest(new { code = briefing.Error });
+
         if (
             await db.Schedules.AnyAsync(s =>
                 s.ActivityId == id && s.Id != scheduleId && s.StartTime == start && s.EndTime == end
@@ -331,6 +375,8 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         schedule.StartTime = start;
         schedule.EndTime = end;
         schedule.RoomId = roomId;
+        schedule.BriefingStartTime = briefing.StartTime;
+        schedule.BriefingRoomId = briefing.RoomId;
         schedule.Activity.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
 
@@ -416,6 +462,10 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             return BadRequest(new { message = "Unknown room" });
         }
 
+        var briefing = await ResolveBriefing(dto.BriefingEnabled, dto.BriefingStartTime, dto.BriefingRoomId, start);
+        if (briefing.Error is not null)
+            return BadRequest(new { code = briefing.Error });
+
         // The previous system refuses a second schedule with the same start and end for the activity
         if (await db.Schedules.AnyAsync(s => s.ActivityId == id && s.StartTime == start && s.EndTime == end))
         {
@@ -428,6 +478,8 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             StartTime = start,
             EndTime = end,
             RoomId = roomId,
+            BriefingStartTime = briefing.StartTime,
+            BriefingRoomId = briefing.RoomId,
         };
 
         db.Schedules.Add(schedule);
@@ -445,6 +497,7 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             .Schedules.AsNoTracking()
             .Include(s => s.Activity)
             .Include(s => s.Room)
+            .Include(s => s.BriefingRoom)
             .FirstAsync(s => s.Id == schedule.Id);
 
         return CreatedAtAction(nameof(GetSchedules), new { id }, await ToDtoAsync(created));
@@ -460,6 +513,10 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             return (false, $"English title can be at most {MaxTextLength} characters");
         if ((dto.Author?.Length ?? 0) > MaxTextLength)
             return (false, $"Author can be at most {MaxTextLength} characters");
+
+        if (dto.ContentWarningsDanish?.Length > Activity.ContentWarningsLimit ||
+            dto.ContentWarningsEnglish?.Length > Activity.ContentWarningsLimit)
+            return (false, $"Content warnings can be at most {Activity.ContentWarningsLimit} characters per language");
 
         if (!Enum.IsDefined(dto.Type))
             return (false, "Unknown activity type");
@@ -492,6 +549,36 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         return (true, string.Empty);
     }
 
+    private async Task<(DateTimeOffset? StartTime, int? RoomId, string? Error)> ResolveBriefing(
+        bool? enabled,
+        DateTimeOffset? briefingStart,
+        int? briefingRoomId,
+        DateTime occurrenceStart,
+        Schedule? current = null
+    )
+    {
+        if (enabled == false)
+            return (null, null, null);
+
+        // Older callers don't send briefing fields. Their edits must not clear an existing briefing.
+        if (enabled is null && briefingStart is null && briefingRoomId is null)
+        {
+            briefingStart = current?.BriefingStartTime;
+            briefingRoomId = current?.BriefingRoomId;
+            if (briefingStart is null && briefingRoomId is null)
+                return (null, null, null);
+        }
+
+        if (briefingStart is null || briefingRoomId is null or <= 0)
+            return (null, null, "briefing_time_and_room_required");
+        if (briefingStart.Value.UtcDateTime >= occurrenceStart)
+            return (null, null, "briefing_must_precede_occurrence");
+        if (!await db.Rooms.AnyAsync(room => room.Id == briefingRoomId))
+            return (null, null, "briefing_room_not_found");
+
+        return (briefingStart.Value.ToUniversalTime(), briefingRoomId, null);
+    }
+
     // The previous system stores intval(lokale_id), and 0 means no meeting room
     private static int? NormalizeRoomId(int? roomId) => roomId is null or 0 ? null : roomId;
 
@@ -501,6 +588,7 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             .Schedules.AsNoTracking()
             .Include(s => s.Activity)
             .Include(s => s.Room)
+            .Include(s => s.BriefingRoom)
             .Include(s => s.Runs)
                 .ThenInclude(r => r.Room)
             .Include(s => s.Runs)
@@ -524,7 +612,10 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             s.Room?.Name,
             s.Runs.OrderBy(r => r.Number).ThenBy(r => r.Id).Select(r => RunsController.ToDto(r, s, karma)).ToList(),
             s.CancelledAt != null,
-            s.CancelledAt
+            s.CancelledAt,
+            s.BriefingStartTime,
+            s.BriefingRoomId,
+            s.BriefingRoom?.Name
         );
 
     private static void Apply(Activity activity, ActivityFieldsDto dto)
@@ -535,6 +626,11 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         activity.Type = dto.Type;
         activity.DescriptionDanish = dto.DescriptionDanish ?? string.Empty;
         activity.DescriptionEnglish = dto.DescriptionEnglish ?? string.Empty;
+        // An older client can omit these fields without erasing warnings. Blank explicitly clears them.
+        if (dto.ContentWarningsDanish is not null)
+            activity.ContentWarningsDanish = NormalizeContentWarnings(dto.ContentWarningsDanish);
+        if (dto.ContentWarningsEnglish is not null)
+            activity.ContentWarningsEnglish = NormalizeContentWarnings(dto.ContentWarningsEnglish);
         activity.Note = dto.Note ?? string.Empty;
         activity.DurationHours = dto.DurationHours;
         activity.MinPlayersPerTeam = dto.MinPlayersPerTeam;
@@ -555,6 +651,9 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         activity.WordPressId = dto.WordPressId;
         activity.UpdatedAt = DateTimeOffset.UtcNow;
     }
+
+    private static string NormalizeContentWarnings(string warnings) =>
+        string.Join('\n', warnings.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
 
     // The previous system removes the age requirement when the posted age is empty(), which includes 0
     private static int? NormalizeAge(int? age) => age is null or 0 ? null : age;
@@ -590,6 +689,8 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             a.KarmaType,
             a.AutoSignupCategory,
             a.WordPressId,
-            a.UpdatedAt
+            a.UpdatedAt,
+            a.ContentWarningsDanish,
+            a.ContentWarningsEnglish
         );
 }

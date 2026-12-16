@@ -4,6 +4,7 @@ export const CHECK_IN = ['participant_edit', 'checkin_edit'] as const;
 
 export const ACTIVITY_VIEW = ['activity_view', 'activity_edit'] as const;
 export const ACTIVITY_EDIT = ['activity_edit'] as const;
+export const ACTIVITY_SETTINGS_EDIT = ['activity_settings_edit'] as const;
 
 export const FOOD_WORKSPACE = [
   'food_view',

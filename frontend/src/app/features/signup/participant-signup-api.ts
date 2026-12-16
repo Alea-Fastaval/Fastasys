@@ -58,6 +58,7 @@ export interface SignupActivity {
   type: 'Scenario' | 'Quest' | 'BoardGame' | 'Junior' | 'System';
   title: SignupTexts;
   description: SignupTexts;
+  contentWarnings?: SignupTexts;
   canSignUp: boolean;
   isTimeExclusive: boolean;
   hasGameMasters: boolean;
