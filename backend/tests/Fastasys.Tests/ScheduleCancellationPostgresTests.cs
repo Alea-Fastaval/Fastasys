@@ -172,7 +172,7 @@ public class ScheduleCancellationPostgresTests
                 "GameMasterLanguage", "KarmaType", "AutoSignupCategory", "WordPressId", "UpdatedAt"
             ) VALUES (
                 {title}, '', '', 'BoardGame', '', '', '', '', '', 0, 0,
-                {maxPlayers}, 0, 0, 0, false, false, false, false, false, 'Danish',
+                {maxPlayers}, 0, 0, 0, true, false, true, true, false, 'Danish',
                 'Danish', {(int)karmaType}, 'None', 0, CURRENT_TIMESTAMP
             )
             RETURNING "Id" AS "Value"
