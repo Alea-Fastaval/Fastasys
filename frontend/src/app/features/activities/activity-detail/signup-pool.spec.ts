@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { SignupPoolRow } from '@shared/types';
-import { DragItem, canDragRow, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
+import { DragItem, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
 
 const row = (overrides: Partial<SignupPoolRow>): SignupPoolRow => ({
   participantId: 1,
@@ -21,13 +21,8 @@ const row = (overrides: Partial<SignupPoolRow>): SignupPoolRow => ({
   ...overrides,
 });
 
-describe('seatChangeForDrop (the previous system Participant.dropElement)', () => {
-  const fromTable: DragItem = { scheduleId: 9, participantId: 1, role: 'GameMaster', fromRunId: null };
-  const fromRun: DragItem = { ...fromTable, role: 'Player', fromRunId: 20 };
-
-  it('places a row of the table on the run it is dropped on', () => {
-    expect(seatChangeForDrop(fromTable, 21)).toEqual({ removeFromRunId: null, add: { runId: 21, role: 'GameMaster' } });
-  });
+describe('seatChangeForDrop', () => {
+  const fromRun: DragItem = { scheduleId: 9, participantId: 1, role: 'Player', fromRunId: 20 };
 
   it('moves a participant from their run to another', () => {
     expect(seatChangeForDrop(fromRun, 21)).toEqual({ removeFromRunId: 20, add: { runId: 21, role: 'Player' } });
@@ -37,8 +32,7 @@ describe('seatChangeForDrop (the previous system Participant.dropElement)', () =
     expect(seatChangeForDrop(fromRun, null)).toEqual({ removeFromRunId: 20, add: null });
   });
 
-  it('does nothing with a row dropped anywhere but on a run, or a participant dropped on their own run', () => {
-    expect(seatChangeForDrop(fromTable, null)).toBeNull();
+  it('does nothing with a participant dropped on their own run', () => {
     expect(seatChangeForDrop(fromRun, 20)).toBeNull();
   });
 });
@@ -54,13 +48,7 @@ describe('canDragSeat (dragging a participant off a run)', () => {
   });
 });
 
-describe('canDragRow and visibleRows', () => {
-  it("can't drag busy or activity-locked rows", () => {
-    expect(canDragRow(row({}))).toBe(true);
-    expect(canDragRow(row({ isBusy: true }))).toBe(false);
-    expect(canDragRow(row({ isLocked: true }))).toBe(false);
-  });
-
+describe('visibleRows', () => {
   it('hides the rows of participants on a team', () => {
     expect(
       visibleRows([row({ participantId: 1 }), row({ participantId: 2, isOnTeam: true })]).map(r => r.participantId),

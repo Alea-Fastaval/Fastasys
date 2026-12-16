@@ -1285,15 +1285,15 @@
     "deleteConfirmTitle": "Slet aktivitet?",
     "deleteConfirm": "Er du sikker på du vil slette",
     "createSchedule": "Opret afvikling",
-    "scheduleLegend": "Afvikling: {{time}} (ID: {{id}})",
-    "scheduleEditTitle": "Ret/slet Afvikling for {{title}} (ID: {{id}})",
+    "scheduleLegend": "Afvikling: {{time}}",
+    "scheduleEditTitle": "Ret/slet afvikling for {{title}}",
     "scheduleDeleteConfirmTitle": "Slet afvikling?",
     "scheduleDeleteConfirm": "Er du sikker på du vil slette denne afvikling?",
     "noMeetingRoom": "Mødested: spørg venligst i informationen.",
     "scheduleFields": {
       "start": "Start",
       "end": "Slut",
-      "meetingRoom": "Mødelokale"
+      "room": "Lokale"
     },
     "fields": {
       "id": "Id",
