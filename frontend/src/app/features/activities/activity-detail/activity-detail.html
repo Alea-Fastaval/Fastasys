@@ -392,8 +392,8 @@
           <dd class="karma-editor">
             <app-select
               inputId="activity-detail-karma"
-              [ngModel]="selectedKarma()"
-              (ngModelChange)="pendingKarma.set($event)"
+              [value]="selectedKarma()"
+              (valueChange)="pendingKarma.set($event)"
               [disabled]="!canAssign() || savingKarma()"
             >
               @for (type of karmaTypes; track type) {
