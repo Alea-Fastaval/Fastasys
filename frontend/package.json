@@ -36,6 +36,7 @@
     "@angular/compiler-cli": "22.3.2",
     "@eslint/js": "10.0.1",
     "@phosphor-icons/core": "2.1.1",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "angular-eslint": "22.8.0",
     "eslint": "10.16.0",
