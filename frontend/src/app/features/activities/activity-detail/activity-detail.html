@@ -314,7 +314,7 @@
                     >
                       <app-icon type="dashboard" />
                     </th>
-                    } @if (canAssign()) {
+                    } @if (mayPlaceTeams()) {
                     <th scope="col" class="seat-action" [attr.aria-label]="'activityLists.actions' | translate"></th>
                     }
                   </tr>
@@ -336,7 +336,7 @@
                     <td>{{ seat.participantName }}</td>
                     @if (mayPlaceTeams()) {
                     <td class="karma">{{ seat.karma }}</td>
-                    } @if (canAssign()) {
+                    } @if (mayPlaceTeams()) {
                     <td class="seat-action">
                       <app-button
                         size="small"
@@ -345,7 +345,7 @@
                         iconOnly
                         draggable="false"
                         [tooltip]="'activities.detailFlow.assignment.removePerson' | translate: { name: seat.participantName }"
-                        [disabled]="busy() || assigning()"
+                        [disabled]="!canAssign() || busy() || assigning()"
                         (dragstart)="$event.preventDefault(); $event.stopPropagation()"
                         (click)="removeSeat(run, seat)"
                       />
@@ -421,7 +421,7 @@
                   >
                     <app-icon type="message" />
                   </th>
-                  @if (canAssign()) {
+                  @if (mayPlaceTeams()) {
                   <th scope="col">{{ 'activities.detailFlow.assignment.title' | translate }}</th>
                   }
                 </tr>
@@ -468,7 +468,7 @@
                     <app-icon type="message" />
                     }
                   </td>
-                  @if (canAssign()) {
+                  @if (mayPlaceTeams()) {
                   <td class="assignment-action">
                     @if (assignmentBlocker(schedule, row); as blocker) {
                     <span class="assignment-blocker"
@@ -478,7 +478,7 @@
                     <app-button
                       size="small"
                       appearance="quiet"
-                      [disabled]="busy() || assigning()"
+                      [disabled]="!canAssign() || busy() || assigning()"
                       [ariaLabel]="'activities.detailFlow.assignment.assignPerson' | translate: {name: row.name}"
                       (click)="openAssignment(schedule, row)"
                     >
