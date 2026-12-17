@@ -319,6 +319,13 @@ export function display(data: JsonObject, context: PreviewRuleContext, ownId?: s
   const status = flag(data['disabled']) ? 'disabled' : applyRules(data['display_logic'], 'normal', context, ownId);
   if (
     status !== 'hidden' &&
+    ownId === 'sleeping_area:organizer' &&
+    (Object.values(context.draft).find(data => Object.hasOwn(data, 'participant'))?.['participant'] ??
+      context.previous['participant']) !== 'Arrangør'
+  )
+    return 'disabled';
+  if (
+    status !== 'hidden' &&
     ownId !== undefined &&
     childLodgingPolicy(context) &&
     lodgingKinds.some(kind => kind !== 'family' && ownId === 'sleeping_area:' + kind)

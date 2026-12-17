@@ -475,6 +475,7 @@ button:disabled {
 }
 
 .dorm {
+  position: relative;
   min-inline-size: 0;
   overflow: hidden;
   border-radius: var(--fs-card-radius, 0.65rem);
@@ -528,12 +529,40 @@ button:disabled {
 
 .dorm-title {
   color: var(--fs-text);
-  min-block-size: 2.75rem;
   font-weight: 650;
 }
 
-.dorm-title:has(input:disabled) {
-  cursor: default;
+.dorm-title::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  cursor: pointer;
+}
+
+.dorm-suspended .dorm-title::after {
+  cursor: not-allowed;
+}
+
+.dorm-title input {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0.55rem;
+  inset-inline-end: 0.55rem;
+  margin: 0;
+}
+
+.dorm:has(.dorm-title input:focus-visible) {
+  outline: 2px solid var(--fs-primary);
+  outline-offset: 2px;
+}
+
+.dorm:not(.dorm-suspended):hover {
+  border-color: var(--fs-primary);
+}
+
+.dorm-body details {
+  position: relative;
+  z-index: 1;
 }
 
 .dorm-body p,
@@ -550,12 +579,4 @@ button:disabled {
 
 .dorm-body summary {
   cursor: pointer;
-}
-
-.dorm-fallback {
-  margin-block-start: 0.65rem;
-}
-
-.dorm-fallback .dorm-body {
-  padding-inline: 0.9rem;
 }

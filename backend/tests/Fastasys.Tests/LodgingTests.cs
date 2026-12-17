@@ -25,7 +25,7 @@ public sealed class LodgingTests(TestWebApplicationFactory factory) : IClassFixt
         var initial = await ReadAsync(viewer);
         var person = Assert.Single(initial.Participants, item => item.Id == seed.People[0]);
         Assert.Equal([Wednesday, Friday], person.RequestedNights);
-        Assert.True(person.AllowStandardFallback);
+        Assert.Equal(["regular"], person.PreferredRoomTypes);
         Assert.Equal(HttpStatusCode.Forbidden, (await denied.GetAsync("/api/lodging", Ct)).StatusCode);
 
         var first = Assign(seed.People[0], Wednesday, seed.Room.Id);
@@ -150,6 +150,30 @@ public sealed class LodgingTests(TestWebApplicationFactory factory) : IClassFixt
         Assert.Collection(snapshot.Assignments,
             row => Assert.Equal(Assign(seed.People[0], Wednesday, seed.Room.Id), row),
             row => Assert.Equal(Assign(seed.People[0], Friday, seed.Room.Id), row));
+    }
+
+    [Fact]
+    public async Task StaffMayManuallyAssignOrdinaryHallWithoutChangingWishesButNotForUnder15s()
+    {
+        var seed = await SeedAsync(beds: 2);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var adult = await db.Participants.FindAsync([seed.People[0]], Ct);
+            var child = await db.Participants.FindAsync([seed.People[1]], Ct);
+            adult!.SleepingAreas = [SleepingArea.Sober];
+            child!.SleepingAreas = [SleepingArea.Family];
+            child.BirthDate = new DateOnly(2014, 1, 1);
+            await db.SaveChangesAsync(Ct);
+        }
+        using var editor = await new TestHelper(factory).CreateClientWithPrivilegeAsync("lodging_edit");
+        using var blocked = await SaveAsync(editor, Assign(seed.People[1], Wednesday, seed.Room.Id));
+        Assert.Equal(HttpStatusCode.BadRequest, blocked.StatusCode);
+        using var saved = await SaveAsync(editor, Assign(seed.People[0], Wednesday, seed.Room.Id));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var snapshot = await ReadAsync(editor);
+        Assert.Equal(["sober"], Assert.Single(snapshot.Participants, person => person.Id == seed.People[0]).PreferredRoomTypes);
+        Assert.Equal(Assign(seed.People[0], Wednesday, seed.Room.Id), Assert.Single(snapshot.Assignments));
     }
 
     private async Task<(Room Room, int[] People)> SeedAsync(bool isDefault = false, int beds = 1)

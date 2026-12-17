@@ -1028,6 +1028,30 @@ public class SignupEngineTests
         AssertJson("""[{"type":"unknown_sleeping_area","id":"sleeping_area:attic"}]""", outcome.Errors["entry"]);
     }
 
+    [Theory]
+    [InlineData("Deltager", false)]
+    [InlineData("Arrangør", true)]
+    public void OnlyAnOrganizerCanChooseTheOrganizerDormWithoutAFormRule(string category, bool allowed)
+    {
+        var context = WithItems("entry", Item("sleeping_area:organizer", type: "checkbox"));
+        var signup = Valid("entry", new JsonObject { ["sleeping_area:organizer"] = "on" }, category);
+
+        var (outcome, participant) = Apply(signup, context);
+
+        Assert.Equal(allowed, participant.SleepingAreas.Contains(SleepingArea.Organizer));
+        if (allowed)
+        {
+            Assert.False(outcome.HasErrors);
+        }
+        else
+        {
+            AssertJson(
+                """[{"type":"input_disabled","id":"sleeping_area:organizer"}]""",
+                outcome.Errors["entry"]
+            );
+        }
+    }
+
     // --- Food ---
 
     [Fact]

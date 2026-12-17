@@ -239,6 +239,8 @@ public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionO
     {
         if (person.Age is < 15)
             return room.RoomType == "family";
+        if (room.RoomType == "regular")
+            return true; // An explicit planner choice, not a participant preference or bulk assignment.
         if (person.PreferredRoomTypes.Length == 0)
             return true; // Imported records without preferences can still be resolved by a planner.
         return room.RoomType is not null && person.PreferredRoomTypes.Contains(room.RoomType);

@@ -170,12 +170,11 @@
                 {{ copy('Dette modul kan endnu ikke forhåndsvises:', 'This module is not yet available in the preview:')
                 }} {{ section.module }}
               </p>
-              } @let dorms = lodgingCards(page.key, section); @if (dorms.length) { @let fallback =
-              offersLodgingFallback(page.key, dorms); @let child = familyOnly();
+              } @let dorms = lodgingCards(page.key, section); @if (dorms.length) { @let child = familyOnly();
               <p class="dorm-intro">
-                {{ copy('Vælg de sovesale, du er villig til at overnatte i. Vi tildeler dig en plads for hver nat, du
-                har valgt.', 'Select the dormitories you would accept. We assign a place for each night you selected.')
-                }}
+                {{ copy('Vælg en eller flere sovesale, du ønsker at overnatte i. Arrangørerne tildeler dig en plads for
+                hver nat, du har valgt.', 'Choose one or more dormitories you would prefer. The organizers assign a
+                place for each night you selected.') }}
               </p>
               @if (child) {
               <p class="dorm-policy">
@@ -184,23 +183,18 @@
               </p>
               }
               <div class="dorm-grid">
-                @for (card of dorms; track card.field.id) { @if (visibility(card.field.data, card.field.id) !== 'hidden'
-                && !(fallback && card.kind === 'regular')) {
+                @for (card of dorms; track card.field.id) { @if (visibility(card.field.data, card.field.id) !==
+                'hidden') {
                 <ng-container
                   *ngTemplateOutlet="dormChoice; context: { $implicit: card, page: page, sectionIndex: sectionIndex, child: child }"
                 />
                 } }
               </div>
-              @if (fallback) { @for (card of dorms; track card.field.id) { @if (card.kind === 'regular' &&
-              visibility(card.field.data, card.field.id) !== 'hidden') {
-              <ng-container
-                *ngTemplateOutlet="dormChoice; context: { $implicit: card, page: page, sectionIndex: sectionIndex, fallback: true, child: child }"
-              />
-              } } } } @for (field of section.fields; track $index; let fieldIndex = $index) { @if
-              (lodgingFieldVisible(field, dorms) && visibility(field.data, field.id) !== 'hidden') { @let inputId =
-              'preview-' + page.key + '-' + sectionIndex + '-' + fieldIndex; @let disabled = visibility(field.data,
-              field.id) === 'disabled'; @let caption = label(field.text) || field.id; @if (isInput(field)) { @let issues
-              = fieldIssues(page.key, field.id);
+              } @for (field of section.fields; track $index; let fieldIndex = $index) { @if (lodgingFieldVisible(field,
+              dorms) && visibility(field.data, field.id) !== 'hidden') { @let inputId = 'preview-' + page.key + '-' +
+              sectionIndex + '-' + fieldIndex; @let disabled = visibility(field.data, field.id) === 'disabled'; @let
+              caption = label(field.text) || field.id; @if (isInput(field)) { @let issues = fieldIssues(page.key,
+              field.id);
               <div class="field" [class.invalid]="issues.length > 0">
                 @switch (field.type) { @case ('checkbox') {
                 <label
@@ -441,25 +435,11 @@
   }
 </section>
 
-<ng-template
-  #dormChoice
-  let-card
-  let-page="page"
-  let-sectionIndex="sectionIndex"
-  let-fallback="fallback"
-  let-child="child"
->
+<ng-template #dormChoice let-card let-page="page" let-sectionIndex="sectionIndex" let-child="child">
   @let inputId = 'preview-' + page.key + '-' + sectionIndex + '-' + card.index; @let field = card.field; @let issues =
   fieldIssues(page.key, field.id); @let disabled = visibility(field.data, field.id) === 'disabled'; @let chosen =
   !disabled && checked(fieldValue(page.key, field.id));
-  <div
-    class="dorm"
-    [attr.data-area]="card.kind"
-    [class.dorm-suspended]="disabled"
-    [class.dorm-fallback]="fallback"
-    [class.dorm-selected]="chosen"
-  >
-    @if (!fallback) {
+  <div class="dorm" [attr.data-area]="card.kind" [class.dorm-suspended]="disabled" [class.dorm-selected]="chosen">
     <div class="dorm-art" aria-hidden="true">
       <svg viewBox="0 0 160 60" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path
@@ -511,9 +491,8 @@
         } }
       </svg>
     </div>
-    }
     <div class="dorm-body">
-      <label class="inline-choice dorm-title" [for]="inputId">
+      <label class="dorm-title" [for]="inputId">
         <input
           appCheckbox
           type="checkbox"
@@ -525,17 +504,9 @@
           [attr.aria-describedby]="issues.length ? inputId + '-errors' : disabled ? inputId + '-rule' : null"
           (change)="update(page.key, field.id, $any($event.target).checked ? 'on' : 'off')"
         />
-        <span
-          >{{ fallback ? copy('Almindelig sovesal som reserve', 'Standard dormitory as a fallback') : lodgingTitle(card)
-          }}</span
-        >
+        <span>{{ lodgingTitle(card) }}</span>
       </label>
-      @if (fallback) {
-      <p>
-        {{ copy('Vælg kun dette, hvis almindelig sovesal også er en mulighed for dig.', 'Select this only if you would
-        also accept the standard dormitory.') }}
-      </p>
-      } @if (disabled) {
+      @if (disabled) {
       <p [id]="inputId + '-rule'">
         {{ child && card.kind !== 'family' ? copy('Kun FastaFamily for deltagere under 15 år.', 'Under 15: FastaFamily
         only.') : lodgingRule(card) }}

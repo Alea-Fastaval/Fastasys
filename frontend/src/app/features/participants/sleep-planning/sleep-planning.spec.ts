@@ -24,7 +24,6 @@ const participants = [
     age: 24,
     requestedNights: [friday],
     preferredRoomTypes: ['sober'],
-    allowStandardFallback: true,
     groupId: 7,
     notes: 'Eksempel på overnatningsnote',
     signupNote: 'Eksempel på generel note',
@@ -35,7 +34,6 @@ const participants = [
     age: 28,
     requestedNights: [friday, saturday],
     preferredRoomTypes: ['sober'],
-    allowStandardFallback: true,
     groupId: 7,
   },
   {
@@ -44,7 +42,6 @@ const participants = [
     age: 17,
     requestedNights: [friday],
     preferredRoomTypes: ['regular'],
-    allowStandardFallback: false,
     groupId: null,
   },
 ];
@@ -181,6 +178,26 @@ describe('SleepPlanningComponent', () => {
     expect(host.textContent).toContain('Du har læseadgang');
     expect(host.querySelector('.table-wrap app-select')).toBeNull();
     expect(host.querySelector('.page-heading')?.textContent).not.toContain('Tildel almindelig sovesal');
+    for (const asset of http.match(request => request.url.startsWith('assets/'))) asset.flush('<svg></svg>');
+    http.verify();
+  });
+
+  it('offers the ordinary hall as a marked manual choice outside wishes, but not for under-15s', () => {
+    const fixture = setup();
+    http.expectOne('/api/lodging').flush(snapshot);
+    fixture.detectChanges();
+    const handler = fixture.componentInstance as unknown as {
+      roomOptions(people: (typeof participants)[number][], dates: string[]): { value: number; label: string }[];
+    };
+    const adult = participants[0];
+    const adultOptions = handler.roomOptions([adult], [friday]);
+    expect(adultOptions.find(item => item.value === 1)?.label).toContain('Ikke ønsket');
+    expect(adultOptions.findIndex(item => item.value === 2)).toBeLessThan(
+      adultOptions.findIndex(item => item.value === 1),
+    );
+    expect(handler.roomOptions([{ ...adult, age: 14 }], [friday])).not.toContainEqual(
+      expect.objectContaining({ value: 1 }),
+    );
     for (const asset of http.match(request => request.url.startsWith('assets/'))) asset.flush('<svg></svg>');
     http.verify();
   });

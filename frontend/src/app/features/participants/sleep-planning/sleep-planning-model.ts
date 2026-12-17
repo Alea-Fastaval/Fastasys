@@ -17,7 +17,6 @@ export interface LodgingParticipant {
   signupNote?: string | null;
   requestedNights: string[];
   preferredRoomTypes: string[];
-  allowStandardFallback: boolean;
   groupId: number | null;
 }
 

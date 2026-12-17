@@ -213,9 +213,7 @@
               />
               }
             </div>
-            @if (person.allowStandardFallback) {
-            <span class="muted block">{{ c.fallback }}</span>
-            } @if (shownNoteId() === person.id) {
+            @if (shownNoteId() === person.id) {
             <div class="row-note">
               @if (person.notes) {
               <strong>{{ c.notes }}</strong>
@@ -298,9 +296,7 @@
     <div class="drawer-layout">
       <div>
         <p>#{{ person.id }} · {{ wishes(person) }}</p>
-        @if (person.allowStandardFallback) {
-        <p>{{ c.fallback }}</p>
-        } @if (person.notes) {
+        @if (person.notes) {
         <h3>{{ c.notes }}</h3>
         <p class="text-note">{{ person.notes }}</p>
         } @if (person.signupNote) {

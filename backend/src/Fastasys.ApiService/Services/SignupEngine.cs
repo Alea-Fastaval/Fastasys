@@ -993,7 +993,13 @@ public static class SignupEngine
                         AddError(pageKey, new JsonObject { ["type"] = "unknown_sleeping_area", ["id"] = key });
                         return 0;
                     }
-                    if (age < ageKid && HasFamilyLodging(pageKey) && area != SleepingArea.Family)
+                    // Keep the organizer restriction even if a customized form omitted its display rule.
+                    if (
+                        (area == SleepingArea.Organizer
+                            && (categoryId ?? (participant.Id != 0 ? participant.CategoryId : null))
+                                != ParticipantCategory.OrganizerId)
+                        || (age < ageKid && HasFamilyLodging(pageKey) && area != SleepingArea.Family)
+                    )
                     {
                         AddError(pageKey, new JsonObject { ["type"] = "input_disabled", ["id"] = key });
                         return 0;

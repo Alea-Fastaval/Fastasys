@@ -321,20 +321,6 @@ export class SignupPreviewComponent {
   protected readonly lodgingCards = lodgingCards;
   protected readonly isSleepingTicket = isSleepingTicket;
 
-  protected offersLodgingFallback(page: string, cards: LodgingCard[]): boolean {
-    const regular = cards.find(card => card.kind === 'regular');
-    return (
-      !!regular &&
-      reachable(this.visibility(regular.field.data, regular.field.id)) &&
-      cards.some(
-        card =>
-          card.kind !== 'regular' &&
-          reachable(this.visibility(card.field.data, card.field.id)) &&
-          checked(this.fieldValue(page, card.field.id)),
-      )
-    );
-  }
-
   protected familyOnly(): boolean {
     return childLodgingPolicy(this.context());
   }
@@ -347,7 +333,7 @@ export class SignupPreviewComponent {
       organizer: ['Arrangørsovesal', 'Organizer dormitory'],
       family: ['FastaFamily', 'FastaFamily'],
     };
-    return card.description ? this.label(card.description.text).split('\n')[0].trim() : this.copy(...names[card.kind]);
+    return this.copy(...names[card.kind]);
   }
 
   protected lodgingDescription(card: LodgingCard): string {

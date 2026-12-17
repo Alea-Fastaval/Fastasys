@@ -109,6 +109,7 @@ describe('internal participant signup preview', () => {
               text: labels('Deltagertype', 'Participant type'),
               options: [
                 { value: 'Deltager', text: labels('Deltager', 'Participant'), default: true },
+                ...(lodging ? [{ value: 'Arrangør', text: labels('Arrangør', 'Organizer') }] : []),
                 ...(conditional ? [{ value: 'Juniordeltager', text: labels('Juniordeltager', 'Junior') }] : []),
               ],
             },
@@ -272,7 +273,7 @@ describe('internal participant signup preview', () => {
     http.expectNone(request => request.method !== 'GET' || request.url === '/api/signup/pages');
   });
 
-  it('keeps individual nights, separate dorm preferences, note, and an explicitly chosen ordinary fallback', () => {
+  it('keeps independent nights, equal dorm preferences and a note while blocking non-organizer selection', () => {
     init(true, false, false, true);
     fill('#preview-practical-0-1', 'Fiktiv');
     fill('#preview-practical-0-2', '1990-05-01');
@@ -283,9 +284,10 @@ describe('internal participant signup preview', () => {
     click('#preview-entry-1-1');
     click('#preview-entry-1-2');
     click('.dorm[data-area="sober"] input');
-    click('.dorm[data-area="organizer"] input');
-    expect(query<HTMLInputElement>('.dorm-fallback input').checked).toBe(false);
-    click('.dorm-fallback input');
+    expect(query<HTMLInputElement>('.dorm[data-area="organizer"] input').disabled).toBe(true);
+    expect(query<HTMLInputElement>('.dorm[data-area="regular"] input').checked).toBe(false);
+    click('.dorm[data-area="regular"] label');
+    expect(query('.dorm-grid').textContent).not.toContain('som reserve');
     fill('#preview-entry-2-4', 'Sover gerne sammen med en ven');
     next();
     next();
@@ -296,10 +298,24 @@ describe('internal participant signup preview', () => {
       'sleeping:2': 'on',
       'sleeping_area:regular': 'on',
       'sleeping_area:sober': 'on',
-      'sleeping_area:organizer': 'on',
       'note:sleeping': 'Sover gerne sammen med en ven',
     });
+    expect(submit.request.body.signup.entry['sleeping_area:organizer']).toBeUndefined();
     submit.flush(result);
+  });
+
+  it('allows the organizer dorm when the organizer category is selected', () => {
+    init(true, false, false, true);
+    fill('#preview-practical-0-1', 'Fiktiv');
+    fill('#preview-practical-0-2', '1990-05-01');
+    click('#preview-practical-0-0 input[value="Arrangør"]');
+    click('#preview-practical-0-4');
+    next();
+    click('#preview-entry-1-1');
+    const organizer = '.dorm[data-area="organizer"] input';
+    expect(query<HTMLInputElement>(organizer).disabled).toBe(false);
+    click(organizer);
+    expect(query<HTMLInputElement>(organizer).checked).toBe(true);
   });
 
   it('disables every non-Family dorm under 15 and respects the configured all-nights Family ticket', () => {
@@ -317,7 +333,7 @@ describe('internal participant signup preview', () => {
       expect(query<HTMLInputElement>('.dorm[data-area="' + kind + '"] input').disabled).toBe(true);
     }
     click('.dorm[data-area="family"] input');
-    expect(host.querySelector('.dorm-fallback')).toBeNull();
+    expect(query('.dorm-grid').textContent).not.toContain('som reserve');
     expect(query('.dorm-policy').textContent).toContain('ledsagende voksen');
   });
 

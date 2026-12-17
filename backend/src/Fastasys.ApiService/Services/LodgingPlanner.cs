@@ -9,7 +9,7 @@ namespace Fastasys.ApiService.Services;
 
 public sealed record LodgingRoom(int Id, string Name, string Location, int Capacity, string? RoomType, bool IsDefault);
 public sealed record LodgingParticipant(int Id, string Name, int? Age, string? Notes, string? SignupNote,
-    DateOnly[] RequestedNights, string[] PreferredRoomTypes, bool AllowStandardFallback, int? GroupId, bool IsAnnulled);
+    DateOnly[] RequestedNights, string[] PreferredRoomTypes, int? GroupId, bool IsAnnulled);
 public sealed record LodgingAssignmentDto(int ParticipantId, DateOnly Date, int? RoomId, string State);
 public sealed record LodgingConflict(int RoomId, DateOnly Date, int Capacity, int Assigned, int Over);
 public sealed record LodgingSnapshot(DateOnly[] Nights, LodgingRoom[] Rooms, LodgingParticipant[] Participants,
@@ -117,7 +117,7 @@ internal static class LodgingPlanner
                 return new LodgingParticipant(person.Id, Participant.DisplayName(person.FirstName, person.LastName, person.Nickname),
                     ParticipantRules.AgeOn(person.BirthDate, start), person.SleepingNote, person.CommentNote,
                     person.IsAnnulled ? [] : RequestedNights(requested[person.Id], nights), preferences,
-                    preferences.Contains("regular"), groups.GetValueOrDefault(person.Id) is var groupId && groupId > 0 ? groupId : null,
+                    groups.GetValueOrDefault(person.Id) is var groupId && groupId > 0 ? groupId : null,
                     person.IsAnnulled);
             }).OrderBy(person => person.Name).ThenBy(person => person.Id).ToArray();
         var output = assigned.Select(item => new LodgingAssignmentDto(item.ParticipantId, item.Date, item.RoomId,

@@ -493,11 +493,18 @@ export class SleepPlanningComponent implements OnInit {
     current: ReadonlySet<number> = new Set(),
   ) {
     const roomList = this.data().rooms;
-    const common = (room: LodgingRoom) => room.capacity > 0 && participants.every(p => this.matchesWish(p, room));
+    const common = (room: LodgingRoom) => room.capacity > 0 && participants.every(p => this.canAssignRoom(p, room));
     const remaining = new Map(this.capacity().map(row => [row.room.id + ':' + row.date, row.remaining]));
+    const outsideWishes = (room: LodgingRoom) =>
+      participants.some(p => p.preferredRoomTypes.length > 0 && !p.preferredRoomTypes.includes(room.roomType ?? ''));
     const roomOptions = roomList
       .filter(room => current.has(room.id) || common(room))
-      .sort((a, b) => Number(common(b)) - Number(common(a)) || a.name.localeCompare(b.name, this.i18n.currentLang()))
+      .sort(
+        (a, b) =>
+          Number(common(b)) - Number(common(a)) ||
+          Number(outsideWishes(a)) - Number(outsideWishes(b)) ||
+          a.name.localeCompare(b.name, this.i18n.currentLang()),
+      )
       .map(room => {
         const relevant = dates.filter(date => participants.some(p => p.requestedNights.includes(date)));
         const free = relevant.length
@@ -508,6 +515,7 @@ export class SleepPlanningComponent implements OnInit {
           disabled: !common(room),
           label:
             room.name +
+            (outsideWishes(room) ? ' · ' + this.copy().outsideWishes : '') +
             (free === null ? '' : ' · ' + (free < 0 ? -free + ' ' + this.copy().over : free + ' ' + this.copy().left)),
         };
       });
@@ -520,10 +528,12 @@ export class SleepPlanningComponent implements OnInit {
       : roomOptions;
   }
 
-  private matchesWish(participant: LodgingParticipant, room: LodgingRoom): boolean {
+  private canAssignRoom(participant: LodgingParticipant, room: LodgingRoom): boolean {
     const type = room.roomType ?? '';
     if (participant.age !== null && participant.age < 15) return type === 'family';
-    return participant.preferredRoomTypes.length === 0 || participant.preferredRoomTypes.includes(type);
+    return (
+      type === 'regular' || participant.preferredRoomTypes.length === 0 || participant.preferredRoomTypes.includes(type)
+    );
   }
 
   private matchesSearch(participant: LodgingParticipant, term: string): boolean {
