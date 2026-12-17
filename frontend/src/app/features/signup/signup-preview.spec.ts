@@ -46,7 +46,47 @@ describe('internal participant signup preview', () => {
 
   afterEach(() => http.verify());
 
-  function init(isSignupOpen = true, includeDigits = false, conditional = false): void {
+  const sleepingTick = (id: string, text: string, extra = {}) => ({
+    infosys_id: id,
+    type: 'checkbox',
+    text: labels(text, text),
+    ...extra,
+  });
+  const lodgingSections = [
+    {
+      headline: labels('Nætter', 'Nights'),
+      items: [
+        sleepingTick('sleeping:partout', 'Alle nætter', { excludes: ['sleeping:1', 'sleeping:2'] }),
+        sleepingTick('sleeping:1', 'Onsdag'),
+        sleepingTick('sleeping:2', 'Torsdag'),
+      ],
+    },
+    {
+      headline: labels('Sovesale', 'Dormitories'),
+      display_logic: [
+        { type: 'default', status: 'hidden' },
+        ...['sleeping:partout', 'sleeping:1', 'sleeping:2'].map(input => ({
+          type: 'checkbox',
+          input,
+          status: 'normal',
+        })),
+      ],
+      items: [
+        sleepingTick('sleeping_area:regular', 'Almindelig sovesal'),
+        sleepingTick('sleeping_area:sober', 'Stille- og ædrusovesal'),
+        sleepingTick('sleeping_area:organizer', 'Arrangørsovesal'),
+        sleepingTick('sleeping_area:family', 'FastaFamily', {
+          display_logic: [
+            { type: 'default', status: 'disabled' },
+            { type: 'checkbox', status: 'normal', input: 'sleeping:partout' },
+          ],
+        }),
+        { infosys_id: 'note:sleeping', type: 'text_area', text: labels('Bemærkning', 'Note') },
+      ],
+    },
+  ];
+
+  function init(isSignupOpen = true, includeDigits = false, conditional = false, lodging = false): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
     http
@@ -109,7 +149,10 @@ describe('internal participant signup preview', () => {
     }
     http.expectOne('/api/signup/pages/entry').flush({
       title: labels('Indgang', 'Entry'),
-      sections: [{ items: [{ infosys_id: 'entry:partout', type: 'checkbox', text: labels('Partout', 'All days') }] }],
+      sections: [
+        { items: [{ infosys_id: 'entry:partout', type: 'checkbox', text: labels('Partout', 'All days') }] },
+        ...(lodging ? lodgingSections : []),
+      ],
     });
     http.expectOne('/api/signup/pages/activity').flush({
       title: labels('Aktiviteter', 'Activities'),
@@ -122,7 +165,7 @@ describe('internal participant signup preview', () => {
       .expectOne('/api/signup/pages/together')
       .flush({ title: labels('Helte', 'Heroes'), sections: [{ module: 'hero' }] });
     http.expectOne('/api/signup/status').flush({ ...status, isSignupOpen });
-    http.expectOne('/api/signup/config/main').flush({});
+    http.expectOne('/api/signup/config/main').flush(lodging ? { age_kid: 15 } : {});
     http
       .expectOne('/api/signup/config/hero')
       .flush({ times: [{ infosys_id: 'morning', text: labels('Morgen', 'Morning'), skip: 1 }] });
@@ -227,6 +270,55 @@ describe('internal participant signup preview', () => {
     expect(query<HTMLInputElement>('#preview-welcome-0-0').value).toBe('Synthetic text');
     await new Promise(resolve => setTimeout(resolve, 350));
     http.expectNone(request => request.method !== 'GET' || request.url === '/api/signup/pages');
+  });
+
+  it('keeps individual nights, separate dorm preferences, note, and an explicitly chosen ordinary fallback', () => {
+    init(true, false, false, true);
+    fill('#preview-practical-0-1', 'Fiktiv');
+    fill('#preview-practical-0-2', '1990-05-01');
+    click('#preview-practical-0-4');
+    next();
+    click('#preview-entry-0-0');
+    expect(host.querySelector('.dorm-grid')).toBeNull();
+    click('#preview-entry-1-1');
+    click('#preview-entry-1-2');
+    click('.dorm[data-area="sober"] input');
+    click('.dorm[data-area="organizer"] input');
+    expect(query<HTMLInputElement>('.dorm-fallback input').checked).toBe(false);
+    click('.dorm-fallback input');
+    fill('#preview-entry-2-4', 'Sover gerne sammen med en ven');
+    next();
+    next();
+    next();
+    const submit = http.expectOne('/api/signup/submit');
+    expect(submit.request.body.signup.entry).toMatchObject({
+      'sleeping:1': 'on',
+      'sleeping:2': 'on',
+      'sleeping_area:regular': 'on',
+      'sleeping_area:sober': 'on',
+      'sleeping_area:organizer': 'on',
+      'note:sleeping': 'Sover gerne sammen med en ven',
+    });
+    submit.flush(result);
+  });
+
+  it('disables every non-Family dorm under 15 and respects the configured all-nights Family ticket', () => {
+    init(true, false, false, true);
+    fill('#preview-practical-0-1', 'Fiktiv');
+    fill('#preview-practical-0-2', '2013-04-15');
+    click('#preview-practical-0-4');
+    next();
+    click('#preview-entry-1-1');
+    expect(query<HTMLInputElement>('.dorm[data-area="family"] input').disabled).toBe(true);
+    click('#preview-entry-1-0');
+    expect(query<HTMLInputElement>('.dorm[data-area="family"] input').disabled).toBe(false);
+    expect(query<HTMLInputElement>('#preview-entry-1-1').checked).toBe(false);
+    for (const kind of ['regular', 'sober', 'organizer']) {
+      expect(query<HTMLInputElement>('.dorm[data-area="' + kind + '"] input').disabled).toBe(true);
+    }
+    click('.dorm[data-area="family"] input');
+    expect(host.querySelector('.dorm-fallback')).toBeNull();
+    expect(query('.dorm-policy').textContent).toContain('ledsagende voksen');
   });
 
   it('is absent by default and cannot open outside explicitly configured loopback development', () => {

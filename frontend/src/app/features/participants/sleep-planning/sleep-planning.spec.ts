@@ -1,0 +1,236 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { signal } from '@angular/core';
+import { of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Notifications } from '@shared/components';
+import { AuthService, TranslationService } from '@shared/services';
+import { choiceToAssignment, LodgingSnapshot, nightsWithCompany, projectCapacity } from './sleep-planning-model';
+import { SleepPlanningStatus } from './sleep-planning-status';
+import { SleepPlanningComponent } from './sleep-planning';
+
+const friday = '2027-03-26';
+const saturday = '2027-03-27';
+const rooms = [
+  { id: 1, name: 'Hal 1', location: 'Hobro', capacity: 4, roomType: 'regular', isDefault: true },
+  { id: 2, name: 'Stille A', location: 'Gymnasiet', capacity: 1, roomType: 'sober' },
+];
+const participants = [
+  {
+    id: 23,
+    name: 'Fiktiv Freja',
+    age: 24,
+    requestedNights: [friday],
+    preferredRoomTypes: ['sober'],
+    allowStandardFallback: true,
+    groupId: 7,
+    notes: 'Eksempel på overnatningsnote',
+    signupNote: 'Eksempel på generel note',
+  },
+  {
+    id: 587,
+    name: 'Fiktiv Kasper',
+    age: 28,
+    requestedNights: [friday, saturday],
+    preferredRoomTypes: ['sober'],
+    allowStandardFallback: true,
+    groupId: 7,
+  },
+  {
+    id: 601,
+    name: 'Fiktiv Signe',
+    age: 17,
+    requestedNights: [friday],
+    preferredRoomTypes: ['regular'],
+    allowStandardFallback: false,
+    groupId: null,
+  },
+];
+const snapshot: LodgingSnapshot = {
+  nights: [friday, saturday],
+  rooms,
+  participants,
+  assignments: [choiceToAssignment(23, friday, 2)],
+  conflicts: [],
+};
+
+describe('lodging capacity projection', () => {
+  it('reserves one place per participant per night and blocks only new over-capacity', () => {
+    const changes = [choiceToAssignment(587, friday, 2), choiceToAssignment(587, saturday, 2)];
+    const rows = projectCapacity(snapshot, changes);
+    expect(rows.filter(row => row.blocking).map(row => [row.room.id, row.date, row.remaining])).toEqual([
+      [2, friday, -1],
+    ]);
+    expect(rows.find(row => row.room.id === 2 && row.date === saturday)).toMatchObject({
+      remaining: 0,
+      proposed: 1,
+      blocking: false,
+    });
+  });
+
+  it('permits a repair of an already saved capacity conflict without hiding the persisted warning', () => {
+    const over: LodgingSnapshot = {
+      ...snapshot,
+      assignments: [...snapshot.assignments, choiceToAssignment(587, friday, 2), choiceToAssignment(601, friday, 2)],
+    };
+    const result = projectCapacity(over, [choiceToAssignment(23, friday, 1)]);
+    expect(result.find(row => row.room.id === 2 && row.date === friday)).toMatchObject({
+      saved: 3,
+      proposed: 2,
+      delta: -1,
+      blocking: false,
+    });
+    expect(result.find(row => row.room.id === 1 && row.date === friday)).toMatchObject({ proposed: 1, delta: 1 });
+  });
+
+  it('blocks new arrivals in a still-overfull room even when the occupancy has fallen', () => {
+    const over: LodgingSnapshot = {
+      ...snapshot,
+      assignments: [...snapshot.assignments, choiceToAssignment(587, friday, 2), choiceToAssignment(601, friday, 2)],
+    };
+    const result = projectCapacity(over, [
+      choiceToAssignment(23, friday, 1),
+      choiceToAssignment(587, friday, 1),
+      choiceToAssignment(602, friday, 2),
+    ]);
+    expect(result.find(row => row.room.id === 2 && row.date === friday)).toMatchObject({
+      remaining: -1,
+      delta: -1,
+      blocking: true,
+    });
+  });
+
+  it('defines shared nights only where two group members requested the night', () => {
+    expect(nightsWithCompany(participants.slice(0, 2), [friday, saturday])).toEqual([friday]);
+  });
+});
+
+describe('SleepPlanningComponent', () => {
+  let http: HttpTestingController;
+  let editor: boolean;
+  let params: ReturnType<typeof convertToParamMap>;
+  const preview = signal<object | null>(null);
+
+  beforeEach(() => {
+    editor = true;
+    preview.set(null);
+    params = convertToParamMap({});
+  });
+
+  function setup() {
+    TestBed.configureTestingModule({
+      imports: [SleepPlanningComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: of(params), snapshot: { queryParamMap: params } } },
+        { provide: AuthService, useValue: { hasPrivilege: () => editor, accessPreview: preview } },
+        { provide: TranslationService, useValue: { currentLang: signal('da') } },
+        { provide: Notifications, useValue: { success: vi.fn() } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SleepPlanningComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('shows dynamic capacity, opens the conflict queue, and updates the persisted badge', () => {
+    params = convertToParamMap({ conflicts: '1' });
+    const fixture = setup();
+    http.expectOne('/api/lodging').flush({
+      ...snapshot,
+      assignments: [...snapshot.assignments, choiceToAssignment(587, friday, 2)],
+      conflicts: [{ roomId: 2, date: friday, capacity: 1, assigned: 2, over: 1 }],
+    });
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect([...host.querySelectorAll('.capacity-card h3')].map(e => e.textContent?.trim())).toEqual([
+      'Hal 1',
+      'Stille A',
+    ]);
+    expect(host.querySelector('.conflict-list')?.textContent).toContain('1 over kapacitet');
+    expect(host.querySelector('.table-wrap')?.textContent).toContain('Fiktiv Kasper');
+    expect(host.querySelector('.table-wrap')?.textContent).not.toContain('Fiktiv Signe');
+    expect(TestBed.inject(SleepPlanningStatus).conflictCount()).toBe(1);
+    for (const asset of http.match(request => request.url.startsWith('assets/'))) asset.flush('<svg></svg>');
+    http.verify();
+  });
+
+  it('shows the statistics panel when entered from the room shortcut', () => {
+    params = convertToParamMap({ tab: 'stats' });
+    const fixture = setup();
+    http.expectOne('/api/lodging').flush(snapshot);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.table-wrap')?.textContent).toContain('Hal 1 (4)');
+    expect(host.querySelector('.filter-row')).toBeNull();
+    for (const asset of http.match(request => request.url.startsWith('assets/'))) asset.flush('<svg></svg>');
+    http.verify();
+  });
+
+  it('does not render editing controls in a user access preview', () => {
+    preview.set({ actor: 'admin' });
+    const fixture = setup();
+    http.expectOne('/api/lodging').flush(snapshot);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Du har læseadgang');
+    expect(host.querySelector('.table-wrap app-select')).toBeNull();
+    expect(host.querySelector('.page-heading')?.textContent).not.toContain('Tildel almindelig sovesal');
+    for (const asset of http.match(request => request.url.startsWith('assets/'))) asset.flush('<svg></svg>');
+    http.verify();
+  });
+
+  it('rejects a draft that overfills a room on a night outside the current view', () => {
+    const fixture = setup();
+    http.expectOne('/api/lodging').flush(snapshot);
+    fixture.detectChanges();
+    const person = participants[1];
+    // Access through a typed test interface to exercise the exact handlers used by the drawer.
+    const handler = fixture.componentInstance as unknown as {
+      setNight(participant: typeof person, date: string, value: number): void;
+      save(): void;
+      selectedDate: { set(date: string): void };
+    };
+    handler.selectedDate.set(saturday);
+    handler.setNight(person, friday, 2);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.draft-error')?.textContent).toContain('Stille A');
+    expect(TestBed.inject(SleepPlanningStatus).conflictCount()).toBe(0);
+    handler.save();
+    http.expectNone(request => request.method !== 'GET');
+    for (const asset of http.match(request => request.url.startsWith('assets/'))) asset.flush('<svg></svg>');
+    http.verify();
+  });
+
+  it('persists a legal change only on save and retains the draft on a concurrent conflict', () => {
+    const fixture = setup();
+    http.expectOne('/api/lodging').flush(snapshot);
+    fixture.detectChanges();
+    const person = participants[1];
+    const handler = fixture.componentInstance as unknown as {
+      setNight(participant: typeof person, date: string, value: number): void;
+      save(): void;
+    };
+    handler.setNight(person, saturday, 2);
+    http.expectNone(request => request.method !== 'GET');
+    handler.save();
+    const write = http.expectOne({ method: 'PUT', url: '/api/lodging/assignments' });
+    expect(write.request.body).toEqual({ changes: [choiceToAssignment(587, saturday, 2)] });
+    write.flush(
+      { code: 'capacity_conflict', conflicts: [{ roomId: 2, date: saturday, capacity: 1, assigned: 2, over: 1 }] },
+      { status: 409, statusText: 'Conflict' },
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.draft-bar')?.textContent).toContain('1 ændringer i kladde');
+    expect(host.textContent).toContain('Kapaciteten er ændret');
+    for (const asset of http.match(request => request.url.startsWith('assets/'))) asset.flush('<svg></svg>');
+    http.verify();
+  });
+});

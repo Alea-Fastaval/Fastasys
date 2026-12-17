@@ -799,6 +799,33 @@ public class SignupEngineTests
         Assert.Equal(family ? new[] { SleepingArea.Family } : [], participant.SleepingAreas);
     }
 
+    [Theory]
+    [InlineData("sleeping:1")]
+    [InlineData("sleeping:partout")]
+    public void ChildLodgingRequiresTheConfiguredFamilyPass(string ticket)
+    {
+        var (outcome, _) = Apply(Valid("entry", new JsonObject { [ticket] = "on" }, birthDate: Child));
+
+        Assert.Contains("family_sleeping_required", ErrorTypes(outcome, "entry"));
+        Assert.Empty(outcome.Plan.TicketTypeIds);
+    }
+
+    [Fact]
+    public void ChildFamilySignupCannotAlsoChooseTheStandardDorm()
+    {
+        var entry = new JsonObject
+        {
+            ["sleeping:partout"] = "on",
+            ["sleeping_area:family"] = "on",
+            ["sleeping_area:regular"] = "on",
+        };
+
+        var (outcome, participant) = Apply(Valid("entry", entry, birthDate: Child));
+
+        Assert.Equal(["input_disabled"], ErrorTypes(outcome, "entry"));
+        Assert.Equal([SleepingArea.Family], participant.SleepingAreas);
+    }
+
     [Fact]
     public void ATicketThatDependsOnAge_NeedsTheBirthDate()
     {

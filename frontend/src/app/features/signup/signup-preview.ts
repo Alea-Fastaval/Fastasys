@@ -32,11 +32,14 @@ import {
 import { ParticipantSignupSession } from './participant-signup-session';
 import {
   checked,
+  childLodgingPolicy,
   conventionDays,
   display,
   draftFrom,
   flag,
   isInput,
+  isSleepingTicket,
+  lodgingCards,
   makePage,
   optionStatus,
   payload,
@@ -44,6 +47,8 @@ import {
   translated,
   unsupported,
   updateDraft,
+  type LodgingCard,
+  type LodgingKind,
   type PreviewDraft,
   type PreviewField,
   type PreviewPage,
@@ -313,6 +318,57 @@ export class SignupPreviewComponent {
     );
   }
 
+  protected readonly lodgingCards = lodgingCards;
+  protected readonly isSleepingTicket = isSleepingTicket;
+
+  protected offersLodgingFallback(page: string, cards: LodgingCard[]): boolean {
+    const regular = cards.find(card => card.kind === 'regular');
+    return (
+      !!regular &&
+      reachable(this.visibility(regular.field.data, regular.field.id)) &&
+      cards.some(
+        card =>
+          card.kind !== 'regular' &&
+          reachable(this.visibility(card.field.data, card.field.id)) &&
+          checked(this.fieldValue(page, card.field.id)),
+      )
+    );
+  }
+
+  protected familyOnly(): boolean {
+    return childLodgingPolicy(this.context());
+  }
+
+  protected lodgingTitle(card: LodgingCard): string {
+    const names: Record<LodgingKind, [string, string]> = {
+      regular: ['Almindelig sovesal', 'Standard dormitory'],
+      sober: ['Stille- og ædrusovesal', 'Quiet and sober dormitory'],
+      youth: ['Ungdomssovesal', 'Youth dormitory'],
+      organizer: ['Arrangørsovesal', 'Organizer dormitory'],
+      family: ['FastaFamily', 'FastaFamily'],
+    };
+    return card.description ? this.label(card.description.text).split('\n')[0].trim() : this.copy(...names[card.kind]);
+  }
+
+  protected lodgingDescription(card: LodgingCard): string {
+    return card.description ? this.label(card.description.text).split('\n').slice(1).join('\n').trim() : '';
+  }
+
+  protected lodgingRule(card: LodgingCard): string {
+    const rules: Record<LodgingKind, [string, string]> = {
+      regular: ['Ikke tilgængelig med dine nuværende valg.', 'Unavailable with your current choices.'],
+      sober: ['Ikke tilgængelig med dine nuværende valg.', 'Unavailable with your current choices.'],
+      youth: ['For deltagere på 15–17 år.', 'For participants aged 15–17.'],
+      organizer: ['For deltagere, der tilmelder sig som arrangør.', 'For participants signing up as organizers.'],
+      family: ['Kræver overnatning alle dage.', 'Requires an all-nights accommodation ticket.'],
+    };
+    return this.copy(...rules[card.kind]);
+  }
+
+  protected lodgingFieldVisible(field: PreviewField, cards: LodgingCard[]): boolean {
+    return !cards.some(card => card.field === field || card.description === field);
+  }
+
   protected fieldIssues(page: string, id: string): SignupIssue[] {
     return this.messageRows()
       .filter(row => row.page === page && row.issue['id'] === id)
@@ -398,6 +454,10 @@ export class SignupPreviewComponent {
       local && typeof local === 'object' && !Array.isArray(local) ? this.label(local[issue.type]) : '';
     if (explanation) return [this.label(field?.text), explanation].filter(Boolean).join(': ');
     const messages: Record<string, [string, string]> = {
+      family_sleeping_required: [
+        'Vælg FastaFamily med en ledsagende voksen for at købe overnatning til en deltager under 15 år. FastaFamily kræver overnatning alle dage.',
+        'Choose FastaFamily with an accompanying adult to purchase accommodation for someone under 15. FastaFamily requires an all-nights accommodation ticket.',
+      ],
       price_changed: [
         'Prisen har ændret sig. Gennemgå tilmeldingen igen før du bekræfter.',
         'The price changed. Review the signup again before confirming.',

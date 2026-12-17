@@ -19,6 +19,37 @@ export interface PreviewPage {
   data: JsonObject;
   sections: PreviewSection[];
 }
+export const lodgingKinds = ['regular', 'sober', 'youth', 'organizer', 'family'] as const;
+export type LodgingKind = (typeof lodgingKinds)[number];
+export interface LodgingCard {
+  kind: LodgingKind;
+  field: PreviewField;
+  index: number;
+  description: PreviewField | undefined;
+}
+
+export function isSleepingTicket(field: PreviewField): boolean {
+  return field.type === 'checkbox' && /^sleeping:(?:partout|[1-9]\d*)$/.test(field.id);
+}
+
+export function lodgingCards(page: string, section: PreviewSection): LodgingCard[] {
+  if (page !== 'entry') return [];
+  return section.fields.flatMap((field, index) => {
+    const kind = lodgingKinds.find(key => field.id === 'sleeping_area:' + key);
+    if (!kind || field.type !== 'checkbox') return [];
+    const previous = section.fields[index - 1];
+    // The standard editor puts a marked heading and information immediately before each area.
+    const description =
+      previous?.type === 'paragraph' &&
+      ['da', 'en'].some(lang =>
+        /^\[b\].*\[\/b\]\s*\n/i.test(str(asObject(previous.text)?.[lang]) || str(previous.text)),
+      )
+        ? previous
+        : undefined;
+    return [{ kind, field, index, description }];
+  });
+}
+
 export type PreviewDraft = Record<string, Record<string, string>>;
 
 const inputs = new Set(['text_input', 'text_area', 'checkbox', 'date', 'telephone', 'email', 'radio', 'select']);
@@ -216,6 +247,16 @@ export interface PreviewRuleContext {
   start: string | null;
 }
 
+export function childLodgingPolicy(context: PreviewRuleContext): boolean {
+  const birth = Object.values(context.draft).find(data => Object.hasOwn(data, 'birthdate'))?.['birthdate'];
+  const start = context.start;
+  const validDate = (date: string | null | undefined): date is string =>
+    !!date && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date));
+  if (!validDate(birth) || !validDate(start) || birth > start) return false;
+  const age = Number(start.slice(0, 4)) - Number(birth.slice(0, 4)) - Number(start.slice(5) < birth.slice(5));
+  return age < Number(context.config['age_kid'] ?? 0);
+}
+
 function applyRules(
   rules: JsonValue | undefined,
   initial: JsonValue,
@@ -275,7 +316,15 @@ function applyRules(
 }
 
 export function display(data: JsonObject, context: PreviewRuleContext, ownId?: string): JsonValue {
-  return flag(data['disabled']) ? 'disabled' : applyRules(data['display_logic'], 'normal', context, ownId);
+  const status = flag(data['disabled']) ? 'disabled' : applyRules(data['display_logic'], 'normal', context, ownId);
+  if (
+    status !== 'hidden' &&
+    ownId !== undefined &&
+    childLodgingPolicy(context) &&
+    lodgingKinds.some(kind => kind !== 'family' && ownId === 'sleeping_area:' + kind)
+  )
+    return 'disabled';
+  return status;
 }
 
 export function required(item: PreviewField, context: PreviewRuleContext): boolean {

@@ -46,6 +46,9 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
     public DbSet<ParticipantHeroAvailability> ParticipantHeroAvailability => Set<ParticipantHeroAvailability>();
 
     public DbSet<Room> Rooms => Set<Room>();
+    public DbSet<LodgingAssignment> LodgingAssignments => Set<LodgingAssignment>();
+    public DbSet<LodgingGroup> LodgingGroups => Set<LodgingGroup>();
+    public DbSet<LodgingGroupMember> LodgingGroupMembers => Set<LodgingGroupMember>();
     public DbSet<RoomAttachment> RoomAttachments => Set<RoomAttachment>();
     public DbSet<RoomAttributeDefinition> RoomAttributeDefinitions => Set<RoomAttributeDefinition>();
     public DbSet<RoomAttributeValue> RoomAttributeValues => Set<RoomAttributeValue>();
@@ -103,7 +106,41 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
             "CK_Rooms_SleepingCapacity",
             """("AllowsSleeping" AND "SleepingCapacity" IS NOT NULL AND "SleepingCapacity" >= 0) OR (NOT "AllowsSleeping" AND "SleepingCapacity" IS NULL)"""));
 
-        modelBuilder.Entity<Room>().Property(room => room.IsBookable).HasDefaultValue(true).HasSentinel(true);
+        modelBuilder.Entity<Room>(room =>
+        {
+            room.Property(item => item.IsBookable).HasDefaultValue(true).HasSentinel(true);
+            room.Property(item => item.LodgingRoomType).HasMaxLength(16);
+            room.HasIndex(item => item.IsDefaultLodgingRoom).IsUnique().HasFilter(""" "IsDefaultLodgingRoom" """);
+            room.ToTable("Rooms", table => table.HasCheckConstraint(
+                "CK_Rooms_LodgingType",
+                """
+                ("LodgingRoomType" IS NULL OR "LodgingRoomType" IN ('regular', 'sober', 'youth', 'organizer', 'family'))
+                AND (NOT "IsDefaultLodgingRoom" OR ("AllowsSleeping" AND "SleepingCapacity" > 0
+                    AND "LodgingRoomType" IS NOT NULL AND "LodgingRoomType" = 'regular'))
+                """));
+        });
+
+        modelBuilder.Entity<LodgingAssignment>(assignment =>
+        {
+            assignment.ToTable("lodging_assignments");
+            assignment.HasKey(item => new { item.ParticipantId, item.Date });
+            assignment.HasIndex(item => new { item.RoomId, item.Date });
+            assignment.HasOne(item => item.Participant).WithMany().HasForeignKey(item => item.ParticipantId)
+                .OnDelete(DeleteBehavior.Cascade);
+            assignment.HasOne<Room>().WithMany().HasForeignKey(item => item.RoomId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<LodgingGroup>().ToTable("lodging_groups");
+        modelBuilder.Entity<LodgingGroupMember>(member =>
+        {
+            member.ToTable("lodging_group_members");
+            member.HasKey(item => new { item.EditionStart, item.ParticipantId });
+            member.HasOne<Participant>().WithMany().HasForeignKey(item => item.ParticipantId)
+                .OnDelete(DeleteBehavior.Cascade);
+            member.HasOne(item => item.Group).WithMany().HasForeignKey(item => item.GroupId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
 
         modelBuilder.Entity<RoomAttachment>(attachment =>
         {
