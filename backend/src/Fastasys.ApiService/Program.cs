@@ -1,13 +1,12 @@
-using Fastasys.ApiService.Security;
 using System.Text;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.helpers;
+using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using Fastasys.ApiService.helpers;
-
 using Scalar.AspNetCore;
 
 // Only the explicit one-shot command initializes the form outside Development.
@@ -25,29 +24,35 @@ builder.Services.AddHealthChecks();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<AmountPaidLogInterceptor>();
 
-builder.Services.AddDbContext<FastasysDbContext>((services, options) =>
-{
-    // Logs every saved change to a participant's amount paid
-    options.AddInterceptors(services.GetRequiredService<AmountPaidLogInterceptor>());
-
-    if (builder.Environment.IsEnvironment("Testing"))
+builder.Services.AddDbContext<FastasysDbContext>(
+    (services, options) =>
     {
-        options.UseInMemoryDatabase("FastasysDbFallback");
-        return;
-    }
+        // Logs every saved change to a participant's amount paid
+        options.AddInterceptors(services.GetRequiredService<AmountPaidLogInterceptor>());
 
-    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-    if (string.IsNullOrWhiteSpace(connectionString))
-    {
-        throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured outside the Testing environment.");
-    }
+        if (builder.Environment.IsEnvironment("Testing"))
+        {
+            options.UseInMemoryDatabase("FastasysDbFallback");
+            return;
+        }
 
-    options.UseNpgsql(connectionString);
-});
+        var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "ConnectionStrings:DefaultConnection must be configured outside the Testing environment."
+            );
+        }
+
+        options.UseNpgsql(connectionString);
+    }
+);
 
 // The convention's dates (the previous system con.*)
 builder.Services.Configure<ConventionOptions>(builder.Configuration.GetSection(ConventionOptions.Section));
-builder.Services.Configure<SignupConfirmationMailOptions>(builder.Configuration.GetSection(SignupConfirmationMailOptions.Section));
+builder.Services.Configure<SignupConfirmationMailOptions>(
+    builder.Configuration.GetSection(SignupConfirmationMailOptions.Section)
+);
 
 // The clock, so tests can set the time (used by the signup's opening)
 builder.Services.AddSingleton(TimeProvider.System);
@@ -62,33 +67,39 @@ builder.Services.AddDataProtection();
 builder.Services.AddScoped<KarmaService>();
 builder.Services.AddSingleton<IMockPaymentService, MockPaymentService>();
 builder.Services.AddSingleton<IMockNotificationService, MockNotificationService>();
+builder.Services.AddHttpLogging(loggingOptions =>
+{
+    loggingOptions.CombineLogs = true;
+});
 
 // JWT Authentication Setup
 var jwtSecret = builder.Configuration["Jwt:Secret"] ?? "FastasysSuperSecretSecurityKey2026!FormatLengthForHS256";
 var key = Encoding.UTF8.GetBytes(jwtSecret);
 
-builder.Services.AddAuthentication(options =>
-{
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer(options =>
-{
-    options.RequireHttpsMetadata = false;
-    options.SaveToken = true;
-    options.TokenValidationParameters = new TokenValidationParameters
+builder
+    .Services.AddAuthentication(options =>
     {
-        ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(key),
-        ValidateIssuer = false,
-        ValidateAudience = false,
-        ClockSkew = TimeSpan.Zero
-    };
-});
+        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    })
+    .AddJwtBearer(options =>
+    {
+        options.RequireHttpsMetadata = false;
+        options.SaveToken = true;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(key),
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            ClockSkew = TimeSpan.Zero,
+        };
+    });
 
 // Authorization Policies
 // There should be a binding between every Privilege in the DBseeder, and a policy name this builder
-builder.Services.AddAuthorizationBuilder()
+builder
+    .Services.AddAuthorizationBuilder()
     // The previous system: the Read-only role may view and search participants; Infonaut, Participant admin and the other
     // roles with ParticipantController/* may also change them
     .AddPolicy("ParticipantView", "participant_view", "participant_edit")
@@ -135,23 +146,35 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("FoodDistribution", "food_distribute_edit")
     .AddPolicy("FoodMarketplace", "food_marketplace_edit")
     .AddPolicy("FoodMarketplaceView", "food_marketplace_view", "food_marketplace_edit")
-    .AddPolicy("FoodServingView", "food_view", "food_edit", "food_participant_edit", "food_distribute_edit", "food_marketplace_view", "food_marketplace_edit")
+    .AddPolicy(
+        "FoodServingView",
+        "food_view",
+        "food_edit",
+        "food_participant_edit",
+        "food_distribute_edit",
+        "food_marketplace_view",
+        "food_marketplace_edit"
+    )
     .AddPolicy("FoodParticipantLookup", "food_participant_edit", "food_distribute_edit", "food_marketplace_edit");
 
 // Add Controllers, EndpointsApiExplorer & SwaggerGen documentation metadata
-builder.Services.AddControllers()
+builder
+    .Services.AddControllers()
     .AddApplicationPart(typeof(Fastasys.ApiService.Controllers.ParticipantsController).Assembly);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddProblemDetails();
 
 builder.Services.AddSwaggerGen(options =>
 {
-    options.SwaggerDoc("v1", new OpenApiInfo
-    {
-        Title = "Fastasys API",
-        Version = "v1",
-        Description = "Fastaval Convention Management System - ASP.NET Core Web API"
-    });
+    options.SwaggerDoc(
+        "v1",
+        new OpenApiInfo
+        {
+            Title = "Fastasys API",
+            Version = "v1",
+            Description = "Fastaval Convention Management System - ASP.NET Core Web API",
+        }
+    );
 
     var jwtSecurityScheme = new OpenApiSecurityScheme
     {
@@ -160,17 +183,13 @@ builder.Services.AddSwaggerGen(options =>
         In = ParameterLocation.Header,
         Type = SecuritySchemeType.Http,
         Scheme = "bearer",
-        BearerFormat = "JWT"
+        BearerFormat = "JWT",
     };
 
     options.AddSecurityDefinition("Bearer", jwtSecurityScheme);
-    options.AddSecurityRequirement((doc) => new OpenApiSecurityRequirement
-    {
-        { new OpenApiSecuritySchemeReference("Bearer"), new List<string>() }
-    });
-
-
-
+    options.AddSecurityRequirement(
+        (doc) => new OpenApiSecurityRequirement { { new OpenApiSecuritySchemeReference("Bearer"), new List<string>() } }
+    );
 });
 
 var app = builder.Build();
@@ -179,9 +198,15 @@ if (provisionSignupForm)
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-    var (pagesAdded, configModulesAdded) = await SignupFormSeed.ProvisionAsync(db, addMissing: addMissingSignupDefinitions);
-    app.Logger.LogInformation("Signup form provisioning complete: {PageCount} pages and {ModuleCount} configuration modules added.",
-        pagesAdded, configModulesAdded);
+    var (pagesAdded, configModulesAdded) = await SignupFormSeed.ProvisionAsync(
+        db,
+        addMissing: addMissingSignupDefinitions
+    );
+    app.Logger.LogInformation(
+        "Signup form provisioning complete: {PageCount} pages and {ModuleCount} configuration modules added.",
+        pagesAdded,
+        configModulesAdded
+    );
     return;
 }
 
@@ -197,6 +222,7 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<AccessPreviewMiddleware>();
 app.UseAuthorization();
+app.UseHttpLogging();
 
 // Map controllers first so endpoint routing metadata is available
 app.MapControllers();
@@ -220,12 +246,10 @@ app.UseSwaggerUI(options =>
     options.RoutePrefix = "swagger";
 });
 
-
 // Friendly redirects so visiting /, /scalar, or /docs takes you straight to Scalar UI
 app.MapGet("/", () => Results.Redirect("/scalar/v1"));
 app.MapGet("/scalar", () => Results.Redirect("/scalar/v1"));
 app.MapGet("/docs", () => Results.Redirect("/scalar/v1"));
-
 
 if (app.Environment.IsDevelopment())
 {
@@ -234,8 +258,9 @@ if (app.Environment.IsDevelopment())
     await db.Database.MigrateAsync();
     DbSeeder.Seed(db);
 }
-
 app.Run();
+
+builder.Logging.AddProvider(new LoggingPersistenceProvider(app.Services.GetRequiredService<FastasysDbContext>()));
 
 namespace Fastasys.ApiService
 {

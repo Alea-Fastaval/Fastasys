@@ -1,0 +1,49 @@
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Data.Entities;
+
+namespace Fastasys.ApiService.Security;
+
+public class LoggingPersistenceProvider(FastasysDbContext db) : ILoggerProvider
+{
+    FastasysDbContext db = db;
+
+    public ILogger CreateLogger(string name)
+    {
+        return new LoggingPersistenceLogger(db);
+    }
+
+    public void Dispose()
+    {
+        db.SaveChanges();
+        GC.SuppressFinalize(this);
+    }
+}
+
+class LoggingPersistenceLogger(FastasysDbContext db) : ILogger
+{
+    FastasysDbContext db = db;
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => default;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(
+        LogLevel logLevel,
+        EventId eventId,
+        TState state,
+        Exception? exception,
+        Func<TState, Exception?, string> formatter
+    )
+    {
+        if (!IsEnabled(logLevel))
+        {
+            return;
+        }
+        else
+        {
+            db.Add(new LogEntry((int)logLevel, formatter(state, exception)));
+            db.SaveChanges();
+        }
+    }
+}
