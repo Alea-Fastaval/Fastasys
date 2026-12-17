@@ -83,10 +83,12 @@ describe('ActivityDetailComponent', () => {
   // Whether the user may edit activities and move existing seats
   let mayPlace: boolean;
   let schedulerOnly: boolean;
+  let useRealPrivileges: boolean;
 
   beforeEach(async () => {
     mayPlace = true;
     schedulerOnly = false;
+    useRealPrivileges = false;
     await TestBed.configureTestingModule({
       imports: [ActivityDetailComponent],
       providers: [
@@ -106,9 +108,11 @@ describe('ActivityDetailComponent', () => {
   });
 
   const render = () => {
-    vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation(
-      (...keys: string[]) => mayPlace && (!schedulerOnly || keys.includes('team_assignment_edit')),
-    );
+    if (!useRealPrivileges) {
+      vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation(
+        (...keys: string[]) => mayPlace && (!schedulerOnly || keys.includes('team_assignment_edit')),
+      );
+    }
     const fixture = TestBed.createComponent(ActivityDetailComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
@@ -616,6 +620,51 @@ describe('ActivityDetailComponent', () => {
       dataTransfer: { setData: vi.fn(), effectAllowed: '', dropEffect: '' },
     }) as unknown as DragEvent;
   const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLTableRowElement>('.signup-pool tbody tr')];
+
+  it.each([false, true])('shows Holdlægger actions only to holders and disables them in preview (%s)', preview => {
+    const auth = TestBed.inject(AuthService);
+    const user = {
+      id: 7,
+      username: 'scheduler',
+      email: '',
+      firstName: '',
+      lastName: '',
+      roles: [],
+      privileges: ['team_assignment_edit'],
+    };
+    auth.currentUser.set(user);
+    if (preview) {
+      auth.accessPreview.set({ ticket: 'preview', actorId: 1, expiresAt: '2027-03-24T10:00:00Z', user });
+    }
+    useRealPrivileges = true;
+    const fixture = renderLoaded([schedule], signups);
+
+    const page = fixture.nativeElement as HTMLElement;
+    const selectors = ['.delete-run button', '.seat-action button', '.assignment-action button'];
+    for (const selector of selectors) {
+      const button = page.querySelector<HTMLButtonElement>(selector);
+      expect(button, selector).not.toBeNull();
+      expect(button?.disabled, selector).toBe(preview);
+    }
+
+    if (preview) {
+      const component = fixture.componentInstance;
+      component.deleteRun(emptyRun);
+      component.removeSeat(fullRun, fullRun.seats[0]);
+      const unassigned = component.poolRows(schedule.id).find(signup => signup.participantId === 30);
+      if (!unassigned) throw new Error('Missing unassigned participant');
+      component.openAssignment(schedule, unassigned);
+      expect(component.assignment()).toBeNull();
+      httpMock.expectNone(request => request.method !== 'GET');
+    }
+
+    const viewer = { ...user, privileges: ['activity_view'] };
+    auth.currentUser.set(viewer);
+    fixture.detectChanges();
+    for (const selector of selectors) {
+      expect(page.querySelector(selector), selector).toBeNull();
+    }
+  });
 
   it('removes only the selected seat and returns its signup to the unassigned list', () => {
     const fixture = renderLoaded([schedule], signups);
