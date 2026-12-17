@@ -1,0 +1,35 @@
+<div class="page-container">
+  <h1>{{ 'boardgameVoting.title' | translate }}</h1>
+  <app-card [title]="'boardgameVoting.results' | translate">
+    <p>{{ 'boardgameVoting.method' | translate }}</p>
+    <app-button [disabled]="loading()" (click)="refresh()">{{ 'boardgameVoting.refresh' | translate }}</app-button>
+
+    @if (loading()) {
+    <p role="status">{{ 'boardgameVoting.loading' | translate }}</p>
+    } @else if (loadError()) {
+    <p role="alert">{{ 'boardgameVoting.unavailable' | translate }}</p>
+    } @else if (results(); as result) { @if (result.year === null) {
+    <p>{{ 'boardgameVoting.noSource' | translate }}</p>
+    } @else {
+    <h2>Fastaval {{ result.year }}</h2>
+    @if (result.ballotCount === 0) {
+    <p>{{ 'boardgameVoting.noVotes' | translate }}</p>
+    } @else {
+    <p>{{ 'boardgameVoting.ballotCount' | translate }}: {{ result.ballotCount }}</p>
+    <div class="table-scroll" role="region" tabindex="0" [attr.aria-label]="'boardgameVoting.results' | translate">
+      <app-table #table="fastasysTable" [data]="result.rows" [columns]="columns()" size="small">
+        <ng-template #tableBody>
+          @for (row of table.displayedRows; track row.gameId) {
+          <tr>
+            <td>{{ row.place ?? '—' }}</td>
+            <td>{{ row.title }}</td>
+            <td>{{ row.firstPreferences }}</td>
+            <td>{{ row.ballotAppearances }}</td>
+          </tr>
+          }
+        </ng-template>
+      </app-table>
+    </div>
+    } } }
+  </app-card>
+</div>

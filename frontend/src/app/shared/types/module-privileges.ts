@@ -17,6 +17,8 @@ export const FOOD_WORKSPACE = [
 export const FOOD_PICKUP = ['food_distribute_edit'] as const;
 
 export const HERO_FORCE_VIEW = ['hero_force_view', 'hero_force_edit', 'hero_force_management'] as const;
+export const SCENARIO_VOTE_VIEW = ['scenario_vote_jury'] as const;
+export const BOARDGAME_VOTE_VIEW = ['boardgame_vote_view'] as const;
 export const BOARDGAME_DISTRIBUTION = ['boardgame_distribute_edit'] as const;
 export const BOARDGAME_VIEW = ['boardgame_view', 'boardgame_edit', ...BOARDGAME_DISTRIBUTION] as const;
 export const SALES_OUTLET_VIEW = ['sales_outlet_view', 'sales_outlet_edit'] as const;

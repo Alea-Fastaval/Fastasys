@@ -180,6 +180,32 @@ describe('Sidebar', () => {
     expect(sidebar.querySelector('a[href="/activities/new"]')).toBeNull();
   });
 
+  it('keeps All Teams, removes the redundant shortcut and gates board-game voting separately', async () => {
+    const activities = 'button[data-menu-key="nav.activities"]';
+    const result = 'a[href="/activities/boardgame-voting"]';
+
+    await click(activities);
+    expect(sidebar.querySelector('a[href="/runs"]')).not.toBeNull();
+    expect(sidebar.querySelector('a[href="/runs?type=BoardGame"]')).toBeNull();
+    expect(sidebar.querySelector(result)).not.toBeNull();
+
+    const currentUser = TestBed.inject(AuthService).currentUser;
+    currentUser.update(current => current && { ...current, roles: [], privileges: ['activity_edit'] });
+    fixture.detectChanges();
+    expect(sidebar.querySelector(result)).toBeNull();
+
+    currentUser.update(current => current && { ...current, privileges: ['boardgame_vote_view'] });
+    fixture.detectChanges();
+    expect(sidebar.querySelector(result)).not.toBeNull();
+    expect(sidebar.querySelector('a[href="/runs"]')).toBeNull();
+    expect(sidebar.querySelector('a[href="/activities/scenario-voting"]')).toBeNull();
+
+    currentUser.update(current => current && { ...current, privileges: ['scenario_vote_jury'] });
+    fixture.detectChanges();
+    expect(sidebar.querySelector(result)).toBeNull();
+    expect(sidebar.querySelector('a[href="/activities/scenario-voting"]')).not.toBeNull();
+  });
+
   // Wear, Tilmelding and Indgang retain separate privileges
   it('shows one Wear entry and retains the Tilmelding and Indgang privileges', () => {
     const links = (group: string) => {
@@ -277,9 +303,9 @@ describe('Sidebar', () => {
   });
 
   it.each([
-    ['activity_view', 'nav.activities', ['/activities', '/runs', '/runs']],
-    ['activity_edit', 'nav.activities', ['/activities', '/runs', '/runs']],
-    ['team_assignment_edit', 'nav.activities', ['/activities', '/runs', '/runs']],
+    ['activity_view', 'nav.activities', ['/activities', '/runs']],
+    ['activity_edit', 'nav.activities', ['/activities', '/runs']],
+    ['team_assignment_edit', 'nav.activities', ['/activities', '/runs']],
     ['activity_settings_edit', 'nav.activities', ['/management/activity-settings']],
     ['participant_view', 'nav.participants', ['/participants', '/participants', '/participants/organizers']],
     ['food_distribute_edit', 'nav.foodMenu', ['/resources/food/pickup']],

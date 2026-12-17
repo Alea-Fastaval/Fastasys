@@ -336,6 +336,21 @@
       "Activities": "Aktiviteter"
     }
   },
+  "boardgameVoting": {
+    "title": "Brætspilsafstemning",
+    "results": "Resultater",
+    "method": "Placeringen afgøres ved at eliminere spillet med færrest stemmer og flytte dets stemmer til vælgernes næste tilbageværende valg. Spil kan dele en placering.",
+    "refresh": "Opdater",
+    "loading": "Henter resultater…",
+    "unavailable": "Resultaterne kunne ikke hentes. Prøv igen senere.",
+    "noSource": "Der er endnu ikke indlæst stemmedata til brætspilsafstemningen.",
+    "noVotes": "Der er ingen afgivne stemmer for dette år.",
+    "ballotCount": "Afgivne stemmesedler",
+    "place": "Placering",
+    "game": "Brætspil",
+    "firstPreferences": "Førsteprioriteter",
+    "appearances": "På stemmesedler"
+  },
   "scenarioVoting": {
     "ballotTitle": "Stem på et scenarie",
     "confirmed": "Din stemme er registreret.",
@@ -560,7 +575,6 @@
     "exportGameMasters": "Eksportér GM-liste",
     "runs": "Hold",
     "createRun": "Opret hold",
-    "boardgameRuns": "Brætspilshold",
     "roleplayingVoting": "Afstemning for rollespil",
     "boardgameVoting": "Afstemning for brætspil",
     "downloadBallots": "Hent stemmesedler",
@@ -850,7 +864,8 @@
       "nametag_participant_view": "Se deltageres navneskilte",
       "participant_schedule_view": "Se deltagernes program",
       "wear_list_view": "Se den fulde wearliste",
-      "scenario_vote_jury": "Se scenariestemmer"
+      "boardgame_vote_view": "Brætspilsdommer",
+      "scenario_vote_jury": "Scenariedommer"
     }
   },
   "participantSheet": {

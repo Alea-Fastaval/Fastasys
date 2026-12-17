@@ -4,6 +4,7 @@ import {
   ACTIVITY_VIEW,
   ANNUAL_CALENDAR_EDIT,
   BOARDGAME_VIEW,
+  BOARDGAME_VOTE_VIEW,
   CHECK_IN,
   EMAIL_TEMPLATE_VIEW,
   ENTRANCE_VIEW,
@@ -13,6 +14,7 @@ import {
   PARTICIPANT_EDIT,
   PARTICIPANT_VIEW,
   SALES_OUTLET_VIEW,
+  SCENARIO_VOTE_VIEW,
 } from '@shared/types/module-privileges';
 import { ROOM_VIEW_PRIVILEGES } from '@shared/types/room-privileges';
 import { WEAR_ENTRY_PRIVILEGES } from '../../../features/wear/wear-links';
@@ -71,15 +73,14 @@ export const navigation: readonly NavigationItem[] = [
       { label: 'nav.allActivities', path: '/activities', privileges: ACTIVITY_VIEW },
       { label: 'runs.allRuns', path: '/runs', privileges: ACTIVITY_VIEW },
       {
-        label: 'nav.boardgameRuns',
-        path: '/runs',
-        queryParams: { type: 'BoardGame' },
-        privileges: ACTIVITY_VIEW,
-      },
-      {
         label: 'scenarioVoting.juryTitle',
         path: '/activities/scenario-voting',
-        privileges: ['scenario_vote_jury'],
+        privileges: SCENARIO_VOTE_VIEW,
+      },
+      {
+        label: 'boardgameVoting.title',
+        path: '/activities/boardgame-voting',
+        privileges: BOARDGAME_VOTE_VIEW,
       },
       { label: 'activitySettings.title', path: '/management/activity-settings', privileges: ACTIVITY_SETTINGS_EDIT },
     ],
