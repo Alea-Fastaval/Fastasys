@@ -9,6 +9,7 @@ import {
   ACTIVITY_VIEW,
   ANNUAL_CALENDAR_EDIT,
   BOARDGAME_VIEW,
+  BOARDGAME_VOTE_VIEW,
   CHECK_IN,
   ENTRANCE_VIEW,
   FOOD_PICKUP,
@@ -17,6 +18,7 @@ import {
   PARTICIPANT_EDIT,
   PARTICIPANT_VIEW,
   SALES_OUTLET_VIEW,
+  SCENARIO_VOTE_VIEW,
 } from '@shared/types/module-privileges';
 import { FestivalBudgetComponent, budgetGuard } from './features/festival-budget/festival-budget';
 import { AccountingOverviewComponent, accountingViewGuard } from './features/accounting-overview/accounting-overview';
@@ -65,11 +67,7 @@ import { WearHandoutComponent, wearHandoutAccessGuard } from './features/wear/we
 import { TicketTypesComponent, ticketWorkspaceRedirect } from './features/tickets/ticket-types/ticket-types';
 import { ParticipantEntranceFoodWearComponent } from './features/participants/participant-entrance-food-wear/participant-entrance-food-wear';
 import { ParticipantHeroAvailabilityComponent } from './features/participants/participant-hero-availability/participant-hero-availability';
-import {
-  ScenarioBallotComponent,
-  ScenarioJuryComponent,
-  scenarioJuryGuard,
-} from './features/scenario-voting/scenario-voting';
+import { ScenarioBallotComponent, ScenarioJuryComponent } from './features/scenario-voting/scenario-voting';
 import { SignupClosedComponent } from './features/signup-closed/signup-closed';
 import { staffSignupPreviewGuard } from './features/signup/signup-preview-access';
 import { signupPreviewRoutes } from './features/signup/signup-preview.routes';
@@ -123,9 +121,16 @@ export const routes: Routes = [
     data: { page: ['scenarioVoting.ballotTitle'], standalonePage: true },
   },
   {
+    path: 'activities/boardgame-voting',
+    loadComponent: () =>
+      import('./features/boardgame-voting/boardgame-voting').then(module => module.BoardgameVotingComponent),
+    canActivate: [requireAnyPrivilege(BOARDGAME_VOTE_VIEW)],
+    data: { page: ['nav.activities', 'boardgameVoting.title'] },
+  },
+  {
     path: 'activities/scenario-voting',
     component: ScenarioJuryComponent,
-    canActivate: [authGuard, scenarioJuryGuard],
+    canActivate: [requireAnyPrivilege(SCENARIO_VOTE_VIEW)],
     data: { page: ['nav.activities', 'scenarioVoting.juryTitle'] },
   },
   { path: 'profile', component: ProfileComponent, canActivate: [authGuard], data: { page: ['profile.edit'] } },

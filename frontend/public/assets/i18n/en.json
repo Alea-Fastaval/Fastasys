@@ -336,6 +336,21 @@
       "Activities": "Activities"
     }
   },
+  "boardgameVoting": {
+    "title": "Board-game voting",
+    "results": "Results",
+    "method": "Ranking eliminates the game with the fewest votes and transfers its votes to voters’ next remaining choice. Games can share a place.",
+    "refresh": "Refresh",
+    "loading": "Loading results…",
+    "unavailable": "Could not load the results. Try again later.",
+    "noSource": "No ballot data has been loaded for the board-game vote.",
+    "noVotes": "No ballots were cast for this year.",
+    "ballotCount": "Ballots cast",
+    "place": "Place",
+    "game": "Board game",
+    "firstPreferences": "First preferences",
+    "appearances": "Ballot appearances"
+  },
   "scenarioVoting": {
     "ballotTitle": "Vote for a scenario",
     "confirmed": "Your vote was recorded.",
@@ -560,7 +575,6 @@
     "exportGameMasters": "Export game master list",
     "runs": "Runs",
     "createRun": "Create run",
-    "boardgameRuns": "Boardgame runs",
     "roleplayingVoting": "Roleplaying voting",
     "boardgameVoting": "Boardgame voting",
     "downloadBallots": "Download ballots",
@@ -788,7 +802,8 @@
       "annual_calendar_edit": "Edit annual calendar",
       "sales_outlet_view": "View sales outlets",
       "sales_outlet_edit": "Edit sales outlets",
-      "scenario_vote_jury": "View scenario votes"
+      "boardgame_vote_view": "Board-game judge",
+      "scenario_vote_jury": "Scenario judge"
     }
   },
   "participantSheet": {
