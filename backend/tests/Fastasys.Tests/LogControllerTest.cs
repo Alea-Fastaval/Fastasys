@@ -1,13 +1,16 @@
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Security;
+using Fastasys.Tests.testHelpers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Fastasys.Tests;
 
-public class LogControllerTest
+public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
 {
+    private readonly TestHelper helper = new(factory);
+
     private static FastasysDbContext MemoryDb() =>
         new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
@@ -24,7 +27,7 @@ public class LogControllerTest
         var logger = CreateTestingLogger(db);
         var logController = new LogController(db);
 
-        Assert.Equal(0, await logController.GetLogCount());
+        Assert.Empty(await logController.GetLogs(1, 100, "", 0));
     }
 
     [Fact]
@@ -34,9 +37,9 @@ public class LogControllerTest
         var logger = CreateTestingLogger(db);
         var logController = new LogController(db);
 
-        Assert.Equal(0, await logController.GetLogCount());
+        Assert.Empty(await logController.GetLogs(1, 100, "", 0));
         logger.LogCritical("The critical log");
-        Assert.Equal(1, await logController.GetLogCount());
+        Assert.NotEmpty(await logController.GetLogs(1, 100, "", 0));
     }
 
     [Fact]
@@ -46,12 +49,10 @@ public class LogControllerTest
         var logger = CreateTestingLogger(db);
         var logController = new LogController(db);
 
-        Assert.Equal(0, await logController.GetLogCount());
         Assert.Equal([], await logController.GetLogs(1, 100, "", 0));
         logger.LogCritical("The critical log");
         logger.LogTrace("The critical log");
-        Assert.Equal(2, await logController.GetLogCount());
-        Assert.NotEqual([], await logController.GetLogs(1, 100, "", 0));
+        Assert.NotEmpty(await logController.GetLogs(1, 100, "", 0));
     }
 
     [Fact]
@@ -103,9 +104,7 @@ public class LogControllerTest
             logger.LogInformation(message: i.ToString());
         }
         var result = await logController.GetLogs(1, 25, "", 0);
-        var count = await logController.GetLogCount();
         Assert.Equal(60, result.First().Id);
-        Assert.Equal(count, result.First().Id);
     }
 
     [Fact]
@@ -191,5 +190,25 @@ public class LogControllerTest
         Assert.Single(await logController.GetLogs(1, 50, "", 3));
         Assert.Single(await logController.GetLogs(1, 50, "", 4));
         Assert.Empty(await logController.GetLogs(1, 50, "", 5));
+    }
+
+    [Fact]
+    public async Task GetLogsMissingPrivilegesFails()
+    {
+        var client = await helper.CreateClientWithPrivilegeAsync("something");
+
+        var response = await client.GetAsync("/api/log", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetLogsPrivilegesWorks()
+    {
+        var client = await helper.CreateClientWithPrivilegeAsync("syslog_view");
+
+        var response = await client.GetAsync("/api/log", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 }

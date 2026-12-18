@@ -22,7 +22,7 @@ enum LogLevel {
   Critical = 5,
 }
 
-export const LOGGING_PRIVILEGES = ['logging_view'] as const;
+export const LOGGING_PRIVILEGES = ['syslog_view'] as const;
 export const loggingViewGuard: CanActivateFn = () =>
   inject(AuthService).hasPrivilege(...LOGGING_PRIVILEGES) || inject(Router).createUrlTree(['/']);
 

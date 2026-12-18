@@ -28,11 +28,14 @@ namespace Fastasys.ApiService.Controllers
                 .Take(pageSize)
                 .ToListAsync();
         }
-
-        [HttpGet("/count")]
-        public async Task<int> GetLogCount()
-        {
-            return await db.LogEntries.CountAsync();
-        }
     }
 }
+/*
+
+I’d tackle it in this order:
+
+Register LoggingPersistenceProvider as a singleton ILoggerProvider before builder.Build().
+Don’t inject the scoped FastasysDbContext into it or call SaveChanges() in Log() or Dispose().
+Have the provider enqueue selected events without blocking, and let a background worker batch-write them using its own fresh context.
+Keep console logs, exclude EF and the log writer from the database sink, and make sure a failed log write doesn’t fail the request.
+*/
