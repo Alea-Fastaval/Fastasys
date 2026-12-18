@@ -1,0 +1,35 @@
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Data.Entities;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Fastasys.ApiService.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public sealed class LogController(FastasysDbContext db) : ControllerBase
+    {
+        [HttpGet()]
+        public async Task<List<LogEntry>> GetLogs(
+            [FromQuery] int page,
+            [FromQuery] int pageSize,
+            [FromQuery] string filter,
+            [FromQuery] int logLevel
+        )
+        {
+            return await db
+                .LogEntries.Where(logEntry => logEntry.Message.Contains(filter))
+                .Where(logEntry => logEntry.Level >= logLevel)
+                .OrderByDescending(LogEntry => LogEntry.Id)
+                .Skip(pageSize * (page - 1))
+                .Take(pageSize)
+                .ToListAsync();
+        }
+
+        [HttpGet("/count")]
+        public async Task<int> GetLogCount()
+        {
+            return await db.LogEntries.CountAsync();
+        }
+    }
+}

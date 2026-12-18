@@ -21,7 +21,7 @@ public class LoggingPersistenceProvider(FastasysDbContext db) : ILoggerProvider
 
 class LoggingPersistenceLogger(FastasysDbContext db) : ILogger
 {
-    FastasysDbContext db = db;
+    readonly FastasysDbContext db = db;
 
     public IDisposable? BeginScope<TState>(TState state)
         where TState : notnull => default;

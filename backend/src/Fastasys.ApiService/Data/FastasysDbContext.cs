@@ -1,6 +1,7 @@
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data.Seed;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
 
 namespace Fastasys.ApiService.Data;
 
@@ -91,33 +92,44 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
     public DbSet<SignupSubmission> SignupSubmissions => Set<SignupSubmission>();
     public DbSet<SignupConfirmationMailIntent> SignupConfirmationMailIntents => Set<SignupConfirmationMailIntent>();
 
+    public DbSet<LogEntry> LogEntries => Set<LogEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<Schedule>()
+        modelBuilder
+            .Entity<Schedule>()
             .HasOne(schedule => schedule.BriefingRoom)
             .WithMany()
             .HasForeignKey(schedule => schedule.BriefingRoomId)
             .OnDelete(DeleteBehavior.Restrict);
         modelBuilder.ApplyConfiguration(new ActivityArtworkConfiguration());
 
-        modelBuilder.Entity<Room>().ToTable("Rooms", table => table.HasCheckConstraint(
-            "CK_Rooms_SleepingCapacity",
-            """("AllowsSleeping" AND "SleepingCapacity" IS NOT NULL AND "SleepingCapacity" >= 0) OR (NOT "AllowsSleeping" AND "SleepingCapacity" IS NULL)"""));
+        modelBuilder
+            .Entity<Room>()
+            .ToTable("Rooms", table =>
+                table.HasCheckConstraint(
+                    "CK_Rooms_SleepingCapacity",
+                    """("AllowsSleeping" AND "SleepingCapacity" IS NOT NULL AND "SleepingCapacity" >= 0) OR (NOT "AllowsSleeping" AND "SleepingCapacity" IS NULL)"""
+                )
+            );
 
         modelBuilder.Entity<Room>(room =>
         {
             room.Property(item => item.IsBookable).HasDefaultValue(true).HasSentinel(true);
             room.Property(item => item.LodgingRoomType).HasMaxLength(16);
             room.HasIndex(item => item.IsDefaultLodgingRoom).IsUnique().HasFilter(""" "IsDefaultLodgingRoom" """);
-            room.ToTable("Rooms", table => table.HasCheckConstraint(
-                "CK_Rooms_LodgingType",
-                """
-                ("LodgingRoomType" IS NULL OR "LodgingRoomType" IN ('regular', 'sober', 'youth', 'organizer', 'family'))
-                AND (NOT "IsDefaultLodgingRoom" OR ("AllowsSleeping" AND "SleepingCapacity" > 0
-                    AND "LodgingRoomType" IS NOT NULL AND "LodgingRoomType" = 'regular'))
-                """));
+            room.ToTable("Rooms", table =>
+                table.HasCheckConstraint(
+                    "CK_Rooms_LodgingType",
+                    """
+                    ("LodgingRoomType" IS NULL OR "LodgingRoomType" IN ('regular', 'sober', 'youth', 'organizer', 'family'))
+                    AND (NOT "IsDefaultLodgingRoom" OR ("AllowsSleeping" AND "SleepingCapacity" > 0
+                        AND "LodgingRoomType" IS NOT NULL AND "LodgingRoomType" = 'regular'))
+                    """
+                )
+            );
         });
 
         modelBuilder.Entity<LodgingAssignment>(assignment =>
@@ -125,10 +137,12 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
             assignment.ToTable("lodging_assignments");
             assignment.HasKey(item => new { item.ParticipantId, item.Date });
             assignment.HasIndex(item => new { item.RoomId, item.Date });
-            assignment.HasOne(item => item.Participant).WithMany().HasForeignKey(item => item.ParticipantId)
+            assignment
+                .HasOne(item => item.Participant)
+                .WithMany()
+                .HasForeignKey(item => item.ParticipantId)
                 .OnDelete(DeleteBehavior.Cascade);
-            assignment.HasOne<Room>().WithMany().HasForeignKey(item => item.RoomId)
-                .OnDelete(DeleteBehavior.Restrict);
+            assignment.HasOne<Room>().WithMany().HasForeignKey(item => item.RoomId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<LodgingGroup>().ToTable("lodging_groups");
@@ -136,9 +150,15 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         {
             member.ToTable("lodging_group_members");
             member.HasKey(item => new { item.EditionStart, item.ParticipantId });
-            member.HasOne<Participant>().WithMany().HasForeignKey(item => item.ParticipantId)
+            member
+                .HasOne<Participant>()
+                .WithMany()
+                .HasForeignKey(item => item.ParticipantId)
                 .OnDelete(DeleteBehavior.Cascade);
-            member.HasOne(item => item.Group).WithMany().HasForeignKey(item => item.GroupId)
+            member
+                .HasOne(item => item.Group)
+                .WithMany()
+                .HasForeignKey(item => item.GroupId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -150,8 +170,12 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
 
         modelBuilder.Entity<RoomAttributeDefinition>(definition =>
         {
-            definition.ToTable("RoomAttributeDefinitions", table => table.HasCheckConstraint(
-                "CK_RoomAttributeDefinitions_Type", """ "Type" IN ('boolean', 'integer', 'text', 'longText', 'dropdown') """));
+            definition.ToTable("RoomAttributeDefinitions", table =>
+                table.HasCheckConstraint(
+                    "CK_RoomAttributeDefinitions_Type",
+                    """ "Type" IN ('boolean', 'integer', 'text', 'longText', 'dropdown') """
+                )
+            );
             definition.Property(d => d.Name).HasMaxLength(100);
             definition.Property(d => d.NameKey).HasMaxLength(160);
             definition.Property(d => d.Type).HasMaxLength(12);
@@ -161,13 +185,24 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
 
         modelBuilder.Entity<RoomAttributeValue>(value =>
         {
-            value.ToTable("RoomAttributeValues", table => table.HasCheckConstraint(
-                "CK_RoomAttributeValues_OneValue",
-                """num_nonnulls("BooleanValue", "IntegerValue", "TextValue") = 1 AND ("IntegerValue" IS NULL OR "IntegerValue" >= 0)"""));
+            value.ToTable("RoomAttributeValues", table =>
+                table.HasCheckConstraint(
+                    "CK_RoomAttributeValues_OneValue",
+                    """num_nonnulls("BooleanValue", "IntegerValue", "TextValue") = 1 AND ("IntegerValue" IS NULL OR "IntegerValue" >= 0)"""
+                )
+            );
             value.HasKey(v => new { v.RoomId, v.DefinitionId });
             value.Property(v => v.TextValue).HasMaxLength(4000);
-            value.HasOne<Room>().WithMany(room => room.Attributes).HasForeignKey(v => v.RoomId).OnDelete(DeleteBehavior.Cascade);
-            value.HasOne(v => v.Definition).WithMany().HasForeignKey(v => v.DefinitionId).OnDelete(DeleteBehavior.Restrict);
+            value
+                .HasOne<Room>()
+                .WithMany(room => room.Attributes)
+                .HasForeignKey(v => v.RoomId)
+                .OnDelete(DeleteBehavior.Cascade);
+            value
+                .HasOne(v => v.Definition)
+                .WithMany()
+                .HasForeignKey(v => v.DefinitionId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder
@@ -180,12 +215,12 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         modelBuilder.Entity<ScenarioBallot>(ballot =>
         {
             ballot.HasKey(b => b.CodeHash);
-            ballot.HasOne(b => b.Schedule)
+            ballot
+                .HasOne(b => b.Schedule)
                 .WithMany()
                 .HasForeignKey(b => b.ScheduleId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
-
 
         // A single row (ActivitySettings.SingletonId), seeded with the default karma points
         modelBuilder.Entity<ActivitySettings>(settings =>
@@ -223,8 +258,15 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
 
         modelBuilder.Entity<ParticipantBankPayment>(payment =>
         {
-            payment.HasOne<Participant>().WithMany().HasForeignKey(row => row.ParticipantId).OnDelete(DeleteBehavior.Restrict);
-            payment.HasIndex(row => new { row.FestivalYear, row.NormalizedReference }).IsUnique().HasFilter("\"ReversedAt\" IS NULL");
+            payment
+                .HasOne<Participant>()
+                .WithMany()
+                .HasForeignKey(row => row.ParticipantId)
+                .OnDelete(DeleteBehavior.Restrict);
+            payment
+                .HasIndex(row => new { row.FestivalYear, row.NormalizedReference })
+                .IsUnique()
+                .HasFilter("\"ReversedAt\" IS NULL");
             payment.Property(row => row.ReversedAt).IsConcurrencyToken();
             payment.Property(row => row.BankReference).HasMaxLength(120);
             payment.Property(row => row.NormalizedReference).HasMaxLength(120);
@@ -242,23 +284,28 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
             participant.Property(p => p.PreferredLanguage).HasConversion<string>();
             participant.PrimitiveCollection(p => p.ActivityLanguages).ElementType().HasConversion<string>();
             participant.PrimitiveCollection(p => p.SleepingAreas).ElementType().HasConversion<string>();
-            participant.HasOne(p => p.Category)
+            participant
+                .HasOne(p => p.Category)
                 .WithMany()
                 .HasForeignKey(p => p.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
-            participant.HasOne(p => p.Country)
+            participant
+                .HasOne(p => p.Country)
                 .WithMany()
                 .HasForeignKey(p => p.CountryCode)
                 .OnDelete(DeleteBehavior.Restrict);
-            participant.HasOne(p => p.OrganizerArea)
+            participant
+                .HasOne(p => p.OrganizerArea)
                 .WithMany()
                 .HasForeignKey(p => p.OrganizerAreaId)
                 .OnDelete(DeleteBehavior.Restrict);
-            participant.HasOne(p => p.ReportsToOrganizer)
+            participant
+                .HasOne(p => p.ReportsToOrganizer)
                 .WithMany()
                 .HasForeignKey(p => p.ReportsToOrganizerId)
                 .OnDelete(DeleteBehavior.SetNull);
-            participant.HasOne(p => p.GameActivity)
+            participant
+                .HasOne(p => p.GameActivity)
                 .WithMany()
                 .HasForeignKey(p => p.GameActivityId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -266,28 +313,39 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
             modelBuilder.Entity<SalesOutletMember>(member =>
             {
                 member.HasKey(link => new { link.OutletId, link.UserId });
-                member.HasOne(link => link.Outlet).WithMany(outlet => outlet.Members)
-                    .HasForeignKey(link => link.OutletId).OnDelete(DeleteBehavior.Restrict);
-                member.HasOne(link => link.User).WithMany()
-                    .HasForeignKey(link => link.UserId).OnDelete(DeleteBehavior.Cascade);
+                member
+                    .HasOne(link => link.Outlet)
+                    .WithMany(outlet => outlet.Members)
+                    .HasForeignKey(link => link.OutletId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                member
+                    .HasOne(link => link.User)
+                    .WithMany()
+                    .HasForeignKey(link => link.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
                 member.Property(link => link.Role).HasConversion<string>();
             });
             modelBuilder.Entity<Product>(product =>
             {
-                product.HasOne(item => item.Outlet).WithMany()
-                    .HasForeignKey(item => item.OutletId).OnDelete(DeleteBehavior.Restrict);
+                product
+                    .HasOne(item => item.Outlet)
+                    .WithMany()
+                    .HasForeignKey(item => item.OutletId)
+                    .OnDelete(DeleteBehavior.Restrict);
                 product.HasIndex(item => new { item.OutletId, item.Sku }).IsUnique();
             });
 
             // The previous system participantidtemplates cascades on template delete: the participant gets the category's template
-            participant.HasOne(p => p.IdCardTemplate)
+            participant
+                .HasOne(p => p.IdCardTemplate)
                 .WithMany()
                 .HasForeignKey(p => p.IdCardTemplateId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
         // The previous system brugerkategorier_idtemplates cascades on template delete: the category has no template then
-        modelBuilder.Entity<ParticipantCategory>()
+        modelBuilder
+            .Entity<ParticipantCategory>()
             .HasOne(c => c.IdCardTemplate)
             .WithMany()
             .HasForeignKey(c => c.IdCardTemplateId)
@@ -305,7 +363,8 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         });
 
         // The previous system participantphotoidentifiers cascades with the participant
-        modelBuilder.Entity<ParticipantPhoto>()
+        modelBuilder
+            .Entity<ParticipantPhoto>()
             .HasOne(p => p.Participant)
             .WithOne()
             .HasForeignKey<ParticipantPhoto>(p => p.ParticipantId)
@@ -322,23 +381,42 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         {
             assignment.Property(row => row.Name).HasMaxLength(150);
             assignment.HasOne<User>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.SetNull);
-            assignment.HasOne<OrganizerAreaYear>().WithMany(row => row.Contacts)
-                .HasForeignKey(row => new { row.AreaId, row.Year }).OnDelete(DeleteBehavior.Cascade);
+            assignment
+                .HasOne<OrganizerAreaYear>()
+                .WithMany(row => row.Contacts)
+                .HasForeignKey(row => new { row.AreaId, row.Year })
+                .OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<FestivalBudget>(budget =>
         {
             budget.HasKey(row => new { row.Year, row.ScopeId });
             budget.Property(row => row.Stamp).IsConcurrencyToken();
-            budget.HasOne<OrganizerArea>().WithMany().HasForeignKey(row => row.AreaId).OnDelete(DeleteBehavior.Restrict);
+            budget
+                .HasOne<OrganizerArea>()
+                .WithMany()
+                .HasForeignKey(row => row.AreaId)
+                .OnDelete(DeleteBehavior.Restrict);
             budget.Property(row => row.Stage).HasMaxLength(16);
-            budget.ToTable(table => table.HasCheckConstraint("CK_festival_budgets_scope",
-                """("ScopeId" = 0 AND "AreaId" IS NULL) OR ("ScopeId" > 0 AND "AreaId" IS NOT NULL AND "ScopeId" = "AreaId")"""));
+            budget.ToTable(table =>
+                table.HasCheckConstraint(
+                    "CK_festival_budgets_scope",
+                    """("ScopeId" = 0 AND "AreaId" IS NULL) OR ("ScopeId" > 0 AND "AreaId" IS NOT NULL AND "ScopeId" = "AreaId")"""
+                )
+            );
         });
         modelBuilder.Entity<FestivalBudgetRevision>(revision =>
         {
-            revision.HasKey(row => new { row.Year, row.ScopeId, row.Number });
-            revision.HasOne<FestivalBudget>().WithMany(row => row.Revisions)
-                .HasForeignKey(row => new { row.Year, row.ScopeId }).OnDelete(DeleteBehavior.Restrict);
+            revision.HasKey(row => new
+            {
+                row.Year,
+                row.ScopeId,
+                row.Number,
+            });
+            revision
+                .HasOne<FestivalBudget>()
+                .WithMany(row => row.Revisions)
+                .HasForeignKey(row => new { row.Year, row.ScopeId })
+                .OnDelete(DeleteBehavior.Restrict);
             revision.Property(row => row.Action).HasMaxLength(20);
             revision.Property(row => row.Note).HasMaxLength(1000);
         });
@@ -354,9 +432,17 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         });
         modelBuilder.Entity<FestivalReceiptAllocation>(allocation =>
         {
-            allocation.HasKey(row => new { row.ReceiptId, row.ScopeId, row.BudgetLineId });
-            allocation.HasOne(row => row.Receipt).WithMany(row => row.Allocations)
-                .HasForeignKey(row => row.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+            allocation.HasKey(row => new
+            {
+                row.ReceiptId,
+                row.ScopeId,
+                row.BudgetLineId,
+            });
+            allocation
+                .HasOne(row => row.Receipt)
+                .WithMany(row => row.Allocations)
+                .HasForeignKey(row => row.ReceiptId)
+                .OnDelete(DeleteBehavior.Restrict);
             allocation.Property(row => row.Post).HasMaxLength(120);
             allocation.Property(row => row.LineTitle).HasMaxLength(160);
             allocation.Property(row => row.Amount).HasPrecision(12, 2);
@@ -364,7 +450,10 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         modelBuilder.Entity<FestivalReceiptAttachment>(attachment =>
         {
             attachment.HasKey(row => row.ReceiptId);
-            attachment.HasOne<FestivalReceipt>().WithOne().HasForeignKey<FestivalReceiptAttachment>(row => row.ReceiptId)
+            attachment
+                .HasOne<FestivalReceipt>()
+                .WithOne()
+                .HasForeignKey<FestivalReceiptAttachment>(row => row.ReceiptId)
                 .OnDelete(DeleteBehavior.Restrict);
             attachment.Property(row => row.Extension).HasMaxLength(5);
         });
@@ -418,12 +507,19 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         // participant removes their wishes (the previous system's code does that), and a schedule with wishes can't be deleted.
         modelBuilder.Entity<ScheduleSignup>(signup =>
         {
-            signup.HasKey(s => new { s.ParticipantId, s.ScheduleId, s.Role });
-            signup.HasOne(s => s.Participant)
+            signup.HasKey(s => new
+            {
+                s.ParticipantId,
+                s.ScheduleId,
+                s.Role,
+            });
+            signup
+                .HasOne(s => s.Participant)
                 .WithMany(p => p.Signups)
                 .HasForeignKey(s => s.ParticipantId)
                 .OnDelete(DeleteBehavior.Cascade);
-            signup.HasOne(s => s.Schedule)
+            signup
+                .HasOne(s => s.Schedule)
                 .WithMany(s => s.Signups)
                 .HasForeignKey(s => s.ScheduleId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -448,7 +544,8 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         modelBuilder.Entity<SignupSubmission>(submission =>
         {
             submission.HasIndex(s => s.Token).IsUnique();
-            submission.HasOne(s => s.Participant)
+            submission
+                .HasOne(s => s.Participant)
                 .WithMany()
                 .HasForeignKey(s => s.ParticipantId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -463,7 +560,8 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
             intent.Property(mail => mail.Language).HasMaxLength(2);
             intent.Property(mail => mail.Kind).HasConversion<string>().HasMaxLength(16);
             intent.Property(mail => mail.State).HasConversion<string>().HasMaxLength(20);
-            intent.HasOne(mail => mail.SignupSubmission)
+            intent
+                .HasOne(mail => mail.SignupSubmission)
                 .WithOne()
                 .HasForeignKey<SignupConfirmationMailIntent>(mail => mail.SignupSubmissionId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -475,11 +573,13 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         modelBuilder.Entity<ParticipantTicket>(ticket =>
         {
             ticket.HasKey(t => new { t.ParticipantId, t.TicketTypeId });
-            ticket.HasOne(t => t.Participant)
+            ticket
+                .HasOne(t => t.Participant)
                 .WithMany(p => p.Tickets)
                 .HasForeignKey(t => t.ParticipantId)
                 .OnDelete(DeleteBehavior.Cascade);
-            ticket.HasOne(t => t.TicketType)
+            ticket
+                .HasOne(t => t.TicketType)
                 .WithMany()
                 .HasForeignKey(t => t.TicketTypeId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -490,7 +590,8 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         modelBuilder.Entity<HeroForceCategory>(category =>
         {
             category.HasIndex(c => c.AvailabilityCategoryId).IsUnique();
-            category.HasOne(c => c.AvailabilityCategory)
+            category
+                .HasOne(c => c.AvailabilityCategory)
                 .WithMany()
                 .HasForeignKey(c => c.AvailabilityCategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -516,11 +617,31 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         modelBuilder.Entity<FoodType>().Property(food => food.Diet).HasConversion<string>();
         modelBuilder.Entity<FoodServing>().Property(serving => serving.MealPeriod).HasConversion<string>();
         modelBuilder.Entity<FoodServing>().HasIndex(serving => new { serving.Date, serving.MealPeriod }).IsUnique();
-        modelBuilder.Entity<FoodServing>().HasMany(serving => serving.FoodTypes).WithMany().UsingEntity("FoodServingTypes");
-        modelBuilder.Entity<FoodHandout>().HasOne(handout => handout.Order).WithMany(order => order.Handouts)
-            .HasForeignKey(handout => new { handout.ParticipantId, handout.FoodTypeId, handout.OrderDate });
-        modelBuilder.Entity<FoodOffer>().HasOne(offer => offer.Order).WithMany(order => order.Offers)
-            .HasForeignKey(offer => new { offer.ParticipantId, offer.FoodTypeId, offer.OrderDate });
+        modelBuilder
+            .Entity<FoodServing>()
+            .HasMany(serving => serving.FoodTypes)
+            .WithMany()
+            .UsingEntity("FoodServingTypes");
+        modelBuilder
+            .Entity<FoodHandout>()
+            .HasOne(handout => handout.Order)
+            .WithMany(order => order.Handouts)
+            .HasForeignKey(handout => new
+            {
+                handout.ParticipantId,
+                handout.FoodTypeId,
+                handout.OrderDate,
+            });
+        modelBuilder
+            .Entity<FoodOffer>()
+            .HasOne(offer => offer.Order)
+            .WithMany(order => order.Offers)
+            .HasForeignKey(offer => new
+            {
+                offer.ParticipantId,
+                offer.FoodTypeId,
+                offer.OrderDate,
+            });
 
         // The previous system deltagere_gdstilmeldinger: primary key (deltager_id, period, category_id), foreign keys without ON
         // DELETE CASCADE. Deleting a participant removes their availability (the previous system's code does that,
@@ -555,11 +676,13 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         // a wear type's prices before the type. A price that participants have ordered can't be deleted.
         modelBuilder.Entity<WearPrice>(price =>
         {
-            price.HasOne(p => p.WearType)
+            price
+                .HasOne(p => p.WearType)
                 .WithMany(w => w.Prices)
                 .HasForeignKey(p => p.WearTypeId)
                 .OnDelete(DeleteBehavior.Cascade);
-            price.HasOne(p => p.ParticipantCategory)
+            price
+                .HasOne(p => p.ParticipantCategory)
                 .WithMany()
                 .HasForeignKey(p => p.ParticipantCategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -578,12 +701,19 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         // CASCADE. The previous system has no way to delete an attribute, so the attribute side is RESTRICT here.
         modelBuilder.Entity<WearVariantAttribute>(variant =>
         {
-            variant.HasKey(v => new { v.WearTypeId, v.Variant, v.AttributeId });
-            variant.HasOne(v => v.WearType)
+            variant.HasKey(v => new
+            {
+                v.WearTypeId,
+                v.Variant,
+                v.AttributeId,
+            });
+            variant
+                .HasOne(v => v.WearType)
                 .WithMany(w => w.VariantAttributes)
                 .HasForeignKey(v => v.WearTypeId)
                 .OnDelete(DeleteBehavior.Cascade);
-            variant.HasOne(v => v.Attribute)
+            variant
+                .HasOne(v => v.Attribute)
                 .WithMany()
                 .HasForeignKey(v => v.AttributeId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -593,11 +723,13 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         // orders (the previous system's code does that, Deltagere::removeAllWear); an ordered price can't be deleted.
         modelBuilder.Entity<ParticipantWearOrder>(order =>
         {
-            order.HasOne(o => o.Participant)
+            order
+                .HasOne(o => o.Participant)
                 .WithMany(p => p.WearOrders)
                 .HasForeignKey(o => o.ParticipantId)
                 .OnDelete(DeleteBehavior.Cascade);
-            order.HasOne(o => o.WearPrice)
+            order
+                .HasOne(o => o.WearPrice)
                 .WithMany()
                 .HasForeignKey(o => o.WearPriceId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -607,11 +739,13 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         modelBuilder.Entity<ParticipantWearOrderAttribute>(attribute =>
         {
             attribute.HasKey(a => new { a.OrderId, a.AttributeId });
-            attribute.HasOne(a => a.Order)
+            attribute
+                .HasOne(a => a.Order)
                 .WithMany(o => o.Attributes)
                 .HasForeignKey(a => a.OrderId)
                 .OnDelete(DeleteBehavior.Cascade);
-            attribute.HasOne(a => a.Attribute)
+            attribute
+                .HasOne(a => a.Attribute)
                 .WithMany()
                 .HasForeignKey(a => a.AttributeId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -624,10 +758,7 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
         // wear type. "Alle" was a special attribute row; here it is a missing attribute, unique like any other.
         modelBuilder.Entity<WearImageLink>(link =>
         {
-            link.HasOne(l => l.WearImage)
-                .WithMany()
-                .HasForeignKey(l => l.WearImageId)
-                .OnDelete(DeleteBehavior.Cascade);
+            link.HasOne(l => l.WearImage).WithMany().HasForeignKey(l => l.WearImageId).OnDelete(DeleteBehavior.Cascade);
             link.HasOne(l => l.WearType)
                 .WithMany(w => w.ImageLinks)
                 .HasForeignKey(l => l.WearTypeId)
@@ -636,7 +767,14 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(l => l.AttributeId)
                 .OnDelete(DeleteBehavior.Restrict);
-            link.HasIndex(l => new { l.WearImageId, l.WearTypeId, l.AttributeId }).IsUnique().AreNullsDistinct(false);
+            link.HasIndex(l => new
+                {
+                    l.WearImageId,
+                    l.WearTypeId,
+                    l.AttributeId,
+                })
+                .IsUnique()
+                .AreNullsDistinct(false);
         });
     }
 }

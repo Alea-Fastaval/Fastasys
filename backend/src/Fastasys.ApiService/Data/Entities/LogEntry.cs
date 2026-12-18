@@ -3,15 +3,10 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Fastasys.ApiService.Data.Entities;
 
 [Table("logEntries")]
-public class LogEntry
+public class LogEntry(int level, string message)
 {
     public int Id { get; set; }
-    public int Level { get; set; }
-    public string Message { get; set; } = string.Empty;
-
-    public LogEntry(int level, string message)
-    {
-        Level = level;
-        Message = message;
-    }
+    public int Level { get; set; } = level;
+    public string Message { get; set; } = message;
+    public DateTime DateTime { get; set; } = DateTime.UtcNow;
 }
