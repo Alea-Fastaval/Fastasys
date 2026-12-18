@@ -125,6 +125,7 @@ export function compareTranslations(da, en, references, required = new Set(), dy
 }
 
 export function isProductionSource(path) {
+  path = path.replaceAll('\\', '/');
   return (
     /\.(?:ts|html)$/.test(path) &&
     !/\.(?:spec|test|d)\.ts$/.test(path) &&

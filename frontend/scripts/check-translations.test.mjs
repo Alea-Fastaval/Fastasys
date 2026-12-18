@@ -74,6 +74,7 @@ test('a key only mentioned in test fixtures, specs or locale JSON is not referen
     'src/test-providers.ts',
     'src/test-setup.ts',
     'src/app/fixtures/demo.html',
+    'src\\app\\fixtures\\demo.html',
     'src/app/testing/demo.ts',
     'public/assets/i18n/da.json',
   ]) {
