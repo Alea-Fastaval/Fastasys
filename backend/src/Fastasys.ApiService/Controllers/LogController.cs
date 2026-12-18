@@ -1,10 +1,12 @@
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers
 {
+    [Authorize(Policy = "LogView")]
     [Route("api/[controller]")]
     [ApiController]
     public sealed class LogController(FastasysDbContext db) : ControllerBase

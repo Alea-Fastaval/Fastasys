@@ -155,7 +155,8 @@ builder
         "food_marketplace_view",
         "food_marketplace_edit"
     )
-    .AddPolicy("FoodParticipantLookup", "food_participant_edit", "food_distribute_edit", "food_marketplace_edit");
+    .AddPolicy("FoodParticipantLookup", "food_participant_edit", "food_distribute_edit", "food_marketplace_edit")
+    .AddPolicy("LogView", "syslog_view");
 
 // Add Controllers, EndpointsApiExplorer & SwaggerGen documentation metadata
 builder

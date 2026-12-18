@@ -36,14 +36,9 @@ class LoggingPersistenceLogger(FastasysDbContext db) : ILogger
         Func<TState, Exception?, string> formatter
     )
     {
-        Console.WriteLine("LoggingPersistenceLogger.log");
-        if (!IsEnabled(logLevel))
+        if (IsEnabled(logLevel))
         {
-            return;
-        }
-        else
-        {
-            db.Add(new LogEntry((int)logLevel, formatter(state, exception)));
+            db.LogEntries.Add(new LogEntry((int)logLevel, formatter(state, exception)));
             db.SaveChanges();
         }
     }

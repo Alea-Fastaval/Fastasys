@@ -1,4 +1,44 @@
-<h1>HI, welcome to the logging page</h1>
-<p>entries direct: {{logEntryCount()}}</p>
+<div class="form-field">
+  <label for="log.filter">{{ 'log.filter' | translate }}</label>
+  <app-input [ngModel]="filter()" (ngModelChange)="readLogEntries()" />
+</div>
 
-<p>entries indirect: {{logEntries().length}}</p>
+<div class="form-field">
+  <label for="log.pagesize">{{ 'log.pagesize' | translate }}</label>
+  <app-select
+    inputId="selectPageSize"
+    [options]="pageSizeOptions"
+    [value]="pageSize()"
+    (valueChange)="pageSize.set($event); readLogEntries()"
+  />
+</div>
+
+<div class="form-field">
+  <label for="log.loglevel">{{ 'log.loglevel' | translate }}</label>
+  <app-select
+    inputId="selectMinLogLevel"
+    [options]="logLevelOptions"
+    [value]="logLevel()"
+    (valueChange)="pageSize.set($event); readLogEntries()"
+  />
+</div>
+
+<app-table
+  #logTable="fastasysTable"
+  [data]="logEntries()"
+  [columns]="tableColumns()"
+  [showPagination]="false"
+  [loading]="loading()"
+  [attr.aria-busy]="loading()"
+  size="default"
+>
+  <ng-template #tableBody>
+    @for (row of logEntries(); track row.id) {
+    <tr>
+      <td>{{ row.dateTime }}</td>
+      <td>{{ displayLogLevel(row.level) }}</td>
+      <td>{{ row.message }}</td>
+    </tr>
+    }
+  </ng-template>
+</app-table>
