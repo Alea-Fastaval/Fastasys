@@ -2421,6 +2421,33 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("id_card_template_items");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LoanItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AvailableQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("TotalQuantity")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("LoanItems");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LodgingAssignment", b =>
                 {
                     b.Property<int>("ParticipantId")
@@ -2475,7 +2502,7 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("lodging_group_members", (string)null);
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LoanItem", b =>
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LogEntry", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -2483,23 +2510,19 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("AvailableQuantity")
+                    b.Property<DateTime>("DateTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Level")
                         .HasColumnType("integer");
 
-                    b.Property<string>("Description")
+                    b.Property<string>("Message")
                         .IsRequired()
                         .HasColumnType("text");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("TotalQuantity")
-                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
-                    b.ToTable("LoanItems");
+                    b.ToTable("logEntries");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Newsletter", b =>
@@ -3655,11 +3678,12 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("IsDefaultLodgingRoom")
                         .IsUnique()
-                        .HasFilter(AddLodgingPlanner.RoomDefaultFilter);
+                        .HasFilter(" \"IsDefaultLodgingRoom\" ");
 
                     b.ToTable("Rooms", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Rooms_LodgingType", AddLodgingPlanner.RoomTypeConstraint);
+                            t.HasCheckConstraint("CK_Rooms_LodgingType", "(\"LodgingRoomType\" IS NULL OR \"LodgingRoomType\" IN ('regular', 'sober', 'youth', 'organizer', 'family'))\nAND (NOT \"IsDefaultLodgingRoom\" OR (\"AllowsSleeping\" AND \"SleepingCapacity\" > 0\n    AND \"LodgingRoomType\" IS NOT NULL AND \"LodgingRoomType\" = 'regular'))");
+
                             t.HasCheckConstraint("CK_Rooms_SleepingCapacity", "(\"AllowsSleeping\" AND \"SleepingCapacity\" IS NOT NULL AND \"SleepingCapacity\" >= 0) OR (NOT \"AllowsSleeping\" AND \"SleepingCapacity\" IS NULL)");
                         });
                 });
@@ -4919,31 +4943,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Template");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaAssignment", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", null)
-                        .WithMany("Contacts")
-                        .HasForeignKey("AreaId", "Year")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerArea", "Area")
-                        .WithMany()
-                        .HasForeignKey("AreaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Area");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LodgingAssignment", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
@@ -4975,6 +4974,31 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaAssignment", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", null)
+                        .WithMany("Contacts")
+                        .HasForeignKey("AreaId", "Year")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerArea", "Area")
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Area");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>
