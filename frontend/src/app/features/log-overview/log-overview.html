@@ -1,19 +1,24 @@
 <h1>{{ (isAudit ? 'nav.auditHistory' : 'nav.loggingOverview') | translate }}</h1>
 
 <form class="log-filters" (ngSubmit)="applyFilters()">
-  <app-input
-    [label]="(isAudit ? 'log.searchHistory' : 'log.filter') | translate"
-    [ngModel]="filter()"
-    (ngModelChange)="filter.set($event ?? '')"
-    name="logFilter"
-    type="search"
-    maxlength="100"
-  />
+  <div class="log-search-field">
+    <app-icon type="search" />
+    <app-input
+      [ariaLabel]="(isAudit ? 'log.searchHistory' : 'log.filter') | translate"
+      [placeholder]="'log.searchPlaceholder' | translate"
+      [ngModel]="filter()"
+      (ngModelChange)="filter.set($event ?? '')"
+      name="logFilter"
+      type="search"
+      enterkeyhint="search"
+      maxlength="100"
+    />
+  </div>
   @if (isAudit) {
   <div>
-    <label for="log-action">{{ 'log.auditAction' | translate }}</label>
     <app-select
       inputId="log-action"
+      [ariaLabel]="'log.auditAction' | translate"
       [options]="auditActionOptions()"
       [value]="auditAction()"
       (valueChange)="auditAction.set($event ?? ''); applyFilters()"
@@ -24,6 +29,7 @@
     <label for="log-level">{{ 'log.minimumLevel' | translate }}</label>
     <app-select
       inputId="log-level"
+      [ariaLabel]="'log.minimumLevel' | translate"
       [options]="logLevelOptions()"
       [value]="logLevel()"
       (valueChange)="setLevel($event)"
@@ -84,7 +90,9 @@
       <td class="compact-cell">
         <time [attr.datetime]="row.dateTime">{{ row.dateTime | date: 'dd/MM/yyyy HH:mm:ss' }}</time>
       </td>
-      <td class="compact-cell">{{ 'log.level' + row.level | translate }}</td>
+      <td class="compact-cell">
+        <app-badge [variant]="logLevels[row.level] ?? 'neutral'">{{ 'log.level' + row.level | translate }}</app-badge>
+      </td>
       <td>
         @if (row.description; as description) {
         <span tabindex="0" [appTooltip]="description.endpoint">

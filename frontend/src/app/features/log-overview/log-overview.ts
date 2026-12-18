@@ -4,7 +4,7 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, CanActivateFn, Router } from '@angular/router';
-import { Button, Input, Select, SelectOption, Table, TableColumn, Tooltip } from '@shared/components';
+import { Badge, Button, Icon, Input, Select, SelectOption, Table, TableColumn, Tooltip } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { AUDIT_LOG_PRIVILEGES, LOGGING_PRIVILEGES } from '@shared/types/log-privileges';
@@ -43,7 +43,7 @@ export const auditViewGuard: CanActivateFn = () =>
 
 @Component({
   selector: 'app-festival-log',
-  imports: [Button, Table, FormsModule, TranslatePipe, Input, Select, DatePipe, Tooltip],
+  imports: [Badge, Button, Icon, Table, FormsModule, TranslatePipe, Input, Select, DatePipe, Tooltip],
   templateUrl: './log-overview.html',
   styleUrl: './log-overview.scss',
 })
@@ -73,8 +73,12 @@ export class LogOverviewComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly failed = signal(false);
 
+  protected readonly logLevels = ['neutral', 'neutral', 'primary', 'warning', 'danger', 'danger'] as const;
   protected readonly logLevelOptions = computed<SelectOption<number>[]>(() =>
-    [0, 3, 4].map(value => ({ value, label: this.i18n.translate('log.level' + value) })),
+    this.logLevels.map((_, value) => ({
+      value,
+      label: this.i18n.translate(value === 0 ? 'log.allLevels' : 'log.level' + value),
+    })),
   );
   protected readonly auditActionOptions = computed<SelectOption<string>[]>(() =>
     ['', ...auditActions].map(value => ({

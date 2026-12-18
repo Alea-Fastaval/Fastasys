@@ -80,6 +80,34 @@ describe('LogOverviewComponent', () => {
     expect(text).not.toContain('Rooms.GetRoom');
   });
 
+  it('presents the severity pill and sends the selected minimum in ascending order', () => {
+    const { fixture, http, element } = render(false);
+    http
+      .expectOne(request => request.url === '/api/log')
+      .flush({
+        items: [{ id: 1, dateTime: '2026-12-18T21:00:00Z', level: 3, message: 'HTTP 400' }],
+        total: 1,
+      });
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-badge .warning')?.textContent?.trim()).toBe('log.level3');
+    expect(element.querySelector('.log-search-field app-icon')?.getAttribute('type')).toBe('search');
+    const search = element.querySelector<HTMLInputElement>('input[type=search]');
+    expect(search?.placeholder).toBe('log.searchPlaceholder');
+    expect(search?.getAttribute('aria-label')).toBe('log.filter');
+    expect(element.querySelector('.log-search-field label')).toBeNull();
+
+    const level = fixture.debugElement
+      .queryAll(By.directive(Select))
+      .map(node => node.componentInstance as Select<number>)
+      .find(select => select.inputId() === 'log-level');
+    expect(level?.options().map(option => option.value)).toEqual([0, 1, 2, 3, 4, 5]);
+    level?.valueChange.emit(4);
+    http
+      .expectOne(request => request.url === '/api/log' && request.params.get('logLevel') === '4')
+      .flush({ items: [], total: 0 });
+  });
+
   it('sends an audit action filter to the server and resets pagination', () => {
     const { fixture, http } = render(true);
     http.expectOne(request => request.url === '/api/log/audit').flush({ items: [], total: 0 });
