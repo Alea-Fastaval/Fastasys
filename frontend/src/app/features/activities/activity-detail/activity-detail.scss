@@ -244,8 +244,8 @@ tr.failed {
     white-space: nowrap;
   }
 
-  .seat-action app-button {
-    cursor: pointer;
+  .seat-action app-button + app-button {
+    margin-inline-start: 0.25rem;
   }
 
   .karma {

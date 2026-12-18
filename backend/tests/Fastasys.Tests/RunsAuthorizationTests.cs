@@ -86,6 +86,7 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
             ct
         );
         var removeSeat = await client.DeleteAsync("/api/runs/1/seats/1", ct);
+        var promoteSeat = await client.PutAsync("/api/runs/1/seats/1/game-master", null, ct);
 
         Assert.Equal(HttpStatusCode.OK, list.StatusCode);
         // Allowed to read; the schedule doesn't exist
@@ -109,6 +110,7 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
         Assert.Equal(HttpStatusCode.Forbidden, delete.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, addSeat.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, removeSeat.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, promoteSeat.StatusCode);
     }
 
     [Fact]
@@ -153,10 +155,14 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
 
         var addSeat = await scheduler.PostAsJsonAsync(
             $"/api/runs/{run.Id}/seats",
-            new CreateRunSeatDto(participant.Id, RunSeatRole.GameMaster),
+            new CreateRunSeatDto(participant.Id, RunSeatRole.Player),
             ct
         );
         Assert.Equal(HttpStatusCode.OK, addSeat.StatusCode);
+
+        var promoteUrl = $"/api/runs/{run.Id}/seats/{participant.Id}/game-master";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsync(promoteUrl, null, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await scheduler.PutAsync(promoteUrl, null, ct)).StatusCode);
 
         // The role is serialized by name and a GM without preferences has zero karma
         Assert.Equal(HttpStatusCode.Forbidden,
