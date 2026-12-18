@@ -161,19 +161,12 @@ public class UsersController(FastasysDbContext db) : ControllerBase
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
         }
 
-        // Update Roles
-        db.UserRoles.RemoveRange(user.UserRoles);
-        if (dto.RoleIds != null && dto.RoleIds.Any())
-        {
-            foreach (var rId in dto.RoleIds.Distinct())
-            {
-                var roleExists = await db.Roles.AnyAsync(r => r.Id == rId);
-                if (roleExists)
-                {
-                    db.UserRoles.Add(new UserRole { UserId = user.Id, RoleId = rId });
-                }
-            }
-        }
+        var roleIds = dto.RoleIds ?? [];
+        var requested = await db.Roles.Where(role => roleIds.Contains(role.Id)).Select(role => role.Id).ToListAsync();
+        var existingRoles = user.UserRoles.Select(link => link.RoleId).ToHashSet();
+        db.UserRoles.RemoveRange(user.UserRoles.Where(link => !requested.Contains(link.RoleId)).ToArray());
+        foreach (var roleId in requested.Except(existingRoles))
+            user.UserRoles.Add(new UserRole { RoleId = roleId });
 
         await db.SaveChangesAsync();
 
@@ -293,17 +286,13 @@ public class UsersController(FastasysDbContext db) : ControllerBase
         role.Name = dto.Name.Trim();
         role.Description = dto.Description?.Trim() ?? string.Empty;
 
-        db.RolePrivileges.RemoveRange(role.RolePrivileges);
-        if (dto.PrivilegeIds != null && dto.PrivilegeIds.Any())
-        {
-            foreach (var pId in dto.PrivilegeIds.Distinct())
-            {
-                if (await db.Privileges.AnyAsync(p => p.Id == pId))
-                {
-                    db.RolePrivileges.Add(new RolePrivilege { RoleId = role.Id, PrivilegeId = pId });
-                }
-            }
-        }
+        var privilegeIds = dto.PrivilegeIds ?? [];
+        var requested = await db.Privileges
+            .Where(privilege => privilegeIds.Contains(privilege.Id)).Select(privilege => privilege.Id).ToListAsync();
+        var existingPrivileges = role.RolePrivileges.Select(link => link.PrivilegeId).ToHashSet();
+        db.RolePrivileges.RemoveRange(role.RolePrivileges.Where(link => !requested.Contains(link.PrivilegeId)).ToArray());
+        foreach (var privilegeId in requested.Except(existingPrivileges))
+            role.RolePrivileges.Add(new RolePrivilege { PrivilegeId = privilegeId });
 
         await db.SaveChangesAsync();
 
