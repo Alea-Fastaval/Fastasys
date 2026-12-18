@@ -53,6 +53,8 @@ public static class DbSeeder
             ("Edit Name Tag Template", "tag_template_edit"),
             ("Edit Participant", "participant_edit"),
             ("Edit Room", "room_edit"),
+            ("View Lodging", "lodging_view"),
+            ("Edit Lodging", "lodging_edit"),
             ("Edit Venue Maps", "room_map_edit"),
             ("Edit Run", "run_edit"),
             ("Edit Signup Form", "signup_form_edit"),

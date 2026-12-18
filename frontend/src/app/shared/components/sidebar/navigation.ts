@@ -11,6 +11,7 @@ import {
   FOOD_PICKUP,
   FOOD_WORKSPACE,
   HERO_FORCE_VIEW,
+  LODGING_VIEW,
   PARTICIPANT_EDIT,
   PARTICIPANT_VIEW,
   SALES_OUTLET_VIEW,
@@ -53,6 +54,7 @@ export const navigation: readonly NavigationItem[] = [
         queryParams: { showSearch: 'true' },
         privileges: PARTICIPANT_VIEW,
       },
+      { label: 'nav.lodging', path: '/participants/overnight', privileges: LODGING_VIEW },
       { label: 'organizerDirectory.title', path: '/participants/organizers', privileges: PARTICIPANT_VIEW },
       { label: 'participants.createTitle', path: '/participants/new', privileges: PARTICIPANT_EDIT },
       // The previous system: Infonaut and Admin. Here participant editors and the check-in privilege (agreed 2026-12-08).

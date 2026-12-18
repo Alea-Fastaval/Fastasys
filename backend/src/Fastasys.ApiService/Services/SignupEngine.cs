@@ -993,6 +993,17 @@ public static class SignupEngine
                         AddError(pageKey, new JsonObject { ["type"] = "unknown_sleeping_area", ["id"] = key });
                         return 0;
                     }
+                    // Keep the organizer restriction even if a customized form omitted its display rule.
+                    if (
+                        (area == SleepingArea.Organizer
+                            && (categoryId ?? (participant.Id != 0 ? participant.CategoryId : null))
+                                != ParticipantCategory.OrganizerId)
+                        || (age < ageKid && HasFamilyLodging(pageKey) && area != SleepingArea.Family)
+                    )
+                    {
+                        AddError(pageKey, new JsonObject { ["type"] = "input_disabled", ["id"] = key });
+                        return 0;
+                    }
                     if (!sleepingAreas.Contains(area))
                         sleepingAreas.Add(area);
                     price = 0;
@@ -1476,6 +1487,11 @@ public static class SignupEngine
             );
         }
 
+        private const string FamilyLodgingField = "sleeping_area:family";
+
+        private bool HasFamilyLodging(string pageKey) =>
+            formItems.TryGetValue(FamilyLodgingField, out var item) && item.Page == pageKey;
+
         // sleeping:partout or sleeping:<day number>. Alea membership plays no part (agreed 2026-12-06).
         private bool ApplySleeping(string pageKey, string key, string item, string text, out decimal price)
         {
@@ -1485,11 +1501,26 @@ public static class SignupEngine
                 return false;
             }
 
+            // The configured Family option is tied to the all-nights ticket. Do not silently sell a child a
+            // standard bed or single night when the entry form offers lodging exclusively in FastaFamily.
+            var family =
+                item == "partout"
+                && formItems.TryGetValue(FamilyLodgingField, out var familyItem)
+                && familyItem.Page == pageKey
+                && (
+                    IsEnabled(familyItem)
+                        ? TextOf(signup[pageKey]?[FamilyLodgingField]) == "on"
+                        : participant.Id != 0 && WasTicked(FamilyLodgingField)
+                );
+            if (age < ageKid && HasFamilyLodging(pageKey) && !family)
+            {
+                AddError(pageKey, new JsonObject { ["type"] = "family_sleeping_required", ["id"] = key });
+                return false;
+            }
+
             var details = new JsonObject { ["organizer"] = IsOrganizer };
             if (item == "partout")
             {
-                // The previous system reads FastaFamily from the same page
-                var family = TextOf(signup[pageKey]?["sleeping_area:family"]) == "on";
                 var organizer = !family && age >= ageKid && IsOrganizer;
                 return AddTicket(
                     PickTicket(

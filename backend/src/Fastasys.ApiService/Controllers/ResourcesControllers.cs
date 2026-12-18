@@ -17,11 +17,13 @@ public record RoomDto(int Id, string Name, string Location, int Capacity, string
     public int PhotoCount { get; init; }
     public bool AllowsSleeping { get; init; }
     public int? SleepingCapacity { get; init; }
+    public string? LodgingRoomType { get; init; }
+    public bool IsDefaultLodgingRoom { get; init; }
 }
 
 public record RoomFieldsDto(string? Name, string? Location, int? Capacity, string? Description,
     IReadOnlyList<RoomAttributeAssignmentDto?>? Attributes = null, bool? AllowsSleeping = null, int? SleepingCapacity = null,
-    bool? IsBookable = null);
+    bool? IsBookable = null, string? LodgingRoomType = null, bool? IsDefaultLodgingRoom = null, string? LodgingImpactToken = null);
 
 public record RoomAttributeAssignmentDto(int DefinitionId, JsonElement Value);
 public record BookingRoomOptionDto(int Id, string Name, string Location);
@@ -101,12 +103,36 @@ public class RoomsController(FastasysDbContext db, IOptions<ConventionOptions> c
     public Task<ActionResult<RoomDto>> UpdateRoom(int id, RoomFieldsDto dto, CancellationToken ct) =>
         SaveRoom(id, dto, ct);
 
+    [HttpGet("{id:int}/lodging-impact")]
+    [Authorize(Policy = "RoomEdit")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<LodgingConflict[]>> GetLodgingImpact(int id, int? sleepingCapacity, CancellationToken ct)
+    {
+        if (sleepingCapacity is < 0 or > MaxCapacity)
+            return BadRequest(new { code = "invalid_sleeping_capacity" });
+        var room = await db.Rooms.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
+        if (room is null)
+            return NotFound();
+
+        var current = LodgingPlanner.Capacity(room);
+        var target = sleepingCapacity ?? 0;
+        var conflicts = target < current ? await CapacityImpact(id, target, ct) : [];
+        Response.Headers["X-Lodging-Impact-Token"] = LodgingPlanner.ImpactToken(id, current, target, conflicts);
+        return conflicts;
+    }
+
+    private async Task<LodgingConflict[]> CapacityImpact(int id, int target, CancellationToken ct)
+    {
+        var calendar = await LodgingPlanner.ReadCalendar(db, convention.Value, ct);
+        return await LodgingPlanner.FindConflicts(db, calendar.Nights, ct, id, target);
+    }
+
     private async Task<ActionResult<RoomDto>> SaveRoom(int? id, RoomFieldsDto dto, CancellationToken ct)
     {
         if (!TryReadFields(dto, out var fields))
             return BadRequest(new { reason = "invalidRoom" });
 
-        await using var transaction = dto.Attributes is not null ? await RoomAttributeWrites.Begin(db, ct) : null;
+        await using var transaction = await LodgingWrites.Begin(db, ct);
         try
         {
             var room = id.HasValue
@@ -117,8 +143,33 @@ public class RoomsController(FastasysDbContext db, IOptions<ConventionOptions> c
 
             var allowsSleeping = dto.AllowsSleeping ?? room.AllowsSleeping;
             var sleepingCapacity = allowsSleeping ? dto.SleepingCapacity ?? room.SleepingCapacity : null;
-            if (allowsSleeping && sleepingCapacity is not (>= 0 and <= MaxCapacity))
+            if (dto.SleepingCapacity is < 0 or > MaxCapacity || allowsSleeping && sleepingCapacity is not (>= 0 and <= MaxCapacity))
                 return BadRequest(new { code = "invalid_sleeping_capacity" });
+
+            var roomType = dto.LodgingRoomType is null ? room.LodgingRoomType : dto.LodgingRoomType.Trim().ToLowerInvariant();
+            if (roomType == "")
+                roomType = null;
+            if (roomType is not null && !LodgingPlanner.IsRoomType(roomType))
+                return BadRequest(new { code = "invalid_lodging_room_type" });
+
+            var targetCapacity = sleepingCapacity ?? 0;
+            var qualifiesAsDefault = roomType == "regular" && targetCapacity > 0;
+            if (dto.IsDefaultLodgingRoom == true && !qualifiesAsDefault)
+                return BadRequest(new { code = "invalid_default_lodging_room" });
+            var isDefault = qualifiesAsDefault && (dto.IsDefaultLodgingRoom ?? room.IsDefaultLodgingRoom);
+            if (isDefault && await db.Rooms.AnyAsync(item => item.Id != id && item.IsDefaultLodgingRoom, ct))
+                return Conflict(new { code = "lodging_default_already_exists" });
+
+            if (id is int existingId && targetCapacity < LodgingPlanner.Capacity(room))
+            {
+                var conflicts = await CapacityImpact(existingId, targetCapacity, ct);
+                if (conflicts.Length > 0)
+                {
+                    var impactToken = LodgingPlanner.ImpactToken(existingId, LodgingPlanner.Capacity(room), targetCapacity, conflicts);
+                    if (dto.LodgingImpactToken != impactToken)
+                        return Conflict(new { code = "lodging_capacity_confirmation_required", conflicts, impactToken });
+                }
+            }
 
             if (dto.Attributes is not null && !await TryApplyAttributes(room, dto.Attributes, ct))
                 return BadRequest(new { code = "invalid_room_attributes" });
@@ -129,6 +180,8 @@ public class RoomsController(FastasysDbContext db, IOptions<ConventionOptions> c
                 room.IsBookable = isBookable;
             room.AllowsSleeping = allowsSleeping;
             room.SleepingCapacity = sleepingCapacity;
+            room.LodgingRoomType = roomType;
+            room.IsDefaultLodgingRoom = isDefault;
             if (!id.HasValue)
                 db.Rooms.Add(room);
 
@@ -217,19 +270,23 @@ public class RoomsController(FastasysDbContext db, IOptions<ConventionOptions> c
     [Authorize(Policy = "RoomEdit")]
     public async Task<IActionResult> DeleteRoom(int id, CancellationToken ct)
     {
+        await using var transaction = await LodgingWrites.Begin(db, ct);
         var room = await db.Rooms.Include(item => item.Attributes).SingleOrDefaultAsync(item => item.Id == id, ct);
         if (room is null)
             return NotFound();
 
         // Both actual bookings and meeting-room assignments must survive an attempted deletion.
         if (await db.Runs.AnyAsync(run => run.RoomId == id, ct) ||
-            await db.Schedules.AnyAsync(schedule => schedule.RoomId == id, ct))
+            await db.Schedules.AnyAsync(schedule => schedule.RoomId == id, ct) ||
+            await db.LodgingAssignments.AnyAsync(assignment => assignment.RoomId == id, ct))
             return RoomInUse();
 
         db.Rooms.Remove(room);
         try
         {
             await db.SaveChangesAsync(ct);
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -274,6 +331,8 @@ public class RoomsController(FastasysDbContext db, IOptions<ConventionOptions> c
             PhotoCount = photoCount,
             AllowsSleeping = room.AllowsSleeping,
             SleepingCapacity = room.SleepingCapacity,
+            LodgingRoomType = room.LodgingRoomType,
+            IsDefaultLodgingRoom = room.IsDefaultLodgingRoom,
             Attributes = room.Attributes.OrderBy(value => value.DefinitionId).Select(value => new RoomAttributeAssignmentDto(
                 value.DefinitionId,
                 JsonSerializer.SerializeToElement(value.BooleanValue is bool flag ? (object)flag

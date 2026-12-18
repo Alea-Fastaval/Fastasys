@@ -799,6 +799,33 @@ public class SignupEngineTests
         Assert.Equal(family ? new[] { SleepingArea.Family } : [], participant.SleepingAreas);
     }
 
+    [Theory]
+    [InlineData("sleeping:1")]
+    [InlineData("sleeping:partout")]
+    public void ChildLodgingRequiresTheConfiguredFamilyPass(string ticket)
+    {
+        var (outcome, _) = Apply(Valid("entry", new JsonObject { [ticket] = "on" }, birthDate: Child));
+
+        Assert.Contains("family_sleeping_required", ErrorTypes(outcome, "entry"));
+        Assert.Empty(outcome.Plan.TicketTypeIds);
+    }
+
+    [Fact]
+    public void ChildFamilySignupCannotAlsoChooseTheStandardDorm()
+    {
+        var entry = new JsonObject
+        {
+            ["sleeping:partout"] = "on",
+            ["sleeping_area:family"] = "on",
+            ["sleeping_area:regular"] = "on",
+        };
+
+        var (outcome, participant) = Apply(Valid("entry", entry, birthDate: Child));
+
+        Assert.Equal(["input_disabled"], ErrorTypes(outcome, "entry"));
+        Assert.Equal([SleepingArea.Family], participant.SleepingAreas);
+    }
+
     [Fact]
     public void ATicketThatDependsOnAge_NeedsTheBirthDate()
     {
@@ -999,6 +1026,30 @@ public class SignupEngineTests
 
         Assert.Equal([SleepingArea.Regular], participant.SleepingAreas);
         AssertJson("""[{"type":"unknown_sleeping_area","id":"sleeping_area:attic"}]""", outcome.Errors["entry"]);
+    }
+
+    [Theory]
+    [InlineData("Deltager", false)]
+    [InlineData("Arrangør", true)]
+    public void OnlyAnOrganizerCanChooseTheOrganizerDormWithoutAFormRule(string category, bool allowed)
+    {
+        var context = WithItems("entry", Item("sleeping_area:organizer", type: "checkbox"));
+        var signup = Valid("entry", new JsonObject { ["sleeping_area:organizer"] = "on" }, category);
+
+        var (outcome, participant) = Apply(signup, context);
+
+        Assert.Equal(allowed, participant.SleepingAreas.Contains(SleepingArea.Organizer));
+        if (allowed)
+        {
+            Assert.False(outcome.HasErrors);
+        }
+        else
+        {
+            AssertJson(
+                """[{"type":"input_disabled","id":"sleeping_area:organizer"}]""",
+                outcome.Errors["entry"]
+            );
+        }
     }
 
     // --- Food ---

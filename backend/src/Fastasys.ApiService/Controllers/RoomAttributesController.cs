@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +41,7 @@ public class RoomAttributesController(FastasysDbContext db) : ControllerBase
     [Authorize(Policy = "RoomEdit")]
     public async Task<IActionResult> DeleteDefinition(int id, CancellationToken ct)
     {
+        await using var transaction = await LodgingWrites.Begin(db, ct);
         var definition = await db.RoomAttributeDefinitions.FindAsync([id], ct);
         if (definition is null)
             return NotFound();
@@ -51,6 +53,8 @@ public class RoomAttributesController(FastasysDbContext db) : ControllerBase
         try
         {
             await db.SaveChangesAsync(ct);
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -70,9 +74,8 @@ public class RoomAttributesController(FastasysDbContext db) : ControllerBase
         if (name is null || name.Length is 0 or > 100 || input.Type is not ("boolean" or "integer" or "text" or "longText" or "dropdown"))
             return BadRequest(new { code = "invalid_attribute_definition" });
 
-        // A type change and a room assignment both read each other's data. Serializable
-        // transactions prevent either from committing based on an outdated snapshot.
-        await using var transaction = await RoomAttributeWrites.Begin(db, ct);
+        // Serialize with room edits, which validate the same definitions and options.
+        await using var transaction = await LodgingWrites.Begin(db, ct);
         try
         {
             var definition = id.HasValue ? await db.RoomAttributeDefinitions.FindAsync([id.Value], ct) : new RoomAttributeDefinition();

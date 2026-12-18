@@ -170,3 +170,18 @@
     }
   }
 }
+
+.fs-menu-warning {
+  display: inline-grid;
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  place-items: center;
+  margin-inline-start: 0.3rem;
+  border-radius: 50%;
+  background: #b42318;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}

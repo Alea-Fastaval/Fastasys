@@ -17,6 +17,7 @@ import {
   HERO_FORCE_VIEW,
   PARTICIPANT_EDIT,
   PARTICIPANT_VIEW,
+  LODGING_VIEW,
   SALES_OUTLET_VIEW,
   SCENARIO_VOTE_VIEW,
 } from '@shared/types/module-privileges';
@@ -163,6 +164,13 @@ export const routes: Routes = [
     component: OutstandingPaymentsComponent,
     canActivate: [authGuard, accountingViewGuard],
     data: { page: ['nav.participants', 'nav.outstandingPayments'] },
+  },
+  {
+    path: 'participants/overnight',
+    loadComponent: () =>
+      import('./features/participants/sleep-planning/sleep-planning').then(module => module.SleepPlanningComponent),
+    canActivate: [requireAnyPrivilege(LODGING_VIEW)],
+    data: { page: ['nav.participants', 'nav.lodging'] },
   },
   {
     path: 'participants/:id',

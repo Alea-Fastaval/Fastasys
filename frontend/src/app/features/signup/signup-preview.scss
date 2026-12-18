@@ -443,3 +443,140 @@ button:disabled {
 .step-fields app-select {
   --app-select-native-height: 2.75rem;
 }
+
+.night-option {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--fs-divider);
+  border-radius: 0.55rem;
+  min-block-size: 2.75rem;
+  background: var(--fs-surface);
+}
+
+.night-option:has(input:checked) {
+  border-color: var(--fs-primary);
+  background: var(--fs-selected);
+}
+
+.dorm-intro,
+.dorm-policy {
+  margin: 0;
+}
+
+.dorm-policy {
+  padding: 0.75rem;
+  border-inline-start: 3px solid var(--fs-primary);
+  background: var(--fs-selected);
+}
+
+.dorm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.7rem;
+}
+
+.dorm {
+  position: relative;
+  min-inline-size: 0;
+  overflow: hidden;
+  border-radius: var(--fs-card-radius, 0.65rem);
+  border: 1px solid var(--fs-divider);
+  background: var(--fs-surface);
+}
+
+.dorm-selected {
+  border-color: var(--fs-primary);
+  background: var(--fs-selected);
+}
+
+.dorm-art {
+  --dorm-tone: #c78832;
+  color: var(--fs-text);
+  background:
+    radial-gradient(ellipse at 70% 8%, color-mix(in srgb, var(--dorm-tone) 55%, transparent), transparent 80%),
+    color-mix(in srgb, var(--dorm-tone) 23%, var(--fs-surface));
+  display: grid;
+  place-items: center;
+}
+
+.dorm-art svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 3.75rem;
+}
+
+.dorm[data-area='sober'] .dorm-art {
+  --dorm-tone: #4a8f84;
+}
+.dorm[data-area='youth'] .dorm-art {
+  --dorm-tone: #8c82bb;
+}
+.dorm[data-area='organizer'] .dorm-art {
+  --dorm-tone: #80955d;
+}
+.dorm[data-area='family'] .dorm-art {
+  --dorm-tone: #d78a77;
+}
+
+.dorm-suspended .dorm-art {
+  filter: saturate(0.35);
+}
+
+.dorm-body {
+  padding: 0.45rem 0.7rem 0.7rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.dorm-title {
+  color: var(--fs-text);
+  font-weight: 650;
+}
+
+.dorm-title::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  cursor: pointer;
+}
+
+.dorm-suspended .dorm-title::after {
+  cursor: not-allowed;
+}
+
+.dorm-title input {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0.55rem;
+  inset-inline-end: 0.55rem;
+  margin: 0;
+}
+
+.dorm:has(.dorm-title input:focus-visible) {
+  outline: 2px solid var(--fs-primary);
+  outline-offset: 2px;
+}
+
+.dorm:not(.dorm-suspended):hover {
+  border-color: var(--fs-primary);
+}
+
+.dorm-body details {
+  position: relative;
+  z-index: 1;
+}
+
+.dorm-body p,
+.dorm-body details {
+  margin: 0;
+  color: var(--fs-muted);
+  font-size: 0.875rem;
+}
+
+.dorm-body details p {
+  margin-block-start: 0.45rem;
+  white-space: pre-line;
+}
+
+.dorm-body summary {
+  cursor: pointer;
+}

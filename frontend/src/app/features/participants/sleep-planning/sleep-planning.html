@@ -1,0 +1,492 @@
+<div class="page-container sleeping-page">
+  @let c = copy();
+  <header class="page-heading">
+    <div>
+      <p class="trail">{{ c.trail }}</p>
+      <h1>{{ c.title }}</h1>
+      <p class="muted">{{ c.intro }}</p>
+    </div>
+    <div class="actions">
+      @if (mayEdit() && defaultRoom() && defaultsCount() > 0) {
+      <app-button
+        icon="check-circle"
+        [disabled]="loading() || saving() || drafts().length > 0"
+        (click)="confirmingDefaults.set(true)"
+      >
+        {{ c.applyDefaults }}
+      </app-button>
+      }
+      <app-button icon="reload" [disabled]="loading() || saving()" (click)="refresh()">{{ c.refresh }}</app-button>
+    </div>
+  </header>
+
+  @if (loadError()) {
+  <p class="alert" role="alert">{{ c.loadFailed }}</p>
+  } @if (!snapshot() && loading()) {
+  <p role="status">{{ c.loading }}</p>
+  } @if (snapshot()) { @if (!mayEdit()) {
+  <p class="notice">{{ c.readOnly }}</p>
+  }
+  <div class="tabs" aria-label="Overnatning / Overnight stays">
+    <app-button
+      [appearance]="tab() === 'planning' ? 'primary' : 'quiet'"
+      [pressed]="tab() === 'planning'"
+      (click)="tab.set('planning')"
+    >
+      {{ c.planning }}
+    </app-button>
+    <app-button
+      [appearance]="tab() === 'statistics' ? 'primary' : 'quiet'"
+      [pressed]="tab() === 'statistics'"
+      (click)="tab.set('statistics')"
+    >
+      {{ c.statistics }}
+    </app-button>
+  </div>
+
+  <section class="capacity" [attr.aria-label]="c.capacity">
+    <div class="section-heading">
+      <div>
+        <h2>{{ c.capacity }}</h2>
+        <p class="muted">{{ c.showsPlanned }}</p>
+      </div>
+      @if (nights().length) {
+      <div class="night-selector" [attr.aria-label]="c.night">
+        @for (night of nights(); track night.date) {
+        <app-button
+          size="small"
+          [pressed]="night.date === selectedDate()"
+          [appearance]="night.date === selectedDate() ? 'primary' : 'secondary'"
+          (click)="selectedDate.set(night.date); activeRoomId.set(null)"
+        >
+          {{ night.label }}
+        </app-button>
+        }
+      </div>
+      }
+    </div>
+    @if (!nights().length) {
+    <p class="empty">{{ c.noNights }}</p>
+    } @else if (!roomCards().length) {
+    <p class="empty">{{ c.noRooms }}</p>
+    } @else {
+    <div class="capacity-grid">
+      @for (row of roomCards(); track row.room.id) {
+      <article class="capacity-card" [class.overbooked]="row.remaining < 0">
+        <h3>{{ row.room.name }}</h3>
+        <p class="muted">{{ row.room.location }}</p>
+        <p class="count"><strong>{{ row.proposed }} / {{ row.room.capacity }}</strong> {{ c.assigned }}</p>
+        <div class="gauge" aria-hidden="true">
+          <span [style.width.%]="occupancyPercentage(row.proposed, row.room.capacity)"></span>
+        </div>
+        <p class="count-caption">
+          <span>{{ c.saved }}: {{ row.saved }}</span>
+          @if (row.delta !== 0) {
+          <span>{{ c.draft }}: {{ row.delta > 0 ? '+' : '' }}{{ row.delta }}</span>
+          }
+        </p>
+        @if (row.remaining < 0) {
+        <app-badge variant="danger">{{ -row.remaining }} {{ c.over }}</app-badge>
+        } @else if (row.remaining === 0) {
+        <app-badge variant="warning">{{ c.full }}</app-badge>
+        } @else {
+        <app-badge variant="success">{{ row.remaining }} {{ c.left }}</app-badge>
+        }
+      </article>
+      }
+    </div>
+    }
+  </section>
+
+  @if (conflicts().length) {
+  <section class="alert conflict-panel" [attr.aria-label]="c.conflict">
+    <h2><app-icon type="exclamation-circle" /> {{ c.conflict }}</h2>
+    <p>{{ c.conflictIntro }}</p>
+    <ul class="conflict-list">
+      @for (row of conflicts(); track row.room.id + ':' + row.date) {
+      <li>
+        <span>{{ row.room.name }} · {{ nightLabel(row.date) }} · {{ -row.remaining }} {{ c.over }}</span>
+        <app-button size="small" appearance="quiet" (click)="focusConflict(row.room.id, row.date)"
+          >{{ c.goToConflict }}</app-button
+        >
+      </li>
+      }
+    </ul>
+  </section>
+  } @if (tab() === 'statistics') {
+  <div class="table-wrap">
+    <app-table [data]="data().rooms" [frontPagination]="false" [showPagination]="false" size="small">
+      <ng-template #tableHead>
+        <tr>
+          <th scope="col">{{ c.room }}</th>
+          @for (night of nights(); track night.date) {
+          <th scope="col">{{ night.label }}</th>
+          }
+        </tr>
+      </ng-template>
+      <ng-template #tableBody>
+        @for (room of data().rooms; track room.id) {
+        <tr>
+          <th scope="row">{{ room.name }} ({{ room.capacity }})</th>
+          @for (row of capacity(); track row.room.id + ':' + row.date) { @if (row.room.id === room.id) {
+          <td [class.cell-conflict]="row.remaining < 0">
+            {{ row.proposed }} {{ c.assigned }} · {{ row.remaining < 0 ? (-row.remaining + ' ' + c.over) :
+            (row.remaining + ' ' + c.left) }}
+          </td>
+          } }
+        </tr>
+        }
+      </ng-template>
+    </app-table>
+  </div>
+  } @else {
+  <div class="filter-row">
+    <label class="control">
+      <span>{{ c.search }}</span>
+      <app-input [ngModel]="search()" (ngModelChange)="search.set($event)" [ariaLabel]="c.search" />
+    </label>
+    <label class="control">
+      <span>{{ c.status }}</span>
+      <app-select
+        [options]="filterChoices()"
+        [ngModel]="filter()"
+        (ngModelChange)="filterBy($event)"
+        [ariaLabel]="c.status"
+      />
+    </label>
+    @if (activeRoomId(); as roomId) {
+    <app-badge variant="warning">{{ roomNames().get(roomId) }} · {{ nightLabel(selectedDate()) }}</app-badge>
+    }
+  </div>
+  <div class="table-wrap">
+    <app-table
+      #table="fastasysTable"
+      [data]="participants()"
+      [noResult]="c.noParticipants"
+      [pageSize]="20"
+      size="small"
+    >
+      <ng-template #tableHead>
+        <tr>
+          <th scope="col">{{ c.participant }}</th>
+          <th scope="col">{{ c.nights }}</th>
+          <th scope="col">{{ c.wishes }}</th>
+          <th scope="col">{{ c.room }}</th>
+          <th scope="col">{{ c.status }}</th>
+          <th scope="col"></th>
+        </tr>
+      </ng-template>
+      <ng-template #tableBody>
+        @for (person of table.displayedRows; track person.id) { @let selected = rowChoice(person);
+        <tr>
+          <td>
+            <strong>{{ person.name }}</strong>
+            <span class="muted block">#{{ person.id }} @if (person.age !== null) { · {{ person.age }} }</span>
+            @if (person.groupId !== null) {
+            <app-button icon="team" appearance="quiet" size="small" (click)="selectPerson(person)">
+              {{ c.group }} · {{ groupSizes().get(person.groupId) }}
+            </app-button>
+            }
+          </td>
+          <td>
+            <div class="night-chips">
+              @for (date of person.requestedNights; track date) {
+              <span>{{ nightLabel(date) }}</span>
+              } @empty {
+              <span>{{ c.noNightSelected }}</span>
+              }
+            </div>
+          </td>
+          <td>
+            <div class="wish-line">
+              <span>{{ wishes(person) }}</span>
+              @if (person.notes || person.signupNote) {
+              <app-button
+                icon="message"
+                iconOnly
+                appearance="quiet"
+                size="small"
+                [expanded]="shownNoteId() === person.id"
+                [tooltip]="person.notes || person.signupNote || c.showNotes"
+                [ariaLabel]="noteLabel(person)"
+                (click)="shownNoteId.set(shownNoteId() === person.id ? null : person.id)"
+              />
+              }
+            </div>
+            @if (shownNoteId() === person.id) {
+            <div class="row-note">
+              @if (person.notes) {
+              <strong>{{ c.notes }}</strong>
+              <div>{{ person.notes }}</div>
+              } @if (person.signupNote) {
+              <strong>{{ c.signupNote }}</strong>
+              <div>{{ person.signupNote }}</div>
+              }
+            </div>
+            }
+          </td>
+          <td>
+            @if (mayEdit() && person.requestedNights.length && selected !== 'mixed') {
+            <app-select
+              [options]="inlineOptions(person)"
+              [ngModel]="selected"
+              (ngModelChange)="setAllRequested(person, $event)"
+              [ariaLabel]="c.allSelected + ': ' + person.name"
+              [disabled]="loading() || saving()"
+            />
+            } @else { {{ selected === 'mixed' ? c.mixed : displayChoice(selected) }} }
+          </td>
+          <td>
+            @if (isDraft(person.id)) {
+            <app-badge variant="warning">{{ c.projectOnly }}</app-badge>
+            } @else if (selected === 'pending') {
+            <app-badge variant="neutral">{{ c.unassigned }}</app-badge>
+            } @else if (isPartiallyAssigned(person)) {
+            <app-badge variant="warning">{{ c.partiallyAssigned }}</app-badge>
+            } @else if (selected === 'notStaying') {
+            <app-badge variant="neutral">{{ c.notStaying }}</app-badge>
+            } @else {
+            <app-badge variant="success">{{ c.assignedStatus }}</app-badge>
+            }
+          </td>
+          <td>
+            <app-button size="small" appearance="quiet" (click)="selectPerson(person)">
+              {{ mayEdit() ? c.details : c.view }}
+            </app-button>
+          </td>
+        </tr>
+        }
+      </ng-template>
+    </app-table>
+  </div>
+  } } @if (error(); as errorKey) {
+  <p class="alert" role="alert">{{ c[errorKey] }}</p>
+  } @if (mayEdit() && drafts().length > 0) {
+  <div class="draft-bar">
+    <div role="status">
+      <strong>{{ drafts().length }} {{ c.changes }}</strong>
+      @if (blockers()[0]; as conflict) {
+      <span class="draft-error block">
+        {{ c.blocked }}: {{ conflict.room.name }} · {{ nightLabel(conflict.date) }} · {{ -conflict.remaining }} {{
+        c.over }}
+      </span>
+      } @else if (invalidDraft()) {
+      <span class="draft-error block">{{ c.invalidDraft }}</span>
+      }
+    </div>
+    <div class="actions">
+      @if (blockers().length) {
+      <app-button (click)="showConflictSummary()">{{ c.goToConflict }}</app-button>
+      }
+      <app-button [disabled]="saving()" (click)="resetDraft()">{{ c.discard }}</app-button>
+      <app-button appearance="primary" [disabled]="saving()" (click)="reviewing.set(true)">{{ c.review }}</app-button>
+    </div>
+  </div>
+  }
+</div>
+
+<app-drawer
+  [title]="activeParticipant()?.name"
+  [visible]="!!activeParticipant()"
+  width="min(100vw, 42rem)"
+  (closed)="closePerson()"
+>
+  <ng-template>
+    @if (activeParticipant(); as person) { @let c = copy();
+    <div class="drawer-layout">
+      <div>
+        <p>#{{ person.id }} · {{ wishes(person) }}</p>
+        @if (person.notes) {
+        <h3>{{ c.notes }}</h3>
+        <p class="text-note">{{ person.notes }}</p>
+        } @if (person.signupNote) {
+        <h3>{{ c.signupNote }}</h3>
+        <p class="text-note">{{ person.signupNote }}</p>
+        }
+      </div>
+      <section>
+        <h3>{{ c.details }}</h3>
+        @if (mayEdit() && person.requestedNights.length) {
+        <label class="control">
+          <span>{{ c.allSelected }}</span>
+          <app-select
+            [options]="detailOptions(person, person.requestedNights)"
+            [ngModel]="rowChoice(person) === 'mixed' ? null : rowChoice(person)"
+            (ngModelChange)="setAllRequested(person, $event)"
+            [ariaLabel]="c.allSelected"
+            [disabled]="loading() || saving()"
+          />
+        </label>
+        }
+        <ul class="night-list">
+          @for (night of nights(); track night.date) {
+          <li>
+            <span>{{ night.label }}</span>
+            @if (!person.requestedNights.includes(night.date)) { @if (choice(person.id, night.date) !== 'pending') {
+            <span>{{ displayChoice(choice(person.id, night.date)) }}</span>
+            @if (mayEdit()) {
+            <app-button size="small" (click)="clearNight(person, night.date)">{{ c.clearAssignment }}</app-button>
+            } } @else {
+            <span class="muted">{{ c.notRequested }}</span>
+            } } @else if (mayEdit()) {
+            <app-select
+              [options]="detailOptions(person, [night.date])"
+              [ngModel]="choice(person.id, night.date)"
+              (ngModelChange)="setNight(person, night.date, $event)"
+              [ariaLabel]="c.room + ': ' + night.label"
+              [disabled]="loading() || saving()"
+            />
+            } @else {
+            <span>{{ displayChoice(choice(person.id, night.date)) }}</span>
+            }
+          </li>
+          }
+        </ul>
+      </section>
+      <section>
+        <h3>{{ c.group }}</h3>
+        <p class="muted">{{ c.linkHelp }}</p>
+        @if (groupMembers().length) {
+        <ul class="group-members">
+          @for (member of groupMembers(); track member.id) {
+          <li>
+            <span>#{{ member.id }} {{ member.name }}<span class="muted block">{{ memberNights(member) }}</span></span>
+            @if (mayEdit()) {
+            <app-button size="small" appearance="quiet" [disabled]="saving()" (click)="unlink(member)">
+              {{ c.unlink }}
+            </app-button>
+            }
+          </li>
+          }
+        </ul>
+        <p>{{ c.sharedNights }}: {{ sharedNightLabel() || c.noSharedNights }}</p>
+        @if (mayEdit() && sharedNights().length > 0) {
+        <label class="control">
+          <span>{{ c.groupRoom }}</span>
+          <app-select
+            [options]="groupOptions()"
+            [placeholder]="c.noChoice"
+            [ngModel]="groupRoomId()"
+            (ngModelChange)="selectGroupRoom($event)"
+            [ariaLabel]="c.groupRoom"
+            [disabled]="loading() || saving()"
+          />
+        </label>
+        @if (groupOptions().length === 0) {
+        <p class="notice">{{ c.noCommonRoom }}</p>
+        }
+        <app-button [disabled]="groupRoomId() === null || saving()" (click)="stageGroup()">
+          {{ c.groupApply }}
+        </app-button>
+        } } @if (mayEdit()) {
+        <label class="control">
+          <span>{{ c.memberSearch }}</span>
+          <app-input [ngModel]="groupSearch()" (ngModelChange)="groupSearch.set($event)" [ariaLabel]="c.memberSearch" />
+        </label>
+        <ul class="group-members">
+          @for (candidate of groupSearchResults(); track candidate.id) {
+          <li>
+            <span
+              >#{{ candidate.id }} {{ candidate.name }}<span class="muted block"
+                >{{ memberNights(candidate) }}</span
+              ></span
+            >
+            <app-button size="small" icon="team" [disabled]="loading() || saving()" (click)="buildGroup(candidate)">
+              {{ c.link }}
+            </app-button>
+          </li>
+          }
+        </ul>
+        @if (mergeTargetId() !== null) {
+        <p>
+          <app-button appearance="primary" (click)="confirmMerge()">{{ c.mergeGroup }}</app-button>
+          <app-button (click)="mergeTargetId.set(null)">{{ c.cancel }}</app-button>
+        </p>
+        } }
+      </section>
+      @if (error(); as errorKey) {
+      <p class="alert" role="alert">{{ c[errorKey] }}</p>
+      }
+      <app-button appearance="primary" (click)="closePerson()">{{ c.close }}</app-button>
+    </div>
+    }
+  </ng-template>
+</app-drawer>
+
+<app-modal
+  [visible]="confirmingDefaults()"
+  [title]="copy().applyDefaults"
+  [okText]="copy().confirm"
+  [cancelText]="copy().cancel"
+  [maskClosable]="false"
+  (confirmed)="applyDefaults()"
+  (cancelled)="confirmingDefaults.set(false)"
+>
+  <ng-template><p>{{ copy().defaultsHelp }}</p></ng-template>
+</app-modal>
+
+<app-modal
+  [visible]="reviewing()"
+  [title]="copy().review"
+  [okText]="copy().save"
+  [cancelText]="copy().cancel"
+  [okLoading]="saving()"
+  [okDisabled]="cannotSave()"
+  [maskClosable]="false"
+  width="min(95vw, 55rem)"
+  (confirmed)="save()"
+  (cancelled)="reviewing.set(false)"
+>
+  <ng-template>
+    @let c = copy(); @if (error(); as errorKey) {
+    <p class="alert" role="alert">{{ c[errorKey] }}</p>
+    } @if (serverConflicts().length) {
+    <ul>
+      @for (entry of serverConflicts(); track entry.roomId + ':' + entry.date) {
+      <li>{{ roomNames().get(entry.roomId) }} · {{ nightLabel(entry.date) }} · {{ entry.over }} {{ c.over }}</li>
+      }
+    </ul>
+    <app-button (click)="refresh()" [disabled]="loading() || saving()">{{ c.refresh }}</app-button>
+    } @if (blockers().length || invalidDraft()) {
+    <div class="alert" role="alert">
+      <strong>{{ c.blocked }}</strong>
+      @if (invalidDraft()) {
+      <p>{{ c.invalidDraft }}</p>
+      }
+      <ul>
+        @for (row of blockers(); track row.room.id + ':' + row.date) {
+        <li>{{ row.room.name }} · {{ nightLabel(row.date) }} · {{ -row.remaining }} {{ c.over }}</li>
+        }
+      </ul>
+    </div>
+    }
+    <div class="table-wrap">
+      <app-table [data]="drafts()" [frontPagination]="false" [showPagination]="false" size="small">
+        <ng-template #tableHead>
+          <tr>
+            <th scope="col">{{ c.participant }}</th>
+            <th scope="col">{{ c.night }}</th>
+            <th scope="col">{{ c.before }}</th>
+            <th scope="col">{{ c.after }}</th>
+            <th scope="col"></th>
+          </tr>
+        </ng-template>
+        <ng-template #tableBody>
+          @for (change of drafts(); track change.participantId + ':' + change.date) {
+          <tr>
+            <td>{{ participantNames().get(change.participantId) || ('#' + change.participantId) }}</td>
+            <td>{{ nightLabel(change.date) }}</td>
+            <td>{{ before(change) }}</td>
+            <td>{{ displayChoice(change.roomId ?? (change.state === 'notStaying' ? 'notStaying' : 'pending')) }}</td>
+            <td>
+              <app-button size="small" appearance="quiet" [disabled]="saving()" (click)="removeChange(change)"
+                >{{ c.remove }}</app-button
+              >
+            </td>
+          </tr>
+          }
+        </ng-template>
+      </app-table>
+    </div>
+  </ng-template>
+</app-modal>

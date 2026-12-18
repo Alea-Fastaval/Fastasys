@@ -1,5 +1,6 @@
 export const PARTICIPANT_VIEW = ['participant_view', 'participant_edit'] as const;
 export const PARTICIPANT_EDIT = ['participant_edit'] as const;
+export const LODGING_VIEW = ['lodging_view', 'lodging_edit'] as const;
 export const CHECK_IN = ['participant_edit', 'checkin_edit'] as const;
 
 export const TEAM_ASSIGNMENT_EDIT = ['team_assignment_edit'] as const;

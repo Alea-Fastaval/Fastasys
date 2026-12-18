@@ -1,6 +1,10 @@
-import { Component, booleanAttribute, computed, inject, input, output } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Component, booleanAttribute, computed, effect, inject, input, output } from '@angular/core';
 import { Router, UrlTree, containsTree } from '@angular/router';
 import { AuthService, TranslationService } from '@shared/services';
+import { LODGING_VIEW } from '@shared/types/module-privileges';
+import { EMPTY, catchError, switchMap, timer } from 'rxjs';
+import { SleepPlanningStatus } from '../../../features/participants/sleep-planning/sleep-planning-status';
 import { TranslatePipe } from '@shared/pipes';
 import { Menu, MenuGroup, MenuLink } from '../menu/menu';
 import { NavigationLink, navigation } from './navigation';
@@ -28,6 +32,36 @@ export class Sidebar {
   private readonly auth = inject(AuthService);
   private readonly translation = inject(TranslationService);
 
+  private readonly http = inject(HttpClient);
+  private readonly lodging = inject(SleepPlanningStatus);
+  private readonly lodgingWarning = computed(() =>
+    (this.lodging.conflictCount() ?? 0) > 0 ? this.translation.translate('nav.lodgingConflict') : undefined,
+  );
+
+  constructor() {
+    effect(onCleanup => {
+      const user = this.auth.currentUser();
+      const session = this.auth.accessPreview();
+      this.lodging.refreshRequest();
+      if (!user || !this.auth.isAuthenticated() || !this.auth.hasPrivilege(...LODGING_VIEW)) {
+        this.lodging.conflictCount.set(null);
+        return;
+      }
+
+      // Reload after changes and periodically while staff are planning in another browser.
+      const checks = timer(0, 60_000)
+        .pipe(
+          switchMap(() => this.http.get<readonly unknown[]>('/api/lodging/conflicts').pipe(catchError(() => EMPTY))),
+        )
+        .subscribe(conflicts => {
+          if (this.auth.currentUser()?.id === user.id && this.auth.accessPreview() === session) {
+            this.lodging.conflictCount.set(conflicts.length);
+          }
+        });
+      onCleanup(() => checks.unsubscribe());
+    });
+  }
+
   readonly items = computed<readonly (MenuLink | MenuGroup)[]>(() => {
     const current = this.router.lastSuccessfulNavigation()?.finalUrl;
     return navigation.flatMap<MenuLink | MenuGroup>(item => {
@@ -42,6 +76,7 @@ export class Sidebar {
             key: item.label,
             label: this.translation.translate(item.label),
             icon: item.icon,
+            warningLabel: children.find(link => !!link.warningLabel)?.warningLabel,
             selected: item.activePaths?.some(
               path => !!current && containsTree(current, this.router.parseUrl(path), { queryParams: 'ignored' }),
             ),
@@ -69,7 +104,7 @@ export class Sidebar {
     const destination = this.router.createUrlTree([link.route], { queryParams: link.queryParams });
     return containsTree(current, destination, {
       paths: 'exact',
-      queryParams: link.queryParams ? 'subset' : 'ignored',
+      queryParams: link.queryParams && link.key !== 'nav.lodging' ? 'subset' : 'ignored',
     });
   }
 
@@ -84,7 +119,8 @@ export class Sidebar {
       label: this.translation.translate(link.label),
       icon: link.icon,
       route: link.path,
-      queryParams: link.queryParams,
+      queryParams: link.label === 'nav.lodging' && this.lodgingWarning() ? { conflicts: '1' } : link.queryParams,
+      warningLabel: link.label === 'nav.lodging' ? this.lodgingWarning() : undefined,
       dividerBefore: link.dividerBefore,
     };
   }

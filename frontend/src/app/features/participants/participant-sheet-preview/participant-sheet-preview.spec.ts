@@ -43,6 +43,10 @@ describe('ParticipantSheetPreviewComponent', () => {
       ],
       heroShifts: [],
       tickets: [],
+      lodging: [
+        { date: '2027-03-24', room: 'Hal 1' },
+        { date: '2027-03-28', room: 'Stillesalen' },
+      ],
       meals: [],
       wear: [],
     });
@@ -55,6 +59,8 @@ describe('ParticipantSheetPreviewComponent', () => {
     expect(card.textContent).toContain('2027-03-25 11:00');
     expect(card.textContent).toContain('Assembly room');
     expect(card.textContent).toContain('Play room');
+    expect(card.querySelector('time[datetime="2027-03-24"]')?.parentElement?.textContent).toContain('Hal 1');
+    expect(card.querySelector('time[datetime="2027-03-28"]')?.parentElement?.textContent).toContain('Stillesalen');
     const note = card.querySelector('.participant-message');
     expect(note?.textContent).toContain('<strong>Meet at the information desk</strong>');
     expect(note?.querySelector('strong')).toBeNull();
@@ -74,6 +80,7 @@ describe('ParticipantSheetPreviewComponent', () => {
       activities: [],
       heroShifts: [],
       tickets: [],
+      lodging: [],
       meals: [],
       wear: [],
     });
@@ -82,6 +89,7 @@ describe('ParticipantSheetPreviewComponent', () => {
     const card = fixture.nativeElement.querySelector('app-card') as HTMLElement;
     expect(card.textContent).toContain('Checked-in participant');
     expect(card.textContent).toContain('participantSheet.staffCheckedIn');
+    expect(card.textContent).not.toContain('participantSheet.assignedLodging');
   });
 
   it('cancels the request and closes the old preview when changing participants', () => {

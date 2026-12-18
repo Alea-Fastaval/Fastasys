@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpHeaders, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -9,7 +9,7 @@ import { AuthService, TranslationService } from '@shared/services';
 import { describe, expect, it } from 'vitest';
 import { RoomsComponent } from './rooms';
 
-async function setup() {
+async function setup(privileges: readonly string[] = []) {
   const labels: Record<string, string> = {
     'resources.roomSearch': 'Søg i alle lokalefelter',
     'resources.roomSiteSchool': 'Gymnasiet',
@@ -26,7 +26,10 @@ async function setup() {
       provideHttpClientTesting(),
       provideRouter([]),
       fastasysIcons,
-      { provide: AuthService, useValue: { hasPrivilege: () => false } },
+      {
+        provide: AuthService,
+        useValue: { hasPrivilege: (...keys: string[]) => keys.some(key => privileges.includes(key)) },
+      },
       {
         provide: TranslationService,
         useValue: {
@@ -94,11 +97,15 @@ async function setup() {
 }
 
 describe('Room toolbar', () => {
-  it('shows Sleeping statistics as a disabled button on the overview', async () => {
+  it('shows the statistics shortcut only with lodging access', async () => {
     const { page } = await setup();
-    const actions = page.querySelectorAll<HTMLButtonElement>('.page-header .actions button');
-    const sleepingStatistics = Array.from(actions).find(button => button.textContent?.trim() === 'Sovestatistik');
-    expect(sleepingStatistics?.disabled).toBe(true);
+    expect(page.textContent).not.toContain('Sovestatistik');
+  });
+
+  it('links lodging readers to the statistics tab', async () => {
+    const { page } = await setup(['lodging_view']);
+    const shortcut = page.querySelector('.page-header .actions a[href="/participants/overnight?tab=stats"]');
+    expect(shortcut?.textContent?.trim()).toBe('Sovestatistik');
   });
 });
 
@@ -160,5 +167,52 @@ describe('Room actions and bookability', () => {
     filter?.click();
     fixture.detectChanges();
     expect(await search('rollespil')).toEqual(['Beta']);
+  });
+});
+
+describe('Room lodging capacity changes', () => {
+  it('keeps the existing room until the planner confirms the displayed nightly impact', async () => {
+    const { fixture, http } = await setup(['room_edit']);
+    interface Harness {
+      rooms(): unknown[];
+      openEdit(room: unknown): void;
+      patchDraft(values: { sleepingCapacity: number }): void;
+      saveRoom(): void;
+      cancelCapacityChange(): void;
+      confirmCapacityChange(): void;
+    }
+    const screen = fixture.componentInstance as unknown as Harness;
+    const conflicts = [{ roomId: 1, date: '2027-03-26', capacity: 4, assigned: 5, over: 1 }];
+    screen.openEdit(screen.rooms()[0]);
+    screen.patchDraft({ sleepingCapacity: 4 });
+    screen.saveRoom();
+    http
+      .expectOne('/api/rooms/1/lodging-impact?sleepingCapacity=4')
+      .flush(conflicts, { headers: new HttpHeaders({ 'X-Lodging-Impact-Token': 'impact-v1' }) });
+    http.expectNone(request => request.method === 'PUT');
+
+    screen.cancelCapacityChange();
+    http.expectNone(request => request.method === 'PUT');
+    screen.saveRoom();
+    http
+      .expectOne('/api/rooms/1/lodging-impact?sleepingCapacity=4')
+      .flush(conflicts, { headers: new HttpHeaders({ 'X-Lodging-Impact-Token': 'impact-v1' }) });
+    screen.confirmCapacityChange();
+    const update = http.expectOne('/api/rooms/1');
+    expect(update.request.method).toBe('PUT');
+    expect(update.request.body).toMatchObject({ sleepingCapacity: 4, lodgingImpactToken: 'impact-v1' });
+
+    // A concurrent allocation changes the consequences; only a fresh confirmation may proceed.
+    const updatedConflicts = [{ ...conflicts[0], assigned: 6, over: 2 }];
+    update.flush(
+      { code: 'lodging_capacity_confirmation_required', conflicts: updatedConflicts, impactToken: 'impact-v2' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    http.expectNone(request => request.method === 'PUT');
+    screen.confirmCapacityChange();
+    const revised = http.expectOne('/api/rooms/1');
+    expect(revised.request.body).toMatchObject({ sleepingCapacity: 4, lodgingImpactToken: 'impact-v2' });
+    revised.flush({ id: 1, sleepingCapacity: 4 });
+    http.verify();
   });
 });

@@ -259,9 +259,9 @@
       <app-button icon="picture" [disabled]="loading() || !photoRooms().length" (click)="photoWalkOpen.set(true)">
         {{ 'resources.roomPhotoWalkTitle' | translate }}
       </app-button>
-      }
-      <app-button [disabled]="true">{{ 'nav.sleepingStatistics' | translate }}</app-button>
-      @if (mayEditRooms()) {
+      } @if (mayViewLodging()) {
+      <app-button [route]="sleepingStatisticsLink">{{ 'nav.sleepingStatistics' | translate }}</app-button>
+      } @if (mayEditRooms()) {
       <app-button icon="setting" (click)="editingDefinitions.set(true)"
         >{{ 'resources.roomAttributes' | translate }}</app-button
       >
@@ -482,7 +482,7 @@
 
 <app-drawer
   [visible]="!!draft()"
-  [keyboard]="!deleteTarget()"
+  [keyboard]="!deleteTarget() && !roomCapacityImpact()"
   [title]="(editingId() === null ? 'resources.roomCreate' : 'resources.roomEdit') | translate"
   width="min(38rem, 100vw)"
   (closed)="closeCreate()"
@@ -535,6 +535,7 @@
           [min]="0"
           [max]="maxRoomCapacity"
           [ngModel]="room.sleepingCapacity"
+          [disabled]="saving() || !!roomCapacityImpact()"
           (ngModelChange)="patchDraft({sleepingCapacity: $event})"
         />
         <app-checkbox
@@ -546,7 +547,27 @@
           {{ 'resources.roomBookable' | translate }}
         </app-checkbox>
       </div>
-      @if (invalidCapacity()) {
+      @if ((room.sleepingCapacity ?? 0) > 0) {
+      <div class="room-lodging-options">
+        <label for="room-lodging-type">{{ 'resources.roomLodgingType' | translate }}</label>
+        <app-select
+          inputId="room-lodging-type"
+          [ariaLabel]="'resources.roomLodgingType' | translate"
+          [options]="lodgingTypes()"
+          [value]="room.lodgingRoomType"
+          [disabled]="saving()"
+          (valueChange)="changeLodgingRoomType($event)"
+        />
+        @if (room.lodgingRoomType === 'regular') {
+        <app-checkbox
+          [checked]="room.isDefaultLodgingRoom"
+          [disabled]="saving()"
+          (checkedChange)="patchDraft({ isDefaultLodgingRoom: $event })"
+          >{{ 'resources.roomLodgingDefault' | translate }}</app-checkbox
+        >
+        }
+      </div>
+      } @if (invalidCapacity()) {
       <p class="room-capacity-error" role="alert">{{ 'resources.roomCapacityRange' | translate }}</p>
       } @if (definitions(); as attributes) { @if (attributes.length) {
       <fieldset class="room-attribute-fields">
@@ -624,6 +645,35 @@
     }
   </ng-template>
 </app-drawer>
+
+<app-modal
+  [visible]="!!roomCapacityImpact()"
+  [title]="'resources.roomLodgingConfirmTitle' | translate"
+  [okText]="'resources.roomLodgingConfirm' | translate"
+  [cancelText]="'resources.roomCancel' | translate"
+  [okLoading]="saving()"
+  [okDisabled]="saving()"
+  [closable]="!saving()"
+  [keyboard]="!saving()"
+  [maskClosable]="false"
+  [centered]="true"
+  (cancelled)="cancelCapacityChange()"
+  (confirmed)="confirmCapacityChange()"
+>
+  <ng-template>
+    @if (roomCapacityImpact(); as impact) {
+    <p>{{ 'resources.roomLodgingImpactHelp' | translate }}</p>
+    <ul class="room-lodging-impact">
+      @for (night of impact.conflicts; track night.date) {
+      <li>
+        {{ 'resources.roomLodgingImpactNight' | translate: { date: night.date, assigned: night.assigned.toString(),
+        capacity: night.capacity.toString(), over: night.over.toString() } }}
+      </li>
+      }
+    </ul>
+    }
+  </ng-template>
+</app-modal>
 
 <app-modal
   [visible]="!!deleteTarget()"

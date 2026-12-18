@@ -37,6 +37,7 @@ interface ParticipantSheet {
   activities: SheetActivity[];
   heroShifts: { title: string; startsAt: string; endsAt: string }[];
   tickets: SheetTicket[];
+  lodging?: { date: string; room: string }[];
   meals: (LocalizedName & {
     day: string;
     quantity: number;
