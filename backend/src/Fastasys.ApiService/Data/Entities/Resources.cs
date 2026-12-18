@@ -9,6 +9,8 @@ public class Room
     public bool IsBookable { get; set; } = true;
     public bool AllowsSleeping { get; set; }
     public int? SleepingCapacity { get; set; }
+    public string? LodgingRoomType { get; set; }
+    public bool IsDefaultLodgingRoom { get; set; }
     public string Description { get; set; } = string.Empty;
 
     public ICollection<RoomAttributeValue> Attributes { get; set; } = new List<RoomAttributeValue>();

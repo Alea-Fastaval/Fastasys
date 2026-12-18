@@ -48,6 +48,8 @@ internal static class AccessPreviewReads
         "IdCardTemplatesController.GetBackground",
         "IdCardTemplatesController.GetCategories",
         "IdCardsController.Get",
+        "LodgingController.GetConflicts",
+        "LodgingController.GetPlanner",
         "NewslettersController.GetNewsletters",
         "NotificationsController.GetSentEmails",
         "NotificationsController.GetSentSms",

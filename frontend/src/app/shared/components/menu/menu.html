@@ -22,7 +22,7 @@
         type="button"
         class="fs-menu-entry fs-menu-trigger"
         [attr.data-menu-key]="item.key"
-        [attr.aria-label]="item.label"
+        [attr.aria-label]="item.warningLabel ? item.label + ' — ' + item.warningLabel : item.label"
         [attr.title]="collapsed() ? item.label : null"
         [attr.aria-expanded]="openGroup() === item.key"
         (keydown.arrowdown)="showGroup($event, item.key, links)"
@@ -60,7 +60,7 @@
     class="fs-menu-entry"
     [class.is-active]="item.selected"
     [attr.aria-current]="item.selected ? 'page' : null"
-    [attr.aria-label]="!inSubmenu && collapsed() && item.icon ? item.label : null"
+    [attr.aria-label]="item.warningLabel ? item.label + ' — ' + item.warningLabel : !inSubmenu && collapsed() && item.icon ? item.label : null"
     [attr.title]="!inSubmenu && collapsed() && item.icon ? item.label : null"
     [routerLink]="item.route"
     [queryParams]="item.queryParams"
@@ -85,5 +85,7 @@
   <app-icon [type]="item.icon" />
   } @if (inSubmenu || !collapsed() || !item.icon) {
   <span>{{ item.label }}</span>
+  } @if (item.warningLabel) {
+  <span class="fs-menu-warning" aria-hidden="true" [attr.title]="item.warningLabel">!</span>
   }
 </ng-template>

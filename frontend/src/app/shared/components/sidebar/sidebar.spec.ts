@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AuthService } from '@shared/services';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SleepPlanningStatus } from '../../../features/participants/sleep-planning/sleep-planning-status';
 import { Sidebar } from './sidebar';
 
 describe('Sidebar', () => {
@@ -20,6 +21,7 @@ describe('Sidebar', () => {
         provideRouter([
           { path: '', pathMatch: 'full', children: [] },
           { path: 'participants', children: [] },
+          { path: 'participants/overnight', children: [] },
           { path: 'activities', children: [] },
           { path: 'economy/overview', children: [] },
           { path: 'activities/:id', children: [] },
@@ -308,6 +310,8 @@ describe('Sidebar', () => {
     ['team_assignment_edit', 'nav.activities', ['/activities', '/runs']],
     ['activity_settings_edit', 'nav.activities', ['/management/activity-settings']],
     ['participant_view', 'nav.participants', ['/participants', '/participants', '/participants/organizers']],
+    ['lodging_view', 'nav.participants', ['/participants/overnight']],
+    ['lodging_edit', 'nav.participants', ['/participants/overnight']],
     ['food_distribute_edit', 'nav.foodMenu', ['/resources/food/pickup']],
     ['hero_force_view', 'nav.heroForceMenu', ['/hero-force']],
     ['hero_force_management', 'nav.heroForceMenu', ['/hero-force', '/hero-force/coordination']],
@@ -340,6 +344,22 @@ describe('Sidebar', () => {
       '/aarshjul',
       href,
     ]);
+  });
+
+  it('routes a persisted capacity warning into the affected workspace without hiding the active link', async () => {
+    const state = TestBed.inject(SleepPlanningStatus);
+    state.conflictCount.set(2);
+    fixture.detectChanges();
+    await router.navigateByUrl('/participants/overnight?tab=stats');
+    await fixture.whenStable();
+    const link = sidebar.querySelector('a[href="/participants/overnight?conflicts=1"]');
+    expect(link?.getAttribute('aria-current')).toBe('page');
+    expect(link?.getAttribute('aria-label')).toContain('nav.lodgingConflict');
+    expect(sidebar.querySelector('button[data-menu-key="nav.participants"] .fs-menu-warning')).not.toBeNull();
+
+    state.conflictCount.set(0);
+    fixture.detectChanges();
+    expect(sidebar.querySelector('a[href="/participants/overnight"] .fs-menu-warning')).toBeNull();
   });
 
   it('marks the single Wear entry active on nested Wear pages', async () => {

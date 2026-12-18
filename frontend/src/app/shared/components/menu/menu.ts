@@ -22,6 +22,7 @@ interface MenuEntry {
   label: string;
   icon?: string;
   selected?: boolean;
+  warningLabel?: string;
 }
 
 export interface MenuLink extends MenuEntry {

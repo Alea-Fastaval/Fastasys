@@ -29,6 +29,8 @@ import { ButtonControl } from '../../../shared/components/button/button-control'
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import type { Room as CatalogRoom } from '@shared/types';
+import { LODGING_VIEW } from '@shared/types/module-privileges';
+import { SleepPlanningStatus } from '../../participants/sleep-planning/sleep-planning-status';
 import { ROOM_EDIT, ROOM_MAP_EDIT, ROOM_VIEW_PRIVILEGES } from '@shared/types/room-privileges';
 import {
   type MarkerPosition,
@@ -56,6 +58,8 @@ type Room = CatalogRoom & {
   readonly sleepingCapacity?: number | null;
   readonly isBookable?: boolean;
   readonly photoCount?: number;
+  readonly lodgingRoomType?: string | null;
+  readonly isDefaultLodgingRoom?: boolean;
 };
 type AttributeDraft = Readonly<Partial<Record<number, RoomAttributeValue['value'] | null>>>;
 
@@ -66,11 +70,22 @@ const MAPS_API = '/api/room-maps';
 const ATTRIBUTES_API = '/api/room-attributes';
 const MAX_ROOM_CAPACITY = 9999;
 
+interface RoomCapacityConflict {
+  readonly date: string;
+  readonly assigned: number;
+  readonly capacity: number;
+  readonly over: number;
+}
+
+const lodgingCategories = ['', 'regular', 'sober', 'youth', 'organizer', 'family'] as const;
+
 interface RoomDraft {
   readonly name: string;
   readonly location: string;
   readonly capacity: number | null;
   readonly sleepingCapacity: number | null;
+  readonly lodgingRoomType: string;
+  readonly isDefaultLodgingRoom: boolean;
   readonly isBookable: boolean;
   readonly description: string;
   readonly attributes: AttributeDraft;
@@ -80,6 +95,8 @@ const emptyDraft: RoomDraft = {
   location: roomMaps[0].name,
   capacity: 0,
   sleepingCapacity: null,
+  lodgingRoomType: '',
+  isDefaultLodgingRoom: false,
   isBookable: true,
   description: '',
   attributes: {},
@@ -110,6 +127,7 @@ const emptyDraft: RoomDraft = {
 })
 export class RoomsComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
+  private readonly lodgingStatus = inject(SleepPlanningStatus);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -271,6 +289,25 @@ export class RoomsComponent implements OnInit, OnDestroy {
       (draft.sleepingCapacity !== null && !this.roomCapacityValid(draft.sleepingCapacity))
     );
   });
+  protected readonly sleepingStatisticsLink = this.router.createUrlTree(['/participants/overnight'], {
+    queryParams: { tab: 'stats' },
+  });
+  protected readonly mayViewLodging = computed(() => this.auth.hasPrivilege(...LODGING_VIEW));
+  protected readonly lodgingTypes = computed(() =>
+    lodgingCategories.map(value => ({
+      value,
+      label: this.i18n.translate('resources.roomLodgingTypes.' + (value || 'none')),
+    })),
+  );
+  protected readonly roomCapacityImpact = signal<{
+    readonly conflicts: readonly RoomCapacityConflict[];
+    readonly token: string | null;
+  } | null>(null);
+
+  protected changeLodgingRoomType(value: string | null): void {
+    this.patchDraft({ lodgingRoomType: value ?? '', ...(value !== 'regular' ? { isDefaultLodgingRoom: false } : {}) });
+  }
+
   protected readonly editingId = signal<number | null>(null);
   protected readonly editingRoom = computed(() => {
     const id = this.editingId();
@@ -754,6 +791,8 @@ export class RoomsComponent implements OnInit, OnDestroy {
       location: room.location,
       capacity: room.capacity,
       sleepingCapacity: this.roomSleepingCapacity(room),
+      lodgingRoomType: room.lodgingRoomType ?? '',
+      isDefaultLodgingRoom: room.isDefaultLodgingRoom ?? false,
       isBookable: this.isRoomBookable(room),
       description: room.description,
       attributes: Object.fromEntries((room.attributes ?? []).map(a => [a.definitionId, a.value])),
@@ -761,24 +800,72 @@ export class RoomsComponent implements OnInit, OnDestroy {
   }
 
   protected closeCreate(): void {
-    if (!this.saving()) this.draft.set(null);
+    if (!this.saving() && !this.roomCapacityImpact()) this.draft.set(null);
   }
 
   protected patchDraft(patch: Partial<RoomDraft>): void {
+    if (this.saving() || this.roomCapacityImpact()) return;
     this.draft.update(draft => draft && { ...draft, ...patch });
   }
 
   protected saveRoom(): void {
     const draft = this.draft();
-    if (!draft || !this.validDraft() || this.saving()) return;
-    this.saving.set(true);
+    if (!draft || !this.validDraft() || this.saving() || this.roomCapacityImpact()) return;
     const id = this.editingId();
+    const original = this.editingRoom();
+    if (id === null || !original || (draft.sleepingCapacity ?? 0) >= (this.roomSleepingCapacity(original) ?? 0)) {
+      this.persistRoom(draft, id);
+      return;
+    }
+    this.saving.set(true);
+    this.http
+      .get<readonly RoomCapacityConflict[]>(`/api/rooms/${id}/lodging-impact`, {
+        params: { sleepingCapacity: draft.sleepingCapacity ?? 0 },
+        observe: 'response',
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          this.saving.set(false);
+          if (result.body?.length) {
+            this.roomCapacityImpact.set({
+              conflicts: result.body,
+              token: result.headers.get('X-Lodging-Impact-Token'),
+            });
+          } else {
+            this.persistRoom(draft, id);
+          }
+        },
+        error: () => {
+          this.saving.set(false);
+          this.notifications.showTranslated('error', 'resources.roomLodgingImpactFailed');
+        },
+      });
+  }
+
+  protected cancelCapacityChange(): void {
+    if (!this.saving()) this.roomCapacityImpact.set(null);
+  }
+
+  protected confirmCapacityChange(): void {
+    const draft = this.draft();
+    const impact = this.roomCapacityImpact();
+    if (!draft || !impact || !this.validDraft() || this.saving()) return;
+    this.persistRoom(draft, this.editingId(), impact.token ?? undefined);
+  }
+
+  private persistRoom(draft: RoomDraft, id: number | null, lodgingImpactToken?: string): void {
+    this.saving.set(true);
+    const activeLodging = (draft.sleepingCapacity ?? 0) > 0;
     const data = {
       name: draft.name.trim(),
       location: draft.location.trim(),
       capacity: draft.capacity,
       allowsSleeping: draft.sleepingCapacity !== null,
       sleepingCapacity: draft.sleepingCapacity,
+      lodgingRoomType: activeLodging ? draft.lodgingRoomType : '',
+      isDefaultLodgingRoom: activeLodging && draft.lodgingRoomType === 'regular' && draft.isDefaultLodgingRoom,
+      lodgingImpactToken,
       isBookable: draft.isBookable,
       description: draft.description.trim(),
       attributes:
@@ -792,8 +879,10 @@ export class RoomsComponent implements OnInit, OnDestroy {
     };
     const request =
       id === null ? this.http.post<Room>('/api/rooms', data) : this.http.put<Room>(`/api/rooms/${id}`, data);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: room => {
+        this.roomCapacityImpact.set(null);
+        this.lodgingStatus.requestRefresh();
         this.rooms.update(rooms => [...rooms.filter(current => current.id !== room.id), room]);
         this.saving.set(false);
         this.draft.set(null);
@@ -805,8 +894,21 @@ export class RoomsComponent implements OnInit, OnDestroy {
         }
         this.notifications.showTranslated('success', id === null ? 'resources.roomCreated' : 'resources.roomUpdated');
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.saving.set(false);
+        const impact = error.error as {
+          code?: string;
+          conflicts?: RoomCapacityConflict[];
+          impactToken?: string;
+        } | null;
+        if (
+          error.status === 409 &&
+          impact?.code === 'lodging_capacity_confirmation_required' &&
+          impact.conflicts?.length
+        ) {
+          this.roomCapacityImpact.set({ conflicts: impact.conflicts, token: impact.impactToken ?? null });
+          return;
+        }
         this.notifications.showTranslated('error', 'resources.roomSaveFailed');
       },
     });
@@ -829,6 +931,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
     this.deleteError.set(null);
     this.http.delete(`/api/rooms/${room.id}`).subscribe({
       next: () => {
+        this.lodgingStatus.requestRefresh();
         const deletedSelectedRoom = this.activePoint()?.room?.id === room.id || this.linkRoomId === room.id;
         this.rooms.update(rooms => rooms.filter(current => current.id !== room.id));
         if (this.editingId() === room.id) {

@@ -170,13 +170,38 @@
                 {{ copy('Dette modul kan endnu ikke forhåndsvises:', 'This module is not yet available in the preview:')
                 }} {{ section.module }}
               </p>
-              } @for (field of section.fields; track $index; let fieldIndex = $index) { @if (visibility(field.data,
-              field.id) !== 'hidden') { @let inputId = 'preview-' + page.key + '-' + sectionIndex + '-' + fieldIndex;
-              @let disabled = visibility(field.data, field.id) === 'disabled'; @let caption = label(field.text) ||
-              field.id; @if (isInput(field)) { @let issues = fieldIssues(page.key, field.id);
+              } @let dorms = lodgingCards(page.key, section); @if (dorms.length) { @let child = familyOnly();
+              <p class="dorm-intro">
+                {{ copy('Vælg en eller flere sovesale, du ønsker at overnatte i. Arrangørerne tildeler dig en plads for
+                hver nat, du har valgt.', 'Choose one or more dormitories you would prefer. The organizers assign a
+                place for each night you selected.') }}
+              </p>
+              @if (child) {
+              <p class="dorm-policy">
+                {{ copy('Deltagere under 15 år kan kun overnatte i FastaFamily med en ledsagende voksen.', 'Participants
+                under 15 can only stay in FastaFamily with an accompanying adult.') }}
+              </p>
+              }
+              <div class="dorm-grid">
+                @for (card of dorms; track card.field.id) { @if (visibility(card.field.data, card.field.id) !==
+                'hidden') {
+                <ng-container
+                  *ngTemplateOutlet="dormChoice; context: { $implicit: card, page: page, sectionIndex: sectionIndex, child: child }"
+                />
+                } }
+              </div>
+              } @for (field of section.fields; track $index; let fieldIndex = $index) { @if (lodgingFieldVisible(field,
+              dorms) && visibility(field.data, field.id) !== 'hidden') { @let inputId = 'preview-' + page.key + '-' +
+              sectionIndex + '-' + fieldIndex; @let disabled = visibility(field.data, field.id) === 'disabled'; @let
+              caption = label(field.text) || field.id; @if (isInput(field)) { @let issues = fieldIssues(page.key,
+              field.id);
               <div class="field" [class.invalid]="issues.length > 0">
                 @switch (field.type) { @case ('checkbox') {
-                <label class="inline-choice" [for]="inputId">
+                <label
+                  class="inline-choice"
+                  [class.night-option]="page.key === 'entry' && isSleepingTicket(field)"
+                  [for]="inputId"
+                >
                   <input
                     appCheckbox
                     [id]="inputId"
@@ -409,3 +434,95 @@
   <p role="status">{{ copy('Henter testformularen…', 'Loading the test form…') }}</p>
   }
 </section>
+
+<ng-template #dormChoice let-card let-page="page" let-sectionIndex="sectionIndex" let-child="child">
+  @let inputId = 'preview-' + page.key + '-' + sectionIndex + '-' + card.index; @let field = card.field; @let issues =
+  fieldIssues(page.key, field.id); @let disabled = visibility(field.data, field.id) === 'disabled'; @let chosen =
+  !disabled && checked(fieldValue(page.key, field.id));
+  <div class="dorm" [attr.data-area]="card.kind" [class.dorm-suspended]="disabled" [class.dorm-selected]="chosen">
+    <div class="dorm-art" aria-hidden="true">
+      <svg viewBox="0 0 160 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path
+          d="M118 15a9 9 0 1 0 9 13 10 10 0 0 1-9-13ZM33 19h8m-4-4v8m105 13h8m-4-4v8M17 38h5m-2.5-2.5v5"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+        @switch (card.kind) { @case ('family') {
+        <path
+          d="M54 49V31l26-17 26 17v18H54Zm22 0V36h8v13M48 35l32-21 32 21"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        } @case ('organizer') {
+        <path
+          d="M69 50V26a11 11 0 0 1 22 0v24m-26 0h30m-21-26h12l7 17H67l7-17Zm6 17v9"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        } @case ('sober') {
+        <path
+          d="M72 48a14 14 0 0 1 9-25c-4 9 0 16 11 15-3 10-13 13-20 10Zm28-25h10m-5-5v10"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        } @case ('youth') {
+        <path
+          d="M48 50V25m0 16h64m0 9V24m-64 6h64m-53-4h13m-13 11h13m32-7v20m0-14h8m-8 7h8"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        } @default {
+        <path
+          d="M49 48V25m0 17h62m0 6V37a6 6 0 0 0-6-6H75v11m-23-8h14a4 4 0 0 1 4 4v4H52v-8Z"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        } }
+      </svg>
+    </div>
+    <div class="dorm-body">
+      <label class="dorm-title" [for]="inputId">
+        <input
+          appCheckbox
+          type="checkbox"
+          [id]="inputId"
+          [checked]="chosen"
+          [required]="required(field)"
+          [disabled]="disabled"
+          [attr.aria-invalid]="issues.length ? 'true' : null"
+          [attr.aria-describedby]="issues.length ? inputId + '-errors' : disabled ? inputId + '-rule' : null"
+          (change)="update(page.key, field.id, $any($event.target).checked ? 'on' : 'off')"
+        />
+        <span>{{ lodgingTitle(card) }}</span>
+      </label>
+      @if (disabled) {
+      <p [id]="inputId + '-rule'">
+        {{ child && card.kind !== 'family' ? copy('Kun FastaFamily for deltagere under 15 år.', 'Under 15: FastaFamily
+        only.') : lodgingRule(card) }}
+      </p>
+      } @if (lodgingDescription(card); as description) {
+      <details>
+        <summary>{{ copy('Om sovesalen', 'About this dormitory') }}</summary>
+        <p>{{ description }}</p>
+      </details>
+      } @if (issues.length) {
+      <ul class="field-errors" [id]="inputId + '-errors'">
+        @for (issue of issues; track $index) {
+        <li>{{ warning(page.key, issue) }}</li>
+        }
+      </ul>
+      }
+    </div>
+  </div>
+</ng-template>
