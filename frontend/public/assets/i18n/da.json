@@ -1678,6 +1678,15 @@
     "success": "Takker! Dit billede er nu blevet uploadet!",
     "failure": "Noget gik galt undervejs! Kontakt <a href=\"mailto:info@fastaval.dk\">info@fastaval.dk</a> med dit billede til arrangørkort og fortæl hvor i processen det gik galt."
   },
+  "log": {
+    "log": {
+      "filter": "Filter",
+      "pagesize": "Antal pr side",
+      "loglevel": "Log niveau",
+      "timestamp": "Tidspunkt",
+      "message": "Besked"
+    }
+  },
   "runs": {
     "listTitle": "Hold - ({{count}}):",
     "detailTitle": "Hold",

@@ -768,11 +768,11 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
                 .HasForeignKey(l => l.AttributeId)
                 .OnDelete(DeleteBehavior.Restrict);
             link.HasIndex(l => new
-                {
-                    l.WearImageId,
-                    l.WearTypeId,
-                    l.AttributeId,
-                })
+            {
+                l.WearImageId,
+                l.WearTypeId,
+                l.AttributeId,
+            })
                 .IsUnique()
                 .AreNullsDistinct(false);
         });

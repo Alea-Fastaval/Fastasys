@@ -72,7 +72,7 @@ export class LogOverviewComponent implements OnInit {
     },
     {
       key: 'level',
-      title: this.i18n.translate('log.level'),
+      title: this.i18n.translate('log.loglevel'),
       align: 'left',
     },
     {
