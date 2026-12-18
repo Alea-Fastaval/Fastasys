@@ -13,7 +13,9 @@
     "test:watch": "ng test --watch=true",
     "validate": "npm audit --audit-level=high",
     "format": "prettier --write \"src/**/*.{ts,js,json,css,scss,html,md}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,js,json,css,scss,html,md}\""
+    "format:check": "prettier --check \"src/**/*.{ts,js,json,css,scss,html,md}\"",
+    "pretest": "npm run test:i18n",
+    "test:i18n": "node --test scripts/check-translations.test.mjs && node scripts/check-translations.mjs"
   },
   "private": true,
   "dependencies": {

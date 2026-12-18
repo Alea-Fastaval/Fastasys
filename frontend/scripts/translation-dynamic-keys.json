@@ -1,0 +1,719 @@
+[
+  {
+    "source": "src/app/features/user-management/access-catalog.ts",
+    "prefix": "access.domains.",
+    "suffixes": [
+      "administration", "finance", "logistics", "other", "participants", "program", "signup"
+    ]
+  },
+  {
+    "source": "src/app/features/user-management/access-catalog.ts",
+    "prefix": "access.named.",
+    "suffixes": [
+      "accounting_edit", "accounting_view", "activity_edit", "activity_leader_list_view", "activity_settings_edit",
+      "activity_view", "annual_calendar_edit", "audit_log_view", "boardgame_distribute_edit", "boardgame_edit",
+      "boardgame_view", "boardgame_vote_view", "checkin_edit", "checkin_stats_view", "email_template_edit",
+      "email_template_view", "entrance_assignment_reset_edit", "entrance_edit", "entrance_participant_edit",
+      "entrance_view", "food_distribute_edit", "food_distribute_reset_edit", "food_edit", "food_marketplace_edit",
+      "food_marketplace_view", "food_participant_edit", "food_stats_view", "food_view", "hero_force_edit",
+      "hero_force_participant_edit", "hero_force_participant_list_view", "hero_force_view", "karma_list_view",
+      "lodging_edit", "lodging_view", "nametag_participant_view", "participant_edit", "participant_schedule_view",
+      "participant_view", "payment_participant_edit", "payment_participant_view", "role_edit", "role_user_edit",
+      "role_view", "room_assignment_view", "room_edit", "room_map_edit", "room_view", "run_edit",
+      "run_participant_edit", "run_start_edit", "run_view", "sales_outlet_edit", "sales_outlet_view",
+      "scenario_vote_jury", "send_participant_email_edit", "send_participant_notification_edit", "signup_form_edit",
+      "signup_stats_view", "sleeping_assignment_view", "sleeping_participant_edit", "syslog_view",
+      "tag_template_edit", "team_assignment_edit", "user_edit", "users_view", "vote_list_view",
+      "wear_distribute_edit", "wear_edit", "wear_list_view", "wear_participant_edit", "wear_participant_view",
+      "wear_view"
+    ]
+  },
+  {
+    "source": "src/app/features/accounting-overview/accounting-overview.html",
+    "prefix": "accountingOverview.group.",
+    "suffixes": [
+      "Activities", "Donations", "Entrance", "Food", "FoodSupport", "Membership", "Other", "Sleeping", "Wear"
+    ]
+  },
+  {
+    "source": "src/app/features/activities/activity-form/activity-form.html",
+    "prefix": "activities.autoSignupCategories.",
+    "suffixes": [
+      "All", "Author", "Designer", "None", "Organizer"
+    ]
+  },
+  {
+    "source": "src/app/features/activities/activity-detail/activity-detail.ts",
+    "prefix": "activities.detailFlow.assignment.",
+    "suffixes": [
+      "alreadyAssigned", "participantBusy", "participantLocked", "promotionFailed", "scheduleCancelled"
+    ]
+  },
+  {
+    "source": "src/app/features/activities/activity-form/activity-form.html",
+    "prefix": "activities.editor.",
+    "suffixes": [
+      "artworkInvalid", "artworkLoadFailed", "artworkSaveAlt", "artworkSaveConflict", "artworkSaveFailed",
+      "artworkSaveInvalid", "artworkSaveNotPublic"
+    ]
+  },
+  {
+    "source": "src/app/features/activities/activity-form/activity-form.html",
+    "prefix": "activities.karmaTypes.",
+    "suffixes": [
+      "None"
+    ]
+  },
+  {
+    "source": "src/app/features/activities/activity-form/activity-form.html",
+    "prefix": "activities.languages.",
+    "suffixes": [
+      "Danish", "DanishAndEnglish", "English"
+    ]
+  },
+  {
+    "source": "src/app/features/activities/activities.ts",
+    "prefix": "activities.messages.",
+    "suffixes": [
+      "createFailed", "created", "deleteHasSchedules", "duplicateScheduleTimes", "editForbidden", "editSignInAgain",
+      "readOnlyPreview", "restoreRoomOccupied", "roomOptionsFailed", "scheduleCancelFailed", "scheduleCreateFailed",
+      "scheduleDeleteFailed", "scheduleDeleteHasBallots", "scheduleDeleteHasRuns", "scheduleDeleteHasSignups",
+      "scheduleDeleted", "scheduleNotUpdated", "scheduleRestoreFailed", "scheduleRoomNotBookable",
+      "scheduleUpdateFailed", "scheduleUpdated", "unknownScheduleRoom", "updateFailed"
+    ]
+  },
+  {
+    "source": "src/app/features/runs/runs.html",
+    "prefix": "activities.types.",
+    "suffixes": [
+      "BoardGame", "Junior", "Quest", "Scenario", "System"
+    ]
+  },
+  {
+    "source": "src/app/features/management/activity-settings/activity-settings.html",
+    "prefix": "activitySettings.",
+    "suffixes": [
+      "forbidden", "loadFailed", "saveFailed"
+    ]
+  },
+  {
+    "source": "src/app/features/annual-calendar/annual-calendar-admin.ts",
+    "prefix": "annualCalendar.",
+    "suffixes": [
+      "actions", "date", "entryTitle"
+    ]
+  },
+  {
+    "source": "src/app/features/annual-calendar/annual-calendar.html",
+    "prefix": "annualCalendar.category.",
+    "suffixes": [
+      "deadline", "festival", "planning", "signup"
+    ]
+  },
+  {
+    "source": "src/app/shared/components/toolbar/toolbar.html",
+    "prefix": "appearance.",
+    "suffixes": [
+      "dark", "light", "title"
+    ]
+  },
+  {
+    "source": "src/app/features/user-management/component-catalog/component-catalog.ts",
+    "prefix": "catalog.alert.",
+    "suffixes": [
+      "error", "info", "success", "warning"
+    ]
+  },
+  {
+    "source": "src/app/features/user-management/component-catalog/component-catalog.ts",
+    "prefix": "catalog.badge.",
+    "suffixes": [
+      "danger", "neutral", "primary", "warning"
+    ]
+  },
+  {
+    "source": "src/app/features/user-management/component-catalog/component-catalog.html",
+    "prefix": "catalog.exampleButton.",
+    "suffixes": [
+      "danger", "primary", "quiet", "secondary"
+    ]
+  },
+  {
+    "source": "src/app/features/user-management/component-catalog/component-catalog.html",
+    "prefix": "catalog.tableState.",
+    "suffixes": [
+      "data", "empty", "loading"
+    ]
+  },
+  {
+    "source": "src/app/features/check-in/check-in.ts",
+    "prefix": "checkIn.errors.",
+    "suffixes": [
+      "alreadyCheckedIn", "annulled", "noId", "notFound", "unknown"
+    ]
+  },
+  {
+    "source": "src/app/shared/pipes/time-span.pipe.ts",
+    "prefix": "common.weekdays.",
+    "suffixes": [
+      "Friday", "Monday", "Saturday", "Sunday", "Thursday", "Tuesday", "Wednesday"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-entrance-food/participant-entrance-food.ts",
+    "prefix": "common.weekdaysShort.",
+    "suffixes": [
+      "Friday", "Monday", "Saturday", "Sunday", "Thursday", "Tuesday", "Wednesday"
+    ]
+  },
+  {
+    "source": "src/app/features/festival-economy/festival-economy.html",
+    "prefix": "economyDashboard.",
+    "suffixes": [
+      "bookedExpense", "budgetExpense", "budgetIncome", "overview"
+    ]
+  },
+  {
+    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "prefix": "emailTemplates.",
+    "suffixes": [
+      "conflict", "forbidden", "invalid", "invalidBody", "invalidPlaceholder", "invalidSubject", "loadFailed",
+      "missingPlaceholder", "saveFailed"
+    ]
+  },
+  {
+    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "prefix": "emailTemplates.categories.",
+    "suffixes": [
+      "access", "event", "payment", "registration"
+    ]
+  },
+  {
+    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "prefix": "emailTemplates.locales.",
+    "suffixes": [
+      "da", "en"
+    ]
+  },
+  {
+    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "prefix": "emailTemplates.names.",
+    "suffixes": [
+      "evaluation", "evaluation-legacy-review", "historical-passcode-fix", "junior-reserve-confirmation",
+      "junior-signup-confirmation", "participant-code-recovery", "participant-sheet-update", "participant-welcome",
+      "payment-confirmation", "payment-reminder-final", "payment-reminder-late", "payment-reminder-regular",
+      "payment-reminder-second", "payment-signup-cancelled", "photo-upload-reminder", "setup",
+      "signup-confirmation", "staff-password-reset"
+    ]
+  },
+  {
+    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "prefix": "emailTemplates.sourceStatus.",
+    "suffixes": [
+      "ported", "reference"
+    ]
+  },
+  {
+    "source": "src/app/features/festival-budget/festival-budget.html",
+    "prefix": "festivalBudget.",
+    "suffixes": [
+      "year"
+    ]
+  },
+  {
+    "source": "src/app/features/festival-budget/festival-budget.html",
+    "prefix": "festivalBudget.help.",
+    "suffixes": [
+      "approve", "correct", "return", "revise", "submit", "withdraw"
+    ]
+  },
+  {
+    "source": "src/app/features/festival-budget/festival-budget.html",
+    "prefix": "festivalBudget.stage.",
+    "suffixes": [
+      "approved", "draft", "empty", "submitted"
+    ]
+  },
+  {
+    "source": "src/app/features/resources/food/food.ts",
+    "prefix": "foodManagement.",
+    "suffixes": [
+      "market", "offerCancelled", "offerSaved", "orderSaved", "orders", "servingDeleted", "servingSaved",
+      "servingUpdated", "transferred", "typeDeleted", "typeSaved"
+    ]
+  },
+  {
+    "source": "src/app/features/resources/food/food.ts",
+    "prefix": "foodManagement.diets.",
+    "suffixes": [
+      "Standard", "Vegan", "Vegetarian"
+    ]
+  },
+  {
+    "source": "src/app/features/resources/food/food-api.ts",
+    "prefix": "foodManagement.errors.",
+    "suffixes": [
+      "handoutNotFound", "invalidOrder", "invalidServing", "invalidType", "invalidTypeServings", "offerClosed",
+      "offerNotFound", "orderExists", "participantNotFound", "portionUnavailable", "requestFailed",
+      "sameParticipant", "servingExists", "servingHasOrders", "servingNotFound", "typeHasOrders", "typeNotFound"
+    ]
+  },
+  {
+    "source": "src/app/features/resources/food/food.html",
+    "prefix": "foodManagement.periods.",
+    "suffixes": [
+      "Breakfast", "Dinner", "Lunch"
+    ]
+  },
+  {
+    "source": "src/app/features/hero-force/coordination/hero-coordination.html",
+    "prefix": "heroCoordination.",
+    "suffixes": [
+      "Afternoon", "Evening", "Morning", "categoryExists", "full", "invalidTime", "overlap", "retry", "writeFailed"
+    ]
+  },
+  {
+    "source": "src/app/features/id-cards/id-card-templates/id-card-templates.html",
+    "prefix": "idCardTemplates.dataSources.",
+    "suffixes": [
+      "Id", "Name", "OrganizerArea", "Pronouns"
+    ]
+  },
+  {
+    "source": "src/app/features/id-cards/id-card-templates/id-card-templates.ts",
+    "prefix": "idCardTemplates.itemTypes.",
+    "suffixes": [
+      "Barcode", "Photo", "Text"
+    ]
+  },
+  {
+    "source": "src/app/features/id-cards/id-card-templates/id-card-templates.html",
+    "prefix": "idCardTemplates.messages.",
+    "suffixes": [
+      "backgroundFailed", "categoryFailed", "copyFailed", "createFailed", "removeFailed", "saveFailed"
+    ]
+  },
+  {
+    "source": "src/app/features/log-overview/log-overview.ts",
+    "prefix": "log.",
+    "suffixes": [
+      "actor", "auditTarget", "loglevel", "message", "timestamp"
+    ]
+  },
+  {
+    "source": "src/app/features/log-overview/audit-search.ts",
+    "prefix": "log.action.",
+    "suffixes": [
+      "accountStatus", "checkInChanged", "create", "delete", "passwordChanged", "scheduleStatus", "signupState",
+      "update"
+    ]
+  },
+  {
+    "source": "src/app/features/log-overview/diagnostic-presentation.ts",
+    "prefix": "log.http.",
+    "suffixes": [
+      "400", "401", "403", "404", "405", "409", "422", "429", "500", "502", "503", "504", "request", "server"
+    ]
+  },
+  {
+    "source": "src/app/features/log-overview/log-overview.ts",
+    "prefix": "log.level",
+    "suffixes": [
+      "0", "1", "2", "3", "4", "5"
+    ]
+  },
+  {
+    "source": "src/app/features/log-overview/diagnostic-presentation.ts",
+    "prefix": "log.operation.",
+    "suffixes": [
+      "applyLodgingDefaults", "createActivity", "createParticipant", "createRoom", "createUser", "deleteActivity",
+      "deleteRoom", "login", "readActivity", "readParticipant", "readRoom", "readRooms", "refreshLogin",
+      "searchParticipants", "updateActivity", "updateLodging", "updateParticipant", "updateRole", "updateRoom",
+      "updateUser"
+    ]
+  },
+  {
+    "source": "src/app/features/log-overview/audit-search.ts",
+    "prefix": "log.target.",
+    "suffixes": [
+      "activity", "activityArtwork", "bankPayment", "lodgingAssignment", "participant", "participantPayment",
+      "payment", "role", "rolePrivilege", "room", "roomAttachment", "roomAttribute", "roomAttributeValue",
+      "schedule", "team", "teamSeat", "user", "userRole", "venueRoomMap"
+    ]
+  },
+  {
+    "source": "src/app/shared/components/notification/notification.ts",
+    "prefix": "notification.kind.",
+    "suffixes": [
+      "error", "info", "success", "warning"
+    ]
+  },
+  {
+    "source": "src/app/features/user-management/organizer-areas/organizer-areas.html",
+    "prefix": "organizerAreas.",
+    "suffixes": [
+      "actions", "areaAndSubcategory", "budgetStatus", "no", "year", "yes"
+    ]
+  },
+  {
+    "source": "src/app/features/organizer-directory/organizer-directory.html",
+    "prefix": "organizerDirectory.",
+    "suffixes": [
+      "directoryChanged", "reportingCycle", "saveFailed", "unknownOrganizer"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-payments/participant-payments.html",
+    "prefix": "participantPayments.",
+    "suffixes": [
+      "history"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-photo/participant-photo.html",
+    "prefix": "participantPhoto.requirements.",
+    "suffixes": [
+      "background", "likeness", "lookAhead", "portrait", "resolution"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-photo/participant-photo.html",
+    "prefix": "participantPhoto.steps.",
+    "suffixes": [
+      "choose", "crop", "upload"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-sheet-preview/participant-sheet-preview.html",
+    "prefix": "participantSheet.",
+    "suffixes": [
+      "failed", "unavailable"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-sheet-preview/participant-sheet-preview.html",
+    "prefix": "participantSheet.roles.",
+    "suffixes": [
+      "GameMaster", "Player"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-sheet-preview/participant-sheet-preview.html",
+    "prefix": "participantSheet.ticketGroups.",
+    "suffixes": [
+      "entrance", "other", "sleeping"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-actions/participant-actions.html",
+    "prefix": "participants.actions.",
+    "suffixes": [
+      "checkIn", "checkInAndPrint", "paymentMode", "printCharacterSheet", "registerBankTransfer", "sendSignupEmail"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-seats/participant-seats.html",
+    "prefix": "participants.activities.roles.",
+    "suffixes": [
+      "Designer"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participants.html",
+    "prefix": "participants.columns.",
+    "suffixes": [
+      "id", "name"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-form/participant-form.html",
+    "prefix": "participants.languageShort.",
+    "suffixes": [
+      "Danish", "English", "Scandinavian"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participants.ts",
+    "prefix": "participants.listColumns.",
+    "suffixes": [
+      "activityLanguages", "addressLine1", "adminNote", "amountPaid", "birthDate", "category", "checkedInAt",
+      "city", "commentNote", "country", "createdAt", "desiredActivities", "desiredHeroTasks", "email",
+      "financialSupport", "firstName", "game", "hasHeroSignup", "heroForceNote", "isAnnulled", "isAuthorOrDesigner",
+      "juniorComment", "juniorContact", "lastName", "maxGameMasterRuns", "maxRulesGuideGames",
+      "messageToParticipant", "nickname", "organizerArea", "paymentNote", "phoneNumber", "preferredLanguage",
+      "pronouns", "setupHelpMonday", "setupHelpTuesday", "signedUpAt", "sleepingAreas", "sleepingNote",
+      "superGameMaster", "superRulesGuide", "updatedAt", "youthClub", "zipCode"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-form/participant-form.html",
+    "prefix": "participants.messages.",
+    "suffixes": [
+      "activitiesLocked", "activitiesNoChanges", "activitiesNotUpdatedRunFull", "activitiesUpdateFailed",
+      "activitiesUpdatedRunFull", "entranceFoodWearUpdateFailed", "fieldUpdateFailed", "heroAvailabilityNotUpdated",
+      "heroAvailabilityUpdateFailed", "passwordCreateFailed", "signupAlreadySignedUp", "signupDeleteFailed",
+      "signupNoGameMasters", "signupNotFound", "signupUpdateFailed", "updateFailed"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-form/participant-form.html",
+    "prefix": "participants.preferredLanguageCodes.",
+    "suffixes": [
+      "Danish", "English"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-search-form/participant-search-form.html",
+    "prefix": "participants.search.",
+    "suffixes": [
+      "address", "amountPaid", "checkedInAt", "city", "country", "email", "firstName", "game", "lastName",
+      "nickname", "notes", "phoneNumber", "zipCode"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-search-form/participant-search-form.html",
+    "prefix": "participants.search.birthDateRanges.",
+    "suffixes": [
+      "After", "Before", "Same"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-search-form/participant-search-form.html",
+    "prefix": "participants.search.combinations.",
+    "suffixes": [
+      "Difference", "Intersection", "New", "Union"
+    ]
+  },
+  {
+    "source": "src/app/features/activities/activity-detail/activity-detail.ts",
+    "prefix": "participants.search.languages.",
+    "suffixes": [
+      "Danish", "English", "Scandinavian"
+    ]
+  },
+  {
+    "source": "src/app/features/participants/participant-search-form/participant-search-form.html",
+    "prefix": "participants.search.logics.",
+    "suffixes": [
+      "And", "Or"
+    ]
+  },
+  {
+    "source": "src/app/features/profile/profile.html",
+    "prefix": "profile.",
+    "suffixes": [
+      "loadFailed", "newPasswordTooLong", "passwordChangeFailed", "saveFailed", "wrongCurrentPassword"
+    ]
+  },
+  {
+    "source": "src/app/features/festival-receipts/festival-receipts.html",
+    "prefix": "receipts.",
+    "suffixes": [
+      "actions", "draft", "owed", "posted", "reference", "reimbursed", "status", "voided"
+    ]
+  },
+  {
+    "source": "src/app/features/festival-receipts/festival-receipts.html",
+    "prefix": "receipts.help.",
+    "suffixes": [
+      "post", "reimburse", "void"
+    ]
+  },
+  {
+    "source": "src/app/features/resources/rooms/rooms.ts",
+    "prefix": "resources.roomLodgingTypes.",
+    "suffixes": [
+      "family", "none", "organizer", "regular", "sober", "youth"
+    ]
+  },
+  {
+    "source": "src/app/features/runs/run-detail/run-detail.ts",
+    "prefix": "runs.messages.",
+    "suffixes": [
+      "participantAddFailed"
+    ]
+  },
+  {
+    "source": "src/app/features/runs/run-detail/run-detail.html",
+    "prefix": "runs.roles.",
+    "suffixes": [
+      "GameMaster", "Player"
+    ]
+  },
+  {
+    "source": "src/app/features/shop/shop.html",
+    "prefix": "salesOutlets.",
+    "suffixes": [
+      "duplicateOutlet", "duplicateSku", "invalid", "loadDetailsError", "loadOutletsError", "memberChanged",
+      "memberRemoved", "memberSaved", "outletSaved", "outletUnavailable", "productArchived", "productSaved",
+      "saveError", "unavailable"
+    ]
+  },
+  {
+    "source": "src/app/features/scenario-voting/scenario-jury.html",
+    "prefix": "scenarioVoting.",
+    "suffixes": [
+      "cannotInspect", "cannotVote", "issueFailed", "resultsFailed", "sessionsFailed"
+    ]
+  },
+  {
+    "source": "src/app/features/management/signup-config/signup-config.html",
+    "prefix": "signupConfig.languageNames.",
+    "suffixes": [
+      "da", "en"
+    ]
+  },
+  {
+    "source": "src/app/features/management/signup-pages/signup-pages.html",
+    "prefix": "signupPages.",
+    "suffixes": [
+      "loadFailed", "unknownPage"
+    ]
+  },
+  {
+    "source": "src/app/features/management/signup-pages/signup-pages.html",
+    "prefix": "signupPages.addItem.",
+    "suffixes": [
+      "checkbox", "date", "email", "list", "paragraph", "radio", "telephone", "text_area", "text_input"
+    ]
+  },
+  {
+    "source": "src/app/features/management/signup-pages/signup-pages.ts",
+    "prefix": "signupPages.advancedErrors.",
+    "suffixes": [
+      "invalidJson", "notAnObject"
+    ]
+  },
+  {
+    "source": "src/app/features/management/signup-pages/signup-pages.html",
+    "prefix": "signupPages.fields.",
+    "suffixes": [
+      "fieldKey", "headline", "slug", "text", "title", "value"
+    ]
+  },
+  {
+    "source": "src/app/features/management/signup-pages/signup-pages.ts",
+    "prefix": "signupPages.itemTypes.",
+    "suffixes": [
+      "checkbox", "date", "email", "hidden", "list", "paragraph", "radio", "select", "telephone", "text_area",
+      "text_input"
+    ]
+  },
+  {
+    "source": "src/app/features/management/signup-pages/signup-pages.html",
+    "prefix": "signupPages.languageNames.",
+    "suffixes": [
+      "da", "en"
+    ]
+  },
+  {
+    "source": "src/app/features/management/signup-reset/signup-reset.html",
+    "prefix": "signupReset.",
+    "suffixes": [
+      "forbidden", "notConfirmed", "reset", "resetFailed"
+    ]
+  },
+  {
+    "source": "src/app/features/management/signup-settings/signup-settings.html",
+    "prefix": "signupSettings.",
+    "suffixes": [
+      "convention", "conventionEnd", "conventionStart", "forbidden", "invalidDateOrder", "invalidDates",
+      "juniorSignupStart", "loadFailed", "nonexistentLocalTime", "payByDay", "signupEnd", "signupStart",
+      "staleDates", "updateFailed"
+    ]
+  },
+  {
+    "source": "src/app/features/management/signup-settings/signup-settings.html",
+    "prefix": "signupSettings.status.",
+    "suffixes": [
+      "closedAfterEnd", "closedBeforeStart", "closedNoEnd", "closedNoStart", "juniorClosed", "juniorOpen", "open",
+      "openLate"
+    ]
+  },
+  {
+    "source": "src/app/features/management/signup-submissions/signup-submissions.html",
+    "prefix": "signupSubmissions.",
+    "suffixes": [
+      "allDeleted", "deleteFailed", "deleted", "forbidden", "loadFailed", "notFound"
+    ]
+  },
+  {
+    "source": "src/app/features/management/signup-submissions/signup-submissions.ts",
+    "prefix": "signupSubmissions.languages.",
+    "suffixes": [
+      "da", "en"
+    ]
+  },
+  {
+    "source": "src/app/features/tickets/ticket-types/ticket-types.html",
+    "prefix": "tickets.ageGroups.",
+    "suffixes": [
+      "Adult", "All", "Child", "Young"
+    ]
+  },
+  {
+    "source": "src/app/features/tickets/ticket-categories/ticket-categories.html",
+    "prefix": "tickets.categories.",
+    "suffixes": [
+      "deleted", "invalidNames", "saveFailed", "saved"
+    ]
+  },
+  {
+    "source": "src/app/features/tickets/ticket-texts.ts",
+    "prefix": "tickets.kinds.",
+    "suffixes": [
+      "AleaMembership", "BankFee", "Bus", "Entrance", "Junior", "JuniorReserve", "Mattress", "Other", "Parent",
+      "Party", "RichUncle", "SecretUncle", "Sleeping", "TicketFee"
+    ]
+  },
+  {
+    "source": "src/app/features/tickets/ticket-types/ticket-types.ts",
+    "prefix": "tickets.messages.",
+    "suffixes": [
+      "categoryUnavailable", "createFailed", "deleteInUse", "forbidden", "updateFailed"
+    ]
+  },
+  {
+    "source": "src/app/features/tickets/ticket-types/ticket-types.html",
+    "prefix": "tickets.workspace.sections.",
+    "suffixes": [
+      "donations", "entrance", "other", "sleeping"
+    ]
+  },
+  {
+    "source": "src/app/features/wear/wear-handout/wear-handout.html",
+    "prefix": "wear.handout.errors.",
+    "suffixes": [
+      "alreadyReceived", "annulled", "confirmationUnknown", "forbidden", "noId", "noInput", "noWear",
+      "notCheckedIn", "notFound", "notReceived", "reviewChanged", "unknown"
+    ]
+  },
+  {
+    "source": "src/app/features/wear/wear-handout/wear-handout.html",
+    "prefix": "wear.handout.variant.",
+    "suffixes": [
+      "Color", "Design", "Model", "Size"
+    ]
+  },
+  {
+    "source": "src/app/features/wear/wear-texts.ts",
+    "prefix": "wear.kinds.",
+    "suffixes": [
+      "Color", "Design", "Model", "Size"
+    ]
+  },
+  {
+    "source": "src/app/features/wear/wear-overview/wear-overview.html",
+    "prefix": "wear.menu.",
+    "suffixes": [
+      "overview"
+    ]
+  },
+  {
+    "source": "src/app/features/wear/wear-types/wear-types.ts",
+    "prefix": "wear.messages.",
+    "suffixes": [
+      "createFailed", "nameTaken", "notImage", "priceOrdered", "tooLarge", "updateFailed", "uploadFailed"
+    ]
+  }
+]
