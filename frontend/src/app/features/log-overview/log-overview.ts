@@ -4,10 +4,11 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, CanActivateFn, Router } from '@angular/router';
-import { Button, Input, Select, SelectOption, Table, TableColumn } from '@shared/components';
+import { Button, Input, Select, SelectOption, Table, TableColumn, Tooltip } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { AUDIT_LOG_PRIVILEGES, LOGGING_PRIVILEGES } from '@shared/types/log-privileges';
+import { appendDiagnosticSearch, describeDiagnostic } from './diagnostic-presentation';
 import { appendAuditSearch, auditActions } from './audit-search';
 import { catchError, finalize, map, Observable, of, Subject, switchMap } from 'rxjs';
 
@@ -23,6 +24,7 @@ interface AuditEntry {
   occurredAtUtc: string;
   actorUserId: number;
   actorName: string | null;
+  actorFullName: string | null;
   targetType: string;
   targetId: string;
   action: string;
@@ -41,7 +43,7 @@ export const auditViewGuard: CanActivateFn = () =>
 
 @Component({
   selector: 'app-festival-log',
-  imports: [Button, Table, FormsModule, TranslatePipe, Input, Select, DatePipe],
+  imports: [Button, Table, FormsModule, TranslatePipe, Input, Select, DatePipe, Tooltip],
   templateUrl: './log-overview.html',
   styleUrl: './log-overview.scss',
 })
@@ -59,7 +61,13 @@ export class LogOverviewComponent implements OnInit {
   private paginationQueued = false;
   protected readonly auditAction = signal('');
   protected readonly logLevel = signal(3);
-  protected readonly diagnosticEntries = signal<DiagnosticEntry[]>([]);
+  private readonly diagnosticEntries = signal<DiagnosticEntry[]>([]);
+  protected readonly diagnosticRows = computed(() =>
+    this.diagnosticEntries().map(row => ({
+      ...row,
+      description: describeDiagnostic(row.message, key => this.i18n.translate(key)),
+    })),
+  );
   protected readonly auditEntries = signal<AuditEntry[]>([]);
   protected readonly total = signal(0);
   protected readonly loading = signal(false);
@@ -75,12 +83,17 @@ export class LogOverviewComponent implements OnInit {
     })),
   );
   protected readonly diagnosticColumns = computed<TableColumn<DiagnosticEntry>[]>(() =>
-    ['timestamp', 'loglevel', 'message'].map(key => ({ key, title: this.i18n.translate('log.' + key) })),
+    ['timestamp', 'loglevel', 'message'].map(key => ({
+      key,
+      title: this.i18n.translate('log.' + key),
+      width: key === 'message' ? undefined : '1%',
+    })),
   );
   protected readonly auditColumns = computed<TableColumn<AuditEntry>[]>(() =>
     ['timestamp', 'actor', 'auditAction', 'auditTarget'].map(key => ({
       key,
       title: this.i18n.translate('log.' + key),
+      width: key === 'timestamp' ? '1%' : undefined,
     })),
   );
 
@@ -96,7 +109,9 @@ export class LogOverviewComponent implements OnInit {
               this.i18n.translate(key),
             );
           } else {
-            params = params.set('filter', this.appliedFilter()).set('logLevel', this.logLevel());
+            params = appendDiagnosticSearch(params.set('logLevel', this.logLevel()), this.appliedFilter(), key =>
+              this.i18n.translate(key),
+            );
           }
 
           const request: Observable<{ audit: LogPage<AuditEntry> } | { diagnostic: LogPage<DiagnosticEntry> }> = this

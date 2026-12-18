@@ -24,6 +24,8 @@ describe('LogOverviewComponent', () => {
               new Map([
                 ['log.target.room', 'Lokale'],
                 ['log.action.accountStatus', 'Kontostatus ændret'],
+                ['log.operation.readRoom', 'Hent lokale'],
+                ['log.http.404', 'Ikke fundet'],
               ]).get(key) ?? key,
             translations: () => ({}),
           },
@@ -61,6 +63,21 @@ describe('LogOverviewComponent', () => {
     http
       .expectOne(request => request.url === '/api/log' && request.params.get('pageSize') === '10')
       .flush({ items: [], total: 26 });
+  });
+
+  it('shows a readable diagnostic and preserves its technical details', () => {
+    const { fixture, http, element } = render(false);
+    http
+      .expectOne(request => request.url === '/api/log')
+      .flush({
+        items: [{ id: 1, dateTime: '2026-12-18T21:00:00Z', level: 3, message: 'Rooms.GetRoom · HTTP 404 · 34 ms' }],
+        total: 1,
+      });
+    fixture.detectChanges();
+    const text = element.querySelector('tbody')?.textContent;
+    expect(text).toContain('Hent lokale: Ikke fundet.');
+    expect(text).toContain('HTTP 404 · 34 ms');
+    expect(text).not.toContain('Rooms.GetRoom');
   });
 
   it('sends an audit action filter to the server and resets pagination', () => {
@@ -116,6 +133,7 @@ describe('LogOverviewComponent', () => {
             occurredAtUtc: '2026-12-18T21:00:00Z',
             actorUserId: 7,
             actorName: 'synthetic-staff',
+            actorFullName: 'Demonstration Participant',
             targetType: 'room',
             targetId: '23',
             action: 'create',
@@ -124,7 +142,7 @@ describe('LogOverviewComponent', () => {
         total: 1,
       });
     fixture.detectChanges();
-    expect(element.querySelector('tbody')?.textContent).toContain('synthetic-staff · #7');
+    expect(element.querySelector('tbody')?.textContent).toContain('Demonstration Participant (synthetic-staff)');
     expect(element.querySelector('tbody')?.textContent).toContain('#23');
     expect(element.querySelector('#log-level')).toBeNull();
   });

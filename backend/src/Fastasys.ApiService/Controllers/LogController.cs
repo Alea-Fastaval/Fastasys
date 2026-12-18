@@ -20,6 +20,8 @@ public sealed class LogController(FastasysDbContext db) : ControllerBase
         [FromQuery, Range(1, 100)] int pageSize = 25,
         [FromQuery, StringLength(100)] string? filter = null,
         [FromQuery, Range(0, 5)] int logLevel = 3,
+        [FromQuery] string[]? matchingEndpoints = null,
+        [FromQuery] string[]? matchingStatuses = null,
         CancellationToken ct = default
     )
     {
@@ -27,7 +29,21 @@ public sealed class LogController(FastasysDbContext db) : ControllerBase
         if (!string.IsNullOrWhiteSpace(filter))
         {
             var term = filter.Trim().ToUpperInvariant();
-            query = query.Where(entry => entry.Message.ToUpper().Contains(term));
+            var endpoints = (matchingEndpoints ?? []).Take(64).ToArray();
+            var codes = (matchingStatuses ?? []).Take(32).ToArray();
+            const string statusMarker = " · HTTP ";
+            query = query.Where(entry =>
+                entry.Message.ToUpper().Contains(term)
+                || (
+                    entry.Message.Contains(statusMarker)
+                    && (
+                        endpoints.Contains(entry.Message.Substring(0, Math.Max(0, entry.Message.IndexOf(" · "))))
+                        || codes.Contains(
+                            entry.Message.Substring(entry.Message.IndexOf(statusMarker) + statusMarker.Length, 3)
+                        )
+                    )
+                )
+            );
         }
         var total = await query.CountAsync(ct);
         var items = await query
@@ -77,6 +93,10 @@ public sealed class LogController(FastasysDbContext db) : ControllerBase
                 .Users.Where(user => user.Id == entry.ActorUserId)
                 .Select(user => user.Username)
                 .FirstOrDefault(),
+            ActorFullName = db
+                .Users.Where(user => user.Id == entry.ActorUserId)
+                .Select(user => (user.FirstName + " " + user.LastName).Trim())
+                .FirstOrDefault(),
             entry.TargetType,
             entry.TargetId,
             entry.Action,
@@ -92,7 +112,13 @@ public sealed class LogController(FastasysDbContext db) : ControllerBase
             var (start, end) = SearchTimestamp(search.Trim(), timeZone);
 
             rows = rows.Where(row =>
-                (row.ActorName != null && (row.ActorName + " · #" + row.ActorUserId).ToUpper().Contains(term))
+                (row.ActorName != null && row.ActorName.ToUpper().Contains(term))
+                || (row.ActorFullName != null && row.ActorFullName.ToUpper().Contains(term))
+                || (
+                    row.ActorFullName != null
+                    && row.ActorName != null
+                    && (row.ActorFullName + " (" + row.ActorName + ")").ToUpper().Contains(term)
+                )
                 || (
                     idTerm != ""
                     && (row.ActorUserId.ToString().Contains(idTerm) || row.TargetId.ToUpper().Contains(idTerm))
@@ -123,6 +149,7 @@ public sealed class LogController(FastasysDbContext db) : ControllerBase
                 row.OccurredAtUtc,
                 row.ActorUserId,
                 row.ActorName,
+                row.ActorFullName,
                 row.TargetType,
                 row.TargetId,
                 row.Action
@@ -170,6 +197,7 @@ public sealed record AuditLogRow(
     DateTime OccurredAtUtc,
     int ActorUserId,
     string? ActorName,
+    string? ActorFullName,
     string TargetType,
     string TargetId,
     string Action

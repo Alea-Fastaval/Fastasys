@@ -29,6 +29,7 @@ export interface TableColumn<T> {
   readonly key: string;
   readonly title: string;
   readonly align?: 'left' | 'center' | 'right';
+  readonly width?: string;
   /** Compare two rows in ascending order. The table reverses the result for descending order. */
   readonly sort?: (left: T, right: T) => number;
   readonly filter?: {
@@ -91,6 +92,7 @@ type SortDirection = 'ascend' | 'descend';
                 [attr.tabindex]="column.sort ? 0 : null"
                 [attr.aria-sort]="ariaSort(column.key)"
                 [nzAlign]="column.align ?? null"
+                [style.width]="column.width ?? null"
                 [nzColumnKey]="column.key"
                 [nzShowSort]="!!column.sort"
                 [nzSortFn]="column.sort ?? null"

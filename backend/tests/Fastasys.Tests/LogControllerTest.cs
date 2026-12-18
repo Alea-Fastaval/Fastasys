@@ -50,7 +50,7 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         await db.SaveChangesAsync(Ct);
 
         var controller = new LogController(db);
-        var page = await controller.GetLogs(2, 1, "sAVE", 4, Ct);
+        var page = await controller.GetLogs(2, 1, "sAVE", 4, ct: Ct);
         Assert.Equal(2, page.Total);
         Assert.Equal("saveB", Assert.Single(page.Items).Message);
     }
@@ -128,6 +128,8 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
             var user = new User
             {
                 Username = "synthetic-auditor",
+                FirstName = "Synthetic",
+                LastName = "Auditor",
                 Email = "synthetic-auditor@example.invalid",
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword("test-password"),
             };
@@ -165,6 +167,7 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         Assert.Equal(1, history.Total);
         var change = Assert.Single(history.Items);
         Assert.Equal("synthetic-auditor", change.ActorName);
+        Assert.Equal("Synthetic Auditor", change.ActorFullName);
         Assert.Equal(("room", room.Id.ToString(), "create"), (change.TargetType, change.TargetId, change.Action));
         Assert.DoesNotContain(privateMarker, await client.GetStringAsync("/api/log/audit", Ct));
 
@@ -174,6 +177,8 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         var searches = new[]
         {
             "search=SYNTHETIC-AUDITOR",
+            "search=Synthetic%20Auditor",
+            "search=Synthetic%20Auditor%20%28synthetic-auditor%29",
             $"search=%23{room.Id}",
             "search=Oprettet&matchingActions=create",
             $"search=Lokale%20%23{room.Id}&matchingTargets=room&labeledTargetId={room.Id}",
@@ -205,6 +210,20 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         }
         Assert.NotNull(diagnostics);
         Assert.Contains("Rooms.CreateRoom", Assert.Single(diagnostics.Items).Message);
+        foreach (
+            var filter in new[]
+            {
+                "filter=Opret%20lokale&matchingEndpoints=Rooms.CreateRoom",
+                "filter=Ugyldig%20anmodning&matchingStatuses=400",
+            }
+        )
+        {
+            var translated = await client.GetFromJsonAsync<LogPage<LogEntry>>($"/api/log?{filter}", Ct);
+            Assert.NotNull(translated);
+            Assert.Equal(1, translated.Total);
+            Assert.Contains("Rooms.CreateRoom", Assert.Single(translated.Items).Message);
+        }
+
         Assert.DoesNotContain(privateMarker, await client.GetStringAsync("/api/log", Ct));
     }
 }

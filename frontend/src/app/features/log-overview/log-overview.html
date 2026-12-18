@@ -51,8 +51,14 @@
   <ng-template #tableBody>
     @for (row of auditEntries(); track row.id) {
     <tr>
-      <td><time [attr.datetime]="row.occurredAtUtc">{{ row.occurredAtUtc | date: 'dd/MM/yyyy HH:mm:ss' }}</time></td>
-      <td>{{ row.actorName ? row.actorName + ' · #' : '#' }}{{ row.actorUserId }}</td>
+      <td class="compact-cell">
+        <time [attr.datetime]="row.occurredAtUtc">{{ row.occurredAtUtc | date: 'dd/MM/yyyy HH:mm:ss' }}</time>
+      </td>
+      <td>
+        @if (row.actorFullName) { {{ row.actorFullName }} @if (row.actorName) {
+        <span class="log-detail">({{ row.actorName }})</span> } } @else if (row.actorName) { {{ row.actorName }} } @else
+        { {{ 'log.unknownActor' | translate }} #{{ row.actorUserId }} }
+      </td>
       <td>{{ 'log.action.' + row.action | translate }}</td>
       <td>{{ 'log.target.' + row.targetType | translate }} #{{ row.targetId }}</td>
     </tr>
@@ -61,7 +67,7 @@
 </app-table>
 } @else {
 <app-table
-  [data]="diagnosticEntries()"
+  [data]="diagnosticRows()"
   [columns]="diagnosticColumns()"
   [frontPagination]="false"
   [total]="total()"
@@ -73,11 +79,20 @@
   [noResult]="'log.empty' | translate"
 >
   <ng-template #tableBody>
-    @for (row of diagnosticEntries(); track row.id) {
+    @for (row of diagnosticRows(); track row.id) {
     <tr>
-      <td><time [attr.datetime]="row.dateTime">{{ row.dateTime | date: 'dd/MM/yyyy HH:mm:ss' }}</time></td>
-      <td>{{ 'log.level' + row.level | translate }}</td>
-      <td>{{ row.message }}</td>
+      <td class="compact-cell">
+        <time [attr.datetime]="row.dateTime">{{ row.dateTime | date: 'dd/MM/yyyy HH:mm:ss' }}</time>
+      </td>
+      <td class="compact-cell">{{ 'log.level' + row.level | translate }}</td>
+      <td>
+        @if (row.description; as description) {
+        <span tabindex="0" [appTooltip]="description.endpoint">
+          {{ description.operation }}: {{ description.reason }}.
+          <span class="log-detail">HTTP {{ description.code }} · {{ description.milliseconds }} ms</span>
+        </span>
+        } @else { {{ row.message }} }
+      </td>
     </tr>
     }
   </ng-template>
