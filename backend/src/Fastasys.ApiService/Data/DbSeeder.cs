@@ -59,6 +59,7 @@ public static class DbSeeder
             ("Edit Run", "run_edit"),
             ("Edit Signup Form", "signup_form_edit"),
             ("Edit Email Templates", "email_template_edit"),
+            ("View Audit History", "audit_log_view"),
             ("View Email Templates", "email_template_view"),
             ("Edit User", "user_edit"),
             ("Edit Wear", "wear_edit"),
@@ -127,7 +128,7 @@ public static class DbSeeder
         SeedRole(db, "Activity Leader", "Game master, rule communicator, activity leader", []);
         SeedRole(db, "Boardgame jury", "Jury member for boardgames", []);
         SeedRole(db, "Scenario jury", "Jury member for scenarios", []);
-        SeedRole(db, "Full Read-only", "All reading privileges", [.. requiredPrivileges.Select(x => x.Item2).Where(x => x.EndsWith("_view") && x is not ("sales_outlet_view" or "budget_area_view" or "email_template_view"))]);
+        SeedRole(db, "Full Read-only", "All reading privileges", [.. requiredPrivileges.Select(x => x.Item2).Where(x => x.EndsWith("_view") && x is not ("sales_outlet_view" or "budget_area_view" or "email_template_view" or "syslog_view" or "audit_log_view"))]);
         SeedRole(db, "Accounting", "Accounting and budget", []);
 
         SignupFormSeed.Seed(db);

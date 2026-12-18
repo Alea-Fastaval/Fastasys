@@ -17,6 +17,7 @@ public record SaveRoomAttributeDefinitionDto(string? Name, string? Type, IReadOn
 
 [ApiController]
 [Route("api/room-attributes")]
+[AuditChanges]
 public class RoomAttributesController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]

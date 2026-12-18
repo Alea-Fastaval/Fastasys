@@ -19,6 +19,7 @@ import {
 } from '@shared/types/module-privileges';
 import { ROOM_VIEW_PRIVILEGES } from '@shared/types/room-privileges';
 import { WEAR_ENTRY_PRIVILEGES } from '../../../features/wear/wear-links';
+import { AUDIT_LOG_PRIVILEGES, LOGGING_PRIVILEGES } from '@shared/types/log-privileges';
 
 export interface NavigationLink {
   label: string;
@@ -178,6 +179,18 @@ export const navigation: readonly NavigationItem[] = [
         icon: 'file-text',
         path: '/user-management/email-templates',
         privileges: EMAIL_TEMPLATE_VIEW,
+      },
+      {
+        label: 'nav.loggingOverview',
+        icon: 'safety',
+        path: '/user-management/log',
+        privileges: LOGGING_PRIVILEGES,
+      },
+      {
+        label: 'nav.auditHistory',
+        icon: 'safety',
+        path: '/user-management/audit',
+        privileges: AUDIT_LOG_PRIVILEGES,
       },
       {
         label: 'catalog.title',

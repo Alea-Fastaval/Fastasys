@@ -131,6 +131,21 @@ describe('Sidebar', () => {
     expect(sidebar.querySelector('a[href="/user-management/roles"][aria-current="page"]')).toBeNull();
   });
 
+  it('gates the operations log and audit history independently', async () => {
+    const user = TestBed.inject(AuthService).currentUser;
+    user.update(current => current && { ...current, roles: [], privileges: ['syslog_view'] });
+    fixture.detectChanges();
+    await click('button[data-menu-key="nav.admin"]');
+    expect(sidebar.querySelector('a[href="/user-management/log"]')).not.toBeNull();
+    expect(sidebar.querySelector('a[href="/user-management/audit"]')).toBeNull();
+
+    user.update(current => current && { ...current, roles: [], privileges: ['audit_log_view'] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(sidebar.querySelector('a[href="/user-management/log"]')).toBeNull();
+    expect(sidebar.querySelector('a[href="/user-management/audit"]')).not.toBeNull();
+  });
+
   it('marks the component catalogue active and does not offer it to non-admins', async () => {
     await click('button[data-menu-key="nav.admin"]');
     await click('a[href="/user-management/components"]');
@@ -141,7 +156,7 @@ describe('Sidebar', () => {
     expect(row?.parentElement?.lastElementChild).toBe(row);
     expect(row?.previousElementSibling?.classList.contains('fs-menu-divider')).toBe(true);
     expect(row?.previousElementSibling?.previousElementSibling?.querySelector('a')?.getAttribute('href')).toBe(
-      '/user-management/email-templates',
+      '/user-management/audit',
     );
 
     const user = TestBed.inject(AuthService).currentUser;

@@ -263,6 +263,42 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("annual_calendar_entries");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.AuditEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("ActorUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TargetId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAtUtc", "Id");
+
+                    b.ToTable("audit_entries");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Boardgame", b =>
                 {
                     b.Property<int>("Id")
@@ -2500,6 +2536,31 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("LoanItems");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LogEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DateTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DateTime");
+
+                    b.ToTable("logEntries");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Newsletter", b =>

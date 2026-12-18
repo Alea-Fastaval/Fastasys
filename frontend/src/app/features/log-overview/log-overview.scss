@@ -1,0 +1,43 @@
+.log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin-block-end: 1rem;
+
+  label {
+    display: block;
+  }
+
+  app-select {
+    min-width: 8rem;
+  }
+}
+
+.log-search-field {
+  position: relative;
+  inline-size: min(17rem, 100%);
+
+  > app-icon {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    inset-inline-start: var(--fs-space-3);
+    transform: translateY(-50%);
+    color: var(--fs-muted);
+    pointer-events: none;
+  }
+
+  app-input {
+    inline-size: 100%;
+    --fs-input-padding-start: 2rem;
+  }
+}
+
+.compact-cell {
+  white-space: nowrap;
+}
+
+.log-detail {
+  color: var(--fs-muted);
+}

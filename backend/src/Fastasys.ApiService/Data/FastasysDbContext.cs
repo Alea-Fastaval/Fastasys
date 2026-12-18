@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Data;
 
-public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : DbContext(options)
+public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> options, IHttpContextAccessor? request = null) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
@@ -91,9 +91,14 @@ public class FastasysDbContext(DbContextOptions<FastasysDbContext> options) : Db
     public DbSet<SignupSubmission> SignupSubmissions => Set<SignupSubmission>();
     public DbSet<SignupConfirmationMailIntent> SignupConfirmationMailIntents => Set<SignupConfirmationMailIntent>();
 
+    public DbSet<LogEntry> LogEntries => Set<LogEntry>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<LogEntry>().HasIndex(entry => entry.DateTime);
+        modelBuilder.Entity<AuditEntry>().HasIndex(entry => new { entry.OccurredAtUtc, entry.Id });
 
         modelBuilder.Entity<Schedule>()
             .HasOne(schedule => schedule.BriefingRoom)

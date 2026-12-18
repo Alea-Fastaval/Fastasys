@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Controllers;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -211,6 +212,62 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
 
             using var denied = await client.GetAsync("/api/users/roles", Ct);
             Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task HistoryDoesNotRecreateUnchangedRolesAndGrants()
+    {
+        var (client, actorId) = await AdminClientAsync();
+        using (client)
+        {
+            string suffix = Guid.NewGuid().ToString("N");
+            var privileges = new[]
+            {
+                new Privilege { Name = "Synthetic grant A", Key = "grant_a_" + suffix },
+                new Privilege { Name = "Synthetic grant B", Key = "grant_b_" + suffix },
+            };
+            using (var scope = factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+                db.Privileges.AddRange(privileges);
+                await db.SaveChangesAsync(Ct);
+            }
+
+            var roleName = "Test role " + suffix;
+            using var roleResponse = await client.PostAsJsonAsync("/api/users/roles",
+                new CreateRoleRequestDto(roleName, "", [privileges[0].Id]), Ct);
+            roleResponse.EnsureSuccessStatusCode();
+            var role = await roleResponse.Content.ReadFromJsonAsync<RoleDto>(Ct);
+            Assert.NotNull(role);
+
+            using var userResponse = await client.PostAsJsonAsync("/api/users",
+                new CreateUserRequestDto("audit-user-" + suffix, "test-password", "", "Synthetic", "Person", true, [role.Id]), Ct);
+            userResponse.EnsureSuccessStatusCode();
+            var user = await userResponse.Content.ReadFromJsonAsync<UserDto>(Ct);
+            Assert.NotNull(user);
+
+            using var editUser = await client.PutAsJsonAsync($"/api/users/{user.Id}",
+                new UpdateUserRequestDto("", "Synthetic", "Person", false, null, [role.Id, role.Id]), Ct);
+            editUser.EnsureSuccessStatusCode();
+
+            using var renameRole = await client.PutAsJsonAsync($"/api/users/roles/{role.Id}",
+                new UpdateRoleRequestDto(roleName + " renamed", "", [privileges[0].Id]), Ct);
+            renameRole.EnsureSuccessStatusCode();
+
+            using var changeGrant = await client.PutAsJsonAsync($"/api/users/roles/{role.Id}",
+                new UpdateRoleRequestDto(roleName + " renamed", "", [privileges[1].Id]), Ct);
+            changeGrant.EnsureSuccessStatusCode();
+
+            var page = await client.GetFromJsonAsync<LogPage<AuditLogRow>>($"/api/log/audit?actor={actorId}", Ct);
+            Assert.NotNull(page);
+            var userRole = Assert.Single(page.Items, item => item.TargetType == "userRole");
+            Assert.Equal(("create", $"{user.Id}/{role.Id}"), (userRole.Action, userRole.TargetId));
+            Assert.Contains(page.Items, item => item.TargetType == "user" && item.Action == "accountStatus");
+            var grants = page.Items.Where(item => item.TargetType == "rolePrivilege").ToArray();
+            Assert.Equal(3, grants.Length);
+            Assert.Contains(grants, item => item.Action == "delete" && item.TargetId == $"{role.Id}/{privileges[0].Id}");
+            Assert.Contains(grants, item => item.Action == "create" && item.TargetId == $"{role.Id}/{privileges[1].Id}");
         }
     }
 

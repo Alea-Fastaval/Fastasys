@@ -17,6 +17,7 @@ public sealed record ActivityArtworkDto(
 [Route("api/activities/{id:int}/artwork")]
 [Authorize(Policy = "ActivityView")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[AuditChanges]
 public sealed class ActivityArtworkController(FastasysDbContext db) : ControllerBase
 {
     private const int MaxFile = 8 * 1024 * 1024;

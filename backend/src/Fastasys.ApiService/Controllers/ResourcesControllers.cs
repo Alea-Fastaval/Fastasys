@@ -31,6 +31,7 @@ public record RoomActivityDto(int Id, int ActivityId, string ActivityName, DateT
 
 [ApiController]
 [Route("api/[controller]")]
+[AuditChanges]
 public class RoomsController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
 {
     private const int MaxCapacity = 9999;

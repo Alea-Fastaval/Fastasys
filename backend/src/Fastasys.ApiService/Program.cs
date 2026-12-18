@@ -21,6 +21,9 @@ if (builder.Environment.IsEnvironment("Testing"))
 }
 
 builder.Services.AddHealthChecks();
+builder.Services.AddSingleton<RequestDiagnostics>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, LogAccessHandler>();
+builder.Services.AddHostedService<RequestDiagnosticsWriter>();
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<AmountPaidLogInterceptor>();
@@ -105,6 +108,8 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("RoomMapEdit", "room_map_edit")
     // Opening the signup; later also editing the signup form (agreed 2026-11-24)
     .AddPolicy("SignupManagement", "signup_form_edit")
+    .AddPolicy("LogView", policy => policy.RequireAuthenticatedUser().AddRequirements(new LogAccess("syslog_view")))
+    .AddPolicy("AuditLogView", policy => policy.RequireAuthenticatedUser().AddRequirements(new LogAccess("audit_log_view")))
     .AddPolicy("EmailTemplateView", "email_template_view", "email_template_edit")
     .AddPolicy("EmailTemplateManagement", "email_template_edit")
     // The previous system: the Indgang pages (EntranceController/*) are for superuser and Infonaut; any role with
@@ -191,6 +196,7 @@ app.UseForwardedHeaders();
 app.UseExceptionHandler();
 
 app.UseRouting();
+app.UseMiddleware<RequestDiagnosticsMiddleware>();
 app.UseCors();
 app.UseRateLimiter();
 

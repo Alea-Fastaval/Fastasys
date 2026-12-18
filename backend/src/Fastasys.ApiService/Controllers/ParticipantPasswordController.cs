@@ -17,6 +17,7 @@ public record ParticipantPasswordDto(string Password);
 [ApiController]
 [Route("api/participants/{participantId:int}/password")]
 [Authorize(Policy = "ParticipantManagement")]
+[AuditChanges]
 public class ParticipantPasswordController(FastasysDbContext db, ILogger<ParticipantPasswordController> logger)
     : ControllerBase
 {

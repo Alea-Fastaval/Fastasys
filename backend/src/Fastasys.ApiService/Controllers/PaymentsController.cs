@@ -13,6 +13,7 @@ public record PaymentCallbackDto(string TransactionId, string Status, string? Da
 
 [ApiController]
 [Route("api/[controller]")]
+[AuditChanges]
 public class PaymentsController(FastasysDbContext db, IMockPaymentService paymentService) : ControllerBase
 {
     [HttpPost("create")]
