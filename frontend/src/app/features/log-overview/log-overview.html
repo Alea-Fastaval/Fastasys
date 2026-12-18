@@ -2,20 +2,14 @@
 
 <form class="log-filters" (ngSubmit)="applyFilters()">
   <app-input
-    [label]="(isAudit ? 'log.targetId' : 'log.filter') | translate"
+    [label]="(isAudit ? 'log.searchHistory' : 'log.filter') | translate"
     [ngModel]="filter()"
     (ngModelChange)="filter.set($event ?? '')"
     name="logFilter"
-    maxlength="64"
+    type="search"
+    maxlength="100"
   />
   @if (isAudit) {
-  <app-input
-    [label]="'log.actorId' | translate"
-    [ngModel]="actor()"
-    (ngModelChange)="actor.set($event ?? '')"
-    name="logActor"
-    maxlength="10"
-  />
   <div>
     <label for="log-action">{{ 'log.auditAction' | translate }}</label>
     <app-select
@@ -36,15 +30,6 @@
     />
   </div>
   }
-  <div>
-    <label for="log-page-size">{{ 'log.pagesize' | translate }}</label>
-    <app-select
-      inputId="log-page-size"
-      [options]="pageSizeOptions"
-      [value]="pageSize()"
-      (valueChange)="setPageSize($event)"
-    />
-  </div>
   <app-button type="submit" [label]="'log.search' | translate" />
 </form>
 
@@ -54,7 +39,12 @@
 <app-table
   [data]="auditEntries()"
   [columns]="auditColumns()"
-  [showPagination]="false"
+  [frontPagination]="false"
+  [total]="total()"
+  [pageIndex]="page()"
+  (pageIndexChange)="changePage($event)"
+  [pageSize]="pageSize()"
+  (pageSizeChange)="changePageSize($event)"
   [loading]="loading()"
   [noResult]="'log.empty' | translate"
 >
@@ -73,7 +63,12 @@
 <app-table
   [data]="diagnosticEntries()"
   [columns]="diagnosticColumns()"
-  [showPagination]="false"
+  [frontPagination]="false"
+  [total]="total()"
+  [pageIndex]="page()"
+  (pageIndexChange)="changePage($event)"
+  [pageSize]="pageSize()"
+  (pageSizeChange)="changePageSize($event)"
   [loading]="loading()"
   [noResult]="'log.empty' | translate"
 >
@@ -87,12 +82,4 @@
     }
   </ng-template>
 </app-table>
-} @if (total() > pageSize()) {
-<app-table-pagination
-  [page]="page()"
-  [pageSize]="pageSize()"
-  [total]="total()"
-  [disabled]="loading()"
-  (pageChange)="changePage($event)"
-/>
 }

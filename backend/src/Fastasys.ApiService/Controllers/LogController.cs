@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -45,6 +46,11 @@ public sealed class LogController(FastasysDbContext db) : ControllerBase
         [FromQuery, Range(1, int.MaxValue)] int? actor = null,
         [FromQuery, StringLength(64)] string? target = null,
         [FromQuery, StringLength(32)] string? action = null,
+        [FromQuery, StringLength(100)] string? search = null,
+        [FromQuery] string[]? matchingActions = null,
+        [FromQuery] string[]? matchingTargets = null,
+        [FromQuery, StringLength(64)] string? labeledTargetId = null,
+        [FromQuery, StringLength(64)] string? timeZone = null,
         CancellationToken ct = default
     )
     {
@@ -62,23 +68,98 @@ public sealed class LogController(FastasysDbContext db) : ControllerBase
                 || (entry.TargetType == CommittedAudit.LodgingAssignmentType && entry.TargetId.StartsWith(prefix))
             );
         }
-        var total = await query.CountAsync(ct);
-        var items = await query
-            .OrderByDescending(entry => entry.OccurredAtUtc)
-            .ThenByDescending(entry => entry.Id)
+        var rows = query.Select(entry => new
+        {
+            entry.Id,
+            entry.OccurredAtUtc,
+            entry.ActorUserId,
+            ActorName = db
+                .Users.Where(user => user.Id == entry.ActorUserId)
+                .Select(user => user.Username)
+                .FirstOrDefault(),
+            entry.TargetType,
+            entry.TargetId,
+            entry.Action,
+        });
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToUpperInvariant();
+            var idTerm = term.TrimStart('#');
+            var actions = (matchingActions ?? []).Take(24).ToArray();
+            var targets = (matchingTargets ?? []).Take(32).ToArray();
+            var targetId = labeledTargetId?.ToUpperInvariant();
+            var targetPrefix = targetId + "/";
+            var (start, end) = SearchTimestamp(search.Trim(), timeZone);
+
+            rows = rows.Where(row =>
+                (row.ActorName != null && (row.ActorName + " · #" + row.ActorUserId).ToUpper().Contains(term))
+                || (
+                    idTerm != ""
+                    && (row.ActorUserId.ToString().Contains(idTerm) || row.TargetId.ToUpper().Contains(idTerm))
+                )
+                || actions.Contains(row.Action)
+                || (
+                    targets.Contains(row.TargetType)
+                    && (
+                        targetId == null
+                        || row.TargetId.ToUpper() == targetId
+                        || (
+                            row.TargetType == CommittedAudit.LodgingAssignmentType
+                            && row.TargetId.ToUpper().StartsWith(targetPrefix)
+                        )
+                    )
+                )
+                || (row.OccurredAtUtc >= start && row.OccurredAtUtc < end)
+            );
+        }
+
+        var total = await rows.CountAsync(ct);
+        var items = await rows.OrderByDescending(row => row.OccurredAtUtc)
+            .ThenByDescending(row => row.Id)
             .Skip(pageSize * (page - 1))
             .Take(pageSize)
-            .Select(entry => new AuditLogRow(
-                entry.Id,
-                entry.OccurredAtUtc,
-                entry.ActorUserId,
-                db.Users.Where(user => user.Id == entry.ActorUserId).Select(user => user.Username).FirstOrDefault(),
-                entry.TargetType,
-                entry.TargetId,
-                entry.Action
+            .Select(row => new AuditLogRow(
+                row.Id,
+                row.OccurredAtUtc,
+                row.ActorUserId,
+                row.ActorName,
+                row.TargetType,
+                row.TargetId,
+                row.Action
             ))
             .ToListAsync(ct);
         return new(items, total);
+    }
+
+    private static (DateTime Start, DateTime End) SearchTimestamp(string value, string? timeZone)
+    {
+        foreach (
+            var (formats, period) in new (string[], TimeSpan)[]
+            {
+                (["d/M/yyyy HH:mm:ss", "d-M-yyyy HH:mm:ss", "yyyy-MM-dd HH:mm:ss"], TimeSpan.FromSeconds(1)),
+                (["d/M/yyyy HH:mm", "d-M-yyyy HH:mm", "yyyy-MM-dd HH:mm"], TimeSpan.FromMinutes(1)),
+                (["d/M/yyyy", "d-M-yyyy", "yyyy-MM-dd"], TimeSpan.FromDays(1)),
+            }
+        )
+        {
+            if (
+                !DateTime.TryParseExact(value, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
+                || from.Year is 1 or 9999
+            )
+                continue;
+            try
+            {
+                var zone = timeZone == null ? TimeZoneInfo.Utc : TimeZoneInfo.FindSystemTimeZoneById(timeZone);
+                return (TimeZoneInfo.ConvertTimeToUtc(from, zone), TimeZoneInfo.ConvertTimeToUtc(from + period, zone));
+            }
+            catch (Exception exception)
+                when (exception is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
+            {
+                break;
+            }
+        }
+        var impossible = DateTime.UnixEpoch;
+        return (impossible, impossible);
     }
 }
 

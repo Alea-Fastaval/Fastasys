@@ -168,6 +168,33 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         Assert.Equal(("room", room.Id.ToString(), "create"), (change.TargetType, change.TargetId, change.Action));
         Assert.DoesNotContain(privateMarker, await client.GetStringAsync("/api/log/audit", Ct));
 
+        var shownTime = TimeZoneInfo
+            .ConvertTimeBySystemTimeZoneId(change.OccurredAtUtc, "Europe/Copenhagen")
+            .ToString("dd/MM/yyyy HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        var searches = new[]
+        {
+            "search=SYNTHETIC-AUDITOR",
+            $"search=%23{room.Id}",
+            "search=Oprettet&matchingActions=create",
+            $"search=Lokale%20%23{room.Id}&matchingTargets=room&labeledTargetId={room.Id}",
+            $"search={Uri.EscapeDataString(shownTime)}&timeZone=Europe%2FCopenhagen",
+        };
+        foreach (var filter in searches)
+        {
+            var match = await client.GetFromJsonAsync<LogPage<AuditLogRow>>($"/api/log/audit?{filter}&pageSize=1", Ct);
+            Assert.NotNull(match);
+            Assert.Equal(1, match.Total);
+            Assert.Equal(change.Id, Assert.Single(match.Items).Id);
+        }
+
+        var hiddenMatch = await client.GetFromJsonAsync<LogPage<AuditLogRow>>(
+            $"/api/log/audit?search={privateMarker}",
+            Ct
+        );
+        Assert.NotNull(hiddenMatch);
+        Assert.Empty(hiddenMatch.Items);
+        Assert.Equal(0, hiddenMatch.Total);
+
         LogPage<LogEntry>? diagnostics = null;
         for (var attempt = 0; attempt < 50; attempt++)
         {

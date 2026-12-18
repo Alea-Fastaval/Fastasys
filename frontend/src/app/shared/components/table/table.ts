@@ -9,6 +9,7 @@ import {
   afterEveryRender,
   booleanAttribute,
   inject,
+  model,
   signal,
   input,
   contentChildren,
@@ -66,6 +67,10 @@ type SortDirection = 'ascend' | 'descend';
       (nzCurrentPageDataChange)="page.set($event)"
       [nzSize]="size()"
       [nzPageSize]="pageSize()"
+      (nzPageSizeChange)="pageSize.set($event)"
+      [nzPageSizeOptions]="pageSizeOptions()"
+      [nzShowSizeChanger]="useFrontPagination() || total() !== null"
+      [nzTotal]="total() ?? data().length"
       [nzPageIndex]="pageIndex()"
       (nzPageIndexChange)="pageIndex.set($event)"
       [nzNoResult]="noResult()"
@@ -127,7 +132,11 @@ export class Table<T> {
   readonly columns = input<readonly TableColumn<T>[]>([]);
   readonly multipleSort = input(false, { transform: booleanAttribute });
   readonly size = input<'middle' | 'small' | 'default'>('default');
-  readonly pageSize = input(10);
+  readonly pageSize = model(10);
+  readonly pageIndex = model(1);
+  /** Total before paging, supplied for data fetched one page at a time. */
+  readonly total = input<number | null>(null);
+  readonly pageSizeOptions = input<number[]>([10, 20, 25, 50, 100]);
   readonly noResult = input<string | TemplateRef<unknown>>();
   readonly tableLayout = input<'auto' | 'fixed'>('auto');
   readonly frontPagination = input(true, { transform: booleanAttribute });
@@ -140,7 +149,6 @@ export class Table<T> {
   protected readonly bodies = contentChildren('tableBody', { read: TemplateRef });
 
   protected readonly page = signal<readonly T[]>([]);
-  protected readonly pageIndex = signal(1);
   // Standard projected headers keep their existing paging behavior. For managed headers,
   // NG-ZORRO must emit the whole sorted/filtered result when pagination is hidden.
   protected readonly useFrontPagination = computed(

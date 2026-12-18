@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Select } from '@shared/components';
+import { NzPaginationComponent } from 'ng-zorro-antd/pagination';
 import { ActivatedRoute } from '@angular/router';
 import { TranslationService } from '@shared/services';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,7 +17,17 @@ describe('LogOverviewComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ActivatedRoute, useValue: { snapshot: { data: { audit } } } },
-        { provide: TranslationService, useValue: { translate: (key: string) => key, translations: () => ({}) } },
+        {
+          provide: TranslationService,
+          useValue: {
+            translate: (key: string) =>
+              new Map([
+                ['log.target.room', 'Lokale'],
+                ['log.action.accountStatus', 'Kontostatus ændret'],
+              ]).get(key) ?? key,
+            translations: () => ({}),
+          },
+        },
       ],
     });
     const fixture = TestBed.createComponent(LogOverviewComponent);
@@ -37,8 +48,18 @@ describe('LogOverviewComponent', () => {
     const next = element.querySelector<HTMLElement>('.ant-pagination-next button');
     expect(next).not.toBeNull();
     next?.click();
+    await Promise.resolve();
     http
       .expectOne(request => request.url === '/api/log' && request.params.get('page') === '2')
+      .flush({ items: [{ id: 2, dateTime: '2026-12-18T21:00:00Z', level: 4, message: 'Page two' }], total: 26 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const pagination = fixture.debugElement.query(By.directive(NzPaginationComponent));
+    expect(pagination?.nativeElement.closest('app-table')).not.toBeNull();
+    pagination.componentInstance.nzPageSizeChange.emit(10);
+    await Promise.resolve();
+    http
+      .expectOne(request => request.url === '/api/log' && request.params.get('pageSize') === '10')
       .flush({ items: [], total: 26 });
   });
 
@@ -61,6 +82,27 @@ describe('LogOverviewComponent', () => {
         request.params.get('page') === '1',
     );
     filtered.flush({ items: [], total: 0 });
+  });
+
+  it('translates the visible target label and ID into an audit search', async () => {
+    const { fixture, http, element } = render(true);
+    http.expectOne(request => request.url === '/api/log/audit').flush({ items: [], total: 0 });
+    await fixture.whenStable();
+    const field = element.querySelector<HTMLInputElement>('input[type=search]');
+    expect(field).not.toBeNull();
+    if (!field) throw new Error('Search box missing');
+    field.value = 'Lokale #23';
+    field.dispatchEvent(new Event('input'));
+    element.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    const searched = http.expectOne(
+      request =>
+        request.url === '/api/log/audit' &&
+        request.params.get('search') === 'Lokale #23' &&
+        request.params.get('labeledTargetId') === '23' &&
+        request.params.getAll('matchingTargets')?.includes('room') === true,
+    );
+    searched.flush({ items: [], total: 0 });
   });
 
   it('shows actor and record only on the audit page', () => {

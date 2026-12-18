@@ -1,5 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { NzPaginationComponent } from 'ng-zorro-antd/pagination';
 import { assert, expect, it, vi } from 'vitest';
 import { Table } from './table';
 
@@ -10,6 +12,7 @@ import { Table } from './table';
       #table="fastasysTable"
       [data]="rows()"
       [pageSize]="2"
+      [pageSizeOptions]="[2, 3]"
       [frontPagination]="paginate()"
       [showPagination]="paginate()"
       size="small"
@@ -78,6 +81,15 @@ it('keeps current-page rows, pagination and empty-state text connected to the pu
   await vi.waitFor(async () => {
     await refresh();
     expect(rows()).toEqual(['Updated third']);
+  });
+
+  const pagination = fixture.debugElement.query(By.directive(NzPaginationComponent));
+  expect(pagination.componentInstance.nzShowSizeChanger).toBe(true);
+  pagination.componentInstance.nzPageSizeChange.emit(3);
+  pagination.componentInstance.nzPageIndexChange.emit(1);
+  await vi.waitFor(async () => {
+    await refresh();
+    expect(rows()).toEqual(['First', 'Second', 'Updated third']);
   });
 
   fixture.componentInstance.paginate.set(false);

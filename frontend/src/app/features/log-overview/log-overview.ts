@@ -4,10 +4,11 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, CanActivateFn, Router } from '@angular/router';
-import { Button, Input, Select, SelectOption, Table, TableColumn, TablePagination } from '@shared/components';
+import { Button, Input, Select, SelectOption, Table, TableColumn } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { AUDIT_LOG_PRIVILEGES, LOGGING_PRIVILEGES } from '@shared/types/log-privileges';
+import { appendAuditSearch, auditActions } from './audit-search';
 import { catchError, finalize, map, Observable, of, Subject, switchMap } from 'rxjs';
 
 interface DiagnosticEntry {
@@ -40,7 +41,7 @@ export const auditViewGuard: CanActivateFn = () =>
 
 @Component({
   selector: 'app-festival-log',
-  imports: [Button, Table, FormsModule, TranslatePipe, Input, Select, DatePipe, TablePagination],
+  imports: [Button, Table, FormsModule, TranslatePipe, Input, Select, DatePipe],
   templateUrl: './log-overview.html',
   styleUrl: './log-overview.scss',
 })
@@ -54,7 +55,8 @@ export class LogOverviewComponent implements OnInit {
   protected readonly page = signal(1);
   protected readonly pageSize = signal(25);
   protected readonly filter = signal('');
-  protected readonly actor = signal('');
+  private readonly appliedFilter = signal('');
+  private paginationQueued = false;
   protected readonly auditAction = signal('');
   protected readonly logLevel = signal(3);
   protected readonly diagnosticEntries = signal<DiagnosticEntry[]>([]);
@@ -63,25 +65,14 @@ export class LogOverviewComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly failed = signal(false);
 
-  protected readonly pageSizeOptions: SelectOption<number>[] = [10, 25, 50, 100].map(value => ({
-    value,
-    label: String(value),
-  }));
   protected readonly logLevelOptions = computed<SelectOption<number>[]>(() =>
     [0, 3, 4].map(value => ({ value, label: this.i18n.translate('log.level' + value) })),
   );
   protected readonly auditActionOptions = computed<SelectOption<string>[]>(() =>
-    [
-      '',
-      'create',
-      'update',
-      'delete',
-      'checkInChanged',
-      'signupState',
-      'passwordChanged',
-      'accountStatus',
-      'scheduleStatus',
-    ].map(value => ({ value, label: this.i18n.translate(value ? 'log.action.' + value : 'log.allActions') })),
+    ['', ...auditActions].map(value => ({
+      value,
+      label: this.i18n.translate(value ? 'log.action.' + value : 'log.allActions'),
+    })),
   );
   protected readonly diagnosticColumns = computed<TableColumn<DiagnosticEntry>[]>(() =>
     ['timestamp', 'loglevel', 'message'].map(key => ({ key, title: this.i18n.translate('log.' + key) })),
@@ -101,10 +92,11 @@ export class LogOverviewComponent implements OnInit {
           this.failed.set(false);
           let params = new HttpParams().set('page', this.page()).set('pageSize', this.pageSize());
           if (this.isAudit) {
-            params = params.set('target', this.filter().trim()).set('action', this.auditAction());
-            if (this.actor().trim()) params = params.set('actor', this.actor().trim());
+            params = appendAuditSearch(params.set('action', this.auditAction()), this.appliedFilter(), key =>
+              this.i18n.translate(key),
+            );
           } else {
-            params = params.set('filter', this.filter()).set('logLevel', this.logLevel());
+            params = params.set('filter', this.appliedFilter()).set('logLevel', this.logLevel());
           }
 
           const request: Observable<{ audit: LogPage<AuditEntry> } | { diagnostic: LogPage<DiagnosticEntry> }> = this
@@ -135,6 +127,7 @@ export class LogOverviewComponent implements OnInit {
   }
 
   protected applyFilters(): void {
+    this.appliedFilter.set(this.filter().trim());
     this.page.set(1);
     this.refresh();
   }
@@ -142,14 +135,22 @@ export class LogOverviewComponent implements OnInit {
   protected changePage(page: number): void {
     if (page === this.page()) return;
     this.page.set(page);
-    this.refresh();
+    this.queuePageRefresh();
   }
 
-  protected setPageSize(size: number): void {
-    if (this.pageSizeOptions.some(option => option.value === size)) {
-      this.pageSize.set(size);
-      this.applyFilters();
-    }
+  protected changePageSize(size: number): void {
+    if (this.pageSize() === size) return;
+    this.pageSize.set(size);
+    this.queuePageRefresh();
+  }
+
+  private queuePageRefresh(): void {
+    if (this.paginationQueued) return;
+    this.paginationQueued = true;
+    queueMicrotask(() => {
+      this.paginationQueued = false;
+      this.refresh();
+    });
   }
 
   protected setLevel(level: number): void {
