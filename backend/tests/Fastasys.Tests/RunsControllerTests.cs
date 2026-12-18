@@ -586,6 +586,86 @@ public class RunsControllerTests
         Assert.Empty(db.RunSeats);
     }
 
+    [Theory]
+    [InlineData(RunSeatRole.Player, RunSeatRole.GameMaster)]
+    [InlineData(RunSeatRole.GameMaster, RunSeatRole.Player)]
+    public async Task PickerCanAssignADifferentRoleWithoutChangingTheSignup(RunSeatRole signupRole, RunSeatRole role)
+    {
+        await using var db = CreateDbContext();
+        var run = await AddRunWithSeatsAsync(db, 0, 0);
+        var participant = await AddParticipantAsync(db);
+        db.ScheduleSignups.Add(
+            new ScheduleSignup
+            {
+                ParticipantId = participant.Id,
+                ScheduleId = run.ScheduleId,
+                Role = signupRole,
+                Priority = 1,
+            }
+        );
+        await db.SaveChangesAsync(Ct);
+
+        var assigned = Value(
+            await CreateController(db)
+                .CreateSeat(
+                    run.Id,
+                    new CreateRunSeatDto(participant.Id, role, RequireEligibleSignup: true, SignupRole: signupRole)
+                )
+        );
+
+        Assert.Equal(role, Assert.Single(assigned.Seats).Role);
+        Assert.Equal(signupRole, (await db.ScheduleSignups.SingleAsync(Ct)).Role);
+    }
+
+    [Fact]
+    public async Task PromoteToGameMaster_ChangesTheExistingSeatInPlace_AndPreservesSignup()
+    {
+        await using var db = CreateDbContext();
+        var run = await AddRunWithSeatsAsync(db, 1, 0);
+        var oldSeat = await db.RunSeats.AsNoTracking().SingleAsync(Ct);
+        db.ScheduleSignups.Add(
+            new ScheduleSignup
+            {
+                ParticipantId = oldSeat.ParticipantId,
+                ScheduleId = run.ScheduleId,
+                Role = RunSeatRole.Player,
+                Priority = 1,
+            }
+        );
+        await db.SaveChangesAsync(Ct);
+        var controller = CreateController(db);
+
+        var updated = Value(await controller.PromoteToGameMaster(run.Id, oldSeat.ParticipantId));
+        Assert.False(updated.NeedsGameMasters);
+        var seat = Assert.Single(updated.Seats);
+        Assert.Equal(RunSeatRole.GameMaster, seat.Role);
+        Assert.Equal(oldSeat.ParticipantId, seat.ParticipantId);
+        Assert.Equal(oldSeat.SeatNumber, seat.SeatNumber);
+        Assert.Equal(RunSeatRole.Player, (await db.ScheduleSignups.SingleAsync(Ct)).Role);
+
+        var repeated = Value(await controller.PromoteToGameMaster(run.Id, oldSeat.ParticipantId));
+        Assert.Equal(seat, Assert.Single(repeated.Seats));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task PromoteToGameMaster_RefusesFullOrCancelledTeam(bool hasGameMaster, bool cancelled)
+    {
+        await using var db = CreateDbContext();
+        var run = await AddRunWithSeatsAsync(db, 1, hasGameMaster ? 1 : 0);
+        if (cancelled)
+        {
+            run.Schedule.CancelledAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(Ct);
+        }
+        var player = await db.RunSeats.SingleAsync(s => s.Role == RunSeatRole.Player, Ct);
+        var result = await CreateController(db).PromoteToGameMaster(run.Id, player.ParticipantId);
+
+        Assert.IsType<ConflictObjectResult>(result.Result);
+        Assert.Equal(RunSeatRole.Player, player.Role);
+    }
+
     [Fact]
     public async Task DeleteSeat_RemovesParticipant_AndUpdatesMissingFlags()
     {

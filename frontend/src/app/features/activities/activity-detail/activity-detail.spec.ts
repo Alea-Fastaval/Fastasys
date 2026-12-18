@@ -194,11 +194,11 @@ describe('ActivityDetailComponent', () => {
     expect(fixture.componentInstance.activity()?.karmaType).toBe('Small');
   });
 
-  it('adds an unassigned signup through the strict picker without removing any seats', () => {
+  it('defaults to the first eligible team and Player without changing the saved GM signup', () => {
     const row: SignupPoolRow = {
       participantId: 99,
       name: 'Testperson',
-      role: 'Player',
+      role: 'GameMaster',
       priority: 1,
       karma: 0,
       age: null,
@@ -219,13 +219,17 @@ describe('ActivityDetailComponent', () => {
     expect(component.assignedSeatCount(schedule)).toBe(1);
 
     component.openAssignment(schedule, row);
-    component.confirmAssignment();
-    httpMock.expectNone('/api/runs/20/seats');
-    component.assignmentRunId.set(20);
+    expect(component.assignmentRole()).toBe('Player');
+    expect(component.assignmentRunId()).toBe(20);
     component.confirmAssignment();
     const request = httpMock.expectOne('/api/runs/20/seats');
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ participantId: 99, role: 'Player', requireEligibleSignup: true });
+    expect(request.request.body).toEqual({
+      participantId: 99,
+      role: 'Player',
+      signupRole: 'GameMaster',
+      requireEligibleSignup: true,
+    });
     request.flush(null, { status: 409, statusText: 'Conflict' });
     expect(component.assignment()).not.toBeNull();
     expect(component.assignmentError()).toBe('activities.detailFlow.assignment.conflict');
@@ -235,6 +239,61 @@ describe('ActivityDetailComponent', () => {
     httpMock.expectOne('/api/runs/20/seats').flush(emptyRun);
     flushSchedules([schedule], pool);
     expect(component.assignment()).toBeNull();
+    expect(component.poolRows(9)[0]?.role).toBe('GameMaster');
+  });
+
+  it('chooses the first eligible team when the selected role changes', () => {
+    const [availablePlayer] = signups[0].signups.filter(row => row.participantId === 30);
+    const gmTeam: Run = { ...emptyRun, canUsePlayers: false };
+    const customSchedule = { ...schedule, runs: [gmTeam, fullRun] };
+    const fixture = renderLoaded([customSchedule], signups);
+    const component = fixture.componentInstance;
+
+    component.openAssignment(customSchedule, availablePlayer);
+    fixture.detectChanges();
+    expect(component.assignmentRunId()).toBe(fullRun.id);
+    // Exercise the same ControlValueAccessor callback as choosing an option in the dropdown.
+    const roleControl = fixture.debugElement
+      .queryAll(By.directive(Select))
+      .find(element => element.componentInstance.inputId() === 'activity-assignment-role');
+    expect(roleControl).toBeDefined();
+    roleControl?.triggerEventHandler('ngModelChange', 'GameMaster');
+    fixture.detectChanges();
+    expect(component.assignmentRole()).toBe('GameMaster');
+    expect(component.assignmentRunId()).toBe(gmTeam.id);
+    component.confirmAssignment();
+    const req = httpMock.expectOne('/api/runs/20/seats');
+    expect(req.request.body).toEqual({
+      participantId: availablePlayer.participantId,
+      role: 'GameMaster',
+      signupRole: availablePlayer.role,
+      requireEligibleSignup: true,
+    });
+    req.flush(gmTeam);
+    flushSchedules([customSchedule], signups);
+  });
+
+  it('makes a roster player a game master without removing their seat', () => {
+    const player = { ...fullRun.seats[0], role: 'Player' as const };
+    const team = { ...fullRun, seats: [player], needsGameMasters: true };
+    const customSchedule = { ...schedule, runs: [team] };
+    const fixture = renderLoaded([customSchedule], signups);
+    const page = fixture.nativeElement as HTMLElement;
+    const promote = page.querySelector<HTMLButtonElement>(
+      '[aria-label="activities.detailFlow.assignment.promotePerson"]',
+    );
+    expect(promote).not.toBeNull();
+    promote?.click();
+
+    const req = httpMock.expectOne('/api/runs/21/seats/11/game-master');
+    expect(req.request.method).toBe('PUT');
+    httpMock.expectNone(request => request.method === 'DELETE');
+    const changedTeam = { ...team, seats: [{ ...player, role: 'GameMaster' as const }], needsGameMasters: false };
+    req.flush(changedTeam);
+    fixture.detectChanges();
+    expect(page.querySelector('[aria-label="activities.detailFlow.assignment.promotePerson"]')).toBeNull();
+    expect(page.querySelector('.seats tbody')?.textContent).toContain(player.participantName);
+    flushSchedules([{ ...customSchedule, runs: [changedTeam] }], signups);
   });
 
   it('cancels an occurrence and reloads every visible run with updated karma', () => {
