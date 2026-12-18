@@ -155,8 +155,11 @@ internal static class LodgingPlanner
     {
         if (calendar.Nights.Length == 0)
             return [];
-        var tickets = await SleepingTickets(db, calendar).Where(ticket => ticket.ParticipantId == participantId).ToArrayAsync(ct);
+        var tickets = await SleepingTickets(db, calendar, participantId).ToArrayAsync(ct);
         var requested = RequestedNights(tickets, calendar);
+        if (requested.Length == 0)
+            return [];
+
         return await (from assignment in db.LodgingAssignments.AsNoTracking()
                       join room in db.Rooms.AsNoTracking() on assignment.RoomId equals (int?)room.Id
                       where assignment.ParticipantId == participantId && requested.Contains(assignment.Date)
@@ -164,13 +167,14 @@ internal static class LodgingPlanner
                       select new LodgingNight(assignment.Date, room.Name)).ToArrayAsync(ct);
     }
 
-    private static IQueryable<SleepingTicket> SleepingTickets(FastasysDbContext db, Calendar calendar)
+    private static IQueryable<SleepingTicket> SleepingTickets(FastasysDbContext db, Calendar calendar, int? participantId = null)
     {
         var start = calendar.Nights[0];
         var checkout = calendar.Checkout;
         var lastNight = calendar.Nights[^1];
         return db.ParticipantTickets.AsNoTracking()
-            .Where(row => row.TicketType.Kind == TicketKind.Sleeping
+            .Where(row => (participantId == null || row.ParticipantId == participantId)
+                && row.TicketType.Kind == TicketKind.Sleeping
                 && (row.TicketType.IsAllConvention
                     ? row.TicketType.Day >= start && row.TicketType.Day <= checkout
                     : row.TicketType.Day >= start && row.TicketType.Day <= lastNight))
