@@ -32,6 +32,7 @@ public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionO
     }
 
     [HttpPut("assignments")]
+    [AuditChanges]
     public async Task<ActionResult<LodgingSnapshot>> UpdateAssignments(AssignmentChanges request, CancellationToken ct)
     {
         if (!MayEdit()) return Forbid();
@@ -110,6 +111,7 @@ public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionO
     }
 
     [HttpPost("defaults")]
+    [AuditChanges]
     public async Task<ActionResult<LodgingSnapshot>> ApplyDefaults(CancellationToken ct)
     {
         if (!MayEdit()) return Forbid();

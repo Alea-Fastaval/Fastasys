@@ -1692,6 +1692,7 @@
     "targetId": "Postens ID",
     "auditTarget": "Post",
     "auditAction": "Handling",
+    "allActions": "Alle handlinger",
     "search": "Søg",
     "loadError": "Loggen kunne ikke hentes.",
     "empty": "Ingen poster",
@@ -1704,6 +1705,11 @@
     "action": {
       "create": "Oprettet",
       "update": "Ændret",
+      "scheduleStatus": "Afviklingsstatus ændret",
+      "accountStatus": "Kontostatus ændret",
+      "passwordChanged": "Adgangskode ændret",
+      "signupState": "Tilmeldingsstatus ændret",
+      "checkInChanged": "Check-in ændret",
       "delete": "Slettet"
     },
     "target": {
@@ -1717,6 +1723,7 @@
       "venueRoomMap": "Lokalekort",
       "schedule": "Afvikling",
       "room": "Lokale",
+      "lodgingAssignment": "Overnatningstildeling",
       "team": "Hold",
       "teamSeat": "Holdplads",
       "user": "Bruger",

@@ -1631,6 +1631,7 @@
     "targetId": "Record ID",
     "auditTarget": "Record",
     "auditAction": "Action",
+    "allActions": "All actions",
     "search": "Search",
     "loadError": "Could not load the log.",
     "empty": "No entries",
@@ -1643,6 +1644,11 @@
     "action": {
       "create": "Created",
       "update": "Updated",
+      "scheduleStatus": "Occurrence status changed",
+      "accountStatus": "Account status changed",
+      "passwordChanged": "Password changed",
+      "signupState": "Registration status changed",
+      "checkInChanged": "Check-in changed",
       "delete": "Deleted"
     },
     "target": {
@@ -1656,6 +1662,7 @@
       "venueRoomMap": "Venue map",
       "schedule": "Occurrence",
       "room": "Room",
+      "lodgingAssignment": "Nightly lodging assignment",
       "team": "Team",
       "teamSeat": "Team seat",
       "user": "User",

@@ -44,16 +44,23 @@ public sealed class LogController(FastasysDbContext db) : ControllerBase
         [FromQuery, Range(1, 100)] int pageSize = 25,
         [FromQuery, Range(1, int.MaxValue)] int? actor = null,
         [FromQuery, StringLength(64)] string? target = null,
+        [FromQuery, StringLength(32)] string? action = null,
         CancellationToken ct = default
     )
     {
         var query = db.AuditEntries.AsNoTracking();
         if (actor.HasValue)
             query = query.Where(entry => entry.ActorUserId == actor.Value);
+        if (!string.IsNullOrWhiteSpace(action))
+            query = query.Where(entry => entry.Action == action.Trim());
         if (!string.IsNullOrWhiteSpace(target))
         {
             var id = target.Trim();
-            query = query.Where(entry => entry.TargetId == id);
+            var prefix = id + "/";
+            query = query.Where(entry =>
+                entry.TargetId == id
+                || (entry.TargetType == CommittedAudit.LodgingAssignmentType && entry.TargetId.StartsWith(prefix))
+            );
         }
         var total = await query.CountAsync(ct);
         var items = await query

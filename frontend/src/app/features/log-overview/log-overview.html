@@ -16,6 +16,15 @@
     name="logActor"
     maxlength="10"
   />
+  <div>
+    <label for="log-action">{{ 'log.auditAction' | translate }}</label>
+    <app-select
+      inputId="log-action"
+      [options]="auditActionOptions()"
+      [value]="auditAction()"
+      (valueChange)="auditAction.set($event ?? ''); applyFilters()"
+    />
+  </div>
   } @else {
   <div>
     <label for="log-level">{{ 'log.minimumLevel' | translate }}</label>

@@ -52,6 +52,38 @@ public sealed class LodgingTests(TestWebApplicationFactory factory) : IClassFixt
     }
 
     [Fact]
+    public async Task NightlyAssignmentHistoryCanBeFilteredAndIgnoresNoOpsAndRejections()
+    {
+        var seed = await SeedAsync();
+        using var editor = await new TestHelper(factory).CreateClientWithPrivilegeAsync(["lodging_edit", "audit_log_view"]);
+        var participantId = seed.People[0];
+        var assigned = Assign(participantId, Wednesday, seed.Room.Id);
+
+        using var created = await SaveAsync(editor, assigned);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        using var unchanged = await SaveAsync(editor, assigned);
+        Assert.Equal(HttpStatusCode.OK, unchanged.StatusCode);
+        using var rejected = await SaveAsync(editor, assigned with { Date = Wednesday.AddDays(1) });
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        using var cleared = await SaveAsync(editor, assigned with { RoomId = null, State = "pending" });
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+
+        var url = $"/api/log/audit?target={participantId}";
+        var history = await editor.GetFromJsonAsync<LogPage<AuditLogRow>>(url, Ct);
+        Assert.Equal(2, history!.Total);
+        Assert.All(history.Items, row =>
+        {
+            Assert.Equal("lodgingAssignment", row.TargetType);
+            Assert.Equal($"{participantId}/2027-03-24", row.TargetId);
+        });
+        Assert.Equal(["delete", "create"], history.Items.Select(row => row.Action));
+
+        var filtered = await editor.GetFromJsonAsync<LogPage<AuditLogRow>>(url + "&action=create&pageSize=1", Ct);
+        Assert.Equal(1, filtered!.Total);
+        Assert.Equal("create", Assert.Single(filtered.Items).Action);
+    }
+
+    [Fact]
     public async Task CapacityReductionIsConfirmedAndRepairsDoNotRemoveOtherAssignedPeople()
     {
         var seed = await SeedAsync();

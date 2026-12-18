@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Select } from '@shared/components';
 import { ActivatedRoute } from '@angular/router';
 import { TranslationService } from '@shared/services';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -38,6 +40,27 @@ describe('LogOverviewComponent', () => {
     http
       .expectOne(request => request.url === '/api/log' && request.params.get('page') === '2')
       .flush({ items: [], total: 26 });
+  });
+
+  it('sends an audit action filter to the server and resets pagination', () => {
+    const { fixture, http } = render(true);
+    http.expectOne(request => request.url === '/api/log/audit').flush({ items: [], total: 0 });
+    fixture.detectChanges();
+
+    const eventSelect = fixture.debugElement
+      .queryAll(By.directive(Select))
+      .map(element => element.componentInstance as Select<string>)
+      .find(select => select.inputId() === 'log-action');
+    expect(eventSelect).toBeDefined();
+    eventSelect?.valueChange.emit('checkInChanged');
+
+    const filtered = http.expectOne(
+      request =>
+        request.url === '/api/log/audit' &&
+        request.params.get('action') === 'checkInChanged' &&
+        request.params.get('page') === '1',
+    );
+    filtered.flush({ items: [], total: 0 });
   });
 
   it('shows actor and record only on the audit page', () => {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Security;
@@ -19,7 +20,7 @@ internal static class CommittedAudit
                 OccurredAtUtc = now,
                 ActorUserId = actor,
                 TargetType = Type,
-                TargetId = Action == "create" ? Key(Entry) : OriginalKey,
+                TargetId = Action == Create ? Key(Entry) : OriginalKey,
                 Action = Action,
             };
     }
@@ -37,6 +38,11 @@ internal static class CommittedAudit
         return actor > 0 ? actor : null;
     }
 
+    public const string LodgingAssignmentType = "lodgingAssignment";
+    private const string Create = "create";
+    private const string Update = "update";
+    private const string Delete = "delete";
+
     public static Change[] Capture(ChangeTracker tracker)
     {
         var result = new List<Change>();
@@ -44,9 +50,9 @@ internal static class CommittedAudit
         {
             var action = entry.State switch
             {
-                EntityState.Added => "create",
-                EntityState.Modified => "update",
-                EntityState.Deleted => "delete",
+                EntityState.Added => Create,
+                EntityState.Modified => UpdateAction(entry),
+                EntityState.Deleted => Delete,
                 _ => null,
             };
             if (action is null)
@@ -55,12 +61,14 @@ internal static class CommittedAudit
             {
                 Participant
                     when entry.State == EntityState.Modified
+                        && action == Update
                         && entry.Property(nameof(Participant.AmountPaid)).IsModified => "participantPayment",
                 Participant => "participant",
                 Activity => "activity",
                 ActivityArtwork => "activityArtwork",
                 Schedule => "schedule",
                 Room => "room",
+                LodgingAssignment => LodgingAssignmentType,
                 RoomAttributeDefinition => "roomAttribute",
                 RoomAttributeValue => "roomAttributeValue",
                 RoomAttachment => "roomAttachment",
@@ -81,10 +89,30 @@ internal static class CommittedAudit
                 _ => null,
             };
             if (target is not null)
-                result.Add(new Change(target, entry, action, action == "create" ? "" : Key(entry)));
+                result.Add(new Change(target, entry, action, action == Create ? "" : Key(entry)));
+            if (
+                entry.Entity is Participant
+                && entry.State == EntityState.Modified
+                && action != Update
+                && entry.Property(nameof(Participant.AmountPaid)).IsModified
+            )
+                result.Add(new Change("participantPayment", entry, Update, Key(entry)));
         }
         return [.. result];
     }
+
+    // Keep this vocabulary deliberate: the event explains what happened without retaining values.
+    private static string UpdateAction(EntityEntry entry) =>
+        entry.Entity switch
+        {
+            Participant when entry.Property(nameof(Participant.CheckedInAt)).IsModified => "checkInChanged",
+            Participant when entry.Property(nameof(Participant.IsAnnulled)).IsModified => "signupState",
+            Participant when entry.Property(nameof(Participant.PasswordHash)).IsModified => "passwordChanged",
+            User when entry.Property(nameof(User.IsActive)).IsModified => "accountStatus",
+            User when entry.Property(nameof(User.PasswordHash)).IsModified => "passwordChanged",
+            Schedule when entry.Property(nameof(Schedule.CancelledAt)).IsModified => "scheduleStatus",
+            _ => Update,
+        };
 
     private static string Key(EntityEntry entry) =>
         string.Join(
@@ -92,10 +120,11 @@ internal static class CommittedAudit
             entry
                 .Metadata.FindPrimaryKey()!
                 .Properties.Select(key =>
-                    Convert.ToString(
-                        entry.Property(key.Name).CurrentValue,
-                        System.Globalization.CultureInfo.InvariantCulture
-                    )
+                    entry.Property(key.Name).CurrentValue switch
+                    {
+                        DateOnly date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                        var value => Convert.ToString(value, CultureInfo.InvariantCulture),
+                    }
                 )
         );
 }

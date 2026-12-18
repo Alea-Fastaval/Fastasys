@@ -125,21 +125,13 @@ public class UsersController(FastasysDbContext db) : ControllerBase
             CreatedAt = DateTime.UtcNow,
         };
 
+        var roleIds = dto.RoleIds ?? [];
+        var roles = await db.Roles.Where(role => roleIds.Contains(role.Id)).Select(role => role.Id).ToListAsync();
+        foreach (var roleId in roles)
+            user.UserRoles.Add(new UserRole { RoleId = roleId });
+
         db.Users.Add(user);
         await db.SaveChangesAsync();
-
-        if (dto.RoleIds != null && dto.RoleIds.Any())
-        {
-            foreach (var rId in dto.RoleIds.Distinct())
-            {
-                var roleExists = await db.Roles.AnyAsync(r => r.Id == rId);
-                if (roleExists)
-                {
-                    db.UserRoles.Add(new UserRole { UserId = user.Id, RoleId = rId });
-                }
-            }
-            await db.SaveChangesAsync();
-        }
 
         var createdUser = await db
             .Users.Include(u => u.UserRoles)
@@ -264,20 +256,14 @@ public class UsersController(FastasysDbContext db) : ControllerBase
 
         var role = new Role { Name = dto.Name.Trim(), Description = dto.Description?.Trim() ?? string.Empty };
 
+        var privilegeIds = dto.PrivilegeIds ?? [];
+        var privileges = await db.Privileges
+            .Where(privilege => privilegeIds.Contains(privilege.Id)).Select(privilege => privilege.Id).ToListAsync();
+        foreach (var privilegeId in privileges)
+            role.RolePrivileges.Add(new RolePrivilege { PrivilegeId = privilegeId });
+
         db.Roles.Add(role);
         await db.SaveChangesAsync();
-
-        if (dto.PrivilegeIds != null && dto.PrivilegeIds.Any())
-        {
-            foreach (var pId in dto.PrivilegeIds.Distinct())
-            {
-                if (await db.Privileges.AnyAsync(p => p.Id == pId))
-                {
-                    db.RolePrivileges.Add(new RolePrivilege { RoleId = role.Id, PrivilegeId = pId });
-                }
-            }
-            await db.SaveChangesAsync();
-        }
 
         var createdRole = await db
             .Roles.Include(r => r.RolePrivileges)

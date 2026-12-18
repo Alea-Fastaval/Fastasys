@@ -55,6 +55,7 @@ export class LogOverviewComponent implements OnInit {
   protected readonly pageSize = signal(25);
   protected readonly filter = signal('');
   protected readonly actor = signal('');
+  protected readonly auditAction = signal('');
   protected readonly logLevel = signal(3);
   protected readonly diagnosticEntries = signal<DiagnosticEntry[]>([]);
   protected readonly auditEntries = signal<AuditEntry[]>([]);
@@ -68,6 +69,19 @@ export class LogOverviewComponent implements OnInit {
   }));
   protected readonly logLevelOptions = computed<SelectOption<number>[]>(() =>
     [0, 3, 4].map(value => ({ value, label: this.i18n.translate('log.level' + value) })),
+  );
+  protected readonly auditActionOptions = computed<SelectOption<string>[]>(() =>
+    [
+      '',
+      'create',
+      'update',
+      'delete',
+      'checkInChanged',
+      'signupState',
+      'passwordChanged',
+      'accountStatus',
+      'scheduleStatus',
+    ].map(value => ({ value, label: this.i18n.translate(value ? 'log.action.' + value : 'log.allActions') })),
   );
   protected readonly diagnosticColumns = computed<TableColumn<DiagnosticEntry>[]>(() =>
     ['timestamp', 'loglevel', 'message'].map(key => ({ key, title: this.i18n.translate('log.' + key) })),
@@ -87,7 +101,7 @@ export class LogOverviewComponent implements OnInit {
           this.failed.set(false);
           let params = new HttpParams().set('page', this.page()).set('pageSize', this.pageSize());
           if (this.isAudit) {
-            params = params.set('target', this.filter().trim());
+            params = params.set('target', this.filter().trim()).set('action', this.auditAction());
             if (this.actor().trim()) params = params.set('actor', this.actor().trim());
           } else {
             params = params.set('filter', this.filter()).set('logLevel', this.logLevel());
