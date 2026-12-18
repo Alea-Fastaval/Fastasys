@@ -451,6 +451,97 @@ public class SignupConfirmTests
         Assert.Equal("on", (string?)loaded.Signup["sleeping:1"]);
     }
 
+    [Fact]
+    public Task ConfirmedSignupFlowsThroughNightlyAssignmentsToParticipantSheet() =>
+        AssertLodgingRoundTrip();
+
+    [PostgresFact]
+    public async Task ConfirmedSignupFlowsThroughNightlyAssignmentsToParticipantSheetInPostgres()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await AssertLodgingRoundTrip(database.Options);
+    }
+
+    private async Task AssertLodgingRoundTrip(DbContextOptions<FastasysDbContext>? options = null)
+    {
+        await using var db = await FormAsync(options);
+        var lastDay = Convention.Start!.Value.AddDays(4);
+        var dates = Options.Create(new ConventionOptions
+        {
+            Start = Convention.Start,
+            End = lastDay,
+            SignupStart = Convention.SignupStart,
+            SignupEnd = Convention.SignupEnd
+        });
+        var page = await db.SignupFormPages.SingleAsync(entry => entry.Key == "entry", Ct);
+        page.Definition = SignupFormJson.Serialize(Page(2, null, Item("entry:partout"),
+            Item("sleeping:1"), Item("sleeping:5"), Item("sleeping:partout"), Item("sleeping_area:regular")));
+        var firstNight = Ticket(5, "Wednesday", 85, TicketKind.Sleeping, partout: false);
+        var lastNight = Ticket(6, "Sunday", 85, TicketKind.Sleeping, partout: false);
+        lastNight.Day = lastDay;
+        var fullStay = Ticket(7, "Whole festival", 200, TicketKind.Sleeping, partout: true);
+        db.TicketTypes.AddRange(firstNight, lastNight, fullStay);
+        var hallOne = new Room { Name = "Hal 1", AllowsSleeping = true, SleepingCapacity = 5, LodgingRoomType = "regular" };
+        var hallTwo = new Room { Name = "Hal 2", AllowsSleeping = true, SleepingCapacity = 5, LodgingRoomType = "regular" };
+        db.Rooms.AddRange(hallOne, hallTwo);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var signupController = new SignupController(db, dates, clock, guard, NullLogger<SignupController>.Instance);
+        async Task<int> Register(string email, JsonObject entry)
+        {
+            var signup = NewSignup();
+            signup["practical"]!["email"] = email;
+            signup["activity"]!.AsObject().Remove("activity:10");
+            entry["entry:partout"] = "on";
+            entry["sleeping_area:regular"] = "on";
+            signup["entry"] = entry;
+            var (submitStatus, submitted) = Result(await signupController.Submit(
+                new SignupSubmitRequestDto { Signup = signup, Language = "da" }, Ct));
+            Assert.True(submitStatus == 200, submitted.Result.Errors.ToJsonString());
+            var (confirmStatus, confirmed) = Result(await signupController.Confirm(new() { Token = submitted.Token! }, Ct));
+            Assert.Equal(200, confirmStatus);
+            return Assert.IsType<int>(confirmed.Info!.Id);
+        }
+
+        var guest = await Register("nightly@example.invalid", new JsonObject { ["sleeping:1"] = "on", ["sleeping:5"] = "on" });
+        var fullStayGuest = await Register("partout@example.invalid", new JsonObject { ["sleeping:partout"] = "on" });
+        var planner = new LodgingController(db, dates)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                        [new System.Security.Claims.Claim("privilege", "lodging_edit")], "test")),
+                },
+            },
+        };
+        var before = (await planner.GetPlanner(Ct)).Value!;
+        Assert.Contains(lastDay, before.Nights);
+        Assert.Equal([Convention.Start.Value, lastDay], before.Participants.Single(person => person.Id == guest).RequestedNights);
+        Assert.DoesNotContain(lastDay, before.Participants.Single(person => person.Id == fullStayGuest).RequestedNights);
+
+        var sheet = new ParticipantSheetController(db, dates);
+        Assert.Empty((await sheet.Get(guest, Ct)).Value!.Lodging);
+        var saved = await planner.UpdateAssignments(new([
+            new(guest, Convention.Start.Value, hallOne.Id, "assigned"),
+            new(guest, lastDay, hallTwo.Id, "assigned"),
+        ]), Ct);
+        Assert.NotNull(saved.Value);
+        db.ChangeTracker.Clear();
+        Assert.Equal([new LodgingNight(Convention.Start.Value, "Hal 1"), new LodgingNight(lastDay, "Hal 2")],
+            (await sheet.Get(guest, Ct)).Value!.Lodging);
+        Assert.Empty((await sheet.Get(fullStayGuest, Ct)).Value!.Lodging);
+
+        // A ticket removed by a later edit must not be presented as a current bed on the sheet.
+        var obsoleteTicket = await db.ParticipantTickets.SingleAsync(ticket => ticket.ParticipantId == guest
+            && ticket.TicketTypeId == lastNight.Id, Ct);
+        db.ParticipantTickets.Remove(obsoleteTicket);
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal(new LodgingNight(Convention.Start.Value, "Hal 1"), Assert.Single((await sheet.Get(guest, Ct)).Value!.Lodging));
+    }
+
     // --- Confirm ---
 
     [Fact]

@@ -67,6 +67,18 @@
         }
       </ul>
     </section>
+    } @if (data.lodging?.length) {
+    <section>
+      <h4>{{ 'participantSheet.assignedLodging' | translate }}</h4>
+      <ul>
+        @for (night of data.lodging; track night.date) {
+        <li>
+          <strong>{{ night.room }}</strong>
+          <time [attr.datetime]="night.date">{{ night.date }}</time>
+        </li>
+        }
+      </ul>
+    </section>
     }
 
     <section>

@@ -873,6 +873,7 @@
     }
   },
   "participantSheet": {
+    "assignedLodging": "Tildelte sovepladser",
     "show": "Vis spillerseddel",
     "hide": "Skjul spillerseddel",
     "title": "Spillerseddel",

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Services;
 
+public sealed record LodgingNight(DateOnly Date, string Room);
 public sealed record LodgingRoom(int Id, string Name, string Location, int Capacity, string? RoomType, bool IsDefault);
 public sealed record LodgingParticipant(int Id, string Name, int? Age, string? Notes, string? SignupNote,
     DateOnly[] RequestedNights, string[] PreferredRoomTypes, int? GroupId, bool IsAnnulled);
@@ -23,12 +24,25 @@ internal static class LodgingPlanner
 
     public static bool IsRoomType(string type) => type is "regular" or "sober" or "youth" or "organizer" or "family";
 
-    public static DateOnly[] Nights(ConventionOptions convention)
-    {
-        if (convention.Start is not { } start || convention.End is not { } end || end <= start || end.DayNumber - start.DayNumber > 31)
-            return [];
+    internal sealed record Calendar(DateOnly[] FullStay, DateOnly[] Nights, DateOnly Checkout);
 
-        return Enumerable.Range(0, end.DayNumber - start.DayNumber).Select(start.AddDays).ToArray();
+    public static async Task<Calendar> ReadCalendar(
+        FastasysDbContext db, ConventionOptions defaults, CancellationToken ct)
+    {
+        var convention = await ConventionOptions.ReadEffectiveAsync(db, defaults, ct);
+        if (convention.Start is not { } start || convention.End is not { } lastDay
+            || lastDay < start || lastDay.DayNumber - start.DayNumber > 31)
+            return new Calendar([], [], default);
+        var fullStay = Enumerable.Range(0, lastDay.DayNumber - start.DayNumber).Select(start.AddDays).ToArray();
+
+        // A whole-festival ticket ends on the last day. A separate ticket can explicitly
+        // cover the night starting on that day, without extending everybody's stay.
+        var hasLastNightTicket = await db.TicketTypes.AsNoTracking().AnyAsync(ticket =>
+            ticket.Kind == TicketKind.Sleeping && !ticket.IsAllConvention && ticket.Day == lastDay
+            && (ticket.IsOfferedInSignup || db.ParticipantTickets.Any(purchase => purchase.TicketTypeId == ticket.Id)), ct);
+        var keepLastNight = hasLastNightTicket
+            || await db.LodgingAssignments.AsNoTracking().AnyAsync(row => row.Date == lastDay && row.RoomId != null, ct);
+        return new Calendar(fullStay, keepLastNight ? [.. fullStay, lastDay] : fullStay, lastDay);
     }
 
     public static int Capacity(Room room) => room.AllowsSleeping ? room.SleepingCapacity ?? 0 : 0;
@@ -74,8 +88,9 @@ internal static class LodgingPlanner
             string.Create(CultureInfo.InvariantCulture, $"{roomId}|{oldCapacity}|{newCapacity}|{summary}"))));
     }
 
-    public static async Task<LodgingSnapshot> Snapshot(FastasysDbContext db, DateOnly[] nights, CancellationToken ct)
+    public static async Task<LodgingSnapshot> Snapshot(FastasysDbContext db, Calendar calendar, CancellationToken ct)
     {
+        var nights = calendar.Nights;
         var assigned = nights.Length == 0 ? [] : await Assignments(db, nights).AsNoTracking()
             .OrderBy(item => item.ParticipantId).ThenBy(item => item.Date).ToArrayAsync(ct);
         var assignedRoomIds = assigned.Where(item => item.RoomId.HasValue).Select(item => item.RoomId!.Value).Distinct().ToArray();
@@ -89,7 +104,7 @@ internal static class LodgingPlanner
             return new LodgingSnapshot(nights, rooms, [], [], []);
 
         var start = nights[0];
-        var sleepingTickets = await SleepingTickets(db, nights).ToListAsync(ct);
+        var sleepingTickets = await SleepingTickets(db, calendar).ToListAsync(ct);
         var requested = sleepingTickets.ToLookup(item => item.ParticipantId);
         var groups = await db.LodgingGroupMembers.AsNoTracking().Where(member => member.EditionStart == start)
             .ToDictionaryAsync(member => member.ParticipantId, member => member.GroupId, ct);
@@ -116,7 +131,7 @@ internal static class LodgingPlanner
                 var preferences = person.SleepingAreas.Select(SignupEngine.SleepingAreaValue).Distinct().ToArray();
                 return new LodgingParticipant(person.Id, Participant.DisplayName(person.FirstName, person.LastName, person.Nickname),
                     ParticipantRules.AgeOn(person.BirthDate, start), person.SleepingNote, person.CommentNote,
-                    person.IsAnnulled ? [] : RequestedNights(requested[person.Id], nights), preferences,
+                    person.IsAnnulled ? [] : RequestedNights(requested[person.Id], calendar), preferences,
                     groups.GetValueOrDefault(person.Id) is var groupId && groupId > 0 ? groupId : null,
                     person.IsAnnulled);
             }).OrderBy(person => person.Name).ThenBy(person => person.Id).ToArray();
@@ -135,24 +150,39 @@ internal static class LodgingPlanner
     }
 
     internal sealed record SleepingTicket(int ParticipantId, DateOnly Day, bool FullEdition);
-    private static IQueryable<SleepingTicket> SleepingTickets(FastasysDbContext db, DateOnly[] nights)
+    public static async Task<LodgingNight[]> AssignedRooms(
+        FastasysDbContext db, Calendar calendar, int participantId, CancellationToken ct)
     {
-        var start = nights[0];
-        var lastDay = nights[^1].AddDays(1);
+        if (calendar.Nights.Length == 0)
+            return [];
+        var tickets = await SleepingTickets(db, calendar).Where(ticket => ticket.ParticipantId == participantId).ToArrayAsync(ct);
+        var requested = RequestedNights(tickets, calendar);
+        return await (from assignment in db.LodgingAssignments.AsNoTracking()
+                      join room in db.Rooms.AsNoTracking() on assignment.RoomId equals (int?)room.Id
+                      where assignment.ParticipantId == participantId && requested.Contains(assignment.Date)
+                      orderby assignment.Date
+                      select new LodgingNight(assignment.Date, room.Name)).ToArrayAsync(ct);
+    }
+
+    private static IQueryable<SleepingTicket> SleepingTickets(FastasysDbContext db, Calendar calendar)
+    {
+        var start = calendar.Nights[0];
+        var checkout = calendar.Checkout;
+        var lastNight = calendar.Nights[^1];
         return db.ParticipantTickets.AsNoTracking()
             .Where(row => row.TicketType.Kind == TicketKind.Sleeping
                 && (row.TicketType.IsAllConvention
-                    ? row.TicketType.Day >= start && row.TicketType.Day <= lastDay
-                    : row.TicketType.Day >= start && row.TicketType.Day < lastDay))
+                    ? row.TicketType.Day >= start && row.TicketType.Day <= checkout
+                    : row.TicketType.Day >= start && row.TicketType.Day <= lastNight))
             .Select(row => new SleepingTicket(row.ParticipantId, row.TicketType.Day, row.TicketType.IsAllConvention));
     }
 
-    private static DateOnly[] RequestedNights(IEnumerable<SleepingTicket> tickets, DateOnly[] nights)
+    private static DateOnly[] RequestedNights(IEnumerable<SleepingTicket> tickets, Calendar calendar)
     {
         var rows = tickets.ToArray();
-        return rows.Any(ticket => ticket.FullEdition)
-            ? nights
-            : rows.Select(ticket => ticket.Day).Distinct().Order().ToArray();
+        var singleNights = rows.Where(ticket => !ticket.FullEdition).Select(ticket => ticket.Day);
+        return (rows.Any(ticket => ticket.FullEdition) ? calendar.FullStay.Concat(singleNights) : singleNights)
+            .Distinct().Order().ToArray();
     }
 
     public static LodgingConflict[] Conflicts(IEnumerable<LodgingAssignment> assigned, IReadOnlyDictionary<int, int> limits) =>

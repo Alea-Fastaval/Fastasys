@@ -1,8 +1,10 @@
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Controllers;
 
@@ -13,6 +15,7 @@ public record ParticipantSheetDto(
     IReadOnlyList<SheetActivityDto> Activities,
     IReadOnlyList<SheetHeroShiftDto> HeroShifts,
     IReadOnlyList<SheetTicketDto> Tickets,
+    IReadOnlyList<LodgingNight> Lodging,
     IReadOnlyList<SheetMealDto> Meals,
     IReadOnlyList<SheetWearDto> Wear);
 
@@ -38,7 +41,7 @@ public record SheetWearVariantDto(string Name, string NameEnglish);
 [Authorize(Policy = "ParticipantManagement")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/participants/{participantId:int}/sheet")]
-public class ParticipantSheetController(FastasysDbContext db) : ControllerBase
+public class ParticipantSheetController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<ParticipantSheetDto>> Get(int participantId, CancellationToken ct)
@@ -87,6 +90,8 @@ public class ParticipantSheetController(FastasysDbContext db) : ControllerBase
             TicketKinds.IsEntrance(ticket.Kind) ? "entrance" : ticket.Kind == TicketKind.Sleeping ? "sleeping" : "other",
             ticket.Day, ticket.IsAllConvention)).ToArray();
 
+        var calendar = await LodgingPlanner.ReadCalendar(db, convention.Value, ct);
+        var lodging = await LodgingPlanner.AssignedRooms(db, calendar, participantId, ct);
         var meals = await LoadMeals(participantId, ct);
         var wear = await db.ParticipantWearOrders.AsNoTracking()
             .Where(order => order.ParticipantId == participantId)
@@ -97,7 +102,7 @@ public class ParticipantSheetController(FastasysDbContext db) : ControllerBase
             .ToListAsync(ct);
 
         return new ParticipantSheetDto(Participant.DisplayName(participant.FirstName, participant.LastName, participant.Nickname),
-            participant.MessageToParticipant, !participant.HasConfirmedSignup, activities, heroShifts, tickets, meals, wear);
+            participant.MessageToParticipant, !participant.HasConfirmedSignup, activities, heroShifts, tickets, lodging, meals, wear);
     }
 
     private async Task<IReadOnlyList<SheetMealDto>> LoadMeals(int participantId, CancellationToken ct)

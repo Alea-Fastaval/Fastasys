@@ -18,7 +18,10 @@ Design: [Fastasys in Stitch](https://stitch.google.com/projects/1097727578447049
 - Ordinary lodging is a normal signup choice, not a fallback. Staff can manually assign an eligible participant aged 15 or older to an ordinary room they did not request; the selector marks that option, the wish is unchanged, and the same night/capacity rules apply. Under-15s still require Family.
 - **Tildel standardpladser** is an explicit planner action. It covers eligible ordinary-only requests without unresolved notes or planning groups and leaves people pending if the configured standard room cannot accommodate their outstanding nights. This does not auto-approve special requests. Pending requests and actual overnight attendance are never counted as assigned beds.
 
-This is a reviewable staff and signup-preview delivery, not a deployment or import. The participant-facing schedule and participant sheet do not consume these new assignments in this change.
+- Confirm a test signup for two nights and assign a different room to each. In the participant's staff sheet preview, check that **Tildelte sovepladser** shows each saved date and room separately from purchased tickets. Pending requests, released beds and assignments for nights no longer requested are not shown.
+- If a single-night sleeping ticket is offered for the night starting on the convention's last day, that night appears in the planner, capacity checks and participant sheet. It applies only to participants with that extra night on their signup; a whole-festival ticket alone still ends on the convention's last day.
+
+This is a staff and signup-preview delivery, not a deployment or import. It does not open public signup, send participant sheets or change the participant app.
 
 ## Signup card photography
 

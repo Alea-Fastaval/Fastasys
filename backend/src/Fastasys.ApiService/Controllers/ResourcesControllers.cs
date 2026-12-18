@@ -123,8 +123,8 @@ public class RoomsController(FastasysDbContext db, IOptions<ConventionOptions> c
 
     private async Task<LodgingConflict[]> CapacityImpact(int id, int target, CancellationToken ct)
     {
-        var nights = LodgingPlanner.Nights(await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct));
-        return await LodgingPlanner.FindConflicts(db, nights, ct, id, target);
+        var calendar = await LodgingPlanner.ReadCalendar(db, convention.Value, ct);
+        return await LodgingPlanner.FindConflicts(db, calendar.Nights, ct, id, target);
     }
 
     private async Task<ActionResult<RoomDto>> SaveRoom(int? id, RoomFieldsDto dto, CancellationToken ct)

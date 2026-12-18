@@ -811,6 +811,7 @@
     }
   },
   "participantSheet": {
+    "assignedLodging": "Assigned sleeping places",
     "show": "Preview participant sheet",
     "hide": "Hide participant sheet",
     "title": "Participant sheet",
