@@ -140,9 +140,11 @@ describe('Sidebar', () => {
     const row = catalog?.closest('li');
     expect(row?.parentElement?.lastElementChild).toBe(row);
     expect(row?.previousElementSibling?.classList.contains('fs-menu-divider')).toBe(true);
-    expect(row?.previousElementSibling?.previousElementSibling?.querySelector('a')?.getAttribute('href')).toBe(
-      '/user-management/email-templates',
-    );
+    expect(
+      row?.previousElementSibling?.previousElementSibling?.previousElementSibling
+        ?.querySelector('a')
+        ?.getAttribute('href'),
+    ).toBe('/user-management/email-templates');
 
     const user = TestBed.inject(AuthService).currentUser;
     user.update(current => current && { ...current, roles: [], privileges: ['email_template_edit'] });

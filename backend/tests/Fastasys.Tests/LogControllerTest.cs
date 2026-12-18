@@ -14,11 +14,7 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
     private static FastasysDbContext MemoryDb() =>
         new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
-    private static ILogger CreateTestingLogger(FastasysDbContext db)
-    {
-        var provider = new LoggingPersistenceProvider(db);
-        return provider.CreateLogger("LogControllerTest");
-    }
+    private static ILogger CreateTestingLogger(FastasysDbContext db) => new LoggingPersistenceLogger(db);
 
     [Fact]
     public async Task EmptyDatabaseIsEmpty()
@@ -210,5 +206,32 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         var response = await client.GetAsync("/api/log", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetLogsHttpReturnsEmpty()
+    {
+        var client = await helper.CreateClientWithPrivilegeAsync("syslog_view");
+
+        var response = await client.GetAsync("/api/log", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotEmpty(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("[]", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task GetLogsHttpReturnsContent()
+    {
+        var client = await helper.CreateClientWithPrivilegeAsync("syslog_view");
+
+        var response = await client.GetAsync(
+            "/api/log?page=1&pagesize=100&filter=&logLevel=0",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotEmpty(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.NotEqual("[]", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 }

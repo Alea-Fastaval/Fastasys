@@ -67,10 +67,13 @@ builder.Services.AddDataProtection();
 builder.Services.AddScoped<KarmaService>();
 builder.Services.AddSingleton<IMockPaymentService, MockPaymentService>();
 builder.Services.AddSingleton<IMockNotificationService, MockNotificationService>();
+
 builder.Services.AddHttpLogging(loggingOptions =>
 {
     loggingOptions.CombineLogs = true;
 });
+
+builder.Services.AddScoped<ILogger, LoggingPersistenceLogger>();
 
 // JWT Authentication Setup
 var jwtSecret = builder.Configuration["Jwt:Secret"] ?? "FastasysSuperSecretSecurityKey2026!FormatLengthForHS256";

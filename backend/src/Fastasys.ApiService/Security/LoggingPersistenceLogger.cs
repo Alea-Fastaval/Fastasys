@@ -3,23 +3,7 @@ using Fastasys.ApiService.Data.Entities;
 
 namespace Fastasys.ApiService.Security;
 
-public class LoggingPersistenceProvider(FastasysDbContext db) : ILoggerProvider
-{
-    readonly FastasysDbContext db = db;
-
-    public ILogger CreateLogger(string name)
-    {
-        return new LoggingPersistenceLogger(db);
-    }
-
-    public void Dispose()
-    {
-        db.SaveChanges();
-        GC.SuppressFinalize(this);
-    }
-}
-
-class LoggingPersistenceLogger(FastasysDbContext db) : ILogger
+public class LoggingPersistenceLogger(FastasysDbContext db) : ILogger
 {
     readonly FastasysDbContext db = db;
 
