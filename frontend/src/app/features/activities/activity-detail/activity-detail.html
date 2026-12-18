@@ -338,6 +338,20 @@
                     <td class="karma">{{ seat.karma }}</td>
                     } @if (mayPlaceTeams()) {
                     <td class="seat-action">
+                      @if (seat.role === 'Player' && a.gameMastersPerTeam > 0) {
+                      <app-button
+                        size="small"
+                        appearance="secondary"
+                        icon="crown"
+                        iconOnly
+                        draggable="false"
+                        [ariaLabel]="'activities.detailFlow.assignment.promotePerson' | translate: { name: seat.participantName }"
+                        [tooltip]="(run.needsGameMasters ? 'activities.detailFlow.assignment.promotePerson' : 'activities.detailFlow.assignment.gameMasterPlacesFull') | translate: { name: seat.participantName }"
+                        [disabled]="!canAssign() || busy() || assigning() || !run.needsGameMasters"
+                        (dragstart)="$event.preventDefault(); $event.stopPropagation()"
+                        (click)="promoteSeat(run, seat)"
+                      />
+                      }
                       <app-button
                         size="small"
                         appearance="secondary"
@@ -519,14 +533,26 @@
   <ng-template>
     @if (assignmentSignup(); as row) {
     <form class="assignment-form" (ngSubmit)="confirmAssignment()">
-      <p class="assignment-person"><strong>{{ row.name }}</strong> · {{ 'runs.roleShort.' + row.role | translate }}</p>
+      <p class="assignment-person"><strong>{{ row.name }}</strong></p>
+      <label for="activity-assignment-role">{{ 'activities.detailFlow.assignment.selectRole' | translate }}</label>
+      <app-select
+        inputId="activity-assignment-role"
+        name="assignmentRole"
+        [ngModel]="assignmentRole()"
+        (ngModelChange)="selectAssignmentRole($event)"
+        [disabled]="assigning()"
+      >
+        @for (role of teamRoles; track role) {
+        <app-select-option [value]="role" [label]="'runs.roleOptions.' + role | translate" />
+        }
+      </app-select>
       <label for="activity-assignment-team">{{ 'activities.detailFlow.assignment.selectTeam' | translate }}</label>
       <app-select
         inputId="activity-assignment-team"
         name="assignmentTeam"
         [ngModel]="assignmentRunId()"
         (ngModelChange)="assignmentRunId.set($event)"
-        [disabled]="assigning()"
+        [disabled]="assigning() || !assignmentRuns().length"
       >
         @for (run of assignmentRuns(); track run.id) {
         <app-select-option
@@ -535,7 +561,9 @@
         />
         }
       </app-select>
-      @if (assignmentError(); as error) {
+      @if (!assignmentRuns().length) {
+      <p class="assignment-error" role="status">{{ 'activities.detailFlow.assignment.noAvailableTeam' | translate }}</p>
+      } @if (assignmentError(); as error) {
       <p class="assignment-error" role="alert">{{ error | translate }}</p>
       }
       <div class="form-actions">
