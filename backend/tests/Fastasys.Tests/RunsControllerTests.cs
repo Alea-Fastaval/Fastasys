@@ -667,6 +667,68 @@ public class RunsControllerTests
     }
 
     [Fact]
+    public async Task PromoteToGameMaster_CanSwapWithAnExplicitIncumbentWithoutChangingSeatsOrWishes()
+    {
+        await using var db = CreateDbContext();
+        var activity = NewActivity();
+        activity.GameMastersPerTeam = 2;
+        var run = await AddRunWithSeatsAsync(db, 1, 2, activity);
+        var before = await db.RunSeats.AsNoTracking().OrderBy(seat => seat.SeatNumber).ToListAsync(Ct);
+        var incumbent = before[1];
+        var player = before[2];
+        db.ScheduleSignups.AddRange(before.Select(seat => new ScheduleSignup
+        {
+            ParticipantId = seat.ParticipantId,
+            ScheduleId = run.ScheduleId,
+            Role = seat.Role,
+            Priority = 1,
+        }));
+        await db.SaveChangesAsync(Ct);
+
+        var updated = Value(await CreateController(db).PromoteToGameMaster(run.Id, player.ParticipantId, incumbent.ParticipantId));
+
+        Assert.Equal(before.Select(seat => (seat.SeatNumber, seat.ParticipantId)),
+            updated.Seats.Select(seat => (seat.SeatNumber, seat.ParticipantId)));
+        Assert.Equal(new[] { RunSeatRole.GameMaster, RunSeatRole.Player, RunSeatRole.GameMaster },
+            updated.Seats.Select(seat => seat.Role));
+        var after = await db.ScheduleSignups.AsNoTracking().ToDictionaryAsync(signup => signup.ParticipantId, signup => signup.Role, Ct);
+        Assert.All(before, seat => Assert.Equal(seat.Role, after[seat.ParticipantId]));
+    }
+
+    [Theory]
+    [InlineData("other team")]
+    [InlineData("same person")]
+    [InlineData("already promoted")]
+    [InlineData("no capacity")]
+    [InlineData("vacancy")]
+    public async Task PromoteToGameMaster_RefusesStaleOrOutOfScopeSwaps(string mode)
+    {
+        await using var db = CreateDbContext();
+        var activity = NewActivity();
+        var run = await AddRunWithSeatsAsync(db, 1, 1, activity);
+        var membership = await db.RunSeats.OrderBy(seat => seat.SeatNumber).ToListAsync(Ct);
+        var target = membership[1].ParticipantId;
+        var incumbent = membership[0].ParticipantId;
+        if (mode == "other team")
+        {
+            var other = await AddRunWithSeatsAsync(db, 0, 1);
+            incumbent = (await db.RunSeats.SingleAsync(seat => seat.RunId == other.Id, Ct)).ParticipantId;
+        }
+        else if (mode == "same person")
+            incumbent = target;
+        else if (mode == "already promoted")
+            target = incumbent;
+        else
+        {
+            activity.GameMastersPerTeam = mode == "vacancy" ? 2 : 0;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.IsType<ConflictObjectResult>((await CreateController(db).PromoteToGameMaster(run.Id, target, incumbent)).Result);
+        Assert.Equal(new[] { RunSeatRole.GameMaster, RunSeatRole.Player }, membership.Select(seat => seat.Role));
+    }
+
+    [Fact]
     public async Task DeleteSeat_RemovesParticipant_AndUpdatesMissingFlags()
     {
         using var db = CreateDbContext();

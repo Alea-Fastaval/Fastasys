@@ -345,9 +345,9 @@
                         icon="crown"
                         iconOnly
                         draggable="false"
-                        [ariaLabel]="'activities.detailFlow.assignment.promotePerson' | translate: { name: seat.participantName }"
-                        [tooltip]="(run.needsGameMasters ? 'activities.detailFlow.assignment.promotePerson' : 'activities.detailFlow.assignment.gameMasterPlacesFull') | translate: { name: seat.participantName }"
-                        [disabled]="!canAssign() || busy() || assigning() || !run.needsGameMasters"
+                        [ariaLabel]="(run.needsGameMasters ? 'activities.detailFlow.assignment.promotePerson' : 'activities.detailFlow.assignment.replaceWithPerson') | translate: { name: seat.participantName }"
+                        [tooltip]="(run.needsGameMasters ? 'activities.detailFlow.assignment.promotePerson' : 'activities.detailFlow.assignment.replaceWithPerson') | translate: { name: seat.participantName }"
+                        [disabled]="!canAssign() || busy() || assigning() || run.isCancelled"
                         (dragstart)="$event.preventDefault(); $event.stopPropagation()"
                         (click)="promoteSeat(run, seat)"
                       />
@@ -575,6 +575,57 @@
         </app-button>
       </div>
     </form>
+    }
+  </ng-template>
+</app-modal>
+
+<app-modal
+  [visible]="pendingGameMasterSwap() !== null"
+  [title]="'activities.detailFlow.assignment.swapGameMasterTitle' | translate"
+  [footer]="null"
+  [centered]="true"
+  [closable]="!busy()"
+  [keyboard]="!busy()"
+  [maskClosable]="!busy()"
+  (cancelled)="dismissGameMasterSwap()"
+>
+  <ng-template>
+    @if (pendingGameMasterSwap(); as swap) {
+    <div class="assignment-form">
+      @if (incumbentGameMasters().length > 1) {
+      <label for="activity-replacement-game-master"
+        >{{ 'activities.detailFlow.assignment.selectGameMasterToReplace' | translate }}</label
+      >
+      <app-select
+        inputId="activity-replacement-game-master"
+        [ngModel]="replacementGameMasterId()"
+        (ngModelChange)="replacementGameMasterId.set($event)"
+        [disabled]="busy()"
+      >
+        @for (incumbent of incumbentGameMasters(); track incumbent.participantId) {
+        <app-select-option [value]="incumbent.participantId" [label]="incumbent.participantName" />
+        }
+      </app-select>
+      } @if (selectedIncumbent(); as incumbent) {
+      <p class="assignment-person">
+        {{ 'activities.detailFlow.assignment.swapGameMasterConfirm' | translate: { player: swap.player.participantName,
+        gameMaster: incumbent.participantName } }}
+      </p>
+      }
+      <div class="form-actions">
+        <app-button appearance="secondary" [disabled]="busy()" (click)="dismissGameMasterSwap()">
+          {{ 'activities.buttons.cancel' | translate }}
+        </app-button>
+        <app-button
+          appearance="primary"
+          icon="crown"
+          [disabled]="busy() || !canAssign() || !selectedIncumbent()"
+          (click)="confirmGameMasterSwap()"
+        >
+          {{ 'activities.detailFlow.assignment.swapGameMasterSubmit' | translate }}
+        </app-button>
+      </div>
+    </div>
     }
   </ng-template>
 </app-modal>

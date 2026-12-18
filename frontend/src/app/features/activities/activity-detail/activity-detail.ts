@@ -386,15 +386,58 @@ export class ActivityDetailComponent implements OnInit {
       });
   }
 
-  public promoteSeat(run: Run, seat: RunSeat): void {
-    if (!this.canAssign() || this.busy() || this.assigning() || !run.needsGameMasters || seat.role !== 'Player') return;
+  protected readonly pendingGameMasterSwap = signal<{ run: Run; player: RunSeat } | null>(null);
+  protected readonly replacementGameMasterId = signal<number | null>(null);
+  protected readonly incumbentGameMasters = computed(() => {
+    const swap = this.pendingGameMasterSwap();
+    return swap ? sortedTeamSeats(swap.run.seats.filter(seat => seat.role === 'GameMaster')) : [];
+  });
+  protected readonly selectedIncumbent = computed(() =>
+    this.incumbentGameMasters().find(seat => seat.participantId === this.replacementGameMasterId()),
+  );
 
+  public promoteSeat(run: Run, seat: RunSeat): void {
+    if (
+      !this.canAssign() ||
+      this.busy() ||
+      this.assigning() ||
+      run.isCancelled ||
+      seat.role !== 'Player' ||
+      !this.activity()?.gameMastersPerTeam
+    )
+      return;
+
+    if (run.needsGameMasters) {
+      this.saveGameMaster(run, seat);
+      return;
+    }
+    const gameMasters = run.seats.filter(member => member.role === 'GameMaster');
+    if (!gameMasters.length) return;
+    this.replacementGameMasterId.set(gameMasters.length === 1 ? gameMasters[0].participantId : null);
+    this.pendingGameMasterSwap.set({ run, player: seat });
+  }
+
+  protected dismissGameMasterSwap(): void {
+    if (!this.busy()) this.pendingGameMasterSwap.set(null);
+  }
+
+  protected confirmGameMasterSwap(): void {
+    const swap = this.pendingGameMasterSwap();
+    const incumbent = this.selectedIncumbent();
+    if (!swap || !incumbent || !this.canAssign() || this.busy() || this.assigning()) return;
+    this.saveGameMaster(swap.run, swap.player, incumbent);
+  }
+
+  private saveGameMaster(run: Run, seat: RunSeat, incumbent?: RunSeat): void {
     this.busy.set(true);
     this.http
-      .put<Run>(`/api/runs/${run.id}/seats/${seat.participantId}/game-master`, null)
+      .put<Run>(`/api/runs/${run.id}/seats/${seat.participantId}/game-master`, null, {
+        params: incumbent ? { replaceGameMasterId: incumbent.participantId } : {},
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: updated => {
+          this.pendingGameMasterSwap.set(null);
           this.schedules.update(schedules =>
             schedules.map(schedule =>
               schedule.id !== updated.scheduleId
@@ -402,15 +445,21 @@ export class ActivityDetailComponent implements OnInit {
                 : { ...schedule, runs: schedule.runs.map(team => (team.id === updated.id ? updated : team)) },
             ),
           );
-          this.message.set({ type: 'success', key: 'activities.detailFlow.assignment.promoted' });
+          this.message.set({
+            type: 'success',
+            key: 'activities.detailFlow.assignment.' + (incumbent ? 'swappedGameMasters' : 'promoted'),
+          });
           this.loadSchedules();
         },
         error: err => {
-          const key = activityErrorKey(err, 'promotionFailed');
+          this.pendingGameMasterSwap.set(null);
+          const fallback = incumbent ? 'gameMasterSwapFailed' : 'promotionFailed';
+          const key = activityErrorKey(err, fallback);
           this.show(
             'error',
-            key === 'promotionFailed' ? 'activities.detailFlow.assignment.' + key : 'activities.messages.' + key,
+            key === fallback ? 'activities.detailFlow.assignment.' + key : 'activities.messages.' + key,
           );
+          if (incumbent && err.status === 409) this.loadSchedules();
         },
       });
   }
