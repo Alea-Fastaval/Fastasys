@@ -84,6 +84,7 @@ import {
   emailTemplateUnsavedGuard,
 } from './features/user-management/email-templates/email-templates';
 import { UsersComponent } from './features/user-management/users/users';
+import { loggingViewGuard, LogOverviewComponent } from '@features/log-overview/log-overview';
 
 export const routes: Routes = [
   {
@@ -494,6 +495,12 @@ export const routes: Routes = [
       import('./features/annual-calendar/annual-calendar-admin').then(module => module.AnnualCalendarAdminComponent),
     canActivate: [requireAnyPrivilege(ANNUAL_CALENDAR_EDIT)],
     data: { page: ['nav.admin', 'annualCalendar.title'] },
+  },
+  {
+    path: 'user-management/log',
+    component: LogOverviewComponent,
+    canActivate: [authGuard, loggingViewGuard],
+    data: { page: ['nav.admin', 'nav.loggingOverview'] },
   },
   { path: 'user-management', redirectTo: 'user-management/users', pathMatch: 'full' },
   {

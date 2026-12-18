@@ -258,9 +258,8 @@ if (app.Environment.IsDevelopment())
     await db.Database.MigrateAsync();
     DbSeeder.Seed(db);
 }
-app.Run();
 
-builder.Logging.AddProvider(new LoggingPersistenceProvider(app.Services.GetRequiredService<FastasysDbContext>()));
+app.Run();
 
 namespace Fastasys.ApiService
 {

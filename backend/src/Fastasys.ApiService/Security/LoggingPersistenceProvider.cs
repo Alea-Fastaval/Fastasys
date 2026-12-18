@@ -5,7 +5,7 @@ namespace Fastasys.ApiService.Security;
 
 public class LoggingPersistenceProvider(FastasysDbContext db) : ILoggerProvider
 {
-    FastasysDbContext db = db;
+    readonly FastasysDbContext db = db;
 
     public ILogger CreateLogger(string name)
     {
@@ -36,6 +36,7 @@ class LoggingPersistenceLogger(FastasysDbContext db) : ILogger
         Func<TState, Exception?, string> formatter
     )
     {
+        Console.WriteLine("LoggingPersistenceLogger.log");
         if (!IsEnabled(logLevel))
         {
             return;

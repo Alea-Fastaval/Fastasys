@@ -21,6 +21,7 @@ public class LogControllerTest
     public async Task EmptyDatabaseIsEmpty()
     {
         await using var db = MemoryDb();
+        var logger = CreateTestingLogger(db);
         var logController = new LogController(db);
 
         Assert.Equal(0, await logController.GetLogCount());
@@ -30,8 +31,8 @@ public class LogControllerTest
     public async Task LoggingIncreasesTheCount()
     {
         await using var db = MemoryDb();
-        var logController = new LogController(db);
         var logger = CreateTestingLogger(db);
+        var logController = new LogController(db);
 
         Assert.Equal(0, await logController.GetLogCount());
         logger.LogCritical("The critical log");
@@ -42,8 +43,8 @@ public class LogControllerTest
     public async Task GetLogsFindsLog()
     {
         await using var db = MemoryDb();
-        var logController = new LogController(db);
         var logger = CreateTestingLogger(db);
+        var logController = new LogController(db);
 
         Assert.Equal(0, await logController.GetLogCount());
         Assert.Equal([], await logController.GetLogs(1, 100, "", 0));
@@ -57,8 +58,8 @@ public class LogControllerTest
     public async Task GetLogsPagingFindsOnlyPage()
     {
         await using var db = MemoryDb();
-        var logController = new LogController(db);
         var logger = CreateTestingLogger(db);
+        var logController = new LogController(db);
 
         for (int i = 0; i < 60; i++)
         {
@@ -78,8 +79,8 @@ public class LogControllerTest
     public async Task GetLogsTwoPagesExactlySplitInterval(int page)
     {
         await using var db = MemoryDb();
-        var logController = new LogController(db);
         var logger = CreateTestingLogger(db);
+        var logController = new LogController(db);
 
         for (int i = 0; i < 60; i++)
         {
@@ -94,8 +95,8 @@ public class LogControllerTest
     public async Task GetLogsNewestElement()
     {
         await using var db = MemoryDb();
-        var logController = new LogController(db);
         var logger = CreateTestingLogger(db);
+        var logController = new LogController(db);
 
         for (int i = 0; i < 60; i++)
         {
@@ -111,8 +112,8 @@ public class LogControllerTest
     public async Task GetLogsPageLargerThanRows()
     {
         await using var db = MemoryDb();
-        var logController = new LogController(db);
         var logger = CreateTestingLogger(db);
+        var logController = new LogController(db);
 
         for (int i = 0; i < 60; i++)
         {
@@ -126,8 +127,8 @@ public class LogControllerTest
     public async Task GetLogsFilters()
     {
         await using var db = MemoryDb();
-        var logController = new LogController(db);
         var logger = CreateTestingLogger(db);
+        var logController = new LogController(db);
 
         for (int i = 0; i < 30; i++)
         {
@@ -144,8 +145,8 @@ public class LogControllerTest
     public async Task GetLogsFilterOnLogLevel()
     {
         await using var db = MemoryDb();
-        var logController = new LogController(db);
         var logger = CreateTestingLogger(db);
+        var logController = new LogController(db);
 
         for (int i = 0; i < 3; i++)
         {
@@ -169,8 +170,8 @@ public class LogControllerTest
     public async Task GetLogsFilterOnLogLevelSpecific()
     {
         await using var db = MemoryDb();
-        var logController = new LogController(db);
         var logger = CreateTestingLogger(db);
+        var logController = new LogController(db);
 
         for (int i = 0; i < 30; i++)
         {

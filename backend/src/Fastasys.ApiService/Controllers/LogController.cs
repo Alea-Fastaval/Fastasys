@@ -13,12 +13,13 @@ namespace Fastasys.ApiService.Controllers
         public async Task<List<LogEntry>> GetLogs(
             [FromQuery] int page,
             [FromQuery] int pageSize,
-            [FromQuery] string filter,
+            [FromQuery] string? filter,
             [FromQuery] int logLevel
         )
         {
+            var _filter = filter ??= "";
             return await db
-                .LogEntries.Where(logEntry => logEntry.Message.Contains(filter))
+                .LogEntries.Where(logEntry => logEntry.Message.Contains(_filter))
                 .Where(logEntry => logEntry.Level >= logLevel)
                 .OrderByDescending(LogEntry => LogEntry.Id)
                 .Skip(pageSize * (page - 1))
