@@ -242,7 +242,8 @@ describe('ActivityDetailComponent', () => {
   });
 
   it('offers both kinds of team but sends only to the team explicitly selected', async () => {
-    const row = signups[0].signups.find(signup => signup.participantId === 30)!;
+    const row = signups[0].signups.find(signup => signup.participantId === 30);
+    if (!row) throw new Error('Missing unassigned participant');
     const gmTeam: Run = { ...emptyRun, canUsePlayers: false };
     const customSchedule = { ...schedule, runs: [gmTeam, fullRun] };
     const fixture = renderLoaded([customSchedule], signups);
@@ -285,7 +286,8 @@ describe('ActivityDetailComponent', () => {
   });
 
   it('selects the first team with a game-master seat when no team accepts players', () => {
-    const row = signups[0].signups.find(signup => signup.participantId === 30)!;
+    const row = signups[0].signups.find(signup => signup.participantId === 30);
+    if (!row) throw new Error('Missing unassigned participant');
     const gmTeam = { ...emptyRun, canUsePlayers: false };
     const customSchedule = { ...schedule, runs: [gmTeam, { ...fullRun, canUsePlayers: false }] };
     const fixture = renderLoaded([customSchedule], signups);
