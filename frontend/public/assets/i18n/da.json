@@ -536,7 +536,8 @@
     "runDetails": "Holddetaljer",
     "lodging": "Overnatning",
     "lodgingConflict": "Kapacitetskonflikt i overnatning",
-    "loggingOverview": "Systemlog",
+    "loggingOverview": "Driftslog",
+    "auditHistory": "Handlingshistorik",
     "participants": "Deltagere",
     "activities": "Aktiviteter",
     "heroForce": "Hero Force",
@@ -799,6 +800,8 @@
       "other": "Øvrige rettigheder"
     },
     "named": {
+      "syslog_view": "Se driftslog",
+      "audit_log_view": "Se handlingshistorik",
       "activity_settings_edit": "Rediger aktivitetsindstillinger",
       "lodging_view": "Se overnatningsplan",
       "lodging_edit": "Rediger overnatningsplan",
@@ -860,7 +863,6 @@
       "run_view": "Se hold",
       "signup_stats_view": "Se tilmeldingsstatistik",
       "sleeping_assignment_view": "Se overnatningstildelinger",
-      "syslog_view": "Se systemlog",
       "users_view": "Se brugere",
       "wear_participant_view": "Se wear pr. deltager",
       "wear_view": "Se wear",
@@ -1679,12 +1681,50 @@
     "failure": "Noget gik galt undervejs! Kontakt <a href=\"mailto:info@fastaval.dk\">info@fastaval.dk</a> med dit billede til arrangørkort og fortæl hvor i processen det gik galt."
   },
   "log": {
-    "log": {
-      "filter": "Filter",
-      "pagesize": "Antal pr side",
-      "loglevel": "Log niveau",
-      "timestamp": "Tidspunkt",
-      "message": "Besked"
+    "filter": "Søg i beskeder",
+    "pagesize": "Rækker pr. side",
+    "loglevel": "Niveau",
+    "minimumLevel": "Mindste niveau",
+    "timestamp": "Tidspunkt",
+    "message": "Besked",
+    "actor": "Udført af",
+    "actorId": "Bruger-ID",
+    "targetId": "Postens ID",
+    "auditTarget": "Post",
+    "auditAction": "Handling",
+    "search": "Søg",
+    "loadError": "Loggen kunne ikke hentes.",
+    "empty": "Ingen poster",
+    "level0": "Alle",
+    "level1": "Fejlfinding",
+    "level2": "Information",
+    "level3": "Advarsel",
+    "level4": "Fejl",
+    "level5": "Kritisk",
+    "action": {
+      "create": "Oprettet",
+      "update": "Ændret",
+      "delete": "Slettet"
+    },
+    "target": {
+      "participant": "Deltager",
+      "participantPayment": "Deltagerbetaling",
+      "activity": "Aktivitet",
+      "activityArtwork": "Aktivitetsbillede",
+      "roomAttribute": "Lokaleegenskab",
+      "roomAttributeValue": "Lokaleegenskabsværdi",
+      "roomAttachment": "Lokalefil",
+      "venueRoomMap": "Lokalekort",
+      "schedule": "Afvikling",
+      "room": "Lokale",
+      "team": "Hold",
+      "teamSeat": "Holdplads",
+      "user": "Bruger",
+      "role": "Rolle",
+      "userRole": "Brugerrolle",
+      "rolePrivilege": "Rollerettighed",
+      "payment": "Betaling",
+      "bankPayment": "Bankbetaling"
     }
   },
   "runs": {

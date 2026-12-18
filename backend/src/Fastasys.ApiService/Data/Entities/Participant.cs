@@ -217,7 +217,7 @@ public class Participant
 public enum PreferredLanguage
 {
     Danish,
-    English,
+    English
 }
 
 /// <summary>the previous system deltagere.sprog: dansk, engelsk, skandinavisk.</summary>
@@ -226,7 +226,7 @@ public enum ParticipantLanguage
 {
     Danish,
     English,
-    Scandinavian,
+    Scandinavian
 }
 
 /// <summary>the previous system deltagere.sleeping_area: regular, sober, youth, organizer, family.</summary>
@@ -237,5 +237,5 @@ public enum SleepingArea
     Sober,
     Youth,
     Organizer,
-    Family,
+    Family
 }

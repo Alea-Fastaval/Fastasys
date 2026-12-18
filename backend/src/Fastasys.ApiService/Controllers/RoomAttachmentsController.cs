@@ -15,6 +15,7 @@ public sealed record RoomAttachmentDto(Guid Id, string FileName, string ContentT
 [ApiController]
 [Route("api/rooms/{roomId:int}/attachments")]
 [Authorize(Policy = "RoomView")]
+[AuditChanges]
 public sealed class RoomAttachmentsController(FastasysDbContext db) : ControllerBase
 {
     private const int MaxFile = 8 * 1024 * 1024;

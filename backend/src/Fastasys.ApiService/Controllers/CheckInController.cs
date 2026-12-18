@@ -46,6 +46,7 @@ public record CheckInUndoResultDto(int ParticipantId, string Name);
 /// </summary>
 [ApiController]
 [Authorize(Policy = "CheckIn")]
+[AuditChanges]
 public class CheckInController(
     FastasysDbContext db,
     IOptions<ConventionOptions> convention,

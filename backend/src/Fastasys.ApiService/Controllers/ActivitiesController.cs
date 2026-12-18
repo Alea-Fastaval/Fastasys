@@ -130,6 +130,7 @@ public record UpdateScheduleCancellationDto(bool? IsCancelled);
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Policy = "ActivityView")]
+[AuditChanges]
 public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesController> logger, KarmaService karma)
     : ControllerBase
 {

@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Fastasys.ApiService.Data.Migrations
 {
     [DbContext(typeof(FastasysDbContext))]
-    [Migration("20261218124107_AddTimeToLogging")]
-    partial class AddTimeToLogging
+    [Migration("20261218212216_AddSystemAndAuditLogs")]
+    partial class AddSystemAndAuditLogs
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -264,6 +264,42 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("Year", "IsPublic", "StartDate");
 
                     b.ToTable("annual_calendar_entries");
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.AuditEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("ActorUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TargetId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAtUtc", "Id");
+
+                    b.ToTable("audit_entries");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Boardgame", b =>
@@ -2524,6 +2560,8 @@ namespace Fastasys.ApiService.Data.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DateTime");
 
                     b.ToTable("logEntries");
                 });

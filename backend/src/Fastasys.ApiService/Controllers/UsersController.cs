@@ -50,6 +50,7 @@ public record UpdateRoleRequestDto(string Name, string Description, List<int> Pr
 [Route("api/[controller]")]
 [Authorize(Roles = RequireActiveAdminFilter.Role)]
 [TypeFilter(typeof(RequireActiveAdminFilter))]
+[AuditChanges]
 public class UsersController(FastasysDbContext db) : ControllerBase
 {
     [HttpGet]

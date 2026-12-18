@@ -32,124 +32,40 @@ public class DashboardTests(TestWebApplicationFactory factory) : IClassFixture<T
     [Fact]
     public async Task CountsActiveSignupsArrivalsAndOrderQuantities()
     {
-        var options = new DbContextOptionsBuilder<FastasysDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
+        var options = new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new FastasysDbContext(options);
         var ct = TestContext.Current.CancellationToken;
         var now = new DateTime(2027, 3, 24, 12, 0, 0, DateTimeKind.Utc);
         var start = new DateOnly(2027, 3, 24);
-        var controller = new DashboardController(
-            db,
-            Options.Create(new ConventionOptions { Start = start }),
-            new TestClock(now)
-        );
+        var controller = new DashboardController(db, Options.Create(new ConventionOptions { Start = start }), new TestClock(now));
 
         var empty = await controller.Get(ct);
         Assert.Equal(0, empty.Registrations.Total);
         Assert.Equal(0, empty.CheckIns.Total);
         Assert.Null(empty.Registrations.AverageAge);
 
-        var recent = new Participant
-        {
-            Id = 1,
-            SignedUpAt = now.AddHours(-2),
-            CheckedInAt = now.AddHours(-1),
-            BirthDate = start.AddYears(-10),
-        };
-        var earlier = new Participant
-        {
-            Id = 2,
-            SignedUpAt = now.AddDays(-4),
-            CheckedInAt = now.AddHours(-48),
-            BirthDate = start.AddYears(-9),
-        };
-        var noShow = new Participant
-        {
-            Id = 3,
-            SignedUpAt = now.AddDays(-8),
-            IsNoShow = true,
-        };
-        var annulled = new Participant
-        {
-            Id = 4,
-            SignedUpAt = now.AddHours(-1),
-            CheckedInAt = now,
-            IsNoShow = true,
-            IsAnnulled = true,
-        };
+        var recent = new Participant { Id = 1, SignedUpAt = now.AddHours(-2), CheckedInAt = now.AddHours(-1), BirthDate = start.AddYears(-10) };
+        var earlier = new Participant { Id = 2, SignedUpAt = now.AddDays(-4), CheckedInAt = now.AddHours(-48), BirthDate = start.AddYears(-9) };
+        var noShow = new Participant { Id = 3, SignedUpAt = now.AddDays(-8), IsNoShow = true };
+        var annulled = new Participant { Id = 4, SignedUpAt = now.AddHours(-1), CheckedInAt = now, IsNoShow = true, IsAnnulled = true };
         db.Participants.AddRange(recent, earlier, noShow, annulled);
         db.ParticipantCategories.AddRange(
             new ParticipantCategory { Id = ParticipantCategory.ParticipantId, Name = "Deltager" },
             new ParticipantCategory { Id = ParticipantCategory.OrganizerId, Name = "Arrangør" }
         );
-        db.FoodTypes.Add(
-            new FoodType
-            {
-                Id = 1,
-                Name = "Aftensmad",
-                NameEnglish = "Dinner",
-            }
-        );
-        var hoodie = new WearType
-        {
-            Id = 1,
-            NameDanish = "Hættetrøje",
-            NameEnglish = "Hoodie",
-        };
-        hoodie.Prices.Add(
-            new WearPrice
-            {
-                Id = 1,
-                ParticipantCategoryId = ParticipantCategory.ParticipantId,
-                Price = 300,
-            }
-        );
+        db.FoodTypes.Add(new FoodType { Id = 1, Name = "Aftensmad", NameEnglish = "Dinner" });
+        var hoodie = new WearType { Id = 1, NameDanish = "Hættetrøje", NameEnglish = "Hoodie" };
+        hoodie.Prices.Add(new WearPrice { Id = 1, ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 300 });
         db.WearTypes.Add(hoodie);
         db.ParticipantFoods.AddRange(
-            new ParticipantFood
-            {
-                ParticipantId = 1,
-                FoodTypeId = 1,
-                Date = now.Date,
-                Quantity = 2,
-            },
-            new ParticipantFood
-            {
-                ParticipantId = 2,
-                FoodTypeId = 1,
-                Date = now.Date,
-                Quantity = 3,
-            },
-            new ParticipantFood
-            {
-                ParticipantId = 4,
-                FoodTypeId = 1,
-                Date = now.Date,
-                Quantity = 9,
-            }
+            new ParticipantFood { ParticipantId = 1, FoodTypeId = 1, Date = now.Date, Quantity = 2 },
+            new ParticipantFood { ParticipantId = 2, FoodTypeId = 1, Date = now.Date, Quantity = 3 },
+            new ParticipantFood { ParticipantId = 4, FoodTypeId = 1, Date = now.Date, Quantity = 9 }
         );
         db.ParticipantWearOrders.AddRange(
-            new ParticipantWearOrder
-            {
-                ParticipantId = 1,
-                WearPriceId = 1,
-                Amount = 2,
-                IsReceived = true,
-            },
-            new ParticipantWearOrder
-            {
-                ParticipantId = 2,
-                WearPriceId = 1,
-                Amount = 1,
-            },
-            new ParticipantWearOrder
-            {
-                ParticipantId = 4,
-                WearPriceId = 1,
-                Amount = 9,
-                IsReceived = true,
-            }
+            new ParticipantWearOrder { ParticipantId = 1, WearPriceId = 1, Amount = 2, IsReceived = true },
+            new ParticipantWearOrder { ParticipantId = 2, WearPriceId = 1, Amount = 1 },
+            new ParticipantWearOrder { ParticipantId = 4, WearPriceId = 1, Amount = 9, IsReceived = true }
         );
         await db.SaveChangesAsync(ct);
 
@@ -177,9 +93,7 @@ public class DashboardTests(TestWebApplicationFactory factory) : IClassFixture<T
     [InlineData("2027-03-28T22:00:00Z", 1)]
     public async Task NoShowsRequireAnEligiblePaidRegistrationAfterTheCopenhagenEndDate(string instant, int? expected)
     {
-        var options = new DbContextOptionsBuilder<FastasysDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
+        var options = new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new FastasysDbContext(options);
         var ct = TestContext.Current.CancellationToken;
         var now = DateTimeOffset.Parse(instant, System.Globalization.CultureInfo.InvariantCulture);
@@ -187,60 +101,17 @@ public class DashboardTests(TestWebApplicationFactory factory) : IClassFixture<T
         var end = new DateOnly(2027, 3, 28);
         db.SignupSettings.Add(new SignupSettings { DatesRevision = 1, ConventionEnd = end });
         db.Participants.AddRange(
-            new Participant
-            {
-                Id = 1,
-                SignedUpAt = signedUp,
-                AmountPaid = 1,
-            },
-            new Participant
-            {
-                Id = 2,
-                SignedUpAt = signedUp,
-                AmountPaid = 0,
-                IsNoShow = true,
-            },
-            new Participant
-            {
-                Id = 3,
-                SignedUpAt = signedUp,
-                AmountPaid = -10,
-            },
-            new Participant
-            {
-                Id = 4,
-                SignedUpAt = signedUp,
-                AmountPaid = 100,
-                IsAnnulled = true,
-            },
-            new Participant
-            {
-                Id = 5,
-                SignedUpAt = signedUp,
-                AmountPaid = 100,
-                CheckedInAt = signedUp.AddDays(40),
-                IsNoShow = true,
-            },
-            new Participant
-            {
-                Id = 6,
-                SignedUpAt = DateTime.MinValue,
-                AmountPaid = 100,
-            },
-            new Participant
-            {
-                Id = 7,
-                SignedUpAt = new DateTime(2027, 3, 28, 22, 0, 0, DateTimeKind.Utc),
-                AmountPaid = 100,
-            }
+            new Participant { Id = 1, SignedUpAt = signedUp, AmountPaid = 1 },
+            new Participant { Id = 2, SignedUpAt = signedUp, AmountPaid = 0, IsNoShow = true },
+            new Participant { Id = 3, SignedUpAt = signedUp, AmountPaid = -10 },
+            new Participant { Id = 4, SignedUpAt = signedUp, AmountPaid = 100, IsAnnulled = true },
+            new Participant { Id = 5, SignedUpAt = signedUp, AmountPaid = 100, CheckedInAt = signedUp.AddDays(40), IsNoShow = true },
+            new Participant { Id = 6, SignedUpAt = DateTime.MinValue, AmountPaid = 100 },
+            new Participant { Id = 7, SignedUpAt = new DateTime(2027, 3, 28, 22, 0, 0, DateTimeKind.Utc), AmountPaid = 100 }
         );
         await db.SaveChangesAsync(ct);
 
-        var controller = new DashboardController(
-            db,
-            Options.Create(new ConventionOptions { End = end.AddDays(1) }),
-            new TestClock(now)
-        );
+        var controller = new DashboardController(db, Options.Create(new ConventionOptions { End = end.AddDays(1) }), new TestClock(now));
         Assert.Equal(expected, (await controller.Get(ct)).CheckIns.NoShows);
     }
 }

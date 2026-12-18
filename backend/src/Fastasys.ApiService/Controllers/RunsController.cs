@@ -58,6 +58,7 @@ public record CreateRunSeatDto(int ParticipantId, RunSeatRole Role, bool Require
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Policy = "ActivityView")]
+[AuditChanges]
 public class RunsController(FastasysDbContext db, ILogger<RunsController> logger, KarmaService karma) : ControllerBase
 {
     // The previous system hold/visalle: every run, in id order

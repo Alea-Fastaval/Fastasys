@@ -20,3 +20,5 @@ export * from './icon/icon';
 export * from './tooltip/tooltip';
 export * from './tabs/tabs';
 export * from './tag-input/tag-input';
+
+export * from './table/table-pagination';

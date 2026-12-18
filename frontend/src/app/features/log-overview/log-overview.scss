@@ -1,0 +1,23 @@
+.log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin-block-end: 1rem;
+
+  label {
+    display: block;
+  }
+
+  app-select {
+    min-width: 8rem;
+  }
+}
+
+app-table-pagination {
+  margin-block-start: 1rem;
+}
+
+time {
+  white-space: nowrap;
+}

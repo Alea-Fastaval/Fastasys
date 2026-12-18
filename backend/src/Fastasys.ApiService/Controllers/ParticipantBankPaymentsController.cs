@@ -24,6 +24,7 @@ public record ReverseBankPayment([Required, StringLength(1000)] string Reason);
 [ApiController]
 [Authorize]
 [Route("api/participants/{participantId:int}/bank-payments")]
+[AuditChanges]
 public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock) : ControllerBase
 {
     public const string Manage = "finance_participant_payment_manage";

@@ -1,237 +1,183 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Security;
+using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
 using Fastasys.Tests.testHelpers;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Fastasys.Tests;
 
 public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
 {
-    private readonly TestHelper helper = new(factory);
-
-    private static FastasysDbContext MemoryDb() =>
-        new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-
-    private static ILogger CreateTestingLogger(FastasysDbContext db) => new LoggingPersistenceLogger(db);
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task EmptyDatabaseIsEmpty()
+    public async Task AccessToOneLogDoesNotGrantAccessToTheOther()
     {
-        await using var db = MemoryDb();
-        var logger = CreateTestingLogger(db);
-        var logController = new LogController(db);
+        var helper = new TestHelper(factory);
+        using var anonymous = factory.CreateClient();
+        using var diagnostics = await helper.CreateClientWithPrivilegeAsync("syslog_view");
+        using var auditor = await helper.CreateClientWithPrivilegeAsync("audit_log_view");
 
-        Assert.Empty(await logController.GetLogs(1, 100, "", 0));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/log", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await diagnostics.GetAsync("/api/log", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await diagnostics.GetAsync("/api/log/audit", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await auditor.GetAsync("/api/log", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await auditor.GetAsync("/api/log/audit", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await diagnostics.GetAsync("/api/log?page=0", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await diagnostics.GetAsync("/api/log?pageSize=101", Ct)).StatusCode);
     }
 
     [Fact]
-    public async Task LoggingIncreasesTheCount()
+    public async Task DiagnosticsReturnNewestFirstWithFilteredTotal()
     {
-        await using var db = MemoryDb();
-        var logger = CreateTestingLogger(db);
-        var logController = new LogController(db);
-
-        Assert.Empty(await logController.GetLogs(1, 100, "", 0));
-        logger.LogCritical("The critical log");
-        Assert.NotEmpty(await logController.GetLogs(1, 100, "", 0));
-    }
-
-    [Fact]
-    public async Task GetLogsFindsLog()
-    {
-        await using var db = MemoryDb();
-        var logger = CreateTestingLogger(db);
-        var logController = new LogController(db);
-
-        Assert.Equal([], await logController.GetLogs(1, 100, "", 0));
-        logger.LogCritical("The critical log");
-        logger.LogTrace("The critical log");
-        Assert.NotEmpty(await logController.GetLogs(1, 100, "", 0));
-    }
-
-    [Fact]
-    public async Task GetLogsPagingFindsOnlyPage()
-    {
-        await using var db = MemoryDb();
-        var logger = CreateTestingLogger(db);
-        var logController = new LogController(db);
-
-        for (int i = 0; i < 60; i++)
-        {
-            logger.LogInformation(message: i.ToString());
-        }
-        var result = await logController.GetLogs(4, 10, "", 0);
-        Assert.NotEqual([], result);
-        Assert.Equal(10, result.Count);
-        Assert.Equal(30, result.First().Id);
-        Assert.Equal(21, result.Last().Id);
-    }
-
-    [Theory]
-    [InlineData(4)]
-    [InlineData(5)]
-    [InlineData(1)]
-    public async Task GetLogsTwoPagesExactlySplitInterval(int page)
-    {
-        await using var db = MemoryDb();
-        var logger = CreateTestingLogger(db);
-        var logController = new LogController(db);
-
-        for (int i = 0; i < 60; i++)
-        {
-            logger.LogInformation(message: i.ToString());
-        }
-        var resultOne = await logController.GetLogs(page, 10, "", 0);
-        var resultTwo = await logController.GetLogs(page + 1, 10, "", 0);
-        Assert.Equal(resultOne.Last().Id, resultTwo.First().Id + 1);
-    }
-
-    [Fact]
-    public async Task GetLogsNewestElement()
-    {
-        await using var db = MemoryDb();
-        var logger = CreateTestingLogger(db);
-        var logController = new LogController(db);
-
-        for (int i = 0; i < 60; i++)
-        {
-            logger.LogInformation(message: i.ToString());
-        }
-        var result = await logController.GetLogs(1, 25, "", 0);
-        Assert.Equal(60, result.First().Id);
-    }
-
-    [Fact]
-    public async Task GetLogsPageLargerThanRows()
-    {
-        await using var db = MemoryDb();
-        var logger = CreateTestingLogger(db);
-        var logController = new LogController(db);
-
-        for (int i = 0; i < 60; i++)
-        {
-            logger.LogInformation(message: i.ToString());
-        }
-        var result = await logController.GetLogs(1, 200, "", 0);
-        Assert.Equal(60, result.Count);
-    }
-
-    [Fact]
-    public async Task GetLogsFilters()
-    {
-        await using var db = MemoryDb();
-        var logger = CreateTestingLogger(db);
-        var logController = new LogController(db);
-
-        for (int i = 0; i < 30; i++)
-        {
-            logger.LogInformation("HI");
-            logger.LogInformation("WOW");
-            logger.LogInformation("HI JOHN");
-        }
-        var result = await logController.GetLogs(1, 20, "HI", 0);
-        Assert.Equal(20, result.Count);
-        result.ForEach(entry => Assert.Contains("HI", entry.Message));
-    }
-
-    [Fact]
-    public async Task GetLogsFilterOnLogLevel()
-    {
-        await using var db = MemoryDb();
-        var logger = CreateTestingLogger(db);
-        var logController = new LogController(db);
-
-        for (int i = 0; i < 3; i++)
-        {
-            logger.LogTrace("TRACE");
-            logger.LogDebug("DEBUG");
-            logger.LogInformation("INFO");
-            logger.LogWarning("WARN");
-            logger.LogError("ERROR");
-            logger.LogCritical("CRITICAL");
-        }
-
-        Assert.Equal(18, (await logController.GetLogs(1, 50, "", 0)).Count);
-        Assert.Equal(15, (await logController.GetLogs(1, 50, "", 1)).Count);
-        Assert.Equal(12, (await logController.GetLogs(1, 50, "", 2)).Count);
-        Assert.Equal(9, (await logController.GetLogs(1, 50, "", 3)).Count);
-        Assert.Equal(6, (await logController.GetLogs(1, 50, "", 4)).Count);
-        Assert.Equal(3, (await logController.GetLogs(1, 50, "", 5)).Count);
-    }
-
-    [Fact]
-    public async Task GetLogsFilterOnLogLevelSpecific()
-    {
-        await using var db = MemoryDb();
-        var logger = CreateTestingLogger(db);
-        var logController = new LogController(db);
-
-        for (int i = 0; i < 30; i++)
-        {
-            logger.LogTrace("TRACE");
-        }
-
-        logger.LogError("ERROR");
-
-        for (int i = 0; i < 30; i++)
-        {
-            logger.LogTrace("TRACE");
-        }
-
-        Assert.Equal(50, (await logController.GetLogs(1, 50, "", 0)).Count);
-        Assert.Single(await logController.GetLogs(1, 50, "", 1));
-        Assert.Single(await logController.GetLogs(1, 50, "", 2));
-        Assert.Single(await logController.GetLogs(1, 50, "", 3));
-        Assert.Single(await logController.GetLogs(1, 50, "", 4));
-        Assert.Empty(await logController.GetLogs(1, 50, "", 5));
-    }
-
-    [Fact]
-    public async Task GetLogsMissingPrivilegesFails()
-    {
-        var client = await helper.CreateClientWithPrivilegeAsync("something");
-
-        var response = await client.GetAsync("/api/log", TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task GetLogsPrivilegesWorks()
-    {
-        var client = await helper.CreateClientWithPrivilegeAsync("syslog_view");
-
-        var response = await client.GetAsync("/api/log", TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task GetLogsHttpReturnsEmpty()
-    {
-        var client = await helper.CreateClientWithPrivilegeAsync("syslog_view");
-
-        var response = await client.GetAsync("/api/log", TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.NotEmpty(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        Assert.Equal("[]", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public async Task GetLogsHttpReturnsContent()
-    {
-        var client = await helper.CreateClientWithPrivilegeAsync("syslog_view");
-
-        var response = await client.GetAsync(
-            "/api/log?page=1&pagesize=100&filter=&logLevel=0",
-            TestContext.Current.CancellationToken
+        await using var db = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
+        db.LogEntries.AddRange(
+            new LogEntry(3, "saveA"),
+            new LogEntry(4, "saveB"),
+            new LogEntry(4, "saveC"),
+            new LogEntry(4, "other")
+        );
+        await db.SaveChangesAsync(Ct);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.NotEmpty(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        Assert.NotEqual("[]", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var controller = new LogController(db);
+        var page = await controller.GetLogs(2, 1, "sAVE", 4, Ct);
+        Assert.Equal(2, page.Total);
+        Assert.Equal("saveB", Assert.Single(page.Items).Message);
+    }
+
+    [PostgresFact]
+    public async Task RollingBackAnOuterTransactionRollsBackItsAudit()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        var http = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "17")], "test")),
+        };
+        http.SetEndpoint(
+            new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(new AuditChangesAttribute()), "test")
+        );
+        await using (var db = new FastasysDbContext(database.Options, new HttpContextAccessor { HttpContext = http }))
+        {
+            await db.Database.MigrateAsync(Ct);
+            await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+            db.Rooms.Add(new Room { Name = "Synthetic rollback", Location = "Gymnasiet" });
+            await db.SaveChangesAsync(Ct);
+            Assert.Single(await db.AuditEntries.ToListAsync(Ct));
+            await transaction.RollbackAsync(Ct);
+        }
+        await using var verification = new FastasysDbContext(database.Options);
+        Assert.Empty(await verification.AuditEntries.ToListAsync(Ct));
+        Assert.False(await verification.Rooms.AnyAsync(room => room.Name == "Synthetic rollback", Ct));
+    }
+
+    [PostgresFact]
+    public async Task HostPersistsCommittedAuditAndSanitizedDiagnosticsOnPostgres()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using (var setup = new FastasysDbContext(database.Options))
+        {
+            await setup.Database.MigrateAsync(Ct);
+            Assert.False(setup.Database.HasPendingModelChanges());
+            Assert.Equal(
+                2,
+                await setup.Privileges.CountAsync(item => item.Key == "audit_log_view" || item.Key == "syslog_view", Ct)
+            );
+        }
+
+        await using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<FastasysDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<FastasysDbContext>>();
+                services.AddDbContext<FastasysDbContext>(options =>
+                    options.UseNpgsql(
+                        database.Options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString
+                    )
+                );
+            })
+        );
+        using var client = host.CreateClient();
+        int actorId;
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var role = new Role { Name = "Synthetic audit tester" };
+            foreach (
+                var right in await db
+                    .Privileges.Where(item => new[] { "syslog_view", "audit_log_view", "room_edit" }.Contains(item.Key))
+                    .ToListAsync(Ct)
+            )
+                role.RolePrivileges.Add(new RolePrivilege { Privilege = right });
+            if (role.RolePrivileges.All(item => item.Privilege.Key != "room_edit"))
+                role.RolePrivileges.Add(
+                    new RolePrivilege
+                    {
+                        Privilege = new Privilege { Name = "Edit Room", Key = "room_edit" },
+                    }
+                );
+            var user = new User
+            {
+                Username = "synthetic-auditor",
+                Email = "synthetic-auditor@example.invalid",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("test-password"),
+            };
+            user.UserRoles.Add(new UserRole { Role = role });
+            db.Users.Add(user);
+            await db.SaveChangesAsync(Ct);
+            actorId = user.Id;
+            var login = await scope
+                .ServiceProvider.GetRequiredService<IAuthService>()
+                .LoginAsync(new("synthetic-auditor", "test-password"));
+            Assert.NotNull(login);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
+        }
+
+        const string privateMarker = "not-for-the-log";
+        var saved = await client.PostAsJsonAsync(
+            $"/api/rooms?private={privateMarker}",
+            new RoomFieldsDto(privateMarker, "Gymnasiet", 10, privateMarker),
+            Ct
+        );
+        saved.EnsureSuccessStatusCode();
+        var room = await saved.Content.ReadFromJsonAsync<RoomDto>(Ct);
+        Assert.NotNull(room);
+
+        client.DefaultRequestHeaders.Add("X-Synthetic-Private", privateMarker);
+        var invalid = await client.PostAsJsonAsync(
+            $"/api/rooms?private={privateMarker}",
+            new RoomFieldsDto("", "Gymnasiet", -1, privateMarker),
+            Ct
+        );
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        var history = await client.GetFromJsonAsync<LogPage<AuditLogRow>>($"/api/log/audit?actor={actorId}", Ct);
+        Assert.NotNull(history);
+        Assert.Equal(1, history.Total);
+        var change = Assert.Single(history.Items);
+        Assert.Equal("synthetic-auditor", change.ActorName);
+        Assert.Equal(("room", room.Id.ToString(), "create"), (change.TargetType, change.TargetId, change.Action));
+        Assert.DoesNotContain(privateMarker, await client.GetStringAsync("/api/log/audit", Ct));
+
+        LogPage<LogEntry>? diagnostics = null;
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            diagnostics = await client.GetFromJsonAsync<LogPage<LogEntry>>("/api/log?filter=HTTP%20400", Ct);
+            if (diagnostics?.Total > 0)
+                break;
+            await Task.Delay(100, Ct);
+        }
+        Assert.NotNull(diagnostics);
+        Assert.Contains("Rooms.CreateRoom", Assert.Single(diagnostics.Items).Message);
+        Assert.DoesNotContain(privateMarker, await client.GetStringAsync("/api/log", Ct));
     }
 }

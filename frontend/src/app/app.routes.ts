@@ -84,7 +84,7 @@ import {
   emailTemplateUnsavedGuard,
 } from './features/user-management/email-templates/email-templates';
 import { UsersComponent } from './features/user-management/users/users';
-import { loggingViewGuard, LogOverviewComponent } from '@features/log-overview/log-overview';
+import { auditViewGuard, loggingViewGuard, LogOverviewComponent } from '@features/log-overview/log-overview';
 
 export const routes: Routes = [
   {
@@ -501,6 +501,12 @@ export const routes: Routes = [
     component: LogOverviewComponent,
     canActivate: [authGuard, loggingViewGuard],
     data: { page: ['nav.admin', 'nav.loggingOverview'] },
+  },
+  {
+    path: 'user-management/audit',
+    component: LogOverviewComponent,
+    canActivate: [authGuard, auditViewGuard],
+    data: { page: ['nav.admin', 'nav.auditHistory'], audit: true },
   },
   { path: 'user-management', redirectTo: 'user-management/users', pathMatch: 'full' },
   {

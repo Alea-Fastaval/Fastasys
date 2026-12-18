@@ -1,0 +1,66 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
+import { TranslationService } from '@shared/services';
+import { afterEach, describe, expect, it } from 'vitest';
+import { LogOverviewComponent } from './log-overview';
+
+describe('LogOverviewComponent', () => {
+  function render(audit: boolean) {
+    TestBed.configureTestingModule({
+      imports: [LogOverviewComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { audit } } } },
+        { provide: TranslationService, useValue: { translate: (key: string) => key, translations: () => ({}) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(LogOverviewComponent);
+    fixture.detectChanges();
+    return { fixture, http: TestBed.inject(HttpTestingController), element: fixture.nativeElement as HTMLElement };
+  }
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('uses the server total and requests the next diagnostics page', async () => {
+    const { fixture, http, element } = render(false);
+    const first = http.expectOne(request => request.url === '/api/log' && request.params.get('page') === '1');
+    expect(first.request.params.get('logLevel')).toBe('3');
+    first.flush({ items: [{ id: 1, dateTime: '2026-12-18T21:00:00Z', level: 4, message: 'HTTP 500' }], total: 26 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(element.querySelector('tbody')?.textContent).toContain('HTTP 500');
+    const next = element.querySelector<HTMLElement>('.ant-pagination-next button');
+    expect(next).not.toBeNull();
+    next?.click();
+    http
+      .expectOne(request => request.url === '/api/log' && request.params.get('page') === '2')
+      .flush({ items: [], total: 26 });
+  });
+
+  it('shows actor and record only on the audit page', () => {
+    const { fixture, http, element } = render(true);
+    http
+      .expectOne(request => request.url === '/api/log/audit')
+      .flush({
+        items: [
+          {
+            id: 1,
+            occurredAtUtc: '2026-12-18T21:00:00Z',
+            actorUserId: 7,
+            actorName: 'synthetic-staff',
+            targetType: 'room',
+            targetId: '23',
+            action: 'create',
+          },
+        ],
+        total: 1,
+      });
+    fixture.detectChanges();
+    expect(element.querySelector('tbody')?.textContent).toContain('synthetic-staff · #7');
+    expect(element.querySelector('tbody')?.textContent).toContain('#23');
+    expect(element.querySelector('#log-level')).toBeNull();
+  });
+});

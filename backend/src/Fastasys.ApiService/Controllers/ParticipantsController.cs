@@ -390,6 +390,7 @@ public record ParticipantSearchResultDto(int? DirectId, IReadOnlyList<Participan
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Policy = "ParticipantView")]
+[AuditChanges]
 public class ParticipantsController : ControllerBase
 {
     // Column sizes of the previous system deltagere

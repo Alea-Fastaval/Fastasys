@@ -1,44 +1,89 @@
-<div class="form-field">
-  <label for="log.filter">{{ 'log.filter' | translate }}</label>
-  <app-input [ngModel]="filter()" (ngModelChange)="readLogEntries()" />
-</div>
+<h1>{{ (isAudit ? 'nav.auditHistory' : 'nav.loggingOverview') | translate }}</h1>
 
-<div class="form-field">
-  <label for="log.pagesize">{{ 'log.pagesize' | translate }}</label>
-  <app-select
-    inputId="selectPageSize"
-    [options]="pageSizeOptions"
-    [value]="pageSize()"
-    (valueChange)="pageSize.set($event); readLogEntries()"
+<form class="log-filters" (ngSubmit)="applyFilters()">
+  <app-input
+    [label]="(isAudit ? 'log.targetId' : 'log.filter') | translate"
+    [ngModel]="filter()"
+    (ngModelChange)="filter.set($event ?? '')"
+    name="logFilter"
+    maxlength="64"
   />
-</div>
-
-<div class="form-field">
-  <label for="log.loglevel">{{ 'log.loglevel' | translate }}</label>
-  <app-select
-    inputId="selectMinLogLevel"
-    [options]="logLevelOptions"
-    [value]="logLevel()"
-    (valueChange)="pageSize.set($event); readLogEntries()"
+  @if (isAudit) {
+  <app-input
+    [label]="'log.actorId' | translate"
+    [ngModel]="actor()"
+    (ngModelChange)="actor.set($event ?? '')"
+    name="logActor"
+    maxlength="10"
   />
-</div>
+  } @else {
+  <div>
+    <label for="log-level">{{ 'log.minimumLevel' | translate }}</label>
+    <app-select
+      inputId="log-level"
+      [options]="logLevelOptions()"
+      [value]="logLevel()"
+      (valueChange)="setLevel($event)"
+    />
+  </div>
+  }
+  <div>
+    <label for="log-page-size">{{ 'log.pagesize' | translate }}</label>
+    <app-select
+      inputId="log-page-size"
+      [options]="pageSizeOptions"
+      [value]="pageSize()"
+      (valueChange)="setPageSize($event)"
+    />
+  </div>
+  <app-button type="submit" [label]="'log.search' | translate" />
+</form>
 
+@if (failed()) {
+<p role="alert">{{ 'log.loadError' | translate }}</p>
+} @else if (isAudit) {
 <app-table
-  #logTable="fastasysTable"
-  [data]="logEntries()"
-  [columns]="tableColumns()"
+  [data]="auditEntries()"
+  [columns]="auditColumns()"
   [showPagination]="false"
   [loading]="loading()"
-  [attr.aria-busy]="loading()"
-  size="default"
+  [noResult]="'log.empty' | translate"
 >
   <ng-template #tableBody>
-    @for (row of logEntries(); track row.id) {
+    @for (row of auditEntries(); track row.id) {
     <tr>
-      <td>{{ row.dateTime }}</td>
-      <td>{{ displayLogLevel(row.level) }}</td>
+      <td><time [attr.datetime]="row.occurredAtUtc">{{ row.occurredAtUtc | date: 'dd/MM/yyyy HH:mm:ss' }}</time></td>
+      <td>{{ row.actorName ? row.actorName + ' · #' : '#' }}{{ row.actorUserId }}</td>
+      <td>{{ 'log.action.' + row.action | translate }}</td>
+      <td>{{ 'log.target.' + row.targetType | translate }} #{{ row.targetId }}</td>
+    </tr>
+    }
+  </ng-template>
+</app-table>
+} @else {
+<app-table
+  [data]="diagnosticEntries()"
+  [columns]="diagnosticColumns()"
+  [showPagination]="false"
+  [loading]="loading()"
+  [noResult]="'log.empty' | translate"
+>
+  <ng-template #tableBody>
+    @for (row of diagnosticEntries(); track row.id) {
+    <tr>
+      <td><time [attr.datetime]="row.dateTime">{{ row.dateTime | date: 'dd/MM/yyyy HH:mm:ss' }}</time></td>
+      <td>{{ 'log.level' + row.level | translate }}</td>
       <td>{{ row.message }}</td>
     </tr>
     }
   </ng-template>
 </app-table>
+} @if (total() > pageSize()) {
+<app-table-pagination
+  [page]="page()"
+  [pageSize]="pageSize()"
+  [total]="total()"
+  [disabled]="loading()"
+  (pageChange)="changePage($event)"
+/>
+}
