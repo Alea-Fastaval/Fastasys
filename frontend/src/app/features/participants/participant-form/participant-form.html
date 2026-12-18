@@ -26,9 +26,8 @@
   >
     @if (errorKey(); as key) {
     <app-notification variant="error" [message]="'participants.messages.' + key | translate" />
-    }
-
-    <form #participantForm="ngForm" (ngSubmit)="submit()">
+    } @let creating = participantId() === null;
+    <form (ngSubmit)="submit()">
       @if (participantId() !== null) {
       <p><strong>{{ 'common.id' | translate }}:</strong> {{ participantId() }}</p>
       }
@@ -40,12 +39,32 @@
         </div>
 
         <div class="form-field">
-          <label for="participant-form-categoryId">{{ 'participants.fields.category' | translate }}</label>
-          <app-select inputId="participant-form-categoryId" name="categoryId" [(ngModel)]="f.categoryId">
+          @let categoryInvalid = createCategoryInvalid(f);
+          <label for="participant-form-categoryId">
+            {{ 'participants.fields.category' | translate }} @if (creating) {
+            <span class="required-field" aria-hidden="true"
+              >({{ 'participants.createValidation.required' | translate }})</span
+            >
+            }
+          </label>
+          <app-select
+            inputId="participant-form-categoryId"
+            name="categoryId"
+            [(ngModel)]="f.categoryId"
+            [required]="creating"
+            [ariaInvalid]="categoryInvalid ? 'true' : null"
+            [ariaDescribedBy]="categoryInvalid ? 'participant-form-category-error' : null"
+          >
             @for (category of categories(); track category.id) {
-            <app-select-option [value]="category.id" [label]="(category.name)" />
+            <app-select-option [value]="category.id" [label]="category.name" />
             }
           </app-select>
+          @if (categoryInvalid) {
+          <small class="field-error" id="participant-form-category-error" role="alert">
+            {{ (categories().length ? 'participants.createValidation.chooseCategory' :
+            'participants.createValidation.noCategories') | translate }}
+          </small>
+          }
         </div>
 
         <div class="form-field">
@@ -125,13 +144,21 @@
         </div>
 
         <div class="form-field">
-          <label for="participant-form-preferredLanguage"
-            >{{ 'participants.fields.preferredLanguage' | translate }}</label
-          >
+          @let languageInvalid = createLanguageInvalid(f);
+          <label for="participant-form-preferredLanguage">
+            {{ 'participants.fields.preferredLanguage' | translate }} @if (creating) {
+            <span class="required-field" aria-hidden="true"
+              >({{ 'participants.createValidation.required' | translate }})</span
+            >
+            }
+          </label>
           <app-select
             inputId="participant-form-preferredLanguage"
             name="preferredLanguage"
             [(ngModel)]="f.preferredLanguage"
+            [required]="creating"
+            [ariaInvalid]="languageInvalid ? 'true' : null"
+            [ariaDescribedBy]="languageInvalid ? 'participant-form-language-error' : null"
           >
             @for (language of preferredLanguages; track language) {
             <app-select-option
@@ -140,6 +167,11 @@
             />
             }
           </app-select>
+          @if (languageInvalid) {
+          <small class="field-error" id="participant-form-language-error" role="alert">
+            {{ 'participants.createValidation.chooseLanguage' | translate }}
+          </small>
+          }
         </div>
 
         <fieldset class="languages wide">

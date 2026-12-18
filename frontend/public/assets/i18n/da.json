@@ -1293,6 +1293,12 @@
       "delete": "Slet deltager",
       "annul": "Annuller tilmelding"
     },
+    "createValidation": {
+      "required": "Påkrævet",
+      "chooseCategory": "Vælg en deltagerkategori.",
+      "noCategories": "Der er ingen deltagerkategorier at vælge imellem.",
+      "chooseLanguage": "Vælg et sprog."
+    },
     "deleteConfirm": {
       "title": "Slet deltager?",
       "question": "Er du sikker på du vil slette deltager {{name}} (#{{id}})?",

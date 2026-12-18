@@ -1232,6 +1232,12 @@
       "delete": "Delete participant",
       "annul": "Annul signup"
     },
+    "createValidation": {
+      "required": "Required",
+      "chooseCategory": "Choose a participant category.",
+      "noCategories": "No participant categories are available.",
+      "chooseLanguage": "Choose a language."
+    },
     "deleteConfirm": {
       "title": "Delete participant?",
       "question": "Are you sure you want to delete participant {{name}} (#{{id}})?",

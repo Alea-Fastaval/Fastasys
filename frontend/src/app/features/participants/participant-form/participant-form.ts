@@ -203,6 +203,7 @@ export class ParticipantFormComponent implements OnInit {
   public readonly busy = signal(false);
   public readonly errorKey = signal<string | null>(null);
   public readonly confirmingDelete = signal(false);
+  public readonly createAttempted = signal(false);
 
   public ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -239,11 +240,32 @@ export class ParticipantFormComponent implements OnInit {
     form.activityLanguages = checked ? [...others, language] : others;
   }
 
+  public createCategoryInvalid(form: ParticipantForm): boolean {
+    return this.participantId() === null && this.createAttempted() && !this.hasValidCategory(form);
+  }
+
+  public createLanguageInvalid(form: ParticipantForm): boolean {
+    return (
+      this.participantId() === null &&
+      this.createAttempted() &&
+      !this.preferredLanguages.includes(form.preferredLanguage)
+    );
+  }
+
+  private hasValidCategory(form: ParticipantForm): boolean {
+    return this.categories().some(category => category.id === form.categoryId);
+  }
+
   public submit(): void {
     const form = this.form();
     if (!form) return;
 
     const id = this.participantId();
+    if (id === null) {
+      this.createAttempted.set(true);
+      if (this.createCategoryInvalid(form) || this.createLanguageInvalid(form)) return;
+    }
+
     this.busy.set(true);
     this.errorKey.set(null);
 

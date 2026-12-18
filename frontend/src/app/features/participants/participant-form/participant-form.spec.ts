@@ -185,8 +185,64 @@ describe('ParticipantFormComponent', () => {
     // The texts are first needed when the form is shown
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
 
-    return { component: fixture.componentInstance, element: fixture.nativeElement as HTMLElement, navigate, flash };
+    return {
+      fixture,
+      component: fixture.componentInstance,
+      element: fixture.nativeElement as HTMLElement,
+      navigate,
+      flash,
+    };
   };
+
+  it('marks only category and preferred language as required when creating a participant', async () => {
+    const { element } = await setup(null);
+
+    expect([...element.querySelectorAll('label:has(.required-field)')].map(label => label.getAttribute('for'))).toEqual(
+      ['participant-form-categoryId', 'participant-form-preferredLanguage'],
+    );
+    expect(element.querySelector('#participant-form-categoryId')?.getAttribute('aria-required')).toBe('true');
+    expect(element.querySelector('#participant-form-preferredLanguage')?.getAttribute('aria-required')).toBe('true');
+    expect(element.querySelector('#participant-form-firstName')?.hasAttribute('required')).toBe(false);
+  });
+
+  it('keeps the existing edit form labels unchanged', async () => {
+    const { element } = await setup('12');
+
+    expect(element.querySelector('.required-field')).toBeNull();
+    expect(element.querySelector('#participant-form-categoryId')?.hasAttribute('aria-required')).toBe(false);
+  });
+
+  it('does not send an unknown category and displays field feedback without leaving the form', async () => {
+    const { fixture, component, element, navigate } = await setup(null, existing, { ...options, categories: [] });
+
+    component.submit();
+    fixture.detectChanges();
+
+    httpMock.expectNone('/api/participants');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(element.querySelector('#participant-form-category-error')?.getAttribute('role')).toBe('alert');
+    expect(element.querySelector('#participant-form-categoryId')?.getAttribute('aria-invalid')).toBe('true');
+    expect(element.querySelector('#participant-form-categoryId')?.getAttribute('aria-describedby')).toBe(
+      'participant-form-category-error',
+    );
+  });
+
+  it('accepts the default category and language without requiring optional names or contact information', async () => {
+    const { component } = await setup(null);
+
+    component.submit();
+
+    const req = httpMock.expectOne('/api/participants');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toMatchObject({
+      categoryId: 1,
+      preferredLanguage: 'Danish',
+      firstName: '',
+      lastName: '',
+      email: '',
+    });
+    req.flush({ ...existing, id: 3 });
+  });
 
   it('creates a participant and opens them with a success message', async () => {
     const { component, navigate, flash } = await setup(null);

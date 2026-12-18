@@ -12,6 +12,16 @@
   }
 }
 
+.required-field {
+  font-weight: normal;
+}
+
+.field-error {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--fs-danger);
+}
+
 .languages {
   border: 1px solid var(--fs-divider);
   border-radius: 4px;
