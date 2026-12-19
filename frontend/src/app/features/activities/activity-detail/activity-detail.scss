@@ -480,9 +480,28 @@ tr.failed {
 .assignment-form {
   display: grid;
   gap: 0.6rem;
+}
 
-  .form-actions {
-    margin-top: 0.5rem;
+.assignment-actions,
+.assignment-role-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+}
+
+.assignment-actions {
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-block-start: 0.5rem;
+}
+
+.assignment-role-actions {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 550px) {
+  .assignment-actions {
+    flex-direction: column;
   }
 }
 
