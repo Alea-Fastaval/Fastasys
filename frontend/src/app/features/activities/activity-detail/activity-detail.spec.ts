@@ -323,6 +323,64 @@ describe('ActivityDetailComponent', () => {
     flushSchedules([{ ...customSchedule, runs: [changedTeam] }], signups);
   });
 
+  it.each([1, 2])('confirms a full-team role swap with %i incumbent game master(s)', async count => {
+    const player = {
+      ...fullRun.seats[0],
+      participantId: 99,
+      participantName: 'Test Spiller',
+      seatNumber: 3,
+      role: 'Player' as const,
+    };
+    const incumbent = fullRun.seats[0];
+    const other = { ...incumbent, participantId: 12, participantName: 'Anden Spilleder', seatNumber: 2 };
+    const seats = count === 1 ? [incumbent, player] : [incumbent, other, player];
+    const team = { ...fullRun, seats };
+    const customSchedule = { ...schedule, runs: [team] };
+    const fixture = renderLoaded([customSchedule], signups);
+    const page = fixture.nativeElement as HTMLElement;
+    const promote = page.querySelector<HTMLButtonElement>(
+      '[aria-label="activities.detailFlow.assignment.replaceWithPerson"]',
+    );
+    expect(promote?.disabled).toBe(false);
+    promote?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const modal = document.querySelector<HTMLElement>('.ant-modal');
+    if (!modal) throw new Error('Missing replacement dialog');
+    const confirm = modal.querySelector<HTMLButtonElement>('button.ant-btn-primary');
+    if (!confirm) throw new Error('Missing confirmation action');
+    expect(confirm.disabled).toBe(count > 1);
+    httpMock.expectNone(request => request.method === 'PUT');
+
+    if (count > 1) {
+      const control = fixture.debugElement
+        .queryAll(By.directive(Select))
+        .find(element => element.componentInstance.inputId() === 'activity-replacement-game-master');
+      if (!control) throw new Error('Missing incumbent picker');
+      control.triggerEventHandler('ngModelChange', other.participantId);
+      fixture.detectChanges();
+    }
+
+    confirm.click();
+    const req = httpMock.expectOne(request => request.url === '/api/runs/21/seats/99/game-master');
+    const selected = count > 1 ? other : incumbent;
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.params.get('replaceGameMasterId')).toBe(String(selected.participantId));
+    const updated = {
+      ...team,
+      seats: team.seats.map(seat =>
+        seat.participantId === selected.participantId
+          ? { ...seat, role: 'Player' as const }
+          : seat.participantId === player.participantId
+            ? { ...seat, role: 'GameMaster' as const }
+            : seat,
+      ),
+    };
+    req.flush(updated);
+    flushSchedules([{ ...customSchedule, runs: [updated] }], signups);
+    expect(fixture.componentInstance.schedules()[0].runs[0].seats).toEqual(updated.seats);
+  });
+
   it('cancels an occurrence and reloads every visible run with updated karma', () => {
     const fixture = renderLoaded();
     fixture.componentInstance.setCancellation(schedule);
