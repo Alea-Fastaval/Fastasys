@@ -533,6 +533,25 @@ public class SignupConfirmTests
         var before = (await planner.GetPlanner(Ct)).Value!;
         Assert.Equal([.. fullStayNights, lastDay], before.Nights);
         Assert.Equal(before.Nights, before.StatisticsNights);
+
+        // A terminal cleanup Monday is never a statistics column. Even if configured, a Monday
+        // sleeping ticket remains available to the planner under the existing rules.
+        var monday = lastDay.AddDays(1);
+        var mondayPlanner = new LodgingController(db, Options.Create(new ConventionOptions { Start = Convention.Start, End = monday }))
+        {
+            ControllerContext = planner.ControllerContext,
+        };
+        var withoutMondayOffer = (await mondayPlanner.GetPlanner(Ct)).Value!;
+        Assert.Equal(before.StatisticsNights, withoutMondayOffer.StatisticsNights);
+        Assert.DoesNotContain(monday, withoutMondayOffer.Nights);
+        var mondayTicket = Ticket(8, "Monday cleanup", 85, TicketKind.Sleeping, partout: false);
+        mondayTicket.Day = monday;
+        db.TicketTypes.Add(mondayTicket);
+        await db.SaveChangesAsync(Ct);
+        var withMondayOffer = (await mondayPlanner.GetPlanner(Ct)).Value!;
+        Assert.Equal(before.StatisticsNights, withMondayOffer.StatisticsNights);
+        Assert.Equal(monday, withMondayOffer.Nights[^1]);
+        Assert.Equal(lastDay, withMondayOffer.Participants.Single(person => person.Id == fullStayGuest).RequestedNights[^1]);
         Assert.Equal([Convention.Start.Value, lastDay], before.Participants.Single(person => person.Id == guest).RequestedNights);
         Assert.Equal(fullStayNights, before.Participants.Single(person => person.Id == fullStayGuest).RequestedNights);
         Assert.IsType<BadRequestObjectResult>((await planner.UpdateAssignments(new([

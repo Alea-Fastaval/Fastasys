@@ -202,6 +202,11 @@ h3 {
   white-space: nowrap;
 }
 
+.table-wrap .statistics-total > * {
+  border-block-start: 2px solid var(--fs-border);
+  font-weight: 700;
+}
+
 .table-wrap td app-select {
   min-inline-size: 11rem;
 }
