@@ -42,9 +42,13 @@ internal static class LodgingPlanner
             && (ticket.IsOfferedInSignup || db.ParticipantTickets.Any(purchase => purchase.TicketTypeId == ticket.Id)), ct);
         var keepLastNight = hasLastNightTicket
             || await db.LodgingAssignments.AsNoTracking().AnyAsync(row => row.Date == lastDay && row.RoomId != null, ct);
-        // The statistics include the final festival day even when its night is not available for assignment.
-        DateOnly[] statisticsNights = [.. fullStay, lastDay];
-        return new Calendar(fullStay, keepLastNight ? statisticsNights : fullStay, lastDay, statisticsNights);
+        DateOnly[] allDates = [.. fullStay, lastDay];
+        // Sunday reports the night starting Sunday. A final cleanup Monday is not a statistics column;
+        // it must not affect the ticket dates or the assignments the planner can manage.
+        var statisticsNights = lastDay.DayOfWeek == DayOfWeek.Monday && fullStay.Length > 0
+            ? fullStay
+            : allDates;
+        return new Calendar(fullStay, keepLastNight ? allDates : fullStay, lastDay, statisticsNights);
     }
 
     public static int Capacity(Room room) => room.AllowsSleeping ? room.SleepingCapacity ?? 0 : 0;

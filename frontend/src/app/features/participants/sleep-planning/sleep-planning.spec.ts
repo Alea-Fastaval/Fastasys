@@ -178,7 +178,7 @@ describe('SleepPlanningComponent', () => {
       '4',
       '0 tildelt · 4 ledige',
       '0 tildelt · 4 ledige',
-      '0 tildelt · Ikke åben for tildeling',
+      '0 tildelt · 4 ledige',
     ]);
     expect(rows[1].querySelector('.capacity-max')?.textContent?.trim()).toBe('0');
     expect(host.querySelector('.night-selector')?.textContent).not.toMatch(/søn/i);
@@ -200,6 +200,47 @@ describe('SleepPlanningComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('.table-wrap tbody tr td:last-child')?.textContent?.trim()).toBe('1 tildelt · 3 ledige');
     expect(host.querySelector('.night-selector')?.textContent).toMatch(/søn/i);
+    for (const asset of http.match(request => request.url.startsWith('assets/'))) asset.flush('<svg></svg>');
+    http.verify();
+  });
+
+  it('totals saved room assignments and maximum capacity across Wednesday–Sunday without counting drafts', () => {
+    const wednesday = '2027-03-24';
+    const thursday = '2027-03-25';
+    params = convertToParamMap({ tab: 'stats' });
+    const fixture = setup();
+    http.expectOne('/api/lodging').flush({
+      ...snapshot,
+      nights: [wednesday, thursday, friday, saturday],
+      statisticsNights: [wednesday, thursday, friday, saturday, sunday],
+      rooms: [...rooms, { id: 3, name: 'Lukket sal', location: 'Hobro', capacity: 0 }],
+      assignments: [...snapshot.assignments, choiceToAssignment(601, friday, 1)],
+    });
+    fixture.detectChanges();
+    const handler = fixture.componentInstance as unknown as {
+      setNight(participant: (typeof participants)[number], date: string, value: number): void;
+      selectedDate: { set(date: string): void };
+    };
+    handler.selectedDate.set(saturday);
+    handler.setNight(participants[1], saturday, 2);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.table-wrap thead th')).toHaveLength(7);
+    expect(host.querySelector('.table-wrap thead th:last-child')?.textContent?.trim()).toMatch(/^søn/i);
+    const rows = [...host.querySelectorAll('.table-wrap tbody tr')];
+    expect(rows).toHaveLength(4);
+    expect(rows[2].querySelector('.capacity-max')?.textContent?.trim()).toBe('0');
+    expect(rows[1].querySelectorAll('td')[4].textContent?.trim()).toBe('0 tildelt · 1 ledige');
+    expect(host.querySelector('.capacity-grid')?.textContent).toContain('Kladde: +1');
+    expect([...rows[3].querySelectorAll('th, td')].map(cell => cell.textContent?.trim())).toEqual([
+      'I alt',
+      '5',
+      '0 tildelt',
+      '0 tildelt',
+      '2 tildelt',
+      '0 tildelt',
+      '0 tildelt',
+    ]);
     for (const asset of http.match(request => request.url.startsWith('assets/'))) asset.flush('<svg></svg>');
     http.verify();
   });

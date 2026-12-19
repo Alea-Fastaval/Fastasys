@@ -133,9 +133,22 @@ export class SleepPlanningComponent implements OnInit {
   });
   protected readonly nights = computed(() => this.data().nights.map(date => ({ date, label: this.nightLabel(date) })));
   protected readonly statisticsDates = computed(() => this.data().statisticsNights ?? this.data().nights);
-  protected readonly statisticsCapacity = computed(
-    () => new Map(this.capacity().map(row => [capacityKey(row.room.id, row.date), row])),
+  protected readonly savedStatisticsRows = computed(() =>
+    projectCapacity({ ...this.data(), nights: this.statisticsDates() }, []),
   );
+  protected readonly statisticsCapacity = computed(
+    () => new Map(this.savedStatisticsRows().map(row => [capacityKey(row.room.id, row.date), row])),
+  );
+  protected readonly statisticsTotals = computed(() => {
+    const assigned = new Map<string, number>();
+    for (const row of this.savedStatisticsRows()) {
+      assigned.set(row.date, (assigned.get(row.date) ?? 0) + row.saved);
+    }
+    return {
+      assigned,
+      capacity: this.data().rooms.reduce((sum, room) => sum + room.capacity, 0),
+    };
+  });
   protected readonly capacityKey = capacityKey;
   protected readonly filterChoices = computed(() => [
     { value: 'special' as const, label: this.copy().special },

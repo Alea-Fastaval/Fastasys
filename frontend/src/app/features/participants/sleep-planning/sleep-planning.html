@@ -114,6 +114,7 @@
     </ul>
   </section>
   } @if (tab() === 'statistics') {
+  <p class="muted">{{ c.statisticsSaved }}</p>
   <div class="table-wrap">
     <app-table [data]="data().rooms" [frontPagination]="false" [showPagination]="false" size="small">
       <ng-template #tableHead>
@@ -133,14 +134,19 @@
           @for (date of statisticsDates(); track date) { @if (statisticsCapacity().get(capacityKey(room.id, date)); as
           row) {
           <td [class.cell-conflict]="row.remaining < 0">
-            {{ row.proposed }} {{ c.assigned }} · {{ row.remaining < 0 ? (-row.remaining + ' ' + c.over) :
-            (row.remaining + ' ' + c.left) }}
+            {{ row.saved }} {{ c.assigned }} · {{ row.remaining < 0 ? (-row.remaining + ' ' + c.over) : (row.remaining +
+            ' ' + c.left) }}
           </td>
-          } @else {
-          <td class="muted">0 {{ c.assigned }} · {{ c.nightUnavailable }}</td>
           } }
         </tr>
         }
+        <tr class="statistics-total">
+          <th scope="row">{{ c.statisticsTotal }}</th>
+          <td class="capacity-max">{{ statisticsTotals().capacity }}</td>
+          @for (date of statisticsDates(); track date) {
+          <td>{{ statisticsTotals().assigned.get(date) ?? 0 }} {{ c.assigned }}</td>
+          }
+        </tr>
       </ng-template>
     </app-table>
   </div>
