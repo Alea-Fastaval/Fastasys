@@ -1,8 +1,13 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Threading.Channels;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,8 +21,15 @@ public sealed class RequestDiagnostics
         );
 }
 
-public sealed class RequestDiagnosticsMiddleware(RequestDelegate next, RequestDiagnostics diagnostics)
+public sealed class RequestDiagnosticsMiddleware(
+    RequestDelegate next,
+    RequestDiagnostics diagnostics,
+    IConfiguration config
+)
 {
+    private readonly string staffAudience = config["Jwt:Audience"] ?? "FastasysClients";
+    private readonly string staffIssuer = config["Jwt:Issuer"] ?? "Fastasys";
+
     public async Task InvokeAsync(HttpContext http)
     {
         var action = http.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
@@ -48,12 +60,37 @@ public sealed class RequestDiagnosticsMiddleware(RequestDelegate next, RequestDi
         {
             var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             var level = status >= 500 ? LogLevel.Error : LogLevel.Warning;
-            // Only static controller/action names and numeric diagnostics. Never persist URLs,
-            // headers, request bodies, principals, exception content or arbitrary ILogger output.
+            // Only the static operation, numeric diagnostics and a nullable internal staff ID.
+            // Never persist URLs, headers, bodies, claims, exception content or arbitrary ILogger output.
             diagnostics.Queue.Writer.TryWrite(
                 new LogEntry((int)level, $"{action.ControllerName}.{action.ActionName} · HTTP {status} · {elapsed} ms")
+                {
+                    ActorUserId = StaffActor(http),
+                }
             );
         }
+    }
+
+    private int? StaffActor(HttpContext http)
+    {
+        // Routing/diagnostics wraps authentication and access preview. Preview restores this original
+        // authentication result in finally before we record the request, even if the endpoint throws.
+        // Match the staff token context rather than treating an arbitrary numeric subject as a user ID.
+        var ticket = http.Features.Get<IAuthenticateResultFeature>()?.AuthenticateResult?.Ticket;
+        return
+            ticket?.AuthenticationScheme == JwtBearerDefaults.AuthenticationScheme
+            && ticket.Principal.Identity?.IsAuthenticated == true
+            && ticket.Principal.HasClaim(JwtRegisteredClaimNames.Aud, staffAudience)
+            && ticket.Principal.HasClaim(JwtRegisteredClaimNames.Iss, staffIssuer)
+            && int.TryParse(
+                ticket.Principal.FindFirstValue(ClaimTypes.NameIdentifier),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var id
+            )
+            && id > 0
+            ? id
+            : null;
     }
 }
 
@@ -78,8 +115,27 @@ public sealed class RequestDiagnosticsWriter(
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+                var entries = new List<LogEntry>();
                 for (var index = 0; index < 64 && reader.TryRead(out var entry); index++)
-                    db.LogEntries.Add(entry);
+                    entries.Add(entry);
+
+                // Do not look up users on the request path, or keep unresolvable subjects in the log.
+                var candidates = entries.Select(entry => entry.ActorUserId).OfType<int>().Distinct().ToArray();
+                if (candidates.Length > 0)
+                {
+                    var existing = await db
+                        .Users.AsNoTracking()
+                        .Where(user => candidates.Contains(user.Id))
+                        .Select(user => user.Id)
+                        .ToListAsync(ct);
+                    var knownActors = existing.ToHashSet();
+                    foreach (var entry in entries)
+                    {
+                        if (entry.ActorUserId is { } actor && !knownActors.Contains(actor))
+                            entry.ActorUserId = null;
+                    }
+                }
+                db.LogEntries.AddRange(entries);
                 await db.SaveChangesAsync(ct);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)

@@ -1,9 +1,11 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Services;
 using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.Http;
@@ -31,6 +33,16 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         Assert.Equal(HttpStatusCode.Forbidden, (await diagnostics.GetAsync("/api/log/audit", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await auditor.GetAsync("/api/log", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await auditor.GetAsync("/api/log/audit", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/log/operations", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await auditor.GetAsync("/api/log/operations", Ct)).StatusCode);
+        var operations = await diagnostics.GetFromJsonAsync<string[]>("/api/log/operations", Ct);
+        Assert.NotNull(operations);
+        Assert.Contains("Rooms.GetRoom", operations);
+        Assert.DoesNotContain(operations, operation => operation.StartsWith("Log.", StringComparison.Ordinal));
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await diagnostics.GetAsync("/api/log?operation=Rooms%2F123", Ct)).StatusCode
+        );
         Assert.Equal(HttpStatusCode.BadRequest, (await diagnostics.GetAsync("/api/log?page=0", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await diagnostics.GetAsync("/api/log?pageSize=101", Ct)).StatusCode);
     }
@@ -45,7 +57,11 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
             new LogEntry(3, "saveA"),
             new LogEntry(4, "saveB"),
             new LogEntry(4, "saveC"),
-            new LogEntry(4, "other")
+            new LogEntry(4, "other"),
+            new LogEntry(4, "Rooms.GetRoom · HTTP 500 · 2 ms") { ActorUserId = 99 },
+            new LogEntry(4, "Rooms.GetRooms · HTTP 500 · 3 ms") { ActorUserId = 99 },
+            new LogEntry(3, "Rooms.GetRoom · HTTP 404 · 4 ms") { ActorUserId = 99 },
+            new LogEntry(4, "Rooms.GetRoom · HTTP 500 · 6 ms") { ActorUserId = 22 }
         );
         await db.SaveChangesAsync(Ct);
 
@@ -53,6 +69,10 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         var page = await controller.GetLogs(2, 1, "sAVE", 4, ct: Ct);
         Assert.Equal(2, page.Total);
         Assert.Equal("saveB", Assert.Single(page.Items).Message);
+        var byActor = await controller.GetLogs(logLevel: 4, actor: "#99", operation: "Rooms.GetRoom", ct: Ct);
+        Assert.Equal(1, byActor.Total);
+        Assert.Equal("Rooms.GetRoom · HTTP 500 · 2 ms", Assert.Single(byActor.Items).Message);
+        Assert.Null(Assert.Single(byActor.Items).ActorName);
     }
 
     [PostgresFact]
@@ -107,7 +127,13 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
             })
         );
         using var client = host.CreateClient();
+        using var administrator = host.CreateClient();
+        using var anonymous = host.CreateClient();
+        using var deletedUser = host.CreateClient();
         int actorId;
+        int administratorId;
+        int previewTargetId;
+        int unresolvedId;
         using (var scope = host.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
@@ -142,6 +168,35 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
                 .LoginAsync(new("synthetic-auditor", "test-password"));
             Assert.NotNull(login);
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
+
+            var adminRole = await db.Roles.FirstOrDefaultAsync(value => value.Name == "Admin", Ct)
+                ?? new Role { Name = "Admin" };
+            var admin = new User { Username = "synthetic-preview-admin", PasswordHash = user.PasswordHash };
+            admin.UserRoles.Add(new UserRole { Role = adminRole });
+            var target = new User { Username = "synthetic-preview-target", PasswordHash = user.PasswordHash };
+            target.UserRoles.Add(new UserRole { Role = role });
+            var unresolved = new User { Username = "synthetic-deleted-account", PasswordHash = user.PasswordHash };
+            unresolved.UserRoles.Add(new UserRole { Role = role });
+            db.Users.AddRange(admin, target, unresolved);
+            await db.SaveChangesAsync(Ct);
+            administratorId = admin.Id;
+            previewTargetId = target.Id;
+            unresolvedId = unresolved.Id;
+            var auth = scope.ServiceProvider.GetRequiredService<IAuthService>();
+            var adminLogin = await auth.LoginAsync(new(admin.Username, "test-password"));
+            var deletedLogin = await auth.LoginAsync(new(unresolved.Username, "test-password"));
+            Assert.NotNull(adminLogin);
+            Assert.NotNull(deletedLogin);
+            administrator.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                adminLogin.Token
+            );
+            deletedUser.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                deletedLogin.Token
+            );
+            db.Users.Remove(unresolved);
+            await db.SaveChangesAsync(Ct);
         }
 
         const string privateMarker = "not-for-the-log";
@@ -200,30 +255,90 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         Assert.Empty(hiddenMatch.Items);
         Assert.Equal(0, hiddenMatch.Total);
 
-        LogPage<LogEntry>? diagnostics = null;
+        LogPage<DiagnosticLogRow>? diagnostics = null;
         for (var attempt = 0; attempt < 50; attempt++)
         {
-            diagnostics = await client.GetFromJsonAsync<LogPage<LogEntry>>("/api/log?filter=HTTP%20400", Ct);
+            diagnostics = await client.GetFromJsonAsync<LogPage<DiagnosticLogRow>>("/api/log?filter=HTTP%20400", Ct);
             if (diagnostics?.Total > 0)
                 break;
             await Task.Delay(100, Ct);
         }
         Assert.NotNull(diagnostics);
-        Assert.Contains("Rooms.CreateRoom", Assert.Single(diagnostics.Items).Message);
+        var recorded = Assert.Single(diagnostics.Items);
+        Assert.Contains("Rooms.CreateRoom", recorded.Message);
+        Assert.Equal(actorId, recorded.ActorUserId);
+        Assert.Equal("synthetic-auditor", recorded.ActorName);
         foreach (
             var filter in new[]
             {
                 "filter=Opret%20lokale&matchingEndpoints=Rooms.CreateRoom",
                 "filter=Ugyldig%20anmodning&matchingStatuses=400",
+                "actor=SYNTHETIC-AUDITOR&operation=Rooms.CreateRoom",
+                $"actor=%23{actorId}&operation=Rooms.CreateRoom",
             }
         )
         {
-            var translated = await client.GetFromJsonAsync<LogPage<LogEntry>>($"/api/log?{filter}", Ct);
+            var translated = await client.GetFromJsonAsync<LogPage<DiagnosticLogRow>>($"/api/log?{filter}", Ct);
             Assert.NotNull(translated);
             Assert.Equal(1, translated.Total);
             Assert.Contains("Rooms.CreateRoom", Assert.Single(translated.Items).Message);
         }
 
-        Assert.DoesNotContain(privateMarker, await client.GetStringAsync("/api/log", Ct));
+        const string missingRoom = "/api/rooms/2147483647";
+        using var start = await administrator.PostAsJsonAsync(
+            $"/api/admin/access-preview/{previewTargetId}",
+            new { },
+            Ct
+        );
+        start.EnsureSuccessStatusCode();
+        var ticket = (await start.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("ticket").GetString();
+        Assert.NotNull(ticket);
+        Assert.NotEmpty(ticket);
+        administrator.DefaultRequestHeaders.Add(AccessPreview.Header, ticket);
+        Assert.Equal(HttpStatusCode.NotFound, (await administrator.GetAsync(missingRoom, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await deletedUser.GetAsync(missingRoom, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(missingRoom, Ct)).StatusCode);
+
+        LogPage<DiagnosticLogRow>? roomFailures = null;
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            roomFailures = await client.GetFromJsonAsync<LogPage<DiagnosticLogRow>>(
+                "/api/log?operation=Rooms.GetRoom&logLevel=3",
+                Ct
+            );
+            if (roomFailures?.Total == 3)
+                break;
+            await Task.Delay(100, Ct);
+        }
+        Assert.NotNull(roomFailures);
+        Assert.Equal(3, roomFailures.Total);
+        Assert.Equal(2, roomFailures.Items.Count(entry => entry.ActorUserId == null));
+        Assert.Equal(
+            "synthetic-preview-admin",
+            Assert.Single(roomFailures.Items, entry => entry.ActorUserId == administratorId).ActorName
+        );
+        Assert.DoesNotContain(roomFailures.Items, entry =>
+            entry.ActorUserId == previewTargetId || entry.ActorUserId == unresolvedId
+        );
+
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            db.Users.Remove(await db.Users.SingleAsync(user => user.Id == administratorId, Ct));
+            await db.SaveChangesAsync(Ct);
+        }
+        var retained = await client.GetFromJsonAsync<LogPage<DiagnosticLogRow>>(
+            $"/api/log?actor=%23{administratorId}&operation=Rooms.GetRoom",
+            Ct
+        );
+        Assert.NotNull(retained);
+        Assert.Null(Assert.Single(retained.Items).ActorName);
+        Assert.Equal(administratorId, Assert.Single(retained.Items).ActorUserId);
+
+        var rawDiagnostics = await client.GetStringAsync("/api/log", Ct);
+        Assert.DoesNotContain(privateMarker, rawDiagnostics);
+        Assert.DoesNotContain("Synthetic Auditor", rawDiagnostics);
+        Assert.DoesNotContain("example.invalid", rawDiagnostics);
+        Assert.DoesNotContain(ticket, rawDiagnostics);
     }
 }
