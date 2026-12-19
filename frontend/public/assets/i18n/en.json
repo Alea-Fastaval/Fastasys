@@ -1858,7 +1858,6 @@
     "memberRemoved": "Access removed."
   },
   "resources": {
-    "roomUsageVisibleRange": "Visible time range",
     "roomUsageNoBookingsDay": "No bookings for bookable rooms on this festival day.",
     "roomUsageBookingDetails": "Booking details",
     "roomUsageLoadingDetails": "Loading teams …",
@@ -1883,7 +1882,6 @@
     "roomUsageExclusive": "Occupied",
     "roomUsageShared": "Shared booking",
     "roomUsageOccupied": "Occupied",
-    "roomUsageDayGuide": "Festival day 04:00–04:00 Danish time · (+1) is the next day",
     "roomUsageOtherVenues": "Other venues",
     "roomUsageTimeline": "Room usage timeline",
     "roomUsageTeam": "Team",

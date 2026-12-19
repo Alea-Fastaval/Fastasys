@@ -95,11 +95,6 @@
       <li><span class="key occupied" aria-hidden="true"></span>{{ 'resources.roomUsageExclusive' | translate }}</li>
       <li><span class="key shared" aria-hidden="true"></span>{{ 'resources.roomUsageShared' | translate }}</li>
     </ul>
-    <span>
-      @if (chartRangeLabel(); as range) {
-      <strong>{{ 'resources.roomUsageVisibleRange' | translate }} {{ range }}</strong> · } {{
-      'resources.roomUsageDayGuide' | translate }}
-    </span>
   </div>
   @if (!chartWindow()) {
   <p class="notice" role="status">{{ 'resources.roomUsageNoBookingsDay' | translate }}</p>
@@ -114,12 +109,13 @@
       <thead>
         <tr>
           <th scope="col" class="room-cell">{{ 'resources.roomName' | translate }}</th>
+          @let times = chartTimes();
           <th
             scope="col"
             class="clock-cell"
-            [attr.aria-label]="chartRangeLabel() + '. ' + ('resources.roomUsageDayGuide' | translate)"
+            [attr.aria-label]="times ? ('resources.roomUsageStart' | translate) + ' ' + times.from + ', ' + ('resources.roomUsageEnd' | translate) + ' ' + times.to : null"
           >
-            @if (chartTimes(); as times) {
+            @if (times) {
             <span class="time-bound start" aria-hidden="true">{{ times.from }}</span>
             <span class="time-bound end" aria-hidden="true">{{ times.to }}</span>
             } @for (tick of ticks(); track tick.at) {

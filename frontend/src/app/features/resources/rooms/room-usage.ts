@@ -120,10 +120,6 @@ export class RoomUsage {
       to: formatUsageTime(new Date(chart.end).toISOString(), date),
     };
   });
-  protected readonly chartRangeLabel = computed(() => {
-    const times = this.chartTimes();
-    return times ? times.from + '–' + times.to : '';
-  });
   protected readonly clockOptions = computed(() => {
     const window = this.window();
     if (!window) return [];
