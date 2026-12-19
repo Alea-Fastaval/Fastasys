@@ -103,5 +103,5 @@ public sealed class ScenarioVotingController(FastasysDbContext db, TimeProvider 
 
     private IQueryable<ScenarioBallot> Available(string hash, DateTimeOffset now) =>
         db.ScenarioBallots.Where(b => b.CodeHash == hash && b.CastAt == null && b.ExpiresAt > now
-            && b.Schedule.Activity.Type == ActivityType.Scenario && b.Schedule.CancelledAt == null && b.Schedule.EndTime <= now.UtcDateTime);
+            && b.Schedule.Activity.Type == ActivityType.Scenario && b.Schedule.CancelledAt == null && b.Schedule.EndTime <= now.UtcDateTime && !b.Schedule.AdditionalBlocks.Any(block => block.EndTime > now.UtcDateTime));
 }

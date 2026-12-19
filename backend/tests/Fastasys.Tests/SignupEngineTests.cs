@@ -2141,6 +2141,27 @@ public class SignupEngineTests
     }
 
     [Theory]
+    [InlineData(12, null)]
+    [InlineData(15, "exclusive_overlap")]
+    public void SeveralPlayBlocksKeepTheirGapFreeButCheckTheContinuation(int secondStart, string? error)
+    {
+        var main = Run(1, 10, exclusive: true, startHour: 9);
+        main = main with
+        {
+            EndsAt = main.StartsAt.AddHours(2),
+            AdditionalBlocks = [new(main.StartsAt.AddHours(5), main.StartsAt.AddHours(7))],
+        };
+        var other = Run(2, 11, exclusive: true, startHour: secondStart);
+        other = other with { EndsAt = other.StartsAt.AddHours(1) };
+
+        var (outcome, _) = Apply(
+            Activities(new JsonObject { ["activity:1"] = "1", ["activity:2"] = "1" }),
+            WithRuns(main, other));
+
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+    }
+
+    [Theory]
     [InlineData(1, "missing_junior")]
     [InlineData(2, null)]
     public void AJunior_WishesTheMinimumOfJuniorActivities(int wishes, string? type)

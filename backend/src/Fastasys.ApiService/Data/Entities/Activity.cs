@@ -123,7 +123,7 @@ public enum AutoSignupCategory
 }
 
 /// <summary>
-/// A schedule (the previous system: afvikling) is one time slot of an activity. Its room is the meeting room;
+/// A schedule (the previous system: afvikling) is one occurrence of an activity. Its room is the meeting room;
 /// the teams playing it are its <see cref="Run"/>s, each in its own room.
 /// </summary>
 [Table("schedule")]
@@ -150,9 +150,24 @@ public class Schedule
     public int? BriefingRoomId { get; set; }
     public virtual Room? BriefingRoom { get; set; }
 
+    public virtual ICollection<ScheduleBlock> AdditionalBlocks { get; set; } = new List<ScheduleBlock>();
+
     public virtual ICollection<Run> Runs { get; set; } = new List<Run>();
 
     public virtual ICollection<ScheduleSignup> Signups { get; set; } = new List<ScheduleSignup>();
+}
+
+/// <summary>A continuation of the same occurrence. With no override, each team retains its own room.</summary>
+[Table("schedule_blocks")]
+public class ScheduleBlock
+{
+    public int Id { get; set; }
+    public int ScheduleId { get; set; }
+    public Schedule Schedule { get; set; } = null!;
+    public DateTime StartTime { get; set; }
+    public DateTime EndTime { get; set; }
+    public int? RoomId { get; set; }
+    public Room? Room { get; set; }
 }
 
 /// <summary>

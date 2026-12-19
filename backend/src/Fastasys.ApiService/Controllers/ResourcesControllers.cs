@@ -27,7 +27,7 @@ public record RoomFieldsDto(string? Name, string? Location, int? Capacity, strin
 
 public record RoomAttributeAssignmentDto(int DefinitionId, JsonElement Value);
 public record BookingRoomOptionDto(int Id, string Name, string Location);
-public record RoomActivityDto(int Id, int ActivityId, string ActivityName, DateTime Start, DateTime End, int TeamNumber);
+public record RoomActivityDto(int Id, int ActivityId, string ActivityName, DateTime Start, DateTime End, int? TeamNumber);
 
 [ApiController]
 [Route("api/[controller]")]
@@ -73,17 +73,26 @@ public class RoomsController(FastasysDbContext db, IOptions<ConventionOptions> c
         var startOfYear = SignupOpeningRules.CopenhagenToUtc(new DateTime(year.Value, 1, 1));
         var endOfYear = SignupOpeningRules.CopenhagenToUtc(new DateTime(year.Value + 1, 1, 1));
 
-        return Ok(await db.Runs.AsNoTracking()
+        var runs = db.Runs.AsNoTracking().Where(run =>
+            run.Schedule.CancelledAt == null && !run.Schedule.Activity.IsHidden);
+        var activities = await runs
             .Where(run => run.RoomId == id
                 && run.Schedule.StartTime >= startOfYear
                 && run.Schedule.StartTime < endOfYear
-                && run.Schedule.EndTime > run.Schedule.StartTime
-                && run.Schedule.CancelledAt == null
-                && !run.Schedule.Activity.IsHidden)
-            .OrderBy(run => run.Schedule.StartTime).ThenBy(run => run.Schedule.EndTime).ThenBy(run => run.Number).ThenBy(run => run.Id)
+                && run.Schedule.EndTime > run.Schedule.StartTime)
             .Select(run => new RoomActivityDto(
                 run.Id, run.Schedule.ActivityId, run.Schedule.Activity.Title, run.Schedule.StartTime, run.Schedule.EndTime, run.Number))
-            .ToListAsync(ct));
+            .ToListAsync(ct);
+        var extra = await (
+            from run in runs
+            join block in db.ScheduleBlocks on run.ScheduleId equals block.ScheduleId
+            where (block.RoomId ?? run.RoomId) == id && block.StartTime >= startOfYear && block.StartTime < endOfYear
+                && (!block.RoomId.HasValue || !run.Schedule.Runs.Any(other => other.Id < run.Id))
+            select new RoomActivityDto(run.Id, run.Schedule.ActivityId, run.Schedule.Activity.Title,
+                block.StartTime, block.EndTime, block.RoomId.HasValue ? null : run.Number)
+        ).ToListAsync(ct);
+        return Ok(activities.Concat(extra).OrderBy(row => row.Start).ThenBy(row => row.End)
+            .ThenBy(row => row.TeamNumber).ThenBy(row => row.Id).ToList());
     }
 
     // Editing an activity already grants access to meeting-room choices, not to the full room directory.
@@ -279,6 +288,7 @@ public class RoomsController(FastasysDbContext db, IOptions<ConventionOptions> c
         // Both actual bookings and meeting-room assignments must survive an attempted deletion.
         if (await db.Runs.AnyAsync(run => run.RoomId == id, ct) ||
             await db.Schedules.AnyAsync(schedule => schedule.RoomId == id, ct) ||
+            await db.ScheduleBlocks.AnyAsync(block => block.RoomId == id, ct) ||
             await db.LodgingAssignments.AnyAsync(assignment => assignment.RoomId == id, ct))
             return RoomInUse();
 

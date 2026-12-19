@@ -84,3 +84,21 @@
     grid-template-columns: 1fr;
   }
 }
+
+.schedule-block {
+  border: 1px solid var(--fs-border);
+  border-radius: 0.6rem;
+  margin: 0 0 0.7rem;
+  min-inline-size: 0;
+  padding: 0.65rem 0.8rem 0.5rem;
+
+  legend {
+    font-weight: 650;
+    padding-inline: 0.3rem;
+  }
+}
+
+.block-actions {
+  display: flex;
+  justify-content: flex-end;
+}

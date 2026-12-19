@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
@@ -19,7 +20,8 @@ internal sealed record ParticipantSpot(
     string? RoomName,
     string? RoomLocation,
     // The schedule was cancelled (a Fastasys addition; the previous system has no cancellation). Only the price uses it.
-    bool IsCancelled);
+    bool IsCancelled,
+    IReadOnlyList<SignupEngine.ScheduleWindow>? AdditionalBlocks = null, int? ScheduleId = null);
 
 // The previous system Deltagere::getPladser, used by the Aktiviteter box, the seat editor and isBusyBetween
 internal static class ParticipantSpots
@@ -62,7 +64,9 @@ internal static class ParticipantSpots
                     s.Run.Number,
                     s.Run.Room.Name,
                     s.Run.Room.Location,
-                    s.Run.Schedule.CancelledAt != null)
+                    s.Run.Schedule.CancelledAt != null,
+                    s.Run.Schedule.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime))
+                        .ToList(), s.Run.ScheduleId)
             })
             .ToListAsync();
 
@@ -93,7 +97,9 @@ internal static class ParticipantSpots
 
     // The previous system Deltagere::isBusyBetween's busy periods: the spots on time-exclusive activities
     public static IEnumerable<(DateTime Start, DateTime End)> BusyPeriods(IEnumerable<ParticipantSpot> spots) =>
-        spots.Where(s => s.IsTimeExclusive).Select(s => (s.Start, s.End));
+        spots.Where(spot => spot.IsTimeExclusive).SelectMany(spot =>
+            (spot.AdditionalBlocks ?? []).Select(block => (block.StartsAt, block.EndsAt))
+                .Prepend((spot.Start, spot.End)));
 
     // Spots for schedules the participant has no seat on (the previous system SpecialSpot): no run, and the schedule's meeting room
     private static async Task<List<ParticipantSpot>> SchedulesAsSpotsAsync(
@@ -114,6 +120,7 @@ internal static class ParticipantSpots
                 null,
                 s.Room != null ? s.Room.Name : null,
                 s.Room != null ? s.Room.Location : null,
-                s.CancelledAt != null))
+                s.CancelledAt != null,
+                s.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList(), s.Id))
             .ToListAsync();
 }

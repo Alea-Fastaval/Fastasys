@@ -6,6 +6,10 @@ export function activityErrorKey(error: unknown, fallback: string): string {
   if (response?.code === 'access_preview_read_only') return 'readOnlyPreview';
   if (error.status === HttpStatusCode.Forbidden) return 'editForbidden';
   if (error.status === HttpStatusCode.Unauthorized) return 'editSignInAgain';
+  if (response?.code === 'invalid_additional_schedule_blocks') return 'invalidAdditionalScheduleBlocks';
+  if (response?.code === 'additional_schedule_block_room_occupied') return 'additionalScheduleBlockRoomOccupied';
+  if (response?.code === 'additional_schedule_block_participant_occupied')
+    return 'additionalScheduleBlockParticipantOccupied';
   if (response?.code === 'briefing_room_not_bookable') return 'scheduleRoomNotBookable';
   switch (response?.message) {
     case 'Room is not bookable':

@@ -62,6 +62,72 @@
         </div>
       </section>
 
+      <section class="form-section" aria-labelledby="schedule-blocks-heading">
+        <div class="section-title">
+          <div>
+            <h2 id="schedule-blocks-heading">{{ 'activities.editor.additionalBlocks' | translate }}</h2>
+            <p>{{ 'activities.editor.additionalBlocksHelp' | translate }}</p>
+          </div>
+          <app-button
+            appearance="secondary"
+            [disabled]="busy() || f.additionalBlocks.length >= maxAdditionalBlocks"
+            (click)="addBlock()"
+          >
+            {{ 'activities.editor.addBlock' | translate }}
+          </app-button>
+        </div>
+        @for (block of f.additionalBlocks; track block.key; let i = $index) {
+        <fieldset class="schedule-block">
+          <legend>{{ 'activities.editor.blockNumber' | translate: { number: (i + 2).toString() } }}</legend>
+          <div class="form-grid">
+            <div class="form-field">
+              <label [for]="'block-start-' + block.key">{{ 'activities.scheduleFields.start' | translate }} *</label>
+              <app-input
+                [inputId]="'block-start-' + block.key"
+                type="datetime-local"
+                [name]="'blockStart' + block.key"
+                [(ngModel)]="block.start"
+                required
+              />
+            </div>
+            <div class="form-field">
+              <label [for]="'block-end-' + block.key">{{ 'activities.scheduleFields.end' | translate }} *</label>
+              <app-input
+                [inputId]="'block-end-' + block.key"
+                type="datetime-local"
+                [name]="'blockEnd' + block.key"
+                [(ngModel)]="block.end"
+                required
+              />
+            </div>
+            <div class="form-field block-room">
+              <label [for]="'block-room-' + block.key">{{ 'activities.editor.blockRoom' | translate }}</label>
+              <app-select
+                [inputId]="'block-room-' + block.key"
+                [name]="'blockRoom' + block.key"
+                [placeholder]="'activities.editor.useTeamRooms' | translate"
+                [ngModel]="shownRoom(rooms(), block.roomId)"
+                (ngModelChange)="block.roomId = $event"
+                clearable
+                [options]="roomChoices()"
+                searchable
+              />
+              @if (block.roomId !== null && shownRoom(rooms(), block.roomId) === null && block.roomName) {
+              <small class="form-hint">{{ 'activityLists.currentRoom' | translate: { room: block.roomName } }}</small>
+              }
+            </div>
+          </div>
+          <div class="block-actions">
+            <app-button appearance="quiet" [disabled]="busy()" (click)="removeBlock(block.key)">
+              {{ 'activities.editor.removeBlock' | translate }}
+            </app-button>
+          </div>
+        </fieldset>
+        } @if (blockTimesInvalid(f)) {
+        <p class="form-hint required-hint">{{ 'activities.editor.additionalBlocksInvalid' | translate }}</p>
+        }
+      </section>
+
       <section class="form-section" aria-labelledby="briefing-heading">
         <div class="section-title">
           <div>
@@ -117,7 +183,7 @@
         <app-button
           appearance="primary"
           type="submit"
-          [disabled]="busy() || editScheduleForm.invalid || !briefingValid(f)"
+          [disabled]="busy() || editScheduleForm.invalid || !briefingValid(f) || blockTimesInvalid(f)"
         >
           {{ 'activities.buttons.update' | translate }}
         </app-button>

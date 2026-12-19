@@ -79,6 +79,7 @@ export interface SignupRun {
   startsAt: string;
   endsAt: string;
   playerSignups: number;
+  additionalBlocks?: { startsAt: string; endsAt: string }[];
 }
 
 export interface SignupFoodServing {
