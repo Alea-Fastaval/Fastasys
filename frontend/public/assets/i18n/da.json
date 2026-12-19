@@ -1635,7 +1635,11 @@
     "failure": "Noget gik galt undervejs! Kontakt <a href=\"mailto:info@fastaval.dk\">info@fastaval.dk</a> med dit billede til arrangørkort og fortæl hvor i processen det gik galt."
   },
   "log": {
-    "filter": "Søg i beskeder",
+    "filter": "Søg i hændelser",
+    "diagnosticActor": "Bruger",
+    "actorSearchPlaceholder": "Brugernavn eller #id",
+    "operationLabel": "Hændelse",
+    "allOperations": "Alle hændelser",
     "loglevel": "Niveau",
     "minimumLevel": "Mindste niveau",
     "timestamp": "Tidspunkt",

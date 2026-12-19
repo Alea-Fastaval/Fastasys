@@ -26,19 +26,27 @@ const endpoints: Readonly<Record<string, string>> = {
 const statuses = ['400', '401', '403', '404', '405', '409', '422', '429', '500', '502', '503', '504'] as const;
 const storedMessage = /^([\w]+)\.([\w]+) · HTTP ([45]\d{2}) · (\d+) ms$/;
 
+export function describeOperation(endpoint: string, translate: (key: string) => string): string {
+  const key = endpoints[endpoint];
+  if (key) return translate('log.operation.' + key);
+  return endpoint
+    .split('.')
+    .map(value => value.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replaceAll('_', ' '))
+    .join(' · ');
+}
+
 export function describeDiagnostic(message: string, translate: (key: string) => string) {
   const match = storedMessage.exec(message);
   if (!match) return null;
   const [, controller, action, code, milliseconds] = match;
-  const key = endpoints[controller + '.' + action];
+  const endpoint = controller + '.' + action;
   const validStatus = statuses.some(status => status === code);
-  const words = (value: string) => value.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replaceAll('_', ' ');
   return {
-    operation: key ? translate('log.operation.' + key) : words(controller) + ' · ' + words(action),
+    operation: describeOperation(endpoint, translate),
     reason: translate('log.http.' + (validStatus ? code : code.startsWith('5') ? 'server' : 'request')),
     code,
     milliseconds,
-    endpoint: controller + '.' + action,
+    endpoint,
   };
 }
 

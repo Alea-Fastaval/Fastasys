@@ -34,7 +34,9 @@ describe('LogOverviewComponent', () => {
     });
     const fixture = TestBed.createComponent(LogOverviewComponent);
     fixture.detectChanges();
-    return { fixture, http: TestBed.inject(HttpTestingController), element: fixture.nativeElement as HTMLElement };
+    const http = TestBed.inject(HttpTestingController);
+    if (!audit) http.expectOne('/api/log/operations').flush(['Rooms.GetRoom', 'Participants.Get']);
+    return { fixture, http, element: fixture.nativeElement as HTMLElement };
   }
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
@@ -150,7 +152,53 @@ describe('LogOverviewComponent', () => {
     searched.flush({ items: [], total: 0 });
   });
 
-  it('shows actor and record only on the audit page', () => {
+  it('renders staff usernames, deleted-account fallbacks and empty actors, and combines filters', async () => {
+    const { fixture, http, element } = render(false);
+    const entry = { dateTime: '2026-12-18T21:00:00Z', level: 4, message: 'Rooms.GetRoom · HTTP 500 · 34 ms' };
+    http
+      .expectOne(request => request.url === '/api/log')
+      .flush({
+        items: [
+          { ...entry, id: 1, actorUserId: 7, actorName: 'synthetic-staff' },
+          { ...entry, id: 2, actorUserId: 9, actorName: null },
+          { ...entry, id: 3, actorUserId: null, actorName: null },
+        ],
+        total: 3,
+      });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const rows = [...element.querySelectorAll('tbody tr')];
+    expect(rows.map(row => row.children[2]?.textContent?.trim())).toEqual([
+      'synthetic-staff',
+      'log.unknownActor #9',
+      '—',
+    ]);
+
+    const actor = element.querySelector<HTMLInputElement>('#log-actor');
+    expect(actor?.getAttribute('aria-label')).toBe('log.diagnosticActor');
+    expect(actor?.placeholder).toBe('log.actorSearchPlaceholder');
+    if (!actor) throw new Error('Actor filter missing');
+    actor.value = 'synthetic';
+    actor.dispatchEvent(new Event('input'));
+    const operation = fixture.debugElement
+      .queryAll(By.directive(Select))
+      .map(node => node.componentInstance as Select<string>)
+      .find(select => select.inputId() === 'log-operation');
+    expect(operation?.options()).toContainEqual({ value: 'Rooms.GetRoom', label: 'Hent lokale' });
+    operation?.valueChange.emit('Rooms.GetRoom');
+    http
+      .expectOne(
+        request =>
+          request.url === '/api/log' &&
+          request.params.get('actor') === 'synthetic' &&
+          request.params.get('operation') === 'Rooms.GetRoom' &&
+          request.params.get('logLevel') === '3' &&
+          request.params.get('page') === '1',
+      )
+      .flush({ items: [], total: 0 });
+  });
+
+  it('shows the actor’s full name and record on the audit page', () => {
     const { fixture, http, element } = render(true);
     http
       .expectOne(request => request.url === '/api/log/audit')

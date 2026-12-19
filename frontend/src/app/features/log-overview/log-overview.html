@@ -25,6 +25,16 @@
     />
   </div>
   } @else {
+  <app-input
+    inputId="log-actor"
+    [ariaLabel]="'log.diagnosticActor' | translate"
+    [placeholder]="'log.actorSearchPlaceholder' | translate"
+    [ngModel]="actorFilter()"
+    (ngModelChange)="actorFilter.set($event ?? '')"
+    name="logActor"
+    enterkeyhint="search"
+    maxlength="100"
+  />
   <div>
     <label for="log-level">{{ 'log.minimumLevel' | translate }}</label>
     <app-select
@@ -35,7 +45,19 @@
       (valueChange)="setLevel($event)"
     />
   </div>
-  }
+  @if (operations().length) {
+  <div class="log-operation">
+    <label for="log-operation">{{ 'log.operationLabel' | translate }}</label>
+    <app-select
+      inputId="log-operation"
+      [ariaLabel]="'log.operationLabel' | translate"
+      [options]="operationOptions()"
+      [value]="diagnosticOperation()"
+      (valueChange)="setOperation($event ?? '')"
+      searchable
+    />
+  </div>
+  } }
   <app-button type="submit" [label]="'log.search' | translate" />
 </form>
 
@@ -92,6 +114,10 @@
       </td>
       <td class="compact-cell">
         <app-badge [variant]="logLevels[row.level] ?? 'neutral'">{{ 'log.level' + row.level | translate }}</app-badge>
+      </td>
+      <td class="compact-cell">
+        @if (row.actorName) { {{ row.actorName }} } @else if (row.actorUserId) { {{ 'log.unknownActor' | translate }}
+        #{{ row.actorUserId }} } @else { <span class="log-detail">—</span> }
       </td>
       <td>
         @if (row.description; as description) {

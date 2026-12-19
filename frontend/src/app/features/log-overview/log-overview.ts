@@ -8,7 +8,7 @@ import { Badge, Button, Icon, Input, Select, SelectOption, Table, TableColumn, T
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { AUDIT_LOG_PRIVILEGES, LOGGING_PRIVILEGES } from '@shared/types/log-privileges';
-import { appendDiagnosticSearch, describeDiagnostic } from './diagnostic-presentation';
+import { appendDiagnosticSearch, describeDiagnostic, describeOperation } from './diagnostic-presentation';
 import { appendAuditSearch, auditActions } from './audit-search';
 import { catchError, finalize, map, Observable, of, Subject, switchMap } from 'rxjs';
 
@@ -17,6 +17,8 @@ interface DiagnosticEntry {
   level: number;
   message: string;
   dateTime: string;
+  actorUserId: number | null;
+  actorName: string | null;
 }
 
 interface AuditEntry {
@@ -58,9 +60,13 @@ export class LogOverviewComponent implements OnInit {
   protected readonly pageSize = signal(25);
   protected readonly filter = signal('');
   private readonly appliedFilter = signal('');
+  protected readonly actorFilter = signal('');
+  private readonly appliedActorFilter = signal('');
   private paginationQueued = false;
   protected readonly auditAction = signal('');
   protected readonly logLevel = signal(3);
+  protected readonly diagnosticOperation = signal('');
+  protected readonly operations = signal<string[]>([]);
   private readonly diagnosticEntries = signal<DiagnosticEntry[]>([]);
   protected readonly diagnosticRows = computed(() =>
     this.diagnosticEntries().map(row => ({
@@ -86,8 +92,14 @@ export class LogOverviewComponent implements OnInit {
       label: this.i18n.translate(value ? 'log.action.' + value : 'log.allActions'),
     })),
   );
+  protected readonly operationOptions = computed<SelectOption<string>[]>(() => [
+    { value: '', label: this.i18n.translate('log.allOperations') },
+    ...this.operations()
+      .map(value => ({ value, label: describeOperation(value, key => this.i18n.translate(key)) }))
+      .sort((left, right) => left.label.localeCompare(right.label)),
+  ]);
   protected readonly diagnosticColumns = computed<TableColumn<DiagnosticEntry>[]>(() =>
-    ['timestamp', 'loglevel', 'message'].map(key => ({
+    ['timestamp', 'loglevel', 'diagnosticActor', 'message'].map(key => ({
       key,
       title: this.i18n.translate('log.' + key),
       width: key === 'message' ? undefined : '1%',
@@ -113,6 +125,10 @@ export class LogOverviewComponent implements OnInit {
               this.i18n.translate(key),
             );
           } else {
+            const actor = this.appliedActorFilter();
+            if (actor) params = params.set('actor', actor);
+            const operation = this.diagnosticOperation();
+            if (operation) params = params.set('operation', operation);
             params = appendDiagnosticSearch(params.set('logLevel', this.logLevel()), this.appliedFilter(), key =>
               this.i18n.translate(key),
             );
@@ -138,6 +154,15 @@ export class LogOverviewComponent implements OnInit {
         this.total.set(result ? ('audit' in result ? result.audit.total : result.diagnostic.total) : 0);
       });
 
+    if (!this.isAudit) {
+      this.http
+        .get<string[]>('/api/log/operations')
+        .pipe(
+          catchError(() => of([])),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe(operations => this.operations.set(operations));
+    }
     this.refresh();
   }
 
@@ -147,6 +172,7 @@ export class LogOverviewComponent implements OnInit {
 
   protected applyFilters(): void {
     this.appliedFilter.set(this.filter().trim());
+    this.appliedActorFilter.set(this.actorFilter().trim());
     this.page.set(1);
     this.refresh();
   }
@@ -170,6 +196,11 @@ export class LogOverviewComponent implements OnInit {
       this.paginationQueued = false;
       this.refresh();
     });
+  }
+
+  protected setOperation(operation: string): void {
+    this.diagnosticOperation.set(operation);
+    this.applyFilters();
   }
 
   protected setLevel(level: number): void {
