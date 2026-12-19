@@ -18,11 +18,6 @@
     "loadActivitiesFailed": "Kunne ikke hente aktiviteterne.",
     "loadTeamsFailed": "Kunne ikke hente holdene.",
     "retry": "Prøv igen",
-    "occurrences": "Afviklinger",
-    "visibility": "Synlighed",
-    "upcoming": "{{count}} kommende",
-    "hidden": "Skjult",
-    "visible": "Synlig",
     "resultCount": "Viser {{count}} af {{total}}",
     "noActivities": "Ingen aktiviteter matcher dit valg.",
     "day": "Dag",
@@ -195,7 +190,6 @@
     "noHistory": "Ingen indsendelser eller afgørelser endnu.",
     "userId": "Bruger-ID",
     "overview": "Budgetoversigt",
-    "noScopes": "Du har ingen budgetområder for det valgte år.",
     "area": "Område / ejer",
     "status": "Status",
     "proposedNet": "Foreslået netto",
@@ -541,8 +535,6 @@
     "participants": "Deltagere",
     "activities": "Aktiviteter",
     "heroForce": "Hero Force",
-    "shop": "Kiosk",
-    "resources": "Ressourcer",
     "food": "Mad & Forplejning",
     "wear": "Wear",
     "rooms": "Lokaler",
@@ -553,63 +545,27 @@
     "signup": "Tilmelding",
     "logout": "Log ud",
     "menu": "Menu",
-    "language": "Sprog",
     "switchToEnglish": "Skift til engelsk",
     "switchToDanish": "Skift til dansk",
     "english": "English",
     "danish": "Dansk",
-    "management": "Administration",
     "overview": "Dashboard",
     "participantSearch": "Deltagersøgning",
-    "gameMasters": "Spilledere",
-    "createAndCheckIn": "Opret og check-in",
     "checkIn": "Check-in-registrering",
-    "doubleBookings": "Dobbeltbookinger",
-    "refunds": "Tilbagebetalinger",
     "outstandingPayments": "Manglende betalinger",
-    "missingIdPhotos": "Arrangører med manglende ID-foto",
-    "downloadIdPhotos": "Hent billeder til ID",
-    "nameBadgeList": "Liste til navneskilte",
-    "registerPayments": "Registrer betalinger",
     "allActivities": "Alle aktiviteter",
-    "graphicalOverview": "Grafisk oversigt",
-    "importExportActivities": "Importér/eksportér aktiviteter",
-    "activitySignupStatistics": "Tilmeldingsstatistik",
-    "gameMasterBriefings": "Spillederbriefings",
-    "exportGameMasters": "Eksportér GM-liste",
     "runs": "Hold",
-    "createRun": "Opret hold",
-    "roleplayingVoting": "Afstemning for rollespil",
-    "boardgameVoting": "Afstemning for brætspil",
-    "downloadBallots": "Hent stemmesedler",
     "allRooms": "Alle lokaler",
-    "roomUsage": "Lokalebrug",
-    "createRoom": "Opret lokale",
     "sleepingStatistics": "Sovestatistik",
     "foodMenu": "Mad",
-    "foodTypes": "Madtyper",
-    "createFoodType": "Opret madtype",
-    "statistics": "Statistik",
-    "foodPickup": "Madudlevering",
-    "foodExchange": "Madbørs",
-    "resetMealTimes": "Nulstil madtidsfordeling",
     "economy": "Økonomi",
-    "budgetOverview": "Budgetoversigt",
     "accountingOverview": "Regnskabsoversigt",
-    "participantOverview": "Deltageroversigt",
-    "onlinePayments": "Onlinebetalinger",
     "heroForceMenu": "Heltestyrke",
     "shiftOverview": "Vagtoversigt",
-    "shiftCategories": "Vagtkategorier",
     "admission": "Indgang",
     "admissionTypes": "Alle indgangstyper",
-    "createAdmissionType": "Opret indgangstype",
-    "loans": "Udlån",
-    "log": "Log",
     "admin": "Admin",
     "privileges": "Rettigheder",
-    "generateNameBadges": "Generér navneskilte",
-    "evaluationEmail": "Evalueringsmail",
     "resetSignup": "Nulstil tilmelding",
     "signupPreview": "Forhåndsvisning af tilmelding",
     "customizeSignupPages": "Tilpas sider",
@@ -625,7 +581,6 @@
     "email": "E-mail",
     "status": "Status",
     "actions": "Handlinger",
-    "search": "Søg...",
     "save": "Gem",
     "cancel": "Annuller",
     "edit": "Rediger",
@@ -710,8 +665,6 @@
   "users": {
     "title": "Brugerkonti",
     "subtitle": "Administrer brugerkonti, tildelte roller og status i FastaSys.",
-    "tabAccounts": "Brugerkonti",
-    "tabRoles": "Roller & Rettigheder",
     "addUser": "Tilføj ny bruger",
     "username": "Brugernavn",
     "firstName": "Fornavn",
@@ -951,7 +904,6 @@
     "createTitle": "Opret deltager",
     "editTitle": "Ret deltager info",
     "editDeleteTitle": "Ret/slet deltager info",
-    "personalInfo": "Personlig info",
     "edit": "Ret",
     "editDelete": "Ret/slet",
     "showPrevious": "Vis forrige",
@@ -990,19 +942,13 @@
       "noMatchingColumns": "Ingen kolonner matcher.",
       "rowsPerPage": "Rækker pr. side",
       "searchTitle": "Søgning",
-      "search": "Søg",
       "advancedSearch": "Avanceret søgning",
-      "filterResults": "Filtrér resultater",
       "resetFilter": "Nulstil resultatfilter",
       "resultsCount": "Resultater: {{count}}",
-      "moreColumns": "Tilføj/fjern kolonne",
       "resetColumns": "Nulstil kolonner",
       "searchLabel": "Søgning",
       "resetSearch": "Nulstil søgning",
-      "show": "Show",
-      "entries": "entries",
       "all": "Alle",
-      "filter": "Search:",
       "processing": "Henter deltagere…",
       "emptyTable": "Ingen deltagere at vise",
       "zeroRecords": "Ingen deltagere matcher søgningen",
@@ -1171,7 +1117,6 @@
     },
     "under18": "Deltageren er under 18 år.",
     "under18Tag": "under 18",
-    "notPortedShort": "Ikke flyttet til Fastasys endnu",
     "notPortedTitle": "Ikke flyttet til Fastasys endnu.",
     "actions": {
       "printCharacterSheet": "Print spillerseddel",
@@ -1367,11 +1312,9 @@
     }
   },
   "activities": {
-    "title": "Aktiviteter",
     "create": "Opret aktivitet",
     "createTitle": "Opret Aktivitet",
     "editTitle": "Opdater Aktivitet",
-    "detailTitle": "Aktivitet",
     "editDelete": "Ret/slet",
     "hours": "timer",
     "yes": "Ja",
@@ -1380,22 +1323,18 @@
     "deleteConfirm": "Er du sikker på du vil slette",
     "createSchedule": "Opret afvikling",
     "scheduleLegend": "Afvikling: {{time}}",
-    "scheduleEditTitle": "Ret/slet afvikling for {{title}}",
     "scheduleDeleteConfirmTitle": "Slet afvikling?",
     "scheduleDeleteConfirm": "Er du sikker på du vil slette denne afvikling?",
     "titleRequired": "Tilføj en dansk titel for at kunne gemme aktiviteten.",
     "noMeetingRoom": "Intet lokale valgt.",
     "scheduleFields": {
       "start": "Start",
-      "end": "Slut",
-      "room": "Lokale"
+      "end": "Slut"
     },
     "fields": {
-      "id": "Id",
       "title": "Dansk titel",
       "titleEnglish": "Engelsk titel",
       "author": "Forfatter(e)",
-      "wordPressId": "WP id",
       "type": "Aktivitetstype",
       "duration": "Varighed",
       "minPlayers": "Min. spillere",
@@ -1457,7 +1396,6 @@
       "createFailed": "Kunne ikke oprette aktiviteten.",
       "updated": "Aktiviteten blev opdateret.",
       "updateFailed": "Kunne ikke opdatere aktiviteten.",
-      "notUpdated": "Aktiviteten blev ikke opdateret.",
       "deleted": "Aktiviteten blev slettet.",
       "deleteFailed": "Aktiviteten kunne ikke slettes.",
       "notFound": "Kunne ikke finde en aktivitet med det id.",
@@ -1495,7 +1433,6 @@
     "restoreScheduleConfirm": "Genaktivér afviklingen? Bevarede ønsker og pladser tæller med igen, hvis lokalerne stadig er ledige.",
     "cancelled": "Aflyst",
     "signups": {
-      "title": "Tilmeldinger",
       "gameMaster": "Spilleder",
       "name": "Navn",
       "priority": "Pri",
@@ -1597,8 +1534,7 @@
       "artworkSaveAlt": "Aktiviteten er gemt. Skriv en gyldig billedbeskrivelse, og prøv igen.",
       "artworkSaveNotPublic": "Aktiviteten er gemt. Kun billeder til synlige aktiviteter kan vises offentligt.",
       "artworkSaveConflict": "Aktiviteten er gemt. Billedet blev ændret imens. Genåbn aktiviteten, før du prøver igen.",
-      "contentWarnings": "Indholdsadvarsler",
-      "contentWarningsHelp": "Skriv én advarsel pr. linje. Advarslerne kan vises i det offentlige program (højst 1.500 tegn pr. sprog)."
+      "contentWarnings": "Indholdsadvarsler"
     }
   },
   "idCards": {
@@ -1792,7 +1728,6 @@
     }
   },
   "runs": {
-    "listTitle": "Hold - ({{count}}):",
     "detailTitle": "Hold",
     "participantsTitle": "Holdets deltagere",
     "editTitle": "Ret hold",
@@ -1829,10 +1764,6 @@
       "Player": "Spiller",
       "GameMaster": "Spilleder"
     },
-    "roleShort": {
-      "Player": "S",
-      "GameMaster": "SL"
-    },
     "buttons": {
       "update": "Ret",
       "cancel": "Fortryd",
@@ -1852,15 +1783,6 @@
       "participantAddFailed": "Deltageren kunne ikke sættes på holdet.",
       "participantRemoveFailed": "Deltageren kunne ikke fjernes fra holdet."
     }
-  },
-  "heroForce": {
-    "title": "Hero Force Vagtstyring (Heltetjanser)",
-    "subtitle": "Skema for frivillige vagter, kategorioversigt og vagttilmelding.",
-    "shiftName": "Vagttitel",
-    "time": "Tidsrum",
-    "assigned": "Tilmeldte deltagere",
-    "signUp": "Tilmeld vagt",
-    "myShifts": "Mine tilmeldte vagter"
   },
   "salesOutlets": {
     "title": "Salgssteder",
@@ -1931,21 +1853,7 @@
     "memberSaved": "Medlemsadgangen er gemt.",
     "memberRemoved": "Adgangen er fjernet."
   },
-  "shop": {
-    "title": "Kiosk & Økonomi (Kiosk & Salg)",
-    "subtitle": "Produktkatalog, lagerstyring og salgslog.",
-    "products": "Produktkatalog",
-    "price": "Pris",
-    "stock": "På lager",
-    "buy": "Køb produkt",
-    "salesLog": "Seneste salgslog"
-  },
   "resources": {
-    "title": "Ressourcer & Logistik",
-    "subtitle": "Forplejning madbestillinger, t-shirts og lokaleallokeringer.",
-    "tabFood": "Mad & Forplejning",
-    "tabWear": "Wear & Merchandise",
-    "tabRooms": "Lokaler & Rum",
     "roomsTitle": "Alle lokaler",
     "roomsSubtitle": "Find lokaler, se kortet, og opret et nyt lokale.",
     "roomActions": "Handlinger",
@@ -2099,40 +2007,24 @@
     "roomRetry": "Prøv igen",
     "roomNoResult": "Ingen lokaler matcher.",
     "capacity": "Kapacitet",
-    "location": "Placering",
-    "stock": "Lagerbeholdning",
-    "size": "Størrelse"
+    "location": "Placering"
   },
   "wear": {
     "title": "Wear",
     "workspace": {
       "catalog": {
         "title": "Katalog",
-        "description": "Se og administrér varer, varianter og billeder.",
         "details": "Detaljer",
         "loading": "Henter Wear-typer …",
         "deleteHelp": "Wear-typen og dens tilhørende varianter og priser slettes.",
         "deleteInUse": "Wear-typen kan ikke slettes, fordi der er bestillinger på den. Bestillingerne er ikke ændret."
       },
       "orders": {
-        "title": "Bestillinger",
-        "description": "Se bestilte antal, enkeltbestillinger og det, der mangler at blive udleveret."
+        "title": "Bestillinger"
       },
       "handout": {
-        "title": "Udlevering",
-        "description": "Find en deltagers bestilling og bekræft udleveringen."
+        "title": "Udlevering"
       }
-    },
-    "youCan": "Du kan:",
-    "links": {
-      "breakdown": "se oversigt over bestilt wear",
-      "orders": "se alle wear-bestillinger",
-      "unfilled": "se alle ikke-udleverede wear-bestillinger",
-      "types": "se alle wear-typer",
-      "create": "oprette en wear-type",
-      "attributes": "Rediger wear egenskaber",
-      "uploadImage": "Upload billede til wear",
-      "handout": "åbne wearuddelings-interfacet"
     },
     "menu": {
       "overview": "Oversigt",
@@ -2226,10 +2118,8 @@
       "scan": "Deltagernummer eller navneskilt",
       "undo": "Fortryd udlevering",
       "pieces": "stk.",
-      "inSize": "i str.",
       "marked": "Wear til {{name}} (#{{id}}) er registreret som udleveret.",
       "undone": "Udleveringen til {{name}} (#{{id}}) er fortrudt.",
-      "error": "Fejl:",
       "errors": {
         "noInput": "Intet id indtastet",
         "noId": "bruger id mangler",
@@ -2238,7 +2128,6 @@
         "notCheckedIn": "deltageren (ID: {{id}}) er ikke tjekket ind.",
         "noWear": "deltageren (ID: {{id}}) har ikke bestilt wear.",
         "alreadyReceived": "deltageren (ID: {{id}}) har allerede fået udleveret noget af sit wear.",
-        "undoFailed": "Kunne ikke fjerne sidste registrering",
         "unknown": "Der skete en ukendt fejl",
         "reviewChanged": "Bestillingen eller status er ændret. Slå deltageren op igen, før du registrerer mere.",
         "confirmationUnknown": "Kunne ikke bekræfte, om ændringen blev registreret. Slå deltageren op igen, før du prøver igen.",
@@ -2432,16 +2321,6 @@
       "confirmDelete": "Vil du slette {{name}} (#{{id}}, {{variant}})? Handlingen kan ikke fortrydes."
     }
   },
-  "boardgames": {
-    "title": "Brætspiludlån (Brætspiludlån)",
-    "subtitle": "Søg i brætspilsamlingen, tjek tilgængelighed, låneudlevering og aflevering.",
-    "searchPlaceholder": "Søg på titel, forfatter eller stregkode...",
-    "present": "Til stede i samling",
-    "checkedOut": "Udlånt",
-    "checkout": "Udlån spil",
-    "return": "Aflever spil",
-    "activeLoans": "Aktive brætspiludlån"
-  },
   "appearance": {
     "title": "Udseende",
     "light": "Lys",
@@ -2456,10 +2335,7 @@
     "loginSubtitle": "Indtast dine konventsoplysninger for at fortsætte",
     "username": "Brugernavn",
     "password": "Adgangskode",
-    "loginButton": "Log ind",
-    "signupTitle": "Fastaval Tilmelding",
-    "signupSubtitle": "Tilmeld dig Fastaval 2026",
-    "submitSignup": "Indsend tilmelding"
+    "loginButton": "Log ind"
   },
   "activitySettings": {
     "title": "Aktivitetsindstillinger",
@@ -2573,7 +2449,6 @@
     "juniorSignupStart": "Fastaval Junior åbner",
     "convention": "Fastaval",
     "payByDay": "Sidste betalingsdag",
-    "notSet": "Ikke sat",
     "datesHint": "Lad et felt stå tomt, hvis datoen ikke er fastlagt. Sen tilmelding kan fortsætte efter den almindelige frist til og med Fastavals sidste dag.",
     "loading": "Henter indstillinger…",
     "retry": "Prøv igen",
@@ -2630,8 +2505,6 @@
     "createPage": "Opret side",
     "createPageHint": "Brug en kort, fast nøgle som praktisk-info. Siden føjes straks til tilmeldingsformularen.",
     "pageKey": "Fast nøgle",
-    "slugLabel": "Navn i navigationen",
-    "titleLabel": "Titel",
     "pageCreated": "Tilmeldingssiden er oprettet.",
     "editOrder": "Rediger siderækkefølge",
     "editOrderHint": "Flyt hele sider, og gem for at opdatere tilmeldingsformularen.",

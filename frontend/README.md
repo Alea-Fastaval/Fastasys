@@ -57,3 +57,20 @@ Angular CLI does not come with an end-to-end testing framework by default. You c
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+
+### Translation checks
+
+`npm run test:i18n` checks the Danish and English JSON catalogs. It also runs before the existing
+`npm test` command, so the existing CI test job enforces both checks without changing the Angular/Vitest runner.
+
+- Both catalogs must contain the same nested string keys. Key order does not matter.
+- A translation key must be referenced in production TypeScript or an Angular template. Tests, fixtures,
+  comments and the translation files themselves do not count as usage. A literal passed directly to
+  `translate`, the `translate` pipe or `showTranslated` must exist even if missing from both files.
+- Prefer complete literal keys in code, including maps of finite choices. For a key constructed from an
+  enum, an API value, or another dynamic suffix, add only the exact suffix to
+  [the dynamic key manifest](scripts/translation-dynamic-keys.json), next to the file that constructs the
+  prefix. For instance, the permission catalog looks up `access.named.` plus the API privilege key.
+  The check requires a live prefix in the declared source file and flags manifest keys absent from the
+  catalogs. When changing a dynamic producer, update the exact suffixes too; the check does not execute
+  the API to discover its values or treat a whole namespace as used.
