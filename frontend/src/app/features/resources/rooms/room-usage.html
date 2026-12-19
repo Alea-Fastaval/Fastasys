@@ -1,0 +1,234 @@
+<section class="usage" [attr.aria-label]="'resources.roomUsage' | translate">
+  @if (dayRange(); as day) { @if (day.day) {
+  <div class="usage-controls">
+    <div class="control">
+      <label for="room-usage-day">{{ 'resources.roomUsageDay' | translate }}</label>
+      <div class="day-control">
+        <app-button
+          icon="left"
+          iconOnly
+          [tooltip]="'resources.roomUsagePrevious' | translate"
+          [disabled]="selectedDay() === day.firstDay"
+          (click)="stepDay(-1)"
+        />
+        <app-select
+          native
+          inputId="room-usage-day"
+          [options]="days()"
+          [value]="selectedDay()"
+          (valueChange)="pickDay($event)"
+        />
+        <app-button
+          icon="right"
+          iconOnly
+          [tooltip]="'resources.roomUsageNext' | translate"
+          [disabled]="selectedDay() === day.lastDay"
+          (click)="stepDay(1)"
+        />
+      </div>
+    </div>
+    <div class="control">
+      <label for="room-usage-venue">{{ 'resources.location' | translate }}</label>
+      <app-select
+        native
+        inputId="room-usage-venue"
+        [options]="venueOptions()"
+        [value]="venue()"
+        (valueChange)="venue.set($event); activeBooking.set(null)"
+      />
+    </div>
+    <app-input
+      [label]="'resources.roomUsageSearch' | translate"
+      [placeholder]="'resources.roomUsageSearch' | translate"
+      [ngModel]="query()"
+      (ngModelChange)="query.set($event); activeBooking.set(null)"
+    />
+    <fieldset class="control interval-control">
+      <legend>{{ 'resources.roomUsageInterval' | translate }}</legend>
+      <div class="interval-selects">
+        <app-select
+          native
+          [ariaLabel]="'resources.roomUsageStart' | translate"
+          [options]="fromOptions()"
+          [disabled]="!window()"
+          [value]="from()"
+          (valueChange)="setTime('from', $event)"
+        />
+        <app-select
+          native
+          [ariaLabel]="'resources.roomUsageEnd' | translate"
+          [options]="toOptions()"
+          [disabled]="!window()"
+          [value]="to()"
+          (valueChange)="setTime('to', $event)"
+        />
+      </div>
+    </fieldset>
+  </div>
+  } } @if (roomsFailed() || data.error()) {
+  <p class="notice" role="alert">
+    {{ 'resources.roomLoadFailed' | translate }} @if (data.error()) {
+    <app-button size="small" (click)="data.reload()">{{ 'resources.roomRetry' | translate }}</app-button>
+    }
+  </p>
+  } @else if (roomsLoading() || data.isLoading()) {
+  <p class="notice" role="status">{{ 'resources.roomUsageLoading' | translate }}</p>
+  } @else if (snapshot(); as day) { @if (day.day && window()) { @if (invalidInterval()) {
+  <p class="notice" role="status">{{ 'resources.roomUsageInvalidInterval' | translate }}</p>
+  } @if (interval()) {
+  <div class="availability" role="status">
+    <div>
+      <strong>{{ freeRooms().length }} {{ 'resources.roomUsageFreeCount' | translate }}</strong>
+      <span class="free-list">
+        @for (row of freeRooms(); track row.room.id) {
+        <span>{{ row.room.name }} · {{ row.venue ? (row.venue.siteLabelKey | translate) : row.room.location }}</span>
+        }
+      </span>
+    </div>
+    <app-checkbox [checked]="freeOnly()" (checkedChange)="freeOnly.set($event); activeBooking.set(null)">
+      {{ 'resources.roomUsageOnlyFree' | translate }}
+    </app-checkbox>
+  </div>
+  }
+  <div class="guide">
+    <ul class="legend" [attr.aria-label]="'resources.roomUsageLegend' | translate">
+      <li><span class="key occupied" aria-hidden="true"></span>{{ 'resources.roomUsageExclusive' | translate }}</li>
+      <li><span class="key shared" aria-hidden="true"></span>{{ 'resources.roomUsageShared' | translate }}</li>
+      <li><app-icon type="minus-circle" />{{ 'resources.roomNotBookable' | translate }}</li>
+    </ul>
+    <span>{{ 'resources.roomUsageDayGuide' | translate }}</span>
+  </div>
+  @if (activeBooking(); as selected) {
+  <aside class="selection desktop" aria-live="polite">
+    <div>
+      <strong>{{ bookingLabel(selected.booking) }}</strong>
+      <span>{{ selected.room }} · {{ timeRange(selected.booking) }}</span>
+      @if (selected.booking.teamNumber !== null) {
+      <span>{{ 'resources.roomUsageTeam' | translate }} {{ selected.booking.teamNumber }}</span>
+      }
+    </div>
+    <div class="selection-actions">
+      @if (selected.booking.activityId !== null && mayViewActivity()) {
+      <a [routerLink]="['/activities', selected.booking.activityId]"
+        >{{ 'resources.roomUsageViewActivity' | translate }}</a
+      >
+      }
+      <app-button
+        icon="close"
+        iconOnly
+        [tooltip]="'resources.roomUsageClose' | translate"
+        (click)="activeBooking.set(null)"
+      />
+    </div>
+  </aside>
+  } @if (groups().length) {
+  <div
+    class="timeline-scroll desktop"
+    tabindex="0"
+    role="region"
+    [attr.aria-label]="'resources.roomUsageTimeline' | translate"
+  >
+    <table class="timeline" [style.--slot-step]="100 / ticks().length + '%'">
+      <thead>
+        <tr>
+          <th scope="col" class="room-cell">{{ 'resources.roomName' | translate }}</th>
+          <th scope="col" class="clock-cell" [attr.aria-label]="'resources.roomUsageDayGuide' | translate">
+            @for (tick of ticks(); track tick.at; let i = $index) {
+            <span
+              class="time-tick"
+              [style.left.%]="tick.offset"
+              [class.hour]="i % 2 === 0"
+              [class.midnight]="tick.midnight"
+              aria-hidden="true"
+            >
+              @if (i % 2 === 0) {
+              <span>{{ tick.label }}</span>
+              }
+            </span>
+            }
+          </th>
+        </tr>
+      </thead>
+      @for (group of groups(); track group.id) {
+      <tbody>
+        <tr class="venue-heading">
+          <th scope="rowgroup" colspan="2"><span>{{ group.label }}</span></th>
+        </tr>
+        @for (row of group.rows; track row.room.id) {
+        <tr>
+          <th scope="row" class="room-cell" [class.unbookable]="!row.bookable">
+            {{ row.room.name }} @if (!row.bookable) {
+            <span class="room-status">{{ 'resources.roomNotBookable' | translate }}</span>
+            }
+          </th>
+          <td class="slot-cell" [class.unbookable]="!row.bookable">
+            <div class="slot-track" [style.height.rem]="row.lanes * 2.15 + 0.3">
+              @for (item of row.positioned; track item) { @let booking = item.booking;
+              <button
+                type="button"
+                class="reservation"
+                [class.occupied]="booking.isExclusive"
+                [class.shared]="!booking.isExclusive"
+                [style.left.%]="item.offsetPercent"
+                [style.width.%]="item.widthPercent"
+                [style.top.rem]="item.lane * 2.15 + 0.2"
+                [attr.aria-pressed]="activeBooking()?.booking === booking"
+                [attr.aria-label]="row.room.name + ': ' + bookingLabel(booking) + ', ' + timeRange(booking) + ', ' + ((booking.isExclusive ? 'resources.roomUsageExclusive' : 'resources.roomUsageShared') | translate)"
+                [appTooltip]="bookingLabel(booking) + ' · ' + timeRange(booking)"
+                (click)="activeBooking.set({booking, room: row.room.name})"
+              >
+                <span>{{ bookingLabel(booking) }}</span>
+              </button>
+              } @empty {
+              <span class="visually-hidden">{{ 'resources.roomUsageNoBookings' | translate }}</span>
+              }
+            </div>
+          </td>
+        </tr>
+        }
+      </tbody>
+      }
+    </table>
+  </div>
+  <div class="mobile">
+    <h3>{{ 'resources.roomUsageAgenda' | translate }}</h3>
+    @for (item of agenda(); track item) {
+    <details class="agenda-item">
+      <summary>
+        <span
+          class="key"
+          [class.occupied]="item.booking.isExclusive"
+          [class.shared]="!item.booking.isExclusive"
+          aria-hidden="true"
+        ></span>
+        <span>
+          <strong>{{ bookingLabel(item.booking) }}</strong>
+          <span>{{ timeRange(item.booking) }} · {{ item.room.name }}</span>
+        </span>
+      </summary>
+      <div class="agenda-details">
+        <span
+          >{{ item.venue }} · {{ (item.booking.isExclusive ? 'resources.roomUsageExclusive' :
+          'resources.roomUsageShared') | translate }}</span
+        >
+        @if (item.booking.teamNumber !== null) {
+        <span>{{ 'resources.roomUsageTeam' | translate }} {{ item.booking.teamNumber }}</span>
+        } @if (item.booking.activityId !== null && mayViewActivity()) {
+        <a [routerLink]="['/activities', item.booking.activityId]"
+          >{{ 'resources.roomUsageViewActivity' | translate }}</a
+        >
+        }
+      </div>
+    </details>
+    } @empty {
+    <p class="notice">{{ 'resources.roomUsageNoBookings' | translate }}</p>
+    }
+  </div>
+  } @else {
+  <p class="notice" role="status">
+    {{ (freeOnly() ? 'resources.roomUsageNoFree' : 'resources.roomNoResult') | translate }}
+  </p>
+  } } @else {
+  <p class="notice" role="status">{{ 'resources.roomUsageUnconfigured' | translate }}</p>
+  } }
+</section>

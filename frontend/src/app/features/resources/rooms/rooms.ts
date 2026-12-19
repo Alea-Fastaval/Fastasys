@@ -23,6 +23,7 @@ import {
   Notifications,
   Select,
   Table,
+  Tabs,
   Tooltip,
 } from '@shared/components';
 import { ButtonControl } from '../../../shared/components/button/button-control';
@@ -49,6 +50,7 @@ import {
 import { RoomAttributeCatalog } from './room-attribute-catalog';
 import { RoomDetails } from './room-details';
 import { RoomPhotoWalk } from './room-photo-walk';
+import { RoomUsage } from './room-usage';
 import { RoomMapPan } from './room-map-pan';
 import type { RoomAttributeDefinition, RoomAttributeValue } from './room-attributes';
 
@@ -117,8 +119,10 @@ const emptyDraft: RoomDraft = {
     RoomDetails,
     RoomMapPan,
     RoomPhotoWalk,
+    RoomUsage,
     Select,
     Table,
+    Tabs,
     Tooltip,
     TranslatePipe,
   ],

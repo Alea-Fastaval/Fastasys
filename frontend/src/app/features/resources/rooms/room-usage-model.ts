@@ -1,0 +1,108 @@
+import { CONVENTION_TIME_ZONE, toConventionTime } from '@shared/utils/convention-time';
+
+export interface RoomUsageBooking {
+  readonly roomId: number;
+  readonly start: string;
+  readonly end: string;
+  readonly isExclusive: boolean;
+  readonly activityId: number | null;
+  readonly activityName: string | null;
+  readonly teamNumber: number | null;
+}
+
+export interface RoomUsageSnapshot {
+  readonly firstDay: string | null;
+  readonly lastDay: string | null;
+  readonly day: string | null;
+  readonly start: string | null;
+  readonly end: string | null;
+  readonly bookings: readonly RoomUsageBooking[];
+}
+
+export interface RoomUsageInterval {
+  readonly start: number;
+  readonly end: number;
+}
+
+export interface PositionedRoomBooking {
+  readonly booking: RoomUsageBooking;
+  readonly offsetPercent: number;
+  readonly widthPercent: number;
+  readonly lane: number;
+}
+
+const minute = 60_000;
+const copenhagenClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: CONVENTION_TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+export function roomUsageInterval(start: string | null, end: string | null): RoomUsageInterval | null {
+  const beginning = start ? Date.parse(start) : Number.NaN;
+  const ending = end ? Date.parse(end) : Number.NaN;
+  return ending > beginning ? { start: beginning, end: ending } : null;
+}
+
+export function usageClockTime(instant: string | number): string {
+  return copenhagenClock.format(typeof instant === 'string' ? Date.parse(instant) : instant);
+}
+
+export function formatUsageTime(instant: string, festivalDay: string): string {
+  const local = toConventionTime(instant);
+  const localDate = Date.UTC(local.year, local.month - 1, local.day);
+  const relativeDay = (localDate - Date.parse(festivalDay + 'T00:00:00Z')) / 86_400_000;
+  const time = usageClockTime(instant);
+  return relativeDay === 0 ? time : time + (relativeDay > 0 ? ' (+' : ' (−') + Math.abs(relativeDay) + ')';
+}
+
+export function shiftUsageDay(isoDay: string, days: number): string {
+  // A calendar-date operation, not an instant in the browser's local time zone.
+  const day = new Date(isoDay + 'T00:00:00Z');
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+export function usageTicks(interval: RoomUsageInterval, stepMinutes: number): readonly number[] {
+  if (!Number.isFinite(stepMinutes) || stepMinutes <= 0) return [];
+  const step = stepMinutes * minute;
+  const ticks: number[] = [];
+  for (let at = interval.start; at < interval.end; at += step) ticks.push(at);
+  return ticks;
+}
+
+export function roomHasBooking(bookings: readonly RoomUsageBooking[], interval: RoomUsageInterval): boolean {
+  return bookings.some(booking => {
+    const span = roomUsageInterval(booking.start, booking.end);
+    return span !== null && span.start < interval.end && span.end > interval.start;
+  });
+}
+
+export function positionBookings(
+  bookings: readonly RoomUsageBooking[],
+  window: RoomUsageInterval,
+): readonly PositionedRoomBooking[] {
+  const clipped = bookings.flatMap(booking => {
+    const time = roomUsageInterval(booking.start, booking.end);
+    if (!time) return [];
+    const start = Math.max(time.start, window.start);
+    const end = Math.min(time.end, window.end);
+    return end > start ? [{ booking, start, end }] : [];
+  });
+  const ends: number[] = [];
+  const elapsed = window.end - window.start;
+  return clipped
+    .sort((a, b) => a.start - b.start || b.end - a.end)
+    .map(({ booking, start, end }) => {
+      const idleLane = ends.findIndex(occupiedUntil => occupiedUntil <= start);
+      const lane = idleLane < 0 ? ends.length : idleLane;
+      ends[lane] = end;
+      return {
+        booking,
+        offsetPercent: (100 * (start - window.start)) / elapsed,
+        widthPercent: (100 * (end - start)) / elapsed,
+        lane,
+      };
+    });
+}
