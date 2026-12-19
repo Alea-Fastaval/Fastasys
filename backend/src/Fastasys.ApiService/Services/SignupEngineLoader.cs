@@ -107,7 +107,12 @@ public static class SignupEngineLoader
 
         return new SignupEngine.Context
         {
-            Pages = pages.ToDictionary(page => page.Key, page => SignupFormJson.ParsePage(page.Definition)),
+            Pages = pages.ToDictionary(
+                page => page.Key,
+                page => SignupFormJson.ParsePage(
+                    SignupPublicContent.PageForSignup(page.Key, page.Definition, mainConfig: null, isLate: false).ToJsonString()
+                )
+            ),
             MainConfig = main,
             ChoiceCount = (activities["choices"]?["prio"]?[language] as JsonArray)?.Count ?? 0,
             JuniorMinimum = SignupPublicContent.NumberOf(activities["junior_min"]),
@@ -122,7 +127,6 @@ public static class SignupEngineLoader
             CategoryIds = (await db.ParticipantCategories.Select(category => category.Id).ToListAsync(ct)).ToHashSet(),
             CountryCodes = mainValues.Countries.Select(country => country.Code).ToHashSet(),
             OrganizerAreaIds = mainValues.OrganizerAreas.Select(area => area.Id).ToHashSet(),
-            GameIds = mainValues.GameTitles.Select(title => title.Id).ToHashSet(),
             // The active food types of each serving, as api/signup/food
             Servings = servings.ToDictionary(
                 serving => serving.Id,
@@ -226,18 +230,6 @@ public static class SignupEngineLoader
                 country.NameEnglish,
             })
             .ToListAsync(ct);
-        // The previous system: the titles of the board games and scenarios (type braet or rolle), hidden ones too
-        var gameTitles = await db
-            .Activities.AsNoTracking()
-            .Where(activity => activity.Type == ActivityType.BoardGame || activity.Type == ActivityType.Scenario)
-            .OrderBy(activity => activity.Id)
-            .Select(activity => new
-            {
-                activity.Id,
-                activity.Title,
-                activity.TitleEnglish,
-            })
-            .ToListAsync(ct);
         var bankFees = await db
             .TicketTypes.AsNoTracking()
             .Where(type => type.Kind == TicketKind.BankFee && type.IsOfferedInSignup)
@@ -262,7 +254,6 @@ public static class SignupEngineLoader
                     .OrderBy(country => country.Code, StringComparer.Ordinal)
                     .Select(country => (country.Code, country.NameDanish, country.NameEnglish)),
             ],
-            GameTitles = [.. gameTitles.Select(title => (title.Id, title.Title, title.TitleEnglish))],
             FinancialSupportCount = await db.Participants.CountAsync(
                 participant => participant.FinancialSupport && !participant.IsAnnulled,
                 ct

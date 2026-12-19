@@ -74,7 +74,9 @@ public sealed record ParticipantCriteria
     public bool? IsAnnulled { get; init; }
     public string? YouthClub { get; init; }
     public int? OrganizerAreaId { get; init; }
+    // Retained only to detect legacy requests without silently widening their results.
     public string? Game { get; init; }
+    public int? ActivityId { get; init; }
     public string? CheckedInAt { get; init; }
     public bool? IsCheckedIn { get; init; }
     public string? Notes { get; init; }
@@ -144,12 +146,17 @@ public static partial class ParticipantSearch
         ParticipantCriteria criteria,
         SearchLogic logic,
         int currentYear,
-        IReadOnlySet<int>? lodgingParticipantIds = null
+        IReadOnlySet<int>? lodgingParticipantIds = null,
+        IReadOnlySet<int>? assignedActivityParticipantIds = null
     )
     {
         var predicates = Predicates(criteria, currentYear).ToList();
         if (criteria.Lodging is not null)
             predicates.Add(participant => lodgingParticipantIds?.Contains(participant.Id) == true);
+        if (criteria.ActivityId.HasValue)
+        {
+            predicates.Add(p => assignedActivityParticipantIds?.Contains(p.Id) == true);
+        }
         return participants
             .Where(p =>
                 predicates.Count == 0
@@ -298,7 +305,6 @@ public static partial class ParticipantSearch
             // The previous system searched the old land and scenarie columns, which no longer exist, so these two fields broke
             // the search; they match the country's and the game's name (fixed on 2026-11-11)
             (c.Country, p => [p.Country?.NameDanish ?? string.Empty]),
-            (c.Game, p => [p.GameActivity?.Title ?? string.Empty]),
             (c.CheckedInAt, p => [CheckInText(p.CheckedInAt)]),
             (c.Notes, SignupNotes),
         };

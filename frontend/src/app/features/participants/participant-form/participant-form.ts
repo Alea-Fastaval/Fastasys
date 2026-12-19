@@ -15,7 +15,6 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   Country,
-  GameOption,
   OrganizerArea,
   PARTICIPANT_LANGUAGES,
   PREFERRED_LANGUAGES,
@@ -57,7 +56,6 @@ export interface ParticipantForm {
   youthClub: string;
   countryCode: string;
   organizerAreaId: number | null;
-  gameActivityId: number | null;
 }
 
 // The previous system create form has no preselected values, so the browser shows the first option of each select:
@@ -89,7 +87,6 @@ export function newParticipantForm(categories: ParticipantCategory[]): Participa
     youthClub: '',
     countryCode: 'DK',
     organizerAreaId: null,
-    gameActivityId: null,
   };
 }
 
@@ -121,7 +118,6 @@ export function toForm(p: Participant): ParticipantForm {
     youthClub: d?.youthClub ?? '',
     countryCode: p.countryCode,
     organizerAreaId: d?.organizerAreaId ?? null,
-    gameActivityId: d?.gameActivityId ?? null,
   };
 }
 
@@ -149,7 +145,6 @@ export function toFieldsDto(form: ParticipantForm): ParticipantFieldsDto {
     youthClub: form.youthClub,
     countryCode: form.countryCode,
     organizerAreaId: form.organizerAreaId,
-    gameActivityId: form.gameActivityId,
     activityLanguages: form.activityLanguages,
   };
 }
@@ -158,8 +153,7 @@ export function toUpdateDto(form: ParticipantForm): UpdateParticipantDto {
   return { ...toFieldsDto(form), isAnnulled: form.isAnnulled };
 }
 
-// The previous system deltager/opret (create) and deltager/retdeltager/:id: (edit). The previous system ignores Land, Arrangørområde,
-// Scenarie and (on create) the activity languages in these forms; they are saved here (fixed 2026-11-11).
+// Staff creation and editing retain the country, organizer area and activity languages.
 @Component({
   selector: 'app-participant-form',
   imports: [
@@ -197,7 +191,6 @@ export class ParticipantFormComponent implements OnInit {
   // Sorted by Danish name, as the previous system does
   public readonly countries = signal<Country[]>([]);
   public readonly organizerAreas = signal<OrganizerArea[]>([]);
-  public readonly games = signal<GameOption[]>([]);
   public readonly form = signal<ParticipantForm | null>(null);
   public readonly notFound = signal(false);
   public readonly busy = signal(false);
@@ -212,7 +205,6 @@ export class ParticipantFormComponent implements OnInit {
         this.categories.set(options.categories);
         this.countries.set(sortByDanish(options.countries, c => c.nameDanish));
         this.organizerAreas.set(sortByDanish(options.organizerAreas, a => a.nameDanish));
-        this.games.set(sortByDanish(options.games, g => g.title));
         if (!id) this.form.set(newParticipantForm(options.categories));
       },
       error: err => console.error('Failed to load participant options:', err),

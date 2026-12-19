@@ -1,9 +1,11 @@
-import { Component, computed, inject, output, signal, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, output, signal, input, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   BIRTH_DATE_RANGES,
   BirthDateRange,
   CriteriaSearchStep,
+  GameOption,
   OrganizerArea,
   PARTICIPANT_LANGUAGES,
   ParticipantCategory,
@@ -20,7 +22,6 @@ import {
   RadioChoice,
   RadioGroup,
   Input as SharedInput,
-  Card,
   Checkbox,
   Button,
   Select,
@@ -62,7 +63,7 @@ export interface SearchForm {
   organizerAreaId: number | null;
   lodgingRoomId: number | null;
   lodgingNight: string | null;
-  game: string;
+  activityId: number | null;
   checkedInAt: string;
   isCheckedIn: YesNoChoice;
   notes: string;
@@ -103,7 +104,7 @@ export function newSearchForm(): SearchForm {
     organizerAreaId: null,
     lodgingRoomId: null,
     lodgingNight: null,
-    game: '',
+    activityId: null,
     checkedInAt: '',
     isCheckedIn: '',
     notes: '',
@@ -127,7 +128,6 @@ const TEXT_FIELDS = [
   'country',
   'phoneNumber',
   'youthClub',
-  'game',
   'checkedInAt',
   'notes',
 ] as const;
@@ -141,13 +141,13 @@ const YES_NO_FIELDS = [
   'isAnnulled',
   'isCheckedIn',
 ] as const;
-const NUMBER_FIELDS = ['categoryId', 'desiredHeroTasks', 'desiredActivities', 'organizerAreaId'] as const;
+const NUMBER_FIELDS = ['categoryId', 'desiredHeroTasks', 'desiredActivities', 'organizerAreaId', 'activityId'] as const;
 
 // Like the previous system search box's script, only the fields that have a value are sent
 export function toSearchStep(form: SearchForm): CriteriaSearchStep {
   const criteria: ParticipantCriteria = {};
   const set = criteria as Record<string, unknown>;
-  for (const field of TEXT_FIELDS) if (form[field] !== '') set[field] = form[field];
+  for (const field of TEXT_FIELDS) if (form[field]?.trim()) set[field] = form[field];
   for (const field of YES_NO_FIELDS) if (form[field] !== '') set[field] = form[field] === 'ja';
   for (const field of NUMBER_FIELDS) if (form[field] !== null) set[field] = form[field];
   if (form.activityLanguages.length > 0) criteria.activityLanguages = form.activityLanguages;
@@ -166,12 +166,79 @@ export function toSearchStep(form: SearchForm): CriteriaSearchStep {
   return { criteria, logic: form.logic, combination: form.combination };
 }
 
-// The previous system ParticipantController search box ("Søg" on the participant list). Its "Reset" button is left out: in
-// The previous system it searches instead of clearing the box (reported 2026-11-11). Its Mad section is left out: Fastasys's food
-// is main's model, not the previous system's meal times.
+const contactCriteria: readonly (keyof ParticipantCriteria)[] = [
+  'id',
+  'birthDate',
+  'categoryId',
+  'firstName',
+  'lastName',
+  'nickname',
+  'email',
+  'address',
+  'zipCode',
+  'city',
+  'country',
+  'phoneNumber',
+  'youthClub',
+  'isAnnulled',
+  'checkedInAt',
+  'isCheckedIn',
+];
+
+const roleCriteria: readonly (keyof ParticipantCriteria)[] = [
+  'activityLanguages',
+  'superHero',
+  'desiredHeroTasks',
+  'setupHelpMonday',
+  'setupHelpTuesday',
+  'isAuthorOrDesigner',
+  'desiredActivities',
+  'superGameMaster',
+  'organizerAreaId',
+];
+
+export function activityOptionLabel(activity: GameOption, lang: 'da' | 'en'): string {
+  const [preferred, alternate] =
+    lang === 'da' ? [activity.title, activity.titleEnglish] : [activity.titleEnglish, activity.title];
+  return preferred && alternate && preferred !== alternate
+    ? preferred + ' (' + alternate + ')'
+    : preferred || alternate || '#' + activity.id;
+}
+
+export function filterCounts(criteria: ParticipantCriteria) {
+  const count = (fields: readonly (keyof ParticipantCriteria)[]) =>
+    fields.filter(field => Object.hasOwn(criteria, field)).length;
+  return {
+    contact: count(contactCriteria),
+    role: count(roleCriteria),
+    practical: count(['amountPaid', 'financialSupport', 'notes', 'lodging']) + (criteria.tickets?.length ?? 0),
+  };
+}
+
+function formFromSearch(step: CriteriaSearchStep | null): SearchForm {
+  const form = newSearchForm();
+  if (!step) return form;
+  const criteria = step.criteria;
+  for (const field of TEXT_FIELDS) form[field] = criteria[field] ?? form[field];
+  for (const field of NUMBER_FIELDS) form[field] = criteria[field] ?? form[field];
+  for (const field of YES_NO_FIELDS) {
+    if (criteria[field] !== undefined) form[field] = criteria[field] ? 'ja' : 'nej';
+  }
+  form.birthDateRange = criteria.birthDateRange ?? form.birthDateRange;
+  form.activityLanguages = [...(criteria.activityLanguages ?? [])];
+  form.tickets = Object.fromEntries(
+    (criteria.tickets ?? []).map(ticket => [ticket.ticketTypeId, ticket.has ? 'ja' : 'nej']),
+  );
+  form.lodgingRoomId = criteria.lodging?.roomId ?? null;
+  form.lodgingNight = criteria.lodging?.night ?? null;
+  form.logic = step.logic;
+  return form;
+}
+
 @Component({
   selector: 'app-participant-search-form',
   imports: [
+    NgTemplateOutlet,
     RadioChoice,
     RadioGroup,
     SharedInput,
@@ -180,16 +247,17 @@ export function toSearchStep(form: SearchForm): CriteriaSearchStep {
     Button,
     FormsModule,
     Checkbox,
-    Card,
     TranslatePipe,
   ],
   templateUrl: './participant-search-form.html',
   styleUrl: './participant-search-form.scss',
 })
-export class ParticipantSearchFormComponent {
+export class ParticipantSearchFormComponent implements OnInit {
   public readonly categories = input<ParticipantCategory[]>([]);
   // Sorted by Danish name
   public readonly organizerAreas = input<OrganizerArea[]>([]);
+  public readonly activities = input<GameOption[] | null>(null);
+  public readonly initialSearch = input<CriteriaSearchStep | null>(null);
   // In id order (the previous system getAllIndgang)
   public readonly ticketTypes = input<TicketTypeOption[]>([]);
   public readonly lodging = input<ParticipantLodgingSearchOptions | null>(null);
@@ -209,7 +277,28 @@ export class ParticipantSearchFormComponent {
     }));
   });
 
+  protected readonly activityOptions = computed(() => {
+    const lang = this.i18n.currentLang();
+    return (this.activities() ?? [])
+      .map(item => ({ value: item.id, label: activityOptionLabel(item, lang) }))
+      .sort((a, b) => a.label.localeCompare(b.label, lang));
+  });
+
   public readonly form = signal<SearchForm>(newSearchForm());
+  protected readonly counts = computed(() => filterCounts(toSearchStep(this.form()).criteria));
+
+  ngOnInit(): void {
+    this.form.set(formFromSearch(this.initialSearch()));
+  }
+
+  public change<K extends keyof SearchForm>(name: K, value: SearchForm[K]): void {
+    this.form.update(form => ({ ...form, [name]: value }));
+  }
+
+  public reset(): void {
+    this.form.set(newSearchForm());
+    this.nextTicketId = null;
+  }
   public nextTicketId: number | null = null;
 
   protected setLodgingRoom(roomId: number | null): void {
@@ -237,6 +326,10 @@ export class ParticipantSearchFormComponent {
     this.nextTicketId = null;
   }
 
+  protected updateTicket(id: number, choice: YesNoChoice): void {
+    this.change('tickets', { ...this.form().tickets, [id]: choice });
+  }
+
   public removeTicket(id: number): void {
     this.form.update(form => ({
       ...form,
@@ -254,14 +347,22 @@ export class ParticipantSearchFormComponent {
     'lastName',
     'nickname',
     'email',
-    'amountPaid',
     'address',
     'zipCode',
     'city',
     'country',
     'phoneNumber',
   ] as const;
-  public readonly otherTextFields = ['game', 'checkedInAt', 'notes'] as const;
+  protected readonly contactFields = ['id', ...this.personalTextFields, 'checkedInAt', 'youthClub'] as const;
+  protected readonly contactBooleans = ['isAnnulled', 'isCheckedIn'];
+  protected readonly roleBooleans = [
+    'superHero',
+    'setupHelpMonday',
+    'setupHelpTuesday',
+    'isAuthorOrDesigner',
+    'superGameMaster',
+  ];
+  protected readonly practicalBooleans = ['financialSupport'];
   public readonly yesNoFields: { name: (typeof YES_NO_FIELDS)[number]; label: string }[] = [
     { name: 'superHero', label: 'participants.search.superHero' },
     { name: 'setupHelpMonday', label: 'participants.search.setupHelpMonday' },
@@ -278,9 +379,8 @@ export class ParticipantSearchFormComponent {
   }
 
   public toggleLanguage(language: ParticipantLanguage, checked: boolean): void {
-    const form = this.form();
-    const others = form.activityLanguages.filter(l => l !== language);
-    form.activityLanguages = checked ? [...others, language] : others;
+    const others = this.form().activityLanguages.filter(l => l !== language);
+    this.change('activityLanguages', checked ? [...others, language] : others);
   }
 
   // "Indgang - Enkelt Ons", or the name alone for a ticket for the whole convention

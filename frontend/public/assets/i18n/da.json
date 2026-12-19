@@ -916,7 +916,6 @@
     "no": "nej",
     "notCheckedIn": "Ikke tjekket ind",
     "noOrganizerArea": "Intet arrangørområde",
-    "noGame": "Intet scenarie/brætspil",
     "preferredLanguages": {
       "Danish": "dansk",
       "English": "engelsk"
@@ -1010,7 +1009,7 @@
       "sleepingNote": "Bemærkninger til soveplads"
     },
     "search": {
-      "title": "Deltager-søgning",
+      "title": "Avanceret deltagersøgning",
       "id": "ID",
       "birthDate": "Fødselsdato",
       "birthDatePlaceholder": "åååå-mm-dd",
@@ -1051,22 +1050,33 @@
       "lodgingAnyRoom": "Intet sovesalsfilter",
       "lodgingNight": "Overnatningsnat",
       "lodgingAnyNight": "Alle nætter",
-      "game": "Scenarie",
+      "intro": "Vælg de filtre, du vil bruge. Åbn en gruppe for at se flere felter.",
+      "activity": "Aktivitet",
+      "activityPlaceholder": "Søg efter en aktivitet",
+      "activityHint": "Finder deltagere, der er tildelt et hold. Tilmeldingsønsker tæller ikke.",
+      "retiredOwnGame": "Denne gemte søgning bruger det gamle scenariefelt. Åbn avanceret søgning, og vælg en aktivitet for at søge på holdtildelinger.",
+      "resetDraft": "Nulstil",
+      "combineWithResults": "Kombinér med det forrige resultat",
+      "groups": {
+        "contact": "Deltager, kontakt og check-in",
+        "role": "Roller, opgaver og frivillig",
+        "practical": "Billetter, økonomi, noter og sovesal"
+      },
       "checkedInAt": "Checkin-time",
       "isCheckedIn": "Tjekket ind",
       "notes": "Noter",
       "logic": "Søgelogik",
       "logics": {
-        "And": "And",
-        "Or": "Or"
+        "And": "OG",
+        "Or": "ELLER"
       },
       "combinations": {
         "New": "Ny søgning",
-        "Intersection": "Begræns søgning til tidligere resultat",
-        "Union": "Tilføj søgning til tidligere resultat",
-        "Difference": "Træk tidligere resultat fra denne søgning"
+        "Intersection": "Afgræns forrige resultat",
+        "Union": "Tilføj til forrige resultat",
+        "Difference": "Udelad forrige resultat"
       },
-      "submit": "Søg",
+      "submit": "Anvend filtre",
       "ticketType": "Billettype",
       "chooseTicket": "Vælg en billettype",
       "addTicketFilter": "Tilføj filter",
@@ -1092,7 +1102,6 @@
       "organizerArea": "Arrangørområde",
       "isAuthorOrDesigner": "Forfatter/Designer",
       "isAuthor": "Forfatter",
-      "game": "Scenarie",
       "extraVouchers": "Extra vouchers",
       "activityLanguages": "Sprog (aktiviteter)",
       "sleepingAreas": "Soveområde",

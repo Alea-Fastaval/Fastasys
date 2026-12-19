@@ -38,6 +38,17 @@ describe('toSearchStep (the previous system search box)', () => {
     });
   });
 
+  it('serializes the activity ID, does not accept a title, and preserves a lodging criterion', () => {
+    expect(
+      toSearchStep({
+        ...newSearchForm(),
+        activityId: 42,
+        lodgingRoomId: 3,
+        lodgingNight: '2027-03-28',
+      }).criteria,
+    ).toEqual({ activityId: 42, lodging: { roomId: 3, night: '2027-03-28' } });
+  });
+
   it('sends the check-in status separately from the legacy check-in time', () => {
     expect(toSearchStep({ ...newSearchForm(), isCheckedIn: 'ja' }).criteria).toEqual({ isCheckedIn: true });
     expect(toSearchStep({ ...newSearchForm(), isCheckedIn: 'nej', checkedInAt: '2027-03-24' }).criteria).toEqual({
@@ -105,8 +116,6 @@ describe('ParticipantSearchFormComponent', () => {
     expect(sent).toEqual([
       { criteria: { city: 'Aarhus', activityLanguages: ['Danish'] }, logic: 'And', combination: 'New' },
     ]);
-    // "Reset" searches instead of clearing in the previous system; it is left out until that is decided
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Reset');
     // No ticket types, no Indgang section; the Mad section is left out (Fastasys's food is main's model)
     expect((fixture.nativeElement as HTMLElement).querySelector('fieldset.tickets')).toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('fieldset.meals')).toBeNull();

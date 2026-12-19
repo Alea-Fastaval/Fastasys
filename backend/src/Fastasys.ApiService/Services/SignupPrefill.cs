@@ -199,7 +199,6 @@ public static class SignupPrefill
             "gm_max" => Number(participant.MaxGameMasterRuns),
             "rules_guide_max" => Number(participant.MaxRulesGuideGames),
             "work_area" => Number(participant.OrganizerAreaId),
-            "game_id" => Number(participant.GameActivityId),
             "knows_fastaval_from" => Number(participant.KnowsFastavalFrom),
             _ => null,
         };

@@ -14,6 +14,7 @@ public static class SignupPublicContent
     public const string ActivitiesConfigKey = "activities";
     public const string HeroConfigKey = "hero";
     public const string JuniorPageKey = "junior";
+    internal const string RetiredOwnGameKey = "game_id";
 
     private static readonly TimeZoneInfo Copenhagen = TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
 
@@ -71,6 +72,24 @@ public static class SignupPublicContent
         var page =
             JsonNode.Parse(definition) as JsonObject
             ?? throw new System.Text.Json.JsonException("A signup page must be a JSON object");
+        // This was an author's own game, not a signup wish. Hide it in both the
+        // live form and staff preview, even in already stored page definitions.
+        if (page["sections"] is JsonArray sections)
+        {
+            foreach (var section in sections.OfType<JsonObject>())
+            {
+                if (section["items"] is not JsonArray fields) continue;
+                foreach (var item in fields.OfType<JsonObject>()
+                    .Where(item => item["infosys_id"] is JsonValue field
+                        && field.TryGetValue<string>(out var key)
+                        && key == RetiredOwnGameKey)
+                    .ToArray())
+                {
+                    fields.Remove(item);
+                }
+            }
+        }
+
         if (!isLate)
         {
             return page;
@@ -103,7 +122,6 @@ public static class SignupPublicContent
 
         public IReadOnlyList<(int Id, string Danish, string? English)> OrganizerAreas { get; init; } = [];
         public IReadOnlyList<(string Code, string Danish, string English)> Countries { get; init; } = [];
-        public IReadOnlyList<(int Id, string Danish, string English)> GameTitles { get; init; } = [];
         public int FinancialSupportCount { get; init; }
         public int JuniorParticipantCount { get; init; }
         public int BusTicketCount { get; init; }
@@ -156,19 +174,6 @@ public static class SignupPublicContent
                             ["en"] = country.English,
                             ["da"] = country.Danish,
                             ["code"] = country.Code,
-                        }
-                    )
-                )
-            ),
-            ["game_titles"] = Keyed(
-                values.GameTitles.Select(title =>
-                    (
-                        title.Id.ToString(CultureInfo.InvariantCulture),
-                        new JsonObject
-                        {
-                            ["en"] = title.English,
-                            ["da"] = title.Danish,
-                            ["id"] = title.Id,
                         }
                     )
                 )

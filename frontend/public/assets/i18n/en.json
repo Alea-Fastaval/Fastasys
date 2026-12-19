@@ -916,7 +916,6 @@
     "no": "no",
     "notCheckedIn": "Not checked in",
     "noOrganizerArea": "No organizer area",
-    "noGame": "No scenario/board game",
     "preferredLanguages": {
       "Danish": "Danish",
       "English": "English"
@@ -1010,7 +1009,7 @@
       "sleepingNote": "Comments about sleeping area"
     },
     "search": {
-      "title": "Participant search",
+      "title": "Advanced participant search",
       "id": "ID",
       "birthDate": "Birth date",
       "birthDatePlaceholder": "yyyy-mm-dd",
@@ -1051,22 +1050,33 @@
       "lodgingAnyRoom": "No sleeping hall filter",
       "lodgingNight": "Overnight date",
       "lodgingAnyNight": "Any night",
-      "game": "Scenario",
+      "intro": "Choose the filters you want. Open a group to see more fields.",
+      "activity": "Activity",
+      "activityPlaceholder": "Search for an activity",
+      "activityHint": "Finds participants assigned to a team. Sign-up wishes do not count.",
+      "retiredOwnGame": "This saved search uses the old scenario field. Open advanced search and choose an activity to search team assignments.",
+      "resetDraft": "Reset",
+      "combineWithResults": "Combine with the previous results",
+      "groups": {
+        "contact": "Participant, contact and check-in",
+        "role": "Roles, tasks and volunteering",
+        "practical": "Tickets, payments, notes and sleeping hall"
+      },
       "checkedInAt": "Check-in time",
       "isCheckedIn": "Checked in",
       "notes": "Notes",
       "logic": "Search logic",
       "logics": {
-        "And": "And",
-        "Or": "Or"
+        "And": "AND",
+        "Or": "OR"
       },
       "combinations": {
         "New": "New search",
-        "Intersection": "Limit the search to the previous result",
-        "Union": "Add the search to the previous result",
-        "Difference": "Subtract the previous result from this search"
+        "Intersection": "Narrow previous results",
+        "Union": "Add to previous results",
+        "Difference": "Exclude previous results"
       },
-      "submit": "Search",
+      "submit": "Apply filters",
       "ticketType": "Ticket type",
       "chooseTicket": "Choose a ticket type",
       "addTicketFilter": "Add filter",
@@ -1092,7 +1102,6 @@
       "organizerArea": "Organizer area",
       "isAuthorOrDesigner": "Author/Designer",
       "isAuthor": "Author",
-      "game": "Scenario",
       "extraVouchers": "Extra vouchers",
       "activityLanguages": "Languages (activities)",
       "sleepingAreas": "Sleeping area",
