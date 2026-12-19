@@ -79,6 +79,8 @@ internal static class AccessPreviewReads
         "RoomsController.GetRoom",
         "RoomsController.GetRoomActivities",
         "RoomsController.GetRooms",
+        "RoomUsageController.Get",
+        "RoomUsageController.GetBooking",
         "RunsController.Get",
         "RunsController.GetAll",
         "RunsController.GetAvailableRooms",

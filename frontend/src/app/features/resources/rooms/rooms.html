@@ -295,139 +295,147 @@
     }
   </section>
 
-  <section class="room-panel" [attr.aria-label]="'resources.roomsTitle' | translate">
-    <div class="actions filters">
-      <app-input
-        [ariaLabel]="'resources.roomSearch' | translate"
-        [placeholder]="'resources.roomSearch' | translate"
-        [ngModel]="query()"
-        (ngModelChange)="query.set($event)"
-      />
-      <app-select
-        [ariaLabel]="'resources.roomMapSite' | translate"
-        [options]="options()"
-        [value]="filter()"
-        (valueChange)="filter.set($event)"
-      />
-      <app-checkbox [checked]="bookableOnly()" (checkedChange)="bookableOnly.set($event)">
-        {{ 'resources.roomBookableOnly' | translate }}
-      </app-checkbox>
-    </div>
-    @if (loadFailed()) {
-    <p class="panel-info" role="alert">
-      {{ 'resources.roomLoadFailed' | translate }}
-      <app-button size="small" (click)="load()">{{ 'resources.roomRetry' | translate }}</app-button>
-    </p>
-    } @else {
-    <div class="table-scroll">
-      <app-table
-        #roomTable="fastasysTable"
-        [data]="filtered()"
-        [loading]="loading()"
-        [noResult]="'resources.roomNoResult' | translate"
-        [pageSize]="20"
-        [showPagination]="filtered().length > 20"
-        size="small"
-      >
-        <ng-template #tableHead>
-          <tr>
-            <th scope="col" class="room-name-column">{{ 'resources.roomName' | translate }}</th>
-            <th scope="col" class="room-bookable-column" [attr.aria-label]="'resources.roomBookable' | translate">
-              <app-icon type="calendar" [appTooltip]="'resources.roomBookable' | translate" />
-            </th>
-            <th scope="col" class="room-description-heading">{{ 'resources.roomDescription' | translate }}</th>
-            <th scope="col" class="room-compact-column">{{ 'resources.location' | translate }}</th>
-            @for (key of ['resources.capacity', 'resources.roomSleepingCapacity']; track key) { @let label = key |
-            translate;
-            <th scope="col" class="attribute-heading room-compact-column">
-              <span [appTooltip]="label" tooltipOnlyWhenClipped>{{ label }}</span>
-            </th>
-            } @for (attribute of tableAttributes(); track attribute.id) {
-            <th scope="col" class="attribute-heading">
-              <span [appTooltip]="attribute.name" tooltipOnlyWhenClipped>{{ attribute.name }}</span>
-            </th>
-            }
-            <th scope="col" class="room-action-column">{{ 'resources.roomActions' | translate }}</th>
-          </tr>
-        </ng-template>
-        <ng-template #tableBody>
-          @for (room of roomTable.displayedRows; track room.id) { @let venue = venueMapFor(room);
-          <tr>
-            <th scope="row" class="room-name-column">{{ room.name }}</th>
-            <td class="room-bookable-column">
-              @if (isRoomBookable(room)) {
-              <app-icon
-                class="room-bookable-icon"
-                type="check"
-                [ariaLabel]="'resources.roomBookable' | translate"
-                [appTooltip]="'resources.roomBookable' | translate"
-              />
-              } @else {
-              <app-icon
-                class="room-not-bookable-icon"
-                type="minus-circle"
-                [ariaLabel]="'resources.roomNotBookable' | translate"
-                [appTooltip]="'resources.roomNotBookable' | translate"
-              />
+  <app-tabs
+    [tabs]="[{title: ('nav.rooms' | translate), content: roomList}, {title: ('resources.roomUsage' | translate), content: roomUsage}]"
+  />
+  <ng-template #roomUsage>
+    <app-room-usage [rooms]="rooms()" [roomsLoading]="loading()" [roomsFailed]="loadFailed()" />
+  </ng-template>
+  <ng-template #roomList>
+    <section class="room-panel" [attr.aria-label]="'resources.roomsTitle' | translate">
+      <div class="actions filters">
+        <app-input
+          [ariaLabel]="'resources.roomSearch' | translate"
+          [placeholder]="'resources.roomSearch' | translate"
+          [ngModel]="query()"
+          (ngModelChange)="query.set($event)"
+        />
+        <app-select
+          [ariaLabel]="'resources.roomMapSite' | translate"
+          [options]="options()"
+          [value]="filter()"
+          (valueChange)="filter.set($event)"
+        />
+        <app-checkbox [checked]="bookableOnly()" (checkedChange)="bookableOnly.set($event)">
+          {{ 'resources.roomBookableOnly' | translate }}
+        </app-checkbox>
+      </div>
+      @if (loadFailed()) {
+      <p class="panel-info" role="alert">
+        {{ 'resources.roomLoadFailed' | translate }}
+        <app-button size="small" (click)="load()">{{ 'resources.roomRetry' | translate }}</app-button>
+      </p>
+      } @else {
+      <div class="table-scroll">
+        <app-table
+          #roomTable="fastasysTable"
+          [data]="filtered()"
+          [loading]="loading()"
+          [noResult]="'resources.roomNoResult' | translate"
+          [pageSize]="20"
+          [showPagination]="filtered().length > 20"
+          size="small"
+        >
+          <ng-template #tableHead>
+            <tr>
+              <th scope="col" class="room-name-column">{{ 'resources.roomName' | translate }}</th>
+              <th scope="col" class="room-bookable-column" [attr.aria-label]="'resources.roomBookable' | translate">
+                <app-icon type="calendar" [appTooltip]="'resources.roomBookable' | translate" />
+              </th>
+              <th scope="col" class="room-description-heading">{{ 'resources.roomDescription' | translate }}</th>
+              <th scope="col" class="room-compact-column">{{ 'resources.location' | translate }}</th>
+              @for (key of ['resources.capacity', 'resources.roomSleepingCapacity']; track key) { @let label = key |
+              translate;
+              <th scope="col" class="attribute-heading room-compact-column">
+                <span [appTooltip]="label" tooltipOnlyWhenClipped>{{ label }}</span>
+              </th>
+              } @for (attribute of tableAttributes(); track attribute.id) {
+              <th scope="col" class="attribute-heading">
+                <span [appTooltip]="attribute.name" tooltipOnlyWhenClipped>{{ attribute.name }}</span>
+              </th>
               }
-            </td>
-            <td class="room-description">{{ room.description || '—' }}</td>
-            <td class="room-compact-column">{{ roomLocationLabel(room, venue) || '—' }}</td>
-            <td>{{ room.capacity }}</td>
-            <td>{{ roomSleepingCapacity(room) ?? '—' }}</td>
-            @let values = tableAttributeValues().get(room.id); @for (attribute of tableAttributes(); track attribute.id)
-            { @let value = values?.get(attribute.id);
-            <td class="attribute-cell">
-              <span [appTooltip]="value ?? null" tooltipOnlyWhenClipped>{{ value ?? '—' }}</span>
-            </td>
+              <th scope="col" class="room-action-column">{{ 'resources.roomActions' | translate }}</th>
+            </tr>
+          </ng-template>
+          <ng-template #tableBody>
+            @for (room of roomTable.displayedRows; track room.id) { @let venue = venueMapFor(room);
+            <tr>
+              <th scope="row" class="room-name-column">{{ room.name }}</th>
+              <td class="room-bookable-column">
+                @if (isRoomBookable(room)) {
+                <app-icon
+                  class="room-bookable-icon"
+                  type="check"
+                  [ariaLabel]="'resources.roomBookable' | translate"
+                  [appTooltip]="'resources.roomBookable' | translate"
+                />
+                } @else {
+                <app-icon
+                  class="room-not-bookable-icon"
+                  type="minus-circle"
+                  [ariaLabel]="'resources.roomNotBookable' | translate"
+                  [appTooltip]="'resources.roomNotBookable' | translate"
+                />
+                }
+              </td>
+              <td class="room-description">{{ room.description || '—' }}</td>
+              <td class="room-compact-column">{{ roomLocationLabel(room, venue) || '—' }}</td>
+              <td>{{ room.capacity }}</td>
+              <td>{{ roomSleepingCapacity(room) ?? '—' }}</td>
+              @let values = tableAttributeValues().get(room.id); @for (attribute of tableAttributes(); track
+              attribute.id) { @let value = values?.get(attribute.id);
+              <td class="attribute-cell">
+                <span [appTooltip]="value ?? null" tooltipOnlyWhenClipped>{{ value ?? '—' }}</span>
+              </td>
+              }
+              <td class="room-action-column">
+                <div class="actions room-actions">
+                  @if (venue) {
+                  <app-button
+                    size="small"
+                    appearance="quiet"
+                    icon="environment"
+                    iconOnly
+                    [tooltip]="('resources.roomMapShow' | translate) + ': ' + room.name"
+                    [route]="mapUrl(venue, room.id)"
+                  />
+                  }
+                  <app-button
+                    size="small"
+                    appearance="quiet"
+                    icon="eye"
+                    iconOnly
+                    [tooltip]="('resources.roomDetailsTitle' | translate) + ': ' + room.name"
+                    (click)="openDetails(room)"
+                  />
+                  @if (mayEditRooms()) {
+                  <app-button
+                    size="small"
+                    appearance="quiet"
+                    icon="edit"
+                    iconOnly
+                    [tooltip]="('resources.roomEdit' | translate) + ': ' + room.name"
+                    (click)="openEdit(room)"
+                  />
+                  <app-button
+                    size="small"
+                    appearance="quiet"
+                    icon="delete"
+                    iconOnly
+                    [tooltip]="('resources.roomDelete' | translate) + ': ' + room.name"
+                    (click)="confirmDelete(room)"
+                  />
+                  }
+                </div>
+              </td>
+            </tr>
             }
-            <td class="room-action-column">
-              <div class="actions room-actions">
-                @if (venue) {
-                <app-button
-                  size="small"
-                  appearance="quiet"
-                  icon="environment"
-                  iconOnly
-                  [tooltip]="('resources.roomMapShow' | translate) + ': ' + room.name"
-                  [route]="mapUrl(venue, room.id)"
-                />
-                }
-                <app-button
-                  size="small"
-                  appearance="quiet"
-                  icon="eye"
-                  iconOnly
-                  [tooltip]="('resources.roomDetailsTitle' | translate) + ': ' + room.name"
-                  (click)="openDetails(room)"
-                />
-                @if (mayEditRooms()) {
-                <app-button
-                  size="small"
-                  appearance="quiet"
-                  icon="edit"
-                  iconOnly
-                  [tooltip]="('resources.roomEdit' | translate) + ': ' + room.name"
-                  (click)="openEdit(room)"
-                />
-                <app-button
-                  size="small"
-                  appearance="quiet"
-                  icon="delete"
-                  iconOnly
-                  [tooltip]="('resources.roomDelete' | translate) + ': ' + room.name"
-                  (click)="confirmDelete(room)"
-                />
-                }
-              </div>
-            </td>
-          </tr>
-          }
-        </ng-template>
-      </app-table>
-    </div>
-    }
-  </section>
+          </ng-template>
+        </app-table>
+      </div>
+      }
+    </section>
+  </ng-template>
   }
 </div>
 
