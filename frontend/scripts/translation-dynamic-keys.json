@@ -46,7 +46,8 @@
     "source": "src/app/features/activities/activity-detail/activity-detail.ts",
     "prefix": "activities.detailFlow.assignment.",
     "suffixes": [
-      "alreadyAssigned", "participantBusy", "participantLocked", "promotionFailed", "scheduleCancelled"
+      "alreadyAssigned", "gameMasterSwapFailed", "participantBusy", "participantLocked", "promoted",
+      "promotionFailed", "scheduleCancelled", "swappedGameMasters"
     ]
   },
   {

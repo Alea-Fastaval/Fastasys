@@ -355,7 +355,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
     [HttpPut("{id:int}/seats/{participantId:int}/game-master")]
     [Authorize(Policy = TeamPlacementAccess.Policy)]
-    public async Task<ActionResult<RunDto>> PromoteToGameMaster(int id, int participantId)
+    public async Task<ActionResult<RunDto>> PromoteToGameMaster(int id, int participantId, [FromQuery] int? replaceGameMasterId = null)
     {
         var scheduleId = await db.Runs.Where(r => r.Id == id).Select(r => (int?)r.ScheduleId).SingleOrDefaultAsync();
         if (scheduleId == null)
@@ -377,25 +377,37 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         if (seat == null)
             return NotFound(new { message = "Participant is not on the run" });
 
-        if (seat.Role == RunSeatRole.Player)
+        var gameMasterCapacity = run.Schedule.Activity.GameMastersPerTeam;
+        var hasOpenGameMasterSeat = RunRules.NeedsGameMasters(
+            run.Seats.Count(s => s.Role == RunSeatRole.GameMaster),
+            gameMasterCapacity
+        );
+
+        if (replaceGameMasterId is { } incumbentId)
         {
-            if (
-                !RunRules.NeedsGameMasters(
-                    run.Seats.Count(s => s.Role == RunSeatRole.GameMaster),
-                    run.Schedule.Activity.GameMastersPerTeam
-                )
-            )
+            var incumbent = run.Seats.SingleOrDefault(s => s.ParticipantId == incumbentId);
+            if (gameMasterCapacity <= 0 || hasOpenGameMasterSeat || seat.Role != RunSeatRole.Player
+                || incumbent?.Role != RunSeatRole.GameMaster)
+                return Conflict(new { message = "The selected game master or team has changed" });
+
+            incumbent.Role = RunSeatRole.Player;
+            seat.Role = RunSeatRole.GameMaster;
+        }
+        else if (seat.Role == RunSeatRole.Player)
+        {
+            if (!hasOpenGameMasterSeat)
                 return Conflict(new { message = "The run needs no more game masters" });
 
             seat.Role = RunSeatRole.GameMaster;
-            try
-            {
-                await db.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                return Conflict(new { message = "The participant's seat changed" });
-            }
+        }
+
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { message = "A participant's seat changed" });
         }
 
         if (transaction != null)

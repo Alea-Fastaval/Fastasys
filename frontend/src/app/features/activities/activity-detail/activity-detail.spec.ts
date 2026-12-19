@@ -219,9 +219,8 @@ describe('ActivityDetailComponent', () => {
     expect(component.assignedSeatCount(schedule)).toBe(1);
 
     component.openAssignment(schedule, row);
-    expect(component.assignmentRole()).toBe('Player');
     expect(component.assignmentRunId()).toBe(20);
-    component.confirmAssignment();
+    component.confirmAssignment('Player');
     const request = httpMock.expectOne('/api/runs/20/seats');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
@@ -235,42 +234,70 @@ describe('ActivityDetailComponent', () => {
     expect(component.assignmentError()).toBe('activities.detailFlow.assignment.conflict');
     httpMock.expectNone(request => request.method === 'DELETE');
 
-    component.confirmAssignment();
+    component.confirmAssignment('Player');
     httpMock.expectOne('/api/runs/20/seats').flush(emptyRun);
     flushSchedules([schedule], pool);
     expect(component.assignment()).toBeNull();
     expect(component.poolRows(9)[0]?.role).toBe('GameMaster');
   });
 
-  it('chooses the first eligible team when the selected role changes', () => {
-    const [availablePlayer] = signups[0].signups.filter(row => row.participantId === 30);
+  it('offers both kinds of team but sends only to the team explicitly selected', async () => {
+    const row = signups[0].signups.find(signup => signup.participantId === 30);
+    if (!row) throw new Error('Missing unassigned participant');
     const gmTeam: Run = { ...emptyRun, canUsePlayers: false };
     const customSchedule = { ...schedule, runs: [gmTeam, fullRun] };
     const fixture = renderLoaded([customSchedule], signups);
     const component = fixture.componentInstance;
 
-    component.openAssignment(customSchedule, availablePlayer);
+    component.openAssignment(customSchedule, row);
     fixture.detectChanges();
+    expect(component.assignmentRuns()).toEqual([gmTeam, fullRun]);
     expect(component.assignmentRunId()).toBe(fullRun.id);
-    // Exercise the same ControlValueAccessor callback as choosing an option in the dropdown.
-    const roleControl = fixture.debugElement
+    expect(component.canConfirmAssignment('Player')).toBe(true);
+    expect(component.canConfirmAssignment('GameMaster')).toBe(false);
+    component.confirmAssignment('GameMaster');
+    expect(component.assignmentRunId()).toBe(fullRun.id);
+    httpMock.expectNone(request => request.method === 'POST');
+
+    const teamControl = fixture.debugElement
       .queryAll(By.directive(Select))
-      .find(element => element.componentInstance.inputId() === 'activity-assignment-role');
-    expect(roleControl).toBeDefined();
-    roleControl?.triggerEventHandler('ngModelChange', 'GameMaster');
+      .find(element => element.componentInstance.inputId() === 'activity-assignment-team');
+    expect(teamControl).toBeDefined();
+    teamControl?.triggerEventHandler('ngModelChange', gmTeam.id);
     fixture.detectChanges();
-    expect(component.assignmentRole()).toBe('GameMaster');
-    expect(component.assignmentRunId()).toBe(gmTeam.id);
-    component.confirmAssignment();
+    expect(component.canConfirmAssignment('Player')).toBe(false);
+    component.confirmAssignment('Player');
+    httpMock.expectNone(request => request.method === 'POST');
+
+    await fixture.whenStable();
+    const button = document.querySelector<HTMLButtonElement>('.assignment-role-actions app-button:nth-child(2) button');
+    if (!button) throw new Error('Missing game master action');
+    expect(button.disabled).toBe(false);
+    button.click();
     const req = httpMock.expectOne('/api/runs/20/seats');
     expect(req.request.body).toEqual({
-      participantId: availablePlayer.participantId,
+      participantId: row.participantId,
       role: 'GameMaster',
-      signupRole: availablePlayer.role,
+      signupRole: row.role,
       requireEligibleSignup: true,
     });
     req.flush(gmTeam);
     flushSchedules([customSchedule], signups);
+  });
+
+  it('selects the first team with a game-master seat when no team accepts players', () => {
+    const row = signups[0].signups.find(signup => signup.participantId === 30);
+    if (!row) throw new Error('Missing unassigned participant');
+    const gmTeam = { ...emptyRun, canUsePlayers: false };
+    const customSchedule = { ...schedule, runs: [gmTeam, { ...fullRun, canUsePlayers: false }] };
+    const fixture = renderLoaded([customSchedule], signups);
+    const component = fixture.componentInstance;
+
+    component.openAssignment(customSchedule, row);
+    expect(component.assignmentRunId()).toBe(gmTeam.id);
+    expect(component.assignmentRuns()).toEqual([gmTeam]);
+    expect(component.canConfirmAssignment('Player')).toBe(false);
+    expect(component.canConfirmAssignment('GameMaster')).toBe(true);
   });
 
   it('makes a roster player a game master without removing their seat', () => {
@@ -294,6 +321,64 @@ describe('ActivityDetailComponent', () => {
     expect(page.querySelector('[aria-label="activities.detailFlow.assignment.promotePerson"]')).toBeNull();
     expect(page.querySelector('.seats tbody')?.textContent).toContain(player.participantName);
     flushSchedules([{ ...customSchedule, runs: [changedTeam] }], signups);
+  });
+
+  it.each([1, 2])('confirms a full-team role swap with %i incumbent game master(s)', async count => {
+    const player = {
+      ...fullRun.seats[0],
+      participantId: 99,
+      participantName: 'Test Spiller',
+      seatNumber: 3,
+      role: 'Player' as const,
+    };
+    const incumbent = fullRun.seats[0];
+    const other = { ...incumbent, participantId: 12, participantName: 'Anden Spilleder', seatNumber: 2 };
+    const seats = count === 1 ? [incumbent, player] : [incumbent, other, player];
+    const team = { ...fullRun, seats };
+    const customSchedule = { ...schedule, runs: [team] };
+    const fixture = renderLoaded([customSchedule], signups);
+    const page = fixture.nativeElement as HTMLElement;
+    const promote = page.querySelector<HTMLButtonElement>(
+      '[aria-label="activities.detailFlow.assignment.replaceWithPerson"]',
+    );
+    expect(promote?.disabled).toBe(false);
+    promote?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const modal = document.querySelector<HTMLElement>('.ant-modal');
+    if (!modal) throw new Error('Missing replacement dialog');
+    const confirm = modal.querySelector<HTMLButtonElement>('button.ant-btn-primary');
+    if (!confirm) throw new Error('Missing confirmation action');
+    expect(confirm.disabled).toBe(count > 1);
+    httpMock.expectNone(request => request.method === 'PUT');
+
+    if (count > 1) {
+      const control = fixture.debugElement
+        .queryAll(By.directive(Select))
+        .find(element => element.componentInstance.inputId() === 'activity-replacement-game-master');
+      if (!control) throw new Error('Missing incumbent picker');
+      control.triggerEventHandler('ngModelChange', other.participantId);
+      fixture.detectChanges();
+    }
+
+    confirm.click();
+    const req = httpMock.expectOne(request => request.url === '/api/runs/21/seats/99/game-master');
+    const selected = count > 1 ? other : incumbent;
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.params.get('replaceGameMasterId')).toBe(String(selected.participantId));
+    const updated = {
+      ...team,
+      seats: team.seats.map(seat =>
+        seat.participantId === selected.participantId
+          ? { ...seat, role: 'Player' as const }
+          : seat.participantId === player.participantId
+            ? { ...seat, role: 'GameMaster' as const }
+            : seat,
+      ),
+    };
+    req.flush(updated);
+    flushSchedules([{ ...customSchedule, runs: [updated] }], signups);
+    expect(fixture.componentInstance.schedules()[0].runs[0].seats).toEqual(updated.seats);
   });
 
   it('cancels an occurrence and reloads every visible run with updated karma', () => {

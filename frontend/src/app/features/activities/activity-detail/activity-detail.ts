@@ -131,8 +131,6 @@ export class ActivityDetailComponent implements OnInit {
   public readonly scheduleForm = signal<ScheduleForm | null>(null);
   public readonly assignment = signal<Assignment | null>(null);
   public readonly assignmentRunId = signal<number | null>(null);
-  public readonly assignmentRole = signal<RunSeatRole>('Player');
-  protected readonly teamRoles: readonly RunSeatRole[] = ['Player', 'GameMaster'];
   public readonly assignmentError = signal<string | null>(null);
   public readonly assigning = signal(false);
   public readonly mayPlaceTeams = computed(() => this.auth.hasPrivilege(...TEAM_ASSIGNMENT_EDIT));
@@ -178,7 +176,7 @@ export class ActivityDetailComponent implements OnInit {
     const assignment = this.assignment();
     const signup = this.assignmentSignup();
     const schedule = this.schedules().find(item => item.id === assignment?.scheduleId);
-    return schedule && signup ? this.eligibleRuns(schedule, signup, this.assignmentRole()) : [];
+    return schedule && signup ? this.eligibleRuns(schedule, signup) : [];
   });
   public readonly pendingCancellation = signal<ActivitySchedule | null>(null);
   public readonly message = signal<PageMessage | null>(null);
@@ -386,15 +384,58 @@ export class ActivityDetailComponent implements OnInit {
       });
   }
 
-  public promoteSeat(run: Run, seat: RunSeat): void {
-    if (!this.canAssign() || this.busy() || this.assigning() || !run.needsGameMasters || seat.role !== 'Player') return;
+  protected readonly pendingGameMasterSwap = signal<{ run: Run; player: RunSeat } | null>(null);
+  protected readonly replacementGameMasterId = signal<number | null>(null);
+  protected readonly incumbentGameMasters = computed(() => {
+    const swap = this.pendingGameMasterSwap();
+    return swap ? sortedTeamSeats(swap.run.seats.filter(seat => seat.role === 'GameMaster')) : [];
+  });
+  protected readonly selectedIncumbent = computed(() =>
+    this.incumbentGameMasters().find(seat => seat.participantId === this.replacementGameMasterId()),
+  );
 
+  public promoteSeat(run: Run, seat: RunSeat): void {
+    if (
+      !this.canAssign() ||
+      this.busy() ||
+      this.assigning() ||
+      run.isCancelled ||
+      seat.role !== 'Player' ||
+      !this.activity()?.gameMastersPerTeam
+    )
+      return;
+
+    if (run.needsGameMasters) {
+      this.saveGameMaster(run, seat);
+      return;
+    }
+    const gameMasters = run.seats.filter(member => member.role === 'GameMaster');
+    if (!gameMasters.length) return;
+    this.replacementGameMasterId.set(gameMasters.length === 1 ? gameMasters[0].participantId : null);
+    this.pendingGameMasterSwap.set({ run, player: seat });
+  }
+
+  protected dismissGameMasterSwap(): void {
+    if (!this.busy()) this.pendingGameMasterSwap.set(null);
+  }
+
+  protected confirmGameMasterSwap(): void {
+    const swap = this.pendingGameMasterSwap();
+    const incumbent = this.selectedIncumbent();
+    if (!swap || !incumbent || !this.canAssign() || this.busy() || this.assigning()) return;
+    this.saveGameMaster(swap.run, swap.player, incumbent);
+  }
+
+  private saveGameMaster(run: Run, seat: RunSeat, incumbent?: RunSeat): void {
     this.busy.set(true);
     this.http
-      .put<Run>(`/api/runs/${run.id}/seats/${seat.participantId}/game-master`, null)
+      .put<Run>(`/api/runs/${run.id}/seats/${seat.participantId}/game-master`, null, {
+        params: incumbent ? { replaceGameMasterId: incumbent.participantId } : {},
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: updated => {
+          this.pendingGameMasterSwap.set(null);
           this.schedules.update(schedules =>
             schedules.map(schedule =>
               schedule.id !== updated.scheduleId
@@ -402,15 +443,21 @@ export class ActivityDetailComponent implements OnInit {
                 : { ...schedule, runs: schedule.runs.map(team => (team.id === updated.id ? updated : team)) },
             ),
           );
-          this.message.set({ type: 'success', key: 'activities.detailFlow.assignment.promoted' });
+          this.message.set({
+            type: 'success',
+            key: 'activities.detailFlow.assignment.' + (incumbent ? 'swappedGameMasters' : 'promoted'),
+          });
           this.loadSchedules();
         },
         error: err => {
-          const key = activityErrorKey(err, 'promotionFailed');
+          this.pendingGameMasterSwap.set(null);
+          const fallback = incumbent ? 'gameMasterSwapFailed' : 'promotionFailed';
+          const key = activityErrorKey(err, fallback);
           this.show(
             'error',
-            key === 'promotionFailed' ? 'activities.detailFlow.assignment.' + key : 'activities.messages.' + key,
+            key === fallback ? 'activities.detailFlow.assignment.' + key : 'activities.messages.' + key,
           );
+          if (incumbent && err.status === 409) this.loadSchedules();
         },
       });
   }
@@ -436,22 +483,35 @@ export class ActivityDetailComponent implements OnInit {
     if (row.isOnTeam || schedule.runs.some(run => run.seats.some(seat => seat.participantId === row.participantId))) {
       return 'alreadyAssigned';
     }
-    return this.teamRoles.some(role => this.eligibleRuns(schedule, row, role).length) ? null : 'noAvailableTeam';
+    return this.eligibleRuns(schedule, row).length ? null : 'noAvailableTeam';
   }
 
   public openAssignment(schedule: ActivitySchedule, row: SignupPoolRow): void {
     if (!this.canAssign() || this.busy() || this.assigning() || this.assignmentBlocker(schedule, row)) return;
-    this.assignmentRole.set('Player');
     this.assignmentError.set(null);
     this.assignment.set({ scheduleId: schedule.id, participantId: row.participantId, signupRole: row.role });
-    this.assignmentRunId.set(this.assignmentRuns()[0]?.id ?? null);
+    const runs = this.assignmentRuns();
+    this.assignmentRunId.set((runs.find(run => run.canUsePlayers) ?? runs[0])?.id ?? null);
   }
 
-  protected selectAssignmentRole(role: RunSeatRole): void {
-    this.assignmentRole.set(role);
-    const runs = this.assignmentRuns();
-    if (!runs.some(run => run.id === this.assignmentRunId())) this.assignmentRunId.set(runs[0]?.id ?? null);
+  protected selectAssignmentRun(runId: number | null): void {
+    this.assignmentRunId.set(runId);
     this.assignmentError.set(null);
+  }
+
+  protected readonly selectedAssignmentRun = computed(() =>
+    this.assignmentRuns().find(run => run.id === this.assignmentRunId()),
+  );
+
+  public canConfirmAssignment(role: RunSeatRole): boolean {
+    const run = this.selectedAssignmentRun();
+    return (
+      !!run &&
+      this.canAssign() &&
+      !this.busy() &&
+      !this.assigning() &&
+      (role === 'Player' ? run.canUsePlayers : run.needsGameMasters)
+    );
   }
 
   public dismissAssignment(): void {
@@ -461,25 +521,17 @@ export class ActivityDetailComponent implements OnInit {
     this.assignmentError.set(null);
   }
 
-  public confirmAssignment(): void {
+  public confirmAssignment(role: RunSeatRole): void {
     const selected = this.assignment();
-    const runId = this.assignmentRunId();
-    if (
-      !selected ||
-      !this.canAssign() ||
-      this.busy() ||
-      this.assigning() ||
-      !this.assignmentRuns().some(run => run.id === runId)
-    ) {
-      return;
-    }
+    const run = this.selectedAssignmentRun();
+    if (!selected || !run || !this.canConfirmAssignment(role)) return;
 
     this.assigning.set(true);
     this.assignmentError.set(null);
     this.http
-      .post<Run>(`/api/runs/${runId}/seats`, {
+      .post<Run>(`/api/runs/${run.id}/seats`, {
         participantId: selected.participantId,
-        role: this.assignmentRole(),
+        role,
         signupRole: selected.signupRole,
         requireEligibleSignup: true,
       })
@@ -503,7 +555,7 @@ export class ActivityDetailComponent implements OnInit {
       });
   }
 
-  private eligibleRuns(schedule: ActivitySchedule, row: SignupPoolRow, role: RunSeatRole): Run[] {
+  private eligibleRuns(schedule: ActivitySchedule, row: SignupPoolRow): Run[] {
     if (
       schedule.isCancelled ||
       row.isOnTeam ||
@@ -513,9 +565,7 @@ export class ActivityDetailComponent implements OnInit {
     ) {
       return [];
     }
-    return schedule.runs.filter(
-      run => !run.isCancelled && (role === 'Player' ? run.canUsePlayers : run.needsGameMasters),
-    );
+    return schedule.runs.filter(run => !run.isCancelled && (run.canUsePlayers || run.needsGameMasters));
   }
 
   // --- Signups and dragging existing seats between runs ---
