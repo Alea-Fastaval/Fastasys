@@ -1,9 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Controllers;
@@ -13,43 +14,101 @@ namespace Fastasys.ApiService.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class LogController(FastasysDbContext db) : ControllerBase
 {
+    private const string OperationPattern = @"^[A-Za-z0-9_]{1,64}\.[A-Za-z0-9_]{1,64}$";
+    private const string StatusMarker = " · HTTP ";
+
+    [HttpGet("operations")]
+    [Authorize(Policy = "LogView")]
+    public string[] GetOperations([FromServices] EndpointDataSource endpoints) =>
+        endpoints
+            .Endpoints.Select(endpoint => endpoint.Metadata.GetMetadata<ControllerActionDescriptor>())
+            .OfType<ControllerActionDescriptor>()
+            .Where(action => action.ControllerTypeInfo.AsType() != typeof(LogController))
+            .Select(action => $"{action.ControllerName}.{action.ActionName}")
+            .Where(operation => Regex.IsMatch(operation, OperationPattern))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
     [HttpGet]
     [Authorize(Policy = "LogView")]
-    public async Task<LogPage<LogEntry>> GetLogs(
+    public async Task<LogPage<DiagnosticLogRow>> GetLogs(
         [FromQuery, Range(1, 1_000_000)] int page = 1,
         [FromQuery, Range(1, 100)] int pageSize = 25,
         [FromQuery, StringLength(100)] string? filter = null,
         [FromQuery, Range(0, 5)] int logLevel = 3,
         [FromQuery] string[]? matchingEndpoints = null,
         [FromQuery] string[]? matchingStatuses = null,
+        [FromQuery, StringLength(100)] string? actor = null,
+        [FromQuery, RegularExpression(OperationPattern)] string? operation = null,
         CancellationToken ct = default
     )
     {
         var query = db.LogEntries.AsNoTracking().Where(entry => entry.Level >= logLevel);
+        if (!string.IsNullOrEmpty(operation))
+        {
+            var prefix = operation + StatusMarker;
+            query = query.Where(entry => entry.Message.StartsWith(prefix));
+        }
         if (!string.IsNullOrWhiteSpace(filter))
         {
             var term = filter.Trim().ToUpperInvariant();
             var endpoints = (matchingEndpoints ?? []).Take(64).ToArray();
             var codes = (matchingStatuses ?? []).Take(32).ToArray();
-            const string statusMarker = " · HTTP ";
             query = query.Where(entry =>
                 entry.Message.ToUpper().Contains(term)
                 || (
-                    entry.Message.Contains(statusMarker)
+                    entry.Message.Contains(StatusMarker)
                     && (
                         endpoints.Contains(entry.Message.Substring(0, Math.Max(0, entry.Message.IndexOf(" · "))))
                         || codes.Contains(
-                            entry.Message.Substring(entry.Message.IndexOf(statusMarker) + statusMarker.Length, 3)
+                            entry.Message.Substring(entry.Message.IndexOf(StatusMarker) + StatusMarker.Length, 3)
                         )
                     )
                 )
             );
         }
-        var total = await query.CountAsync(ct);
-        var items = await query
-            .OrderByDescending(entry => entry.Id)
+        var rows = query.Select(entry => new
+        {
+            entry.Id,
+            entry.Level,
+            entry.Message,
+            entry.DateTime,
+            entry.ActorUserId,
+            ActorName = db
+                .Users.Where(user => user.Id == entry.ActorUserId)
+                .Select(user => user.Username)
+                .FirstOrDefault(),
+        });
+        if (!string.IsNullOrWhiteSpace(actor))
+        {
+            var term = actor.Trim().ToUpperInvariant();
+            int? actorId = int.TryParse(
+                term.TrimStart('#'),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var id
+            )
+                ? id
+                : null;
+            rows = rows.Where(row =>
+                (actorId != null && row.ActorUserId == actorId)
+                || (row.ActorName != null && row.ActorName.ToUpper().Contains(term))
+            );
+        }
+
+        var total = await rows.CountAsync(ct);
+        var items = await rows.OrderByDescending(row => row.Id)
             .Skip(pageSize * (page - 1))
             .Take(pageSize)
+            .Select(row => new DiagnosticLogRow(
+                row.Id,
+                row.Level,
+                row.Message,
+                row.DateTime,
+                row.ActorUserId,
+                row.ActorName
+            ))
             .ToListAsync(ct);
         return new(items, total);
     }
@@ -191,6 +250,15 @@ public sealed class LogController(FastasysDbContext db) : ControllerBase
 }
 
 public sealed record LogPage<T>(IReadOnlyList<T> Items, int Total);
+
+public sealed record DiagnosticLogRow(
+    int Id,
+    int Level,
+    string Message,
+    DateTime DateTime,
+    int? ActorUserId,
+    string? ActorName
+);
 
 public sealed record AuditLogRow(
     long Id,

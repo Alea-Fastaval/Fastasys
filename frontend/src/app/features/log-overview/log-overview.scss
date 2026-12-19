@@ -34,6 +34,14 @@
   }
 }
 
+.log-operation {
+  inline-size: min(16rem, 100%);
+
+  app-select {
+    inline-size: 100%;
+  }
+}
+
 .compact-cell {
   white-space: nowrap;
 }

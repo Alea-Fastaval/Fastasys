@@ -98,6 +98,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.Entity<LogEntry>().HasIndex(entry => entry.DateTime);
+        modelBuilder.Entity<LogEntry>().HasIndex(entry => entry.ActorUserId);
         modelBuilder.Entity<AuditEntry>().HasIndex(entry => new { entry.OccurredAtUtc, entry.Id });
 
         modelBuilder.Entity<Schedule>()

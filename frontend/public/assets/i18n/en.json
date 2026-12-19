@@ -1635,7 +1635,11 @@
     "failure": "Something went wrong! Contact <a href=\"mailto:info@fastaval.dk\">info@fastaval.dk</a> with your photo for the organizer card and tell us where in the process it went wrong."
   },
   "log": {
-    "filter": "Search messages",
+    "filter": "Search events",
+    "diagnosticActor": "User",
+    "actorSearchPlaceholder": "Username or #id",
+    "operationLabel": "Operation",
+    "allOperations": "All operations",
     "loglevel": "Level",
     "minimumLevel": "Minimum level",
     "timestamp": "Time",
