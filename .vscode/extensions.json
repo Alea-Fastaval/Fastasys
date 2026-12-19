@@ -9,6 +9,7 @@
     "esbenp.prettier-vscode",
     "redhat.vscode-yaml",
     "github.vscode-github-actions",
-    "csharpier.csharpier-vscode"
+    "csharpier.csharpier-vscode",
+    "ryanluker.vscode-coverage-gutters"
   ]
 }

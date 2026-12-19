@@ -123,12 +123,37 @@ dotnet tool restore
 dotnet format Fastasys.slnx --verify-no-changes --no-restore
 dotnet build Fastasys.slnx --configuration Release --no-restore
 dotnet tool run dotnet-ef migrations has-pending-model-changes --project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --configuration Release --no-build
-dotnet test backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --no-build --no-restore
+dotnet test --project backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --no-build --no-restore
 npm run format:check --prefix frontend
 npm run lint --prefix frontend
 npm run test --prefix frontend
 npm run build:prod --prefix frontend
 ```
+
+## Code coverage
+
+In a pull request, open **Checks → Continuous Integration → Summary**. The Backend and
+Frontend test jobs show line and branch coverage separately. Download
+`backend-coverage` (Cobertura) or `frontend-coverage` (Cobertura and LCOV) from
+the workflow run's **Artifacts** section for per-file and line data. There is no
+minimum coverage threshold.
+
+To see covered and uncovered lines in VS Code, open the repository root and
+install the recommended [Coverage Gutters](https://marketplace.visualstudio.com/items?itemName=ryanluker.vscode-coverage-gutters)
+extension in the Dev Container (or on your machine if running outside it). Then
+generate reports in the same environment where VS Code opens the sources:
+
+```sh
+npm run test --prefix frontend
+dotnet test --project backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --results-directory backend/coverage --coverlet --coverlet-output-format cobertura --coverlet-include '[Fastasys.ApiService]*'
+```
+
+Open a source file and run **Coverage Gutters: Watch** from the Command Palette.
+Frontend output is in `frontend/coverage/fastasys`. Backend reports in
+`backend/coverage` are timestamped; remove old reports from that directory
+before regenerating to keep the editor from picking up stale coverage. For the
+same backend coverage as CI, provide `FASTASYS_TEST_POSTGRES` pointing to an
+isolated test PostgreSQL server; otherwise PostgreSQL-dependent tests do not run.
 
 ## CI
 

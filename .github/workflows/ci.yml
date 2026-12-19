@@ -76,7 +76,24 @@ jobs:
         if: matrix.check == 'Test'
         env:
           FASTASYS_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports['5432'] }};Database=postgres;Username=postgres;Password=fastasys-ci-only
-        run: dotnet test backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --no-build --no-restore
+        run: >-
+          dotnet test --project backend/tests/Fastasys.Tests/Fastasys.Tests.csproj
+          --configuration Release --no-build --no-restore
+          --results-directory "${{ github.workspace }}/backend/coverage"
+          --coverlet --coverlet-output-format cobertura
+          --coverlet-include '[Fastasys.ApiService]*'
+
+      - name: Summarize backend coverage
+        if: matrix.check == 'Test'
+        run: python3 .github/scripts/coverage-summary.py Backend backend/coverage/coverage.cobertura.*.xml
+
+      - name: Upload backend coverage
+        if: matrix.check == 'Test'
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: backend/coverage/coverage.cobertura.*.xml
+          if-no-files-found: error
 
       - name: Verify migrations are current
         if: matrix.check == 'Migrations'
@@ -119,6 +136,21 @@ jobs:
       - name: Test
         if: matrix.check == 'Test'
         run: npm run test
+
+      - name: Summarize frontend coverage
+        if: matrix.check == 'Test'
+        working-directory: .
+        run: python3 .github/scripts/coverage-summary.py Frontend frontend/coverage/fastasys/cobertura-coverage.xml
+
+      - name: Upload frontend coverage
+        if: matrix.check == 'Test'
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: |
+            frontend/coverage/fastasys/cobertura-coverage.xml
+            frontend/coverage/fastasys/lcov.info
+          if-no-files-found: error
 
       - name: Build
         if: matrix.check == 'Build'
