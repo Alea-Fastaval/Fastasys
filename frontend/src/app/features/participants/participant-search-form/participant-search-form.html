@@ -124,7 +124,36 @@
         </app-select>
       </div>
 
-      @for (field of otherTextFields; track field) {
+      @if (lodging(); as choices) {
+      <div class="form-field">
+        <label for="participant-search-form-lodging-room">{{ 'participants.search.lodgingRoom' | translate }}</label>
+        <app-select
+          inputId="participant-search-form-lodging-room"
+          name="lodgingRoomId"
+          [ngModel]="form().lodgingRoomId"
+          (ngModelChange)="setLodgingRoom($event)"
+        >
+          <app-select-option [value]="null" [label]="'participants.search.lodgingAnyRoom' | translate" />
+          @for (room of choices.rooms; track room.id) {
+          <app-select-option [value]="room.id" [label]="room.name" />
+          }
+        </app-select>
+      </div>
+      <div class="form-field">
+        <label for="participant-search-form-lodging-night">{{ 'participants.search.lodgingNight' | translate }}</label>
+        <app-select
+          inputId="participant-search-form-lodging-night"
+          name="lodgingNight"
+          [disabled]="form().lodgingRoomId === null"
+          [(ngModel)]="form().lodgingNight"
+        >
+          <app-select-option [value]="null" [label]="'participants.search.lodgingAnyNight' | translate" />
+          @for (night of lodgingNights(); track night.date) {
+          <app-select-option [value]="night.date" [label]="night.label" />
+          }
+        </app-select>
+      </div>
+      } @for (field of otherTextFields; track field) {
       <div class="form-field">
         <label [attr.for]="'participant-search-form-flag-' + field"
           >{{ 'participants.search.' + field | translate }}</label

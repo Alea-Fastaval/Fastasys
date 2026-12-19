@@ -59,6 +59,7 @@ export interface ParticipantCriteria {
   checkedInAt?: string;
   isCheckedIn?: boolean;
   notes?: string;
+  lodging?: { roomId: number; night?: string };
   // The Indgang section: only the rows set to "ja" or "nej"
   tickets?: TicketChoice[];
 }
@@ -347,6 +348,11 @@ export interface GameOption {
   titleEnglish: string;
 }
 
+export interface ParticipantLodgingSearchOptions {
+  rooms: { id: number; name: string }[];
+  nights: string[];
+}
+
 export interface ParticipantOptions {
   categories: ParticipantCategory[];
   organizerAreas: OrganizerArea[];
@@ -356,6 +362,7 @@ export interface ParticipantOptions {
   idCardTemplates: IdCardTemplateOption[];
   // The ticket types for the search box's Indgang section, in id order
   ticketTypes: TicketTypeOption[];
+  lodging?: ParticipantLodgingSearchOptions | null;
 }
 
 export interface IdCardTemplateOption {

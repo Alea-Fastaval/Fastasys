@@ -46,6 +46,18 @@ describe('toSearchStep (the previous system search box)', () => {
     });
   });
 
+  it('uses the room and date as one criterion and omits the date in an all-nights search', () => {
+    const form = { ...newSearchForm(), lodgingRoomId: 2, isCheckedIn: 'ja' as const };
+    expect(toSearchStep(form).criteria).toEqual({ lodging: { roomId: 2 }, isCheckedIn: true });
+    expect(toSearchStep({ ...form, lodgingNight: '2027-03-28' }).criteria).toEqual({
+      lodging: { roomId: 2, night: '2027-03-28' },
+      isCheckedIn: true,
+    });
+    expect(toSearchStep({ ...form, lodgingRoomId: null, lodgingNight: '2027-03-28' }).criteria).toEqual({
+      isCheckedIn: true,
+    });
+  });
+
   it('sends the Indgang rows set to ja or nej, in ticket type id order', () => {
     const form = { ...newSearchForm(), tickets: { 9: 'nej' as const, 2: 'ja' as const, 5: '' as const } };
 
@@ -98,6 +110,38 @@ describe('ParticipantSearchFormComponent', () => {
     // No ticket types, no Indgang section; the Mad section is left out (Fastasys's food is main's model)
     expect((fixture.nativeElement as HTMLElement).querySelector('fieldset.tickets')).toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('fieldset.meals')).toBeNull();
+  });
+
+  it('shows the lodging choices only when the server includes them, and submits a selected room and night', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ParticipantSearchFormComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ParticipantSearchFormComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const form = fixture.nativeElement as HTMLElement;
+    expect(form.querySelector('app-select[name=lodgingRoomId]')).toBeNull();
+
+    const night = '2027-03-28';
+    fixture.componentRef.setInput('lodging', { rooms: [{ id: 2, name: 'Hal 1' }], nights: [night] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    selectLabel(fixture, form.querySelector('app-select[name=lodgingRoomId]'), 'Hal 1');
+    const datePicker = form.querySelector('app-select[name=lodgingNight]');
+    const labels = selectOptions(fixture, datePicker).map(option => option.label);
+    expect(labels).toHaveLength(2);
+    const dateLabel = labels[1];
+    assert(typeof dateLabel === 'string');
+    selectLabel(fixture, datePicker, dateLabel);
+    const sent: CriteriaSearchStep[] = [];
+    fixture.componentInstance.searched.subscribe(step => sent.push(step));
+    form.querySelector<HTMLButtonElement>('button[type=submit]')?.click();
+    expect(sent[0].criteria).toEqual({ lodging: { roomId: 2, night } });
+
+    selectLabel(fixture, form.querySelector('app-select[name=lodgingRoomId]'), 'participants.search.lodgingAnyRoom');
+    expect(fixture.componentInstance.form().lodgingNight).toBeNull();
   });
 
   it('adds only selected ticket filters, supports no, and makes removed tickets available again', async () => {
