@@ -9,6 +9,7 @@ import {
   CriteriaSearchStep,
   OrganizerArea,
   ParticipantCategory,
+  ParticipantLodgingSearchOptions,
   ParticipantOptions,
   ParticipantRow,
   ParticipantSearchResult,
@@ -99,6 +100,7 @@ export class ParticipantsComponent {
   public readonly categories = signal<ParticipantCategory[]>([]);
   public readonly organizerAreas = signal<OrganizerArea[]>([]);
   public readonly ticketTypes = signal<TicketTypeOption[]>([]);
+  public readonly lodging = signal<ParticipantLodgingSearchOptions | null>(null);
 
   // The columns the user may add, by their name as the previous system lists them (asort)
   public readonly availableColumns = computed(() => {
@@ -262,6 +264,7 @@ export class ParticipantsComponent {
         this.categories.set(options.categories);
         this.organizerAreas.set(sortByDanish(options.organizerAreas, a => a.nameDanish));
         this.ticketTypes.set(options.ticketTypes);
+        this.lodging.set(options.lodging ?? null);
       },
       error: err => console.error('Failed to load participant options:', err),
     });

@@ -78,10 +78,13 @@ public sealed record ParticipantCriteria
     public string? CheckedInAt { get; init; }
     public bool? IsCheckedIn { get; init; }
     public string? Notes { get; init; }
+    public LodgingSearchCriterion? Lodging { get; init; }
 
     // The Indgang section: only the rows set to "ja" or "nej"
     public IReadOnlyList<TicketChoice>? Tickets { get; init; }
 }
+
+public sealed record LodgingSearchCriterion(int RoomId, DateOnly? Night = null);
 
 /// <summary>
 /// The participant searches of the previous system: the quick search in the page header (IndexController::main and
@@ -136,11 +139,22 @@ public static partial class ParticipantSearch
     // The previous system searchParticipants. With "And" every used field must match, with "Or" one of them. The previous system mixed the
     // two up: Fødselsdato and Kategori were always joined with "and", which with "Or" made them an alternative of
     // their own (fixed on 2026-11-11 with the other "Or" bug). No used fields finds everyone, as in the previous system.
-    public static IReadOnlyList<int> Advanced(IEnumerable<Participant> participants, ParticipantCriteria criteria, SearchLogic logic, int currentYear)
+    public static IReadOnlyList<int> Advanced(
+        IEnumerable<Participant> participants,
+        ParticipantCriteria criteria,
+        SearchLogic logic,
+        int currentYear,
+        IReadOnlySet<int>? lodgingParticipantIds = null
+    )
     {
         var predicates = Predicates(criteria, currentYear).ToList();
+        if (criteria.Lodging is not null)
+            predicates.Add(participant => lodgingParticipantIds?.Contains(participant.Id) == true);
         return participants
-            .Where(p => predicates.Count == 0 || (logic == SearchLogic.And ? predicates.All(match => match(p)) : predicates.Any(match => match(p))))
+            .Where(p =>
+                predicates.Count == 0
+                || (logic == SearchLogic.And ? predicates.All(match => match(p)) : predicates.Any(match => match(p)))
+            )
             .OrderBy(p => p.Id)
             .Select(p => p.Id)
             .ToList();

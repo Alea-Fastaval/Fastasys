@@ -1,4 +1,4 @@
-import { Component, inject, output, signal, input } from '@angular/core';
+import { Component, computed, inject, output, signal, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   BIRTH_DATE_RANGES,
@@ -9,6 +9,7 @@ import {
   ParticipantCategory,
   ParticipantCriteria,
   ParticipantLanguage,
+  ParticipantLodgingSearchOptions,
   SEARCH_COMBINATIONS,
   SEARCH_LOGICS,
   SearchCombination,
@@ -59,6 +60,8 @@ export interface SearchForm {
   isAnnulled: YesNoChoice;
   youthClub: string;
   organizerAreaId: number | null;
+  lodgingRoomId: number | null;
+  lodgingNight: string | null;
   game: string;
   checkedInAt: string;
   isCheckedIn: YesNoChoice;
@@ -98,6 +101,8 @@ export function newSearchForm(): SearchForm {
     isAnnulled: '',
     youthClub: '',
     organizerAreaId: null,
+    lodgingRoomId: null,
+    lodgingNight: null,
     game: '',
     checkedInAt: '',
     isCheckedIn: '',
@@ -147,6 +152,12 @@ export function toSearchStep(form: SearchForm): CriteriaSearchStep {
   for (const field of NUMBER_FIELDS) if (form[field] !== null) set[field] = form[field];
   if (form.activityLanguages.length > 0) criteria.activityLanguages = form.activityLanguages;
   if (criteria.birthDate !== undefined) criteria.birthDateRange = form.birthDateRange;
+  if (form.lodgingRoomId !== null) {
+    criteria.lodging = {
+      roomId: form.lodgingRoomId,
+      ...(form.lodgingNight === null ? {} : { night: form.lodgingNight }),
+    };
+  }
   // The keys are ticket type ids, so they come in id order
   const tickets = Object.entries(form.tickets)
     .filter(([, choice]) => choice !== '')
@@ -181,11 +192,33 @@ export class ParticipantSearchFormComponent {
   public readonly organizerAreas = input<OrganizerArea[]>([]);
   // In id order (the previous system getAllIndgang)
   public readonly ticketTypes = input<TicketTypeOption[]>([]);
+  public readonly lodging = input<ParticipantLodgingSearchOptions | null>(null);
   public readonly searched = output<CriteriaSearchStep>();
-  private readonly shortDay = translatedShortDay(inject(TranslationService));
+  private readonly i18n = inject(TranslationService);
+  private readonly shortDay = translatedShortDay(this.i18n);
+  protected readonly lodgingNights = computed(() => {
+    const format = new Intl.DateTimeFormat(this.i18n.currentLang(), {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    });
+    return (this.lodging()?.nights ?? []).map(date => ({
+      date,
+      label: format.format(new Date(date + 'T00:00:00Z')),
+    }));
+  });
 
   public readonly form = signal<SearchForm>(newSearchForm());
   public nextTicketId: number | null = null;
+
+  protected setLodgingRoom(roomId: number | null): void {
+    this.form.update(form => ({
+      ...form,
+      lodgingRoomId: roomId,
+      lodgingNight: roomId === null ? null : form.lodgingNight,
+    }));
+  }
 
   public availableTickets(): TicketTypeOption[] {
     const tickets = this.form().tickets;
