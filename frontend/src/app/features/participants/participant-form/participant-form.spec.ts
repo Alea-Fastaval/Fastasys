@@ -127,20 +127,19 @@ describe('newParticipantForm', () => {
     });
   });
 
-  it('sends Land, Arrangørområde, Scenarie and the languages, which the previous system ignored (fixed)', () => {
+  it('sends Land, Arrangørområde and the languages, which the previous system ignored (fixed)', () => {
     const dto = toFieldsDto(newParticipantForm(options.categories));
     // Danmark, nothing chosen and no language ticked (the server then gives dansk)
     expect(dto).toMatchObject({
       countryCode: 'DK',
       organizerAreaId: null,
-      gameActivityId: null,
       activityLanguages: [],
     });
   });
 });
 
 describe('toUpdateDto', () => {
-  it('sends both address lines, the languages, Land, Arrangørområde, Scenarie and Annulleret', () => {
+  it('sends both address lines, the languages, Land, Arrangørområde and Annulleret', () => {
     expect(toUpdateDto(toForm(existing))).toMatchObject({
       addressLine1: 'Testvej 1',
       addressLine2: '2. th',
@@ -150,7 +149,6 @@ describe('toUpdateDto', () => {
       youthClub: 'Klubben',
       countryCode: 'DK',
       organizerAreaId: null,
-      gameActivityId: null,
     });
   });
 });
@@ -273,15 +271,15 @@ describe('ParticipantFormComponent', () => {
     expect(flash).toHaveBeenLastCalledWith('error', 'participants.messages.createFailed');
   });
 
-  it('shows the activity languages, Land, Arrangørområde and Scenarie on the create form', async () => {
+  it('shows activity languages, country and organizer area, but does not show the legacy own-game field', async () => {
     const { element } = await setup(null);
     expect(element.querySelector('.languages')).not.toBeNull();
     expect(element.querySelector('app-select[name=countryCode]')).not.toBeNull();
     expect(element.querySelector('app-select[name=organizerAreaId]')).not.toBeNull();
-    expect(element.querySelector('app-select[name=gameActivityId]')).not.toBeNull();
+    expect(element.querySelector('app-select[name=gameActivityId]')).toBeNull();
   });
 
-  it('sorts the countries, areas and games in Danish order', async () => {
+  it('sorts countries and areas in Danish order', async () => {
     const unsorted: ParticipantOptions = {
       ...options,
       countries: [

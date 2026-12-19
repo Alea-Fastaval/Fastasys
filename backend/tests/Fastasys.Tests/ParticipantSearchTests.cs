@@ -197,14 +197,32 @@ public class ParticipantSearchTests
     }
 
     [Fact]
-    public void Advanced_LandAndScenarieMatchTheNames()
+    public void Advanced_ActivityMembershipCombinesWithOtherCriteriaAndNeverMatchesByAuthorship()
     {
-        // The previous system searched columns that no longer exist (fixed on 2026-11-11)
-        var game = new Activity { Id = 5, Title = "Skygger over Testby", Type = ActivityType.Scenario };
-        var people = new[] { P(1, "A", "A", p => p.Country = Sverige), P(2, "B", "B", p => { p.GameActivity = game; p.GameActivityId = 5; }), P(3, "C", "C") };
+        var activity = new Activity { Id = 5, Title = "Skygger over Testby", Type = ActivityType.Scenario };
+        var people = new[]
+        {
+            P(1, "A", "A", p => p.Country = Sverige),
+            P(2, "B", "B", p => { p.Country = Sverige; p.GameActivity = activity; p.GameActivityId = activity.Id; }),
+            P(3, "C", "C"),
+        };
+        var criteria = new ParticipantCriteria { Country = "sver", ActivityId = activity.Id };
+        var assigned = new HashSet<int> { 1, 3 };
 
-        Assert.Equal([1], ParticipantSearch.Advanced(people, new ParticipantCriteria { Country = "sver" }, SearchLogic.And, Year));
-        Assert.Equal([2], ParticipantSearch.Advanced(people, new ParticipantCriteria { Game = "skygger" }, SearchLogic.And, Year));
+        Assert.Equal([1], ParticipantSearch.Advanced(people, criteria, SearchLogic.And, Year, assignedActivityParticipantIds: assigned));
+        Assert.Equal([1, 2, 3], ParticipantSearch.Advanced(people, criteria, SearchLogic.Or, Year, assignedActivityParticipantIds: assigned));
+        Assert.Empty(ParticipantSearch.Advanced(people, new() { ActivityId = activity.Id }, SearchLogic.Or, Year));
+    }
+
+    [Fact]
+    public void Advanced_ActivityAndLodgingKeepSeparateMembershipSets()
+    {
+        var criteria = new ParticipantCriteria { ActivityId = 5, Lodging = new LodgingSearchCriterion(13) };
+        var activity = new HashSet<int> { 2, 3 };
+        var hall = new HashSet<int> { 1, 2 };
+
+        Assert.Equal([2], ParticipantSearch.Advanced(People, criteria, SearchLogic.And, Year, hall, activity));
+        Assert.Equal([1, 2, 3], ParticipantSearch.Advanced(People, criteria, SearchLogic.Or, Year, hall, activity));
     }
 
     [Fact]

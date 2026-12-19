@@ -1,237 +1,342 @@
-<app-card [title]="'participants.search.title' | translate">
-  <form class="search-form" (ngSubmit)="submit()">
-    <div class="form-grid">
-      <div class="form-field">
-        <label for="participant-search-form-id">{{ 'participants.search.id' | translate }}</label>
-        <app-input inputId="participant-search-form-id" name="id" [(ngModel)]="form().id" />
-      </div>
-
-      <div class="birth-date">
-        <div class="form-field range">
-          <label for="participant-search-form-birthDateRange">{{ 'participants.search.birthDate' | translate }}</label>
-          <app-select
-            inputId="participant-search-form-birthDateRange"
-            name="birthDateRange"
-            [(ngModel)]="form().birthDateRange"
-          >
-            @for (range of birthDateRanges; track range) {
-            <app-select-option [value]="range" [label]="('participants.search.birthDateRanges.' + range | translate)" />
-            }
-          </app-select>
-        </div>
-        <div class="form-field">
-          <label for="participant-search-form-birthDate"
-            >{{ 'participants.search.birthDatePlaceholder' | translate }}</label
-          >
-          <app-input inputId="participant-search-form-birthDate" name="birthDate" [(ngModel)]="form().birthDate" />
-        </div>
-      </div>
-
-      <div class="form-field">
-        <label for="participant-search-form-categoryId">{{ 'participants.search.category' | translate }}</label>
-        <app-select inputId="participant-search-form-categoryId" name="categoryId" [(ngModel)]="form().categoryId">
-          <app-select-option [value]="null" [label]="''" />
-          @for (category of categories(); track category.id) {
-          <app-select-option [value]="category.id" [label]="(category.name)" />
-          }
-        </app-select>
-      </div>
-
-      @for (field of personalTextFields; track field) {
-      <div class="form-field">
-        <label [attr.for]="'participant-search-form-flag-' + field"
-          >{{ 'participants.search.' + field | translate }}</label
-        >
-        <app-input [inputId]="'participant-search-form-flag-' + field" [name]="field" [(ngModel)]="form()[field]" />
-      </div>
-      }
-
-      <fieldset class="languages wide">
-        <legend>{{ 'participants.search.activityLanguages' | translate }}</legend>
-        @for (language of languages; track language) {
-        <app-checkbox
-          [name]="'language' + language"
-          [checked]="hasLanguage(language)"
-          (checkedChange)="toggleLanguage(language, $event)"
-          >{{ 'participants.search.languages.' + language | translate }}</app-checkbox
-        >
-        }
-      </fieldset>
-
-      @for (field of yesNoFields; track field.name) {
-      <div class="form-field">
-        <label [attr.for]="'participant-search-form-flag-' + field.name">{{ field.label | translate }}</label>
-        <app-select
-          [inputId]="'participant-search-form-flag-' + field.name"
-          [name]="field.name"
-          [(ngModel)]="form()[field.name]"
-        >
-          <app-select-option value="" [label]="''" />
-          <app-select-option value="nej" [label]="('participants.no' | translate)" />
-          <app-select-option value="ja" [label]="('participants.yes' | translate)" />
-        </app-select>
-      </div>
-      }
-
-      <div class="form-field">
-        <label for="participant-search-form-desiredHeroTasks"
-          >{{ 'participants.search.desiredHeroTasks' | translate }}</label
-        >
-        <app-input
-          inputId="participant-search-form-desiredHeroTasks"
-          type="number"
-          min="0"
-          max="10"
-          step="1"
-          name="desiredHeroTasks"
-          [(ngModel)]="form().desiredHeroTasks"
-        />
-      </div>
-
-      <div class="form-field">
-        <label for="participant-search-form-desiredActivities"
-          >{{ 'participants.search.desiredActivities' | translate }}</label
-        >
-        <app-input
-          inputId="participant-search-form-desiredActivities"
-          type="number"
-          min="0"
-          max="10"
-          step="1"
-          name="desiredActivities"
-          [(ngModel)]="form().desiredActivities"
-        />
-      </div>
-
-      <div class="form-field">
-        <label for="participant-search-form-youthClub">{{ 'participants.search.youthClub' | translate }}</label>
-        <app-input inputId="participant-search-form-youthClub" name="youthClub" [(ngModel)]="form().youthClub" />
-      </div>
-
-      <div class="form-field">
-        <label for="participant-search-form-organizerAreaId"
-          >{{ 'participants.search.organizerArea' | translate }}</label
-        >
-        <app-select
-          inputId="participant-search-form-organizerAreaId"
-          name="organizerAreaId"
-          [(ngModel)]="form().organizerAreaId"
-        >
-          <app-select-option [value]="null" [label]="''" />
-          @for (area of organizerAreas(); track area.id) {
-          <app-select-option [value]="area.id" [label]="(area.nameDanish)" />
-          }
-        </app-select>
-      </div>
-
-      @if (lodging(); as choices) {
-      <div class="form-field">
-        <label for="participant-search-form-lodging-room">{{ 'participants.search.lodgingRoom' | translate }}</label>
-        <app-select
-          inputId="participant-search-form-lodging-room"
-          name="lodgingRoomId"
-          [ngModel]="form().lodgingRoomId"
-          (ngModelChange)="setLodgingRoom($event)"
-        >
-          <app-select-option [value]="null" [label]="'participants.search.lodgingAnyRoom' | translate" />
-          @for (room of choices.rooms; track room.id) {
-          <app-select-option [value]="room.id" [label]="room.name" />
-          }
-        </app-select>
-      </div>
-      <div class="form-field">
-        <label for="participant-search-form-lodging-night">{{ 'participants.search.lodgingNight' | translate }}</label>
-        <app-select
-          inputId="participant-search-form-lodging-night"
-          name="lodgingNight"
-          [disabled]="form().lodgingRoomId === null"
-          [(ngModel)]="form().lodgingNight"
-        >
-          <app-select-option [value]="null" [label]="'participants.search.lodgingAnyNight' | translate" />
-          @for (night of lodgingNights(); track night.date) {
-          <app-select-option [value]="night.date" [label]="night.label" />
-          }
-        </app-select>
-      </div>
-      } @for (field of otherTextFields; track field) {
-      <div class="form-field">
-        <label [attr.for]="'participant-search-form-flag-' + field"
-          >{{ 'participants.search.' + field | translate }}</label
-        >
-        <app-input [inputId]="'participant-search-form-flag-' + field" [name]="field" [(ngModel)]="form()[field]" />
-      </div>
-      }
+<form class="search-form" (ngSubmit)="submit()">
+  <div class="search-content">
+    <p class="search-intro">{{ 'participants.search.intro' | translate }}</p>
+    @if (activities() !== null) {
+    <div class="activity-filter">
+      <label for="participant-search-activity">{{ 'participants.search.activity' | translate }}</label>
+      <app-select
+        inputId="participant-search-activity"
+        name="activityId"
+        ariaDescribedBy="participant-search-activity-hint"
+        searchable
+        clearable
+        [disabled]="!activityOptions().length"
+        [placeholder]="'participants.search.activityPlaceholder' | translate"
+        [options]="activityOptions()"
+        [ngModel]="form().activityId"
+        (ngModelChange)="change('activityId', $event)"
+      />
+      <p id="participant-search-activity-hint">{{ 'participants.search.activityHint' | translate }}</p>
     </div>
-
-    @if (ticketTypes().length > 0) {
-    <fieldset class="tickets">
-      <legend>{{ 'participants.search.tickets' | translate }}</legend>
-      <div class="ticket-picker">
-        <label for="participant-search-ticket-type">{{ 'participants.search.ticketType' | translate }}</label>
-        <app-select
-          inputId="participant-search-ticket-type"
-          name="nextTicketId"
-          [(ngModel)]="nextTicketId"
-          [disabled]="!availableTickets().length"
-        >
-          <app-select-option [value]="null" [label]="'participants.search.chooseTicket' | translate" />
-          @for (type of availableTickets(); track type.id) {
-          <app-select-option [value]="type.id" [label]="ticketText(type)" />
-          }
-        </app-select>
-        <app-button class="add-ticket-filter" [disabled]="nextTicketId === null" (click)="addTicket()">
-          {{ 'participants.search.addTicketFilter' | translate }}
-        </app-button>
-      </div>
-      @if (selectedTickets().length) {
-      <ul class="ticket-filters">
-        @for (type of selectedTickets(); track type.id) {
-        <li>
-          <label class="ticket-name" [for]="'participant-search-form-ticket-' + type.id">{{ ticketText(type) }}</label>
-          <app-select
-            class="ticket-choice"
-            [inputId]="'participant-search-form-ticket-' + type.id"
-            [name]="'ticket' + type.id"
-            [(ngModel)]="form().tickets[type.id]"
-          >
-            <app-select-option [value]="'ja'" [label]="'participants.yes' | translate" />
-            <app-select-option [value]="'nej'" [label]="'participants.no' | translate" />
-          </app-select>
-          <app-button
-            appearance="quiet"
-            class="remove-ticket-filter"
-            [ariaLabel]="('participants.search.removeTicketFilter' | translate) + ': ' + ticketText(type)"
-            (click)="removeTicket(type.id)"
-            >{{ 'participants.search.removeTicketFilter' | translate }}</app-button
-          >
-        </li>
-        }
-      </ul>
-      }
-    </fieldset>
     }
+    <details class="filter-group" [open]="counts().contact > 0">
+      <summary>
+        <span>{{ 'participants.search.groups.contact' | translate }}</span>
+        @if (counts().contact) { <span class="filter-count">{{ counts().contact }}</span> }
+      </summary>
+      <div class="group-content">
+        <div class="form-grid">
+          <div class="birth-date">
+            <div class="form-field range">
+              <label for="participant-search-form-birthDateRange"
+                >{{ 'participants.search.birthDate' | translate }}</label
+              >
+              <app-select
+                inputId="participant-search-form-birthDateRange"
+                name="birthDateRange"
+                [ngModel]="form().birthDateRange"
+                (ngModelChange)="change('birthDateRange', $event)"
+              >
+                @for (range of birthDateRanges; track range) {
+                <app-select-option
+                  [value]="range"
+                  [label]="('participants.search.birthDateRanges.' + range | translate)"
+                />
+                }
+              </app-select>
+            </div>
+            <div class="form-field">
+              <label for="participant-search-form-birthDate"
+                >{{ 'participants.search.birthDatePlaceholder' | translate }}</label
+              >
+              <app-input
+                inputId="participant-search-form-birthDate"
+                name="birthDate"
+                [ngModel]="form().birthDate"
+                (ngModelChange)="change('birthDate', $event)"
+              />
+            </div>
+          </div>
 
-    <hr />
+          <div class="form-field">
+            <label for="participant-search-form-categoryId">{{ 'participants.search.category' | translate }}</label>
+            <app-select
+              inputId="participant-search-form-categoryId"
+              name="categoryId"
+              [ngModel]="form().categoryId"
+              (ngModelChange)="change('categoryId', $event)"
+            >
+              <app-select-option [value]="null" [label]="''" />
+              @for (category of categories(); track category.id) {
+              <app-select-option [value]="category.id" [label]="(category.name)" />
+              }
+            </app-select>
+          </div>
+
+          @for (field of contactFields; track field) {
+          <div class="form-field">
+            <label [attr.for]="'participant-search-form-flag-' + field"
+              >{{ 'participants.search.' + field | translate }}</label
+            >
+            <app-input
+              [inputId]="'participant-search-form-flag-' + field"
+              [name]="field"
+              [ngModel]="form()[field]"
+              (ngModelChange)="change(field, $event ?? '')"
+            />
+          </div>
+          }
+          <ng-container
+            [ngTemplateOutlet]="yesNoFieldsTemplate"
+            [ngTemplateOutletContext]="{ $implicit: contactBooleans }"
+          />
+        </div>
+      </div>
+    </details>
+    <details class="filter-group" [open]="counts().role > 0">
+      <summary>
+        <span>{{ 'participants.search.groups.role' | translate }}</span>
+        @if (counts().role) { <span class="filter-count">{{ counts().role }}</span> }
+      </summary>
+      <div class="group-content">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="participant-search-form-organizerAreaId"
+              >{{ 'participants.search.organizerArea' | translate }}</label
+            >
+            <app-select
+              inputId="participant-search-form-organizerAreaId"
+              name="organizerAreaId"
+              [ngModel]="form().organizerAreaId"
+              (ngModelChange)="change('organizerAreaId', $event)"
+            >
+              <app-select-option [value]="null" [label]="''" />
+              @for (area of organizerAreas(); track area.id) {
+              <app-select-option [value]="area.id" [label]="(area.nameDanish)" />
+              }
+            </app-select>
+          </div>
+          <div class="form-field">
+            <label for="participant-search-form-desiredHeroTasks"
+              >{{ 'participants.search.desiredHeroTasks' | translate }}</label
+            >
+            <app-input
+              inputId="participant-search-form-desiredHeroTasks"
+              type="number"
+              min="0"
+              max="10"
+              step="1"
+              name="desiredHeroTasks"
+              [ngModel]="form().desiredHeroTasks"
+              (ngModelChange)="change('desiredHeroTasks', $event)"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="participant-search-form-desiredActivities"
+              >{{ 'participants.search.desiredActivities' | translate }}</label
+            >
+            <app-input
+              inputId="participant-search-form-desiredActivities"
+              type="number"
+              min="0"
+              max="10"
+              step="1"
+              name="desiredActivities"
+              [ngModel]="form().desiredActivities"
+              (ngModelChange)="change('desiredActivities', $event)"
+            />
+          </div>
+          <fieldset class="languages wide">
+            <legend>{{ 'participants.search.activityLanguages' | translate }}</legend>
+            @for (language of languages; track language) {
+            <app-checkbox
+              [name]="'language' + language"
+              [checked]="hasLanguage(language)"
+              (checkedChange)="toggleLanguage(language, $event)"
+              >{{ 'participants.search.languages.' + language | translate }}</app-checkbox
+            >
+            }
+          </fieldset>
+
+          <ng-container
+            [ngTemplateOutlet]="yesNoFieldsTemplate"
+            [ngTemplateOutletContext]="{ $implicit: roleBooleans }"
+          />
+        </div>
+      </div>
+    </details>
+    <details class="filter-group" [open]="counts().practical > 0">
+      <summary>
+        <span>{{ 'participants.search.groups.practical' | translate }}</span>
+        @if (counts().practical) { <span class="filter-count">{{ counts().practical }}</span> }
+      </summary>
+      <div class="group-content">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="participant-search-paid">{{ 'participants.search.amountPaid' | translate }}</label>
+            <app-input
+              inputId="participant-search-paid"
+              name="amountPaid"
+              [ngModel]="form().amountPaid"
+              (ngModelChange)="change('amountPaid', $event)"
+            />
+          </div>
+          <div class="form-field">
+            <label for="participant-search-notes">{{ 'participants.search.notes' | translate }}</label>
+            <app-input
+              inputId="participant-search-notes"
+              name="notes"
+              [ngModel]="form().notes"
+              (ngModelChange)="change('notes', $event)"
+            />
+          </div>
+          <ng-container
+            [ngTemplateOutlet]="yesNoFieldsTemplate"
+            [ngTemplateOutletContext]="{ $implicit: practicalBooleans }"
+          />
+          @if (lodging(); as choices) {
+          <div class="form-field">
+            <label for="participant-search-form-lodging-room"
+              >{{ 'participants.search.lodgingRoom' | translate }}</label
+            >
+            <app-select
+              inputId="participant-search-form-lodging-room"
+              name="lodgingRoomId"
+              [ngModel]="form().lodgingRoomId"
+              (ngModelChange)="setLodgingRoom($event)"
+            >
+              <app-select-option [value]="null" [label]="'participants.search.lodgingAnyRoom' | translate" />
+              @for (room of choices.rooms; track room.id) {
+              <app-select-option [value]="room.id" [label]="room.name" />
+              }
+            </app-select>
+          </div>
+          <div class="form-field">
+            <label for="participant-search-form-lodging-night"
+              >{{ 'participants.search.lodgingNight' | translate }}</label
+            >
+            <app-select
+              inputId="participant-search-form-lodging-night"
+              name="lodgingNight"
+              [disabled]="form().lodgingRoomId === null"
+              [ngModel]="form().lodgingNight"
+              (ngModelChange)="change('lodgingNight', $event)"
+            >
+              <app-select-option [value]="null" [label]="'participants.search.lodgingAnyNight' | translate" />
+              @for (night of lodgingNights(); track night.date) {
+              <app-select-option [value]="night.date" [label]="night.label" />
+              }
+            </app-select>
+          </div>
+          }
+        </div>
+        @if (ticketTypes().length > 0) {
+        <fieldset class="tickets">
+          <legend>{{ 'participants.search.tickets' | translate }}</legend>
+          <div class="ticket-picker">
+            <label for="participant-search-ticket-type">{{ 'participants.search.ticketType' | translate }}</label>
+            <app-select
+              inputId="participant-search-ticket-type"
+              name="nextTicketId"
+              [(ngModel)]="nextTicketId"
+              [disabled]="!availableTickets().length"
+            >
+              <app-select-option [value]="null" [label]="'participants.search.chooseTicket' | translate" />
+              @for (type of availableTickets(); track type.id) {
+              <app-select-option [value]="type.id" [label]="ticketText(type)" />
+              }
+            </app-select>
+            <app-button class="add-ticket-filter" [disabled]="nextTicketId === null" (click)="addTicket()">
+              {{ 'participants.search.addTicketFilter' | translate }}
+            </app-button>
+          </div>
+          @if (selectedTickets().length) {
+          <ul class="ticket-filters">
+            @for (type of selectedTickets(); track type.id) {
+            <li>
+              <label class="ticket-name" [for]="'participant-search-form-ticket-' + type.id"
+                >{{ ticketText(type) }}</label
+              >
+              <app-select
+                class="ticket-choice"
+                [inputId]="'participant-search-form-ticket-' + type.id"
+                [name]="'ticket' + type.id"
+                [ngModel]="form().tickets[type.id]"
+                (ngModelChange)="updateTicket(type.id, $event)"
+              >
+                <app-select-option [value]="'ja'" [label]="'participants.yes' | translate" />
+                <app-select-option [value]="'nej'" [label]="'participants.no' | translate" />
+              </app-select>
+              <app-button
+                appearance="quiet"
+                class="remove-ticket-filter"
+                [ariaLabel]="('participants.search.removeTicketFilter' | translate) + ': ' + ticketText(type)"
+                (click)="removeTicket(type.id)"
+                >{{ 'participants.search.removeTicketFilter' | translate }}</app-button
+              >
+            </li>
+            }
+          </ul>
+          }
+        </fieldset>
+        }
+      </div>
+    </details>
     <div class="logic">
       <div class="form-field">
         <label for="participant-search-form-logic">{{ 'participants.search.logic' | translate }}</label>
-        <app-select inputId="participant-search-form-logic" name="logic" [(ngModel)]="form().logic">
+        <app-select
+          inputId="participant-search-form-logic"
+          name="logic"
+          [ngModel]="form().logic"
+          (ngModelChange)="change('logic', $event)"
+        >
           @for (logic of logics; track logic) {
           <app-select-option [value]="logic" [label]="('participants.search.logics.' + logic | translate)" />
           }
         </app-select>
       </div>
-      <app-radio-group role="radiogroup" name="combination" [(ngModel)]="form().combination" class="combinations">
-        @for (combination of combinations; track combination) {
-        <ng-template radioChoice [value]="combination">
-          {{ 'participants.search.combinations.' + combination | translate }}
-        </ng-template>
-        }
-      </app-radio-group>
+      <div class="form-field">
+        <span id="participant-search-combination">{{ 'participants.search.combineWithResults' | translate }}</span>
+        <app-radio-group
+          role="radiogroup"
+          aria-labelledby="participant-search-combination"
+          name="combination"
+          [ngModel]="form().combination"
+          (ngModelChange)="change('combination', $event)"
+          class="combinations"
+        >
+          @for (combination of combinations; track combination) {
+          <ng-template radioChoice [value]="combination">
+            {{ 'participants.search.combinations.' + combination | translate }}
+          </ng-template>
+          }
+        </app-radio-group>
+      </div>
     </div>
-
-    <div class="form-actions">
-      <app-button appearance="primary" type="submit">{{ 'participants.search.submit' | translate }}</app-button>
+  </div>
+  <div class="form-actions">
+    <app-button appearance="quiet" (click)="reset()">{{ 'participants.search.resetDraft' | translate }}</app-button>
+    <app-button appearance="primary" icon="search" type="submit"
+      >{{ 'participants.search.submit' | translate }}</app-button
+    >
+  </div>
+  <ng-template #yesNoFieldsTemplate let-groupFields>
+    @for (field of yesNoFields; track field.name) { @if (groupFields.includes(field.name)) {
+    <div class="form-field">
+      <label [attr.for]="'participant-search-form-flag-' + field.name">{{ field.label | translate }}</label>
+      <app-select
+        [inputId]="'participant-search-form-flag-' + field.name"
+        [name]="field.name"
+        [ngModel]="form()[field.name]"
+        (ngModelChange)="change(field.name, $event)"
+      >
+        <app-select-option value="" [label]="''" />
+        <app-select-option value="nej" [label]="('participants.no' | translate)" />
+        <app-select-option value="ja" [label]="('participants.yes' | translate)" />
+      </app-select>
     </div>
-  </form>
-</app-card>
+    } }
+  </ng-template>
+</form>

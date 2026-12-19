@@ -1,12 +1,24 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
-import { Icon, Card, Input, Button, Checkbox, Select, Table } from '@shared/components';
+import { Icon, Card, Input, Button, Checkbox, Select, Table, Drawer } from '@shared/components';
 import {
   CriteriaSearchStep,
+  GameOption,
   OrganizerArea,
   ParticipantCategory,
   ParticipantLodgingSearchOptions,
@@ -31,11 +43,16 @@ import {
   columnsUsedBy,
   filterRows,
   parseSearch,
+  hasRetiredGameCriterion,
   serializeSearch,
   sortRows,
   toApiSteps,
 } from './participant-list';
-import { ParticipantSearchFormComponent } from './participant-search-form/participant-search-form';
+import {
+  activityOptionLabel,
+  filterCounts,
+  ParticipantSearchFormComponent,
+} from './participant-search-form/participant-search-form';
 
 // The previous system DataTables offers 10, 25, 50, 100 and All rows per page, 25 to start with; 0 is All here
 export const PAGE_SIZES = [10, 25, 50, 100, 0] as const;
@@ -62,6 +79,7 @@ interface SearchRequest {
     Input,
     TranslatePipe,
     ParticipantSearchFormComponent,
+    Drawer,
   ],
   providers: [QueryParamsService],
   templateUrl: './participants.html',
@@ -70,12 +88,21 @@ interface SearchRequest {
 export class ParticipantsComponent {
   private readonly http = inject(HttpClient);
   private readonly query = inject(QueryParamsService);
+  private readonly injector = inject(Injector);
+  private readonly searchTrigger = viewChild<ElementRef<HTMLSpanElement>>('advancedSearchTrigger');
   private readonly translation = inject(TranslationService);
   private readonly canEdit = inject(AuthService).hasPrivilege('participant_edit');
   // The previous system's "ID skabeloner" (Deltagere menu, Infonaut and Admin); the API asks for the right to edit participants
   public readonly mayEditIdCards = this.canEdit;
 
   public readonly steps = this.query.parsed('search', parseSearch);
+  protected readonly retiredSearch = computed(() => hasRetiredGameCriterion(this.steps() ?? []));
+  protected readonly initialSearch = computed(() => {
+    const steps = this.steps();
+    const step = steps?.[0];
+    return !this.retiredSearch() && steps?.length === 1 && step && 'criteria' in step ? step : null;
+  });
+  protected readonly drawerBodyStyle = { padding: '0', overflow: 'hidden' };
   private readonly chosenColumns = this.query.listOf('columns', LIST_COLUMNS);
   public readonly sortKey = this.query.oneOf('sort', SORT_KEYS);
   public readonly sortDirection = this.query.oneOf('dir', SORT_DIRECTIONS);
@@ -98,6 +125,30 @@ export class ParticipantsComponent {
   public readonly columnFilter = signal('');
   public readonly showSearch = computed(() => this.showSearchParam() === 'true');
   public readonly categories = signal<ParticipantCategory[]>([]);
+  protected readonly activities = signal<GameOption[] | null>(null);
+  protected readonly appliedChips = computed(() => {
+    if (this.retiredSearch()) return [];
+    this.translation.translations();
+    const lang = this.translation.currentLang();
+    return (this.steps() ?? []).flatMap(step => {
+      if ('quick' in step) return [];
+      const criteria = step.criteria;
+      const title = this.activities()?.find(activity => activity.id === criteria.activityId);
+      const counts = filterCounts(criteria);
+      const labels: string[] = [];
+      if (criteria.activityId != null) {
+        const name = title ? activityOptionLabel(title, lang) : '#' + criteria.activityId;
+        labels.push(this.translation.translate('participants.search.activity') + ': ' + name);
+      }
+      if (counts.contact)
+        labels.push(this.translation.translate('participants.search.groups.contact') + ' · ' + counts.contact);
+      if (counts.role) labels.push(this.translation.translate('participants.search.groups.role') + ' · ' + counts.role);
+      if (counts.practical)
+        labels.push(this.translation.translate('participants.search.groups.practical') + ' · ' + counts.practical);
+      return labels;
+    });
+  });
+  private optionsLoadingOrLoaded = false;
   public readonly organizerAreas = signal<OrganizerArea[]>([]);
   public readonly ticketTypes = signal<TicketTypeOption[]>([]);
   public readonly lodging = signal<ParticipantLodgingSearchOptions | null>(null);
@@ -125,8 +176,11 @@ export class ParticipantsComponent {
   });
 
   // Only a change of the searches or the columns fetches the list again
-  private readonly request = computed<SearchRequest>(
-    () => ({ steps: this.steps() ?? [], columns: [...new Set([...LOOKUP_COLUMNS, ...this.columns()])].sort() }),
+  private readonly request = computed<SearchRequest | null>(
+    () =>
+      this.retiredSearch()
+        ? null
+        : { steps: this.steps() ?? [], columns: [...new Set([...LOOKUP_COLUMNS, ...this.columns()])].sort() },
     {
       equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
     },
@@ -182,7 +236,30 @@ export class ParticipantsComponent {
 
   constructor() {
     effect(() => {
-      if (this.showSearch()) untracked(() => this.loadSearchOptions());
+      if (
+        this.showSearch() ||
+        (this.steps() ?? []).some(step => 'criteria' in step && step.criteria.activityId != null)
+      ) {
+        untracked(() => this.loadSearchOptions());
+      }
+    });
+
+    // The drawer can close through apply, Escape, its close button, or URL state.
+    // Restore the opener after its aria-expanded state and the drawer have been rendered.
+    let wasOpen = false;
+    effect(() => {
+      const open = this.showSearch();
+      if (wasOpen && !open) {
+        afterNextRender(
+          () => {
+            if (!this.showSearch()) {
+              this.searchTrigger()?.nativeElement.querySelector('button')?.focus({ preventScroll: true });
+            }
+          },
+          { injector: this.injector },
+        );
+      }
+      wasOpen = open;
     });
 
     toObservable(this.request)
@@ -190,6 +267,7 @@ export class ParticipantsComponent {
         switchMap(request => {
           this.rows.set(null);
           this.failed.set(false);
+          if (request === null) return of(null);
           return this.http
             .post<ParticipantSearchResult>('/api/participants/search', {
               steps: toApiSteps(request.steps),
@@ -253,31 +331,40 @@ export class ParticipantsComponent {
     this.query.update({ search: null });
   }
 
+  public closeSearch(): void {
+    this.query.update({ showSearch: null });
+  }
+
   public toggleSearch(): void {
     this.query.update({ showSearch: this.showSearch() ? null : 'true' });
   }
 
   private loadSearchOptions(): void {
-    if (this.categories().length > 0) return;
+    if (this.optionsLoadingOrLoaded) return;
+    this.optionsLoadingOrLoaded = true;
     this.http.get<ParticipantOptions>('/api/participants/options').subscribe({
       next: options => {
         this.categories.set(options.categories);
+        this.activities.set(options.activities?.length ? options.activities : null);
         this.organizerAreas.set(sortByDanish(options.organizerAreas, a => a.nameDanish));
         this.ticketTypes.set(options.ticketTypes);
         this.lodging.set(options.lodging ?? null);
       },
-      error: err => console.error('Failed to load participant options:', err),
+      error: err => {
+        this.optionsLoadingOrLoaded = false;
+        console.error('Failed to load participant options:', err);
+      },
     });
   }
 
   // The previous system search box: a new search replaces the searches so far; the others are combined with their result. The
   // columns of the fields searched on are added to the list.
   public search(step: CriteriaSearchStep): void {
-    const current = this.steps() ?? [];
+    const current = this.retiredSearch() ? [] : (this.steps() ?? []);
     const steps = step.combination === 'New' || current.length === 0 ? [step] : [...current, step];
     const columns = [...new Set([...this.columns(), ...columnsUsedBy(step.criteria)])];
     this.query.update({
-      search: serializeSearch(steps),
+      search: step.combination === 'New' && Object.keys(step.criteria).length === 0 ? null : serializeSearch(steps),
       columns: columns.join(','),
       showSearch: null,
     });

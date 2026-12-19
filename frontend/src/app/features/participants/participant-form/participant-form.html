@@ -269,21 +269,6 @@
             }
           </app-select>
         </div>
-
-        <div class="form-field wide">
-          <label for="participant-form-gameActivityId">{{ 'participants.fields.game' | translate }}</label>
-          <app-select
-            inputId="participant-form-gameActivityId"
-            name="gameActivityId"
-            [(ngModel)]="f.gameActivityId"
-            [placeholder]="('participants.noGame' | translate)"
-          >
-            <app-select-option [value]="null" [label]="('participants.noGame' | translate)" />
-            @for (game of games(); track game.id) {
-            <app-select-option [value]="game.id" [label]="(game.title)" />
-            }
-          </app-select>
-        </div>
       </div>
 
       <ng-template #yesNo let-name="name" let-label="label">

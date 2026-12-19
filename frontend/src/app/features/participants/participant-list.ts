@@ -225,6 +225,10 @@ export function columnsUsedBy(criteria: ParticipantCriteria): ListColumn[] {
 }
 
 // The searches are kept in the URL as JSON (?search=[...]); the session kept them in the previous system
+export function hasRetiredGameCriterion(steps: ParticipantSearchStep[]): boolean {
+  return steps.some(step => !('quick' in step) && !!step.criteria.game?.trim());
+}
+
 export function serializeSearch(steps: ParticipantSearchStep[]): string {
   return JSON.stringify(steps);
 }
@@ -321,6 +325,8 @@ function isCriteria(criteria: unknown): criteria is ParticipantCriteria {
   return Object.entries(criteria).every(([field, value]) => {
     if (TEXT_CRITERIA.includes(field)) return typeof value === 'string';
     if (NUMBER_CRITERIA.includes(field)) return Number.isInteger(value);
+    if (field === 'activityId')
+      return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= 2147483647;
     if (BOOLEAN_CRITERIA.includes(field)) return typeof value === 'boolean';
     if (field === 'birthDateRange') return (BIRTH_DATE_RANGES as readonly unknown[]).includes(value);
     if (field === 'activityLanguages') {

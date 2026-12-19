@@ -182,10 +182,6 @@ export class ParticipantDetailComponent {
       label: a.nameDanish,
     })),
   ]);
-  private readonly gameOptions = computed<SelectOption[]>(() => [
-    { value: null, label: null, labelKey: 'participants.noGame' },
-    ...sortByDanish(this.options()?.games ?? [], g => g.title).map(g => ({ value: g.id, label: g.title })),
-  ]);
   private readonly languageOptions: SelectOption[] = [
     { value: 'Danish', label: null, labelKey: 'participants.preferredLanguages.Danish' },
     { value: 'English', label: null, labelKey: 'participants.preferredLanguages.English' },
@@ -265,14 +261,6 @@ export class ParticipantDetailComponent {
       label: 'participants.fields.isAuthorOrDesigner',
       kind: 'yesNo',
       value: p => details(p).isAuthorOrDesigner,
-    },
-    {
-      field: 'gameActivityId',
-      label: 'participants.fields.game',
-      kind: 'select',
-      value: p => details(p).gameActivityId,
-      text: p => details(p).gameActivityTitle ?? '',
-      options: () => this.gameOptions(),
     },
     {
       field: 'extraVouchers',

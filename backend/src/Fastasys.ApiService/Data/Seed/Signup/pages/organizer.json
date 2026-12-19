@@ -98,62 +98,6 @@
                         "value": "id"
                     },
                     "required": "true"
-                },
-                {
-                    "type": "paragraph",
-                    "text": {
-                        "en": "",
-                        "da": "\u00a0"
-                    }
-                },
-                {
-                    "type": "text_input",
-                    "text": {
-                        "en": "What is the title of your scenario\/board game?",
-                        "da": "Hvad er titlen p\u00e5 dit scenarie\/br\u00e6tspil"
-                    },
-                    "infosys_id": "game_id",
-                    "display_logic": [
-                        {
-                            "type": "default",
-                            "status": "hidden"
-                        },
-                        {
-                            "type": "field_compare",
-                            "status": "required",
-                            "input": "work_area",
-                            "compare": "equals",
-                            "value": "1"
-                        },
-                        {
-                            "type": "field_compare",
-                            "status": "required",
-                            "input": "work_area",
-                            "compare": "equals",
-                            "value": "2"
-                        }
-                    ],
-                    "autocomplete": {
-                        "list": "game_titles",
-                        "mode": "exhaustive",
-                        "value": "id"
-                    },
-                    "required_if": [
-                        {
-                            "type": "field_compare",
-                            "status": "required",
-                            "input": "work_area",
-                            "compare": "equals",
-                            "value": "1"
-                        },
-                        {
-                            "type": "field_compare",
-                            "status": "required",
-                            "input": "work_area",
-                            "compare": "equals",
-                            "value": "2"
-                        }
-                    ]
                 }
             ]
         }

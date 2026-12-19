@@ -112,6 +112,27 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
     // --- The pages (getAllPages, getPage) ---
 
     [Fact]
+    public async Task ThePublicForm_DropsTheRetiredOwnGameFieldFromStoredDefinitions()
+    {
+        using var db = await FormAsync();
+        const string definition = """
+            {"order":3,"sections":[{"items":[
+                {"type":"text_input","infosys_id":"work_area"},
+                {"type":"text_input","infosys_id":"game_id","required":true}
+            ]}]}
+            """;
+        db.SignupFormPages.Add(new SignupFormPage { Key = "organizer", Definition = definition });
+        await db.SaveChangesAsync(Ct);
+
+        var page = Value(await Signup(db, OnTime).GetPage("organizer", Ct));
+        var section = Assert.IsType<JsonObject>(Assert.Single(page["sections"]!.AsArray()));
+        var item = Assert.IsType<JsonObject>(Assert.Single(section["items"]!.AsArray()));
+        Assert.Equal("work_area", (string?)item["infosys_id"]);
+        Assert.Equal(definition, await db.SignupFormPages.Where(p => p.Key == "organizer")
+            .Select(p => p.Definition).SingleAsync(Ct));
+    }
+
+    [Fact]
     public async Task ThePageList_IsInOrder_WithoutJuniorBeforeItOpens()
     {
         // The previous system skipped 'junior' before con.juniorsignup; the list gives the slug and order of the rest
@@ -381,9 +402,8 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
         // By code
         var codes = countries.Select(entry => entry.Key).ToList();
         Assert.True(codes.IndexOf("DK") < codes.IndexOf("SE"));
-        // The board games and scenarios, hidden ones too (the previous system: type braet or rolle)
-        Assert.Equal(["3", "7"], autocomplete["game_titles"]!.AsObject().Select(entry => entry.Key));
-        Assert.Equal("Board game", (string)autocomplete["game_titles"]!["7"]!["en"]!);
+        // The retired own-game field must not expose the old list, including hidden titles.
+        Assert.Null(autocomplete["game_titles"]);
     }
 
     [Fact]

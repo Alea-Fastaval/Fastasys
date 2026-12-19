@@ -99,15 +99,39 @@ describe('ParticipantsComponent (the previous system deltager/visalle and search
   });
 
   it('opens the search form from the navigation link', async () => {
-    const { harness, element, component } = await open('/participants?showSearch=true');
+    const { harness, component } = await open('/participants?showSearch=true');
     httpMock.expectOne('/api/participants/options').flush({ categories: [], organizerAreas: [], ticketTypes: [] });
     await answer(harness, search());
 
-    expect(element.querySelector('app-participant-search-form')).not.toBeNull();
+    expect(document.querySelector('app-participant-search-form')).not.toBeNull();
     component.toggleSearch();
     await settle(harness);
     expect(TestBed.inject(Router).url).toBe('/participants');
-    expect(element.querySelector('app-participant-search-form')).toBeNull();
+    expect(document.querySelector('app-participant-search-form')).toBeNull();
+  });
+
+  it('does not silently widen a retired search bookmark and runs an explicit replacement', async () => {
+    const encoded = encodeURIComponent('[{"criteria":{"game":"Old scenario"},"logic":"And","combination":"New"}]');
+    const { harness, element, component } = await open('/participants?search=' + encoded);
+    httpMock.expectNone('/api/participants/search');
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('participants.search.retiredOwnGame');
+    expect(element.querySelector('app-table')).toBeNull();
+
+    component.search({ criteria: { activityId: 7 }, logic: 'And', combination: 'New' });
+    await settle(harness);
+    httpMock.expectOne('/api/participants/options').flush({
+      categories: [],
+      organizerAreas: [],
+      ticketTypes: [],
+      activities: [{ id: 7, title: 'Testaktivitet', titleEnglish: 'Test activity' }],
+    });
+    const req = search();
+    expect(req.request.body.steps).toEqual([
+      { quick: null, criteria: { activityId: 7 }, logic: 'And', combination: 'New' },
+    ]);
+    await answer(harness, req, rows.slice(0, 1));
+    expect(element.querySelector('.applied-filter')?.textContent).toContain('Testaktivitet');
+    expect(element.querySelector('tbody tr')?.textContent).toContain('Anna Hansen');
   });
 
   it('filters the rows on the full name (fixed)', async () => {

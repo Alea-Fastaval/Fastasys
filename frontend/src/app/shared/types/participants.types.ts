@@ -55,7 +55,9 @@ export interface ParticipantCriteria {
   isAnnulled?: boolean;
   youthClub?: string;
   organizerAreaId?: number;
+  /** Only recognized in bookmarks, so obsolete own-game searches cannot silently return an unfiltered list. */
   game?: string;
+  activityId?: number;
   checkedInAt?: string;
   isCheckedIn?: boolean;
   notes?: string;
@@ -358,6 +360,7 @@ export interface ParticipantOptions {
   organizerAreas: OrganizerArea[];
   countries: Country[];
   games: GameOption[];
+  activities?: GameOption[];
   // The ID card templates for "Skabelon:", in id order
   idCardTemplates: IdCardTemplateOption[];
   // The ticket types for the search box's Indgang section, in id order
@@ -419,7 +422,6 @@ export interface ParticipantFieldsDto {
   countryCode: string;
   // null is "Intet arrangørområde" / "Intet scenarie/brætspil"
   organizerAreaId: number | null;
-  gameActivityId: number | null;
   // Only used when at least one is ticked
   activityLanguages: ParticipantLanguage[];
 }
