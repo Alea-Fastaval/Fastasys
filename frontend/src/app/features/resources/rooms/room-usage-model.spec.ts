@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type RoomUsageBooking,
+  bookingUsageWindow,
   formatUsageTime,
   positionBookings,
   roomHasBooking,
@@ -11,7 +12,17 @@ import {
 } from './room-usage-model';
 
 function booking(start: string, end: string): RoomUsageBooking {
-  return { roomId: 1, start, end, isExclusive: false, activityId: null, activityName: null, teamNumber: null };
+  return {
+    roomId: 1,
+    start,
+    end,
+    isExclusive: false,
+    activityId: null,
+    activityName: null,
+    teamNumber: null,
+    activityType: null,
+    bookingId: null,
+  };
 }
 
 describe('room usage day geometry', () => {
@@ -44,6 +55,21 @@ describe('room usage day geometry', () => {
       ),
     ).toBe(false);
     expect(roomHasBooking([booking('2027-03-25T12:14:00Z', '2027-03-25T12:16:00Z')], interval)).toBe(true);
+  });
+
+  it('trims to exact booking edges, clipping only at the festival-day boundary', () => {
+    const day = roomUsageInterval('2027-03-26T03:00:00Z', '2027-03-27T03:00:00Z');
+    if (!day) throw new Error('Missing fixture interval');
+    const before = booking('2027-03-26T02:25:00Z', '2027-03-26T02:55:00Z');
+    const afternoon = booking('2027-03-26T12:15:00Z', '2027-03-26T13:29:00Z');
+    const night = booking('2027-03-27T01:29:00Z', '2027-03-27T02:43:00Z');
+    expect(bookingUsageWindow([before], day)).toBeNull();
+    expect(bookingUsageWindow([afternoon, night], day)).toEqual(roomUsageInterval(afternoon.start, night.end));
+    const overnight = booking('2027-03-27T02:43:00Z', '2027-03-27T04:15:00Z');
+    expect(bookingUsageWindow([afternoon, overnight], day)).toEqual({
+      start: Date.parse(afternoon.start),
+      end: day.end,
+    });
   });
 
   it('clips display at the window, retains exact proportions, and separates overlapping bookings', () => {

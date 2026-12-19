@@ -94,54 +94,43 @@
     <ul class="legend" [attr.aria-label]="'resources.roomUsageLegend' | translate">
       <li><span class="key occupied" aria-hidden="true"></span>{{ 'resources.roomUsageExclusive' | translate }}</li>
       <li><span class="key shared" aria-hidden="true"></span>{{ 'resources.roomUsageShared' | translate }}</li>
-      <li><app-icon type="minus-circle" />{{ 'resources.roomNotBookable' | translate }}</li>
     </ul>
-    <span>{{ 'resources.roomUsageDayGuide' | translate }}</span>
+    <span>
+      @if (chartRangeLabel(); as range) {
+      <strong>{{ 'resources.roomUsageVisibleRange' | translate }} {{ range }}</strong> · } {{
+      'resources.roomUsageDayGuide' | translate }}
+    </span>
   </div>
-  @if (activeBooking(); as selected) {
-  <aside class="selection desktop" aria-live="polite">
-    <div>
-      <strong>{{ bookingLabel(selected.booking) }}</strong>
-      <span>{{ selected.room }} · {{ timeRange(selected.booking) }}</span>
-      @if (selected.booking.teamNumber !== null) {
-      <span>{{ 'resources.roomUsageTeam' | translate }} {{ selected.booking.teamNumber }}</span>
-      }
-    </div>
-    <div class="selection-actions">
-      @if (selected.booking.activityId !== null && mayViewActivity()) {
-      <a [routerLink]="['/activities', selected.booking.activityId]"
-        >{{ 'resources.roomUsageViewActivity' | translate }}</a
-      >
-      }
-      <app-button
-        icon="close"
-        iconOnly
-        [tooltip]="'resources.roomUsageClose' | translate"
-        (click)="activeBooking.set(null)"
-      />
-    </div>
-  </aside>
-  } @if (groups().length) {
+  @if (!chartWindow()) {
+  <p class="notice" role="status">{{ 'resources.roomUsageNoBookingsDay' | translate }}</p>
+  } @else if (groups().length) {
   <div
     class="timeline-scroll desktop"
     tabindex="0"
     role="region"
     [attr.aria-label]="'resources.roomUsageTimeline' | translate"
   >
-    <table class="timeline" [style.--slot-step]="100 / ticks().length + '%'">
+    <table class="timeline">
       <thead>
         <tr>
           <th scope="col" class="room-cell">{{ 'resources.roomName' | translate }}</th>
-          <th scope="col" class="clock-cell" [attr.aria-label]="'resources.roomUsageDayGuide' | translate">
-            @for (tick of ticks(); track tick.at; let i = $index) {
+          <th
+            scope="col"
+            class="clock-cell"
+            [attr.aria-label]="chartRangeLabel() + '. ' + ('resources.roomUsageDayGuide' | translate)"
+          >
+            @if (chartTimes(); as times) {
+            <span class="time-bound start" aria-hidden="true">{{ times.from }}</span>
+            <span class="time-bound end" aria-hidden="true">{{ times.to }}</span>
+            } @for (tick of ticks(); track tick.at) {
             <span
               class="time-tick"
               [style.left.%]="tick.offset"
-              [class.hour]="i % 2 === 0"
+              [class.hour]="tick.midnight || tick.label.endsWith(':00')"
               [class.midnight]="tick.midnight"
               aria-hidden="true"
             >
-              @if (i % 2 === 0) {
+              @if ((tick.midnight || tick.label.endsWith(':00')) && tick.offset > 4 && tick.offset < 93) {
               <span>{{ tick.label }}</span>
               }
             </span>
@@ -156,13 +145,12 @@
         </tr>
         @for (row of group.rows; track row.room.id) {
         <tr>
-          <th scope="row" class="room-cell" [class.unbookable]="!row.bookable">
-            {{ row.room.name }} @if (!row.bookable) {
-            <span class="room-status">{{ 'resources.roomNotBookable' | translate }}</span>
-            }
-          </th>
-          <td class="slot-cell" [class.unbookable]="!row.bookable">
+          <th scope="row" class="room-cell">{{ row.room.name }}</th>
+          <td class="slot-cell">
             <div class="slot-track" [style.height.rem]="row.lanes * 2.15 + 0.3">
+              <svg class="grid-guide" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+                <path [attr.d]="guidePath()" vector-effect="non-scaling-stroke" />
+              </svg>
               @for (item of row.positioned; track item) { @let booking = item.booking;
               <button
                 type="button"
@@ -172,10 +160,10 @@
                 [style.left.%]="item.offsetPercent"
                 [style.width.%]="item.widthPercent"
                 [style.top.rem]="item.lane * 2.15 + 0.2"
-                [attr.aria-pressed]="activeBooking()?.booking === booking"
+                aria-haspopup="dialog"
                 [attr.aria-label]="row.room.name + ': ' + bookingLabel(booking) + ', ' + timeRange(booking) + ', ' + ((booking.isExclusive ? 'resources.roomUsageExclusive' : 'resources.roomUsageShared') | translate)"
                 [appTooltip]="bookingLabel(booking) + ' · ' + timeRange(booking)"
-                (click)="activeBooking.set({booking, room: row.room.name})"
+                (click)="openBooking(booking, row.room.name, $event)"
               >
                 <span>{{ bookingLabel(booking) }}</span>
               </button>
@@ -193,33 +181,24 @@
   <div class="mobile">
     <h3>{{ 'resources.roomUsageAgenda' | translate }}</h3>
     @for (item of agenda(); track item) {
-    <details class="agenda-item">
-      <summary>
-        <span
-          class="key"
-          [class.occupied]="item.booking.isExclusive"
-          [class.shared]="!item.booking.isExclusive"
-          aria-hidden="true"
-        ></span>
-        <span>
-          <strong>{{ bookingLabel(item.booking) }}</strong>
-          <span>{{ timeRange(item.booking) }} · {{ item.room.name }}</span>
-        </span>
-      </summary>
-      <div class="agenda-details">
-        <span
-          >{{ item.venue }} · {{ (item.booking.isExclusive ? 'resources.roomUsageExclusive' :
-          'resources.roomUsageShared') | translate }}</span
-        >
-        @if (item.booking.teamNumber !== null) {
-        <span>{{ 'resources.roomUsageTeam' | translate }} {{ item.booking.teamNumber }}</span>
-        } @if (item.booking.activityId !== null && mayViewActivity()) {
-        <a [routerLink]="['/activities', item.booking.activityId]"
-          >{{ 'resources.roomUsageViewActivity' | translate }}</a
-        >
-        }
-      </div>
-    </details>
+    <button
+      type="button"
+      class="agenda-item"
+      aria-haspopup="dialog"
+      (click)="openBooking(item.booking, item.room.name, $event)"
+    >
+      <span
+        class="key"
+        [class.occupied]="item.booking.isExclusive"
+        [class.shared]="!item.booking.isExclusive"
+        aria-hidden="true"
+      ></span>
+      <span class="agenda-description">
+        <strong>{{ bookingLabel(item.booking) }}</strong>
+        <span>{{ timeRange(item.booking) }} · {{ item.room.name }}</span>
+      </span>
+      <span class="agenda-chevron" aria-hidden="true">›</span>
+    </button>
     } @empty {
     <p class="notice">{{ 'resources.roomUsageNoBookings' | translate }}</p>
     }
@@ -232,3 +211,74 @@
   <p class="notice" role="status">{{ 'resources.roomUsageUnconfigured' | translate }}</p>
   } }
 </section>
+
+<app-modal
+  [visible]="!!activeBooking()"
+  [title]="'resources.roomUsageBookingDetails' | translate"
+  [centered]="true"
+  [footer]="null"
+  width="min(32rem, calc(100vw - 1.5rem))"
+  (cancelled)="closeBooking()"
+>
+  <ng-template>
+    @if (activeBooking(); as selected) {
+    <article
+      class="booking-details"
+      tabindex="-1"
+      cdkFocusInitial
+      [attr.aria-label]="('resources.roomUsageBookingDetails' | translate) + ': ' + bookingLabel(selected.booking)"
+    >
+      <header>
+        @if (selected.booking.activityType; as type) {
+        <p class="booking-eyebrow">{{ 'activities.types.' + type | translate }}</p>
+        }
+        <h2>{{ bookingLabel(selected.booking) }}</h2>
+      </header>
+      <dl class="booking-summary">
+        <div>
+          <dt>{{ 'resources.roomName' | translate }}</dt>
+          <dd>{{ selected.room }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'resources.roomUsageStart' | translate }}</dt>
+          <dd><time [attr.datetime]="selected.booking.start">{{ bookingDate(selected.booking.start) }}</time></dd>
+        </div>
+        <div>
+          <dt>{{ 'resources.roomUsageEnd' | translate }}</dt>
+          <dd><time [attr.datetime]="selected.booking.end">{{ bookingDate(selected.booking.end) }}</time></dd>
+        </div>
+      </dl>
+      @if (bookingDetails.isLoading()) {
+      <p role="status">{{ 'resources.roomUsageLoadingDetails' | translate }}</p>
+      } @else if (bookingDetails.error()) {
+      <p role="alert">{{ 'resources.roomUsageDetailsUnavailable' | translate }}</p>
+      } @else if (bookingDetails.hasValue()) { @let details = bookingDetails.value();
+      <section class="booking-teams" [attr.aria-label]="'resources.roomUsageTeams' | translate">
+        <h3>{{ 'resources.roomUsageTeams' | translate }}</h3>
+        @for (team of details.teams; track team.number) {
+        <section class="booking-team" [class.current-team]="team.number === details.selectedTeamNumber">
+          <h4>
+            {{ 'resources.roomUsageTeam' | translate }} {{ team.number }} @if (team.roomName) { · {{ team.roomName }} }
+            @if (team.number === details.selectedTeamNumber) {
+            <small>{{ 'resources.roomUsageSelectedTeam' | translate }}</small>
+            }
+          </h4>
+          <ul>
+            @for (member of team.members; track $index) {
+            <li><span>{{ member.name }}</span><span>{{ 'runs.roleOptions.' + member.role | translate }}</span></li>
+            } @empty {
+            <li>{{ 'resources.roomUsageNoMembers' | translate }}</li>
+            }
+          </ul>
+        </section>
+        }
+      </section>
+      @if (selected.booking.activityId !== null) {
+      <a [routerLink]="['/activities', selected.booking.activityId]" (click)="closeBooking()">
+        {{ 'resources.roomUsageViewActivity' | translate }}
+      </a>
+      } }
+    </article>
+    }
+  </ng-template>
+</app-modal>

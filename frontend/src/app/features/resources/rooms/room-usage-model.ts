@@ -1,3 +1,5 @@
+import type { ActivityType } from '@shared/types/activities.types';
+import type { RunSeatRole } from '@shared/types/runs.types';
 import { CONVENTION_TIME_ZONE, toConventionTime } from '@shared/utils/convention-time';
 
 export interface RoomUsageBooking {
@@ -8,6 +10,17 @@ export interface RoomUsageBooking {
   readonly activityId: number | null;
   readonly activityName: string | null;
   readonly teamNumber: number | null;
+  readonly activityType: ActivityType | null;
+  readonly bookingId: number | null;
+}
+
+export interface RoomUsageDetails {
+  readonly selectedTeamNumber: number;
+  readonly teams: readonly {
+    readonly number: number;
+    readonly roomName: string | null;
+    readonly members: readonly { readonly name: string; readonly role: RunSeatRole }[];
+  }[];
 }
 
 export interface RoomUsageSnapshot {
@@ -77,6 +90,24 @@ export function roomHasBooking(bookings: readonly RoomUsageBooking[], interval: 
     const span = roomUsageInterval(booking.start, booking.end);
     return span !== null && span.start < interval.end && span.end > interval.start;
   });
+}
+
+export function bookingUsageWindow(
+  bookings: readonly RoomUsageBooking[],
+  festivalDay: RoomUsageInterval,
+): RoomUsageInterval | null {
+  let first = festivalDay.end;
+  let last = festivalDay.start;
+  for (const booking of bookings) {
+    const interval = roomUsageInterval(booking.start, booking.end);
+    if (!interval) continue;
+    const start = Math.max(interval.start, festivalDay.start);
+    const end = Math.min(interval.end, festivalDay.end);
+    if (end <= start) continue;
+    first = Math.min(first, start);
+    last = Math.max(last, end);
+  }
+  return last > first ? { start: first, end: last } : null;
 }
 
 export function positionBookings(

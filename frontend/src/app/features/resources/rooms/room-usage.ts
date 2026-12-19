@@ -2,16 +2,18 @@ import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Button, Checkbox, Icon, Input, Select, Tooltip } from '@shared/components';
+import { Button, Checkbox, Input, Modal, Select, Tooltip } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import type { Room } from '@shared/types';
 import { ACTIVITY_VIEW } from '@shared/types/module-privileges';
-import { datesBetween } from '@shared/utils/convention-time';
+import { CONVENTION_TIME_ZONE, datesBetween } from '@shared/utils/convention-time';
 import { mapForRoom, roomMaps } from './room-maps';
 import {
   type RoomUsageBooking,
+  type RoomUsageDetails,
   type RoomUsageSnapshot,
+  bookingUsageWindow,
   formatUsageTime,
   positionBookings,
   roomHasBooking,
@@ -25,7 +27,7 @@ type UsageRoom = Room & { readonly isBookable?: boolean };
 
 @Component({
   selector: 'app-room-usage',
-  imports: [Button, Checkbox, FormsModule, Icon, Input, RouterLink, Select, Tooltip, TranslatePipe],
+  imports: [Button, Checkbox, FormsModule, Input, Modal, RouterLink, Select, Tooltip, TranslatePipe],
   templateUrl: './room-usage.html',
   styleUrl: './room-usage.scss',
 })
@@ -43,6 +45,20 @@ export class RoomUsage {
   protected readonly to = signal<number | null>(null);
   protected readonly freeOnly = signal(false);
   protected readonly activeBooking = signal<{ booking: RoomUsageBooking; room: string } | null>(null);
+  private trigger: HTMLElement | null = null;
+  protected readonly bookingDetails = httpResource<RoomUsageDetails>(() => {
+    const id = this.activeBooking()?.booking.bookingId;
+    return id != null && this.mayViewActivity() ? '/api/rooms/usage/bookings/' + id : undefined;
+  });
+  private readonly bookableRooms = computed(() => this.rooms().filter(room => room.isBookable !== false));
+  private readonly bookableBookings = computed(() => {
+    const ids = new Set(this.bookableRooms().map(room => room.id));
+    return (this.snapshot()?.bookings ?? []).filter(booking => ids.has(booking.roomId));
+  });
+  protected readonly chartWindow = computed(() => {
+    const day = this.window();
+    return day ? bookingUsageWindow(this.bookableBookings(), day) : null;
+  });
   protected readonly data = httpResource<RoomUsageSnapshot>(() => {
     const day = this.day();
     return { url: '/api/rooms/usage', params: day ? { day } : undefined };
@@ -77,14 +93,36 @@ export class RoomUsage {
     ...roomMaps.map(map => ({ value: map.id, label: this.i18n.translate(map.siteLabelKey) })),
   ]);
   protected readonly ticks = computed(() => {
-    const window = this.window();
-    if (!window) return [];
-    return usageTicks(window, 30).map(at => ({
-      at,
-      offset: (100 * (at - window.start)) / (window.end - window.start),
-      label: usageClockTime(at),
-      midnight: at === this.midnight(),
-    }));
+    const day = this.window();
+    const chart = this.chartWindow();
+    if (!day || !chart) return [];
+    const size = chart.end - chart.start;
+    return usageTicks(day, 30)
+      .filter(at => at > chart.start && at < chart.end)
+      .map(at => ({
+        at,
+        offset: (100 * (at - chart.start)) / size,
+        label: usageClockTime(at),
+        midnight: at === this.midnight(),
+      }));
+  });
+  protected readonly guidePath = computed(() =>
+    this.ticks()
+      .map(tick => 'M' + tick.offset * 10 + ' 0V100')
+      .join(' '),
+  );
+  protected readonly chartTimes = computed(() => {
+    const chart = this.chartWindow();
+    const date = this.snapshot()?.day;
+    if (!chart || !date) return null;
+    return {
+      from: formatUsageTime(new Date(chart.start).toISOString(), date),
+      to: formatUsageTime(new Date(chart.end).toISOString(), date),
+    };
+  });
+  protected readonly chartRangeLabel = computed(() => {
+    const times = this.chartTimes();
+    return times ? times.from + '–' + times.to : '';
   });
   protected readonly clockOptions = computed(() => {
     const window = this.window();
@@ -129,7 +167,7 @@ export class RoomUsage {
   });
   private readonly groupedBookings = computed(() => {
     const map = new Map<number, RoomUsageBooking[]>();
-    for (const booking of this.snapshot()?.bookings ?? []) {
+    for (const booking of this.bookableBookings()) {
       const row = map.get(booking.roomId) ?? [];
       row.push(booking);
       map.set(booking.roomId, row);
@@ -138,12 +176,11 @@ export class RoomUsage {
   });
   private readonly matchingRooms = computed(() => {
     const query = this.query().trim().toLocaleLowerCase(this.i18n.currentLang());
-    return this.rooms()
+    return this.bookableRooms()
       .map(room => ({
         room,
         venue: mapForRoom(room),
         bookings: this.groupedBookings().get(room.id) ?? [],
-        bookable: room.isBookable !== false,
       }))
       .filter(({ room, venue }) => {
         if (this.venue() !== null && venue?.id !== this.venue()) return false;
@@ -157,10 +194,10 @@ export class RoomUsage {
   protected readonly freeRooms = computed(() => {
     const interval = this.interval();
     if (!interval) return [];
-    return this.matchingRooms().filter(({ bookings, bookable }) => bookable && !roomHasBooking(bookings, interval));
+    return this.matchingRooms().filter(({ bookings }) => !roomHasBooking(bookings, interval));
   });
   protected readonly groups = computed(() => {
-    const window = this.window();
+    const window = this.chartWindow();
     if (!window) return [];
     const rows = (this.freeOnly() && this.interval() ? this.freeRooms() : this.matchingRooms()).map(row => {
       const positioned = positionBookings(row.bookings, window);
@@ -205,6 +242,29 @@ export class RoomUsage {
     this[endpoint].set(value);
     this.activeBooking.set(null);
     if (!this.interval()) this.freeOnly.set(false);
+  }
+
+  protected openBooking(booking: RoomUsageBooking, room: string, event: Event): void {
+    this.trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.activeBooking.set({ booking, room });
+  }
+
+  protected closeBooking(): void {
+    this.activeBooking.set(null);
+    const trigger = this.trigger;
+    this.trigger = null;
+    if (trigger?.isConnected) requestAnimationFrame(() => trigger.focus());
+  }
+
+  protected bookingDate(instant: string): string {
+    return new Intl.DateTimeFormat(this.i18n.currentLang(), {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: CONVENTION_TIME_ZONE,
+    }).format(new Date(instant));
   }
 
   protected timeRange(booking: RoomUsageBooking): string {
