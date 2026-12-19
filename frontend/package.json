@@ -41,7 +41,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "angular-eslint": "22.8.0",
     "eslint": "10.16.0",
-    "jsdom": "31.0.1",
+    "jsdom": "31.3.0",
     "less": "4.9.1",
     "prettier": "3.10.2",
     "typescript": "6.0.3",
