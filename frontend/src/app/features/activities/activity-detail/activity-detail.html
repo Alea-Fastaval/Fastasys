@@ -532,26 +532,14 @@
 >
   <ng-template>
     @if (assignmentSignup(); as row) {
-    <form class="assignment-form" (ngSubmit)="confirmAssignment()">
+    <div class="assignment-form">
       <p class="assignment-person"><strong>{{ row.name }}</strong></p>
-      <label for="activity-assignment-role">{{ 'activities.detailFlow.assignment.selectRole' | translate }}</label>
-      <app-select
-        inputId="activity-assignment-role"
-        name="assignmentRole"
-        [ngModel]="assignmentRole()"
-        (ngModelChange)="selectAssignmentRole($event)"
-        [disabled]="assigning()"
-      >
-        @for (role of teamRoles; track role) {
-        <app-select-option [value]="role" [label]="'runs.roleOptions.' + role | translate" />
-        }
-      </app-select>
       <label for="activity-assignment-team">{{ 'activities.detailFlow.assignment.selectTeam' | translate }}</label>
       <app-select
         inputId="activity-assignment-team"
         name="assignmentTeam"
         [ngModel]="assignmentRunId()"
-        (ngModelChange)="assignmentRunId.set($event)"
+        (ngModelChange)="selectAssignmentRun($event)"
         [disabled]="assigning() || !assignmentRuns().length"
       >
         @for (run of assignmentRuns(); track run.id) {
@@ -566,15 +554,29 @@
       } @if (assignmentError(); as error) {
       <p class="assignment-error" role="alert">{{ error | translate }}</p>
       }
-      <div class="form-actions">
-        <app-button appearance="quiet" [disabled]="assigning()" (click)="dismissAssignment()">
+      <div class="assignment-actions">
+        <div class="assignment-role-actions">
+          <app-button
+            appearance="primary"
+            [disabled]="!canConfirmAssignment('Player')"
+            (click)="confirmAssignment('Player')"
+          >
+            {{ 'activities.detailFlow.assignment.assignAsPlayer' | translate }}
+          </app-button>
+          <app-button
+            appearance="primary"
+            icon="crown"
+            [disabled]="!canConfirmAssignment('GameMaster')"
+            (click)="confirmAssignment('GameMaster')"
+          >
+            {{ 'activities.detailFlow.assignment.assignAsGameMaster' | translate }}
+          </app-button>
+        </div>
+        <app-button appearance="secondary" [disabled]="assigning()" (click)="dismissAssignment()">
           {{ 'activities.buttons.cancel' | translate }}
         </app-button>
-        <app-button appearance="primary" type="submit" [disabled]="assigning() || assignmentRunId() === null">
-          {{ 'activities.detailFlow.assignment.title' | translate }}
-        </app-button>
       </div>
-    </form>
+    </div>
     }
   </ng-template>
 </app-modal>
