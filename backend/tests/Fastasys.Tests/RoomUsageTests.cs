@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -89,7 +90,13 @@ public sealed class RoomUsageTests(TestWebApplicationFactory factory) : IClassFi
             factory.Services.GetRequiredService<IAuthorizationService>()
         )
         {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("privilege", "activity_view")], "test")),
+                },
+            },
         };
         var result = await controller.Get(saturday, Ct);
         var page = Assert.IsType<RoomUsageDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
@@ -123,6 +130,24 @@ public sealed class RoomUsageTests(TestWebApplicationFactory factory) : IClassFi
                 Assert.Null(row.BookingId);
             }
         );
+
+        controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim("privilege", "room_view")], "test")
+        );
+        var roomOnlyResult = await controller.Get(saturday, Ct);
+        var roomOnly = Assert.IsType<RoomUsageDto>(Assert.IsType<OkObjectResult>(roomOnlyResult.Result).Value);
+        Assert.Equal(
+            page.Bookings.Select(row => (row.RoomId, row.Start, row.End)),
+            roomOnly.Bookings.Select(row => (row.RoomId, row.Start, row.End))
+        );
+        Assert.All(roomOnly.Bookings, row =>
+        {
+            Assert.Null(row.ActivityId);
+            Assert.Null(row.ActivityName);
+            Assert.Null(row.TeamNumber);
+            Assert.Null(row.ActivityType);
+            Assert.Null(row.BookingId);
+        });
     }
 
     [PostgresFact]

@@ -1,19 +1,30 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Button, Checkbox, Input, Modal, Select, Tooltip } from '@shared/components';
+import { Button, Checkbox, Input, Select, Tooltip } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import type { Room } from '@shared/types';
 import { ACTIVITY_VIEW } from '@shared/types/module-privileges';
-import { CONVENTION_TIME_ZONE, datesBetween } from '@shared/utils/convention-time';
+import { datesBetween } from '@shared/utils/convention-time';
 import { mapForRoom, roomMaps } from './room-maps';
 import {
   type RoomUsageBooking,
   type RoomUsageDetails,
   type RoomUsageSnapshot,
   bookingUsageWindow,
+  formatBookingTimes,
   formatUsageTime,
   positionBookings,
   roomHasBooking,
@@ -27,7 +38,7 @@ type UsageRoom = Room & { readonly isBookable?: boolean };
 
 @Component({
   selector: 'app-room-usage',
-  imports: [Button, Checkbox, FormsModule, Input, Modal, RouterLink, Select, Tooltip, TranslatePipe],
+  imports: [Button, Checkbox, FormsModule, Input, RouterLink, Select, Tooltip, TranslatePipe],
   templateUrl: './room-usage.html',
   styleUrl: './room-usage.scss',
 })
@@ -45,6 +56,17 @@ export class RoomUsage {
   protected readonly to = signal<number | null>(null);
   protected readonly freeOnly = signal(false);
   protected readonly activeBooking = signal<{ booking: RoomUsageBooking; room: string } | null>(null);
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('bookingDialog');
+  private readonly dialogVisibility = afterRenderEffect(() => {
+    const dialog = this.dialog().nativeElement;
+    if (this.activeBooking() && !dialog.open) dialog.showModal();
+    else if (!this.activeBooking() && dialog.open) dialog.close();
+  });
+  protected readonly bookingTimes = computed(() => {
+    const selection = this.activeBooking();
+    const locale = this.i18n.currentLang() === 'da' ? 'da-DK' : 'en-GB';
+    return selection ? formatBookingTimes(selection.booking, locale) : null;
+  });
   private trigger: HTMLElement | null = null;
   protected readonly bookingDetails = httpResource<RoomUsageDetails>(() => {
     const id = this.activeBooking()?.booking.bookingId;
@@ -245,22 +267,13 @@ export class RoomUsage {
     this.activeBooking.set({ booking, room });
   }
 
-  protected closeBooking(): void {
+  protected closeBooking(event?: Event): void {
+    event?.preventDefault();
+    this.dialog().nativeElement.close();
     this.activeBooking.set(null);
     const trigger = this.trigger;
     this.trigger = null;
     if (trigger?.isConnected) requestAnimationFrame(() => trigger.focus());
-  }
-
-  protected bookingDate(instant: string): string {
-    return new Intl.DateTimeFormat(this.i18n.currentLang(), {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: CONVENTION_TIME_ZONE,
-    }).format(new Date(instant));
   }
 
   protected timeRange(booking: RoomUsageBooking): string {
@@ -270,6 +283,9 @@ export class RoomUsage {
   }
 
   protected bookingLabel(booking: RoomUsageBooking): string {
-    return booking.activityName?.trim() || this.i18n.translate('resources.roomUsageOccupied');
+    return (
+      (this.mayViewActivity() ? booking.activityName?.trim() : null) ||
+      this.i18n.translate('resources.roomUsageOccupied')
+    );
   }
 }

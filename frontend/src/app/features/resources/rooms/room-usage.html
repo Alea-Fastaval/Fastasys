@@ -208,73 +208,72 @@
   } }
 </section>
 
-<app-modal
-  [visible]="!!activeBooking()"
-  [title]="'resources.roomUsageBookingDetails' | translate"
-  [centered]="true"
-  [footer]="null"
-  width="min(32rem, calc(100vw - 1.5rem))"
-  (cancelled)="closeBooking()"
+<dialog
+  #bookingDialog
+  class="booking-dialog"
+  aria-labelledby="room-usage-booking-title"
+  (cancel)="closeBooking($event)"
 >
-  <ng-template>
-    @if (activeBooking(); as selected) {
-    <article
-      class="booking-details"
-      tabindex="-1"
-      cdkFocusInitial
-      [attr.aria-label]="('resources.roomUsageBookingDetails' | translate) + ': ' + bookingLabel(selected.booking)"
-    >
-      <header>
-        @if (selected.booking.activityType; as type) {
-        <p class="booking-eyebrow">{{ 'activities.types.' + type | translate }}</p>
+  @if (activeBooking(); as selected) {
+  <header class="booking-header">
+    <div>
+      @if (mayViewActivity() && selected.booking.activityType; as type) {
+      <span class="booking-category">{{ 'activities.types.' + type | translate }}</span>
+      }
+      <h2 id="room-usage-booking-title" tabindex="-1" autofocus>{{ bookingLabel(selected.booking) }}</h2>
+      @if (bookingTimes(); as times) {
+      <p class="booking-metadata">
+        <strong>{{ selected.room }}</strong><span aria-hidden="true"> · </span>
+        <span class="booking-times">
+          <time [attr.datetime]="selected.booking.start">{{ times.startLabel }}</time><span>–</span
+          ><time [attr.datetime]="selected.booking.end">{{ times.endLabel }}</time>
+        </span>
+      </p>
+      }
+    </div>
+    <app-button
+      appearance="quiet"
+      icon="close"
+      iconOnly
+      [ariaLabel]="'resources.roomUsageCloseDetails' | translate"
+      (click)="closeBooking()"
+    />
+  </header>
+  @if (mayViewActivity() && selected.booking.bookingId !== null) { @if (bookingDetails.isLoading()) {
+  <p class="booking-message" role="status">{{ 'resources.roomUsageLoadingDetails' | translate }}</p>
+  } @else if (bookingDetails.error()) {
+  <p class="booking-message" role="alert">{{ 'resources.roomUsageDetailsUnavailable' | translate }}</p>
+  } @else if (bookingDetails.hasValue()) { @let details = bookingDetails.value();
+  <section class="booking-teams" [attr.aria-label]="'resources.roomUsageTeams' | translate">
+    @for (team of details.teams; track team.number) {
+    <section class="booking-team">
+      <header class="booking-team-heading">
+        <h3>
+          {{ 'resources.roomUsageTeam' | translate }} {{ team.number }} @if (team.roomName) { · {{ team.roomName }} }
+        </h3>
+        @if (team.number === details.selectedTeamNumber) {
+        <span class="booking-current-team"
+          ><span aria-hidden="true">✓</span> {{ 'resources.roomUsageSelectedTeam' | translate }}</span
+        >
         }
-        <h2>{{ bookingLabel(selected.booking) }}</h2>
       </header>
-      <dl class="booking-summary">
-        <div>
-          <dt>{{ 'resources.roomName' | translate }}</dt>
-          <dd>{{ selected.room }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'resources.roomUsageStart' | translate }}</dt>
-          <dd><time [attr.datetime]="selected.booking.start">{{ bookingDate(selected.booking.start) }}</time></dd>
-        </div>
-        <div>
-          <dt>{{ 'resources.roomUsageEnd' | translate }}</dt>
-          <dd><time [attr.datetime]="selected.booking.end">{{ bookingDate(selected.booking.end) }}</time></dd>
-        </div>
-      </dl>
-      @if (bookingDetails.isLoading()) {
-      <p role="status">{{ 'resources.roomUsageLoadingDetails' | translate }}</p>
-      } @else if (bookingDetails.error()) {
-      <p role="alert">{{ 'resources.roomUsageDetailsUnavailable' | translate }}</p>
-      } @else if (bookingDetails.hasValue()) { @let details = bookingDetails.value();
-      <section class="booking-teams" [attr.aria-label]="'resources.roomUsageTeams' | translate">
-        <h3>{{ 'resources.roomUsageTeams' | translate }}</h3>
-        @for (team of details.teams; track team.number) {
-        <section class="booking-team" [class.current-team]="team.number === details.selectedTeamNumber">
-          <h4>
-            {{ 'resources.roomUsageTeam' | translate }} {{ team.number }} @if (team.roomName) { · {{ team.roomName }} }
-            @if (team.number === details.selectedTeamNumber) {
-            <small>{{ 'resources.roomUsageSelectedTeam' | translate }}</small>
-            }
-          </h4>
-          <ul>
-            @for (member of team.members; track $index) {
-            <li><span>{{ member.name }}</span><span>{{ 'runs.roleOptions.' + member.role | translate }}</span></li>
-            } @empty {
-            <li>{{ 'resources.roomUsageNoMembers' | translate }}</li>
-            }
-          </ul>
-        </section>
+      <ul>
+        @for (member of team.members; track $index) {
+        <li><span>{{ member.name }}</span><span>{{ 'runs.roleOptions.' + member.role | translate }}</span></li>
+        } @empty {
+        <li class="booking-message">{{ 'resources.roomUsageNoMembers' | translate }}</li>
         }
-      </section>
-      @if (selected.booking.activityId !== null) {
-      <a [routerLink]="['/activities', selected.booking.activityId]" (click)="closeBooking()">
-        {{ 'resources.roomUsageViewActivity' | translate }}
-      </a>
-      } }
-    </article>
+      </ul>
+    </section>
+    } @empty {
+    <p class="booking-message">{{ 'resources.roomUsageNoTeams' | translate }}</p>
     }
-  </ng-template>
-</app-modal>
+  </section>
+  @if (selected.booking.activityId !== null) {
+  <footer class="booking-footer">
+    <a [routerLink]="['/activities', selected.booking.activityId]" (click)="closeBooking()">
+      {{ 'resources.roomUsageViewActivity' | translate }}
+    </a>
+  </footer>
+  } } } }
+</dialog>

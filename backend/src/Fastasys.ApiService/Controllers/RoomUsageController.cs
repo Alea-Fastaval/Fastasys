@@ -71,8 +71,8 @@ public sealed class RoomUsageController(
         var end = SignupOpeningRules.CopenhagenToUtc(selectedDay.AddDays(1).ToDateTime(DayCutoff));
 
         // Like the room assignment guard, only actual team reservations occupy rooms. Meeting points
-        // and briefings by themselves are not reservations. Hidden activities still occupy their room,
-        // but the room view must not reveal their titles, activity IDs or team numbers.
+        // and briefings by themselves are not reservations. Hidden activities and occupancy-only readers
+        // get a nameless reservation without activity, team or booking identity.
         var mayReadRoster = (await authorization.AuthorizeAsync(User, "ActivityView")).Succeeded;
         var bookings = await db
             .Runs.AsNoTracking()
@@ -92,10 +92,10 @@ public sealed class RoomUsageController(
                 run.Schedule.StartTime,
                 run.Schedule.EndTime,
                 run.Schedule.Activity.IsRoomExclusive,
-                run.Schedule.Activity.IsHidden ? null : run.Schedule.ActivityId,
-                run.Schedule.Activity.IsHidden ? null : run.Schedule.Activity.Title,
-                run.Schedule.Activity.IsHidden ? null : run.Number,
-                run.Schedule.Activity.IsHidden ? null : run.Schedule.Activity.Type,
+                run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Schedule.ActivityId,
+                run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Schedule.Activity.Title,
+                run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Number,
+                run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Schedule.Activity.Type,
                 run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Id
             ))
             .ToListAsync(ct);

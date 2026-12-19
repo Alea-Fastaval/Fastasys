@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type RoomUsageBooking,
   bookingUsageWindow,
+  formatBookingTimes,
   formatUsageTime,
   positionBookings,
   roomHasBooking,
@@ -40,6 +41,17 @@ describe('room usage day geometry', () => {
     expect(formatUsageTime('2027-03-26T23:59:00Z', '2027-03-27')).toBe('00:59');
     expect(formatUsageTime('2027-03-26T22:59:00Z', '2027-03-27')).toBe('23:59 (−1)');
     expect(formatUsageTime('2027-03-28T22:15:00Z', '2027-03-27')).toBe('00:15 (+2)');
+  });
+
+  it('repeats the local calendar date only when the booking ends on a different day', () => {
+    expect(formatBookingTimes(booking('2027-03-24T09:00:00Z', '2027-03-24T12:15:00Z'), 'da-DK')).toEqual({
+      startLabel: 'ons. 24. marts 10.00',
+      endLabel: '13.15',
+    });
+    expect(formatBookingTimes(booking('2027-03-24T21:45:00Z', '2027-03-25T00:15:00Z'), 'da-DK')).toEqual({
+      startLabel: 'ons. 24. marts 22.45',
+      endLabel: 'tors. 25. marts 01.15',
+    });
   });
 
   it('does not round or count reservations that only touch the chosen interval', () => {

@@ -70,6 +70,31 @@ export function formatUsageTime(instant: string, festivalDay: string): string {
   return relativeDay === 0 ? time : time + (relativeDay > 0 ? ' (+' : ' (−') + Math.abs(relativeDay) + ')';
 }
 
+export function formatBookingTimes(booking: RoomUsageBooking, locale: string) {
+  // Format the actual dates of both ends, rather than deriving them from the displayed festival day.
+  const dayFormat = new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    timeZone: CONVENTION_TIME_ZONE,
+  });
+  const timeFormat = new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: CONVENTION_TIME_ZONE,
+  });
+  const start = new Date(booking.start);
+  const end = new Date(booking.end);
+  const first = toConventionTime(start);
+  const last = toConventionTime(end);
+  const sameDate = first.year === last.year && first.month === last.month && first.day === last.day;
+  return {
+    startLabel: dayFormat.format(start) + ' ' + timeFormat.format(start),
+    endLabel: (sameDate ? '' : dayFormat.format(end) + ' ') + timeFormat.format(end),
+  };
+}
+
 export function shiftUsageDay(isoDay: string, days: number): string {
   // A calendar-date operation, not an instant in the browser's local time zone.
   const day = new Date(isoDay + 'T00:00:00Z');
