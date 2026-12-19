@@ -225,6 +225,10 @@ export function columnsUsedBy(criteria: ParticipantCriteria): ListColumn[] {
 }
 
 // The searches are kept in the URL as JSON (?search=[...]); the session kept them in the previous system
+export function hasRetiredGameCriterion(steps: ParticipantSearchStep[]): boolean {
+  return steps.some(step => !('quick' in step) && !!step.criteria.game?.trim());
+}
+
 export function serializeSearch(steps: ParticipantSearchStep[]): string {
   return JSON.stringify(steps);
 }
@@ -305,17 +309,31 @@ function isTicketChoice(choice: unknown): boolean {
   );
 }
 
+function isLodgingCriterion(value: unknown): boolean {
+  if (!isObject(value) || Object.keys(value).some(key => key !== 'roomId' && key !== 'night')) return false;
+  const roomId = value['roomId'];
+  const night = value['night'];
+  if (typeof roomId !== 'number' || !Number.isInteger(roomId) || roomId <= 0 || roomId > 2_147_483_647) return false;
+  if (night === undefined) return true;
+  if (typeof night !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(night) || night.startsWith('0000-')) return false;
+  const date = new Date(night + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === night;
+}
+
 function isCriteria(criteria: unknown): criteria is ParticipantCriteria {
   if (!isObject(criteria)) return false;
   return Object.entries(criteria).every(([field, value]) => {
     if (TEXT_CRITERIA.includes(field)) return typeof value === 'string';
     if (NUMBER_CRITERIA.includes(field)) return Number.isInteger(value);
+    if (field === 'activityId')
+      return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= 2147483647;
     if (BOOLEAN_CRITERIA.includes(field)) return typeof value === 'boolean';
     if (field === 'birthDateRange') return (BIRTH_DATE_RANGES as readonly unknown[]).includes(value);
     if (field === 'activityLanguages') {
       return Array.isArray(value) && value.every(l => (PARTICIPANT_LANGUAGES as readonly unknown[]).includes(l));
     }
     if (field === 'tickets') return Array.isArray(value) && value.every(isTicketChoice);
+    if (field === 'lodging') return isLodgingCriterion(value);
     return false;
   });
 }

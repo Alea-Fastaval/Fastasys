@@ -55,10 +55,13 @@ export interface ParticipantCriteria {
   isAnnulled?: boolean;
   youthClub?: string;
   organizerAreaId?: number;
+  /** Only recognized in bookmarks, so obsolete own-game searches cannot silently return an unfiltered list. */
   game?: string;
+  activityId?: number;
   checkedInAt?: string;
   isCheckedIn?: boolean;
   notes?: string;
+  lodging?: { roomId: number; night?: string };
   // The Indgang section: only the rows set to "ja" or "nej"
   tickets?: TicketChoice[];
 }
@@ -347,15 +350,22 @@ export interface GameOption {
   titleEnglish: string;
 }
 
+export interface ParticipantLodgingSearchOptions {
+  rooms: { id: number; name: string }[];
+  nights: string[];
+}
+
 export interface ParticipantOptions {
   categories: ParticipantCategory[];
   organizerAreas: OrganizerArea[];
   countries: Country[];
   games: GameOption[];
+  activities?: GameOption[];
   // The ID card templates for "Skabelon:", in id order
   idCardTemplates: IdCardTemplateOption[];
   // The ticket types for the search box's Indgang section, in id order
   ticketTypes: TicketTypeOption[];
+  lodging?: ParticipantLodgingSearchOptions | null;
 }
 
 export interface IdCardTemplateOption {
@@ -412,7 +422,6 @@ export interface ParticipantFieldsDto {
   countryCode: string;
   // null is "Intet arrangørområde" / "Intet scenarie/brætspil"
   organizerAreaId: number | null;
-  gameActivityId: number | null;
   // Only used when at least one is ticked
   activityLanguages: ParticipantLanguage[];
 }

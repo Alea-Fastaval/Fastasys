@@ -231,9 +231,9 @@ public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionO
         return result;
     }
 
-    private bool MayEdit() => User.IsInRole("Admin") || User.HasClaim("privilege", "lodging_edit");
+    private bool MayEdit() => LodgingAccess.MayEdit(User);
 
-    private bool MayView() => MayEdit() || User.HasClaim("privilege", "lodging_view");
+    private bool MayView() => LodgingAccess.MayView(User);
 
     private Task<LodgingPlanner.Calendar> Calendar(CancellationToken ct) =>
         LodgingPlanner.ReadCalendar(db, convention.Value, ct);

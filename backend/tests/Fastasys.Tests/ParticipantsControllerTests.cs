@@ -178,6 +178,84 @@ public class ParticipantsControllerTests
     }
 
     [Fact]
+    public async Task Search_UsesUncancelledTeamSeatsRatherThanWishesOrAuthorship()
+    {
+        await using var db = CreateDbContext();
+        await AssertActivitySearch(db);
+    }
+
+    [PostgresFact]
+    public async Task Search_ActivityAssignmentsTranslateOnPostgres()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
+        await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        await AssertActivitySearch(db);
+    }
+
+    private static async Task AssertActivitySearch(FastasysDbContext db)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var activity = new Activity { Title = "Synthetic Activity", Type = ActivityType.Quest, IsHidden = true };
+        var other = new Activity { Title = "Another Synthetic Activity", Type = ActivityType.BoardGame };
+        var first = new Schedule { Activity = activity, StartTime = DateTime.UtcNow, EndTime = DateTime.UtcNow.AddHours(1) };
+        var second = new Schedule { Activity = activity, StartTime = DateTime.UtcNow.AddHours(2), EndTime = DateTime.UtcNow.AddHours(3) };
+        var cancelled = new Schedule
+        {
+            Activity = activity,
+            StartTime = DateTime.UtcNow.AddHours(4),
+            EndTime = DateTime.UtcNow.AddHours(5),
+            CancelledAt = DateTimeOffset.UtcNow,
+        };
+        var otherSchedule = new Schedule { Activity = other, StartTime = DateTime.UtcNow, EndTime = DateTime.UtcNow.AddHours(1) };
+        var room = new Room { Name = "Synthetic room" };
+        var p1 = new Participant { Id = 1201, FirstName = "Placed twice", CategoryId = ParticipantCategory.ParticipantId };
+        var p2 = new Participant { Id = 1202, FirstName = "Actual GM", CategoryId = ParticipantCategory.ParticipantId };
+        var p3 = new Participant { Id = 1203, FirstName = "Wish only", CategoryId = ParticipantCategory.ParticipantId };
+        var p4 = new Participant { Id = 1204, FirstName = "Cancelled only", CategoryId = ParticipantCategory.ParticipantId };
+        var p5 = new Participant { Id = 1205, FirstName = "Author only", CategoryId = ParticipantCategory.ParticipantId, GameActivity = activity };
+
+        static Run Team(Schedule schedule, Room room, params (Participant Person, RunSeatRole Role)[] places)
+        {
+            var run = new Run { Schedule = schedule, Room = room, Number = 1 };
+            for (var index = 0; index < places.Length; index++)
+            {
+                run.Seats.Add(new RunSeat { SeatNumber = index + 1, Role = places[index].Role, Participant = places[index].Person });
+            }
+            return run;
+        }
+
+        db.AddRange(
+            Team(first, room, (p1, RunSeatRole.Player), (p2, RunSeatRole.GameMaster)),
+            Team(second, room, (p1, RunSeatRole.Player)),
+            Team(cancelled, room, (p4, RunSeatRole.Player)),
+            Team(otherSchedule, room, (p3, RunSeatRole.Player)),
+            new ScheduleSignup { Participant = p3, Schedule = first, Role = RunSeatRole.Player, Priority = 1 },
+            p5);
+        await db.SaveChangesAsync(ct);
+        var viewer = CreateController(db);
+        var withActivityAccess = CreateController(db, canEdit: false, mayViewActivities: true);
+        var filter = new ParticipantSearchStepDto(null, new ParticipantCriteria { ActivityId = activity.Id });
+
+        Assert.IsType<ForbidResult>((await viewer.Search(Search(filter))).Result);
+        Assert.Empty(Ok(await viewer.GetOptions()).Activities);
+        Assert.Contains(Ok(await withActivityAccess.GetOptions()).Activities, option => option.Id == activity.Id);
+        Assert.DoesNotContain(Ok(await withActivityAccess.GetOptions()).Games, option => option.Id == activity.Id);
+        var search = Ok(await withActivityAccess.Search(Search(filter)));
+        Assert.Null(search.DirectId);
+        Assert.Equal([p1.Id, p2.Id], search.Rows.Select(row => row.Id));
+        var combined = Ok(await withActivityAccess.Search(Search(filter,
+            new ParticipantSearchStepDto(null, new ParticipantCriteria { ActivityId = other.Id }, SearchLogic.And, SearchCombination.Union))));
+        Assert.Equal([p1.Id, p2.Id, p3.Id], combined.Rows.Select(row => row.Id));
+        Assert.Empty(Ok(await withActivityAccess.Search(Search(
+            new ParticipantSearchStepDto(null, new ParticipantCriteria { ActivityId = int.MaxValue })))).Rows);
+        Assert.IsType<BadRequestObjectResult>((await withActivityAccess.Search(Search(
+            new ParticipantSearchStepDto(null, new ParticipantCriteria { Game = "Historical author only" })))).Result);
+        Assert.IsType<BadRequestObjectResult>((await withActivityAccess.Search(Search(
+            new ParticipantSearchStepDto(null, new ParticipantCriteria { ActivityId = -1 })))).Result);
+    }
+
+    [Fact]
     public async Task Search_NoteColumnsAreOnlyForEditors()
     {
         // The previous system let its Read-only role add the notes to the list (fixed with the participant page)
@@ -299,12 +377,13 @@ public class ParticipantsControllerTests
 
         var updated = Ok(await controller.Update(1, ValidUpdate() with { CountryCode = "NO", OrganizerAreaId = null, GameActivityId = scenario.Id }));
         db.ChangeTracker.Clear();
-        var keptCountry = Ok(await controller.Update(1, ValidUpdate() with { CountryCode = null, GameActivityId = scenario.Id }));
+        var keptCountry = Ok(await controller.Update(1, ValidUpdate() with { CountryCode = null }));
 
         Assert.Equal("Norge", updated.CountryName);
         Assert.Null(updated.Details!.OrganizerAreaId);
         Assert.Equal("Et scenarie", updated.Details.GameActivityTitle);
         Assert.Equal("NO", keptCountry.CountryCode);
+        Assert.Equal(scenario.Id, keptCountry.Details!.GameActivityId);
     }
 
     [Fact]

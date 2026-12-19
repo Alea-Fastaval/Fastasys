@@ -7,6 +7,7 @@ import {
   columnsUsedBy,
   filterRows,
   parseSearch,
+  hasRetiredGameCriterion,
   serializeSearch,
   sortRows,
   toApiSteps,
@@ -97,6 +98,8 @@ describe('the searches in the URL', () => {
           isAnnulled: false,
           isCheckedIn: false,
           categoryId: 2,
+          lodging: { roomId: 10, night: '2027-03-28' },
+          activityId: 109,
           activityLanguages: ['Danish' as const],
           tickets: [{ ticketTypeId: 4, has: false }],
         },
@@ -117,6 +120,14 @@ describe('the searches in the URL', () => {
     '[{"criteria":{"smsSignup":true},"logic":"And","combination":"New"}]',
     '[{"criteria":{"isNoShow":true},"logic":"And","combination":"New"}]',
     '[{"criteria":{"categoryId":"2"},"logic":"And","combination":"New"}]',
+    '[{"criteria":{"lodging":{"roomId":0}},"logic":"And","combination":"New"}]',
+    '[{"criteria":{"lodging":{"roomId":"1"}},"logic":"And","combination":"New"}]',
+    '[{"criteria":{"lodging":{"roomId":1,"night":"2027-02-31"}},"logic":"And","combination":"New"}]',
+    '[{"criteria":{"lodging":{"roomId":1,"preference":true}},"logic":"And","combination":"New"}]',
+    '[{"criteria":{"activityId":"2"},"logic":"And","combination":"New"}]',
+    '[{"criteria":{"activityId":0},"logic":"And","combination":"New"}]',
+    '[{"criteria":{"activityId":1.5},"logic":"And","combination":"New"}]',
+    '[{"criteria":{"activityId":2147483648},"logic":"And","combination":"New"}]',
     '[{"criteria":{"activityLanguages":["Klingon"]},"logic":"And","combination":"New"}]',
     '[{"criteria":{"tickets":{"4":true}},"logic":"And","combination":"New"}]',
     '[{"criteria":{"tickets":[{"ticketTypeId":"4","has":true}]},"logic":"And","combination":"New"}]',
@@ -126,6 +137,14 @@ describe('the searches in the URL', () => {
     '[{"criteria":{"meals":[{"mealTimeId":10,"has":true}]},"logic":"And","combination":"New"}]',
   ])('refuses %s', value => {
     expect(() => parseSearch(value)).toThrow(UnknownQueryParamError);
+  });
+
+  it('recognizes legacy bookmarks without interpreting own authorship as an activity seat', () => {
+    const saved = '[{"criteria":{"game":"Skygger","city":"Aarhus"},"logic":"And","combination":"New"}]';
+    const steps = parseSearch(saved);
+    expect(hasRetiredGameCriterion(steps)).toBe(true);
+    expect(serializeSearch(steps)).toBe(saved);
+    expect(hasRetiredGameCriterion([{ criteria: { activityId: 2 }, logic: 'And', combination: 'New' }])).toBe(false);
   });
 
   it('sends every field of a search to the API', () => {

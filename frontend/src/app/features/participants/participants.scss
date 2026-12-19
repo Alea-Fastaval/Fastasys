@@ -35,8 +35,7 @@ h1 {
 }
 
 .participant-command,
-.participant-results,
-app-participant-search-form {
+.participant-results {
   display: block;
   margin-top: var(--fs-space-4);
 }
@@ -70,6 +69,10 @@ app-participant-search-form {
 }
 
 .result-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fs-space-2);
   margin-top: var(--fs-space-3);
 }
 
@@ -85,6 +88,11 @@ app-participant-search-form {
   span {
     overflow-wrap: anywhere;
   }
+}
+
+.applied-filter {
+  padding: 0.3rem 0.65rem;
+  overflow-wrap: anywhere;
 }
 
 .table-toolbar {

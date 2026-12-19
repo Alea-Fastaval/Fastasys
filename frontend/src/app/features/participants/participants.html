@@ -17,6 +17,8 @@
 
   @if (unknownQueryValues(); as values) {
   <p class="page-message error" role="alert">{{ 'common.unknownQueryValues' | translate: { values } }}</p>
+  } @if (retiredSearch()) {
+  <p class="page-message error" role="alert">{{ 'participants.search.retiredOwnGame' | translate }}</p>
   } @if (failed()) {
   <p class="page-message error" role="alert">{{ 'participants.messages.listFailed' | translate }}</p>
   }
@@ -50,9 +52,11 @@
         </div>
         <span id="participant-filter-hint">{{ 'participants.list.findParticipantHint' | translate }}</span>
       </div>
-      <app-button class="open-search" (click)="toggleSearch()" icon="search" [expanded]="showSearch()">
-        {{ 'participants.list.advancedSearch' | translate }}
-      </app-button>
+      <span #advancedSearchTrigger class="open-search">
+        <app-button (click)="toggleSearch()" icon="search" [expanded]="showSearch()">
+          {{ 'participants.list.advancedSearch' | translate }}
+        </app-button>
+      </span>
     </div>
     @if (searchLabel() !== null) {
     <div class="result-summary">
@@ -69,19 +73,36 @@
           (click)="resetSearch(); lookup.focus()"
         />
       </span>
+      @for (chip of appliedChips(); track $index) {
+      <span class="filter-chip applied-filter">{{ chip }}</span>
+      }
     </div>
     }
   </app-card>
 
-  @if (showSearch()) {
-  <app-participant-search-form
-    [categories]="categories()"
-    [organizerAreas]="organizerAreas()"
-    [ticketTypes]="ticketTypes()"
-    (searched)="search($event)"
-  />
-  }
+  <app-drawer
+    [title]="'participants.search.title' | translate"
+    [visible]="showSearch()"
+    width="min(100vw, 36rem)"
+    [bodyStyle]="drawerBodyStyle"
+    (closed)="closeSearch()"
+  >
+    <ng-template>
+      @if (showSearch()) {
+      <app-participant-search-form
+        [categories]="categories()"
+        [organizerAreas]="organizerAreas()"
+        [ticketTypes]="ticketTypes()"
+        [lodging]="lodging()"
+        [activities]="activities()"
+        [initialSearch]="initialSearch()"
+        (searched)="search($event)"
+      />
+      }
+    </ng-template>
+  </app-drawer>
 
+  @if (!retiredSearch()) {
   <app-card class="participant-results">
     <div class="table-toolbar">
       <span class="result-count" role="status">
@@ -226,4 +247,5 @@
     </div>
     }
   </app-card>
+  }
 </div>

@@ -81,7 +81,6 @@ public class SignupEngineTests
             Item("gdpr_accept"),
             Item("knows_fastaval_from", options: ["", "1", "2"]),
             Item("work_area"),
-            Item("game_id"),
             Item("financial_struggle"),
             Item("desired_activities"),
             Item("gm_max"),
@@ -200,7 +199,6 @@ public class SignupEngineTests
         CategoryIds = new HashSet<int> { 1, 2, 3, 4 },
         CountryCodes = new HashSet<string> { "DK", "SE" },
         OrganizerAreaIds = new HashSet<int> { 1, 2, 5 },
-        GameIds = new HashSet<int> { 10 },
         Servings = new Dictionary<int, ServingOption>
         {
             [1] = Serving(1, 1, new FoodOption(101, 40m, MealPeriod.Breakfast)),
@@ -593,7 +591,6 @@ public class SignupEngineTests
             { "main_lang", "de", "wrong_enum" },
             { "medbringer_mobil", "ja", "wrong_enum" },
             { "work_area", "99", "wrong_enum" },
-            { "game_id", "11", "wrong_enum" },
             { "knows_fastaval_from", "3", "wrong_enum" },
             { "birthdate", "24-03-1990", "invalid_date" },
             { "birthdate", "1929-12-31", "date_too_old" },
@@ -1446,19 +1443,22 @@ public class SignupEngineTests
     }
 
     [Theory]
-    [InlineData("1", true, 10)]
-    [InlineData("5", false, null)]
-    public void OnlyAuthorsAndDesigners_HaveAGame(string area, bool isAuthor, int? gameId)
+    [InlineData("1", true, null)]
+    [InlineData("2", true, 12)]
+    [InlineData("5", false, 12)]
+    public void RetiredOwnGameField_IsIgnoredAndDoesNotOverwriteHistory(string area, bool isAuthor, int? historicalGameId)
     {
         var signup = Valid("Arrangør");
         signup["practical"]!["work_area"] = area;
-        signup["practical"]!["game_id"] = "10";
+        signup["practical"]!["game_id"] = "10"; // Old browser draft
+        var participant = new Participant { GameActivityId = historicalGameId };
 
-        var (outcome, participant) = Apply(signup);
+        var outcome = SignupEngine.Apply(signup, BaseContext, participant);
 
         Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
         Assert.Equal(isAuthor, participant.IsAuthorOrDesigner);
-        Assert.Equal(gameId, participant.GameActivityId);
+        Assert.Equal(historicalGameId, participant.GameActivityId);
+        Assert.DoesNotContain("game_id", LineKeys(outcome, "practical"));
     }
 
     [Theory]
@@ -2044,14 +2044,15 @@ public class SignupEngineTests
     }
 
     [Theory]
-    [InlineData("10", "designer_own_game")]
-    [InlineData("", null)]
-    public void ADesigner_CannotWishTheirOwnBoardGame(string gameId, string? type)
+    [InlineData(10, "designer_own_game")]
+    [InlineData(null, null)]
+    public void ADesigner_CannotWishTheirHistoricallyRecordedOwnBoardGame(int? historicalGameId, string? type)
     {
         var signup = Activities(new JsonObject { ["activity:1"] = "1" }, "Arrangør");
-        signup["practical"]!["game_id"] = gameId;
+        signup["practical"]!["game_id"] = "99";
+        var participant = new Participant { GameActivityId = historicalGameId };
 
-        var (outcome, _) = Apply(signup, WithRuns(Run(1, 10, type: ActivityType.BoardGame)));
+        var outcome = SignupEngine.Apply(signup, WithRuns(Run(1, 10, type: ActivityType.BoardGame)), participant);
 
         Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
     }

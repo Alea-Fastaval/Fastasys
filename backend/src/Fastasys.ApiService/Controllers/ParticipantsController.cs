@@ -306,6 +306,10 @@ public record CountryDto(string Code, string NameDanish, string NameEnglish);
 
 public record GameOptionDto(int Id, string Title, string TitleEnglish);
 
+public record LodgingSearchRoomDto(int Id, string Name);
+
+public record LodgingSearchOptionsDto(IReadOnlyList<LodgingSearchRoomDto> Rooms, DateOnly[] Nights);
+
 // The choices of the selects on the participant page and in the forms
 public record ParticipantOptionsDto(
     IReadOnlyList<ParticipantCategoryDto> Categories,
@@ -315,7 +319,9 @@ public record ParticipantOptionsDto(
     // The ID card templates, in id order (the previous system ParticipantModel::fetchTemplateSelectData)
     IReadOnlyList<IdCardTemplateOptionDto> IdCardTemplates,
     // The ticket types for the search box's Indgang section, in id order (the previous system ParticipantModel::getAllIndgang)
-    IReadOnlyList<TicketTypeOptionDto> TicketTypes
+    IReadOnlyList<TicketTypeOptionDto> TicketTypes,
+    IReadOnlyList<GameOptionDto> Activities,
+    LodgingSearchOptionsDto? Lodging = null
 );
 
 // The fields of the previous system create form (deltager/opret)
@@ -451,20 +457,53 @@ public class ParticipantsController : ControllerBase
     [HttpPost("search")]
     public async Task<ActionResult<ParticipantSearchResultDto>> Search([FromBody] SearchParticipantsDto dto)
     {
+        var ct = HttpContext?.RequestAborted ?? CancellationToken.None;
         var steps = dto.Steps ?? [];
         var columns = dto.Columns ?? [];
 
         var (isValid, error) = ValidateSearch(steps, columns);
-        if (!isValid) return BadRequest(new { message = error });
+        if (!isValid)
+            return BadRequest(new { message = error });
 
-        if (columns.Any(c => ParticipantColumns.All[c].EditorsOnly)
-            && !(await _authorization.AuthorizeAsync(User, "ParticipantManagement")).Succeeded)
+        if (
+            columns.Any(c => ParticipantColumns.All[c].EditorsOnly)
+            && !(await _authorization.AuthorizeAsync(User, "ParticipantManagement")).Succeeded
+        )
         {
             return Forbid();
         }
 
-        var participants = await _db.Participants
-            .AsNoTracking()
+        var activityIds = steps.Select(s => s.Criteria?.ActivityId).OfType<int>().Distinct().ToArray();
+        if (activityIds.Length > 0 && !(await _authorization.AuthorizeAsync(User, "ActivityView")).Succeeded)
+        {
+            return Forbid();
+        }
+
+        var lodgingCriteria = steps
+            .Select(step => step.Criteria?.Lodging)
+            .OfType<LodgingSearchCriterion>()
+            .Distinct()
+            .ToArray();
+        if (lodgingCriteria.Length > 0 && !LodgingAccess.MayView(User))
+            return Forbid();
+        var lodgingMatches = await ReadLodgingMatches(lodgingCriteria, ct);
+
+        // A signup wish or a self-authored activity is not a team seat. Ignore all seats on cancelled schedules.
+        var activityParticipants = new Dictionary<int, HashSet<int>>();
+        if (activityIds.Length > 0)
+        {
+            var assignments = await _db.RunSeats.AsNoTracking()
+                .Where(seat => activityIds.Contains(seat.Run.Schedule.ActivityId) && seat.Run.Schedule.CancelledAt == null)
+                .Select(seat => new { seat.Run.Schedule.ActivityId, seat.ParticipantId })
+                .Distinct()
+                .ToListAsync(ct);
+            activityParticipants = assignments
+                .GroupBy(assignment => assignment.ActivityId)
+                .ToDictionary(group => group.Key, group => group.Select(assignment => assignment.ParticipantId).ToHashSet());
+        }
+
+        var participants = await _db
+            .Participants.AsNoTracking()
             .Include(p => p.Category)
             .Include(p => p.Country)
             .Include(p => p.OrganizerArea)
@@ -472,16 +511,27 @@ public class ParticipantsController : ControllerBase
             .Include(p => p.Tickets)
             .Include(p => p.HeroAvailability)
             .OrderBy(p => p.Id)
-            .ToListAsync();
+            .ToListAsync(ct);
         var year = CopenhagenNow().Year;
 
         IReadOnlyList<int>? found = null;
         foreach (var step in steps)
         {
             // A quick search always starts a new search, as in the previous system
-            found = step.Quick != null
-                ? ParticipantSearch.Quick(participants, step.Quick, year)
-                : ParticipantSearch.Combine(found, ParticipantSearch.Advanced(participants, step.Criteria!, step.Logic, year), step.Combination);
+            if (step.Quick is { } quickText)
+            {
+                found = ParticipantSearch.Quick(participants, quickText, year);
+                continue;
+            }
+
+            var criteria = step.Criteria!;
+            var matches = criteria.Lodging is { } lodging ? lodgingMatches.GetValueOrDefault(lodging) : null;
+            var seats = criteria.ActivityId is { } activityId ? activityParticipants.GetValueOrDefault(activityId) : null;
+            found = ParticipantSearch.Combine(
+                found,
+                ParticipantSearch.Advanced(participants, criteria, step.Logic, year, matches, seats),
+                step.Combination
+            );
         }
 
         var ids = (found ?? participants.Select(p => p.Id)).ToHashSet();
@@ -497,13 +547,70 @@ public class ParticipantsController : ControllerBase
             .Select(p => new ParticipantRowDto(
                 p.Id,
                 p.FirstName + " " + p.LastName,
-                columns.Distinct().ToDictionary(c => c, c => ParticipantColumns.All[c].Value(p))))
+                columns.Distinct().ToDictionary(c => c, c => ParticipantColumns.All[c].Value(p))
+            ))
             .ToList();
 
         return Ok(new ParticipantSearchResultDto(directId, rows));
     }
 
+    private async Task<Dictionary<LodgingSearchCriterion, HashSet<int>>> ReadLodgingMatches(
+        LodgingSearchCriterion[] criteria,
+        CancellationToken ct
+    )
+    {
+        if (criteria.Length == 0)
+            return [];
+
+        var calendar = await LodgingPlanner.ReadCalendar(_db, _convention, ct);
+        if (calendar.Nights.Length == 0)
+            return [];
+
+        var roomIds = criteria.Select(filter => filter.RoomId).Distinct().ToArray();
+        var assignments = await LodgingPlanner
+            .Assignments(_db, calendar.Nights)
+            .AsNoTracking()
+            .Where(item => item.RoomId.HasValue && roomIds.Contains(item.RoomId.Value))
+            .Select(item => new
+            {
+                item.RoomId,
+                item.Date,
+                item.ParticipantId,
+            })
+            .ToListAsync(ct);
+        var assignmentsByRoom = assignments.ToLookup(item => item.RoomId);
+        return criteria.ToDictionary(
+            filter => filter,
+            filter =>
+                assignmentsByRoom[filter.RoomId]
+                    .Where(item => filter.Night is null || item.Date == filter.Night)
+                    .Select(item => item.ParticipantId)
+                    .ToHashSet()
+        );
+    }
+
+    private async Task<LodgingSearchOptionsDto> ReadLodgingOptions(CancellationToken ct)
+    {
+        var calendar = await LodgingPlanner.ReadCalendar(_db, _convention, ct);
+        if (calendar.Nights.Length == 0)
+            return new LodgingSearchOptionsDto([], []);
+
+        var assignedRoomIds = LodgingPlanner
+            .Assignments(_db, calendar.Nights)
+            .Where(item => item.RoomId.HasValue)
+            .Select(item => item.RoomId);
+        var rooms = await _db
+            .Rooms.AsNoTracking()
+            .Where(room => room.AllowsSleeping || assignedRoomIds.Contains(room.Id))
+            .OrderBy(room => room.Name)
+            .ThenBy(room => room.Id)
+            .Select(room => new LodgingSearchRoomDto(room.Id, room.Name))
+            .ToListAsync(ct);
+        return new LodgingSearchOptionsDto(rooms, calendar.Nights);
+    }
+
     [HttpGet("options")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<ParticipantOptionsDto>> GetOptions()
     {
         // Sorting by Danish name happens in the browser (the previous system: ORDER BY name_da COLLATE utf8mb4_danish_ci)
@@ -513,17 +620,24 @@ public class ParticipantsController : ControllerBase
             .Select(a => new OrganizerAreaDto(a.Id, a.NameDanish, a.NameEnglish)).ToListAsync();
         var countries = await _db.Countries.AsNoTracking().OrderBy(c => c.Code)
             .Select(c => new CountryDto(c.Code, c.NameDanish, c.NameEnglish)).ToListAsync();
-        // The previous system ParticipantModel::getGames: activities of type braet or rolle
-        var games = await _db.Activities.AsNoTracking()
-            .Where(a => a.Type == ActivityType.BoardGame || a.Type == ActivityType.Scenario)
-            .OrderBy(a => a.Id)
-            .Select(a => new GameOptionDto(a.Id, a.Title, a.TitleEnglish)).ToListAsync();
+        // The search picker includes every activity type. Match the catalog's access rules, including hidden titles.
+        var activityOptions = (await _authorization.AuthorizeAsync(User, "ActivityView")).Succeeded
+            ? await _db.Activities.AsNoTracking().OrderBy(a => a.Id)
+                .Select(a => new { a.Id, a.Title, a.TitleEnglish, a.Type }).ToListAsync()
+            : [];
+        var activities = activityOptions.Select(a => new GameOptionDto(a.Id, a.Title, a.TitleEnglish)).ToList();
+        // Keep the old response field for staff clients that still consume it.
+        var games = activityOptions.Where(a => a.Type is ActivityType.BoardGame or ActivityType.Scenario)
+            .Select(a => new GameOptionDto(a.Id, a.Title, a.TitleEnglish)).ToList();
         var idCardTemplates = await _db.IdCardTemplates.AsNoTracking().OrderBy(t => t.Id)
             .Select(t => new IdCardTemplateOptionDto(t.Id, t.Name)).ToListAsync();
         var ticketTypes = await _db.TicketTypes.AsNoTracking().OrderBy(t => t.Id)
             .Select(t => new TicketTypeOptionDto(t.Id, t.Name, t.Day, t.Kind, t.IsAllConvention)).ToListAsync();
 
-        return Ok(new ParticipantOptionsDto(categories, areas, countries, games, idCardTemplates, ticketTypes));
+        var lodging = LodgingAccess.MayView(User)
+            ? await ReadLodgingOptions(HttpContext?.RequestAborted ?? CancellationToken.None)
+            : null;
+        return Ok(new ParticipantOptionsDto(categories, areas, countries, games, idCardTemplates, ticketTypes, activities, lodging));
     }
 
     // The previous system deltager/opret ("Opret deltager")
@@ -690,6 +804,12 @@ public class ParticipantsController : ControllerBase
             if ((step.Quick == null) == (step.Criteria == null)) return (false, "A search is either a quick search or search criteria");
             if (!Enum.IsDefined(step.Logic)) return (false, "Unknown search logic");
             if (!Enum.IsDefined(step.Combination)) return (false, "Unknown search combination");
+            if (step.Criteria?.Lodging is { RoomId: <= 0 }) return (false, "Invalid lodging room");
+            if (!string.IsNullOrWhiteSpace(step.Criteria?.Game))
+            {
+                return (false, "The own-game search field was retired; select an activity instead");
+            }
+            if (step.Criteria?.ActivityId is <= 0) return (false, "Unknown activity");
             if (step.Criteria is { } c && (!Enum.IsDefined(c.BirthDateRange) || (c.ActivityLanguages?.Any(l => !Enum.IsDefined(l)) ?? false)))
             {
                 return (false, "Unknown search value");
@@ -770,7 +890,9 @@ public class ParticipantsController : ControllerBase
         participant.SuperGameMaster = dto.SuperGameMaster;
         participant.YouthClub = dto.YouthClub ?? string.Empty;
         participant.OrganizerAreaId = dto.OrganizerAreaId;
-        participant.GameActivityId = dto.GameActivityId;
+        // The participant form no longer sends an own-game field. Preserve old links
+        // on a normal edit, while accepting an explicit non-null value from older staff clients.
+        if (dto.GameActivityId.HasValue) participant.GameActivityId = dto.GameActivityId;
         if (dto.CountryCode != null) participant.CountryCode = dto.CountryCode;
         if (dto.ActivityLanguages is { Count: > 0 })
         {

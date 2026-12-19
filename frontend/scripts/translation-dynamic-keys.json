@@ -467,8 +467,8 @@
     "source": "src/app/features/participants/participant-search-form/participant-search-form.html",
     "prefix": "participants.search.",
     "suffixes": [
-      "address", "amountPaid", "checkedInAt", "city", "country", "email", "firstName", "game", "lastName",
-      "nickname", "notes", "phoneNumber", "zipCode"
+      "address", "checkedInAt", "city", "country", "email", "firstName", "id", "lastName",
+      "nickname", "phoneNumber", "youthClub", "zipCode"
     ]
   },
   {

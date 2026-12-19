@@ -212,8 +212,6 @@ public static class SignupEngine
         public IReadOnlySet<string> CountryCodes { get; init; } = new HashSet<string>();
         public IReadOnlySet<int> OrganizerAreaIds { get; init; } = new HashSet<int>();
 
-        // The scenarios and board games a participant can have written or designed (game_id)
-        public IReadOnlySet<int> GameIds { get; init; } = new HashSet<int>();
 
         public IReadOnlyDictionary<int, ServingOption> Servings { get; init; } = new Dictionary<int, ServingOption>();
         public IReadOnlyDictionary<int, WearOption> Wear { get; init; } = new Dictionary<int, WearOption>();
@@ -495,7 +493,9 @@ public static class SignupEngine
                 var lookup = Lookup(pageKey, page);
                 foreach (var (key, value) in items)
                 {
-                    if ((lookup.TryGetValue(key, out var entry) && entry.Disabled) || !BelongsTo(page, lookup, key))
+                    if (key == SignupPublicContent.RetiredOwnGameKey
+                        || (lookup.TryGetValue(key, out var entry) && entry.Disabled)
+                        || !BelongsTo(page, lookup, key))
                     {
                         continue;
                     }
@@ -782,8 +782,9 @@ public static class SignupEngine
 
             foreach (var (key, value) in items)
             {
-                // null isn't sent (isset), as for required items above
-                if (value == null)
+                // Ignore game_id sent by an older form or an already saved draft.
+                // Null isn't sent (isset), as for required items above.
+                if (value == null || key == SignupPublicContent.RetiredOwnGameKey)
                 {
                     continue;
                 }
@@ -1103,7 +1104,6 @@ public static class SignupEngine
                 "work_area" => SetOptionalId(pageKey, key, text, context.OrganizerAreaIds, v =>
                     participant.OrganizerAreaId = v
                 ),
-                "game_id" => SetOptionalId(pageKey, key, text, context.GameIds, v => participant.GameActivityId = v),
                 "knows_fastaval_from" => SetKnowsFastavalFrom(pageKey, lookup, key, text),
                 _ => UnknownField(pageKey, key),
             };
@@ -1840,8 +1840,8 @@ public static class SignupEngine
                 }
             }
 
-            // 9c: a designer's own board game is locked at no wish (disable_for_designers)
-            if (run.Type == ActivityType.BoardGame && DesignedGameId() == run.ActivityId)
+            // Keep the own-game restriction for designer links that staff or the old signup already recorded.
+            if (run.Type == ActivityType.BoardGame && participant.GameActivityId == run.ActivityId)
             {
                 AddError(pageKey, ActivityError("designer_own_game", run, key));
                 return false;
@@ -1986,15 +1986,6 @@ public static class SignupEngine
         private static bool Overlaps(RunOption run, RunOption other) =>
             !(other.StartsAt < run.StartsAt && other.EndsAt <= run.StartsAt)
             && !(other.StartsAt >= run.EndsAt && other.EndsAt > run.EndsAt);
-
-        // game_id while the plugin has it enabled: the author's or designer's own game
-        private int? DesignedGameId() =>
-            formItems.TryGetValue("game_id", out var item)
-            && IsEnabled(item)
-            && values.TryGetValue("game_id", out var text)
-            && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
-                ? id
-                : null;
 
         // check_gm: an activity for both languages, the participant's main language, or a ticked activity language
         private bool SpeaksGameMasterLanguage(RunOption run)
@@ -2550,8 +2541,8 @@ public static class SignupEngine
                 !hiddenPages.Contains(page.Key) && page.Value.Sections?.Any(section => section.Module == "hero") == true
             );
 
-            // The previous system: an organizer must pick an organizer area. Scenario writers and board game designers are authors;
-            // anyone else has no game.
+            // An organizer must pick an area. The area still marks authors and designers;
+            // editing signup must not overwrite an existing staff/historical own-game link.
             if (IsOrganizer && participant.OrganizerAreaId == null)
             {
                 AddError("organizer", new JsonObject { ["type"] = "no_organizer_selection", ["id"] = "participant" });
@@ -2563,7 +2554,6 @@ public static class SignupEngine
             else
             {
                 participant.IsAuthorOrDesigner = false;
-                participant.GameActivityId = null;
             }
 
             if (juniorContact.Length > 0)
