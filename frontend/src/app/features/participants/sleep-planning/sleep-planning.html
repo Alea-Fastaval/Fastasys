@@ -119,20 +119,25 @@
       <ng-template #tableHead>
         <tr>
           <th scope="col">{{ c.room }}</th>
-          @for (night of nights(); track night.date) {
-          <th scope="col">{{ night.label }}</th>
+          <th scope="col" class="capacity-max">{{ c.maxCapacity }}</th>
+          @for (date of statisticsDates(); track date) {
+          <th scope="col">{{ nightLabel(date) }}</th>
           }
         </tr>
       </ng-template>
       <ng-template #tableBody>
         @for (room of data().rooms; track room.id) {
         <tr>
-          <th scope="row">{{ room.name }} ({{ room.capacity }})</th>
-          @for (row of capacity(); track row.room.id + ':' + row.date) { @if (row.room.id === room.id) {
+          <th scope="row">{{ room.name }}</th>
+          <td class="capacity-max">{{ room.capacity }}</td>
+          @for (date of statisticsDates(); track date) { @if (statisticsCapacity().get(capacityKey(room.id, date)); as
+          row) {
           <td [class.cell-conflict]="row.remaining < 0">
             {{ row.proposed }} {{ c.assigned }} · {{ row.remaining < 0 ? (-row.remaining + ' ' + c.over) :
             (row.remaining + ' ' + c.left) }}
           </td>
+          } @else {
+          <td class="muted">0 {{ c.assigned }} · {{ c.nightUnavailable }}</td>
           } }
         </tr>
         }

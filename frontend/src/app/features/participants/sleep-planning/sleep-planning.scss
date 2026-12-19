@@ -194,6 +194,14 @@ h3 {
   min-inline-size: 6rem;
 }
 
+.table-wrap .capacity-max {
+  min-inline-size: 0;
+  inline-size: 1%;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .table-wrap td app-select {
   min-inline-size: 11rem;
 }

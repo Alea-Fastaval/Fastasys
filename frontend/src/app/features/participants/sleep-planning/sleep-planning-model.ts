@@ -37,6 +37,7 @@ export interface CapacityConflict {
 
 export interface LodgingSnapshot {
   nights: string[];
+  statisticsNights?: string[];
   rooms: LodgingRoom[];
   participants: LodgingParticipant[];
   assignments: Assignment[];

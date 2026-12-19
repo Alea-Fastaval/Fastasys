@@ -12,6 +12,7 @@ import {
   assignmentKey,
   assignmentsByNight,
   CapacityConflict,
+  capacityKey,
   choiceOf,
   choiceToAssignment,
   LodgingParticipant,
@@ -131,6 +132,11 @@ export class SleepPlanningComponent implements OnInit {
       .slice(0, 7);
   });
   protected readonly nights = computed(() => this.data().nights.map(date => ({ date, label: this.nightLabel(date) })));
+  protected readonly statisticsDates = computed(() => this.data().statisticsNights ?? this.data().nights);
+  protected readonly statisticsCapacity = computed(
+    () => new Map(this.capacity().map(row => [capacityKey(row.room.id, row.date), row])),
+  );
+  protected readonly capacityKey = capacityKey;
   protected readonly filterChoices = computed(() => [
     { value: 'special' as const, label: this.copy().special },
     { value: 'all' as const, label: this.copy().all },

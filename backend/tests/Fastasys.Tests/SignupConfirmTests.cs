@@ -477,7 +477,7 @@ public class SignupConfirmTests
         page.Definition = SignupFormJson.Serialize(Page(2, null, Item("entry:partout"),
             Item("sleeping:1"), Item("sleeping:5"), Item("sleeping:partout"), Item("sleeping_area:regular")));
         var firstNight = Ticket(5, "Wednesday", 85, TicketKind.Sleeping, partout: false);
-        var lastNight = Ticket(6, "Sunday", 85, TicketKind.Sleeping, partout: false);
+        var lastNight = Ticket(6, "Sunday", 85, TicketKind.Sleeping, partout: false, offered: false);
         lastNight.Day = lastDay;
         var fullStay = Ticket(7, "Whole festival", 200, TicketKind.Sleeping, partout: true);
         db.TicketTypes.AddRange(firstNight, lastNight, fullStay);
@@ -504,7 +504,6 @@ public class SignupConfirmTests
             return Assert.IsType<int>(confirmed.Info!.Id);
         }
 
-        var guest = await Register("nightly@example.invalid", new JsonObject { ["sleeping:1"] = "on", ["sleeping:5"] = "on" });
         var fullStayGuest = await Register("partout@example.invalid", new JsonObject { ["sleeping:partout"] = "on" });
         var planner = new LodgingController(db, dates)
         {
@@ -517,10 +516,28 @@ public class SignupConfirmTests
                 },
             },
         };
+        var withoutLastOffer = (await planner.GetPlanner(Ct)).Value!;
+        var fullStayNights = Enumerable.Range(0, 4).Select(Convention.Start.Value.AddDays).ToArray();
+        Assert.Equal(fullStayNights, withoutLastOffer.Nights);
+        Assert.Equal([.. fullStayNights, lastDay], withoutLastOffer.StatisticsNights);
+        Assert.Equal(fullStayNights, withoutLastOffer.Participants.Single(person => person.Id == fullStayGuest).RequestedNights);
+        Assert.Empty(withoutLastOffer.Assignments);
+        Assert.IsType<BadRequestObjectResult>((await planner.UpdateAssignments(new([
+            new(fullStayGuest, lastDay, hallOne.Id, "assigned"),
+        ]), Ct)).Result);
+
+        var finalOffer = await db.TicketTypes.SingleAsync(type => type.Id == lastNight.Id, Ct);
+        finalOffer.IsOfferedInSignup = true;
+        await db.SaveChangesAsync(Ct);
+        var guest = await Register("nightly@example.invalid", new JsonObject { ["sleeping:1"] = "on", ["sleeping:5"] = "on" });
         var before = (await planner.GetPlanner(Ct)).Value!;
-        Assert.Contains(lastDay, before.Nights);
+        Assert.Equal([.. fullStayNights, lastDay], before.Nights);
+        Assert.Equal(before.Nights, before.StatisticsNights);
         Assert.Equal([Convention.Start.Value, lastDay], before.Participants.Single(person => person.Id == guest).RequestedNights);
-        Assert.DoesNotContain(lastDay, before.Participants.Single(person => person.Id == fullStayGuest).RequestedNights);
+        Assert.Equal(fullStayNights, before.Participants.Single(person => person.Id == fullStayGuest).RequestedNights);
+        Assert.IsType<BadRequestObjectResult>((await planner.UpdateAssignments(new([
+            new(fullStayGuest, lastDay, hallOne.Id, "assigned"),
+        ]), Ct)).Result);
 
         var sheet = new ParticipantSheetController(db, dates);
         Assert.Empty((await sheet.Get(guest, Ct)).Value!.Lodging);

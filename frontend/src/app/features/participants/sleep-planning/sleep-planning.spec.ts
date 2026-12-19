@@ -13,6 +13,7 @@ import { SleepPlanningComponent } from './sleep-planning';
 
 const friday = '2027-03-26';
 const saturday = '2027-03-27';
+const sunday = '2027-03-28';
 const rooms = [
   { id: 1, name: 'Hal 1', location: 'Hobro', capacity: 4, roomType: 'regular', isDefault: true },
   { id: 2, name: 'Stille A', location: 'Gymnasiet', capacity: 1, roomType: 'sober' },
@@ -157,14 +158,48 @@ describe('SleepPlanningComponent', () => {
     http.verify();
   });
 
-  it('shows the statistics panel when entered from the room shortcut', () => {
+  it('lists the final day for statistics even when it is unavailable in the planner, with a separate Max column', () => {
     params = convertToParamMap({ tab: 'stats' });
     const fixture = setup();
-    http.expectOne('/api/lodging').flush(snapshot);
+    http.expectOne('/api/lodging').flush({
+      ...snapshot,
+      statisticsNights: [friday, saturday, sunday],
+      rooms: [rooms[0], { ...rooms[1], capacity: 0 }],
+    });
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.table-wrap')?.textContent).toContain('Hal 1 (4)');
+    const headers = [...host.querySelectorAll('.table-wrap thead th')].map(cell => cell.textContent?.trim());
+    expect(headers).toHaveLength(5);
+    expect(headers.slice(0, 2)).toEqual(['Sovesal', 'Max']);
+    expect(headers[4]).toMatch(/^søn.*28/i);
+    const rows = [...host.querySelectorAll('.table-wrap tbody tr')];
+    expect([...rows[0].querySelectorAll('th, td')].map(cell => cell.textContent?.trim())).toEqual([
+      'Hal 1',
+      '4',
+      '0 tildelt · 4 ledige',
+      '0 tildelt · 4 ledige',
+      '0 tildelt · Ikke åben for tildeling',
+    ]);
+    expect(rows[1].querySelector('.capacity-max')?.textContent?.trim()).toBe('0');
+    expect(host.querySelector('.night-selector')?.textContent).not.toMatch(/søn/i);
     expect(host.querySelector('.filter-row')).toBeNull();
+    for (const asset of http.match(request => request.url.startsWith('assets/'))) asset.flush('<svg></svg>');
+    http.verify();
+  });
+
+  it('counts explicit final-night assignments with normal availability in statistics', () => {
+    params = convertToParamMap({ tab: 'stats' });
+    const fixture = setup();
+    http.expectOne('/api/lodging').flush({
+      ...snapshot,
+      nights: [friday, saturday, sunday],
+      statisticsNights: [friday, saturday, sunday],
+      assignments: [...snapshot.assignments, choiceToAssignment(23, sunday, 1)],
+    });
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.table-wrap tbody tr td:last-child')?.textContent?.trim()).toBe('1 tildelt · 3 ledige');
+    expect(host.querySelector('.night-selector')?.textContent).toMatch(/søn/i);
     for (const asset of http.match(request => request.url.startsWith('assets/'))) asset.flush('<svg></svg>');
     http.verify();
   });
