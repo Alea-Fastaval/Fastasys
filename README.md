@@ -146,8 +146,15 @@ Open a source file to see its coverage. No additional editor extension is needed
 To generate the same Cobertura format as CI from the terminal instead:
 
 ```sh
-dotnet test --project backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --results-directory backend/coverage --coverlet --coverlet-output-format cobertura --coverlet-include '[Fastasys.ApiService]*'
+dotnet test --project backend/tests/Fastasys.Tests/Fastasys.Tests.csproj \
+  --configuration Release --results-directory backend/coverage \
+  --coverlet --coverlet-output-format cobertura --coverlet-include '[Fastasys.ApiService]*' \
+  --coverlet-exclude-by-file '**/Data/Migrations/*.Designer.cs' \
+  --coverlet-exclude-by-file '**/Data/Migrations/*ModelSnapshot.cs'
 ```
+
+Coverage omits generated EF migration designers and model snapshots. The
+migration code and its tests are unchanged.
 
 For the same backend coverage as CI, set `FASTASYS_TEST_POSTGRES` to an isolated
 test PostgreSQL server; otherwise PostgreSQL-dependent tests do not run.
