@@ -1,6 +1,6 @@
 # Fastasys implementation patterns
 
-These are proposed defaults for new and changed code. They build on the patterns Fastasys already uses; examples illustrate individual choices, not a requirement to copy an entire file. See [engineering standards](engineering-standards.md) for verification and [the domain guide](fastaval-domain.md) for Fastaval terminology.
+These are proposed defaults for new and changed code. They build on the patterns Fastasys already uses; examples illustrate individual choices, not a requirement to copy an entire file. Start with [architecture](architecture.md) for dependency directions and feature ownership. See [engineering standards](engineering-standards.md) for verification and [the domain guide](fastaval-domain.md) for Fastaval terminology.
 
 ## Frontend: feature components, local state and explicit requests
 
