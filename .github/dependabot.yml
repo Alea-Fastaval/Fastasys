@@ -10,20 +10,20 @@ updates:
     schedule:
       interval: weekly
     groups:
-      fastasys-auto-nuget-patches:
+      fastasys-auto-nuget-updates:
         applies-to: version-updates
         patterns: ['*']
-        update-types: [patch]
+        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: weekly
     groups:
-      fastasys-auto-npm-patches:
+      fastasys-auto-npm-updates:
         applies-to: version-updates
         patterns: ['*']
-        update-types: [patch]
+        update-types: [minor, patch]
 
   - package-ecosystem: docker
     directory: /
