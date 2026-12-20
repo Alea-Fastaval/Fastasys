@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="TngTech.ArchUnitNET" Version="0.13.5" />
     <PackageReference Include="coverlet.MTP" Version="10.1.1" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.16" />
@@ -19,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Architecture/ModuleDependencyBaseline.txt" LogicalName="Fastasys.ModuleDependencyBaseline.txt" />
     <ProjectReference Include="..\..\src\Fastasys.ApiService\Fastasys.ApiService.csproj" />
   </ItemGroup>
 
