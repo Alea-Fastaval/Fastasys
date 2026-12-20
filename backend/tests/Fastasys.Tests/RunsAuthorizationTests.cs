@@ -76,8 +76,10 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
             ct
         );
         var deleteSchedule = await client.DeleteAsync("/api/activities/1/schedules/1", ct);
-        var create = await client.PostAsJsonAsync("/api/runs", new CreateRunDto(1), ct);
+        var create = await client.PostAsJsonAsync("/api/runs", new CreateRunDto(1, 1), ct);
         var rooms = await client.GetAsync("/api/runs/1/available-rooms", ct);
+        var scheduleRooms = await client.GetAsync("/api/runs/schedule/1/available-rooms", ct);
+        Assert.Equal(HttpStatusCode.Forbidden, scheduleRooms.StatusCode);
         var update = await client.PutAsJsonAsync("/api/runs/1", new UpdateRunDto(1), ct);
         var delete = await client.DeleteAsync("/api/runs/1?removeParticipants=true", ct);
         var addSeat = await client.PostAsJsonAsync(
@@ -131,7 +133,7 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
                 GameMastersPerTeam = 1,
             }
         );
-        await AddAsync(new Room { Name = "Holdtest lokale A" });
+        var room = await AddAsync(new Room { Name = "Holdtest lokale A" });
         var participant = await AddAsync(new Participant { FirstName = "Test", LastName = "Spilleder" });
 
         var scheduleResponse = await client.PostAsJsonAsync(
@@ -143,8 +145,10 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
         var schedule = await scheduleResponse.Content.ReadFromJsonAsync<ScheduleDto>(ct);
         Assert.NotNull(schedule);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/runs", new CreateRunDto(schedule.Id), ct)).StatusCode);
-        var runResponse = await scheduler.PostAsJsonAsync("/api/runs", new CreateRunDto(schedule.Id), ct);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/runs", new CreateRunDto(schedule.Id, room.Id), ct)).StatusCode);
+        var available = await scheduler.GetFromJsonAsync<RunRoomDto[]>($"/api/runs/schedule/{schedule.Id}/available-rooms", ct);
+        Assert.Contains(available!, option => option.Id == room.Id);
+        var runResponse = await scheduler.PostAsJsonAsync("/api/runs", new CreateRunDto(schedule.Id, room.Id), ct);
         Assert.Equal(HttpStatusCode.Created, runResponse.StatusCode);
         var run = await runResponse.Content.ReadFromJsonAsync<RunDto>(ct);
         Assert.NotNull(run);

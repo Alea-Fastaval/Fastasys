@@ -1764,6 +1764,16 @@
     "allTypes": "Alle",
     "sortAction": "Sortér",
     "addRun": "Tilføj hold",
+    "roomPicker": {
+      "label": "Lokale til holdet",
+      "placeholder": "Vælg et ledigt lokale",
+      "loading": "Henter ledige lokaler…",
+      "empty": "Der er ingen ledige lokaler i afviklingens tidsrum.",
+      "loadFailed": "Kunne ikke hente ledige lokaler. Luk vinduet, og prøv igen.",
+      "unavailable": "Lokalet er ikke længere ledigt. Vælg et andet lokale.",
+      "submit": "Opret hold",
+      "created": "Holdet er oprettet."
+    },
     "deleteRun": "Slet hold",
     "runLink": "Hold {{number}}",
     "deleteConfirmTitle": "Slet hold?",

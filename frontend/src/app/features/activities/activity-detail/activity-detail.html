@@ -227,7 +227,7 @@
           } @if (mayPlaceTeams()) {
           <app-button
             [disabled]="!canAssign() || busy() || schedule.isCancelled"
-            (click)="createRun(schedule)"
+            (click)="openRunForm(schedule)"
             icon="usergroup-add"
           >
             {{ 'runs.addRun' | translate }}
@@ -635,6 +635,51 @@
           {{ 'activities.detailFlow.assignment.swapGameMasterSubmit' | translate }}
         </app-button>
       </div>
+    </div>
+    }
+  </ng-template>
+</app-modal>
+
+<app-modal
+  [visible]="pendingRun() !== null"
+  [title]="'runs.addRun' | translate"
+  [okText]="'runs.roomPicker.submit' | translate"
+  [cancelText]="'activities.buttons.cancel' | translate"
+  [okDisabled]="runRoomId() === null || loadingRunRooms() || creatingRun()"
+  [okLoading]="creatingRun()"
+  [closable]="!creatingRun()"
+  [keyboard]="!creatingRun()"
+  [maskClosable]="false"
+  [centered]="true"
+  (confirmed)="createRun()"
+  (cancelled)="closeRunForm()"
+>
+  <ng-template>
+    @if (pendingRun(); as schedule) {
+    <div class="room-picker">
+      <p class="room-picker-context">
+        {{ schedule.startTime | timeSpan: schedule.endTime : true }} @if (schedule.roomName) { · {{
+        'activities.editor.meetingPlace' | translate }}: {{ schedule.roomName }} }
+      </p>
+      <div class="form-field">
+        <label for="activity-run-room">{{ 'runs.roomPicker.label' | translate }} *</label>
+        <app-select
+          inputId="activity-run-room"
+          [ngModel]="runRoomId()"
+          (ngModelChange)="runRoomId.set($event)"
+          [options]="runRoomChoices()"
+          [placeholder]="'runs.roomPicker.placeholder' | translate"
+          [disabled]="loadingRunRooms() || creatingRun() || !runRooms().length"
+          searchable
+        />
+      </div>
+      @if (loadingRunRooms()) {
+      <p role="status">{{ 'runs.roomPicker.loading' | translate }}</p>
+      } @else if (!runRooms().length && !runError()) {
+      <p role="status">{{ 'runs.roomPicker.empty' | translate }}</p>
+      } @if (runError(); as error) {
+      <p class="assignment-error" role="alert">{{ error | translate }}</p>
+      }
     </div>
     }
   </ng-template>

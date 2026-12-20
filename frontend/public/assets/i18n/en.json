@@ -1764,6 +1764,16 @@
     "allTypes": "All",
     "sortAction": "Sort",
     "addRun": "Add run",
+    "roomPicker": {
+      "label": "Team room",
+      "placeholder": "Select an available room",
+      "loading": "Loading available rooms…",
+      "empty": "There are no available rooms during this occurrence.",
+      "loadFailed": "Could not load available rooms. Close this window and try again.",
+      "unavailable": "The room is no longer available. Choose another room.",
+      "submit": "Create team",
+      "created": "Team created."
+    },
     "deleteRun": "Delete run",
     "runLink": "Run {{number}}",
     "deleteConfirmTitle": "Delete run?",
