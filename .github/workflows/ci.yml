@@ -76,7 +76,33 @@ jobs:
         if: matrix.check == 'Test'
         env:
           FASTASYS_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports['5432'] }};Database=postgres;Username=postgres;Password=fastasys-ci-only
-        run: dotnet test backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --no-build --no-restore
+        run: >-
+          dotnet test --project backend/tests/Fastasys.Tests/Fastasys.Tests.csproj
+          --configuration Release --no-build --no-restore
+          --results-directory "${{ github.workspace }}/backend/coverage"
+          --coverlet --coverlet-output-format cobertura
+          --coverlet-include '[Fastasys.ApiService]*'
+
+      - name: Generate backend coverage summary
+        if: matrix.check == 'Test'
+        uses: danielpalme/ReportGenerator-GitHub-Action@v5.6.3
+        with:
+          reports: backend/coverage/coverage.cobertura.*.xml
+          targetdir: ${{ runner.temp }}/backend-coverage-summary
+          reporttypes: MarkdownSummaryGithub
+          title: Backend code coverage
+
+      - name: Publish backend coverage summary
+        if: matrix.check == 'Test'
+        run: cat "$RUNNER_TEMP/backend-coverage-summary/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload backend coverage
+        if: matrix.check == 'Test'
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: backend/coverage/coverage.cobertura.*.xml
+          if-no-files-found: error
 
       - name: Verify migrations are current
         if: matrix.check == 'Migrations'
@@ -119,6 +145,38 @@ jobs:
       - name: Test
         if: matrix.check == 'Test'
         run: npm run test
+
+      - uses: actions/setup-dotnet@v6
+        if: matrix.check == 'Test'
+        with:
+          dotnet-version: 10.0.x
+          dotnet-quality: ga
+
+      - name: Generate frontend coverage summary
+        if: matrix.check == 'Test'
+        uses: danielpalme/ReportGenerator-GitHub-Action@v5.6.3
+        with:
+          reports: frontend/coverage/fastasys/lcov.info
+          sourcedirs: frontend
+          targetdir: ${{ runner.temp }}/frontend-coverage-summary
+          reporttypes: MarkdownSummaryGithub
+          title: Frontend code coverage
+          customSettings: settings:defaultAssemblyName=app
+
+      - name: Publish frontend coverage summary
+        if: matrix.check == 'Test'
+        run: cat "$RUNNER_TEMP/frontend-coverage-summary/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload frontend coverage
+        if: matrix.check == 'Test'
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: |
+            frontend/coverage/fastasys/cobertura-coverage.xml
+            frontend/coverage/fastasys/lcov.info
+            frontend/coverage/fastasys/lcov-report/
+          if-no-files-found: error
 
       - name: Build
         if: matrix.check == 'Build'

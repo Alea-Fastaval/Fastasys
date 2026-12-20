@@ -123,12 +123,41 @@ dotnet tool restore
 dotnet format Fastasys.slnx --verify-no-changes --no-restore
 dotnet build Fastasys.slnx --configuration Release --no-restore
 dotnet tool run dotnet-ef migrations has-pending-model-changes --project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --configuration Release --no-build
-dotnet test backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --no-build --no-restore
+dotnet test --project backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --no-build --no-restore
 npm run format:check --prefix frontend
 npm run lint --prefix frontend
 npm run test --prefix frontend
 npm run build:prod --prefix frontend
 ```
+
+## Code coverage
+
+In a pull request, open **Checks → Continuous Integration → Summary**. The Backend and
+Frontend test jobs show line and branch coverage separately. Download
+`backend-coverage` (Cobertura) or `frontend-coverage` (Cobertura, LCOV, and HTML)
+from the workflow run's **Artifacts** section. The frontend summary has one
+expandable `app` section with full file paths. To browse folders and individual
+source lines, extract the frontend artifact and open `lcov-report/index.html`.
+There is no minimum coverage threshold.
+
+For C# in VS Code, use **Run with Coverage** in the Testing view with the
+already recommended [C# Dev Kit](https://code.visualstudio.com/docs/csharp/testing#_code-coverage).
+Open a source file to see its coverage. No additional editor extension is needed.
+To generate the same Cobertura format as CI from the terminal instead:
+
+```sh
+dotnet test --project backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --results-directory backend/coverage --coverlet --coverlet-output-format cobertura --coverlet-include '[Fastasys.ApiService]*'
+```
+
+For the same backend coverage as CI, set `FASTASYS_TEST_POSTGRES` to an isolated
+test PostgreSQL server; otherwise PostgreSQL-dependent tests do not run.
+
+For Angular, run `npm run test --prefix frontend` from the repository root, or
+choose **Tasks: Run Task → Fastasys: frontend tests with coverage** in VS Code.
+Open `frontend/coverage/fastasys/lcov-report/index.html` in a browser to inspect
+covered and uncovered lines. The generic Vitest Test Explorer starts Vitest
+directly and skips the Angular builder that compiles the app and initializes
+TestBed. Use the task or the npm command for frontend tests.
 
 ## CI
 
