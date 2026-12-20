@@ -8,6 +8,10 @@ This is a proposed baseline for contributors and automated coding assistants. Th
 - **Backend:** [.editorconfig](../.editorconfig) and [Directory.Build.props](../Directory.Build.props) define .NET formatting and SDK analyzer settings. EF Core migrations live with the API. CI checks for model changes without a migration.
 - **Verification:** [CI](../.github/workflows/ci.yml) runs format, build, tests and migration checks as appropriate. Frontend specs use Vitest through Angular's test builder; backend tests use xUnit and include real PostgreSQL in CI. Coverage is published for both; there is no percentage gate. See the [README](../README.md#checks) for commands and report locations.
 
+## Implementation patterns
+
+Use the [implementation patterns](implementation-patterns.md) to choose where UI state, forms, HTTP requests, domain rules and database writes belong. Follow the nearest supported example before introducing a new pattern.
+
 ## Design and change scope
 
 1. **Start with the behavior and its owner.** Write down who can do what, what must stay true after the operation, and what must not change. Use Fastaval's terms and preserve existing behavior unless changing it is part of the task. For replacements, compare old and new workflows, including failure states.
