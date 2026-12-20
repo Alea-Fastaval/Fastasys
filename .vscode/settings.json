@@ -24,9 +24,5 @@
       "source.organizeImports": "explicit"
     }
   },
-  "coverage-gutters.coverageFileNames": [
-    "lcov.info",
-    "coverage.cobertura.*.xml"
-  ],
   "FSharp.suggestGitignore": false
 }

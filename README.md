@@ -138,22 +138,24 @@ Frontend test jobs show line and branch coverage separately. Download
 the workflow run's **Artifacts** section for per-file and line data. There is no
 minimum coverage threshold.
 
-To see covered and uncovered lines in VS Code, open the repository root and
-install the recommended [Coverage Gutters](https://marketplace.visualstudio.com/items?itemName=ryanluker.vscode-coverage-gutters)
-extension in the Dev Container (or on your machine if running outside it). Then
-generate reports in the same environment where VS Code opens the sources:
+For C# in VS Code, use **Run with Coverage** in the Testing view with the
+already recommended [C# Dev Kit](https://code.visualstudio.com/docs/csharp/testing#_code-coverage).
+Open a source file to see its coverage. No additional editor extension is needed.
+To generate the same Cobertura format as CI from the terminal instead:
 
 ```sh
-npm run test --prefix frontend
 dotnet test --project backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --results-directory backend/coverage --coverlet --coverlet-output-format cobertura --coverlet-include '[Fastasys.ApiService]*'
 ```
 
-Open a source file and run **Coverage Gutters: Watch** from the Command Palette.
-Frontend output is in `frontend/coverage/fastasys`. Backend reports in
-`backend/coverage` are timestamped; remove old reports from that directory
-before regenerating to keep the editor from picking up stale coverage. For the
-same backend coverage as CI, provide `FASTASYS_TEST_POSTGRES` pointing to an
-isolated test PostgreSQL server; otherwise PostgreSQL-dependent tests do not run.
+For the same backend coverage as CI, set `FASTASYS_TEST_POSTGRES` to an isolated
+test PostgreSQL server; otherwise PostgreSQL-dependent tests do not run.
+
+For Angular, run `npm run test --prefix frontend` from the repository root, or
+choose **Tasks: Run Task → Fastasys: frontend tests with coverage** in VS Code.
+Open `frontend/coverage/fastasys/lcov-report/index.html` in a browser to inspect
+covered and uncovered lines. The generic Vitest Test Explorer starts Vitest
+directly and skips the Angular builder that compiles the app and initializes
+TestBed. Use the task or the npm command for frontend tests.
 
 ## CI
 

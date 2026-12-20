@@ -83,9 +83,18 @@ jobs:
           --coverlet --coverlet-output-format cobertura
           --coverlet-include '[Fastasys.ApiService]*'
 
-      - name: Summarize backend coverage
+      - name: Generate backend coverage summary
         if: matrix.check == 'Test'
-        run: python3 .github/scripts/coverage-summary.py Backend backend/coverage/coverage.cobertura.*.xml
+        uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
+        with:
+          reports: backend/coverage/coverage.cobertura.*.xml
+          targetdir: ${{ runner.temp }}/backend-coverage-summary
+          reporttypes: MarkdownSummaryGithub
+          title: Backend code coverage
+
+      - name: Publish backend coverage summary
+        if: matrix.check == 'Test'
+        run: cat "$RUNNER_TEMP/backend-coverage-summary/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload backend coverage
         if: matrix.check == 'Test'
@@ -137,10 +146,24 @@ jobs:
         if: matrix.check == 'Test'
         run: npm run test
 
-      - name: Summarize frontend coverage
+      - uses: actions/setup-dotnet@v6
         if: matrix.check == 'Test'
-        working-directory: .
-        run: python3 .github/scripts/coverage-summary.py Frontend frontend/coverage/fastasys/cobertura-coverage.xml
+        with:
+          dotnet-version: 10.0.x
+          dotnet-quality: ga
+
+      - name: Generate frontend coverage summary
+        if: matrix.check == 'Test'
+        uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
+        with:
+          reports: frontend/coverage/fastasys/cobertura-coverage.xml
+          targetdir: ${{ runner.temp }}/frontend-coverage-summary
+          reporttypes: MarkdownSummaryGithub
+          title: Frontend code coverage
+
+      - name: Publish frontend coverage summary
+        if: matrix.check == 'Test'
+        run: cat "$RUNNER_TEMP/frontend-coverage-summary/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload frontend coverage
         if: matrix.check == 'Test'
