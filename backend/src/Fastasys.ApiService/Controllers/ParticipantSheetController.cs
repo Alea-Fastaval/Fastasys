@@ -81,7 +81,9 @@ public class ParticipantSheetController(FastasysDbContext db, IOptions<Conventio
                 RunRoom = seat.Run.Room.Name,
                 Blocks = seat.Run.Schedule.AdditionalBlocks.Select(block => new
                 {
-                    block.StartTime, block.EndTime, Room = block.Room == null ? null : block.Room.Name
+                    block.StartTime,
+                    block.EndTime,
+                    Room = block.Room == null ? null : block.Room.Name
                 }).ToList(),
             })
             .ToListAsync(ct);

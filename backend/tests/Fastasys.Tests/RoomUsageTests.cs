@@ -63,7 +63,9 @@ public sealed class RoomUsageTests(TestWebApplicationFactory factory) : IClassFi
         var run = NewRun(firstRoom, "Synthetic split activity", start, start.AddHours(2));
         run.Schedule.AdditionalBlocks.Add(new ScheduleBlock
         {
-            StartTime = start.AddHours(5), EndTime = start.AddHours(7), Room = sharedRoom,
+            StartTime = start.AddHours(5),
+            EndTime = start.AddHours(7),
+            Room = sharedRoom,
         });
         db.Runs.Add(run);
         await db.SaveChangesAsync(Ct);

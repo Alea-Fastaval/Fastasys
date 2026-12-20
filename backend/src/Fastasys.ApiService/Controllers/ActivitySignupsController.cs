@@ -72,8 +72,13 @@ public class ActivitySignupsController : ControllerBase
             .Where(s => s.ActivityId == activityId)
             .OrderBy(s => s.StartTime)
             .ThenBy(s => s.Id)
-            .Select(s => new { s.Id, s.StartTime, s.EndTime,
-                Blocks = s.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList() })
+            .Select(s => new
+            {
+                s.Id,
+                s.StartTime,
+                s.EndTime,
+                Blocks = s.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList()
+            })
             .ToListAsync();
         var scheduleIds = schedules.Select(s => s.Id).ToList();
 
@@ -105,8 +110,15 @@ public class ActivitySignupsController : ControllerBase
         var allWishes = await _db.ScheduleSignups
             .AsNoTracking()
             .Where(w => participantIds.Contains(w.ParticipantId))
-            .Select(w => new { w.ParticipantId, w.ScheduleId, w.Role, w.Schedule.StartTime, w.Schedule.EndTime,
-                Blocks = w.Schedule.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList() })
+            .Select(w => new
+            {
+                w.ParticipantId,
+                w.ScheduleId,
+                w.Role,
+                w.Schedule.StartTime,
+                w.Schedule.EndTime,
+                Blocks = w.Schedule.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList()
+            })
             .ToListAsync();
         var spots = await ParticipantSpots.LoadManyAsync(_db, participants.Values.ToList());
         var karma = TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User)
