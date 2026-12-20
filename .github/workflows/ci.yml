@@ -158,12 +158,13 @@ jobs:
         with:
           reports: frontend/coverage/fastasys/cobertura-coverage.xml
           targetdir: ${{ runner.temp }}/frontend-coverage-summary
-          reporttypes: MarkdownSummaryGithub
-          title: Frontend code coverage
+          reporttypes: JsonSummary
 
       - name: Publish frontend coverage summary
         if: matrix.check == 'Test'
-        run: cat "$RUNNER_TEMP/frontend-coverage-summary/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          node --test scripts/coverage-tree.test.mjs
+          node scripts/coverage-tree.mjs "$RUNNER_TEMP/frontend-coverage-summary/Summary.json" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload frontend coverage
         if: matrix.check == 'Test'
