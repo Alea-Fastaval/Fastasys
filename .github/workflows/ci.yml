@@ -82,6 +82,8 @@ jobs:
           --results-directory "${{ github.workspace }}/backend/coverage"
           --coverlet --coverlet-output-format cobertura
           --coverlet-include '[Fastasys.ApiService]*'
+          --coverlet-exclude-by-file '**/Data/Migrations/*.Designer.cs'
+          --coverlet-exclude-by-file '**/Data/Migrations/*ModelSnapshot.cs'
 
       - name: Generate backend coverage summary
         if: matrix.check == 'Test'
