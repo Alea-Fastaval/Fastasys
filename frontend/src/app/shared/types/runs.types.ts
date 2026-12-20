@@ -55,6 +55,7 @@ export interface RunRoom {
 
 export interface CreateRunDto {
   scheduleId: number;
+  roomId: number;
 }
 
 export interface UpdateRunDto {

@@ -556,3 +556,12 @@ tr.failed {
 .karma-editor app-select {
   min-inline-size: 7rem;
 }
+
+.room-picker {
+  display: grid;
+  gap: 12px;
+
+  p {
+    margin: 0;
+  }
+}

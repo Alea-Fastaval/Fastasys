@@ -105,18 +105,18 @@ public class RunsControllerTests
     // ---- Create (hold/ajaxcreategroup) ----
 
     [Fact]
-    public async Task Create_FirstRun_GetsNumberOne_AndFirstFreeRoom()
+    public async Task Create_FirstRun_GetsNumberOne_AndUsesSelectedRoom()
     {
         using var db = CreateDbContext();
         var schedule = await AddScheduleAsync(db);
         var rooms = await AddRoomsAsync(db, 3);
 
-        var result = await CreateController(db).Create(new CreateRunDto(schedule.Id));
+        var result = await CreateController(db).Create(new CreateRunDto(schedule.Id, rooms[2].Id));
 
         Assert.IsType<CreatedAtActionResult>(result.Result);
         var run = Value(result);
         Assert.Equal(1, run.Number);
-        Assert.Equal(rooms[0].Id, run.RoomId);
+        Assert.Equal(rooms[2].Id, run.RoomId);
         Assert.Equal(schedule.Id, run.ScheduleId);
         Assert.Empty(run.Seats);
     }
@@ -132,7 +132,7 @@ public class RunsControllerTests
         await AddRunAsync(db, schedule, room, number: 1);
         await AddRunAsync(db, schedule, room, number: 3);
 
-        var run = Value(await CreateController(db).Create(new CreateRunDto(schedule.Id)));
+        var run = Value(await CreateController(db).Create(new CreateRunDto(schedule.Id, room.Id)));
 
         Assert.Equal(4, run.Number);
     }
@@ -148,13 +148,13 @@ public class RunsControllerTests
         await AddRunAsync(db, first, rooms[0], number: 1);
         await AddRunAsync(db, first, rooms[1], number: 2);
 
-        var run = Value(await CreateController(db).Create(new CreateRunDto(second.Id)));
+        var run = Value(await CreateController(db).Create(new CreateRunDto(second.Id, rooms[1].Id)));
 
         Assert.Equal(1, run.Number);
     }
 
     [Fact]
-    public async Task Create_SkipsRoomsBookedByOverlappingRuns()
+    public async Task Create_UsesExplicitAvailableRoomDespiteOtherRoomBeingBooked()
     {
         using var db = CreateDbContext();
         var rooms = await AddRoomsAsync(db, 2);
@@ -162,7 +162,7 @@ public class RunsControllerTests
         await AddRunAsync(db, other, rooms[0]);
         var schedule = await AddScheduleAsync(db);
 
-        var run = Value(await CreateController(db).Create(new CreateRunDto(schedule.Id)));
+        var run = Value(await CreateController(db).Create(new CreateRunDto(schedule.Id, rooms[1].Id)));
 
         Assert.Equal(rooms[1].Id, run.RoomId);
     }
@@ -176,7 +176,7 @@ public class RunsControllerTests
         await AddRunAsync(db, earlier, rooms[0]);
         var schedule = await AddScheduleAsync(db);
 
-        var run = Value(await CreateController(db).Create(new CreateRunDto(schedule.Id)));
+        var run = Value(await CreateController(db).Create(new CreateRunDto(schedule.Id, rooms[0].Id)));
 
         Assert.Equal(rooms[0].Id, run.RoomId);
     }
@@ -191,34 +191,37 @@ public class RunsControllerTests
         await AddRunAsync(db, other, rooms[0]);
         var schedule = await AddScheduleAsync(db, NewActivity("Mere brætspil", fillsRoom: false));
 
-        var run = Value(await CreateController(db).Create(new CreateRunDto(schedule.Id)));
+        var run = Value(await CreateController(db).Create(new CreateRunDto(schedule.Id, rooms[0].Id)));
 
         Assert.Equal(rooms[0].Id, run.RoomId);
     }
 
     [Fact]
-    public async Task Create_NoFreeRoom_ReturnsConflict_AndCreatesNothing()
+    public async Task Create_SelectedRoomBookedAfterListing_ReturnsConflictWithoutFallingBack()
     {
         using var db = CreateDbContext();
-        var room = (await AddRoomsAsync(db, 1))[0];
+        var rooms = await AddRoomsAsync(db, 2);
         var schedule = await AddScheduleAsync(db);
-        await AddRunAsync(db, schedule, room);
+        var controller = CreateController(db);
+        var available = Value(await controller.GetAvailableRoomsForSchedule(schedule.Id));
+        Assert.Contains(available, option => option.Id == rooms[0].Id);
+        await AddRunAsync(db, schedule, rooms[0]);
 
-        var result = await CreateController(db).Create(new CreateRunDto(schedule.Id));
+        var result = await CreateController(db).Create(new CreateRunDto(schedule.Id, rooms[0].Id));
 
         Assert.IsType<ConflictObjectResult>(result.Result);
         Assert.Single(db.Runs);
     }
 
     [Fact]
-    public async Task Create_WithoutRooms_ReturnsConflict()
+    public async Task Create_WithoutAValidRoom_ReturnsBadRequest()
     {
         using var db = CreateDbContext();
         var schedule = await AddScheduleAsync(db);
 
-        var result = await CreateController(db).Create(new CreateRunDto(schedule.Id));
+        var result = await CreateController(db).Create(new CreateRunDto(schedule.Id, 0));
 
-        Assert.IsType<ConflictObjectResult>(result.Result);
+        Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
     [Fact]
@@ -227,7 +230,7 @@ public class RunsControllerTests
         using var db = CreateDbContext();
         await AddRoomsAsync(db, 1);
 
-        var result = await CreateController(db).Create(new CreateRunDto(999));
+        var result = await CreateController(db).Create(new CreateRunDto(999, 1));
 
         Assert.IsType<NotFoundObjectResult>(result.Result);
         Assert.Empty(db.Runs);

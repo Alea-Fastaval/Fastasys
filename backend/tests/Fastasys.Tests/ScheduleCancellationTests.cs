@@ -173,7 +173,7 @@ public class ScheduleCancellationTests
         using var db = CreateDb();
         var s = await SeedAsync(db);
         ScheduleValue(await Activities(db).SetCancellation(s.Schedule.ActivityId, s.Schedule.Id, new(true)));
-        Assert.IsType<ConflictObjectResult>((await Runs(db).Create(new(s.Schedule.Id))).Result);
+        Assert.IsType<ConflictObjectResult>((await Runs(db).Create(new(s.Schedule.Id, s.Room.Id))).Result);
         Assert.IsType<ConflictObjectResult>(
             (await Runs(db).CreateSeat(s.Run.Id, new(s.Other.Id, RunSeatRole.Player))).Result
         );
@@ -307,7 +307,7 @@ public class ScheduleCancellationTests
         db.Add(competing);
         await db.SaveChangesAsync(Ct);
         var created = Assert.IsType<RunDto>(
-            Assert.IsType<CreatedAtActionResult>((await Runs(db).Create(new(competing.Id))).Result).Value
+            Assert.IsType<CreatedAtActionResult>((await Runs(db).Create(new(competing.Id, s.Room.Id))).Result).Value
         );
         Assert.Equal(s.Room.Id, created.RoomId);
         Assert.IsType<ConflictObjectResult>(

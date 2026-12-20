@@ -404,7 +404,8 @@ describe('ActivityDetailComponent', () => {
     expect(fixture.componentInstance.busy()).toBe(false);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('activities.messages.cancelledHelp');
-    fixture.componentInstance.createRun(cancelled);
+    fixture.componentInstance.openRunForm(cancelled);
+    httpMock.expectNone(`/api/runs/schedule/${cancelled.id}/available-rooms`);
     httpMock.expectNone('/api/runs');
   });
 
@@ -555,30 +556,52 @@ describe('ActivityDetailComponent', () => {
     expect(link.textContent).toContain('activities.editDelete');
   });
 
-  it('"Tilføj hold" creates a run for the schedule and reloads the schedules', () => {
-    const fixture = renderLoaded();
-    const component = fixture.componentInstance;
+  it('creates a team only after a room has been explicitly selected', () => {
+    const component = renderLoaded().componentInstance;
+    component.openRunForm(schedule);
+    httpMock.expectOne('/api/runs/schedule/9/available-rooms').flush([
+      { id: 8, name: 'A13', location: 'Gymnasiet' },
+      { id: 5, name: 'A15', location: 'Gymnasiet' },
+    ]);
+    component.createRun();
+    httpMock.expectNone('/api/runs');
 
-    component.createRun(schedule);
-
+    component.runRoomId.set(5);
+    component.createRun();
     const req = httpMock.expectOne('/api/runs');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ scheduleId: 9 });
-    req.flush({ ...emptyRun, id: 22, number: 3 });
+    expect(req.request.body).toEqual({ scheduleId: 9, roomId: 5 });
+    req.flush({ ...emptyRun, id: 22, number: 3, roomId: 5 });
     flushSchedules([schedule]);
 
-    expect(component.message()).toBeNull();
-    expect(component.busy()).toBe(false);
+    expect(component.pendingRun()).toBeNull();
+    expect(component.message()?.type).toBe('success');
   });
 
-  it('shows the previous system error when no run can be created', () => {
-    const fixture = renderLoaded();
-    const component = fixture.componentInstance;
+  it('refreshes available rooms after a booking conflict instead of choosing another room', () => {
+    const component = renderLoaded().componentInstance;
+    component.openRunForm(schedule);
+    httpMock.expectOne('/api/runs/schedule/9/available-rooms').flush([{ id: 5, name: 'A15', location: 'Gymnasiet' }]);
+    component.runRoomId.set(5);
+    component.createRun();
+    httpMock.expectOne('/api/runs').flush({ code: 'run_room_unavailable' }, { status: 409, statusText: 'Conflict' });
+    httpMock.expectOne('/api/runs/schedule/9/available-rooms').flush([]);
+    expect(component.pendingRun()?.id).toBe(9);
+    expect(component.runError()).toBe('runs.roomPicker.unavailable');
+    expect(component.runRoomId()).toBeNull();
+    component.createRun();
+    httpMock.expectNone('/api/runs');
+  });
 
-    component.createRun(schedule);
-    httpMock.expectOne('/api/runs').flush({ message: 'No available room' }, { status: 409, statusText: 'Conflict' });
-
-    expect(component.message()).toEqual({ type: 'error', key: 'runs.messages.createFailed' });
+  it('ignores a stale list response after dismissing and reopening the same occurrence', () => {
+    const component = renderLoaded().componentInstance;
+    component.openRunForm(schedule);
+    const oldRequest = httpMock.expectOne('/api/runs/schedule/9/available-rooms');
+    component.closeRunForm();
+    component.openRunForm(schedule);
+    httpMock.expectOne('/api/runs/schedule/9/available-rooms').flush([]);
+    oldRequest.flush([{ id: 5, name: 'A15', location: 'Gymnasiet' }]);
+    expect(component.runRooms()).toEqual([]);
   });
 
   it('deletes an empty run without asking', () => {

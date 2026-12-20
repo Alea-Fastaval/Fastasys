@@ -324,7 +324,7 @@ public class ScheduleCancellationPostgresTests
                     new KarmaService(allocating)
                 );
                 return operation == 1
-                    ? (await controller.Create(new(scheduleId))).Result!
+                    ? (await controller.Create(new(scheduleId, run.RoomId))).Result!
                     : (await controller.CreateSeat(run.Id, new(other.Id, RunSeatRole.Player))).Result!;
             }
             var write = Write();

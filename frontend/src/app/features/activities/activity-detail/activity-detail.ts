@@ -178,6 +178,17 @@ export class ActivityDetailComponent implements OnInit {
     const schedule = this.schedules().find(item => item.id === assignment?.scheduleId);
     return schedule && signup ? this.eligibleRuns(schedule, signup) : [];
   });
+  public readonly pendingRun = signal<ActivitySchedule | null>(null);
+  public readonly runRoomId = signal<number | null>(null);
+  public readonly runRooms = signal<BookingRoomOption[]>([]);
+  public readonly loadingRunRooms = signal(false);
+  public readonly creatingRun = signal(false);
+  public readonly runError = signal<string | null>(null);
+  protected readonly runRoomChoices = computed(() => {
+    this.translation.translations();
+    return bookingRoomOptions(this.runRooms(), key => this.translation.translate(key));
+  });
+
   public readonly pendingCancellation = signal<ActivitySchedule | null>(null);
   public readonly message = signal<PageMessage | null>(null);
   public readonly busy = signal(false);
@@ -293,18 +304,75 @@ export class ActivityDetailComponent implements OnInit {
     });
   }
 
-  // The previous system "Tilføj hold": the server picks the next number and the first free room
-  public createRun(schedule: ActivitySchedule): void {
-    if (!this.canAssign() || this.busy() || schedule.isCancelled) return;
-    const dto: CreateRunDto = { scheduleId: schedule.id };
-    this.busy.set(true);
-    this.http.post<Run>('/api/runs', dto).subscribe({
-      next: () => {
-        this.message.set(null);
-        this.loadSchedules();
-      },
-      error: () => this.show('error', 'runs.messages.createFailed'),
-    });
+  public openRunForm(schedule: ActivitySchedule): void {
+    if (!this.canAssign() || this.busy() || this.pendingRun() || schedule.isCancelled) return;
+    const pending = { ...schedule };
+    this.pendingRun.set(pending);
+    this.runRoomId.set(null);
+    this.runError.set(null);
+    this.loadRunRooms(pending);
+  }
+
+  public closeRunForm(): void {
+    if (!this.creatingRun()) this.pendingRun.set(null);
+  }
+
+  private loadRunRooms(schedule: ActivitySchedule): void {
+    this.runRooms.set([]);
+    this.loadingRunRooms.set(true);
+    this.http
+      .get<BookingRoomOption[]>(`/api/runs/schedule/${schedule.id}/available-rooms`)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: rooms => {
+          if (this.pendingRun() !== schedule) return;
+          this.runRooms.set(rooms);
+          this.loadingRunRooms.set(false);
+        },
+        error: () => {
+          if (this.pendingRun() !== schedule) return;
+          this.loadingRunRooms.set(false);
+          this.runError.set('runs.roomPicker.loadFailed');
+        },
+      });
+  }
+
+  public createRun(): void {
+    const schedule = this.pendingRun();
+    const roomId = this.runRoomId();
+    if (
+      !this.canAssign() ||
+      !schedule ||
+      roomId === null ||
+      this.loadingRunRooms() ||
+      this.creatingRun() ||
+      !this.runRooms().some(room => room.id === roomId)
+    )
+      return;
+    const dto: CreateRunDto = { scheduleId: schedule.id, roomId };
+    this.creatingRun.set(true);
+    this.runError.set(null);
+    this.http
+      .post<Run>('/api/runs', dto)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.creatingRun.set(false);
+          this.closeRunForm();
+          this.show('success', 'runs.roomPicker.created');
+          this.loadSchedules();
+        },
+        error: (err: HttpErrorResponse) => {
+          this.creatingRun.set(false);
+          if (err.status === 409 && err.error?.code === 'run_room_unavailable') {
+            this.runError.set('runs.roomPicker.unavailable');
+            this.runRoomId.set(null);
+            this.loadRunRooms(schedule);
+          } else {
+            this.runError.set('runs.messages.createFailed');
+          }
+        },
+      });
   }
 
   public setCancellation(schedule: ActivitySchedule): void {

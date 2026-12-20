@@ -118,9 +118,13 @@ public sealed class RoomBookingTests(TestWebApplicationFactory factory) : IClass
         Assert.IsType<OkObjectResult>((await runs.Update(existing.Id, new UpdateRunDto(retained.Id))).Result);
         Assert.Equal(retained.Id, existing.RoomId);
 
-        var created = Assert.IsType<CreatedAtActionResult>((await runs.Create(new CreateRunDto(newSchedule.Id))).Result);
+        var newChoices = Assert.IsType<OkObjectResult>((await runs.GetAvailableRoomsForSchedule(newSchedule.Id)).Result);
+        Assert.Equal(available.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<RunRoomDto>>(newChoices.Value)).Id);
+        Assert.IsType<ConflictObjectResult>((await runs.Create(new CreateRunDto(newSchedule.Id, unavailable.Id))).Result);
+
+        var created = Assert.IsType<CreatedAtActionResult>((await runs.Create(new CreateRunDto(newSchedule.Id, available.Id))).Result);
         Assert.Equal(available.Id, Assert.IsType<RunDto>(created.Value).RoomId);
-        Assert.IsType<ConflictObjectResult>((await runs.Create(new CreateRunDto(newSchedule.Id))).Result);
+        Assert.IsType<ConflictObjectResult>((await runs.Create(new CreateRunDto(newSchedule.Id, available.Id))).Result);
     }
 
     [Fact]

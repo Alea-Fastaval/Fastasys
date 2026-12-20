@@ -199,7 +199,7 @@ public class KarmaServiceTests
 
         Assert.Equal(8, Assert.Single(RunValue(await runs.Get(first.Id)).Seats).Karma);
         var created = Assert.IsType<RunDto>(
-            Assert.IsType<CreatedAtActionResult>((await runs.Create(new(schedule.Id))).Result).Value
+            Assert.IsType<CreatedAtActionResult>((await runs.Create(new(schedule.Id, freeRoom.Id))).Result).Value
         );
         Assert.Empty(created.Seats);
         Assert.Equal(
