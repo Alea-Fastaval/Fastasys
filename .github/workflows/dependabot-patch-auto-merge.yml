@@ -1,4 +1,4 @@
-name: Dependabot patch auto-merge
+name: Dependabot dependency auto-merge
 
 on:
   workflow_run:
@@ -35,12 +35,12 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [[ "$HEAD_REF" =~ ^dependabot/npm_and_yarn/frontend/(main/)?fastasys-auto-npm-patches-[a-f0-9]{10}$ ]]; then
+          if [[ "$HEAD_REF" =~ ^dependabot/npm_and_yarn/frontend/(main/)?fastasys-auto-npm-updates-[a-f0-9]{10}$ ]]; then
             file_pattern='^frontend/package(-lock)?\.json$'
-          elif [[ "$HEAD_REF" =~ ^dependabot/nuget/(main/)?fastasys-auto-nuget-patches-[a-f0-9]{10}$ ]]; then
+          elif [[ "$HEAD_REF" =~ ^dependabot/nuget/(main/)?fastasys-auto-nuget-updates-[a-f0-9]{10}$ ]]; then
             file_pattern='^backend/[^/]+(/[^/]+)*\.csproj$'
           else
-            echo "Not one of the configured patch-only groups."
+            echo "Not one of the configured minor/patch groups."
             exit 0
           fi
 
