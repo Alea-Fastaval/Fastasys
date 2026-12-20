@@ -147,8 +147,11 @@ export function makePage(
         for (const run of [...runs].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id - b.id)) {
           const activity = activityById.get(run.activityId);
           if (!activity) continue;
-          const start = new Date(run.startsAt);
-          const end = new Date(run.endsAt);
+          const blocks = [run, ...(run.additionalBlocks ?? [])];
+          const times = blocks
+            .map(block => [new Date(block.startsAt), new Date(block.endsAt)] as const)
+            .filter(([start, end]) => !isNaN(start.valueOf()) && !isNaN(end.valueOf()))
+            .map(([start, end]) => formatter.formatRange(start, end));
           fields.push({
             ...field({
               infosys_id: 'activity:' + run.id,
@@ -157,7 +160,7 @@ export function makePage(
               text: { ...activity.title },
               options: [1, 2, 3].map(n => ({ value: String(n), text: { da: n + '. prioritet', en: 'Priority ' + n } })),
             }),
-            detail: isNaN(start.valueOf()) || isNaN(end.valueOf()) ? '' : formatter.formatRange(start, end),
+            detail: times.join(' · '),
           });
         }
       } else if (module === 'hero') {

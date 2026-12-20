@@ -73,7 +73,7 @@
               </tr>
             </ng-template>
             <ng-template #tableBody>
-              @for (activity of activities(); track activity.id) {
+              @for (activity of activities(); track activity.id + ':' + activity.start) {
               <tr>
                 <td class="activity-time" [attr.title]="activityDateRange(activity)">{{ activityTime(activity) }}</td>
                 <th class="activity-name" scope="row">

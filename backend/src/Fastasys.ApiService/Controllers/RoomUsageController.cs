@@ -74,31 +74,37 @@ public sealed class RoomUsageController(
         // and briefings by themselves are not reservations. Hidden activities and occupancy-only readers
         // get a nameless reservation without activity, team or booking identity.
         var mayReadRoster = (await authorization.AuthorizeAsync(User, "ActivityView")).Succeeded;
-        var bookings = await db
-            .Runs.AsNoTracking()
-            .Where(run =>
-                run.Room.IsBookable
-                && run.Schedule.CancelledAt == null
-                && run.Schedule.StartTime < end
-                && run.Schedule.EndTime > start
-                && run.Schedule.EndTime > run.Schedule.StartTime
-            )
-            .OrderBy(run => run.RoomId)
-            .ThenBy(run => run.Schedule.StartTime)
-            .ThenBy(run => run.Schedule.EndTime)
-            .ThenBy(run => run.Id)
+        var active = db.Runs.AsNoTracking().Where(run => run.Schedule.CancelledAt == null);
+        var primary = active.Where(run => run.Room.IsBookable &&
+            run.Schedule.StartTime < end && run.Schedule.EndTime > start && run.Schedule.EndTime > run.Schedule.StartTime)
             .Select(run => new RoomUsageBookingDto(
-                run.RoomId,
-                run.Schedule.StartTime,
-                run.Schedule.EndTime,
+                run.RoomId, run.Schedule.StartTime, run.Schedule.EndTime,
                 run.Schedule.Activity.IsRoomExclusive,
                 run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Schedule.ActivityId,
                 run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Schedule.Activity.Title,
                 run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Number,
                 run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Schedule.Activity.Type,
-                run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Id
-            ))
-            .ToListAsync(ct);
+                run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Id));
+        var bookings = await primary.ToListAsync(ct);
+        var continuations = await (
+            from run in active
+            join block in db.ScheduleBlocks on run.ScheduleId equals block.ScheduleId
+            where block.StartTime < end && block.EndTime > start
+                && (block.RoomId.HasValue ? block.Room!.IsBookable : run.Room.IsBookable)
+                // A shared block room is one booking, linked to the first team for access to the occurrence roster.
+                && (!block.RoomId.HasValue || !run.Schedule.Runs.Any(other => other.Id < run.Id))
+            select new RoomUsageBookingDto(
+                block.RoomId ?? run.RoomId, block.StartTime, block.EndTime,
+                run.Schedule.Activity.IsRoomExclusive,
+                run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Schedule.ActivityId,
+                run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Schedule.Activity.Title,
+                run.Schedule.Activity.IsHidden || !mayReadRoster || block.RoomId.HasValue ? null : run.Number,
+                run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Schedule.Activity.Type,
+                run.Schedule.Activity.IsHidden || !mayReadRoster ? null : run.Id)
+        ).ToListAsync(ct);
+        bookings.AddRange(continuations);
+        bookings = bookings.OrderBy(booking => booking.RoomId).ThenBy(booking => booking.Start)
+            .ThenBy(booking => booking.End).ThenBy(booking => booking.BookingId).ToList();
 
         return Ok(new RoomUsageDto(first, last, selectedDay, start, end, bookings));
     }
@@ -113,7 +119,8 @@ public sealed class RoomUsageController(
             .Runs.AsNoTracking()
             .Where(run =>
                 run.Id == id
-                && run.Room.IsBookable
+                && (run.Room.IsBookable || run.Schedule.AdditionalBlocks.Any(block =>
+                    block.Room != null && block.Room.IsBookable))
                 && run.Schedule.CancelledAt == null
                 && !run.Schedule.Activity.IsHidden
                 && run.Schedule.EndTime > run.Schedule.StartTime

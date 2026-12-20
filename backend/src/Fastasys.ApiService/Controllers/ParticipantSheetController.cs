@@ -65,15 +65,35 @@ public class ParticipantSheetController(FastasysDbContext db, IOptions<Conventio
 
         if (participant is null) return NotFound();
 
-        var activities = await db.RunSeats.AsNoTracking()
+        var activityRows = await db.RunSeats.AsNoTracking()
             .Where(seat => seat.ParticipantId == participantId && seat.Run.Schedule.CancelledAt == null)
-            .OrderBy(seat => seat.Run.Schedule.StartTime).ThenBy(seat => seat.RunId).ThenBy(seat => seat.SeatNumber)
-            .Select(seat => new SheetActivityDto(
-                seat.Run.Schedule.Activity.Title, seat.Run.Schedule.Activity.TitleEnglish, seat.Role, seat.Run.Number,
-                seat.Run.Schedule.StartTime, seat.Run.Schedule.EndTime,
-                seat.Run.Schedule.Room == null ? null : seat.Run.Schedule.Room.Name,
-                seat.Run.Room.Name))
+            .Select(seat => new
+            {
+                seat.Run.Schedule.Activity.Title,
+                seat.Run.Schedule.Activity.TitleEnglish,
+                seat.Role,
+                seat.Run.Number,
+                seat.RunId,
+                seat.SeatNumber,
+                seat.Run.Schedule.StartTime,
+                seat.Run.Schedule.EndTime,
+                MeetingRoom = seat.Run.Schedule.Room == null ? null : seat.Run.Schedule.Room.Name,
+                RunRoom = seat.Run.Room.Name,
+                Blocks = seat.Run.Schedule.AdditionalBlocks.Select(block => new
+                {
+                    block.StartTime,
+                    block.EndTime,
+                    Room = block.Room == null ? null : block.Room.Name
+                }).ToList(),
+            })
             .ToListAsync(ct);
+        var activities = activityRows.SelectMany(row => row.Blocks.Select(block => new SheetActivityDto(
+                row.Title, row.TitleEnglish, row.Role, row.Number, block.StartTime, block.EndTime, null, block.Room ?? row.RunRoom))
+            .Prepend(new SheetActivityDto(row.Title, row.TitleEnglish, row.Role, row.Number, row.StartTime, row.EndTime,
+                row.MeetingRoom, row.RunRoom))
+            .Select(activity => (activity, row.RunId, row.SeatNumber)))
+            .OrderBy(row => row.activity.StartsAt).ThenBy(row => row.RunId).ThenBy(row => row.SeatNumber)
+            .Select(row => row.activity).ToList();
 
         var heroShifts = await db.HeroForceShiftParticipants.AsNoTracking()
             .Where(assignment => assignment.ParticipantId == participantId)

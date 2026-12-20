@@ -117,6 +117,7 @@ describe('ScheduleFormComponent', () => {
     load();
 
     component.form.set({
+      additionalBlocks: [],
       briefingEnabled: false,
       briefingStart: '',
       briefingRoomId: null,
@@ -139,6 +140,43 @@ describe('ScheduleFormComponent', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/activities', '5']);
     expect(flash).toHaveBeenLastCalledWith('success', 'activities.messages.scheduleUpdated');
+  });
+
+  it('saves a continuation on the same occurrence and rejects overlap', async () => {
+    const { component } = await setup();
+    load();
+    component.addBlock();
+    const block = component.form()?.additionalBlocks[0];
+    if (!block) throw new Error('Expected the new continuation block');
+    block.start = '2027-03-24T13:00';
+    block.end = '2027-03-24T16:00';
+    component.submit();
+    httpMock.expectNone(r => r.method === 'PUT');
+
+    block.start = '2027-03-24T15:00';
+    component.submit();
+    const update = httpMock.expectOne(r => r.method === 'PUT');
+    expect(update.request.body.additionalBlocks).toEqual([
+      { startTime: '2027-03-24T14:00:00.000Z', endTime: '2027-03-24T15:00:00.000Z', roomId: null },
+    ]);
+    update.flush(schedule);
+  });
+
+  it('explicitly clears the last stored continuation', async () => {
+    const { component } = await setup();
+    load({
+      ...schedule,
+      additionalBlocks: [
+        { startTime: '2027-03-24T14:00:00Z', endTime: '2027-03-24T16:00:00Z', roomId: 4, roomName: 'Rum' },
+      ],
+    });
+    const block = component.form()?.additionalBlocks[0];
+    if (!block) throw new Error('Expected the stored continuation block');
+    component.removeBlock(block.key);
+    component.submit();
+    const update = httpMock.expectOne(r => r.method === 'PUT');
+    expect(update.request.body.additionalBlocks).toEqual([]);
+    update.flush(schedule);
   });
 
   it('suggests a briefing time only after enabling it and requires a room before saving', async () => {
@@ -183,6 +221,7 @@ describe('ScheduleFormComponent', () => {
     load();
 
     component.form.set({
+      additionalBlocks: [],
       briefingEnabled: false,
       briefingStart: '',
       briefingRoomId: null,
@@ -219,6 +258,7 @@ describe('ScheduleFormComponent', () => {
     load();
 
     component.form.set({
+      additionalBlocks: [],
       briefingEnabled: false,
       briefingStart: '',
       briefingRoomId: null,

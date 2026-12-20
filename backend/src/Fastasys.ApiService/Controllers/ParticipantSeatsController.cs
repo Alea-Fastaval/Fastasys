@@ -131,6 +131,8 @@ public class ParticipantSeatsController : ControllerBase
                         s.Id,
                         s.StartTime,
                         s.EndTime,
+                        Blocks = s.AdditionalBlocks.Select(block =>
+                            new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList(),
                         Runs = s.Runs
                             .OrderBy(r => r.Id)
                             .Select(r => new
@@ -159,7 +161,8 @@ public class ParticipantSeatsController : ControllerBase
                         s.StartTime,
                         s.EndTime,
                         // The previous system ActivityController::ajaxGetAfviklinger
-                        a.IsTimeExclusive && ParticipantRules.IsBusyBetween(busy, s.StartTime, s.EndTime),
+                        a.IsTimeExclusive && s.Blocks.Prepend(new(s.StartTime, s.EndTime))
+                            .Any(window => ParticipantRules.IsBusyBetween(busy, window.StartsAt, window.EndsAt)),
                         s.Runs
                             .Select(r => new SeatRunOptionDto(
                                 r.Id,
@@ -193,10 +196,14 @@ public class ParticipantSeatsController : ControllerBase
             })
             .ToListAsync();
 
+        var additionalBlocks = (await _db.ScheduleBlocks.AsNoTracking().Where(block => scheduleIds.Contains(block.ScheduleId))
+            .ToListAsync()).ToLookup(block => block.ScheduleId);
+
         return wishes
             .Select(w =>
             {
-                var isBusy = w.IsTimeExclusive && ParticipantRules.IsBusyBetween(busy, w.Start, w.End);
+                var isBusy = w.IsTimeExclusive && (ParticipantRules.IsBusyBetween(busy, w.Start, w.End) ||
+                    additionalBlocks[w.ScheduleId].Any(block => ParticipantRules.IsBusyBetween(busy, block.StartTime, block.EndTime)));
                 var run = isBusy
                     ? null
                     : runs.FirstOrDefault(r => r.ScheduleId == w.ScheduleId && (w.Role == RunSeatRole.Player

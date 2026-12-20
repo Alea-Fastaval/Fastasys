@@ -77,7 +77,7 @@
     "prefix": "activities.messages.",
     "suffixes": [
       "createFailed", "created", "deleteHasSchedules", "duplicateScheduleTimes", "editForbidden", "editSignInAgain",
-      "readOnlyPreview", "restoreRoomOccupied", "roomOptionsFailed", "scheduleCancelFailed", "scheduleCreateFailed",
+      "readOnlyPreview", "restoreRoomOccupied", "roomOptionsFailed", "invalidAdditionalScheduleBlocks", "additionalScheduleBlockRoomOccupied", "additionalScheduleBlockParticipantOccupied", "scheduleCancelFailed", "scheduleCreateFailed",
       "scheduleDeleteFailed", "scheduleDeleteHasBallots", "scheduleDeleteHasRuns", "scheduleDeleteHasSignups",
       "scheduleDeleted", "scheduleNotUpdated", "scheduleRestoreFailed", "scheduleRoomNotBookable",
       "scheduleUpdateFailed", "scheduleUpdated", "unknownScheduleRoom", "updateFailed"

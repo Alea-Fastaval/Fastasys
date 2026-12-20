@@ -69,6 +69,40 @@ public class ActivitySchedulesTests
     }
 
     [Fact]
+    public async Task UpdateSchedule_PreservesTheOccurrenceAndItsTeamsAndAddsAndClearsBlocks()
+    {
+        using var db = CreateDbContext();
+        var activity = await AddActivityAsync(db);
+        var room = await AddRoomAsync(db);
+        var schedule = new Schedule { Activity = activity, StartTime = Start.UtcDateTime, EndTime = End.UtcDateTime };
+        var run = new Run { Schedule = schedule, Room = room, Number = 1 };
+        db.Runs.Add(run);
+        await db.SaveChangesAsync(Ct);
+        var controller = CreateController(db);
+        var block = new ScheduleBlockInput(End.AddHours(3), End.AddHours(5), room.Id);
+
+        var result = await controller.UpdateSchedule(activity.Id, schedule.Id, new(Start, End, null, AdditionalBlocks: [block]));
+        var saved = Assert.IsType<ScheduleDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(schedule.Id, saved.Id);
+        Assert.Equal(run.Id, Assert.Single(saved.Runs).Id);
+        Assert.Equal(block.StartTime!.Value.UtcDateTime, Assert.Single(saved.AdditionalBlocks!).StartTime);
+        Assert.Equal(room.Name, Assert.Single(saved.AdditionalBlocks!).RoomName);
+
+        var legacy = await controller.UpdateSchedule(activity.Id, schedule.Id, new(Start, End, null));
+        Assert.Single(Assert.IsType<ScheduleDto>(Assert.IsType<OkObjectResult>(legacy.Result).Value).AdditionalBlocks!);
+
+        var conflict = await controller.UpdateSchedule(activity.Id, schedule.Id,
+            new(Start, End, null, AdditionalBlocks: [block, block with { StartTime = End.AddHours(4) }]));
+        Assert.IsType<BadRequestObjectResult>(conflict.Result);
+        Assert.Single(db.ScheduleBlocks);
+
+        var cleared = await controller.UpdateSchedule(activity.Id, schedule.Id, new(Start, End, null, AdditionalBlocks: []));
+        Assert.Empty(Assert.IsType<ScheduleDto>(Assert.IsType<OkObjectResult>(cleared.Result).Value).AdditionalBlocks!);
+        Assert.Empty(db.ScheduleBlocks);
+        Assert.Equal(run.Id, (await db.Runs.SingleAsync(Ct)).Id);
+    }
+
+    [Fact]
     public async Task BriefingUsesSeparateRoomAndSurvivesLegacyUpdateUntilExplicitlyCleared()
     {
         using var db = CreateDbContext();

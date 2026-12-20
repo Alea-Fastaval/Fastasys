@@ -97,6 +97,8 @@ public static class SignupEngineLoader
                 schedule.Activity.MaxPlayersPerTeam,
                 schedule.StartTime,
                 schedule.EndTime,
+                AdditionalBlocks = schedule.AdditionalBlocks.OrderBy(block => block.StartTime)
+                    .Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList(),
                 Players = schedule.Signups.Count(signup =>
                     signup.Role == RunSeatRole.Player
                     && !signup.Participant.IsAnnulled
@@ -176,7 +178,8 @@ public static class SignupEngineLoader
                     run.MaxPlayersPerTeam,
                     SignupPublicContent.ConventionDay(run.StartTime, dayCutoff),
                     DateTime.SpecifyKind(run.StartTime, DateTimeKind.Utc),
-                    DateTime.SpecifyKind(run.EndTime, DateTimeKind.Utc)
+                    DateTime.SpecifyKind(run.EndTime, DateTimeKind.Utc),
+                    run.AdditionalBlocks
                 )
             ),
         };

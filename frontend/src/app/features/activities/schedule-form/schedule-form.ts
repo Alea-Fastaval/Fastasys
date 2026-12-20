@@ -3,7 +3,7 @@ import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/h
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { Activity, ActivitySchedule, BookingRoomOption, UpdateScheduleDto } from '@shared/types';
+import { Activity, ActivitySchedule, BookingRoomOption, ScheduleBlockInput, UpdateScheduleDto } from '@shared/types';
 import { Notifications, Card, Button, Input, Select } from '@shared/components';
 import { TranslationService } from '@shared/services';
 import { TranslatePipe } from '@shared/pipes';
@@ -29,7 +29,16 @@ export function toScheduleForm(schedule: ActivitySchedule): ScheduleForm {
   };
 }
 
+interface BlockDraft {
+  key: number;
+  start: string;
+  end: string;
+  roomId: number | null;
+  roomName: string | null;
+}
+
 interface ScheduleEditorForm extends ScheduleForm {
+  additionalBlocks: BlockDraft[];
   briefingEnabled: boolean;
   briefingStart: string;
   briefingRoomId: number | null;
@@ -65,6 +74,10 @@ export class ScheduleFormComponent implements OnInit {
   public readonly confirmingDelete = signal(false);
   public readonly isCancelled = signal(false);
 
+  protected readonly maxAdditionalBlocks = 10;
+  private nextBlockKey = 0;
+  private hadAdditionalBlocks = false;
+
   public activityId = '';
   public scheduleId = '';
 
@@ -81,8 +94,16 @@ export class ScheduleFormComponent implements OnInit {
         this.existingMeetingRoom.set(schedule.roomName);
         this.existingBriefingRoom.set(schedule.briefingRoomName ?? null);
         this.isCancelled.set(schedule.isCancelled);
+        this.hadAdditionalBlocks = (schedule.additionalBlocks?.length ?? 0) > 0;
         this.form.set({
           ...toScheduleForm(schedule),
+          additionalBlocks: (schedule.additionalBlocks ?? []).map(block => ({
+            key: ++this.nextBlockKey,
+            start: toConventionLocalInput(block.startTime),
+            end: toConventionLocalInput(block.endTime),
+            roomId: block.roomId,
+            roomName: block.roomName,
+          })),
           briefingEnabled: !!schedule.briefingStartTime || schedule.briefingRoomId != null,
           briefingStart: schedule.briefingStartTime ? toConventionLocalInput(schedule.briefingStartTime) : '',
           briefingRoomId: schedule.briefingRoomId ?? null,
@@ -91,6 +112,49 @@ export class ScheduleFormComponent implements OnInit {
       },
       error: () => this.notFound.set(true),
     });
+  }
+
+  public addBlock(): void {
+    this.form.update(draft =>
+      !draft || draft.additionalBlocks.length >= this.maxAdditionalBlocks
+        ? draft
+        : {
+            ...draft,
+            additionalBlocks: [
+              ...draft.additionalBlocks,
+              { key: ++this.nextBlockKey, start: '', end: '', roomId: null, roomName: null },
+            ],
+          },
+    );
+  }
+
+  public removeBlock(key: number): void {
+    this.form.update(
+      draft =>
+        draft && {
+          ...draft,
+          additionalBlocks: draft.additionalBlocks.filter(block => block.key !== key),
+        },
+    );
+  }
+
+  public blockTimesInvalid(draft: ScheduleEditorForm): boolean {
+    return draft.additionalBlocks.length > 0 && this.resolveBlocks(draft) === null;
+  }
+
+  private resolveBlocks(draft: ScheduleEditorForm): ScheduleBlockInput[] | null {
+    if (draft.additionalBlocks.length > this.maxAdditionalBlocks) return null;
+    const mainEnd = conventionLocalToIso(draft.end);
+    if (!mainEnd) return null;
+    const blocks: ScheduleBlockInput[] = [];
+    for (const block of draft.additionalBlocks) {
+      const startTime = conventionLocalToIso(block.start);
+      const endTime = conventionLocalToIso(block.end);
+      if (!startTime || !endTime || startTime < mainEnd || startTime >= endTime) return null;
+      blocks.push({ startTime, endTime, roomId: block.roomId });
+    }
+    blocks.sort((a, b) => a.startTime.localeCompare(b.startTime));
+    return blocks.some((block, index) => index > 0 && block.startTime < blocks[index - 1].endTime) ? null : blocks;
   }
 
   public enableBriefing(enabled: boolean): void {
@@ -128,11 +192,17 @@ export class ScheduleFormComponent implements OnInit {
       this.notifications.showTranslated('error', 'activities.editor.briefingHelp');
       return;
     }
+    const blocks = this.resolveBlocks(form);
+    if (blocks === null) {
+      this.notifications.showTranslated('error', 'activities.editor.additionalBlocksInvalid');
+      return;
+    }
     const dto: UpdateScheduleDto = {
       startTime,
       endTime,
       roomId: form.roomId,
       briefingEnabled: form.briefingEnabled,
+      ...(blocks.length || this.hadAdditionalBlocks ? { additionalBlocks: blocks } : {}),
       briefingStartTime: form.briefingEnabled ? conventionLocalToIso(form.briefingStart) : null,
       briefingRoomId: form.briefingEnabled ? form.briefingRoomId : null,
     };
