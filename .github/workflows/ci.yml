@@ -22,6 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         check: [Format, Build, Test, Migrations]
+    env:
+      API_PROJECT: backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj
+      TEST_PROJECT: backend/tests/Fastasys.Tests/Fastasys.Tests.csproj
     services:
       postgres:
         # Docker's official mirror avoids Docker Hub rate limits on hosted runners.
@@ -53,34 +56,76 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nuget-
 
-      - name: Restore
+      - name: Restore solution for formatting
+        if: matrix.check == 'Format'
         run: dotnet restore Fastasys.slnx
-
-      - name: Restore local tools
-        if: matrix.check == 'Format' || matrix.check == 'Migrations'
-        run: dotnet tool restore
 
       - name: Verify formatting
         if: matrix.check == 'Format'
         run: dotnet format Fastasys.slnx --verify-no-changes --no-restore
 
-      - name: Build
-        if: matrix.check == 'Build'
-        run: dotnet build Fastasys.slnx --configuration Release --no-restore
+      - name: Restore API project
+        if: matrix.check == 'Build' || matrix.check == 'Migrations'
+        run: dotnet restore "$API_PROJECT"
 
-      - name: Build test and migration dependencies
-        if: matrix.check == 'Test' || matrix.check == 'Migrations'
-        run: dotnet build Fastasys.slnx --configuration Release --no-restore
+      - name: Build API
+        if: matrix.check == 'Build' || matrix.check == 'Migrations'
+        run: dotnet build "$API_PROJECT" --configuration Release --no-restore
+
+      - name: Restore test project
+        if: matrix.check == 'Test'
+        run: dotnet restore "$TEST_PROJECT"
+
+      - name: Build test project and its API reference
+        if: matrix.check == 'Test'
+        run: dotnet build "$TEST_PROJECT" --configuration Release --no-restore
 
       - name: Test against isolated PostgreSQL
         if: matrix.check == 'Test'
         env:
           FASTASYS_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports['5432'] }};Database=postgres;Username=postgres;Password=fastasys-ci-only
-        run: dotnet test backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --no-build --no-restore
+        run: >-
+          dotnet test --project "$TEST_PROJECT"
+          --configuration Release --no-build --no-restore
+          --results-directory "${{ github.workspace }}/backend/coverage"
+          --coverlet --coverlet-output-format cobertura
+          --coverlet-include '[Fastasys.ApiService]*'
+          --coverlet-exclude-by-file '**/Data/Migrations/*.Designer.cs'
+          --coverlet-exclude-by-file '**/Data/Migrations/*ModelSnapshot.cs'
+
+      - name: Generate backend coverage summary
+        if: matrix.check == 'Test'
+        uses: danielpalme/ReportGenerator-GitHub-Action@v5.6.3
+        with:
+          reports: backend/coverage/coverage.cobertura.*.xml
+          targetdir: ${{ runner.temp }}/backend-coverage-summary
+          reporttypes: MarkdownSummaryGithub
+          title: Backend code coverage
+
+      - name: Publish backend coverage summary
+        if: matrix.check == 'Test'
+        run: cat "$RUNNER_TEMP/backend-coverage-summary/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload backend coverage
+        if: matrix.check == 'Test'
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: backend/coverage/coverage.cobertura.*.xml
+          if-no-files-found: error
+
+      - name: Install EF CLI from the tool manifest version
+        if: matrix.check == 'Migrations'
+        run: |
+          version="$(jq -er '.tools["dotnet-ef"].version' .config/dotnet-tools.json)"
+          dotnet tool install dotnet-ef --tool-path "$RUNNER_TEMP/ef-tools" --version "$version"
 
       - name: Verify migrations are current
         if: matrix.check == 'Migrations'
-        run: dotnet tool run dotnet-ef migrations has-pending-model-changes --project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --configuration Release --no-build
+        run: >-
+          "$RUNNER_TEMP/ef-tools/dotnet-ef" migrations has-pending-model-changes
+          --project "$API_PROJECT" --startup-project "$API_PROJECT"
+          --configuration Release --no-build
 
   frontend:
     name: Frontend - ${{ matrix.check }}
@@ -105,7 +150,12 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install dependencies
+      - name: Install dependencies for static checks
+        if: matrix.check == 'Format' || matrix.check == 'Lint'
+        run: npm ci --ignore-scripts
+
+      - name: Install dependencies for build or tests
+        if: matrix.check == 'Build' || matrix.check == 'Test'
         run: npm ci
 
       - name: Verify formatting
@@ -119,6 +169,38 @@ jobs:
       - name: Test
         if: matrix.check == 'Test'
         run: npm run test
+
+      - uses: actions/setup-dotnet@v6
+        if: matrix.check == 'Test'
+        with:
+          dotnet-version: 10.0.x
+          dotnet-quality: ga
+
+      - name: Generate frontend coverage summary
+        if: matrix.check == 'Test'
+        uses: danielpalme/ReportGenerator-GitHub-Action@v5.6.3
+        with:
+          reports: frontend/coverage/fastasys/lcov.info
+          sourcedirs: frontend
+          targetdir: ${{ runner.temp }}/frontend-coverage-summary
+          reporttypes: MarkdownSummaryGithub
+          title: Frontend code coverage
+          customSettings: settings:defaultAssemblyName=app
+
+      - name: Publish frontend coverage summary
+        if: matrix.check == 'Test'
+        run: cat "$RUNNER_TEMP/frontend-coverage-summary/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload frontend coverage
+        if: matrix.check == 'Test'
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: |
+            frontend/coverage/fastasys/cobertura-coverage.xml
+            frontend/coverage/fastasys/lcov.info
+            frontend/coverage/fastasys/lcov-report/
+          if-no-files-found: error
 
       - name: Build
         if: matrix.check == 'Build'
