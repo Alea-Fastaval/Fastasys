@@ -27,6 +27,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
     public DbSet<ActivitySettings> ActivitySettings => Set<ActivitySettings>();
     public DbSet<SignupSettings> SignupSettings => Set<SignupSettings>();
     public DbSet<Schedule> Schedules => Set<Schedule>();
+    public DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
     public DbSet<ScenarioBallot> ScenarioBallots => Set<ScenarioBallot>();
     public DbSet<ScheduleSignup> ScheduleSignups => Set<ScheduleSignup>();
     public DbSet<Run> Runs => Set<Run>();
@@ -100,6 +101,14 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         modelBuilder.Entity<LogEntry>().HasIndex(entry => entry.DateTime);
         modelBuilder.Entity<LogEntry>().HasIndex(entry => entry.ActorUserId);
         modelBuilder.Entity<AuditEntry>().HasIndex(entry => new { entry.OccurredAtUtc, entry.Id });
+
+        modelBuilder.Entity<ScheduleBlock>(block =>
+        {
+            block.HasOne(b => b.Schedule).WithMany(s => s.AdditionalBlocks).HasForeignKey(b => b.ScheduleId);
+            block.HasOne(b => b.Room).WithMany().HasForeignKey(b => b.RoomId).OnDelete(DeleteBehavior.Restrict);
+            block.HasIndex(b => new { b.ScheduleId, b.StartTime }).IsUnique();
+            block.ToTable(table => table.HasCheckConstraint("CK_schedule_blocks_time_order", "\"EndTime\" > \"StartTime\""));
+        });
 
         modelBuilder.Entity<Schedule>()
             .HasOne(schedule => schedule.BriefingRoom)

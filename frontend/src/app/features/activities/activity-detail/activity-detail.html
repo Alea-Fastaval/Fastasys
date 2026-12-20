@@ -193,7 +193,15 @@
               ('activities.detailFlow.noRoom' | translate) }}</span
             >
           </p>
-          @if (schedule.briefingStartTime; as start) {
+          @for (block of schedule.additionalBlocks ?? []; track block.startTime) {
+          <p class="schedule-room">
+            <app-icon type="clock-circle" />
+            <span
+              >{{ block.startTime | timeSpan: block.endTime : true }} @if (block.roomName) { · {{ block.roomName }}
+              }</span
+            >
+          </p>
+          } @if (schedule.briefingStartTime; as start) {
           <p class="schedule-room">
             <app-icon type="clock-circle" />
             <span

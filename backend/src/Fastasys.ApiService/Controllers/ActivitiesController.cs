@@ -102,8 +102,13 @@ public record ScheduleDto(
     DateTimeOffset? CancelledAt,
     DateTimeOffset? BriefingStartTime,
     int? BriefingRoomId,
-    string? BriefingRoomName
+    string? BriefingRoomName,
+    IReadOnlyList<ScheduleBlockDto>? AdditionalBlocks = null
 );
+
+public sealed record ScheduleBlockDto(DateTime StartTime, DateTime EndTime, int? RoomId, string? RoomName);
+
+public sealed record ScheduleBlockInput(DateTimeOffset? StartTime, DateTimeOffset? EndTime, int? RoomId);
 
 // The previous system aktivitet/opretafvikling: start, slut and mødelokale. Times are instants; they are stored in UTC.
 public record CreateScheduleDto(
@@ -122,7 +127,8 @@ public record UpdateScheduleDto(
     int? RoomId,
     bool? BriefingEnabled = null,
     DateTimeOffset? BriefingStartTime = null,
-    int? BriefingRoomId = null
+    int? BriefingRoomId = null,
+    IReadOnlyList<ScheduleBlockInput?>? AdditionalBlocks = null
 );
 
 public record UpdateScheduleCancellationDto(bool? IsCancelled);
@@ -297,7 +303,7 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             return BadRequest(new { message = "IsCancelled is required" });
         await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId);
         var schedule = await db
-            .Schedules.Include(s => s.Activity)
+            .Schedules.Include(s => s.Activity).Include(s => s.AdditionalBlocks)
             .SingleOrDefaultAsync(s => s.Id == scheduleId && s.ActivityId == id);
         if (schedule == null)
             return NotFound(new { message = "Schedule not found" });
@@ -307,35 +313,18 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             if (!dto.IsCancelled.Value)
             {
                 await ScheduleWriteLock.AcquireRoomsAsync(db);
-                var bookings = await db
-                    .Runs.AsNoTracking()
-                    .Where(r => r.ScheduleId != scheduleId && r.Schedule.CancelledAt == null)
-                    .Select(r => new RoomBooking(
-                        r.RoomId,
-                        r.Schedule.StartTime,
-                        r.Schedule.EndTime,
-                        r.Schedule.Activity.IsRoomExclusive
-                    ))
-                    .ToListAsync();
-                var rooms = await db
-                    .Runs.AsNoTracking()
-                    .Where(r => r.ScheduleId == scheduleId)
-                    .OrderBy(r => r.Id)
-                    .Select(r => r.RoomId)
-                    .ToListAsync();
+                var bookings = await ScheduleTiming.LoadRoomBookingsAsync(db, excludingScheduleId: scheduleId);
+                var rooms = await db.Runs.AsNoTracking().Where(run => run.ScheduleId == scheduleId)
+                    .OrderBy(run => run.Id).Select(run => run.RoomId).ToListAsync();
+                var exclusive = schedule.Activity.IsRoomExclusive;
                 foreach (var room in rooms)
                 {
-                    if (
-                        RunRules.IsRoomOccupied(
-                            room,
-                            schedule.StartTime,
-                            schedule.EndTime,
-                            schedule.Activity.IsRoomExclusive,
-                            bookings
-                        )
-                    )
+                    var requested = ScheduleTiming.Bookings(room, schedule.StartTime, schedule.EndTime, exclusive,
+                        schedule.AdditionalBlocks);
+                    if (!ScheduleTiming.AreRoomsFree(requested, bookings))
                         return Conflict(new { message = "Cannot restore schedule: a retained run's room is occupied" });
-                    bookings.Add(new(room, schedule.StartTime, schedule.EndTime, schedule.Activity.IsRoomExclusive));
+                    bookings.AddRange(requested.Where(booking => !schedule.AdditionalBlocks.Any(block =>
+                        block.RoomId.HasValue && block.StartTime == booking.Start)));
                 }
             }
             schedule.CancelledAt = dto.IsCancelled.Value ? DateTimeOffset.UtcNow : null;
@@ -365,8 +354,12 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         [FromBody] UpdateScheduleDto dto
     )
     {
+        await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId);
         var schedule = await db
             .Schedules.Include(s => s.Activity)
+            .Include(s => s.AdditionalBlocks)
+            .Include(s => s.Runs)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(s => s.Id == scheduleId && s.ActivityId == id);
         if (schedule == null)
             return NotFound(new { message = "Schedule not found" });
@@ -397,6 +390,97 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             return Conflict(new { message = "The activity already has a schedule with that start and end" });
         }
 
+        if (dto.AdditionalBlocks is { Count: > 10 })
+            return BadRequest(new { code = "invalid_additional_schedule_blocks" });
+
+        var previousBlocks = schedule.AdditionalBlocks.OrderBy(b => b.StartTime).ToList();
+        List<ScheduleBlock> blocks = previousBlocks;
+        if (dto.AdditionalBlocks is not null)
+        {
+            blocks = [];
+            foreach (var block in dto.AdditionalBlocks)
+            {
+                if (block?.StartTime is not { } blockStart || block.EndTime is not { } blockEnd || blockStart >= blockEnd)
+                    return BadRequest(new { code = "invalid_additional_schedule_blocks" });
+
+                var blockRoomId = NormalizeRoomId(block.RoomId);
+                var existingRoomId = previousBlocks.FirstOrDefault(b => b.StartTime == blockStart.UtcDateTime)?.RoomId;
+                if (await ValidateNewRoom(blockRoomId, existingRoomId) is { } blockRoomError)
+                    return BadRequest(new { message = blockRoomError });
+                blocks.Add(new ScheduleBlock { StartTime = blockStart.UtcDateTime, EndTime = blockEnd.UtcDateTime, RoomId = blockRoomId });
+            }
+            blocks.Sort((a, b) => a.StartTime.CompareTo(b.StartTime));
+        }
+
+        var previousEnd = end;
+        foreach (var block in blocks)
+        {
+            if (block.StartTime < previousEnd)
+                return BadRequest(new { code = "invalid_additional_schedule_blocks" });
+            previousEnd = block.EndTime;
+        }
+
+        if (schedule.CancelledAt is null && (previousBlocks.Count > 0 || blocks.Count > 0))
+        {
+            await ScheduleWriteLock.AcquireRoomsAsync(db);
+            var bookings = await ScheduleTiming.LoadRoomBookingsAsync(db, excludingScheduleId: scheduleId);
+            foreach (var run in schedule.Runs)
+            {
+                var requested = ScheduleTiming.Bookings(run.RoomId, start, end, schedule.Activity.IsRoomExclusive, blocks);
+                if (!ScheduleTiming.AreRoomsFree(requested, bookings))
+                    return Conflict(new { code = "additional_schedule_block_room_occupied" });
+                bookings.AddRange(requested.Where(booking =>
+                    !blocks.Any(block => block.RoomId.HasValue && block.StartTime == booking.Start)));
+            }
+        }
+
+        if (schedule.CancelledAt is null && schedule.Activity.IsTimeExclusive && (blocks.Count > 0 || previousBlocks.Count > 0))
+        {
+            var oldWindows = ScheduleTiming.Windows(schedule).ToHashSet();
+            var changedWindows = blocks.Select(block => (block.StartTime, block.EndTime))
+                .Prepend((start, end)).Where(window => !oldWindows.Contains(window)).ToList();
+            if (changedWindows.Count > 0)
+            {
+                var participants = await db.RunSeats.AsNoTracking().Where(seat => seat.Run.ScheduleId == scheduleId)
+                    .Select(seat => seat.Participant).Distinct().ToListAsync();
+                if (participants.Count > 0)
+                {
+                    if (db.Database.IsNpgsql())
+                    {
+                        var ids = participants.Select(participant => participant.Id).Order().ToArray();
+                        await db.Database.ExecuteSqlInterpolatedAsync(
+                            $"SELECT 1 FROM participants WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR UPDATE");
+                    }
+
+                    var spots = await ParticipantSpots.LoadManyAsync(db, participants);
+                    var busy = ParticipantSpots.BusyPeriods(spots.Values.SelectMany(rows => rows)
+                        .Where(spot => !spot.IsCancelled && spot.ScheduleId != scheduleId))
+                        .ToList();
+                    if (changedWindows.Any(window => ParticipantRules.IsBusyBetween(busy, window.Item1, window.Item2)))
+                        return Conflict(new { code = "additional_schedule_block_participant_occupied" });
+                }
+            }
+        }
+
+        // Old clients that omit the new fields must not clear existing blocks.
+        if (dto.AdditionalBlocks is not null)
+        {
+            // Keep rows with the same start so replacements cannot temporarily violate the unique index.
+            foreach (var old in previousBlocks)
+            {
+                var replacement = blocks.FirstOrDefault(b => b.StartTime == old.StartTime);
+                if (replacement is null)
+                    db.ScheduleBlocks.Remove(old);
+                else
+                {
+                    old.EndTime = replacement.EndTime;
+                    old.RoomId = replacement.RoomId;
+                }
+            }
+            foreach (var block in blocks.Where(b => previousBlocks.All(old => old.StartTime != b.StartTime)))
+                schedule.AdditionalBlocks.Add(block);
+        }
+
         schedule.StartTime = start;
         schedule.EndTime = end;
         schedule.RoomId = roomId;
@@ -404,6 +488,8 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         schedule.BriefingRoomId = briefing.RoomId;
         schedule.Activity.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
+        if (transaction is not null)
+            await transaction.CommitAsync();
 
         logger.LogInformation(
             "Schedule {ScheduleId} for activity {ActivityId} updated by user {UserId}",
@@ -632,6 +718,8 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             .Include(s => s.Activity)
             .Include(s => s.Room)
             .Include(s => s.BriefingRoom)
+            .Include(s => s.AdditionalBlocks)
+                .ThenInclude(b => b.Room)
             .Include(s => s.Runs)
                 .ThenInclude(r => r.Room)
             .Include(s => s.Runs)
@@ -660,7 +748,10 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             s.CancelledAt,
             s.BriefingStartTime,
             s.BriefingRoomId,
-            s.BriefingRoom?.Name
+            s.BriefingRoom?.Name,
+            s.AdditionalBlocks.OrderBy(block => block.StartTime)
+                .Select(block => new ScheduleBlockDto(block.StartTime, block.EndTime, block.RoomId, block.Room?.Name))
+                .ToList()
         );
 
     private void Apply(Activity activity, ActivityFieldsDto dto)

@@ -51,6 +51,46 @@ public sealed class RoomUsageTests(TestWebApplicationFactory factory) : IClassFi
     }
 
     [PostgresFact]
+    public async Task UsageShowsBothBlocksSeparatelyAndMasksContinuationWhenActivityViewIsMissing()
+    {
+        await using var testDb = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var db = new FastasysDbContext(testDb.Options);
+        await db.Database.MigrateAsync(Ct);
+        var day = new DateOnly(2027, 3, 26);
+        var start = new DateTime(2027, 3, 26, 8, 0, 0, DateTimeKind.Utc);
+        var firstRoom = new Room { Name = "First room" };
+        var sharedRoom = new Room { Name = "Shared room" };
+        var run = NewRun(firstRoom, "Synthetic split activity", start, start.AddHours(2));
+        run.Schedule.AdditionalBlocks.Add(new ScheduleBlock
+        {
+            StartTime = start.AddHours(5),
+            EndTime = start.AddHours(7),
+            Room = sharedRoom,
+        });
+        db.Runs.Add(run);
+        await db.SaveChangesAsync(Ct);
+
+        var controller = new RoomUsageController(db,
+            Options.Create(new ConventionOptions { Start = day.AddDays(-1), End = day.AddDays(1) }), TimeProvider.System,
+            factory.Services.GetRequiredService<IAuthorizationService>())
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("privilege", "room_view")], "test")),
+                },
+            },
+        };
+        var result = await controller.Get(day, Ct);
+        var usages = Assert.IsType<RoomUsageDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(2, usages.Bookings.Count);
+        Assert.Contains(usages.Bookings, entry => entry.RoomId == firstRoom.Id && entry.End == start.AddHours(2));
+        Assert.Contains(usages.Bookings, entry => entry.RoomId == sharedRoom.Id && entry.Start == start.AddHours(5));
+        Assert.All(usages.Bookings, entry => { Assert.Null(entry.ActivityId); Assert.Null(entry.ActivityName); });
+    }
+
+    [PostgresFact]
     public async Task DayReadRetainsExactOverlapsAcrossDanishClockChangeAndMasksHiddenBookings()
     {
         await using var testDb = await PostgresTestDatabase.CreateAsync(Ct);

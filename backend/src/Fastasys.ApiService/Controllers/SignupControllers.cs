@@ -128,7 +128,10 @@ public record SignupActivityDto(
 
 // A time an activity is played (the previous system afvikling, here a schedule), with the convention day it is listed under and the
 // number of wishes to play it. Times are UTC.
-public record SignupRunDto(int Id, int ActivityId, DateOnly Day, DateTime StartsAt, DateTime EndsAt, int PlayerSignups);
+public record SignupRunDto(int Id, int ActivityId, DateOnly Day, DateTime StartsAt, DateTime EndsAt, int PlayerSignups,
+    IReadOnlyList<SignupRunBlockDto>? AdditionalBlocks = null);
+
+public record SignupRunBlockDto(DateTime StartsAt, DateTime EndsAt);
 
 // A wear type in the signup (the previous system getWear). MaxOrder 0 means the signup's default.
 public record SignupWearDto(
@@ -276,7 +279,7 @@ public class SignupController(
     }
 
     // The previous system api/signup/activities: the activities that aren't hidden or system activities, and their times. A
-    // cancelled schedule isn't offered. The previous system's multiblock runs don't exist in Fastasys.
+    // cancelled schedule isn't offered. Continuations stay on the same selectable occurrence.
     [HttpGet("activities")]
     public async Task<ActionResult<SignupActivitiesDto>> GetActivities(CancellationToken ct)
     {
@@ -304,6 +307,8 @@ public class SignupController(
                 schedule.ActivityId,
                 schedule.StartTime,
                 schedule.EndTime,
+                AdditionalBlocks = schedule.AdditionalBlocks.OrderBy(block => block.StartTime)
+                    .Select(block => new SignupRunBlockDto(block.StartTime, block.EndTime)).ToList(),
             })
             .ToListAsync(ct);
 
@@ -322,7 +327,8 @@ public class SignupController(
                 SignupPublicContent.ConventionDay(schedule.StartTime, dayCutoff),
                 DateTime.SpecifyKind(schedule.StartTime, DateTimeKind.Utc),
                 DateTime.SpecifyKind(schedule.EndTime, DateTimeKind.Utc),
-                playerSignups.GetValueOrDefault(schedule.Id)
+                playerSignups.GetValueOrDefault(schedule.Id),
+                schedule.AdditionalBlocks
             ))
             // The previous system sorted each day's runs by start, end and the activity's Danish title (strcmp)
             .OrderBy(run => run.Day)

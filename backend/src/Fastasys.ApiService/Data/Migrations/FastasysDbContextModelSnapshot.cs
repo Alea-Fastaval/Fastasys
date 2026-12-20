@@ -4030,6 +4030,39 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("schedule");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ScheduleBlock", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("EndTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RoomId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoomId");
+
+                    b.HasIndex("ScheduleId", "StartTime")
+                        .IsUnique();
+
+                    b.ToTable("schedule_blocks", t =>
+                        {
+                            t.HasCheckConstraint("CK_schedule_blocks_time_order", "\"EndTime\" > \"StartTime\"");
+                        });
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ScheduleSignup", b =>
                 {
                     b.Property<int>("ParticipantId")
@@ -5390,6 +5423,24 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Room");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ScheduleBlock", b =>
+                {
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Room", "Room")
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.Schedule", "Schedule")
+                        .WithMany("AdditionalBlocks")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Room");
+
+                    b.Navigation("Schedule");
+                });
+
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ScheduleSignup", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
@@ -5685,6 +5736,8 @@ namespace Fastasys.ApiService.Data.Migrations
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Schedule", b =>
                 {
+                    b.Navigation("AdditionalBlocks");
+
                     b.Navigation("Runs");
 
                     b.Navigation("Signups");

@@ -160,8 +160,14 @@ public static class SignupEngine
         int MaxPlayersPerTeam,
         DateOnly Day,
         DateTime StartsAt,
-        DateTime EndsAt
-    );
+        DateTime EndsAt,
+        IReadOnlyList<ScheduleWindow>? AdditionalBlocks = null
+    )
+    {
+        public IEnumerable<ScheduleWindow> Windows => (AdditionalBlocks ?? []).Prepend(new(StartsAt, EndsAt));
+    }
+
+    public readonly record struct ScheduleWindow(DateTime StartsAt, DateTime EndsAt);
 
     // The hero grid (config module hero): the time slots, each left out of its first Skip days, and how many cells the
     // participant must tick
@@ -1984,8 +1990,8 @@ public static class SignupEngine
 
         // check_overlap: the other run neither ends before this one starts nor starts after it ends
         private static bool Overlaps(RunOption run, RunOption other) =>
-            !(other.StartsAt < run.StartsAt && other.EndsAt <= run.StartsAt)
-            && !(other.StartsAt >= run.EndsAt && other.EndsAt > run.EndsAt);
+            run.Windows.Any(window => other.Windows.Any(otherWindow =>
+                RunRules.Overlaps(window.StartsAt, window.EndsAt, otherWindow.StartsAt, otherWindow.EndsAt)));
 
         // check_gm: an activity for both languages, the participant's main language, or a ticked activity language
         private bool SpeaksGameMasterLanguage(RunOption run)
@@ -2479,7 +2485,7 @@ public static class SignupEngine
                     var (otherKey, other, otherChoice) = acceptedWishes[j];
                     if (
                         other.IsTimeExclusive
-                        && other.Day == run.Day
+                        && (other.Day == run.Day || run.AdditionalBlocks is { Count: > 0 } || other.AdditionalBlocks is { Count: > 0 })
                         && ExclusivePriority(otherChoice) == priority
                         && Overlaps(run, other)
                     )

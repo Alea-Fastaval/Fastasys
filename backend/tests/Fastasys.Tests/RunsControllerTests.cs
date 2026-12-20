@@ -213,6 +213,49 @@ public class RunsControllerTests
         Assert.Single(db.Runs);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Create_ValidatesTeamAndSharedContinuationRooms(bool useSharedRoom)
+    {
+        using var db = CreateDbContext();
+        var rooms = await AddRoomsAsync(db, 3);
+        var schedule = await AddScheduleAsync(db);
+        var continuationStart = End.AddHours(2);
+        schedule.AdditionalBlocks.Add(new ScheduleBlock
+        {
+            StartTime = continuationStart,
+            EndTime = continuationStart.AddHours(2),
+            RoomId = useSharedRoom ? rooms[2].Id : null,
+        });
+        var unrelated = await AddScheduleAsync(db, start: continuationStart, end: continuationStart.AddHours(2));
+        // A booking in the gap must not block room 1.
+        var gap = await AddScheduleAsync(db, start: End, end: continuationStart);
+        await AddRunAsync(db, gap, rooms[0]);
+        await AddRunAsync(db, unrelated, rooms[useSharedRoom ? 2 : 1]);
+        var controller = CreateController(db);
+        var choices = Assert.IsType<OkObjectResult>((await controller.GetAvailableRoomsForSchedule(schedule.Id)).Result);
+        var available = Assert.IsAssignableFrom<IEnumerable<RunRoomDto>>(choices.Value).Select(option => option.Id);
+        if (useSharedRoom)
+            Assert.Empty(available);
+        else
+            Assert.Equal(new[] { rooms[0].Id, rooms[2].Id }, available.Order());
+
+        var unavailableRoom = useSharedRoom ? rooms[0] : rooms[1];
+        Assert.IsType<ConflictObjectResult>((await controller.Create(new CreateRunDto(schedule.Id, unavailableRoom.Id))).Result);
+        Assert.DoesNotContain(db.Runs, run => run.ScheduleId == schedule.Id);
+
+        if (useSharedRoom)
+        {
+            unrelated.CancelledAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.IsType<CreatedAtActionResult>((await controller.Create(new CreateRunDto(schedule.Id, rooms[0].Id))).Result);
+        if (useSharedRoom)
+            Assert.IsType<CreatedAtActionResult>((await controller.Create(new CreateRunDto(schedule.Id, rooms[1].Id))).Result);
+    }
+
     [Fact]
     public async Task Create_WithoutAValidRoom_ReturnsBadRequest()
     {

@@ -122,6 +122,16 @@ export type CreateActivityDto = ActivityFieldsDto;
 
 export type UpdateActivityDto = ActivityFieldsDto;
 
+export interface ScheduleBlockInput {
+  startTime: string;
+  endTime: string;
+  roomId: number | null;
+}
+
+export interface ScheduleBlock extends ScheduleBlockInput {
+  roomName: string | null;
+}
+
 // The previous system: afvikling. The room is the meeting room; each run has its own room.
 export interface ActivitySchedule {
   id: number;
@@ -136,6 +146,7 @@ export interface ActivitySchedule {
   briefingStartTime?: string | null;
   briefingRoomId?: number | null;
   briefingRoomName?: string | null;
+  additionalBlocks?: ScheduleBlock[];
 }
 
 // Times are ISO instants; null room means no meeting room
@@ -149,4 +160,6 @@ export interface CreateScheduleDto {
 }
 
 // The previous system aktivitet/editafvikling: the same fields as creating
-export type UpdateScheduleDto = CreateScheduleDto;
+export interface UpdateScheduleDto extends CreateScheduleDto {
+  additionalBlocks?: ScheduleBlockInput[];
+}

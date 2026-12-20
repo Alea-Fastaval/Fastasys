@@ -126,19 +126,34 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
     [Authorize(Policy = TeamPlacementAccess.Policy)]
     public async Task<ActionResult<IEnumerable<RunRoomDto>>> GetAvailableRoomsForSchedule(int scheduleId)
     {
-        var schedule = await db.Schedules.AsNoTracking().Include(s => s.Activity).SingleOrDefaultAsync(s => s.Id == scheduleId);
+        var schedule = await db.Schedules.AsNoTracking().Include(s => s.Activity).Include(s => s.AdditionalBlocks)
+            .SingleOrDefaultAsync(s => s.Id == scheduleId);
         if (schedule == null)
             return NotFound(new { message = "Could not find schedule" });
         if (schedule.CancelledAt != null)
             return Conflict(new { message = "Schedule is cancelled" });
 
-        var bookings = await LoadRoomBookingsAsync();
+        if (!await CanUseFixedBlockRoomsAsync(schedule))
+            return Ok(Array.Empty<RunRoomDto>());
+
+        var bookings = await ScheduleTiming.LoadRoomBookingsAsync(db);
         var rooms = await db.Rooms.AsNoTracking().Where(r => r.IsBookable).Select(r => new RunRoomDto(r.Id, r.Name, r.Location)).ToListAsync();
-        return Ok(rooms.Where(room => IsRoomFree(schedule, room.Id, bookings)).ToList());
+        return Ok(rooms.Where(room => IsTeamRoomFree(schedule, room.Id, bookings)).ToList());
     }
 
-    private static bool IsRoomFree(Schedule schedule, int roomId, IReadOnlyList<RoomBooking> bookings) =>
-        !RunRules.IsRoomOccupied(roomId, schedule.StartTime, schedule.EndTime, schedule.Activity.IsRoomExclusive, bookings);
+    private static bool IsTeamRoomFree(Schedule schedule, int roomId, IReadOnlyList<RoomBooking> bookings) =>
+        ScheduleTiming.AreRoomsFree(ScheduleTiming.Bookings(roomId, schedule.StartTime, schedule.EndTime,
+            schedule.Activity.IsRoomExclusive, schedule.AdditionalBlocks.Where(block => !block.RoomId.HasValue)), bookings);
+
+    private async Task<bool> CanUseFixedBlockRoomsAsync(Schedule schedule)
+    {
+        var overrides = schedule.AdditionalBlocks.Where(block => block.RoomId.HasValue)
+            .Select(block => new RoomBooking(block.RoomId!.Value, block.StartTime, block.EndTime, schedule.Activity.IsRoomExclusive))
+            .ToArray();
+        // These are shared by all teams in this occurrence, so only another occurrence can block them.
+        return overrides.Length == 0 || ScheduleTiming.AreRoomsFree(overrides,
+            await ScheduleTiming.LoadRoomBookingsAsync(db, excludingScheduleId: schedule.Id));
+    }
 
     // Allocate the next team number and recheck the selected room under the booking lock.
     [HttpPost]
@@ -146,7 +161,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
     public async Task<ActionResult<RunDto>> Create([FromBody] CreateRunDto dto)
     {
         await using var transaction = await ScheduleWriteLock.AcquireAsync(db, dto.ScheduleId);
-        var schedule = await db.Schedules.Include(s => s.Activity).FirstOrDefaultAsync(s => s.Id == dto.ScheduleId);
+        var schedule = await db.Schedules.Include(s => s.Activity).Include(s => s.AdditionalBlocks).FirstOrDefaultAsync(s => s.Id == dto.ScheduleId);
         if (schedule == null)
             return NotFound(new { message = "Could not find schedule" });
         if (schedule.CancelledAt != null)
@@ -157,7 +172,8 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             .Select(r => (bool?)r.IsBookable).SingleOrDefaultAsync();
         if (isBookable is null)
             return BadRequest(new { message = "Choose a valid room" });
-        if (!isBookable.Value || !IsRoomFree(schedule, dto.RoomId, await LoadRoomBookingsAsync()))
+        if (!isBookable.Value || !await CanUseFixedBlockRoomsAsync(schedule)
+            || !IsTeamRoomFree(schedule, dto.RoomId, await ScheduleTiming.LoadRoomBookingsAsync(db)))
             return Conflict(new { code = "run_room_unavailable", message = "Room is no longer available" });
 
         var numbers = await db.Runs.Where(r => r.ScheduleId == schedule.Id).Select(r => r.Number).ToListAsync();
@@ -197,24 +213,16 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             .Include(r => r.Room)
             .Include(r => r.Schedule)
                 .ThenInclude(s => s.Activity)
+            .Include(r => r.Schedule).ThenInclude(schedule => schedule.AdditionalBlocks)
             .FirstOrDefaultAsync(r => r.Id == id);
         if (run == null)
             return NotFound(new { message = "Run not found" });
 
-        var bookings = await LoadRoomBookingsAsync();
+        var bookings = await ScheduleTiming.LoadRoomBookingsAsync(db, excludingRunId: id);
         var rooms = await db.Rooms.AsNoTracking().Where(r => r.IsBookable && r.Id != run.RoomId).OrderBy(r => r.Id).ToListAsync();
 
-        // The previous system lists the current room twice when its activity doesn't fill the room; it is listed once here.
-        var available = rooms
-            .Where(room =>
-                !RunRules.IsRoomOccupied(
-                    room.Id,
-                    run.Schedule.StartTime,
-                    run.Schedule.EndTime,
-                    run.Schedule.Activity.IsRoomExclusive,
-                    bookings
-                )
-            )
+        // Shared continuation rooms do not move when editing the team's regular room.
+        var available = rooms.Where(room => CanUseRoom(run, room.Id, bookings))
             .Select(room => new RunRoomDto(room.Id, room.Name, room.Location));
 
         return Ok((run.Room.IsBookable
@@ -236,6 +244,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         var run = await db
             .Runs.Include(r => r.Schedule)
                 .ThenInclude(s => s.Activity)
+            .Include(r => r.Schedule).ThenInclude(schedule => schedule.AdditionalBlocks)
             .FirstOrDefaultAsync(r => r.Id == id);
         if (run == null)
             return NotFound(new { message = "Run not found" });
@@ -296,6 +305,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         var run = await db
             .Runs.Include(r => r.Schedule)
                 .ThenInclude(s => s.Activity)
+            .Include(r => r.Schedule).ThenInclude(schedule => schedule.AdditionalBlocks)
             .Include(r => r.Seats)
             .FirstOrDefaultAsync(r => r.Id == id);
         if (run == null)
@@ -532,11 +542,8 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             return true;
 
         var spots = await ParticipantSpots.LoadAsync(db, participant);
-        return !ParticipantRules.IsBusyBetween(
-            ParticipantSpots.BusyPeriods(spots.Where(spot => !spot.IsCancelled)),
-            schedule.StartTime,
-            schedule.EndTime
-        );
+        var busy = ParticipantSpots.BusyPeriods(spots.Where(spot => !spot.IsCancelled)).ToList();
+        return ScheduleTiming.Windows(schedule).All(window => !ParticipantRules.IsBusyBetween(busy, window.Start, window.End));
     }
 
     // Returns whether the participant can get a seat on the run and, if not, why
@@ -576,34 +583,16 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         if (isBookable == false)
             return (false, "Room is not bookable");
 
-        var bookings = await LoadRoomBookingsAsync();
-        if (
-            RunRules.IsRoomOccupied(
-                roomId,
-                run.Schedule.StartTime,
-                run.Schedule.EndTime,
-                run.Schedule.Activity.IsRoomExclusive,
-                bookings
-            )
-        )
-        {
+        var bookings = await ScheduleTiming.LoadRoomBookingsAsync(db, excludingRunId: run.Id);
+        if (!CanUseRoom(run, roomId, bookings))
             return (false, "Room is not available at that time");
-        }
 
         return (true, string.Empty);
     }
 
-    private async Task<List<RoomBooking>> LoadRoomBookingsAsync() =>
-        await db
-            .Runs.AsNoTracking()
-            .Where(r => r.Schedule.CancelledAt == null)
-            .Select(r => new RoomBooking(
-                r.RoomId,
-                r.Schedule.StartTime,
-                r.Schedule.EndTime,
-                r.Schedule.Activity.IsRoomExclusive
-            ))
-            .ToListAsync();
+    private static bool CanUseRoom(Run run, int room, IReadOnlyCollection<RoomBooking> bookings) =>
+        ScheduleTiming.AreRoomsFree(ScheduleTiming.Bookings(room, run.Schedule.StartTime, run.Schedule.EndTime,
+            run.Schedule.Activity.IsRoomExclusive, run.Schedule.AdditionalBlocks.Where(block => !block.RoomId.HasValue)), bookings);
 
     private async Task<RunDto> ToDtoAsync(Run run) =>
         ToDto(run, run.Schedule, TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User)
@@ -615,6 +604,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             .Runs.AsNoTracking()
             .Include(r => r.Schedule)
                 .ThenInclude(s => s.Activity)
+            .Include(r => r.Schedule).ThenInclude(schedule => schedule.AdditionalBlocks)
             .Include(r => r.Room)
             .Include(r => r.Seats)
                 .ThenInclude(s => s.Participant)

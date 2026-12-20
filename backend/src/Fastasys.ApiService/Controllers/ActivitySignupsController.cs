@@ -72,7 +72,13 @@ public class ActivitySignupsController : ControllerBase
             .Where(s => s.ActivityId == activityId)
             .OrderBy(s => s.StartTime)
             .ThenBy(s => s.Id)
-            .Select(s => new { s.Id, s.StartTime, s.EndTime })
+            .Select(s => new
+            {
+                s.Id,
+                s.StartTime,
+                s.EndTime,
+                Blocks = s.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList()
+            })
             .ToListAsync();
         var scheduleIds = schedules.Select(s => s.Id).ToList();
 
@@ -104,7 +110,15 @@ public class ActivitySignupsController : ControllerBase
         var allWishes = await _db.ScheduleSignups
             .AsNoTracking()
             .Where(w => participantIds.Contains(w.ParticipantId))
-            .Select(w => new { w.ParticipantId, w.ScheduleId, w.Role, w.Schedule.StartTime, w.Schedule.EndTime })
+            .Select(w => new
+            {
+                w.ParticipantId,
+                w.ScheduleId,
+                w.Role,
+                w.Schedule.StartTime,
+                w.Schedule.EndTime,
+                Blocks = w.Schedule.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList()
+            })
             .ToListAsync();
         var spots = await ParticipantSpots.LoadManyAsync(_db, participants.Values.ToList());
         var karma = TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User)
@@ -112,10 +126,11 @@ public class ActivitySignupsController : ControllerBase
             : null;
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen"));
 
-        bool IsDoubleBooked(int participantId, int scheduleId, DateTime start, DateTime end) =>
+        bool IsDoubleBooked(int participantId, int scheduleId, IReadOnlyList<SignupEngine.ScheduleWindow> windows) =>
             allWishes.Any(w => w.ParticipantId == participantId && w.ScheduleId == scheduleId && w.Role == RunSeatRole.GameMaster)
             && allWishes.Any(w => w.ParticipantId == participantId && w.ScheduleId != scheduleId
-                && SignupRules.OverlapsForDoubleBooking(start, end, w.StartTime, w.EndTime));
+                && w.Blocks.Prepend(new(w.StartTime, w.EndTime)).Any(other => windows.Any(window =>
+                    SignupRules.OverlapsForDoubleBooking(window.StartsAt, window.EndsAt, other.StartsAt, other.EndsAt))));
 
         return Ok(schedules.Select(schedule => new ScheduleSignupsDto(
             schedule.Id,
@@ -133,8 +148,10 @@ public class ActivitySignupsController : ControllerBase
                         w.Role,
                         activitySeats.Any(s => s.ParticipantId == p.Id && s.Role == RunSeatRole.Player),
                         activity.IsReplayable);
+                    var windows = schedule.Blocks.Prepend(new(schedule.StartTime, schedule.EndTime)).ToList();
                     var isBusy = activity.IsTimeExclusive && !isOnTeam
-                        && ParticipantRules.IsBusyBetween(ParticipantSpots.BusyPeriods(spots[p.Id]), schedule.StartTime, schedule.EndTime);
+                        && windows.Any(window => ParticipantRules.IsBusyBetween(ParticipantSpots.BusyPeriods(spots[p.Id]),
+                            window.StartsAt, window.EndsAt));
                     var note = mayReadNotes && !string.IsNullOrWhiteSpace(p.CommentNote) ? p.CommentNote.Trim() : null;
 
                     return new SignupPoolRowDto(
@@ -152,7 +169,7 @@ public class ActivitySignupsController : ControllerBase
                         isOnTeam,
                         isBusy,
                         p.IsActivityLocked,
-                        IsDoubleBooked(p.Id, schedule.Id, schedule.StartTime, schedule.EndTime));
+                        IsDoubleBooked(p.Id, schedule.Id, windows));
                 })
                 .ToList()))
             .ToList());
