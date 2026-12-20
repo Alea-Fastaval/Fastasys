@@ -156,15 +156,16 @@ jobs:
         if: matrix.check == 'Test'
         uses: danielpalme/ReportGenerator-GitHub-Action@v5.6.3
         with:
-          reports: frontend/coverage/fastasys/cobertura-coverage.xml
+          reports: frontend/coverage/fastasys/lcov.info
+          sourcedirs: frontend
           targetdir: ${{ runner.temp }}/frontend-coverage-summary
-          reporttypes: JsonSummary
+          reporttypes: MarkdownSummaryGithub
+          title: Frontend code coverage
+          customSettings: settings:defaultAssemblyName=app
 
       - name: Publish frontend coverage summary
         if: matrix.check == 'Test'
-        run: |
-          node --test scripts/coverage-tree.test.mjs
-          node scripts/coverage-tree.mjs "$RUNNER_TEMP/frontend-coverage-summary/Summary.json" >> "$GITHUB_STEP_SUMMARY"
+        run: cat "$RUNNER_TEMP/frontend-coverage-summary/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload frontend coverage
         if: matrix.check == 'Test'
@@ -174,6 +175,7 @@ jobs:
           path: |
             frontend/coverage/fastasys/cobertura-coverage.xml
             frontend/coverage/fastasys/lcov.info
+            frontend/coverage/fastasys/lcov-report/
           if-no-files-found: error
 
       - name: Build

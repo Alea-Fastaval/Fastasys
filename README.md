@@ -134,9 +134,11 @@ npm run build:prod --prefix frontend
 
 In a pull request, open **Checks → Continuous Integration → Summary**. The Backend and
 Frontend test jobs show line and branch coverage separately. Download
-`backend-coverage` (Cobertura) or `frontend-coverage` (Cobertura and LCOV) from
-the workflow run's **Artifacts** section for per-file and line data. There is no
-minimum coverage threshold.
+`backend-coverage` (Cobertura) or `frontend-coverage` (Cobertura, LCOV, and HTML)
+from the workflow run's **Artifacts** section. The frontend summary has one
+expandable `app` section with full file paths. To browse folders and individual
+source lines, extract the frontend artifact and open `lcov-report/index.html`.
+There is no minimum coverage threshold.
 
 For C# in VS Code, use **Run with Coverage** in the Testing view with the
 already recommended [C# Dev Kit](https://code.visualstudio.com/docs/csharp/testing#_code-coverage).
