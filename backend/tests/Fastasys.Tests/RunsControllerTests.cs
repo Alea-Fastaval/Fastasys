@@ -203,8 +203,8 @@ public class RunsControllerTests
         var rooms = await AddRoomsAsync(db, 2);
         var schedule = await AddScheduleAsync(db);
         var controller = CreateController(db);
-        var available = Value(await controller.GetAvailableRoomsForSchedule(schedule.Id));
-        Assert.Contains(available, option => option.Id == rooms[0].Id);
+        var available = Assert.IsType<OkObjectResult>((await controller.GetAvailableRoomsForSchedule(schedule.Id)).Result);
+        Assert.Contains(Assert.IsAssignableFrom<IEnumerable<RunRoomDto>>(available.Value), option => option.Id == rooms[0].Id);
         await AddRunAsync(db, schedule, rooms[0]);
 
         var result = await CreateController(db).Create(new CreateRunDto(schedule.Id, rooms[0].Id));
