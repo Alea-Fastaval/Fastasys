@@ -1,0 +1,77 @@
+name: Dependabot dependency auto-merge
+
+on:
+  workflow_run:
+    workflows: [Continuous Integration]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    if: >-
+      github.repository == 'Alea-Fastaval/Fastasys' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      HEAD_REF: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      # No checkout, cache, artifact download, or execution of PR code.
+      - name: Verify the tested Dependabot PR and merge
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$HEAD_REF" =~ ^dependabot/npm_and_yarn/frontend/(main/)?fastasys-auto-npm-updates-[a-f0-9]{10}$ ]]; then
+            file_pattern='^frontend/package(-lock)?\.json$'
+          elif [[ "$HEAD_REF" =~ ^dependabot/nuget/(main/)?fastasys-auto-nuget-updates-[a-f0-9]{10}$ ]]; then
+            file_pattern='^backend/[^/]+(/[^/]+)*\.csproj$'
+          else
+            echo "Not one of the configured minor/patch groups."
+            exit 0
+          fi
+
+          listing=$(gh api --method GET "repos/$GH_REPO/pulls" \
+            -f state=open -f base=main -f "head=${GH_REPO%%/*}:$HEAD_REF")
+          pr=$(jq -er --arg repo "$GH_REPO" --arg sha "$HEAD_SHA" --arg ref "$HEAD_REF" '
+            map(select(.user.login == "dependabot[bot]" and .user.type == "Bot" and (.draft | not)
+              and .head.repo.full_name == $repo and .head.sha == $sha and .head.ref == $ref
+              and .base.repo.full_name == $repo and .base.ref == "main"))
+            | select(length == 1) | .[0].number
+          ' <<< "$listing") || { echo "No unique open Dependabot PR for the tested commit."; exit 0; }
+
+          files=$(gh api --paginate --slurp "repos/$GH_REPO/pulls/$pr/files?per_page=100")
+          if ! jq -e --arg pattern "$file_pattern" '
+            add | length > 0 and length < 3000 and
+              all(.[]; .status == "modified" and (.filename | test($pattern)))
+          ' <<< "$files" >/dev/null; then
+            echo "PR includes files outside the expected dependency manifests."
+            exit 0
+          fi
+
+          required='["Backend - Format","Backend - Build","Backend - Test","Backend - Migrations","Frontend - Format","Frontend - Lint","Frontend - Test","Frontend - Build"]'
+          jobs=$(gh api --paginate --slurp "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100")
+          jq -e --argjson required "$required" '
+            $required - ([.[].jobs[] | select(.conclusion == "success") | .name]) == []
+          ' <<< "$jobs" >/dev/null || { echo "::error::Not all eight CI jobs succeeded in this attempt."; exit 1; }
+
+          rules=$(gh api "repos/$GH_REPO/rules/branches/main")
+          jq -e --argjson required "$required" '
+            ([.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]) as $checks
+            | ($required - $checks == []) and any(.[]; .type == "pull_request")
+          ' <<< "$rules" >/dev/null || { echo "::error::Require pull requests and all eight CI checks in the active main ruleset."; exit 1; }
+
+          gh pr merge "$pr" --repo "$GH_REPO" --squash --match-head-commit "$HEAD_SHA"

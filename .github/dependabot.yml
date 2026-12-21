@@ -9,11 +9,21 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      fastasys-auto-nuget-updates:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: weekly
+    groups:
+      fastasys-auto-npm-updates:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [minor, patch]
 
   - package-ecosystem: docker
     directory: /
