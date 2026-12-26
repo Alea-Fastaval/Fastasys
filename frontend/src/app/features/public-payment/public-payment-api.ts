@@ -20,11 +20,11 @@ export interface PaymentStart {
 export class PublicPaymentApi {
   private readonly http = inject(HttpClient);
 
-  preview(token: string): Observable<PaymentPreview> {
+  public preview(token: string): Observable<PaymentPreview> {
     return this.http.post<PaymentPreview>('/api/public/payments/preview', { token }, { cache: 'no-store' });
   }
 
-  start(token: string): Observable<PaymentStart> {
+  public start(token: string): Observable<PaymentStart> {
     return this.http.post<PaymentStart>('/api/public/payments/start', { token }, { cache: 'no-store' });
   }
 }
