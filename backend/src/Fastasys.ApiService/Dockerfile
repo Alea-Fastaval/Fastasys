@@ -4,11 +4,13 @@ WORKDIR /src
 COPY nuget.config ./
 COPY Fastasys.slnx Directory.Build.props .editorconfig ./
 COPY .config/dotnet-tools.json .config/dotnet-tools.json
+COPY backend/src/Fastasys.ArchitectureAnalyzers/Fastasys.ArchitectureAnalyzers.csproj backend/src/Fastasys.ArchitectureAnalyzers/
 COPY backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj backend/src/Fastasys.ApiService/
 COPY backend/tests/Fastasys.Tests/Fastasys.Tests.csproj backend/tests/Fastasys.Tests/
 RUN dotnet restore backend/tests/Fastasys.Tests/Fastasys.Tests.csproj && dotnet tool restore
 
 FROM restore AS build
+COPY backend/src/Fastasys.ArchitectureAnalyzers/ backend/src/Fastasys.ArchitectureAnalyzers/
 COPY backend/src/Fastasys.ApiService/ backend/src/Fastasys.ApiService/
 COPY backend/tests/Fastasys.Tests/ backend/tests/Fastasys.Tests/
 RUN dotnet build backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --no-restore -c Release

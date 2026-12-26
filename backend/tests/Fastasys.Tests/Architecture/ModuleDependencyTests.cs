@@ -1,132 +1,130 @@
-using ArchUnitNET.Domain;
-using ArchUnitNET.Loader;
+using System.Collections.Immutable;
 using Fastasys.ApiService.Data;
+using Fastasys.ArchitectureAnalyzers;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Fastasys.Tests.Architecture;
 
 public sealed class ModuleDependencyTests
 {
     private const string Api = "Fastasys.ApiService.";
-    private const string Activities = "Activities";
-    private const string HeroForce = "HeroForce";
+    private const string Activities = Api + "Modules.Activities";
+    private const string HeroForce = Api + "Modules.HeroForce";
 
-    // Current feature code predates module namespaces. List its known owners without moving
-    // production types. New feature-owned code belongs under Modules.<Owner>; do not extend
-    // this list as a substitute for putting new code in its owning module.
-    private static readonly Dictionary<string, string> LegacyOwners = new(StringComparer.Ordinal)
-    {
-        [Api + "Controllers.ActivitiesController"] = Activities,
-        [Api + "Controllers.ActivityArtworkController"] = Activities,
-        [Api + "Controllers.ActivityArtworkRead"] = Activities,
-        [Api + "Controllers.ActivitySettingsController"] = Activities,
-        [Api + "Controllers.ActivitySignupsController"] = Activities,
-        [Api + "Controllers.ParticipantSeatChoiceDto"] = Activities,
-        [Api + "Controllers.ParticipantSeatsController"] = Activities,
-        [Api + "Controllers.ParticipantSpot"] = Activities,
-        [Api + "Controllers.ParticipantSpots"] = Activities,
-        [Api + "Controllers.PublicActivityArtworkController"] = Activities,
-        [Api + "Controllers.RunsController"] = Activities,
-        [Api + "Data.Entities.Activity"] = Activities,
-        [Api + "Data.Entities.ActivityArtwork"] = Activities,
-        [Api + "Data.Entities.ActivitySettings"] = Activities,
-        [Api + "Data.Entities.Run"] = Activities,
-        [Api + "Data.Entities.RunSeat"] = Activities,
-        [Api + "Data.Entities.RunSeatRole"] = Activities,
-        [Api + "Data.Entities.Schedule"] = Activities,
-        [Api + "Data.Entities.ScheduleBlock"] = Activities,
-        [Api + "Data.Entities.ScheduleSignup"] = Activities,
-        [Api + "Security.TeamPlacementAccess"] = Activities,
-        [Api + "Services.KarmaRules"] = Activities,
-        [Api + "Services.KarmaService"] = Activities,
-        [Api + "Services.RunRules"] = Activities,
-        [Api + "Services.ScheduleTiming"] = Activities,
-        [Api + "Services.ScheduleWriteLock"] = Activities,
-        [Api + "Controllers.HeroCoordinationController"] = HeroForce,
-        [Api + "Controllers.HeroForceController"] = HeroForce,
-        [Api + "Controllers.ParticipantHeroAvailabilityController"] = HeroForce,
-        [Api + "Data.Entities.HeroForceCategory"] = HeroForce,
-        [Api + "Data.Entities.HeroForceShift"] = HeroForce,
-        [Api + "Data.Entities.HeroForceShiftParticipant"] = HeroForce,
-        [Api + "Data.Entities.HeroPeriod"] = HeroForce,
-        [Api + "Data.Entities.HeroTaskCategory"] = HeroForce,
-        [Api + "Data.Entities.ParticipantHeroAvailability"] = HeroForce,
-        [Api + "Services.HeroAvailabilityRules"] = HeroForce,
-    };
-
-    [Fact]
-    public void ActivitiesAndHeroForceDoNotAddDependenciesOnEachOthersInternals()
-    {
-        var architecture = new ArchLoader().LoadAssemblies(typeof(FastasysDbContext).Assembly).Build();
-        var types = architecture.Types.Select(type => TopLevelName(type.FullName)).ToHashSet(StringComparer.Ordinal);
-        Assert.Empty(LegacyOwners.Keys.Except(types, StringComparer.Ordinal));
-
-        var violations = GetViolations(
-            architecture.Types.SelectMany(type =>
-                type.Dependencies.SelectMany(dependency =>
-                    Targets(dependency.Target, dependency.TargetGenericArguments)
-                        .Select(target => (type.FullName, target.FullName)))));
-
-        using var stream = typeof(ModuleDependencyTests).Assembly
-            .GetManifestResourceStream("Fastasys.ModuleDependencyBaseline.txt")
-            ?? throw new InvalidOperationException("The module dependency baseline is missing.");
-        using var reader = new StreamReader(stream);
-        var baseline = reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(line => !line.StartsWith('#')).ToHashSet(StringComparer.Ordinal);
-        var added = violations.Except(baseline, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        var resolved = baseline.Except(violations, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-
-        Assert.True(added.Length == 0 && resolved.Length == 0,
-            "Do not add dependencies on another module's internals. Use its Contracts namespace. " +
-            "Remove resolved pairs from Architecture/ModuleDependencyBaseline.txt." + Environment.NewLine +
-            "New violations:" + Environment.NewLine + string.Join(Environment.NewLine, added) + Environment.NewLine +
-            "Resolved violations:" + Environment.NewLine + string.Join(Environment.NewLine, resolved));
-    }
+    private const string FixtureTypes = """
+        namespace Fastasys.ApiService.Modules.Activities
+        {
+            public class Seat { }
+            public class SeatFactory { public static Seat Create() => new(); }
+        }
+        namespace Fastasys.ApiService.Modules.HeroForce
+        {
+            public class Shift { }
+            public class ShiftFactory { public static Shift Create() => new(); }
+        }
+        namespace Fastasys.ApiService.Modules.HeroForce.Contracts
+        {
+            public class ShiftWindow { }
+        }
+        """;
 
     [Theory]
-    [InlineData(Api + "Modules.Activities.PlaceSeat", Api + "Modules.HeroForce.AssignShift", true)]
-    [InlineData(Api + "Modules.HeroForce.AssignShift", Api + "Modules.Activities.PlaceSeat", true)]
-    [InlineData(Api + "Modules.Activities.PlaceSeat", Api + "Modules.HeroForce.Contracts.ShiftWindow", false)]
-    [InlineData(Api + "Modules.Activities.PlaceSeat", Api + "Modules.Activities.Rules", false)]
-    [InlineData(Api + "Controllers.RunsController+<Create>d__0", Api + "Data.Entities.HeroForceShift", true)]
-    [InlineData(Api + "Controllers.HeroCoordinationController", Api + "Controllers.ParticipantSpots", true)]
-    [InlineData(Api + "Controllers.RoomUsageController", Api + "Data.Entities.HeroForceShift", false)]
-    public void IdentifiesThePilotBoundary(string origin, string target, bool expectedViolation)
+    [InlineData(Activities, "public class Probe { public global::Fastasys.ApiService.Modules.HeroForce.Shift? Value; }", HeroForce + ".Shift")]
+    [InlineData(HeroForce, "public class Probe { public global::Fastasys.ApiService.Modules.Activities.Seat? Value; }", Activities + ".Seat")]
+    [InlineData(Activities, "public class Probe { public System.Collections.Generic.List<Fastasys.ApiService.Modules.HeroForce.Shift>? Value; }", HeroForce + ".Shift")]
+    [InlineData(Activities, "public class Probe { public object Create() { var shift = Fastasys.ApiService.Modules.HeroForce.ShiftFactory.Create(); return shift; } }", HeroForce + ".Shift")]
+    [InlineData(Activities, "public class Probe { private class Nested { public Fastasys.ApiService.Modules.HeroForce.Shift? Value; } }", HeroForce + ".Shift")]
+    public async Task CompilerFindsForbiddenReferences(string owner, string declaration, string forbiddenTarget)
     {
-        Assert.Equal(expectedViolation, GetViolations([(origin, target)]).Count > 0);
+        var diagnostics = await AnalyzeAsync($"namespace {owner} {{ {declaration} }}");
+        Assert.Contains(diagnostics, diagnostic =>
+            diagnostic.Id == "FSA001" && diagnostic.GetMessage().Contains($"{owner}.Probe -> {forbiddenTarget}", StringComparison.Ordinal));
     }
 
-    private static IEnumerable<IType> Targets(IType type, IEnumerable<GenericArgument> arguments) =>
-        arguments.SelectMany(argument => Targets(argument.Type, argument.GenericArguments)).Prepend(type);
-
-    private static HashSet<string> GetViolations(IEnumerable<(string Origin, string Target)> dependencies)
+    [Fact]
+    public async Task ContractsAndOwnModuleAreAllowed()
     {
-        var violations = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (originType, targetType) in dependencies)
-        {
-            var origin = TopLevelName(originType);
-            var target = TopLevelName(targetType);
-            var from = Owner(origin);
-            var to = Owner(target);
-            if (from != null && to != null && from != to && !InModuleNamespace(target, to, "Contracts."))
-                violations.Add($"{origin} -> {target}");
-        }
-
-        return violations;
+        var diagnostics = await AnalyzeAsync($$"""
+            namespace {{Activities}}
+            {
+                public class Probe
+                {
+                    public Seat? OwnModule;
+                    public global::{{HeroForce}}.Contracts.ShiftWindow? Contract;
+                }
+            }
+            """);
+        Assert.Empty(diagnostics);
     }
 
-    private static string? Owner(string name)
+    [Fact]
+    public async Task BaselineAllowsOnlyExactPairsAndRejectsStaleExemptions()
     {
-        if (InModuleNamespace(name, Activities))
-            return Activities;
-        if (InModuleNamespace(name, HeroForce))
-            return HeroForce;
-        return LegacyOwners.GetValueOrDefault(name);
+        var source = $$"""
+            namespace {{Activities}}
+            {
+                public class Probe { public global::{{HeroForce}}.Shift? Legacy; public global::{{HeroForce}}.ShiftFactory? New; }
+            }
+            """;
+        var existing = $"{Activities}.Probe -> {HeroForce}.Shift";
+        var stale = $"{Activities}.Probe -> {HeroForce}.Removed";
+        var diagnostics = await AnalyzeAsync(source, existing + "\n" + stale);
+        Assert.Collection(diagnostics.OrderBy(diagnostic => diagnostic.Id),
+            diagnostic =>
+            {
+                Assert.Equal("FSA001", diagnostic.Id);
+                Assert.Contains($"{Activities}.Probe -> {HeroForce}.ShiftFactory", diagnostic.GetMessage());
+            },
+            diagnostic =>
+            {
+                Assert.Equal("FSA002", diagnostic.Id);
+                Assert.Contains(stale, diagnostic.GetMessage());
+            });
     }
 
-    private static bool InModuleNamespace(string name, string owner, string boundary = "") =>
-        name.StartsWith($"{Api}Modules.{owner}.{boundary}", StringComparison.Ordinal);
+    [Fact]
+    public async Task CompilerFindsAliasedTypes()
+    {
+        var diagnostics = await AnalyzeAsync($$"""
+            namespace {{Activities}}
+            {
+                using OtherShift = global::{{HeroForce}}.Shift;
+                public class Probe { public OtherShift? Shift; }
+            }
+            """);
+        Assert.Contains(diagnostics, diagnostic =>
+            diagnostic.Id == "FSA001" && diagnostic.GetMessage().Contains($"{Activities}.Probe -> {HeroForce}.Shift", StringComparison.Ordinal));
+    }
 
-    // Cecil represents nested/generated async state-machine types with '/'; normalize
-    // to the source type so async recompilation does not churn the migration baseline.
-    private static string TopLevelName(string type) => type.Split('/', '+')[0];
+    private static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source, string baseline = "")
+    {
+        // Real semantic compilation, not a string-pair fixture. Reference the real API assembly
+        // so the analyzer also checks that the legacy ownership mappings still resolve.
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator)
+            .Append(typeof(FastasysDbContext).Assembly.Location)
+            .Distinct(StringComparer.Ordinal)
+            .Select(path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create("ModuleBoundaryFixture",
+            [CSharpSyntaxTree.ParseText(FixtureTypes), CSharpSyntaxTree.ParseText(source)],
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        Assert.Empty(compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
+
+        var options = new AnalyzerOptions(ImmutableArray.Create<AdditionalText>(new BaselineFile(baseline)));
+        var diagnostics = await compilation.WithAnalyzers(
+            ImmutableArray.Create<DiagnosticAnalyzer>(new ModuleBoundaryAnalyzer()), options).GetAnalyzerDiagnosticsAsync();
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id is "AD0001" or "FSA003");
+        return diagnostics;
+    }
+
+    private sealed class BaselineFile(string content) : AdditionalText
+    {
+        public override string Path => "ModuleDependencyBaseline.txt";
+
+        public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(content);
+    }
 }
