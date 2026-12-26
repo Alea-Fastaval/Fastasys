@@ -236,6 +236,21 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
 
         modelBuilder.Entity<RolePrivilege>().HasKey(rp => new { rp.RoleId, rp.PrivilegeId });
 
+        modelBuilder.Entity<Payment>(payment =>
+        {
+            payment.Property(row => row.ProviderAccountReference).HasMaxLength(128);
+            payment.Property(row => row.ProviderMemberId).HasMaxLength(128);
+            payment.Property(row => row.ProviderInvoiceId).HasMaxLength(128);
+            // Preserve the unconditional FK index for historical payments as well as the partial pilot index.
+            payment.HasIndex(row => row.ParticipantId);
+            // The hosted payment pilot needs a durable guard against duplicate concurrent invoice creation.
+            payment.HasIndex(row => new { row.ParticipantId, row.PaymentProvider }).IsUnique()
+                .HasFilter("\"PaymentProvider\" = 'ForeningLet' AND \"Status\" = 0");
+            payment.HasIndex(row => new { row.PaymentProvider, row.ProviderAccountReference, row.ProviderInvoiceId }).IsUnique()
+                .HasFilter("\"ProviderInvoiceId\" IS NOT NULL").HasDatabaseName("IX_Payments_ProviderAccountInvoice");
+            payment.HasIndex(row => row.TransactionId).IsUnique().HasFilter("\"PaymentProvider\" = 'ForeningLet'");
+        });
+
         modelBuilder.Entity<ParticipantBankPayment>(payment =>
         {
             payment.HasOne<Participant>().WithMany().HasForeignKey(row => row.ParticipantId).OnDelete(DeleteBehavior.Restrict);

@@ -80,22 +80,6 @@ public class ApiServiceTests
     }
 
     [Fact]
-    public async Task PaymentsController_CreatePayment_ReturnsTransactionId()
-    {
-        using var db = CreateDbContext();
-        var participant = new Participant { FirstName = "Alice", LastName = "Wonder" };
-        db.Participants.Add(participant);
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var mockPaymentService = new MockPaymentService(Microsoft.Extensions.Logging.Abstractions.NullLogger<MockPaymentService>.Instance);
-        var controller = new PaymentsController(db, mockPaymentService);
-        var result = await controller.CreatePayment(new CreatePaymentRequestDto(participant.Id, 250.00m));
-
-        var okResult = Assert.IsType<OkObjectResult>(result);
-        Assert.NotNull(okResult.Value);
-    }
-
-    [Fact]
     public async Task AuthService_Login_LegacyMd5Password_UpgradesToBCrypt()
     {
         using var db = CreateDbContext();

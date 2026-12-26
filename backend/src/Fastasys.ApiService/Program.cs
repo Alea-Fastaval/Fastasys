@@ -2,6 +2,7 @@ using Fastasys.ApiService.Security;
 using System.Text;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Services.Payments;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -63,7 +64,13 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<AccessPreview>();
 builder.Services.AddDataProtection();
 builder.Services.AddScoped<KarmaService>();
-builder.Services.AddSingleton<IMockPaymentService, MockPaymentService>();
+builder.Services.Configure<OnlinePaymentPilotOptions>(builder.Configuration.GetSection(OnlinePaymentPilotOptions.Section));
+builder.Services.Configure<ForeningLetPaymentOptions>(builder.Configuration.GetSection(ForeningLetPaymentOptions.Section));
+builder.Services.AddHttpClient<IHostedPaymentProvider, ForeningLetPaymentProvider>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.MaxResponseContentBufferSize = 2 * 1024 * 1024;
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
 builder.Services.AddSingleton<IMockNotificationService, MockNotificationService>();
 
 // JWT Authentication Setup
