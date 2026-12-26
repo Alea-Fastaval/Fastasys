@@ -27,8 +27,8 @@ jobs:
       TEST_PROJECT: backend/tests/Fastasys.Tests/Fastasys.Tests.csproj
     services:
       postgres:
-        # Docker's official mirror avoids Docker Hub rate limits on hosted runners.
-        image: ${{ matrix.check == 'Test' && 'public.ecr.aws/docker/library/postgres:18-alpine' || '' }}
+        # GitHub-hosted runners are exempt from Docker Hub's public-image pull rate limit.
+        image: ${{ matrix.check == 'Test' && 'postgres:18-alpine' || '' }}
         env:
           POSTGRES_PASSWORD: fastasys-ci-only
         ports:
