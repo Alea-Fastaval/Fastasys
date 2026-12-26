@@ -1,0 +1,122 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Location } from '@angular/common';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '../../../../public/assets/i18n/en.json';
+import { PublicPaymentComponent } from './public-payment';
+import { approvedCheckoutUrl, internalPaymentLink, readPaymentToken } from './public-payment-api';
+
+describe('public payment', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<PublicPaymentComponent>;
+  let route: { snapshot: { fragment: string | null; data: { paymentDesignPreview?: boolean } } };
+
+  beforeEach(() => {
+    localStorage.setItem('fastasys_lang', 'en');
+    route = { snapshot: { fragment: 'token=fictional-only', data: {} } };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: route },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    localStorage.removeItem('fastasys_lang');
+    http.verify();
+  });
+
+  const show = () => {
+    fixture = TestBed.createComponent(PublicPaymentComponent);
+    http.expectOne('/assets/i18n/en.json').flush(en);
+    fixture.detectChanges();
+  };
+  const page = () => fixture.nativeElement as HTMLElement;
+  const pay = () =>
+    [...page().querySelectorAll<HTMLButtonElement>('button')].find(button =>
+      button.textContent?.includes('Pay online'),
+    );
+
+  it('posts the capability only in the body and removes the fragment from browser history', () => {
+    const replace = vi.spyOn(TestBed.inject(Location), 'replaceState');
+    show();
+    const req = http.expectOne('/api/public/payments/preview');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ token: 'fictional-only' });
+    expect(replace).toHaveBeenCalledWith('/payment');
+    req.flush({ status: 'unavailable', amount: 350, currency: 'DKK', canPay: false });
+    fixture.detectChanges();
+    expect(page().textContent).toContain('350.00');
+    expect(page().textContent).toContain('Online payment is unavailable');
+    expect(pay()?.disabled).toBe(true);
+    pay()?.click();
+    http.expectNone('/api/public/payments/start');
+  });
+
+  it('does not request participant data without a valid fragment', () => {
+    route.snapshot.fragment = 'participantId=42';
+    show();
+    expect(page().textContent).toContain('Online payment is unavailable');
+    expect(pay()?.disabled).toBe(true);
+    http.expectNone(req => req.url.startsWith('/api/public/payments/'));
+  });
+
+  it('shows a settled ledger only from verified server data, without a pay action', () => {
+    show();
+    http
+      .expectOne('/api/public/payments/preview')
+      .flush({ status: 'settled', amount: 0, currency: 'DKK', canPay: false });
+    fixture.detectChanges();
+    expect(page().textContent).toContain('No outstanding balance');
+    expect(pay()).toBeUndefined();
+  });
+
+  it('does not automatically start again when a request fails', () => {
+    show();
+    http
+      .expectOne('/api/public/payments/preview')
+      .flush({ status: 'ready', amount: 350, currency: 'DKK', canPay: true });
+    fixture.detectChanges();
+    pay()?.click();
+    const start = http.expectOne('/api/public/payments/start');
+    expect(start.request.body).toEqual({ token: 'fictional-only' });
+    start.flush('unavailable', { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    expect(page().textContent).toContain('Awaiting payment status');
+    expect(pay()?.disabled).toBe(true);
+    pay()?.click();
+    http.expectNone('/api/public/payments/start');
+  });
+
+  it('development visual preview is explicitly fictional and never calls the API', () => {
+    route.snapshot.data.paymentDesignPreview = true;
+    route.snapshot.fragment = null;
+    show();
+    expect(page().textContent).toContain('Preview with fictional details');
+    expect(page().textContent).toContain('350.00');
+    expect(pay()?.disabled).toBe(true);
+    http.expectNone(req => req.url.startsWith('/api/public/payments/'));
+  });
+
+  it('only accepts the internal payment link and approved HTTPS provider host', () => {
+    expect(readPaymentToken('token=abc-_')).toBe('abc-_');
+    expect(internalPaymentLink('/payment#token=abc-_')).toBe('/payment#token=abc-_');
+    expect(internalPaymentLink('https://external.invalid/payment#token=abc')).toBeNull();
+    expect(internalPaymentLink('/payment#token=abc&participant=42')).toBeNull();
+    expect(approvedCheckoutUrl('https://foreninglet.dk/main/apiredirectcreditcardwindow/test')).not.toBeNull();
+    for (const bad of [
+      'javascript:alert(1)',
+      'https://foreninglet.dk.external.invalid/main/apiredirectcreditcardwindow/test',
+      'https://user@foreninglet.dk/main/apiredirectcreditcardwindow/test',
+      'http://foreninglet.dk/main/apiredirectcreditcardwindow/test',
+      'https://foreninglet.dk/main/other/',
+    ])
+      expect(approvedCheckoutUrl(bad)).toBeNull();
+  });
+});

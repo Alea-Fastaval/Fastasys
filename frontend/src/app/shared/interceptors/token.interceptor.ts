@@ -7,6 +7,8 @@ import { ACCESS_PREVIEW_HEADER, readAccessPreview } from '../services/preview-st
 
 export const tokenInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith('/api/')) return next(req);
+  // A participant capability is independent of the staff session or impersonation preview.
+  if (req.url.startsWith('/api/public/payments/')) return next(req);
   const preview = readAccessPreview();
   if (!preview && (req.url === '/api/auth/login' || req.url.startsWith('/api/signup/'))) return next(req);
 

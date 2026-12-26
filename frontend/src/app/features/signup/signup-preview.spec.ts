@@ -389,7 +389,9 @@ describe('internal participant signup preview', () => {
     expect(host.querySelector('.summary')?.textContent).toContain('987654');
     http.expectNone('/api/signup/confirm');
 
-    click('.summary button');
+    expect(host.querySelector('.summary app-button button')?.textContent).toContain('Pay online');
+    expect(host.querySelector<HTMLButtonElement>('.summary app-button button')?.disabled).toBe(true);
+    click('.summary > button');
     fill('#preview-id', '99');
     fill('#preview-code', '987654');
     click('.load button');
@@ -479,6 +481,24 @@ describe('internal participant signup preview', () => {
     click('input[value="Deltager"]');
     expect(query('.step-kicker').textContent).toContain('Step 1 of 4');
     expect(host.querySelector('#preview-junior-0-0')).toBeNull();
+  });
+
+  it('only links to an internal payment capability from a successful confirmation', () => {
+    init();
+    prepareReview();
+    http.expectOne('/api/signup/submit').flush({ token: 'preview-quote', result });
+    fixture.detectChanges();
+    click('.price-summary button');
+    http.expectOne('/api/signup/confirm').flush({
+      result,
+      info: { id: 99, password: '987654' },
+      paymentLink: '/payment#token=fictional-only',
+    });
+    fixture.detectChanges();
+    expect(host.querySelector<HTMLAnchorElement>('.summary app-button a')?.getAttribute('href')).toBe(
+      '/payment#token=fictional-only',
+    );
+    http.expectNone(req => req.url.startsWith('/api/public/payments/'));
   });
 
   it('returns from review to edit without confirming the prior token', () => {

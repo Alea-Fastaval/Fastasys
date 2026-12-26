@@ -64,7 +64,11 @@ public record SignupConfirmRequestDto
 }
 
 // Info: the participant's number, and a new participant's password (only here, once)
-public record SignupConfirmResponseDto(SignupSubmitResultDto Result, SignupInfoDto? Info);
+public record SignupConfirmResponseDto(
+    SignupSubmitResultDto Result,
+    SignupInfoDto? Info,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentLink = null
+);
 
 // api/signup/load's request (the previous system: id and pass): the participant's number or e-mail address, and their password
 public record SignupLoadRequestDto
@@ -175,7 +179,8 @@ public class SignupController(
     SignupPasswordGuard passwordGuard,
     ILogger<SignupController> logger,
     IOptions<SignupConfirmationMailOptions>? confirmationMail = null,
-    SignupQuoteAccess? quoteAccess = null
+    SignupQuoteAccess? quoteAccess = null,
+    PublicPaymentLinks? paymentLinks = null
 ) : ControllerBase
 {
     // The previous system api/signup/pagelist: the pages by their order
@@ -523,6 +528,7 @@ public class SignupController(
     /// 2026-12-07; the previous system made a second participant). Can optionally record a held, non-sendable mail intent.
     /// </summary>
     [HttpPost("confirm")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
     public async Task<ActionResult<SignupConfirmResponseDto>> Confirm(
         SignupConfirmRequestDto request,
@@ -656,7 +662,23 @@ public class SignupController(
             isEdit ? "edit" : "new"
         );
 
-        return Ok(new SignupConfirmResponseDto(result, new SignupInfoDto { Id = participant.Id, Password = password }));
+        // Do not issue a payment preview for Junior or reserve tickets. No payment link is issued by default or
+        // outside an explicitly enabled development environment, and even that link is read-only.
+        var preparedTicketIds = outcome.Plan.TicketTypeIds.Concat(outcome.Plan.KeptTicketTypeIds).ToHashSet();
+        var hasJuniorTicket = context
+            .Tickets.Concat(context.OwnTickets)
+            .Any(ticket =>
+                preparedTicketIds.Contains(ticket.Id) && ticket.Kind is TicketKind.Junior or TicketKind.JuniorReserve
+            );
+        var paymentLink =
+            !hasJuniorTicket && result.Total > result.Paid ? paymentLinks?.Issue(participant, submission) : null;
+        return Ok(
+            new SignupConfirmResponseDto(
+                result,
+                new SignupInfoDto { Id = participant.Id, Password = password },
+                paymentLink
+            )
+        );
     }
 
     /// <summary>

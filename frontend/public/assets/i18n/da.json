@@ -575,6 +575,26 @@
   "publicSignupUnavailable": {
     "message": "Tilmelding via Fastasys er ikke åben. Se Fastavals hjemmeside for oplysninger om, hvordan du tilmelder dig."
   },
+  "publicPayment": {
+    "title": "Betaling",
+    "language": "Sprog",
+    "designPreview": "Forhåndsvisning med fiktive oplysninger. Du kan ikke gennemføre en betaling her.",
+    "remaining": "Restbeløb",
+    "settledTitle": "Intet restbeløb",
+    "settled": "Der er ikke registreret noget restbeløb på denne tilmelding.",
+    "pendingTitle": "Betalingsstatus afventes",
+    "pending": "Hvis betalingen er påbegyndt, skal status bekræftes, før du forsøger at betale igen.",
+    "errorTitle": "Betalingsstatus kunne ikke hentes",
+    "error": "Vi kunne ikke hente betalingsstatus. Prøv at hente status igen.",
+    "readyTitle": "Betal din tilmelding",
+    "ready": "Du fortsætter til en sikker betalingsside hos betalingsudbyderen. Vi registrerer først betalingen, når den er bekræftet.",
+    "unavailableTitle": "Onlinebetaling er ikke tilgængelig",
+    "unavailable": "Betalingslinket er ikke aktivt lige nu eller er udløbet. Du kan stadig kontakte Fastaval, hvis du har spørgsmål om din betaling.",
+    "pay": "Betal online",
+    "refresh": "Hent status igen",
+    "loading": "Henter betalingsstatus…",
+    "help": "Ved spørgsmål om tilmelding eller betaling kan du kontakte Fastaval. Du skal aldrig dele dit betalingslink med andre."
+  },
   "common": {
     "id": "ID",
     "name": "Navn",

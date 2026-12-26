@@ -27,6 +27,8 @@ public static class SignupClientAccess
         services.AddSingleton<SignupPasswordGuard>();
         services.AddDataProtection();
         services.AddSingleton<SignupQuoteAccess>();
+        services.Configure<PublicPaymentLinkOptions>(configuration.GetSection(PublicPaymentLinkOptions.Section));
+        services.AddSingleton<PublicPaymentLinks>();
 
         services.AddCors();
         services

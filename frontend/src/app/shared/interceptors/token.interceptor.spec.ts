@@ -57,6 +57,27 @@ describe('tokenInterceptor', () => {
     );
   });
 
+  it('keeps the public payment capability separate from staff authentication and previews', () => {
+    token = 'original-admin-jwt';
+    storeAccessPreview({
+      actorId: 5,
+      ticket: 'preview-ticket',
+      expiresAt: '2027-03-24T11:00:00Z',
+      user: { id: 8, username: 'test', email: '', firstName: '', lastName: '', roles: [], privileges: [] },
+    });
+    for (const url of ['/api/public/payments/preview', '/api/public/payments/start']) {
+      const request = new HttpRequest('POST', url, { token: 'fictional-link' });
+      TestBed.runInInjectionContext(() =>
+        tokenInterceptor(request, modified => {
+          expect(modified.headers.has('Authorization')).toBe(false);
+          expect(modified.headers.has(ACCESS_PREVIEW_HEADER)).toBe(false);
+          expect(modified.body).toEqual({ token: 'fictional-link' });
+          return of(new HttpResponse<unknown>());
+        }),
+      );
+    }
+  });
+
   it('should attach Authorization Bearer header when token exists', () => {
     token = 'test-jwt-token';
     const req = new HttpRequest('GET', '/api/participants');

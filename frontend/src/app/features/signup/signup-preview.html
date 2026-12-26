@@ -125,6 +125,17 @@
     <p>{{ copy('Tilmeldingskode, som vises én gang:', 'Signup code, shown once:') }} <strong>{{ password }}</strong></p>
     }
     <p>{{ copy('I alt:', 'Total:') }} {{ current.receipt.result.total | currency: 'DKK' : 'code' : '1.0-2' }}</p>
+    @if (current.receipt.result.total > current.receipt.result.paid) {
+    <p>
+      {{ copy('Restbeløb:', 'Remaining amount:') }} {{ current.receipt.result.total - current.receipt.result.paid |
+      currency: 'DKK' : 'code' : '1.0-2' }}
+    </p>
+    @if (paymentLink(current.receipt.paymentLink); as link) {
+    <app-button appearance="primary" [href]="link">{{ copy('Se betaling', 'View payment') }}</app-button>
+    } @else {
+    <p>{{ copy('Onlinebetaling er ikke tilgængelig endnu.', 'Online payment is not available yet.') }}</p>
+    <app-button appearance="primary" [disabled]="true">{{ copy('Betal online', 'Pay online') }}</app-button>
+    } }
     <button appButton appearance="secondary" type="button" (click)="reset()">
       {{ copy('Tilbage til hent tilmelding', 'Back to load signup') }}
     </button>
