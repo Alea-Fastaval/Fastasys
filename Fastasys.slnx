@@ -1,5 +1,4 @@
 <Solution>
-  <Project Path="backend/src/Fastasys.ArchitectureAnalyzers/Fastasys.ArchitectureAnalyzers.csproj" />
   <Project Path="backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj" />
   <Project Path="backend/tests/Fastasys.Tests/Fastasys.Tests.csproj" />
 </Solution>
