@@ -146,14 +146,12 @@ describe('public payment', () => {
       .flush({ status: 'ready', amount: 350, currency: 'DKK', canPay: true, simulation: true });
     fixture.detectChanges();
     pay()?.click();
-    http
-      .expectOne('/api/public/payments/start')
-      .flush({
-        status: 'ready',
-        simulation: true,
-        amount: 350,
-        checkoutUrl: 'https://checkout.dibspayment.eu/hostedpaymentpage/?pid=fixture',
-      });
+    http.expectOne('/api/public/payments/start').flush({
+      status: 'ready',
+      simulation: true,
+      amount: 350,
+      checkoutUrl: 'https://checkout.dibspayment.eu/hostedpaymentpage/?pid=fixture',
+    });
     fixture.detectChanges();
     expect(page().querySelector('a')).toBeNull();
     const cancel = [...page().querySelectorAll<HTMLButtonElement>('button')].find(item =>
