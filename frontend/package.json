@@ -19,7 +19,7 @@
   },
   "private": true,
   "dependencies": {
-    "@angular/cdk": "22.3.4",
+    "@angular/cdk": "22.3.5",
     "@angular/common": "22.3.4",
     "@angular/compiler": "22.3.4",
     "@angular/core": "22.3.4",
@@ -39,13 +39,13 @@
     "@eslint/js": "10.0.1",
     "@phosphor-icons/core": "2.1.1",
     "@vitest/coverage-v8": "5.1.2",
-    "angular-eslint": "22.8.0",
+    "angular-eslint": "22.9.0",
     "eslint": "10.17.0",
     "jsdom": "31.3.0",
     "less": "4.9.1",
     "prettier": "3.10.3",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.76.0",
+    "typescript-eslint": "8.77.0",
     "vitest": "5.1.2"
   },
   "engines": {
