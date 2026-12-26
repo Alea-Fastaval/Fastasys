@@ -17,8 +17,52 @@
 
   @if (designPreview) {
   <p class="preview-notice" role="status">{{ 'publicPayment.designPreview' | translate }}</p>
-  }
-
+  } @if (simulation(); as test) {
+  <p class="preview-notice" role="status">{{ 'publicPayment.testNotice' | translate }}</p>
+  <app-card>
+    <div class="payment-details" aria-live="polite">
+      @if (simulationResult() === 'checkout') {
+      <h2>{{ 'publicPayment.testCheckoutTitle' | translate }}</h2>
+      <div class="amount">
+        <span>{{ 'publicPayment.testAmount' | translate }}</span>
+        <strong>{{ formatAmount(test.amount) }}</strong>
+        <span>{{ 'publicPayment.testCharge' | translate }}: {{ formatAmount(0) }}</span>
+      </div>
+      @if (test.demoUrl; as demoUrl) {
+      <p>{{ 'publicPayment.testExternal' | translate }}</p>
+      <a [href]="demoUrl" target="_blank" rel="noopener noreferrer">{{ 'publicPayment.testOpenNets' | translate }}</a>
+      }
+      <p>{{ 'publicPayment.testInstruction' | translate }}</p>
+      <app-button appearance="primary" (click)="completeSimulation('approved')"
+        >{{ 'publicPayment.testApprove' | translate }}</app-button
+      >
+      <app-button appearance="secondary" (click)="completeSimulation('declined')"
+        >{{ 'publicPayment.testDecline' | translate }}</app-button
+      >
+      <app-button appearance="quiet" (click)="completeSimulation('cancelled')"
+        >{{ 'publicPayment.testCancel' | translate }}</app-button
+      >
+      } @else if (simulationResult() === 'approved') {
+      <h2>{{ 'publicPayment.testSuccessTitle' | translate }}</h2>
+      <p>{{ 'publicPayment.testSuccess' | translate }}</p>
+      <div class="amount">
+        <span>{{ 'publicPayment.testCharge' | translate }}</span><strong>{{ formatAmount(0) }}</strong>
+      </div>
+      <details class="test-email">
+        <summary>{{ 'publicPayment.testReceiptPreview' | translate }}</summary>
+        <p>{{ 'publicPayment.testReceiptText' | translate }}</p>
+        <p>{{ 'publicPayment.testAmount' | translate }}: {{ formatAmount(test.amount) }}</p>
+        <p>{{ 'publicPayment.testCharge' | translate }}: {{ formatAmount(0) }}</p>
+      </details>
+      } @else {
+      <h2>{{ 'publicPayment.testNotPaid' | translate }}</h2>
+      <p>{{ 'publicPayment.testNotPaidDetails' | translate }}</p>
+      } @if (simulationResult() !== 'checkout') {
+      <app-button appearance="primary" (click)="load()">{{ 'publicPayment.testAgain' | translate }}</app-button>
+      }
+    </div>
+  </app-card>
+  } @else {
   <app-card>
     <div class="payment-details" aria-live="polite">
       @if (payment(); as detail) { @if (detail.amount !== null) {
@@ -37,8 +81,11 @@
       <p>{{ 'publicPayment.error' | translate }}</p>
       } @else if (canPay() || starts()) {
       <h2>{{ 'publicPayment.readyTitle' | translate }}</h2>
-      <p>{{ 'publicPayment.ready' | translate }}</p>
+      @if (detail.simulation) {
+      <p>{{ 'publicPayment.testNotice' | translate }}</p>
       } @else {
+      <p>{{ 'publicPayment.ready' | translate }}</p>
+      } } @else {
       <h2>{{ 'publicPayment.unavailableTitle' | translate }}</h2>
       <p>{{ 'publicPayment.unavailable' | translate }}</p>
       } @if (detail.status !== 'settled') {
@@ -54,5 +101,6 @@
       }
     </div>
   </app-card>
+  }
   <p class="help">{{ 'publicPayment.help' | translate }}</p>
 </section>

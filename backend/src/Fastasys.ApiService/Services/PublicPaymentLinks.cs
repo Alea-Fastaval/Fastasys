@@ -13,6 +13,11 @@ public sealed class PublicPaymentLinkOptions
 
     // This is a local, isolated development preview, not authorization to collect payments.
     public bool EnableDevelopmentPreview { get; set; }
+    public bool EnableDevelopmentSimulation { get; set; }
+    public bool IsolatedTestDatabaseConfirmed { get; set; }
+
+    // Optional, ephemeral hosted test demo. Never a real checkout destination or a settlement signal.
+    public string? DevelopmentNetsDemoUrl { get; set; }
 }
 
 /// <summary>
@@ -35,6 +40,22 @@ public sealed class PublicPaymentLinks(
     );
 
     public bool IsEnabled => environment.IsDevelopment() && options.Value.EnableDevelopmentPreview;
+
+    public bool IsSimulationEnabled =>
+        IsEnabled && options.Value.EnableDevelopmentSimulation && options.Value.IsolatedTestDatabaseConfirmed;
+
+    public string? DevelopmentDemoUrl =>
+        IsSimulationEnabled
+        && Uri.TryCreate(options.Value.DevelopmentNetsDemoUrl, UriKind.Absolute, out var url)
+        && url.Scheme == Uri.UriSchemeHttps
+        && url.IdnHost == "test.checkout.dibspayment.eu"
+        && url.IsDefaultPort
+        && url.UserInfo.Length == 0
+        && url.Fragment.Length == 0
+        && url.AbsolutePath == "/hostedpaymentpage/"
+        && url.Query.Length > 1
+            ? url.AbsoluteUri
+            : null;
 
     public sealed record Ticket(int ParticipantId, int SubmissionId, string PasswordVersion, DateTimeOffset ExpiresAt);
 

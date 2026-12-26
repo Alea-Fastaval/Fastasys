@@ -1,11 +1,18 @@
 import { DOCUMENT, Location } from '@angular/common';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, isDevMode, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { Button, Card, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { approvedCheckoutUrl, PublicPaymentApi, readPaymentToken, type PaymentPreview } from './public-payment-api';
+import { canOpenSignupPreview } from '../signup/signup-preview-access';
+import {
+  approvedCheckoutUrl,
+  approvedNetsTestUrl,
+  PublicPaymentApi,
+  readPaymentToken,
+  type PaymentPreview,
+} from './public-payment-api';
 
 const unavailable: PaymentPreview = { status: 'unavailable', amount: null, currency: 'DKK', canPay: false };
 
@@ -31,6 +38,9 @@ export class PublicPaymentComponent {
   protected readonly startUnknown = signal(false);
   protected readonly failed = signal(false);
   protected readonly canRetry = this.token !== null;
+  private readonly simulationPermitted = canOpenSignupPreview(true, isDevMode(), this.document.location.hostname);
+  protected readonly simulation = signal<{ amount: number; demoUrl: string | null } | null>(null);
+  protected readonly simulationResult = signal<'checkout' | 'approved' | 'declined' | 'cancelled'>('checkout');
 
   protected readonly canPay = computed(() => {
     const payment = this.payment();
@@ -41,6 +51,7 @@ export class PublicPaymentComponent {
       this.token !== null &&
       payment?.status === 'ready' &&
       payment.canPay === true &&
+      (payment.simulation !== true || this.simulationPermitted) &&
       payment.currency === 'DKK' &&
       typeof payment.amount === 'number' &&
       payment.amount > 0
@@ -74,6 +85,8 @@ export class PublicPaymentComponent {
 
   protected load(): void {
     if (this.designPreview || this.starts()) return;
+    this.simulation.set(null);
+    this.simulationResult.set('checkout');
     this.failed.set(false);
     this.startUnknown.set(false);
     if (!this.token) {
@@ -103,6 +116,12 @@ export class PublicPaymentComponent {
       });
   }
 
+  protected completeSimulation(outcome: 'approved' | 'declined' | 'cancelled'): void {
+    if (!this.simulationPermitted || !this.simulation() || this.simulationResult() !== 'checkout') return;
+    // Explicitly a local UI outcome, not a payment provider callback or a write to the real ledger.
+    this.simulationResult.set(outcome);
+  }
+
   protected start(): void {
     if (!this.canPay() || !this.token) return;
     this.starts.set(true);
@@ -112,6 +131,22 @@ export class PublicPaymentComponent {
       .subscribe({
         next: result => {
           this.starts.set(false);
+          if (result.simulation === true) {
+            if (
+              this.simulationPermitted &&
+              this.payment()?.simulation === true &&
+              result.status === 'ready' &&
+              typeof result.amount === 'number' &&
+              Number.isFinite(result.amount) &&
+              result.amount > 0
+            ) {
+              this.simulation.set({ amount: result.amount, demoUrl: approvedNetsTestUrl(result.checkoutUrl) });
+              this.simulationResult.set('checkout');
+            } else {
+              this.startUnknown.set(true);
+            }
+            return;
+          }
           const checkout =
             result.status === 'ready' || result.status === 'pending' ? approvedCheckoutUrl(result.checkoutUrl) : null;
           if (checkout) {

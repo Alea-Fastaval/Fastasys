@@ -14,12 +14,23 @@ namespace Fastasys.ApiService.Controllers;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PublicPaymentRequest(string? Token);
 
-public sealed record PublicPaymentPreview(string Status, decimal? Amount, string Currency = "DKK", bool CanPay = false);
+public sealed record PublicPaymentPreview(
+    string Status,
+    decimal? Amount,
+    string Currency = "DKK",
+    bool CanPay = false,
+    bool Simulation = false
+);
 
-public sealed record PublicPaymentStart(string Status, string? CheckoutUrl = null);
+public sealed record PublicPaymentStart(
+    string Status,
+    string? CheckoutUrl = null,
+    bool Simulation = false,
+    decimal? Amount = null
+);
 
 /// <summary>
-/// Read-only participant payment-link preview. The actual checkout must be wired separately, after the provider's
+/// Read-only participant payment-link preview and explicitly isolated development simulation. The actual checkout must be wired separately, after the provider's
 /// verified reconciliation and account configuration have been approved. No endpoint in this controller creates a payment.
 /// </summary>
 [ApiController]
@@ -73,12 +84,34 @@ public sealed class PublicPaymentsController(FastasysDbContext db, PublicPayment
         if (tx != null)
             await tx.CommitAsync(ct);
 
-        return Ok(new PublicPaymentPreview(amount == 0 ? "settled" : "unavailable", amount));
+        var simulation = amount > 0 && links.IsSimulationEnabled;
+        return Ok(
+            new PublicPaymentPreview(
+                amount == 0 ? "settled"
+                    : simulation ? "ready"
+                    : "unavailable",
+                amount,
+                CanPay: simulation,
+                Simulation: simulation
+            )
+        );
     }
 
     [HttpPost("start")]
     [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
-    public ActionResult<PublicPaymentStart> Start(PublicPaymentRequest request) =>
-        // Even a valid, currently enabled development capability cannot initiate checkout.
-        StatusCode(StatusCodes.Status503ServiceUnavailable, new PublicPaymentStart("unavailable"));
+    public async Task<ActionResult<PublicPaymentStart>> Start(PublicPaymentRequest request, CancellationToken ct)
+    {
+        // The simulation never creates an invoice, sends an email or writes to the actual payment ledger.
+        // Revalidate the bearer capability and current outstanding amount at the simulated start as well.
+        if (
+            links.IsSimulationEnabled
+            && (await Preview(request, ct)).Result
+                is OkObjectResult { Value: PublicPaymentPreview { Simulation: true, CanPay: true, Amount: > 0 } detail }
+        )
+            return Ok(
+                new PublicPaymentStart("ready", links.DevelopmentDemoUrl, Simulation: true, Amount: detail.Amount)
+            );
+
+        return StatusCode(StatusCodes.Status503ServiceUnavailable, new PublicPaymentStart("unavailable"));
+    }
 }

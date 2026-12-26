@@ -132,7 +132,18 @@
     </p>
     @if (paymentLink(current.receipt.paymentLink); as link) {
     <app-button appearance="primary" [href]="link">{{ copy('Se betaling', 'View payment') }}</app-button>
-    } @else {
+    @if (current.receipt.paymentSimulation) {
+    <details>
+      <summary>{{ copy('Forhåndsvisning af testmail', 'Preview test email') }}</summary>
+      <p>{{ copy('Ingen e-mail er afsendt.', 'No email has been sent.') }}</p>
+      <h3>{{ copy('TEST – Tilmelding bekræftet', 'TEST – Signup confirmed') }}</h3>
+      <p>
+        {{ copy('Tak for din tilmelding. Brug dette link til at teste betalingen.', 'Thank you for signing up. Use this
+        link to test the payment.') }}
+      </p>
+      <a [href]="link">{{ copy('Betal din tilmelding (TEST)', 'Pay for your signup (TEST)') }}</a>
+    </details>
+    } } @else {
     <p>{{ copy('Onlinebetaling er ikke tilgængelig endnu.', 'Online payment is not available yet.') }}</p>
     <app-button appearance="primary" [disabled]="true">{{ copy('Betal online', 'Pay online') }}</app-button>
     } }

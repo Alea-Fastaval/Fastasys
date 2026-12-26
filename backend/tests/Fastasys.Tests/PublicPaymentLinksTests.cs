@@ -36,12 +36,23 @@ public sealed class PublicPaymentLinksTests(TestWebApplicationFactory factory)
     private static PublicPaymentLinks Links(
         TimeProvider? clock = null,
         bool enabled = true,
-        string environment = "Development"
+        string environment = "Development",
+        bool simulation = false,
+        bool isolated = false,
+        string? demoUrl = null
     ) =>
         new(
             new EphemeralDataProtectionProvider(),
             clock ?? new Clock(),
-            Options.Create(new PublicPaymentLinkOptions { EnableDevelopmentPreview = enabled }),
+            Options.Create(
+                new PublicPaymentLinkOptions
+                {
+                    EnableDevelopmentPreview = enabled,
+                    EnableDevelopmentSimulation = simulation,
+                    IsolatedTestDatabaseConfirmed = isolated,
+                    DevelopmentNetsDemoUrl = demoUrl,
+                }
+            ),
             new Environment(environment)
         );
 
@@ -148,7 +159,7 @@ public sealed class PublicPaymentLinksTests(TestWebApplicationFactory factory)
         Assert.False(preview.CanPay);
         Assert.Equal("unavailable", preview.Status);
 
-        var start = Assert.IsType<ObjectResult>(controller.Start(new PublicPaymentRequest(token)).Result);
+        var start = Assert.IsType<ObjectResult>((await controller.Start(new PublicPaymentRequest(token), Ct)).Result);
         Assert.Equal(503, start.StatusCode);
         Assert.Null(Assert.IsType<PublicPaymentStart>(start.Value).CheckoutUrl);
         Assert.False(await db.Payments.AnyAsync(Ct));
@@ -174,6 +185,83 @@ public sealed class PublicPaymentLinksTests(TestWebApplicationFactory factory)
         await db.SaveChangesAsync(Ct);
         result = (await controller.Preview(new PublicPaymentRequest(token), Ct)).Result;
         Assert.Null(Assert.IsType<PublicPaymentPreview>(Assert.IsType<OkObjectResult>(result).Value).Amount);
+    }
+
+    [Theory]
+    [InlineData("Development", true, true, true)]
+    [InlineData("Development", true, false, false)]
+    [InlineData("Development", false, true, false)]
+    [InlineData("Production", true, true, false)]
+    public void SimulationRequiresAllIsolatedDevelopmentSwitches(
+        string environment,
+        bool simulated,
+        bool isolated,
+        bool expected
+    )
+    {
+        var links = Links(environment: environment, simulation: simulated, isolated: isolated);
+        Assert.Equal(expected, links.IsSimulationEnabled);
+    }
+
+    [Theory]
+    [InlineData("https://test.checkout.dibspayment.eu/hostedpaymentpage/?pid=fixture", true)]
+    [InlineData("https://checkout.dibspayment.eu/hostedpaymentpage/?pid=fixture", false)]
+    [InlineData("https://test.checkout.dibspayment.eu.invalid/hostedpaymentpage/?pid=fixture", false)]
+    [InlineData("https://user@test.checkout.dibspayment.eu/hostedpaymentpage/?pid=fixture", false)]
+    [InlineData("http://test.checkout.dibspayment.eu/hostedpaymentpage/?pid=fixture", false)]
+    [InlineData("https://test.checkout.dibspayment.eu/other/?pid=fixture", false)]
+    public void SimulationOnlyOffersTheExplicitNetsTestHost(string url, bool accepted)
+    {
+        var links = Links(simulation: true, isolated: true, demoUrl: url);
+        Assert.Equal(accepted ? url : null, links.DevelopmentDemoUrl);
+    }
+
+    [Fact]
+    public async Task SimulationRevalidatesCapabilityAndDoesNotMutateLedger()
+    {
+        await using var db = new FastasysDbContext(
+            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
+        );
+        await db.Database.EnsureCreatedAsync(Ct);
+        var participant = Participant();
+        participant.AmountPaid = 500;
+        var submission = Submission(participant);
+        db.AddRange(
+            participant,
+            submission,
+            new ParticipantTicket
+            {
+                Participant = participant,
+                TicketType = new TicketType
+                {
+                    Name = "Fictional entry",
+                    Price = 850,
+                    Kind = TicketKind.Entrance,
+                },
+            }
+        );
+        await db.SaveChangesAsync(Ct);
+        const string url = "https://test.checkout.dibspayment.eu/hostedpaymentpage/?pid=fixture";
+        var links = Links(simulation: true, isolated: true, demoUrl: url);
+        var controller = new PublicPaymentsController(db, links);
+        var request = new PublicPaymentRequest(Token(links, participant, submission));
+        var preview = Assert.IsType<PublicPaymentPreview>(
+            Assert.IsType<OkObjectResult>((await controller.Preview(request, Ct)).Result).Value
+        );
+        Assert.Equal(new PublicPaymentPreview("ready", 350, CanPay: true, Simulation: true), preview);
+        for (var i = 0; i < 2; i++)
+        {
+            var start = Assert.IsType<PublicPaymentStart>(
+                Assert.IsType<OkObjectResult>((await controller.Start(request, Ct)).Result).Value
+            );
+            Assert.Equal(new PublicPaymentStart("ready", url, Simulation: true, Amount: 350), start);
+        }
+        Assert.False(await db.Payments.AnyAsync(Ct));
+        Assert.Equal(500, participant.AmountPaid);
+        participant.IsAnnulled = true;
+        await db.SaveChangesAsync(Ct);
+        var revoked = Assert.IsType<ObjectResult>((await controller.Start(request, Ct)).Result);
+        Assert.Equal(503, revoked.StatusCode);
     }
 
     [Fact]

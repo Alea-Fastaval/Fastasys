@@ -67,7 +67,8 @@ public record SignupConfirmRequestDto
 public record SignupConfirmResponseDto(
     SignupSubmitResultDto Result,
     SignupInfoDto? Info,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentLink = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentLink = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PaymentSimulation = false
 );
 
 // api/signup/load's request (the previous system: id and pass): the participant's number or e-mail address, and their password
@@ -663,7 +664,7 @@ public class SignupController(
         );
 
         // Do not issue a payment preview for Junior or reserve tickets. No payment link is issued by default or
-        // outside an explicitly enabled development environment, and even that link is read-only.
+        // outside an explicitly enabled development environment, and no real payment can be made from it.
         var preparedTicketIds = outcome.Plan.TicketTypeIds.Concat(outcome.Plan.KeptTicketTypeIds).ToHashSet();
         var hasJuniorTicket = context
             .Tickets.Concat(context.OwnTickets)
@@ -676,7 +677,8 @@ public class SignupController(
             new SignupConfirmResponseDto(
                 result,
                 new SignupInfoDto { Id = participant.Id, Password = password },
-                paymentLink
+                paymentLink,
+                paymentLink != null && paymentLinks?.IsSimulationEnabled == true
             )
         );
     }

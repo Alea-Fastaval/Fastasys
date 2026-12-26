@@ -9,11 +9,14 @@ export interface PaymentPreview {
   amount: number | null;
   currency: 'DKK';
   canPay: boolean;
+  simulation?: boolean;
 }
 
 export interface PaymentStart {
   status: PaymentPreviewStatus;
   checkoutUrl: string | null;
+  simulation?: boolean;
+  amount?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -49,6 +52,24 @@ export function approvedCheckoutUrl(value: string | null): string | null {
       !url.password &&
       !url.hash &&
       url.pathname.startsWith('/main/apiredirectcreditcardwindow/')
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+// A separately enabled demo is never a real payment destination.
+export function approvedNetsTestUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.origin === 'https://test.checkout.dibspayment.eu' &&
+      !url.username &&
+      !url.password &&
+      !url.hash &&
+      url.pathname === '/hostedpaymentpage/' &&
+      url.search.length > 1
       ? url.href
       : null;
   } catch {

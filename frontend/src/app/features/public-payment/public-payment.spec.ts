@@ -6,7 +6,7 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../public/assets/i18n/en.json';
 import { PublicPaymentComponent } from './public-payment';
-import { approvedCheckoutUrl, internalPaymentLink, readPaymentToken } from './public-payment-api';
+import { approvedCheckoutUrl, approvedNetsTestUrl, internalPaymentLink, readPaymentToken } from './public-payment-api';
 
 describe('public payment', () => {
   let http: HttpTestingController;
@@ -94,6 +94,79 @@ describe('public payment', () => {
     http.expectNone('/api/public/payments/start');
   });
 
+  it('offers the separate Nets test checkout and completes only a simulated receipt', () => {
+    show();
+    http.expectOne('/api/public/payments/preview').flush({
+      status: 'ready',
+      amount: 350,
+      currency: 'DKK',
+      canPay: true,
+      simulation: true,
+    });
+    fixture.detectChanges();
+    pay()?.click();
+    const testUrl = 'https://test.checkout.dibspayment.eu/hostedpaymentpage/?pid=fixture';
+    http
+      .expectOne('/api/public/payments/start')
+      .flush({ status: 'ready', simulation: true, amount: 350, checkoutUrl: testUrl });
+    fixture.detectChanges();
+    expect(page().textContent).toContain('Simulated checkout');
+    expect(page().textContent).toContain('DKK');
+    expect(page().querySelector('a')?.getAttribute('href')).toBe(testUrl);
+    expect(page().querySelector('a')?.getAttribute('rel')).toBe('noopener noreferrer');
+    const click = (label: string) => {
+      const button = [...page().querySelectorAll<HTMLButtonElement>('button')].find(item =>
+        item.textContent?.includes(label),
+      );
+      expect(button).toBeTruthy();
+      button?.click();
+      fixture.detectChanges();
+    };
+    click('Simulate approved payment');
+    expect(page().textContent).toContain('Thank you for your test payment');
+    expect(page().textContent).toContain('no receipt was sent');
+    expect(page().textContent).toContain('not proof of payment');
+    http.expectNone(req => req.url.startsWith('/api/public/payments/'));
+    click('Back to payment');
+    http.expectOne('/api/public/payments/preview').flush({
+      status: 'ready',
+      amount: 350,
+      currency: 'DKK',
+      canPay: true,
+      simulation: true,
+    });
+    fixture.detectChanges();
+    expect(pay()?.disabled).toBe(false);
+  });
+
+  it('never sends test users to a live or unrelated checkout and handles cancellation', () => {
+    show();
+    http
+      .expectOne('/api/public/payments/preview')
+      .flush({ status: 'ready', amount: 350, currency: 'DKK', canPay: true, simulation: true });
+    fixture.detectChanges();
+    pay()?.click();
+    http
+      .expectOne('/api/public/payments/start')
+      .flush({
+        status: 'ready',
+        simulation: true,
+        amount: 350,
+        checkoutUrl: 'https://checkout.dibspayment.eu/hostedpaymentpage/?pid=fixture',
+      });
+    fixture.detectChanges();
+    expect(page().querySelector('a')).toBeNull();
+    const cancel = [...page().querySelectorAll<HTMLButtonElement>('button')].find(item =>
+      item.textContent?.includes('Cancel test payment'),
+    );
+    expect(cancel).toBeTruthy();
+    cancel?.click();
+    fixture.detectChanges();
+    expect(page().textContent).toContain('Test payment not completed');
+    expect(page().textContent).not.toContain('Thank you for your test payment');
+    http.expectNone(req => req.url.startsWith('/api/public/payments/'));
+  });
+
   it('development visual preview is explicitly fictional and never calls the API', () => {
     route.snapshot.data.paymentDesignPreview = true;
     route.snapshot.fragment = null;
@@ -110,6 +183,11 @@ describe('public payment', () => {
     expect(internalPaymentLink('https://external.invalid/payment#token=abc')).toBeNull();
     expect(internalPaymentLink('/payment#token=abc&participant=42')).toBeNull();
     expect(approvedCheckoutUrl('https://foreninglet.dk/main/apiredirectcreditcardwindow/test')).not.toBeNull();
+    expect(approvedNetsTestUrl('https://test.checkout.dibspayment.eu/hostedpaymentpage/?pid=fixture')).not.toBeNull();
+    expect(approvedNetsTestUrl('https://checkout.dibspayment.eu/hostedpaymentpage/?pid=fixture')).toBeNull();
+    expect(
+      approvedNetsTestUrl('https://test.checkout.dibspayment.eu.invalid/hostedpaymentpage/?pid=fixture'),
+    ).toBeNull();
     for (const bad of [
       'javascript:alert(1)',
       'https://foreninglet.dk.external.invalid/main/apiredirectcreditcardwindow/test',

@@ -37,6 +37,7 @@ export interface SignupSubmit {
 export interface SignupReceipt {
   result: SignupResult;
   paymentLink?: string;
+  paymentSimulation?: boolean;
   info: { id: number; password: string | null } | null;
 }
 

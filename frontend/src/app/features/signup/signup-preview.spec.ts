@@ -493,11 +493,16 @@ describe('internal participant signup preview', () => {
       result,
       info: { id: 99, password: '987654' },
       paymentLink: '/payment#token=fictional-only',
+      paymentSimulation: true,
     });
     fixture.detectChanges();
     expect(host.querySelector<HTMLAnchorElement>('.summary app-button a')?.getAttribute('href')).toBe(
       '/payment#token=fictional-only',
     );
+    expect(host.querySelector<HTMLAnchorElement>('.summary details a')?.getAttribute('href')).toBe(
+      '/payment#token=fictional-only',
+    );
+    expect(host.textContent).toContain('Ingen e-mail er afsendt');
     http.expectNone(req => req.url.startsWith('/api/public/payments/'));
   });
 
