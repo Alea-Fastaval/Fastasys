@@ -1,4 +1,2 @@
-# Existing overlap checks read activity allocations through ParticipantSpots.
-# Remove each pair when the caller uses an explicit contract; do not add new violations here.
-Fastasys.ApiService.Controllers.HeroCoordinationController -> Fastasys.ApiService.Controllers.ParticipantSpot
-Fastasys.ApiService.Controllers.HeroCoordinationController -> Fastasys.ApiService.Controllers.ParticipantSpots
+# No existing forbidden pairs remain in the Activities/Hero Force pilot.
+# Do not add new violations here.

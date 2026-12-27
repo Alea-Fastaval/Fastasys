@@ -55,7 +55,7 @@ public sealed class ModuleDependencyTests
     };
 
     [Fact]
-    public async Task ActivitiesAndHeroForceDoNotAddDependenciesOnEachOthersInternals()
+    public async Task ModuleBoundariesDoNotRegress()
     {
         // Load the actual project and its compiler configuration, not a reconstruction of its source.
         DirectoryInfo? root = new DirectoryInfo(AppContext.BaseDirectory);
@@ -91,7 +91,7 @@ public sealed class ModuleDependencyTests
         var resolved = baseline.Except(violations, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
 
         Assert.True(added.Length == 0 && resolved.Length == 0,
-            "Do not add dependencies on another module's internals. Use its Contracts namespace. " +
+            "Respect module ownership, contract and domain boundaries. " +
             "Remove resolved pairs from Architecture/ModuleDependencyBaseline.txt." + Environment.NewLine +
             "New violations:" + Environment.NewLine + string.Join(Environment.NewLine, added) + Environment.NewLine +
             "Resolved violations:" + Environment.NewLine + string.Join(Environment.NewLine, resolved));
@@ -104,6 +104,9 @@ public sealed class ModuleDependencyTests
     [InlineData(Activities, HeroForce, "public object Get() { var value = global::Fastasys.ApiService.Modules.HeroForce.Factory.Create(); return value; }", true)]
     [InlineData(Activities, HeroForce, "public global::Fastasys.ApiService.Modules.HeroForce.Contracts.PublicContract? Value;", false)]
     [InlineData(Activities, Activities, "public Other? Value;", false)]
+    [InlineData("FutureFeature", Activities, "public global::Fastasys.ApiService.Modules.Activities.Other? Value;", true)]
+    [InlineData(Activities, "FutureFeature", "public global::Fastasys.ApiService.Modules.FutureFeature.Other? Value;", true)]
+    [InlineData("FutureFeature", Activities, "public global::Fastasys.ApiService.Modules.Activities.Contracts.PublicContract? Value;", false)]
     public void IdentifiesRealSemanticDependencies(string owner, string target, string member, bool forbidden)
     {
         var source = $$"""
@@ -126,9 +129,57 @@ public sealed class ModuleDependencyTests
             $"{Api}Modules.{owner}.Probe -> {Api}Modules.{target}.Other"));
     }
 
+    [Theory]
+    [InlineData("Contracts", "global::Fastasys.ApiService.Modules.Activities.InternalModel", true)]
+    [InlineData("Contracts", "global::Microsoft.EntityFrameworkCore.Context", true)]
+    [InlineData("Domain", "global::Microsoft.EntityFrameworkCore.Context", true)]
+    [InlineData("Domain", "global::Fastasys.ApiService.Modules.Activities.Infrastructure.Storage", true)]
+    [InlineData("Domain", "string", false)]
+    public void ContractsAndDomainKeepTheirDependenciesInward(string layer, string dependency, bool forbidden)
+    {
+        var source = $$"""
+            namespace Microsoft.EntityFrameworkCore { public class Context { } }
+            namespace {{Api}}Modules.Activities { public class InternalModel { } }
+            namespace {{Api}}Modules.Activities.Infrastructure { public class Storage { } }
+            namespace {{Api}}Modules.Activities.{{layer}} { public class Probe { public {{dependency}}? Value; } }
+            """;
+        var compilation = CSharpCompilation.Create("BoundaryFixture",
+            [CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken)],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        Assert.DoesNotContain(compilation.GetDiagnostics(TestContext.Current.CancellationToken),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(forbidden, GetViolations(compilation, TestContext.Current.CancellationToken).Count != 0);
+    }
+
+    [Fact]
+    public void ContractReferencesMustNotCreateModuleCycles()
+    {
+        const string source = """
+            namespace Fastasys.ApiService.Modules.Activities.Contracts { public class ActivityFact { } }
+            namespace Fastasys.ApiService.Modules.HeroForce.Contracts { public class ShiftFact { } }
+            namespace Fastasys.ApiService.Modules.Activities
+            {
+                public class ReadShift { public HeroForce.Contracts.ShiftFact? Value; }
+            }
+            namespace Fastasys.ApiService.Modules.HeroForce
+            {
+                public class ReadActivity { public Activities.Contracts.ActivityFact? Value; }
+            }
+            """;
+        var compilation = CSharpCompilation.Create("BoundaryFixture",
+            [CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken)],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        Assert.DoesNotContain(compilation.GetDiagnostics(TestContext.Current.CancellationToken),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Contains("Module dependency cycle: Activities -> HeroForce", GetViolations(compilation, TestContext.Current.CancellationToken));
+    }
+
     private static HashSet<string> GetViolations(Compilation compilation, CancellationToken cancellationToken)
     {
         var violations = new HashSet<string>(StringComparer.Ordinal);
+        var moduleEdges = new HashSet<(string From, string To)>();
         foreach (var tree in compilation.SyntaxTrees)
         {
             var model = compilation.GetSemanticModel(tree);
@@ -164,8 +215,16 @@ public sealed class ModuleDependencyTests
                     else if (type is INamedTypeSymbol named)
                     {
                         var target = TypeName(named);
-                        if (Owner(target) is { } to && from != to &&
-                            !InModuleNamespace(target, to, "Contracts."))
+                        var fromContract = InModuleNamespace(originName, from, "Contracts.");
+                        var fromDomain = InModuleNamespace(originName, from, "Domain.");
+                        var toOwner = Owner(target);
+                        var toContract = toOwner is not null && InModuleNamespace(target, toOwner, "Contracts.");
+                        if (toOwner is not null && from != toOwner)
+                            moduleEdges.Add((from, toOwner));
+
+                        if ((toOwner is not null && from != toOwner && !toContract) ||
+                            (fromContract && toOwner is not null && !toContract) ||
+                            ((fromContract || fromDomain) && IsInfrastructure(target, from)))
                             violations.Add($"{originName} -> {target}");
 
                         foreach (var argument in named.TypeArguments)
@@ -176,7 +235,16 @@ public sealed class ModuleDependencyTests
                 }
             }
         }
+        foreach (var (from, to) in moduleEdges)
+        {
+            if (CanReach(to, from, new HashSet<string>(StringComparer.Ordinal)))
+                violations.Add($"Module dependency cycle: {from} -> {to}");
+        }
         return violations;
+
+        bool CanReach(string current, string goal, HashSet<string> visited) =>
+            current == goal ||
+            (visited.Add(current) && moduleEdges.Any(edge => edge.From == current && CanReach(edge.To, goal, visited)));
     }
 
     private static string TypeName(INamedTypeSymbol type)
@@ -188,12 +256,24 @@ public sealed class ModuleDependencyTests
 
     private static string? Owner(string name)
     {
-        if (InModuleNamespace(name, Activities))
-            return Activities;
-        if (InModuleNamespace(name, HeroForce))
-            return HeroForce;
-        return LegacyOwners.GetValueOrDefault(name);
+        const string prefix = Api + "Modules.";
+        if (!name.StartsWith(prefix, StringComparison.Ordinal))
+            return LegacyOwners.GetValueOrDefault(name);
+
+        var separator = name.IndexOf('.', prefix.Length);
+        return separator > prefix.Length ? name[prefix.Length..separator] : null;
     }
+
+    private static bool IsInfrastructure(string name, string owner) =>
+        name.StartsWith("Microsoft.EntityFrameworkCore.", StringComparison.Ordinal) ||
+        name.StartsWith("Microsoft.AspNetCore.", StringComparison.Ordinal) ||
+        name.StartsWith("Npgsql.", StringComparison.Ordinal) ||
+        name.StartsWith("System.Net.Http.", StringComparison.Ordinal) ||
+        name.StartsWith(Api + "Data.", StringComparison.Ordinal) ||
+        name.StartsWith(Api + "Controllers.", StringComparison.Ordinal) ||
+        name.StartsWith(Api + "Services.", StringComparison.Ordinal) ||
+        InModuleNamespace(name, owner, "Infrastructure.") ||
+        InModuleNamespace(name, owner, "Persistence.");
 
     private static bool InModuleNamespace(string name, string owner, string boundary = "") =>
         name.StartsWith($"{Api}Modules.{owner}.{boundary}", StringComparison.Ordinal);
