@@ -62,18 +62,7 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
         Apply(participant, dto);
         await payments.TryStageLegacyAmountAsync(id, dto.AmountPaid);
         participant.IsAnnulled = dto.IsAnnulled;
-        Normalize(participant);
-        participant.UpdatedAt = DateTime.UtcNow;
-        try
-        {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return new(ProfileWriteOutcome.Conflict, id, "The participant balance changed. Reload and retry.");
-        }
-
-        return new(ProfileWriteOutcome.Saved, id);
+        return await StoreUpdatedProfileAsync(participant, id);
     }
 
     public async Task<ProfileWriteResult> UpdateFieldAsync(int id, string field, JsonElement value)
@@ -94,6 +83,11 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
             if (!isValid) return new(ProfileWriteOutcome.Invalid, id, error);
         }
 
+        return await StoreUpdatedProfileAsync(participant, id);
+    }
+
+    private async Task<ProfileWriteResult> StoreUpdatedProfileAsync(Participant participant, int id)
+    {
         Normalize(participant);
         participant.UpdatedAt = DateTime.UtcNow;
         try

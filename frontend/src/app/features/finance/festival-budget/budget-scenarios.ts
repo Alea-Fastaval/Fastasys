@@ -1,3 +1,4 @@
+import { dkkFormatter } from '@shared/utils';
 import { FinanceApi, ScenarioLine as BudgetLine, ScenarioBaseline as Baseline } from '../finance-api';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -64,13 +65,7 @@ export class BudgetScenariosComponent implements OnInit {
       [line.post, line.title, this.owner(line)].some(value => value.toLocaleLowerCase().includes(term)),
     );
   });
-  private readonly currency = computed(
-    () =>
-      new Intl.NumberFormat(this.i18n.currentLang() === 'da' ? 'da-DK' : 'en-GB', {
-        style: 'currency',
-        currency: 'DKK',
-      }),
-  );
+  private readonly currency = computed(() => dkkFormatter(this.i18n.currentLang()));
   protected readonly baselineNet = computed(() => this.total());
   protected readonly totals = computed(() => new Map(this.alternatives().map(item => [item.id, this.total(item)])));
 

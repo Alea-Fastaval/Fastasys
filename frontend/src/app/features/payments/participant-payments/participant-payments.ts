@@ -5,7 +5,7 @@ import { Modal, Table, Button, Card, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { firstValueFrom } from 'rxjs';
-import { formatConventionDateTime } from '@shared/utils';
+import { dkkFormatter, formatConventionDateTime } from '@shared/utils';
 import { BankPayment, Entry, Register, PaymentsApi } from '../payments-api';
 
 export const PARTICIPANT_BANK_PAYMENT_PERMISSION = 'finance_participant_payment_manage';
@@ -30,13 +30,7 @@ export class ParticipantPaymentsComponent implements OnChanges {
   protected draft: BankPayment = this.blank();
   protected reversing: Entry | null = null;
   protected reason = '';
-  private readonly formatter = computed(
-    () =>
-      new Intl.NumberFormat(this.translation.currentLang() === 'da' ? 'da-DK' : 'en-GB', {
-        style: 'currency',
-        currency: 'DKK',
-      }),
-  );
+  private readonly formatter = computed(() => dkkFormatter(this.translation.currentLang()));
 
   public ngOnChanges(): void {
     // Reset payment details when switching directly to another participant.

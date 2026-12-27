@@ -1,3 +1,4 @@
+import { dkkFormatter } from '@shared/utils';
 import { FinanceApi, Receipt, Target, Action } from '../finance-api';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -62,13 +63,7 @@ export class FestivalReceiptsComponent implements OnInit {
       this.rows().filter(row => row.isPersonalExpense && row.postedAtUtc && !row.voidedAtUtc && !row.reimbursedOn),
     ),
   );
-  private readonly currency = computed(
-    () =>
-      new Intl.NumberFormat(this.i18n.currentLang() === 'da' ? 'da-DK' : 'en-GB', {
-        style: 'currency',
-        currency: 'DKK',
-      }),
-  );
+  private readonly currency = computed(() => dkkFormatter(this.i18n.currentLang()));
   protected editor: Editor | null = null;
   protected selectedFile: File | null = null;
   protected decision: { row: Receipt; action: Action } | null = null;
