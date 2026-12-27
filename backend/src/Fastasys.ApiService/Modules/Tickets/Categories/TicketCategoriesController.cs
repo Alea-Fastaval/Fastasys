@@ -1,11 +1,11 @@
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Tickets.Categories;
 
 public record TicketCategoryDto(int Id, string NameDa, string NameEn, bool IsArchived, int TicketCount);
 public record TicketCategoryFieldsDto(string? NameDa, string? NameEn, bool IsArchived = false);

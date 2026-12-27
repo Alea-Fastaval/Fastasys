@@ -1,7 +1,8 @@
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Services;
@@ -15,6 +16,7 @@ public static class SignupEngineLoader
     // participantId: the participant who edits their signup, whose own wishes don't fill a run; null for a new one
     public static async Task<SignupEngine.Context> LoadAsync(
         FastasysDbContext db,
+        ITicketCatalog ticketCatalog,
         SignupStatusDto status,
         string language,
         int? participantId,
@@ -33,7 +35,7 @@ public static class SignupEngineLoader
             .ToDictionaryAsync(module => module.Key, module => module.Definition, ct);
 
         // The main module as the signup reads it, since the form's config rules compare its computed values
-        var mainValues = await MainConfigValuesAsync(db, status, ct);
+        var mainValues = await MainConfigValuesAsync(db, ticketCatalog, status, ct);
         var main = modules.TryGetValue(SignupPublicContent.MainConfigKey, out var mainDefinition)
             ? SignupPublicContent.MainConfig(mainDefinition, mainValues)
             : [];
@@ -45,22 +47,7 @@ public static class SignupEngineLoader
             : null;
         var dayCutoff = SignupPublicContent.NumberOf(activities["day_cutoff"]);
 
-        var tickets = await db
-            .TicketTypes.AsNoTracking()
-            .Where(type => type.IsOfferedInSignup)
-            .OrderBy(type => type.Id)
-            .Select(type => new SignupEngine.TicketOption(
-                type.Id,
-                type.Price,
-                type.Day,
-                type.Kind,
-                type.IsAllConvention,
-                type.AgeGroup,
-                type.IsForAleaMembers,
-                type.IsForOrganizers,
-                type.IsFastaFamily
-            ))
-            .ToListAsync(ct);
+        var tickets = await ticketCatalog.ReadOfferedAsync(ct);
 
         var servings = await db.FoodServings.AsNoTracking().Include(serving => serving.FoodTypes).ToListAsync(ct);
 
@@ -209,6 +196,7 @@ public static class SignupEngineLoader
     /// </summary>
     public static async Task<SignupPublicContent.MainConfigValues> MainConfigValuesAsync(
         FastasysDbContext db,
+        ITicketCatalog ticketCatalog,
         SignupStatusDto status,
         CancellationToken ct
     )
@@ -233,13 +221,6 @@ public static class SignupEngineLoader
                 country.NameEnglish,
             })
             .ToListAsync(ct);
-        var bankFees = await db
-            .TicketTypes.AsNoTracking()
-            .Where(type => type.Kind == TicketKind.BankFee && type.IsOfferedInSignup)
-            .Select(type => type.Price)
-            .Take(2)
-            .ToListAsync(ct);
-
         return new SignupPublicContent.MainConfigValues
         {
             SignupEnd = status.SignupEnd,
@@ -266,12 +247,9 @@ public static class SignupEngineLoader
                 ct
             ),
             // The previous system counted the participants' tickets of the type named "Fastavalbussen"
-            BusTicketCount = await db.ParticipantTickets.CountAsync(
-                ticket => ticket.TicketType.Kind == TicketKind.Bus && !ticket.Participant.IsAnnulled,
-                ct
-            ),
-            // The previous system used the type named "Bankoverførselsgebyr" when there was exactly one
-            BankFee = bankFees.Count == 1 ? bankFees[0] : null,
+            BusTicketCount = await ticketCatalog.CountActiveBusTicketsAsync(ct),
+            // Exactly one offered bank fee type, otherwise no configured fee.
+            BankFee = await ticketCatalog.ReadOfferedBankFeeAsync(ct),
         };
     }
 

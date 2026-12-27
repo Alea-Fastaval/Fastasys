@@ -1,5 +1,6 @@
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,13 +10,9 @@ namespace Fastasys.ApiService.Controllers;
 // PriceRules
 internal static class ParticipantPrices
 {
-    public static async Task<ParticipantPriceDto> LoadAsync(FastasysDbContext db, Participant p)
+    public static async Task<ParticipantPriceDto> LoadAsync(FastasysDbContext db, Participant p, IParticipantTicketFacts ticketFacts)
     {
-        var tickets = await db.ParticipantTickets
-            .AsNoTracking()
-            .Where(t => t.ParticipantId == p.Id)
-            .Select(t => new PriceRules.TicketRow(t.TicketType.Kind, t.TicketType.Price))
-            .ToListAsync();
+        var tickets = await ticketFacts.ReadPricesAsync(p.Id, default);
 
         var food = await db.ParticipantFoods
             .AsNoTracking()
@@ -53,12 +50,12 @@ internal static class ParticipantPrices
 
         return new ParticipantPriceDto(
             OriginalPrice: p.OriginalPrice ?? 0,
-            Entry: PriceRules.Entry(tickets),
+            Entry: TicketPriceRules.Entry(tickets),
             Food: PriceRules.Food(food, p.FinancialSupport),
             Wear: PriceRules.Wear(wear),
             SignedUpActivities: PriceRules.Activities(signups),
             AssignedActivities: PriceRules.Activities(assigned),
-            Other: PriceRules.Other(tickets),
-            Alea: PriceRules.Alea(tickets));
+            Other: TicketPriceRules.Other(tickets),
+            Alea: TicketPriceRules.Alea(tickets));
     }
 }

@@ -1,7 +1,8 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 
 namespace Fastasys.ApiService.Services;
 
@@ -108,22 +109,6 @@ public static class SignupEngine
         ["afternoon"] = HeroPeriod.Afternoon,
         ["evening"] = HeroPeriod.Evening,
     };
-
-    // A ticket type the signup may pick (IsOfferedInSignup), or one a participant who edits their signup has. The name
-    // is only needed for a staff-given ticket's line in the breakdown.
-    public sealed record TicketOption(
-        int Id,
-        int Price,
-        DateOnly Day,
-        TicketKind Kind,
-        bool IsAllConvention,
-        TicketAgeGroup AgeGroup = TicketAgeGroup.All,
-        bool IsForAleaMembers = false,
-        bool IsForOrganizers = false,
-        bool IsFastaFamily = false,
-        bool IsOfferedInSignup = true,
-        string Name = ""
-    );
 
     // A food type on a serving (main's model: a day and meal period with the food types served)
     public sealed record FoodOption(int FoodTypeId, decimal Price, MealPeriod? MealPeriod);
@@ -1363,14 +1348,7 @@ public static class SignupEngine
         // --- Tickets ---
 
         // The participant's age group for tickets: Child under age_kid, Young under age_young, else Adult
-        private TicketAgeGroup? OwnAgeGroup =>
-            age is int years
-                ? years < ageKid
-                    ? TicketAgeGroup.Child
-                    : years < ageYoung
-                        ? TicketAgeGroup.Young
-                        : TicketAgeGroup.Adult
-                : null;
+        private TicketAgeGroup? OwnAgeGroup => TicketSelection.AgeGroup(age, ageKid, ageYoung);
 
         // The one ticket type that fits. With an age group, a type for the participant's own group wins over one for all
         // ages (agreed 2026-12-06). None or several is an error that tells the staff which type is missing.
@@ -1382,13 +1360,7 @@ public static class SignupEngine
             JsonObject details
         )
         {
-            var candidates = context.Tickets.Where(fits).ToList();
-            if (ownGroup is { } group)
-            {
-                var own = candidates.Where(type => type.AgeGroup == group).ToList();
-                candidates =
-                    own.Count > 0 ? own : candidates.Where(type => type.AgeGroup == TicketAgeGroup.All).ToList();
-            }
+            var candidates = TicketSelection.Matching(context.Tickets, fits, ownGroup);
             if (candidates.Count == 1)
             {
                 return candidates[0];
@@ -1459,12 +1431,7 @@ public static class SignupEngine
                     PickTicket(
                         pageKey,
                         $"{key} {text}",
-                        type =>
-                            type.Kind == TicketKind.Entrance
-                            && type.IsAllConvention
-                            && !type.IsFastaFamily
-                            && type.IsForAleaMembers == (adultEnough && isAlea)
-                            && type.IsForOrganizers == (adultEnough && IsOrganizer),
+                        type => TicketSelection.FitsEntrance(type, true, null, adultEnough && isAlea, adultEnough && IsOrganizer),
                         OwnAgeGroup,
                         details
                     ),
@@ -1478,14 +1445,7 @@ public static class SignupEngine
                 PickTicket(
                     pageKey,
                     $"{key} {text}",
-                    type =>
-                        day != null
-                        && type.Kind == TicketKind.Entrance
-                        && !type.IsAllConvention
-                        && type.Day == day
-                        && !type.IsForAleaMembers
-                        && !type.IsForOrganizers
-                        && !type.IsFastaFamily,
+                    type => TicketSelection.FitsEntrance(type, false, day, false, false),
                     OwnAgeGroup,
                     details
                 ),
@@ -1532,12 +1492,7 @@ public static class SignupEngine
                     PickTicket(
                         pageKey,
                         $"{key} {text}",
-                        type =>
-                            type.Kind == TicketKind.Sleeping
-                            && type.IsAllConvention
-                            && type.IsFastaFamily == family
-                            && !type.IsForAleaMembers
-                            && type.IsForOrganizers == organizer,
+                        type => TicketSelection.FitsSleeping(type, true, null, family, organizer),
                         OwnAgeGroup,
                         details
                     ),
@@ -1550,14 +1505,7 @@ public static class SignupEngine
                 PickTicket(
                     pageKey,
                     $"{key} {text}",
-                    type =>
-                        day != null
-                        && type.Kind == TicketKind.Sleeping
-                        && !type.IsAllConvention
-                        && type.Day == day
-                        && !type.IsFastaFamily
-                        && !type.IsForAleaMembers
-                        && !type.IsForOrganizers,
+                    type => TicketSelection.FitsSleeping(type, false, day, false, false),
                     OwnAgeGroup,
                     details
                 ),

@@ -15,7 +15,7 @@ import {
 import { Notifications, Button, Card, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { dayWithDate, ticketDayOptions, translatedLongDay } from '../../tickets/ticket-texts';
+import { dayWithDate, ticketDayOptions, translatedLongDay } from '@features/tickets/public-api';
 import { heroSignupPeriodText } from '../participant-hero-signups/participant-hero-signups';
 
 // The category select's choice for any category ("Alle")

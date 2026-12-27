@@ -1,12 +1,12 @@
+import { ParticipantSignupApi } from '@features/signup/public-api';
+import { TicketApi } from '../ticket-api';
 import { NotificationOutlet, Notifications, Button, Card, Input, Select, SelectChoice } from '@shared/components';
 import { Checkbox } from '../../../shared/components/checkbox/checkbox';
 import { Component, OnInit, computed, inject, signal, input, output } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   CreateTicketTypeDto,
-  SignupStatus,
   TICKET_AGE_GROUPS,
   TICKET_KINDS,
   TicketAgeGroup,
@@ -117,7 +117,8 @@ export function canSubmitTicketType(form: TicketTypeForm): boolean {
   styleUrl: './ticket-type-form.scss',
 })
 export class TicketTypeFormComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly ticketApi = inject(TicketApi);
+  private readonly signupApi = inject(ParticipantSignupApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
@@ -162,7 +163,7 @@ export class TicketTypeFormComponent implements OnInit {
   }
 
   public ngOnInit(): void {
-    this.http.get<SignupStatus>('/api/signup/status').subscribe({
+    this.signupApi.status().subscribe({
       next: status => {
         this.conventionStart.set(status.conventionStart);
         this.conventionEnd.set(status.conventionEnd);
@@ -186,7 +187,7 @@ export class TicketTypeFormComponent implements OnInit {
     }
 
     this.typeId.set(Number(id));
-    this.http.get<TicketType>(`/api/ticket-types/${id}`).subscribe({
+    this.ticketApi.getType(id).subscribe({
       next: type => {
         this.originalDay.set(type.day);
         this.form.set(toForm(type));
@@ -250,7 +251,7 @@ export class TicketTypeFormComponent implements OnInit {
     if (id === null) return;
 
     this.busy.set(true);
-    this.http.delete(`/api/ticket-types/${id}`).subscribe({
+    this.ticketApi.deleteType(id).subscribe({
       next: () => {
         this.notifications.showTranslated('success', 'tickets.messages.deleted');
         void this.router.navigate(['/resources/tickets']);
@@ -268,7 +269,7 @@ export class TicketTypeFormComponent implements OnInit {
   }
 
   private create(dto: CreateTicketTypeDto): void {
-    this.http.post<TicketType>('/api/ticket-types', dto).subscribe({
+    this.ticketApi.createType(dto).subscribe({
       next: created => {
         if (this.inlineType() !== undefined) {
           this.savedInline(created);
@@ -282,7 +283,7 @@ export class TicketTypeFormComponent implements OnInit {
   }
 
   private update(id: number, dto: UpdateTicketTypeDto): void {
-    this.http.put<TicketType>(`/api/ticket-types/${id}`, dto).subscribe({
+    this.ticketApi.updateType(id, dto).subscribe({
       next: updated => {
         if (this.inlineType() !== undefined) {
           this.savedInline(updated);

@@ -1,5 +1,6 @@
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data.Seed;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Data;

@@ -1,3 +1,4 @@
+import { TicketApi } from '../ticket-api';
 import { Checkbox } from '../../../shared/components/checkbox/checkbox';
 import {
   Component,
@@ -11,7 +12,7 @@ import {
   output,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Table, Button, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
@@ -32,7 +33,7 @@ export class TicketCategoriesComponent {
   public readonly refresh = output();
   public readonly changed = output<TicketCategory | number>();
 
-  private readonly http = inject(HttpClient);
+  private readonly ticketApi = inject(TicketApi);
   private readonly destroy = inject(DestroyRef);
   private readonly translation = inject(TranslationService);
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
@@ -98,9 +99,7 @@ export class TicketCategoriesComponent {
     }
 
     const request =
-      form.id === null
-        ? this.http.post<TicketCategory>('/api/ticket-categories', fields)
-        : this.http.put<TicketCategory>('/api/ticket-categories/' + form.id, fields);
+      form.id === null ? this.ticketApi.createCategory(fields) : this.ticketApi.updateCategory(form.id, fields);
     this.busy.set(true);
     this.error.set(null);
     request.pipe(takeUntilDestroyed(this.destroy)).subscribe({
@@ -114,8 +113,8 @@ export class TicketCategoriesComponent {
     if (!category || this.busy() || category.ticketCount) return;
     this.busy.set(true);
     this.error.set(null);
-    this.http
-      .delete('/api/ticket-categories/' + category.id)
+    this.ticketApi
+      .deleteCategory(category.id)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: () => this.finish(category.id, 'deleted'),
@@ -135,8 +134,8 @@ export class TicketCategoriesComponent {
     if (!category || this.busy() || category.isArchived || !category.ticketCount) return;
     this.busy.set(true);
     this.error.set(null);
-    this.http
-      .patch<TicketCategory>('/api/ticket-categories/' + category.id + '/archive', {})
+    this.ticketApi
+      .archiveCategory(category.id)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: row => this.finish(row, 'saved'),

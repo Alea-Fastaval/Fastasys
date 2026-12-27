@@ -12,9 +12,6 @@ public static class PriceRules
     public const int FreeBreakfasts = 2;
     public const int FreeDinners = 2;
 
-    // A ticket the participant has (deltagere_indgang)
-    public sealed record TicketRow(TicketKind Kind, int Price);
-
     // A food order: Quantity portions of a food type on a day
     public sealed record FoodOrder(DateTime Date, int FoodTypeId, decimal Price, MealPeriod? MealPeriod, int Quantity);
 
@@ -23,21 +20,6 @@ public static class PriceRules
 
     // A signup wish or a spot on an activity. Only players pay the activity's price.
     public sealed record ActivityRow(bool IsPlayer, int Price);
-
-    // calcEntry: the entrance tickets (calcEntranceTickets) plus the sleep tickets (calcSleepTickets).
-    // The previous system counted a ticket type that was both twice; a Fastasys ticket type is one kind only.
-    public static decimal Entry(IEnumerable<TicketRow> tickets) =>
-        tickets.Where(t => TicketKinds.IsEntrance(t.Kind) || t.Kind == TicketKind.Sleeping).Sum(t => (decimal)t.Price);
-
-    // calcAlea: the Alea membership tickets
-    public static decimal Alea(IEnumerable<TicketRow> tickets) =>
-        tickets.Where(t => t.Kind == TicketKind.AleaMembership).Sum(t => (decimal)t.Price);
-
-    // calcOtherStuff: the tickets that are neither entrance, sleep nor Alea membership (party, fees, "Rig onkel", ...)
-    public static decimal Other(IEnumerable<TicketRow> tickets) =>
-        tickets
-            .Where(t => !TicketKinds.IsEntrance(t.Kind) && t.Kind is not (TicketKind.Sleeping or TicketKind.AleaMembership))
-            .Sum(t => (decimal)t.Price);
 
     // calcFood: every portion costs its food type's price, in date order. A portion with a price of 0 or less is
     // skipped and uses no free meal. With Økonomisk støtte the first FreeBreakfasts breakfast portions and the first

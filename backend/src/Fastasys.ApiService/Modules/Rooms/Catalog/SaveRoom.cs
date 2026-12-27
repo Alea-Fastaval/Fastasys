@@ -1,9 +1,10 @@
 using System.Text.Json;
-using Fastasys.ApiService.Modules.Rooms.Attributes;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Rooms.Attributes;
 using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Fastasys.ApiService.Modules.Rooms.Domain;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -28,7 +29,7 @@ public enum SaveRoomStatus
 public sealed record SaveRoomResult(SaveRoomStatus Status, RoomDto? Room = null,
     LodgingConflict[]? Conflicts = null, string? ImpactToken = null);
 
-public sealed class SaveRoom(FastasysDbContext db, IOptions<ConventionOptions> convention, IRoomLodgingFacts lodgingFacts)
+public sealed class SaveRoom(FastasysDbContext db, IOptions<ConventionOptions> convention, IRoomLodgingFacts lodgingFacts, ITicketLodgingFacts ticketFacts)
 {
     public async Task<SaveRoomResult> ReadImpactAsync(int id, int? sleepingCapacity, CancellationToken ct)
     {
@@ -46,7 +47,7 @@ public sealed class SaveRoom(FastasysDbContext db, IOptions<ConventionOptions> c
 
     private async Task<LodgingConflict[]> CapacityImpact(int id, int target, CancellationToken ct)
     {
-        var calendar = await LodgingPlanner.ReadCalendar(db, convention.Value, ct);
+        var calendar = await LodgingPlanner.ReadCalendar(db, ticketFacts, convention.Value, ct);
         return await LodgingPlanner.FindConflicts(db, lodgingFacts, calendar.Nights, ct, id, target);
     }
 
