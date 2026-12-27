@@ -12,6 +12,9 @@ Fastasys is a Docker-first monorepo containing an ASP.NET Core API on .NET 10 an
 
 ## Working on a feature
 
+- [Architecture agreement](docs/architecture.md): modular monolith, vertical slices, domain-driven design, dependency inversion and Angular feature structure.
+- [Implementation patterns](docs/implementation-patterns.md): concrete backend and frontend defaults.
+- [Engineering standards](docs/engineering-standards.md): design conventions, test strategy and review checklist.
 - [Fastaval domain guide](docs/fastaval-domain.md): terminology, responsibilities and where the main workflows belong.
 - [Staff page guide](docs/staff-page-guide.md): page layout, shared controls and review checklist.
 - [Economy rollout](docs/economy-rollout.md): what is implemented and what remains.
