@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -67,7 +68,7 @@ public class SignupFormStructurePostgresTests
             guard,
             NullLogger<SignupController>.Instance,
             ParticipantModuleTestServices.Resolve<ITicketCatalog>(readDb),
-            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(readDb)
+            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(readDb), ParticipantModuleTestServices.Resolve<IFoodCatalog>(readDb), ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(readDb)
         );
         var publicPages = Value(await publicForm.GetPages(Ct));
         Assert.NotEmpty(publicPages);

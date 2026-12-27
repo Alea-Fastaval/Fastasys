@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Builder;
@@ -76,7 +77,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
             new SignupPasswordGuard(Options.Create(new SignupClientOptions())),
             NullLogger<SignupController>.Instance,
             ParticipantModuleTestServices.Resolve<ITicketCatalog>(db),
-            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db)
+            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IFoodCatalog>(db), ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(db)
         );
 
     private static T Value<T>(ActionResult<T> result) =>

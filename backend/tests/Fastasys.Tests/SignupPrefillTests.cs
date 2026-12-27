@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 
@@ -66,12 +67,12 @@ public class SignupPrefillTests
         MainConfig = [],
         ChoiceCount = 4,
         ConventionStart = Start,
-        Servings = new Dictionary<int, SignupEngine.ServingOption>
+        Servings = new Dictionary<int, ServingOption>
         {
             [5] = new(
                 5,
                 Start,
-                new Dictionary<int, SignupEngine.FoodOption> { [101] = new(101, 40m, MealPeriod.Breakfast) }
+                new Dictionary<int, FoodOption> { [101] = new(101, 40m, MealPeriod.Breakfast) }
             ),
         },
         Runs = new Dictionary<int, SignupEngine.RunOption>

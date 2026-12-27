@@ -1,3 +1,4 @@
+import { FoodApi } from '@features/resources/food/public-api';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -150,6 +151,7 @@ export function isPortionsValid(row: ParticipantFoodOrder): boolean {
 export class ParticipantEntranceFoodWearComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly ticketApi = inject(TicketApi);
+  private readonly foodApi = inject(FoodApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
@@ -197,7 +199,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
       });
     }
     if (this.mayEditFood) {
-      this.http.get<ParticipantFood>(`/api/participants/${this.participantId}/food`).subscribe({
+      this.foodApi.participantOrders(this.participantId).subscribe({
         next: page => {
           this.foodPage.set(page);
           this.foodRows.set(page.orders);
@@ -337,7 +339,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
       const dto: UpdateParticipantFoodDto = {
         orders: this.foodRows().map(row => ({ foodTypeId: row.foodTypeId, date: row.date, quantity: row.quantity })),
       };
-      requests.push(this.http.put(`/api/participants/${this.participantId}/food`, dto));
+      requests.push(this.foodApi.updateParticipantOrders(this.participantId, dto));
     }
     if (this.wearPage()) {
       const dto: UpdateParticipantWearDto = { orders: this.wearRows().map(toWearDto) };

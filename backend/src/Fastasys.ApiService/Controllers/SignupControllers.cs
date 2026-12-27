@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -177,6 +178,8 @@ public class SignupController(
     ILogger<SignupController> logger,
     ITicketCatalog ticketCatalog,
     ITicketAssignmentWrites ticketWrites,
+    IFoodCatalog foodCatalog,
+    IFoodSignupWrites foodWrites,
     IOptions<SignupConfirmationMailOptions>? confirmationMail = null,
     SignupQuoteAccess? quoteAccess = null
 ) : ControllerBase
@@ -249,13 +252,7 @@ public class SignupController(
     [HttpGet("food")]
     public async Task<ActionResult<IReadOnlyList<SignupFoodServingDto>>> GetFood(CancellationToken ct)
     {
-        var servings = await db
-            .FoodServings.AsNoTracking()
-            .Include(serving => serving.FoodTypes)
-            .OrderBy(serving => serving.Date)
-            .ThenBy(serving => serving.StartsAt)
-            .ThenBy(serving => serving.Id)
-            .ToListAsync(ct);
+        var servings = await foodCatalog.ReadSignupServingsAsync(ct);
 
         return Ok(
             servings
@@ -266,11 +263,10 @@ public class SignupController(
                     serving.StartsAt,
                     serving.EndsAt,
                     serving
-                        .FoodTypes.Where(type => type.IsActive)
-                        .OrderBy(type => type.Id)
+                        .Dishes
                         .Select(type => new SignupFoodTypeDto(
                             type.Id,
-                            Texts(type.NameEnglish, type.Name),
+                            Texts(type.NameEnglish, type.NameDanish),
                             type.Price,
                             type.Diet
                         ))
@@ -591,6 +587,7 @@ public class SignupController(
         var context = await SignupEngineLoader.LoadAsync(
             db,
             ticketCatalog,
+            foodCatalog,
             status,
             submission.Language,
             isEdit ? participant.Id : null,
@@ -635,7 +632,7 @@ public class SignupController(
             await InsertAsync(participant, ct);
         }
 
-        SignupConfirmation.Apply(db, ticketWrites, participant, outcome, context, now);
+        SignupConfirmation.Apply(db, ticketWrites, foodWrites, participant, outcome, context, now);
         submission.ConfirmedAt = now;
         submission.ParticipantId = participant.Id;
         SignupConfirmationMail.Stage(
@@ -721,6 +718,7 @@ public class SignupController(
         var context = await SignupEngineLoader.LoadAsync(
             db,
             ticketCatalog,
+            foodCatalog,
             await StatusAsync(ct),
             "en",
             participant.Id,
@@ -751,7 +749,7 @@ public class SignupController(
         CancellationToken ct
     )
     {
-        var context = await SignupEngineLoader.LoadAsync(db, ticketCatalog, status, language, existing?.Id, now, ct);
+        var context = await SignupEngineLoader.LoadAsync(db, ticketCatalog, foodCatalog, status, language, existing?.Id, now, ct);
         if (existing != null)
             context = SignupPrefill.ForEdit(context, existing);
 

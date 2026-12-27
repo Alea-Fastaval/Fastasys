@@ -4,6 +4,7 @@ using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Participants.Profile;
@@ -61,7 +62,7 @@ public class ParticipantsControllerTests
             Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd }),
             new SaveParticipant(db, ParticipantModuleTestServices.Resolve<IActivityGameLookup>(db)),
             new DeleteParticipant(db, ParticipantModuleTestServices.Resolve<IActivityParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<IHeroParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db)),
-            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), ParticipantModuleTestServices.Resolve<ITicketLodgingFacts>(db));
+            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), ParticipantModuleTestServices.Resolve<ITicketLodgingFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantFoodPriceFacts>(db));
 
     private static CreateParticipantDto ValidCreate() => new()
     {

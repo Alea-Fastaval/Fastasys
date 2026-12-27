@@ -1,5 +1,7 @@
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
+using static Fastasys.ApiService.Modules.Food.Contracts.MealPriceRules;
 using static Fastasys.ApiService.Modules.Tickets.Contracts.TicketPriceRules;
 using static Fastasys.ApiService.Services.PriceRules;
 

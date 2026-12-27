@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Modules.Activities;
+using Fastasys.ApiService.Modules.Food;
 using Fastasys.ApiService.Modules.HeroForce;
 using Fastasys.ApiService.Modules.Participants;
 using Fastasys.ApiService.Modules.Rooms;
@@ -14,5 +15,6 @@ public static class FastasysModules
             .AddHeroForceModule()
             .AddRoomsModule()
             .AddParticipantsModule()
-            .AddTicketsModule();
+            .AddTicketsModule()
+            .AddFoodModule();
 }

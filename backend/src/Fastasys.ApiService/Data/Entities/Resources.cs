@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Food.Contracts;
+
 namespace Fastasys.ApiService.Data.Entities;
 
 public class Room

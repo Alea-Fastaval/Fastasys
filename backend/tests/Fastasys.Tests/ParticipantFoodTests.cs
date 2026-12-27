@@ -1,8 +1,12 @@
-using System.Net;
 using System.Net.Http.Json;
+using System.Net;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Food.Domain;
+using Fastasys.ApiService.Modules.Food.Orders;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -42,7 +46,7 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
     }
 
     private static ParticipantFoodController Food(FastasysDbContext db) =>
-        new(db, NullLogger<ParticipantFoodController>.Instance);
+        new(db, ParticipantModuleTestServices.Resolve<ReplaceParticipantOrders>(db), ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db), NullLogger<ParticipantFoodController>.Instance);
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
@@ -384,7 +388,7 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
         Assert.IsType<NotFoundObjectResult>(await Food(db).Update(99, new UpdateParticipantFoodDto([]), Ct));
     }
 
-    private static readonly Dictionary<(int, DateOnly), ParticipantFoodController.CurrentOrder> Current = new()
+    private static readonly Dictionary<(int, DateOnly), FoodOrderRules.CurrentOrder> Current = new()
     {
         [(Lasagne, Day(25))] = new(3, 2),
         [(Breakfast, Day(25))] = new(1, 0),
@@ -406,7 +410,7 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
     {
         Assert.Equal(
             (true, string.Empty),
-            ParticipantFoodController.Validate(
+            FoodOrderRules.Validate(
                 [Wanted(Lasagne, 25, 3), Wanted(Deleted, 25, 1), Wanted(VegetableLasagne, 25, 2), Wanted(Sandwich, 26, 1)],
                 Current,
                 Choices
@@ -431,7 +435,7 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
     [MemberData(nameof(InvalidOrders))]
     public void Validate_RefusesAnInvalidOrder(ParticipantFoodOrderFieldsDto order, string error)
     {
-        Assert.Equal((false, error), ParticipantFoodController.Validate([order], Current, Choices));
+        Assert.Equal((false, error), FoodOrderRules.Validate([order], Current, Choices));
     }
 
     [Fact]
@@ -439,7 +443,7 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
     {
         Assert.Equal(
             (false, "A dish is listed twice on the same day"),
-            ParticipantFoodController.Validate([Wanted(Lasagne, 25, 3), Wanted(Lasagne, 25, 1)], Current, Choices)
+            FoodOrderRules.Validate([Wanted(Lasagne, 25, 3), Wanted(Lasagne, 25, 1)], Current, Choices)
         );
     }
 
@@ -448,10 +452,10 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
     {
         Assert.Equal(
             (true, string.Empty),
-            ParticipantFoodController.CheckAllocated([Wanted(Lasagne, 25, 2)], Current)
+            FoodOrderRules.CheckAllocated([Wanted(Lasagne, 25, 2)], Current)
         );
-        Assert.False(ParticipantFoodController.CheckAllocated([Wanted(Lasagne, 25, 1)], Current).IsValid);
-        Assert.False(ParticipantFoodController.CheckAllocated([Wanted(Breakfast, 25, 1)], Current).IsValid);
+        Assert.False(FoodOrderRules.CheckAllocated([Wanted(Lasagne, 25, 1)], Current).IsValid);
+        Assert.False(FoodOrderRules.CheckAllocated([Wanted(Breakfast, 25, 1)], Current).IsValid);
     }
 
     [Theory]

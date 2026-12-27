@@ -85,7 +85,12 @@ export default defineConfig(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [sharedUiImport, featureImport('activities|runs|resources/rooms|participants|check-in|tickets')] },
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport('activities|runs|resources/rooms|participants|check-in|tickets|resources/food'),
+          ],
+        },
       ],
     },
   },
@@ -95,7 +100,12 @@ export default defineConfig(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [sharedUiImport, featureImport('hero-force|resources/rooms|participants|check-in|tickets')] },
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport('hero-force|resources/rooms|participants|check-in|tickets|resources/food'),
+          ],
+        },
       ],
     },
   },
@@ -105,7 +115,12 @@ export default defineConfig(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [sharedUiImport, featureImport('activities|runs|hero-force|participants|check-in|tickets')] },
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport('activities|runs|hero-force|participants|check-in|tickets|resources/food'),
+          ],
+        },
       ],
     },
   },
@@ -115,7 +130,12 @@ export default defineConfig(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [sharedUiImport, featureImport('activities|runs|hero-force|resources/rooms|check-in|tickets')] },
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport('activities|runs|hero-force|resources/rooms|check-in|tickets|resources/food'),
+          ],
+        },
       ],
     },
   },
@@ -126,7 +146,10 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
-          patterns: [sharedUiImport, featureImport('activities|runs|hero-force|resources/rooms|participants|tickets')],
+          patterns: [
+            sharedUiImport,
+            featureImport('activities|runs|hero-force|resources/rooms|participants|tickets|resources/food'),
+          ],
         },
       ],
     },
@@ -134,14 +157,14 @@ export default defineConfig(
   {
     files: ['src/app/features/**/*.ts'],
     ignores: [
-      'src/app/features/{activities,runs,hero-force,resources/rooms,participants,id-cards,check-in,tickets}/**',
+      'src/app/features/{activities,runs,hero-force,resources/rooms,resources/food,participants,id-cards,check-in,tickets}/**',
       '**/*.spec.ts',
       '**/*.test.ts',
     ],
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [sharedUiImport, featureImport('participants|check-in|id-cards|tickets')] },
+        { patterns: [sharedUiImport, featureImport('participants|check-in|id-cards|tickets|resources/food')] },
       ],
     },
   },
@@ -154,7 +177,22 @@ export default defineConfig(
         {
           patterns: [
             sharedUiImport,
-            featureImport('activities|runs|hero-force|resources/rooms|participants|check-in|signup'),
+            featureImport('activities|runs|hero-force|resources/rooms|participants|check-in|signup|resources/food'),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/resources/food/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport('activities|runs|hero-force|resources/rooms|participants|check-in|tickets'),
           ],
         },
       ],
@@ -166,7 +204,7 @@ export default defineConfig(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [featureImport('activities|runs|hero-force|resources/rooms|tickets', false)] },
+        { patterns: [featureImport('activities|runs|hero-force|resources/rooms|tickets|resources/food', false)] },
       ],
     },
   },

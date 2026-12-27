@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Participants.Profile;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
@@ -168,7 +169,7 @@ public class SignupConfirmTests
             guard,
             NullLogger<SignupController>.Instance,
             ParticipantModuleTestServices.Resolve<ITicketCatalog>(db),
-            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db),
+            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IFoodCatalog>(db), ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(db),
             quoteAccess: quoteAccess
         );
 
@@ -492,7 +493,7 @@ public class SignupConfirmTests
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
 
-        var signupController = new SignupController(db, dates, clock, guard, NullLogger<SignupController>.Instance, ParticipantModuleTestServices.Resolve<ITicketCatalog>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db));
+        var signupController = new SignupController(db, dates, clock, guard, NullLogger<SignupController>.Instance, ParticipantModuleTestServices.Resolve<ITicketCatalog>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IFoodCatalog>(db), ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(db));
         async Task<int> Register(string email, JsonObject entry)
         {
             var signup = NewSignup();

@@ -2,11 +2,16 @@ using System.Net.Http.Json;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Catalog;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Food.Distribution;
+using Fastasys.ApiService.Modules.Food.Orders;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+
 
 namespace Fastasys.Tests;
 
@@ -142,7 +147,7 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         var dish = new FoodType { Name = "Morgenmad", NameEnglish = "Breakfast", MealPeriod = MealPeriod.Breakfast, Diet = FoodDiet.Standard };
         db.AddRange(person, dish);
         await db.SaveChangesAsync(Ct);
-        var catalog = new FoodController(db);
+        var catalog = new FoodController(db, ParticipantModuleTestServices.Resolve<ServingOrderOperations>(db));
         var fields = new FoodServingRequest(new DateOnly(2037, 3, 26), MealPeriod.Breakfast, new(8, 0), new(10, 0));
         var created = Assert.IsType<ObjectResult>((await catalog.CreateServing(fields, Ct)).Result);
         var serving = Assert.IsType<FoodServingDto>(created.Value);
@@ -153,7 +158,7 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         async Task<IActionResult> HandOut()
         {
             await using var worker = new FastasysDbContext(database.Options);
-            return await new FoodOperationsController(worker).HandOut(serving.Id, new(Guid.NewGuid(), person.Id, dish.Id), Ct);
+            return await new FoodOperationsController(worker, ParticipantModuleTestServices.Resolve<PortionOperations>(worker), ParticipantModuleTestServices.Resolve<IParticipantEligibility>(worker)).HandOut(serving.Id, new(Guid.NewGuid(), person.Id, dish.Id), Ct);
         }
 
         var results = await Task.WhenAll(HandOut(), HandOut());
