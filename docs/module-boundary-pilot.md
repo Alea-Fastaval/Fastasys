@@ -24,3 +24,21 @@ cd frontend && npm run lint
 ```
 
 As we extract modules into their own projects, retire the transitional mappings and enforce access through ordinary C# project references and access modifiers.
+
+## Hero Force owner completion
+
+The coordination overview, coordinated category/shift creation and assignment/unassignment, legacy category/shift list/create, and participant availability editor now live in HeroForce. Legacy and coordination HTTP policies/DTOs remain distinct; the existing overview uses joined read-only participant name facts (no contact details, no per-participant lookups). Availability validation and ordering are pure rules; the participant programme reads the published Hero availability contract rather than invoking a controller. The existence-only check for the editor deliberately includes annulled participants, while the staffing assignment still requires an active participant. The Hero Force pages and editor own their typed Angular API, and participant programme boxes retain their composed read-only view.
+
+This is a behavior-preserving completion of the reference migration, not implementation of #306. In particular existing assignment checks use primary exclusive activity periods, not all extra blocks or the proposed fifteen-minute arrival rule, and the legacy create-shift validation and participant programme's existing unported HeroTasks projection are unchanged. Shared EF data models and joined read projections remain transitional; actual lock/transaction behavior of the existing assign operation is unchanged.
+
+## Activities completion: catalogue and occurrence lifecycle
+
+The catalogue and karma settings/calculation, artwork, occurrence listing/create/update/cancel/restore/delete and shared schedule-timing/locking code are now in the Activities owner. The catalogue and occurrence slices share the original controller identity for routes, authorization, auditing and access-preview behavior. Pure capacity, room overlap, signup/assignment karma and busy-period calculations accept data values rather than EF models. Karma's existing defaults remain a single set of constants. The schedule deletion guard consumes a narrow neutral read projection of the Voting-owned ballot FK, keeping the existing conflict reason/precedence and RESTRICT constraint without a cyclic Activities/Voting dependency. Shared EF remains transitional.
+
+The Angular catalogue, karma settings and occurrence operations now use a feature-owned typed API and room picker uses the Room owner's booking API. The remaining Runs/seat/wish/pool and their participant editors are the next child migration. This does not change #306 semantics or the existing reschedule/restore locking and transactional behavior.
+
+## Activities completion: teams, seats, wishes and programme
+
+Run/team creation, administration and seat placement, participant seat and wish editors, and the signup pool now live in Activities. The participant programme consumes the Activities-owned contract for assigned/design/automatic spots and wishes; pricing and busy-period readers use the same spot calculation with typed identity rather than constructing Participant entities. The pool and placement slices use bounded participant read projections, preserving the existing participant locks, privacy and joined read efficiency. The Angular run pages and participant seat/wish editors use feature-owned typed APIs; participant detail consumes the public feature entry.
+
+Existing manual versus picker eligibility, priority/role rules, partial success and capacity checks, promotion, cancellation and lock/transaction ordering are unchanged. This does not implement #306, introduce a payment or notification flow, or physically isolate the shared EF schema. Joined reporting queries remain deliberate read projections.

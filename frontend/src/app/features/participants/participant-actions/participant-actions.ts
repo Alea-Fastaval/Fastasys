@@ -5,7 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Participant, ParticipantCheckInDto } from '@shared/types';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { priceText } from '../participant-price/participant-price';
+import { priceText } from '@features/payments/public-api';
 
 // One of the buttons at the top of the previous system participant page
 export type ParticipantAction =

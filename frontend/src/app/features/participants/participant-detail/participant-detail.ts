@@ -1,3 +1,4 @@
+import { formatConventionDate, formatConventionDateTime } from '@shared/utils';
 import { Input } from '../../../shared/components/input/input';
 import { Component, HostListener, WritableSignal, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -12,17 +13,18 @@ import { AuthService, TranslationService } from '@shared/services';
 import { ParticipantWearComponent } from '../participant-wear/participant-wear';
 import { ParticipantEntranceFoodComponent } from '../participant-entrance-food/participant-entrance-food';
 import { ParticipantSleepingComponent } from '../participant-sleeping/participant-sleeping';
-import { ParticipantPriceComponent, priceText } from '../participant-price/participant-price';
 import { ParticipantActivitiesComponent } from '../participant-activities/participant-activities';
-import { ParticipantActivitySignupsComponent } from '../participant-activity-signups/participant-activity-signups';
+import { ParticipantActivitySignupsComponent } from '@features/activities/public-api';
 import { ParticipantIdCardComponent } from '../participant-id-card/participant-id-card';
 import { ParticipantHeroTasksComponent } from '../participant-hero-tasks/participant-hero-tasks';
 import { ParticipantHeroSignupsComponent } from '../participant-hero-signups/participant-hero-signups';
 import { ParticipantActionsComponent } from '../participant-actions/participant-actions';
 import {
+  ParticipantPriceComponent,
+  priceText,
   PARTICIPANT_BANK_PAYMENT_PERMISSION,
   ParticipantPaymentsComponent,
-} from '../participant-payments/participant-payments';
+} from '@features/payments/public-api';
 import { ParticipantSheetPreviewComponent } from '../participant-sheet-preview/participant-sheet-preview';
 import {
   PRONOUN_CODES,
@@ -31,8 +33,6 @@ import {
   changeFirstPronoun,
   hasSecondPronoun,
   formatBirthDate,
-  formatConventionDate,
-  formatConventionDateTime,
   pronounText,
   pronounValue,
   pronounWord,

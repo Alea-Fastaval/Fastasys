@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Workflows.Signup;
 using Fastasys.ApiService.Modules.Signup.Administration;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -86,7 +87,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
     }
 
     private static SignupResetController Controller(FastasysDbContext db, ListLogger logger) =>
-        new(new ResetSignupYear(db), logger)
+        new(new ResetSignupYear(db, ParticipantModuleTestServices.Resolve<IOutletSalesHistory>(db)), logger)
         {
             ControllerContext = new ControllerContext
             {
@@ -323,7 +324,15 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
             Assert.False(await db.Payments.AnyAsync(Ct));
             Assert.False(await db.ParticipantPhotos.AnyAsync(Ct));
             Assert.False(await db.BoardgameLoans.AnyAsync(Ct));
-            Assert.Null((await db.Sales.SingleAsync(Ct)).ParticipantId);
+            var retainedSale = await db.Sales.SingleAsync(Ct);
+            Assert.Null(retainedSale.ParticipantId);
+            Assert.Equal(10, retainedSale.TotalAmount);
+            Assert.Equal(1, retainedSale.Quantity);
+            var history = Assert.Single(await ParticipantModuleTestServices.Resolve<IOutletAccountingFacts>(db).ReadAsync(Ct));
+            Assert.Equal("Kiosk", history.Outlet);
+            Assert.Equal("Kaffe", history.Product);
+            Assert.Equal(1, history.Quantity);
+            Assert.Equal(10, history.Amount);
             // The setup stays
             Assert.True(await db.TicketTypes.AnyAsync(Ct));
             Assert.True(await db.FoodServings.AnyAsync(Ct));

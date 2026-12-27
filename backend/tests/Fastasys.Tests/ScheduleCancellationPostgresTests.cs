@@ -1,3 +1,9 @@
+using Fastasys.ApiService.Modules.Activities.Wishes;
+using Fastasys.ApiService.Modules.Activities.Seats;
+using Fastasys.ApiService.Modules.Activities.Runs;
+using Fastasys.ApiService.Modules.Activities.Schedules;
+using Fastasys.ApiService.Modules.Activities.Karma;
+using Fastasys.ApiService.Modules.Activities.Catalog;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.Tests.testHelpers;
 using System.Data.Common;
@@ -276,7 +282,7 @@ public class ScheduleCancellationPostgresTests
                 context,
                 NullLogger<ActivitiesController>.Instance,
                 new KarmaService(context),
-                TestRoomFacts.Booking(context)
+                TestRoomFacts.Booking(context), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(context)
             ).SetCancellation(activityId, scheduleId, new(cancelled));
             return Assert.IsType<ScheduleDto>(Assert.IsType<OkObjectResult>(action.Result).Value);
         }
@@ -373,7 +379,7 @@ public class ScheduleCancellationPostgresTests
                 restoring,
                 NullLogger<ActivitiesController>.Instance,
                 new KarmaService(restoring),
-                TestRoomFacts.Booking(restoring)
+                TestRoomFacts.Booking(restoring), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(restoring)
             ).SetCancellation(activityId, scheduleId, new(false));
             await signal.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
             Assert.False(restore.IsCompleted);

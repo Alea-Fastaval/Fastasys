@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Authorization;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Participants;
 using Fastasys.ApiService.Security;
@@ -65,10 +66,7 @@ builder.Services.AddSignupClientAccess(builder.Configuration);
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<AccessPreview>();
 builder.Services.AddDataProtection();
-builder.Services.AddScoped<KarmaService>();
 builder.Services.AddFastasysModules();
-builder.Services.AddSingleton<IMockPaymentService, MockPaymentService>();
-builder.Services.AddSingleton<IMockNotificationService, MockNotificationService>();
 
 // JWT Authentication Setup
 var jwtSecret = builder.Configuration["Jwt:Secret"] ?? "FastasysSuperSecretSecurityKey2026!FormatLengthForHS256";

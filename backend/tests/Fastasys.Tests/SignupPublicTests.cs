@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Signup.Public;
 using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -344,7 +345,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
             new ParticipantTicket { ParticipantId = 3, TicketTypeId = 2 }
         );
         // The organizer areas and countries are the seeded ones; one area gets an English name
-        (await db.OrganizerAreas.SingleAsync(area => area.Id == OrganizerArea.ScenarioAuthorId, Ct)).NameEnglish =
+        (await db.OrganizerAreas.SingleAsync(area => area.Id == OrganizerAreaIds.ScenarioAuthorId, Ct)).NameEnglish =
             "Scenario writer";
         db.Activities.AddRange(
             new Activity

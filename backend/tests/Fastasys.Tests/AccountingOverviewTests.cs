@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Outlets.Contracts;
+using Fastasys.ApiService.Modules.Finance.Reporting;
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Security.Claims;
@@ -22,7 +25,7 @@ public class AccountingOverviewTests
     private static AccountingOverviewController Controller(FastasysDbContext db, string privilege)
     {
         var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("privilege", privilege)], "test"));
-        return new AccountingOverviewController(db, ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db))
+        return new AccountingOverviewController(db, ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantFoodPriceFacts>(db), ParticipantModuleTestServices.Resolve<IActivityPriceFacts>(db), ParticipantModuleTestServices.Resolve<IOutletAccountingFacts>(db))
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = user } },
         };

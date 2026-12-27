@@ -1,6 +1,6 @@
 import { Input } from '../../../shared/components/input/input';
 import { Checkbox } from '../../../shared/components/checkbox/checkbox';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
@@ -14,40 +14,7 @@ export const HERO_COORDINATION = 'hero_force_management';
 export const heroCoordinationGuard: CanActivateFn = () =>
   inject(AuthService).hasPrivilege(HERO_COORDINATION) || inject(Router).createUrlTree(['/hero-force']);
 
-interface Category {
-  id: number;
-  nameDanish: string;
-  nameEnglish: string;
-}
-interface Shift {
-  id: number;
-  title: string;
-  startTime: string;
-  endTime: string;
-  maxParticipants: number;
-  availabilityCategoryId: number | null;
-  categoryName: string;
-}
-interface Volunteer {
-  participantId: number;
-  name: string;
-}
-interface Availability extends Volunteer {
-  categoryId: number | null;
-  date: string;
-  period: string;
-}
-interface Assignment extends Volunteer {
-  shiftId: number;
-}
-interface Overview {
-  categories: Category[];
-  shifts: Shift[];
-  availability: Availability[];
-  assignments: Assignment[];
-}
-
-const api = '/api/hero-force/coordination';
+import { Assignment, HeroForceApi, Overview, Shift } from '../hero-force-api';
 
 @Component({
   selector: 'app-hero-coordination',
@@ -56,7 +23,7 @@ const api = '/api/hero-force/coordination';
   styleUrl: './hero-coordination.scss',
 })
 export class HeroCoordinationComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(HeroForceApi);
   protected readonly i18n = inject(TranslationService);
   protected readonly data = signal<Overview | null>(null);
   protected readonly loading = signal(false);
@@ -105,7 +72,7 @@ export class HeroCoordinationComponent implements OnInit {
   protected load(): void {
     this.loading.set(true);
     this.failed.set(false);
-    this.http.get<Overview>(api).subscribe({
+    this.api.overview().subscribe({
       next: data => {
         this.data.set(data);
         this.loading.set(false);
@@ -133,7 +100,7 @@ export class HeroCoordinationComponent implements OnInit {
   protected createCategory(): void {
     if (!this.nameDanish.trim()) return;
     this.write(
-      this.http.post<null>(api + '/categories', {
+      this.api.createCategory({
         nameDanish: this.nameDanish.trim(),
         nameEnglish: this.nameEnglish.trim() || null,
       }),
@@ -152,7 +119,7 @@ export class HeroCoordinationComponent implements OnInit {
       return;
     }
     this.write(
-      this.http.post<null>(api + '/shifts', {
+      this.api.createShift({
         categoryId: this.categoryId,
         title: this.title.trim(),
         start,
@@ -168,16 +135,13 @@ export class HeroCoordinationComponent implements OnInit {
   protected assign(): void {
     const shift = this.shift();
     if (!shift || this.participantId === null || this.participantId <= 0) return;
-    this.write(
-      this.http.put<null>(api + '/shifts/' + shift.id + '/assignments', { participantId: this.participantId }),
-      () => {
-        this.participantId = null;
-      },
-    );
+    this.write(this.api.assign(shift.id, this.participantId), () => {
+      this.participantId = null;
+    });
   }
 
   protected unassign(shiftId: number, personId: number): void {
-    this.write(this.http.delete<null>(api + '/shifts/' + shiftId + '/assignments/' + personId));
+    this.write(this.api.unassign(shiftId, personId));
   }
 
   private write(request: Observable<null>, onSuccess?: () => void): void {

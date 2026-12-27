@@ -16,17 +16,6 @@ public sealed class ModuleDependencyTests
     // this list as a substitute for putting new code in its owning module.
     private static readonly Dictionary<string, string> LegacyOwners = new(StringComparer.Ordinal)
     {
-        [Api + "Controllers.ActivitiesController"] = Activities,
-        [Api + "Controllers.ActivityArtworkController"] = Activities,
-        [Api + "Controllers.ActivityArtworkRead"] = Activities,
-        [Api + "Controllers.ActivitySettingsController"] = Activities,
-        [Api + "Controllers.ActivitySignupsController"] = Activities,
-        [Api + "Controllers.ParticipantSeatChoiceDto"] = Activities,
-        [Api + "Controllers.ParticipantSeatsController"] = Activities,
-        [Api + "Controllers.ParticipantSpot"] = Activities,
-        [Api + "Controllers.ParticipantSpots"] = Activities,
-        [Api + "Controllers.PublicActivityArtworkController"] = Activities,
-        [Api + "Controllers.RunsController"] = Activities,
         [Api + "Data.Entities.Activity"] = Activities,
         [Api + "Data.Entities.ActivityArtwork"] = Activities,
         [Api + "Data.Entities.ActivitySettings"] = Activities,
@@ -35,21 +24,11 @@ public sealed class ModuleDependencyTests
         [Api + "Data.Entities.Schedule"] = Activities,
         [Api + "Data.Entities.ScheduleBlock"] = Activities,
         [Api + "Data.Entities.ScheduleSignup"] = Activities,
-        [Api + "Security.TeamPlacementAccess"] = Activities,
-        [Api + "Services.KarmaRules"] = Activities,
-        [Api + "Services.KarmaService"] = Activities,
-        [Api + "Services.RunRules"] = Activities,
-        [Api + "Services.ScheduleTiming"] = Activities,
-        [Api + "Services.ScheduleWriteLock"] = Activities,
-        [Api + "Controllers.HeroCoordinationController"] = HeroForce,
-        [Api + "Controllers.HeroForceController"] = HeroForce,
-        [Api + "Controllers.ParticipantHeroAvailabilityController"] = HeroForce,
         [Api + "Data.Entities.HeroForceCategory"] = HeroForce,
         [Api + "Data.Entities.HeroForceShift"] = HeroForce,
         [Api + "Data.Entities.HeroForceShiftParticipant"] = HeroForce,
         [Api + "Data.Entities.HeroTaskCategory"] = HeroForce,
         [Api + "Data.Entities.ParticipantHeroAvailability"] = HeroForce,
-        [Api + "Services.HeroAvailabilityRules"] = HeroForce,
     };
 
     [Fact]

@@ -23,40 +23,22 @@ import {
   ParticipantFieldsDto,
   ParticipantLanguage,
   ParticipantOptions,
-  PreferredLanguage,
   UpdateParticipantDto,
 } from '@shared/types';
 import { TranslatePipe } from '@shared/pipes';
 import { sortByDanish } from '../participant-format';
 
-// Number inputs can be left empty, so they are nullable until the form is submitted
-export interface ParticipantForm {
+// Number inputs can be left empty until submission; the birth date input uses an empty string.
+export type ParticipantForm = Omit<
+  UpdateParticipantDto,
+  'birthDate' | 'amountPaid' | 'desiredActivities' | 'desiredHeroTasks'
+> & {
   birthDate: string;
-  categoryId: number;
   amountPaid: number | null;
   hasAuditedPayments?: boolean;
-  firstName: string;
-  lastName: string;
-  email: string;
-  addressLine1: string;
-  addressLine2: string;
-  zipCode: string;
-  city: string;
-  phoneNumber: string;
-  preferredLanguage: PreferredLanguage;
-  activityLanguages: ParticipantLanguage[];
-  superHero: boolean;
-  isAuthorOrDesigner: boolean;
-  setupHelpMonday: boolean;
-  setupHelpTuesday: boolean;
   desiredActivities: number | null;
   desiredHeroTasks: number | null;
-  isAnnulled: boolean;
-  superGameMaster: boolean;
-  youthClub: string;
-  countryCode: string;
-  organizerAreaId: number | null;
-}
+};
 
 // The previous system create form has no preselected values, so the browser shows the first option of each select:
 // nej, da and the category with the lowest id; no language is ticked (the participant then gets dansk). Empty

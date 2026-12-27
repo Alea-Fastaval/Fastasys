@@ -6,7 +6,7 @@ import { CheckInInputDto, CheckInResult } from '@shared/types';
 import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { priceText } from '@features/participants/public-api';
+import { priceText } from '@features/payments/public-api';
 import { CheckInApi } from './check-in-api';
 
 // One extra line under the message: what the participant owes or gets back, that they sleep at Fastaval, or that they

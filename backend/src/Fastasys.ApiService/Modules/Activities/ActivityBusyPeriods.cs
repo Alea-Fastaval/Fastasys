@@ -1,4 +1,6 @@
-using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Modules.Activities.Programme;
+using Fastasys.ApiService.Modules.Activities.Karma;
+using Fastasys.ApiService.ReadProjections.Activities;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -12,7 +14,8 @@ internal sealed class ActivityBusyPeriods(FastasysDbContext db) : IActivityBusyP
     {
         // Use the caller's scoped DbContext and transaction. The legacy reader includes
         // assigned seats, designer duties and automatic spots.
-        var participant = await db.Participants.AsNoTracking().SingleOrDefaultAsync(p => p.Id == participantId, ct);
+        var participant = await db.Participants.AsNoTracking().Where(p => p.Id == participantId)
+            .Select(p => new ParticipantSpotIdentity(p.Id, p.OrganizerAreaId, p.GameActivityId)).SingleOrDefaultAsync(ct);
         if (participant is null)
             return [];
 
@@ -36,5 +39,10 @@ internal static class ActivitiesModule
         services.AddScoped<IActivityBusyPeriods, ActivityBusyPeriods>()
             .AddScoped<IActivityGameLookup, ActivityGameLookup>()
             .AddScoped<IActivityParticipantRemoval, ActivityParticipantRemoval>()
-            .AddScoped<IActivitySignupFacts, ActivitySignupFacts>();
+            .AddScoped<IActivitySignupFacts, ActivitySignupFacts>()
+            .AddScoped<IActivityPriceFacts, ActivityPriceFacts>()
+            .AddScoped<IActivityProgrammeFacts, ActivityProgrammeFacts>()
+            .AddScoped<IScenarioVotingFacts, ScenarioVotingFacts>()
+            .AddScoped<KarmaService>()
+            .AddScoped<IActivityScheduleReferences, ActivityScheduleReferences>();
 }

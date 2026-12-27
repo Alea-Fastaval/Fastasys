@@ -1,11 +1,10 @@
+import { formatConventionDate, formatConventionDateTime } from '@shared/utils';
 import { describe, it, expect } from 'vitest';
 import {
   PRONOUNS_NOT_GIVEN,
   PRONOUN_FIRST_CHOICES,
   changeFirstPronoun,
   formatBirthDate,
-  formatConventionDate,
-  formatConventionDateTime,
   hasSecondPronoun,
   pronounText,
   pronounValue,

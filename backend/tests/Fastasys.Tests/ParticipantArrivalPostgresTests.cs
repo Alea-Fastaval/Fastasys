@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Participants.CheckIn;
@@ -30,7 +31,7 @@ public sealed class ParticipantArrivalPostgresTests
             id = person.Id;
         }
         CheckInController Controller(FastasysDbContext db) => new(
-            new RecordArrival(db, convention, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), new CheckInChangeSpy()), NullLogger<CheckInController>.Instance);
+            new RecordArrival(db, convention, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db), new CheckInChangeSpy()), NullLogger<CheckInController>.Instance);
 
         await using (var first = new FastasysDbContext(database.Options))
         {

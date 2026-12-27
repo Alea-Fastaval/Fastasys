@@ -1,3 +1,6 @@
+using Fastasys.Tests.testHelpers;
+using Fastasys.ApiService.Modules.Activities.Pool;
+using Fastasys.ApiService.Modules.Activities.Karma;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
@@ -193,6 +196,41 @@ public class ActivitySignupsControllerTests
         Assert.Null(rows[1].Age);
         // The notes are for users who may edit participants
         Assert.Null(hidden[0].Note);
+    }
+
+    [PostgresFact]
+    public async Task PoolParticipantProjectionReadsLanguagesAndOnlyAuthorizedNotes()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await db.Database.MigrateAsync(Ct);
+        var activity = new Activity { Title = "Pool", MaxPlayersPerTeam = 5 };
+        var schedule = new Schedule { Activity = activity, StartTime = Wednesday(10), EndTime = Wednesday(14) };
+        var participant = new Participant
+        {
+            FirstName = "Test",
+            Nickname = "Chosen",
+            ActivityLanguages = [ParticipantLanguage.English],
+            CommentNote = "  staff note  ",
+            IsActivityLocked = true,
+        };
+        var annulled = new Participant { FirstName = "Annulled", IsAnnulled = true };
+        db.AddRange(schedule, participant, annulled);
+        await db.SaveChangesAsync(Ct);
+        db.ScheduleSignups.AddRange(Wish(participant.Id, schedule.Id, RunSeatRole.Player, 1),
+            Wish(annulled.Id, schedule.Id, RunSeatRole.Player, 2));
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var visible = Assert.Single(Assert.Single(Ok(await CreateController(db).Get(activity.Id))).Signups);
+        var hidden = Assert.Single(Assert.Single(Ok(await CreateController(db, false).Get(activity.Id))).Signups);
+        Assert.Equal(participant.Id, visible.ParticipantId);
+        Assert.Equal("Chosen", visible.Name);
+        Assert.Equal("uk", visible.Language);
+        Assert.Equal([ParticipantLanguage.English], visible.ActivityLanguages);
+        Assert.True(visible.IsLocked);
+        Assert.Equal("staff note", visible.Note);
+        Assert.Null(hidden.Note);
     }
 
     [Fact]

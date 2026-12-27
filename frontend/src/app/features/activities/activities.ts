@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
-import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ACTIVITY_TYPES, ActivitySummary, ActivityType } from '@shared/types';
 import {
@@ -17,6 +17,7 @@ import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { ACTIVITY_EDIT } from '@shared/types/module-privileges';
 
+import { ActivityApi } from './activity-api';
 import { activityErrorKey } from './activity-errors';
 
 const normalize = (text: string): string => text.normalize('NFC').trim().toLocaleLowerCase('da');
@@ -41,7 +42,7 @@ export function filterActivities(
   styleUrl: './activities.scss',
 })
 export class ActivitiesComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(ActivityApi);
   private readonly auth = inject(AuthService);
   private readonly translation = inject(TranslationService);
   private readonly notifications = inject(Notifications);
@@ -83,7 +84,7 @@ export class ActivitiesComponent implements OnInit {
     if (!activity || !this.mayCreate() || this.deleting()) return;
 
     this.deleting.set(true);
-    this.http.delete(`/api/activities/${activity.id}`).subscribe({
+    this.api.remove(activity.id).subscribe({
       next: () => {
         this.activities.update(rows => rows?.filter(row => row.id !== activity.id) ?? null);
         this.deleting.set(false);
@@ -104,7 +105,7 @@ export class ActivitiesComponent implements OnInit {
 
   protected load(): void {
     this.loadError.set(false);
-    this.http.get<ActivitySummary[]>('/api/activities').subscribe({
+    this.api.list().subscribe({
       next: rows => this.activities.set(rows),
       error: () => this.loadError.set(true),
     });

@@ -1,18 +1,12 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Drawer, Modal, Table, Button, Input, Badge, Select, Checkbox } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { firstValueFrom } from 'rxjs';
-import { CalendarData, CalendarEntry, calendarCategories, calendarDate } from './annual-calendar';
-
-interface AdminEntry extends CalendarEntry {
-  isPublic: boolean;
-  stamp: string;
-}
-
-const endpoint = '/api/annual-calendar';
+import { AdminEntry, AnnualCalendarApi, CalendarData, calendarCategories } from './annual-calendar-api';
+import { calendarDate } from './calendar-date';
 
 @Component({
   selector: 'app-annual-calendar-admin',
@@ -21,7 +15,7 @@ const endpoint = '/api/annual-calendar';
   styleUrl: './annual-calendar-admin.scss',
 })
 export class AnnualCalendarAdminComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(AnnualCalendarApi);
   private readonly i18n = inject(TranslationService);
   private readonly auth = inject(AuthService);
   protected readonly mayPublish = computed(() => this.auth.currentUser()?.roles.includes('Admin') ?? false);
@@ -52,7 +46,7 @@ export class AnnualCalendarAdminComponent implements OnInit {
   }
 
   protected async load(): Promise<void> {
-    await this.run(async () => this.data.set(await firstValueFrom(this.http.get<CalendarData<AdminEntry>>(endpoint))));
+    await this.run(async () => this.data.set(await firstValueFrom(this.api.entries())));
   }
 
   protected open(entry?: AdminEntry): void {
@@ -94,11 +88,7 @@ export class AnnualCalendarAdminComponent implements OnInit {
       stamp: form.stamp || null,
     };
     await this.run(async () => {
-      const row = await firstValueFrom(
-        form.id
-          ? this.http.put<AdminEntry>(endpoint + '/' + form.id, payload)
-          : this.http.post<AdminEntry>(endpoint, payload),
-      );
+      const row = await firstValueFrom(this.api.save(form.id, payload));
       this.data.update(current =>
         current
           ? { ...current, entries: [...current.entries.filter(entry => entry.id !== row.id), row].sort(compare) }
@@ -119,7 +109,7 @@ export class AnnualCalendarAdminComponent implements OnInit {
     const entry = this.removing;
     if (!entry) return;
     await this.run(async () => {
-      await firstValueFrom(this.http.delete(endpoint + '/' + entry.id, { params: { stamp: entry.stamp } }));
+      await firstValueFrom(this.api.remove(entry.id, entry.stamp));
       this.data.update(
         current => current && { ...current, entries: current.entries.filter(row => row.id !== entry.id) },
       );

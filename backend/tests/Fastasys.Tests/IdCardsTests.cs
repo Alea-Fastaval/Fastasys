@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
@@ -330,7 +331,7 @@ public class IdCardsTests
         await AddParticipantAsync(db, 42, p =>
         {
             p.IdCardTemplateId = template.Id;
-            p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId;
+            p.OrganizerAreaId = OrganizerAreaIds.BoardGameDesignerId;
             p.Pronouns = "fsfo";
         });
         await AddParticipantAsync(db, 43, p => { p.IdCardTemplateId = template.Id; p.Nickname = "Testo"; });

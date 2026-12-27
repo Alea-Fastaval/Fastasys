@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Wishes;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -6,7 +7,7 @@ using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Participants.CheckIn;
 using Fastasys.ApiService.Modules.Participants.Contracts;
-using Fastasys.ApiService.Modules.Participants.Domain;
+using Fastasys.ApiService.Modules.Payments.Domain;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Http;
@@ -103,7 +104,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
                 db,
                 Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }),
                 new TestClock(Now),
-                ParticipantModuleTestServices.Resolve<IArrivalFacts>(db),
+                ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db),
                 changes ?? new CheckInChangeSpy()
             ),
             logger ?? new ListLogger()

@@ -6,7 +6,7 @@ import { WearAttribute, WearTypeDetail } from '@shared/types';
 import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
-import { priceText } from '@features/participants/public-api';
+import { priceText } from '@features/payments/public-api';
 import { KindGroup, byKind, kindKey } from '../wear-texts';
 
 // The previous system wear/viswear/:id: (showwear.phtml): "Wear: {navn} - ret/slet", Id, Navn, Engelsk titel, Beskrivelse,

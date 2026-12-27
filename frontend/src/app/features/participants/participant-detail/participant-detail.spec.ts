@@ -15,8 +15,8 @@ import {
 } from '@shared/types';
 import { AuthService } from '@shared/services';
 import { ParticipantDetailComponent, editorValue } from './participant-detail';
-import { ParticipantActivitySignupsComponent } from '../participant-activity-signups/participant-activity-signups';
-import { ParticipantPriceComponent } from '../participant-price/participant-price';
+import { ParticipantActivitySignupsComponent } from '@features/activities/public-api';
+import { ParticipantPriceComponent } from '@features/payments/public-api';
 
 const details: ParticipantDetails = {
   organizerAreaId: 2,

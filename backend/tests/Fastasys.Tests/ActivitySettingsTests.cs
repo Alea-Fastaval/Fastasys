@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Activities.Runs;
+using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Modules.Activities.Settings;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Fastasys.ApiService.Controllers;

@@ -1,5 +1,5 @@
+using Fastasys.ApiService.Modules.Voting.Scenario;
 using System.Net.Http.Json;
-using Fastasys.ApiService.Controllers;
 using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;

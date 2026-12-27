@@ -84,7 +84,7 @@
     ]
   },
   {
-    "source": "src/app/features/accounting-overview/accounting-overview.html",
+    "source": "src/app/features/finance/accounting-overview/accounting-overview.html",
     "prefix": "accountingOverview.group.",
     "suffixes": [
       "Activities",
@@ -178,7 +178,7 @@
     "suffixes": ["BoardGame", "Junior", "Quest", "Scenario", "System"]
   },
   {
-    "source": "src/app/features/management/activity-settings/activity-settings.html",
+    "source": "src/app/features/activities/activity-settings/activity-settings.html",
     "prefix": "activitySettings.",
     "suffixes": ["forbidden", "loadFailed", "saveFailed"]
   },
@@ -233,12 +233,12 @@
     "suffixes": ["Friday", "Monday", "Saturday", "Sunday", "Thursday", "Tuesday", "Wednesday"]
   },
   {
-    "source": "src/app/features/festival-economy/festival-economy.html",
+    "source": "src/app/features/finance/festival-economy/festival-economy.html",
     "prefix": "economyDashboard.",
     "suffixes": ["bookedExpense", "budgetExpense", "budgetIncome", "overview"]
   },
   {
-    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "source": "src/app/features/communications/email-templates/email-templates.html",
     "prefix": "emailTemplates.",
     "suffixes": [
       "conflict",
@@ -253,17 +253,17 @@
     ]
   },
   {
-    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "source": "src/app/features/communications/email-templates/email-templates.html",
     "prefix": "emailTemplates.categories.",
     "suffixes": ["access", "event", "payment", "registration"]
   },
   {
-    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "source": "src/app/features/communications/email-templates/email-templates.html",
     "prefix": "emailTemplates.locales.",
     "suffixes": ["da", "en"]
   },
   {
-    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "source": "src/app/features/communications/email-templates/email-templates.html",
     "prefix": "emailTemplates.names.",
     "suffixes": [
       "evaluation",
@@ -287,22 +287,22 @@
     ]
   },
   {
-    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "source": "src/app/features/communications/email-templates/email-templates.html",
     "prefix": "emailTemplates.sourceStatus.",
     "suffixes": ["ported", "reference"]
   },
   {
-    "source": "src/app/features/festival-budget/festival-budget.html",
+    "source": "src/app/features/finance/festival-budget/festival-budget.html",
     "prefix": "festivalBudget.",
     "suffixes": ["year"]
   },
   {
-    "source": "src/app/features/festival-budget/festival-budget.html",
+    "source": "src/app/features/finance/festival-budget/festival-budget.html",
     "prefix": "festivalBudget.help.",
     "suffixes": ["approve", "correct", "return", "revise", "submit", "withdraw"]
   },
   {
-    "source": "src/app/features/festival-budget/festival-budget.html",
+    "source": "src/app/features/finance/festival-budget/festival-budget.html",
     "prefix": "festivalBudget.stage.",
     "suffixes": ["approved", "draft", "empty", "submitted"]
   },
@@ -487,17 +487,17 @@
     "suffixes": ["error", "info", "success", "warning"]
   },
   {
-    "source": "src/app/features/user-management/organizer-areas/organizer-areas.html",
+    "source": "src/app/features/organizer-areas/catalog/organizer-areas.html",
     "prefix": "organizerAreas.",
     "suffixes": ["actions", "areaAndSubcategory", "budgetStatus", "no", "year", "yes"]
   },
   {
-    "source": "src/app/features/organizer-directory/organizer-directory.html",
+    "source": "src/app/features/organizer-areas/directory/organizer-directory.html",
     "prefix": "organizerDirectory.",
     "suffixes": ["directoryChanged", "reportingCycle", "saveFailed", "unknownOrganizer"]
   },
   {
-    "source": "src/app/features/participants/participant-payments/participant-payments.html",
+    "source": "src/app/features/payments/participant-payments/participant-payments.html",
     "prefix": "participantPayments.",
     "suffixes": ["history"]
   },
@@ -539,7 +539,7 @@
     ]
   },
   {
-    "source": "src/app/features/participants/participant-seats/participant-seats.html",
+    "source": "src/app/features/activities/participant-seats/participant-seats.html",
     "prefix": "participants.activities.roles.",
     "suffixes": ["Designer"]
   },
@@ -673,12 +673,12 @@
     "suffixes": ["loadFailed", "newPasswordTooLong", "passwordChangeFailed", "saveFailed", "wrongCurrentPassword"]
   },
   {
-    "source": "src/app/features/festival-receipts/festival-receipts.html",
+    "source": "src/app/features/finance/festival-receipts/festival-receipts.html",
     "prefix": "receipts.",
     "suffixes": ["actions", "draft", "owed", "posted", "reference", "reimbursed", "status", "voided"]
   },
   {
-    "source": "src/app/features/festival-receipts/festival-receipts.html",
+    "source": "src/app/features/finance/festival-receipts/festival-receipts.html",
     "prefix": "receipts.help.",
     "suffixes": ["post", "reimburse", "void"]
   },
@@ -698,7 +698,7 @@
     "suffixes": ["GameMaster", "Player"]
   },
   {
-    "source": "src/app/features/shop/shop.html",
+    "source": "src/app/features/sales-outlets/sales-outlets.html",
     "prefix": "salesOutlets.",
     "suffixes": [
       "duplicateOutlet",

@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
@@ -101,54 +104,6 @@ public record ParticipantHeroTaskDto(string Name, int ParticipantCount, int Capa
 // The box's "Ret/slet" link (deltager/updategdstilmeldinger) goes to the edit page, for hero_force_participant_edit.
 public record ParticipantHeroSignupDto(string? Category, DateOnly Date, string Hours);
 
-// The Pris breakdown box of the previous system participant page (visdeltager.phtml, #prisbreakdown), in DKK. The previous system
-// counted whole kroner; Fastasys food prices may have øre, so the amounts do too (agreed 2026-12-05). The previous system shows
-// the box to its Read-only roles and in "Betalings mode" too, unlike the other boxes.
-// The box shows each field below on its own line, then:
-// - "Pris for tilmelding (inklusiv ændringer fra Fastasys)" = SignupTotal (the previous label: "fra tilmeldingssystemet")
-// - "Forudbetalt" = AmountPaid - CheckInBalance (what was paid before check-in; agreed 2026-12-08). The previous system showed
-//   betalt_beloeb, which check-in sets to the check-in total.
-// - "Difference for tilmelding" = SignupTotal - Forudbetalt
-// - "Pris for ikke tildelte aktiviteter" = SignedUpActivities - AssignedActivities
-// - "Total pris ved check-ind" = CheckInTotal (the previous system: "chek-ind")
-// - "Difference ved check-ind (CheckInTotal - Forudbetalt):" = CheckInTotal - Forudbetalt
-//
-// The fields are Deltagere::calc*, ported in PriceRules and loaded by ParticipantPrices:
-// - OriginalPrice, "Oprindelig pris fra tilmelding": deltagere.original_price, the total the signup calculated and
-//   stored when it was confirmed (step 9d). It is not part of the totals. It is 0 for a participant who never
-//   confirmed a signup, as the previous system showed it (the user, 2026-12-07).
-// - Entry, "Indgang + overnatning" (calcEntry): the entrance and sleeping tickets.
-// - Food, "Mad" (calcFood): the food orders' portions, with free meals for Økonomisk støtte (PriceRules.Food).
-// - Wear, "Wear" (calcWear): UnitPrice × Amount over the wear orders (see ParticipantWearOrderDto).
-// - SignedUpActivities, "Aktiviteter" (calcActivities(true)): Activity.Price over the participant's signup wishes
-//   to play. Every wish counts, so wishing two runs of a paid activity counts its price twice.
-// - AssignedActivities (calcActivities(false)): Activity.Price over the spots of the Aktiviteter box with Role
-//   Player, a Brætspilsdesigner's automatic spots included (Deltagere::getPladser, see ParticipantSpots).
-// - Neither counts wishes or spots on a cancelled schedule (the user, 2026-12-05; the previous system has no cancellation).
-// - Other, "Andet (fest, gebyrer, etc)" (calcOtherStuff): the tickets of kind Other: party, fees, "Rig onkel",
-//   mattress and the like.
-// - Alea, "Alea" (calcAlea): the Alea membership tickets.
-// The previous system's totals also add 300 for each of rig_onkel and hemmelig_onkel (calcRichBastard), with no line in the box.
-// Those admin-only columns are not ported; new signups buy "Rig onkel" tickets instead, which are in Other.
-public record ParticipantPriceDto(
-    decimal OriginalPrice,
-    decimal Entry,
-    decimal Food,
-    decimal Wear,
-    decimal SignedUpActivities,
-    decimal AssignedActivities,
-    decimal Other,
-    decimal Alea)
-{
-    // Deltagere::calcSignupTotal: the price of what the participant signed up for, with activities from their signup
-    // wishes. The previous system's online payment and debtor list use it.
-    public decimal SignupTotal => Entry + Food + SignedUpActivities + Wear + Alea + Other;
-
-    // Deltagere::calcRealTotal: the same with activities from the seats they were given. The previous system's check-in settles
-    // the participant's balance against it.
-    public decimal CheckInTotal => Entry + Food + AssignedActivities + Wear + Alea + Other;
-}
-
 public record ParticipantDetailsDto(
     int? OrganizerAreaId,
     string? OrganizerAreaName,
@@ -212,44 +167,6 @@ public record ParticipantIdCardDto(string? PhotoUrl, int? TemplateId, string? Te
 public record IdCardTemplateOptionDto(int Id, string Name);
 
 // One row of the Aktivitetstilmeldinger box of the previous system participant page (visdeltager.phtml, .activity-signup):
-// Aktivitet ("Title / TitleEnglish", linked to the activity), Tid ("Onsdag 10:00 -> Onsdag 14:00"), Prio and S / SL.
-// Priority is shown as it is: 1-4 for players, and 0 (from the previous system signup) or 1 for game masters.
-public record ParticipantActivitySignupDto(
-    int ActivityId,
-    string Title,
-    string TitleEnglish,
-    int ScheduleId,
-    DateTime Start,
-    DateTime End,
-    int Priority,
-    RunSeatRole Role);
-
-// What the participant is on a row of the Aktiviteter box (the previous system pladser.type): "spiller", "spilleder", or
-// "designer" for a designer's own game
-[JsonConverter(typeof(JsonStringEnumConverter<ParticipantActivityRole>))]
-public enum ParticipantActivityRole
-{
-    Player,
-    GameMaster,
-    Designer
-}
-
-// One row of the Aktiviteter box of the previous system participant page (visdeltager.phtml, .aktivitetboxen):
-// Aktivitet (Title, linked to the activity), Tid ("Onsdag 10:00 -> Onsdag 14:00"), S / SL (Role), Hold (RunNumber,
-// linked to the run) and Sted ("RoomName, RoomLocation").
-// The rows of a board game designer's own game and of the activities with automatic signup have no run, so RunId and
-// RunNumber are null and the room is the schedule's meeting room, which can be missing.
-public record ParticipantActivityDto(
-    int ActivityId,
-    string Title,
-    DateTime Start,
-    DateTime End,
-    ParticipantActivityRole Role,
-    int? RunId,
-    int? RunNumber,
-    string? RoomName,
-    string? RoomLocation);
-
 // The line of the Indgang/Mad box a ticket is shown on
 [JsonConverter(typeof(JsonStringEnumConverter<TicketLine>))]
 public enum TicketLine
@@ -308,7 +225,6 @@ public record ParticipantWearOrderDto(int Amount, string Name, string? Size, int
 
 public record ParticipantCategoryDto(int Id, string Name);
 
-public record OrganizerAreaDto(int Id, string NameDanish, string? NameEnglish);
 
 public record CountryDto(string Code, string NameDanish, string NameEnglish);
 
@@ -367,17 +283,20 @@ public class ParticipantsController : ControllerBase
     private readonly ConventionOptions _convention;
     private readonly SaveParticipant _saveParticipant;
     private readonly DeleteParticipant _deleteParticipant;
-    private readonly IParticipantTicketFacts _ticketFacts;
+    private readonly IPaymentPriceFacts _priceFacts;
+    private readonly IPaymentLedgerFacts _payments;
+    private readonly IOrganizerAreaFacts _areaFacts;
     private readonly ILodgingReadFacts _lodgingFacts;
-    private readonly IParticipantFoodPriceFacts _foodFacts;
     private readonly IWearOrderFacts _wearFacts;
+    private readonly IHeroAvailabilityFacts _heroFacts;
+    private readonly IActivityProgrammeFacts _programmeFacts;
 
     public ParticipantsController(
         FastasysDbContext db,
         IAuthorizationService authorization,
         ILogger<ParticipantsController> logger,
         IOptions<ConventionOptions> convention,
-        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IParticipantTicketFacts ticketFacts, ILodgingReadFacts lodgingFacts, IParticipantFoodPriceFacts foodFacts, IWearOrderFacts wearFacts)
+        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IPaymentPriceFacts priceFacts, ILodgingReadFacts lodgingFacts, IPaymentLedgerFacts payments, IWearOrderFacts wearFacts, IOrganizerAreaFacts areaFacts, IHeroAvailabilityFacts heroFacts, IActivityProgrammeFacts programmeFacts)
     {
         _db = db;
         _authorization = authorization;
@@ -385,10 +304,13 @@ public class ParticipantsController : ControllerBase
         _convention = convention.Value;
         _saveParticipant = saveParticipant;
         _deleteParticipant = deleteParticipant;
-        _ticketFacts = ticketFacts;
+        _priceFacts = priceFacts;
         _lodgingFacts = lodgingFacts;
-        _foodFacts = foodFacts;
+        _payments = payments;
+        _areaFacts = areaFacts;
         _wearFacts = wearFacts;
+        _heroFacts = heroFacts;
+        _programmeFacts = programmeFacts;
     }
 
     // The previous system deltager/visalle without a search: every participant in id order
@@ -532,8 +454,7 @@ public class ParticipantsController : ControllerBase
         // Sorting by Danish name happens in the browser (the previous system: ORDER BY name_da COLLATE utf8mb4_danish_ci)
         var categories = await _db.ParticipantCategories.AsNoTracking().OrderBy(c => c.Id)
             .Select(c => new ParticipantCategoryDto(c.Id, c.Name)).ToListAsync();
-        var areas = await _db.OrganizerAreas.AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Id)
-            .Select(a => new OrganizerAreaDto(a.Id, a.NameDanish, a.NameEnglish)).ToListAsync();
+        var areas = await _areaFacts.ReadActiveAsync(default);
         var countries = await _db.Countries.AsNoTracking().OrderBy(c => c.Code)
             .Select(c => new CountryDto(c.Code, c.NameDanish, c.NameEnglish)).ToListAsync();
         // The search picker includes every activity type. Match the catalog's access rules, including hidden titles.
@@ -741,12 +662,12 @@ public class ParticipantsController : ControllerBase
         var mayViewProgramme = canEdit || (await _authorization.AuthorizeAsync(User, "ActivityView")).Succeeded;
         var programme = mayViewProgramme
             ? new ParticipantProgrammeDto(
-                await LoadActivitiesAsync(p),
-                (await ParticipantSignupRows.LoadAsync(_db, p.Id)).Select(s => s.ToDto()).ToList(),
+                await _programmeFacts.ReadActivitiesAsync(new(p.Id, p.OrganizerAreaId, p.GameActivityId)),
+                await _programmeFacts.ReadWishesAsync(p.Id),
                 // TODO when the hero force is ported: load the participant's shifts here (see ParticipantHeroTaskDto)
                 HeroTasks: null,
-                HeroSignups: (await ParticipantHeroAvailabilityController.LoadAsync(_db, p.Id))
-                    .Select(a => new ParticipantHeroSignupDto(a.CategoryName, a.Date, HeroAvailabilityRules.HoursText(a.Period)))
+                HeroSignups: (await _heroFacts.ReadAsync(p.Id, default))
+                    .Select(a => new ParticipantHeroSignupDto(a.CategoryName, a.Date, HeroPeriodHours.Text(a.Period)))
                     .ToList())
             : null;
 
@@ -774,10 +695,10 @@ public class ParticipantsController : ControllerBase
             previousId,
             nextId,
             canEdit,
-            Price: await ParticipantPrices.LoadAsync(_db, p, _ticketFacts, _foodFacts, _wearFacts),
+            Price: await _priceFacts.ReadAsync(p.Id, p.OriginalPrice ?? 0, p.FinancialSupport, p.OrganizerAreaId, p.GameActivityId, default),
             programme,
             details,
-            await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == p.Id));
+            await _payments.HasAuditedPaymentsAsync(p.Id));
     }
 
     private async Task<IReadOnlyList<ParticipantMealDto>> LoadMealsAsync(int participantId)
@@ -823,13 +744,6 @@ public class ParticipantsController : ControllerBase
             p.IdCardTemplateId is int own ? names.GetValueOrDefault(own) : null,
             categoryTemplateId is int category ? names.GetValueOrDefault(category) : null);
     }
-
-    // The Aktiviteter box: the previous system Deltagere::getPladser (see ParticipantSpots.LoadAsync)
-    private async Task<IReadOnlyList<ParticipantActivityDto>> LoadActivitiesAsync(Participant p) =>
-        (await ParticipantSpots.LoadAsync(_db, p))
-            .Select(s => new ParticipantActivityDto(
-                s.ActivityId, s.Title, s.Start, s.End, s.Role, s.RunId, s.RunNumber, s.RoomName, s.RoomLocation))
-            .ToList();
 
     private string? CurrentUserId() => User?.FindFirstValue(ClaimTypes.NameIdentifier);
 }

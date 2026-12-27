@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -10,14 +11,14 @@ namespace Fastasys.ApiService.Workflows.Participants;
 
 // Composition of the existing participant lifecycle cleanup. Providers share this scoped DbContext
 // and stage their own removals; only the coordinator commits.
-public sealed class DeleteParticipant(FastasysDbContext db, IActivityParticipantRemoval activities, IHeroParticipantRemoval heroes, ITicketAssignmentWrites tickets, IWearSignupWrites wear)
+public sealed class DeleteParticipant(FastasysDbContext db, IActivityParticipantRemoval activities, IHeroParticipantRemoval heroes, ITicketAssignmentWrites tickets, IWearSignupWrites wear, IPaymentLedgerFacts payments)
 {
     public async Task<ProfileWriteResult> ExecuteAsync(int id)
     {
         var participant = await db.Participants.FindAsync(id);
         if (participant == null) return new(ProfileWriteOutcome.NotFound, id, "Participant not found");
         if (!participant.IsAnnulled) return new(ProfileWriteOutcome.Conflict, id, "Only annulled participants can be deleted");
-        if (await db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == id))
+        if (await payments.HasAuditedPaymentsAsync(id))
             return new(ProfileWriteOutcome.Conflict, id, "Participant has an audited payment history and cannot be deleted.");
 
         activities.StageRemoval(id);

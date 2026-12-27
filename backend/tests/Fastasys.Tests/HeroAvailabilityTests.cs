@@ -1,4 +1,7 @@
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
+using Fastasys.ApiService.Modules.HeroForce.Domain;
+using Fastasys.ApiService.Modules.HeroForce.Availability;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -39,7 +42,7 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
     }
 
     private static ParticipantHeroAvailabilityController Availability(FastasysDbContext db) =>
-        new(db, Options.Create(Convention), NullLogger<ParticipantHeroAvailabilityController>.Instance);
+        new(db, Options.Create(Convention), NullLogger<ParticipantHeroAvailabilityController>.Instance, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db), ParticipantModuleTestServices.Resolve<IHeroAvailabilityFacts>(db));
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
@@ -75,9 +78,9 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
     [Fact]
     public void HoursText_UsesTheStoredPeriodHours()
     {
-        Assert.Equal("7-12", HeroAvailabilityRules.HoursText(HeroPeriod.Morning));
-        Assert.Equal("12-17", HeroAvailabilityRules.HoursText(HeroPeriod.Afternoon));
-        Assert.Equal("17-24", HeroAvailabilityRules.HoursText(HeroPeriod.Evening));
+        Assert.Equal("7-12", HeroPeriodHours.Text(HeroPeriod.Morning));
+        Assert.Equal("12-17", HeroPeriodHours.Text(HeroPeriod.Afternoon));
+        Assert.Equal("17-24", HeroPeriodHours.Text(HeroPeriod.Evening));
     }
 
     [Fact]
@@ -95,7 +98,7 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
             (2, 24, HeroPeriod.Morning, null)
         );
 
-        var page = Value(await Availability(db).Get(1));
+        var page = Value(await Availability(db).Get(1, Ct));
 
         Assert.Equal(
             [
@@ -119,7 +122,7 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
             ],
             page.Categories.Select(c => c.NameDanish)
         );
-        Assert.IsType<NotFoundObjectResult>((await Availability(db).Get(99)).Result);
+        Assert.IsType<NotFoundObjectResult>((await Availability(db).Get(99, Ct)).Result);
     }
 
     [Fact]
@@ -142,7 +145,7 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
                     new HeroAvailabilityFieldsDto(null, Day(24), HeroPeriod.Morning),
                     new HeroAvailabilityFieldsDto(5, Day(26), HeroPeriod.Afternoon),
                     new HeroAvailabilityFieldsDto(5, Day(26), HeroPeriod.Afternoon),
-                ])
+                ]), Ct
             );
 
         Assert.IsType<NoContentResult>(result);
@@ -165,11 +168,11 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
         await SeedAsync(db, (1, 24, HeroPeriod.Morning, null));
 
         Assert.IsType<NoContentResult>(
-            await Availability(db).Update(1, new UpdateParticipantHeroAvailabilityDto(null))
+            await Availability(db).Update(1, new UpdateParticipantHeroAvailabilityDto(null), Ct)
         );
         Assert.Empty(db.ParticipantHeroAvailability);
         Assert.IsType<NotFoundObjectResult>(
-            await Availability(db).Update(99, new UpdateParticipantHeroAvailabilityDto([]))
+            await Availability(db).Update(99, new UpdateParticipantHeroAvailabilityDto([]), Ct)
         );
     }
 
@@ -185,11 +188,40 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
                 new UpdateParticipantHeroAvailabilityDto([
                     new HeroAvailabilityFieldsDto(null, Day(25), HeroPeriod.Morning),
                     new HeroAvailabilityFieldsDto(99, Day(25), HeroPeriod.Morning),
-                ])
+                ]), Ct
             );
 
         Assert.IsType<BadRequestObjectResult>(result);
         Assert.Single(db.ParticipantHeroAvailability);
+    }
+
+    [PostgresFact]
+    public async Task ExistingAnnulledParticipantCanMaintainAvailabilityWithoutDuplicateOrLostRows()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await db.Database.MigrateAsync(Ct);
+        var person = new Participant { FirstName = "Synthetic", IsAnnulled = true };
+        db.ParticipantHeroAvailability.Add(new ParticipantHeroAvailability { Participant = person, Date = Day(24), Period = HeroPeriod.Morning });
+        await db.SaveChangesAsync(Ct);
+        var original = await db.ParticipantHeroAvailability.SingleAsync(row => row.ParticipantId == person.Id, Ct);
+        var page = Value(await Availability(db).Get(person.Id, Ct));
+        var category = page.Categories.First().Id;
+        var controller = Availability(db);
+        var invalid = await controller.Update(person.Id, new([new(-1, Day(24), HeroPeriod.Afternoon)]), Ct);
+        Assert.IsType<BadRequestObjectResult>(invalid);
+        Assert.Equal(original.Id, (await db.ParticipantHeroAvailability.AsNoTracking().SingleAsync(row => row.ParticipantId == person.Id, Ct)).Id);
+        var morning = new HeroAvailabilityFieldsDto(null, Day(24), HeroPeriod.Morning);
+        var afternoon = new HeroAvailabilityFieldsDto(category, Day(24), HeroPeriod.Afternoon);
+        Assert.IsType<NoContentResult>(await controller.Update(person.Id, new([morning, morning, afternoon]), Ct));
+
+        await using var verify = new FastasysDbContext(database.Options);
+        var stored = await verify.ParticipantHeroAvailability.AsNoTracking().Where(row => row.ParticipantId == person.Id)
+            .OrderBy(row => row.Id).ToArrayAsync(Ct);
+        Assert.Equal(2, stored.Length);
+        Assert.Equal(original.Id, Assert.Single(stored, row => row.CategoryId == null).Id);
+        Assert.Equal(HeroPeriod.Afternoon, Assert.Single(stored, row => row.CategoryId == category).Period);
+        Assert.Equal(2, (await ParticipantModuleTestServices.Resolve<IHeroAvailabilityFacts>(verify).ReadAsync(person.Id, Ct)).Count);
     }
 
     [Fact]
@@ -197,7 +229,7 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
     {
         var categories = new HashSet<int> { 1, 2 };
         (bool, string) Check(HeroAvailabilityFieldsDto period, params DateOnly[] current) =>
-            ParticipantHeroAvailabilityController.Validate([period], categories, Convention, current.ToHashSet());
+            HeroAvailabilityRules.Validate([period], categories, Convention.Start, Convention.End, current.ToHashSet());
 
         Assert.Equal((true, ""), Check(new HeroAvailabilityFieldsDto(null, Day(24), HeroPeriod.Morning)));
         Assert.Equal((true, ""), Check(new HeroAvailabilityFieldsDto(2, Day(29), HeroPeriod.Evening)));
@@ -216,10 +248,10 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
         Assert.Equal((true, ""), Check(new HeroAvailabilityFieldsDto(null, Day(30), HeroPeriod.Morning), Day(30)));
         Assert.Equal(
             (true, ""),
-            ParticipantHeroAvailabilityController.Validate(
+            HeroAvailabilityRules.Validate(
                 [new HeroAvailabilityFieldsDto(null, Day(30), HeroPeriod.Morning)],
                 categories,
-                new ConventionOptions(),
+                null, null,
                 new HashSet<DateOnly>()
             )
         );
