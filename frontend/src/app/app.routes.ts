@@ -70,7 +70,7 @@ import { WearHandoutComponent, wearHandoutAccessGuard } from './features/wear/we
 import { TicketTypesComponent, ticketWorkspaceRedirect } from './features/tickets/ticket-types/ticket-types';
 import { ParticipantEntranceFoodWearComponent } from './features/participants/participant-entrance-food-wear/participant-entrance-food-wear';
 import { ParticipantHeroAvailabilityComponent } from './features/participants/participant-hero-availability/participant-hero-availability';
-import { ScenarioBallotComponent, ScenarioJuryComponent } from './features/scenario-voting/scenario-voting';
+import { ScenarioBallotComponent, ScenarioJuryComponent } from './features/scenario-voting/public-api';
 import { SignupClosedComponent } from './features/signup-closed/signup-closed';
 import { staffSignupPreviewGuard } from './features/signup/signup-preview-access';
 import { signupPreviewRoutes } from './features/signup/signup-preview.routes';
@@ -127,7 +127,7 @@ export const routes: Routes = [
   {
     path: 'activities/boardgame-voting',
     loadComponent: () =>
-      import('./features/boardgame-voting/boardgame-voting').then(module => module.BoardgameVotingComponent),
+      import('./features/boardgame-voting/public-api').then(module => module.BoardgameVotingComponent),
     canActivate: [requireAnyPrivilege(BOARDGAME_VOTE_VIEW)],
     data: { page: ['nav.activities', 'boardgameVoting.title'] },
   },

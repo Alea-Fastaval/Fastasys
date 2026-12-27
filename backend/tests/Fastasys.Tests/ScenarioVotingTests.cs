@@ -1,10 +1,10 @@
+using Fastasys.ApiService.Modules.Voting.Domain;
+using Fastasys.ApiService.Modules.Voting.Scenario;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Security.Claims;
 using System.Text.Json;
-using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -49,7 +49,7 @@ public class ScenarioVotingTests
         var upcoming = Session(isFuture: true);
         db.AddRange(scenario, boardgame, upcoming);
         await db.SaveChangesAsync(Ct);
-        var controller = new ScenarioVotingController(db, new Clock(Now));
+        var controller = Controller(db);
         Assert.IsType<NotFoundResult>(await controller.Issue(new(boardgame.Id, 1, Now.AddDays(1)), Ct));
         Assert.IsType<BadRequestObjectResult>(await controller.Issue(new(scenario.Id, 201, Now.AddDays(1)), Ct));
 
@@ -76,10 +76,8 @@ public class ScenarioVotingTests
         );
         await db.SaveChangesAsync(Ct);
         var context = new DefaultHttpContext();
-        var controller = new ScenarioVotingController(db, new Clock(Now))
-        {
-            ControllerContext = new ControllerContext { HttpContext = context },
-        };
+        var controller = Controller(db);
+        controller.ControllerContext = new ControllerContext { HttpContext = context };
         Assert.IsType<ForbidResult>(await controller.Results(Ct));
         context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("privilege", ScenarioVotingController.JudgePrivilege)], "test"));
         var result = Assert.IsType<OkObjectResult>(await controller.Results(Ct));
@@ -99,6 +97,7 @@ public class ScenarioVotingTests
         await using var db = new FastasysDbContext(database.Options);
         await db.Database.MigrateAsync(Ct);
         var scenario = Session();
+        scenario.AdditionalBlocks.Add(new ScheduleBlock { StartTime = Now.UtcDateTime.AddMinutes(-30), EndTime = Now.UtcDateTime.AddHours(1) });
         var code = ScenarioBallotCode.Generate();
         db.ScenarioBallots.Add(new ScenarioBallot
         {
@@ -107,14 +106,42 @@ public class ScenarioVotingTests
             ExpiresAt = Now.AddDays(1),
         });
         await db.SaveChangesAsync(Ct);
+        // The primary block ended, but the additional play block still prevents inspection and redemption.
+        var early = Controller(db);
+        Assert.IsType<NotFoundResult>(await early.Inspect(new(code), Ct));
+        Assert.IsType<NotFoundResult>(await early.Cast(new(code, true), Ct));
+        Assert.IsType<BadRequestResult>(await early.Cast(new("bad-code", true), Ct));
+        Assert.Null((await db.ScenarioBallots.AsNoTracking().SingleAsync(Ct)).CastAt);
         await using var first = new FastasysDbContext(database.Options);
         await using var second = new FastasysDbContext(database.Options);
         var results = await Task.WhenAll(
-            new ScenarioVotingController(first, new Clock(Now)).Cast(new(code, true), Ct),
-            new ScenarioVotingController(second, new Clock(Now)).Cast(new(code, false), Ct)
+            Controller(first, Now.AddHours(2)).Cast(new(code, true), Ct),
+            Controller(second, Now.AddHours(2)).Cast(new(code, false), Ct)
         );
         Assert.Single(results.OfType<NoContentResult>());
         Assert.Single(results.OfType<NotFoundResult>());
-        Assert.NotNull((await db.ScenarioBallots.AsNoTracking().SingleAsync(Ct)).CastAt);
+        var recorded = await db.ScenarioBallots.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(Now.AddHours(2), recorded.CastAt);
+
+        // Cancelled schedules remain part of the jury's recorded result.
+        scenario.CancelledAt = Now.AddHours(3);
+        await db.SaveChangesAsync(Ct);
+        var jury = Controller(db, Now.AddHours(3));
+        jury.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("privilege", ScenarioVotingController.JudgePrivilege)], "test")),
+            },
+        };
+        var juryResult = Assert.IsType<OkObjectResult>(await jury.Results(Ct));
+        var row = Assert.Single(JsonSerializer.SerializeToElement(juryResult.Value).EnumerateArray(),
+            item => item.GetProperty("Id").GetInt32() == scenario.ActivityId);
+        Assert.Equal(1, row.GetProperty("Issued").GetInt32());
+        Assert.Equal(recorded.Choice == true ? 1 : 0, row.GetProperty("Yes").GetInt32());
+        Assert.Equal(recorded.Choice == false ? 1 : 0, row.GetProperty("No").GetInt32());
     }
+
+    private static ScenarioVotingController Controller(FastasysDbContext db, DateTimeOffset? now = null) =>
+        new(db, new Clock(now ?? Now), ParticipantModuleTestServices.Resolve<IScenarioVotingFacts>(db));
 }

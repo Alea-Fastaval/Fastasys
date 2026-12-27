@@ -37,5 +37,6 @@ internal static class ActivitiesModule
             .AddScoped<IActivityGameLookup, ActivityGameLookup>()
             .AddScoped<IActivityParticipantRemoval, ActivityParticipantRemoval>()
             .AddScoped<IActivitySignupFacts, ActivitySignupFacts>()
-            .AddScoped<IActivityPriceFacts, ActivityPriceFacts>();
+            .AddScoped<IActivityPriceFacts, ActivityPriceFacts>()
+            .AddScoped<IScenarioVotingFacts, ScenarioVotingFacts>();
 }

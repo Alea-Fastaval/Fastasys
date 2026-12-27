@@ -1,4 +1,4 @@
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Voting.Domain;
 
 public sealed record RankedBoardgameResult(int GameId, int? Place, int FirstPreferences, int BallotAppearances);
 

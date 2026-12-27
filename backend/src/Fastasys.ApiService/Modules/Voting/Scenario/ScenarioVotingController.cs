@@ -2,12 +2,12 @@ using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.ComponentModel.DataAnnotations;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Modules.Voting.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Voting.Scenario;
 
 public sealed record InspectScenarioBallot([Required, StringLength(40)] string Code);
 public sealed record CastScenarioBallot([Required, StringLength(40)] string Code, [Required] bool? Choice);
@@ -17,7 +17,7 @@ public sealed record IssueScenarioBallots(int ScheduleId, [Range(1, 200)] int Co
 [Route("api/scenario-voting")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Authorize]
-public sealed class ScenarioVotingController(FastasysDbContext db, TimeProvider clock) : ControllerBase
+public sealed class ScenarioVotingController(FastasysDbContext db, TimeProvider clock, IScenarioVotingFacts activities) : ControllerBase
 {
     public const string JudgePrivilege = "scenario_vote_jury";
 
@@ -25,10 +25,9 @@ public sealed class ScenarioVotingController(FastasysDbContext db, TimeProvider 
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Sessions(CancellationToken ct)
     {
-        var rows = await db.Schedules.AsNoTracking()
-            .Where(s => s.Activity.Type == ActivityType.Scenario && s.CancelledAt == null)
-            .OrderBy(s => s.StartTime).ThenBy(s => s.Activity.Title)
-            .Select(s => new { s.Id, s.Activity.Title, s.Activity.TitleEnglish, s.StartTime, s.EndTime })
+        var rows = await activities.Sessions()
+            .OrderBy(s => s.StartTime).ThenBy(s => s.Title)
+            .Select(s => new { s.Id, s.Title, s.TitleEnglish, s.StartTime, s.EndTime })
             .ToListAsync(ct);
         return Ok(rows);
     }
@@ -37,8 +36,7 @@ public sealed class ScenarioVotingController(FastasysDbContext db, TimeProvider 
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Issue(IssueScenarioBallots request, CancellationToken ct)
     {
-        var schedule = await db.Schedules.AsNoTracking()
-            .SingleOrDefaultAsync(s => s.Id == request.ScheduleId && s.Activity.Type == ActivityType.Scenario && s.CancelledAt == null, ct);
+        var schedule = await activities.Sessions().SingleOrDefaultAsync(s => s.Id == request.ScheduleId, ct);
         if (schedule is null) return NotFound();
         var end = new DateTimeOffset(schedule.EndTime, TimeSpan.Zero);
         if (request.Count is < 1 or > 200 || request.ExpiresAt <= clock.GetUtcNow() || request.ExpiresAt <= end
@@ -64,7 +62,8 @@ public sealed class ScenarioVotingController(FastasysDbContext db, TimeProvider 
         var hash = ScenarioBallotCode.Hash(input.Code);
         if (hash is null) return NotFound();
         var candidate = await Available(hash, clock.GetUtcNow()).AsNoTracking()
-            .Select(ballot => new { ballot.Schedule.Activity.Title, ballot.Schedule.Activity.TitleEnglish })
+            .Join(activities.Sessions(), ballot => ballot.ScheduleId, session => session.Id,
+                (_, session) => new { session.Title, session.TitleEnglish })
             .SingleOrDefaultAsync(ct);
         return candidate is null ? NotFound() : Ok(candidate);
     }
@@ -87,22 +86,26 @@ public sealed class ScenarioVotingController(FastasysDbContext db, TimeProvider 
     public async Task<IActionResult> Results(CancellationToken ct)
     {
         if (!User.IsInRole("Admin") && !User.HasClaim("privilege", JudgePrivilege)) return Forbid();
-        var rows = await db.Activities.AsNoTracking()
-            .Where(a => a.Type == ActivityType.Scenario).OrderBy(a => a.Title).ThenBy(a => a.Id)
+        var ballots = db.ScenarioBallots.Join(activities.Sessions(includeCancelled: true),
+            ballot => ballot.ScheduleId, session => session.Id, (ballot, session) => new { session.ActivityId, ballot.Choice });
+        var rows = await activities.Candidates().OrderBy(a => a.Title).ThenBy(a => a.Id)
             .Select(a => new
             {
                 a.Id,
                 a.Title,
                 a.TitleEnglish,
-                Issued = db.ScenarioBallots.Count(b => b.Schedule.ActivityId == a.Id),
-                Yes = db.ScenarioBallots.Count(b => b.Schedule.ActivityId == a.Id && b.Choice == true),
-                No = db.ScenarioBallots.Count(b => b.Schedule.ActivityId == a.Id && b.Choice == false),
+                Issued = ballots.Count(b => b.ActivityId == a.Id),
+                Yes = ballots.Count(b => b.ActivityId == a.Id && b.Choice == true),
+                No = ballots.Count(b => b.ActivityId == a.Id && b.Choice == false),
             })
             .ToListAsync(ct);
         return Ok(rows);
     }
 
-    private IQueryable<ScenarioBallot> Available(string hash, DateTimeOffset now) =>
-        db.ScenarioBallots.Where(b => b.CodeHash == hash && b.CastAt == null && b.ExpiresAt > now
-            && b.Schedule.Activity.Type == ActivityType.Scenario && b.Schedule.CancelledAt == null && b.Schedule.EndTime <= now.UtcDateTime && !b.Schedule.AdditionalBlocks.Any(block => block.EndTime > now.UtcDateTime));
+    private IQueryable<ScenarioBallot> Available(string hash, DateTimeOffset now)
+    {
+        var eligible = activities.Sessions(endedBy: now.UtcDateTime);
+        return db.ScenarioBallots.Where(b => b.CodeHash == hash && b.CastAt == null && b.ExpiresAt > now
+            && eligible.Any(session => session.Id == b.ScheduleId));
+    }
 }

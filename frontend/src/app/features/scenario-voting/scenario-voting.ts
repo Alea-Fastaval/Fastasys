@@ -1,6 +1,5 @@
 import { Input } from '../../shared/components/input/input';
 import { DOCUMENT } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Table, Button, Card, Select, SelectChoice } from '@shared/components';
@@ -10,22 +9,7 @@ import { conventionLocalToIso, toConventionLocalInput } from '../../shared/utils
 
 import { ScenarioBallotPrint, ScenarioPrintBatch } from './scenario-ballot-print';
 
-const api = '/api/scenario-voting';
-
-interface Title {
-  title: string;
-  titleEnglish: string;
-}
-interface Session extends Title {
-  id: number;
-  startTime: string;
-}
-interface Result extends Title {
-  id: number;
-  issued: number;
-  yes: number;
-  no: number;
-}
+import { ScenarioVotingApi, Title, Session, Result } from './scenario-voting-api';
 
 @Component({
   selector: 'app-scenario-ballot',
@@ -34,7 +18,7 @@ interface Result extends Title {
   styleUrl: './scenario-voting.scss',
 })
 export class ScenarioBallotComponent {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(ScenarioVotingApi);
   protected readonly i18n = inject(TranslationService);
   protected readonly pending = signal(false);
   protected readonly error = signal('');
@@ -49,7 +33,7 @@ export class ScenarioBallotComponent {
     this.pending.set(true);
     this.error.set('');
     const code = this.code.trim();
-    this.http.post<Title>(api + '/inspect', { code }).subscribe({
+    this.api.inspect(code).subscribe({
       next: title => {
         this.reviewedCode = code;
         this.scenario.set(title);
@@ -66,7 +50,7 @@ export class ScenarioBallotComponent {
     if (this.pending() || !this.scenario() || this.choice === null) return;
     this.pending.set(true);
     this.error.set('');
-    this.http.post<null>(api + '/cast', { code: this.reviewedCode, choice: this.choice }).subscribe({
+    this.api.cast(this.reviewedCode, this.choice).subscribe({
       next: () => {
         this.reset();
         this.confirmed.set(true);
@@ -96,7 +80,7 @@ export class ScenarioBallotComponent {
 })
 export class ScenarioJuryComponent implements OnInit {
   private readonly document = inject(DOCUMENT);
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(ScenarioVotingApi);
   protected readonly i18n = inject(TranslationService);
   protected readonly mayIssue = inject(AuthService).hasPrivilege();
   protected readonly results = signal<Result[]>([]);
@@ -114,7 +98,7 @@ export class ScenarioJuryComponent implements OnInit {
   public ngOnInit(): void {
     this.refresh();
     if (this.mayIssue) {
-      this.http.get<Session[]>(api + '/sessions').subscribe({
+      this.api.sessions().subscribe({
         next: sessions => this.sessions.set(sessions),
         error: () => this.issueError.set('sessionsFailed'),
       });
@@ -123,7 +107,7 @@ export class ScenarioJuryComponent implements OnInit {
 
   protected refresh(): void {
     this.loadError.set('');
-    this.http.get<Result[]>(api + '/results').subscribe({
+    this.api.results().subscribe({
       next: rows => this.results.set(rows),
       error: () => this.loadError.set('resultsFailed'),
     });
@@ -145,25 +129,23 @@ export class ScenarioJuryComponent implements OnInit {
     if (!session) return;
     this.issuing.set(true);
     this.issueError.set('');
-    this.http
-      .post<{ codes: string[] }>(api + '/issue', { scheduleId: this.scheduleId, count: this.count, expiresAt })
-      .subscribe({
-        next: batch => {
-          this.codes.set(batch.codes);
-          this.batch.set({
-            codes: batch.codes,
-            title: session.title,
-            englishTitle: session.titleEnglish,
-            votingUrl: new URL('/scenario-vote', this.document.location.origin).href,
-            expires: toConventionLocalInput(expiresAt),
-          });
-          this.issuing.set(false);
-          this.refresh();
-        },
-        error: () => {
-          this.issueError.set('issueFailed');
-          this.issuing.set(false);
-        },
-      });
+    this.api.issue(this.scheduleId, this.count, expiresAt).subscribe({
+      next: batch => {
+        this.codes.set(batch.codes);
+        this.batch.set({
+          codes: batch.codes,
+          title: session.title,
+          englishTitle: session.titleEnglish,
+          votingUrl: new URL('/scenario-vote', this.document.location.origin).href,
+          expires: toConventionLocalInput(expiresAt),
+        });
+        this.issuing.set(false);
+        this.refresh();
+      },
+      error: () => {
+        this.issueError.set('issueFailed');
+        this.issuing.set(false);
+      },
+    });
   }
 }

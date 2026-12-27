@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Voting.Domain;
 
 public static class ScenarioBallotCode
 {

@@ -1,4 +1,4 @@
-using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Modules.Voting.Domain;
 
 namespace Fastasys.Tests;
 
