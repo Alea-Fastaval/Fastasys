@@ -115,6 +115,12 @@ export const routes: Routes = [
   { path: 'login', component: LoginComponent, data: { page: ['nav.login'], standalonePage: true } },
   // Use the closed page until the participant client can complete signup against the new API.
   { path: 'signup', component: SignupClosedComponent, data: { page: ['nav.signup'], standalonePage: true } },
+  {
+    path: 'payment',
+    loadComponent: () =>
+      import('./features/payments/public-payment/public-payment').then(module => module.PublicPaymentComponent),
+    data: { page: ['publicPayment.title'], standalonePage: true },
+  },
   ...signupPreviewRoutes,
   // The previous system participants' award used /vote. Do not copy old codes into the new ballot form or show
   // a success screen for a bookmark such as /vote/done: only a successful POST may confirm a vote.

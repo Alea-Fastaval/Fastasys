@@ -12,6 +12,8 @@ using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Modules.Payments.Public;
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Food.Contracts;
@@ -23,6 +25,8 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -59,6 +63,14 @@ public class SignupConfirmTests
     private const int StaffPartout = 3;
     private const int BankFee = 4;
     private const int Schedule = 10;
+
+    private sealed class PaymentPreviewEnvironment : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = Environments.Development;
+        public string ApplicationName { get; set; } = "Fastasys.Tests";
+        public string ContentRootPath { get; set; } = "/";
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+    }
 
     private readonly TestClock clock = new(OnTime);
 
@@ -251,6 +263,40 @@ public class SignupConfirmTests
     }
 
     private static SignupInfoDto Info(int id, string password = "123456") => new() { Id = id, Password = password };
+
+    [Fact]
+    public async Task ConfirmedSignupOnlyIssuesPaymentLinkForExplicitDevelopmentPreview()
+    {
+        using var db = await FormAsync();
+        var token = await SubmitAsync(db, NewSignup());
+        var links = new PublicPaymentLinks(
+            new EphemeralDataProtectionProvider(),
+            clock,
+            Options.Create(new PublicPaymentLinkOptions { EnableDevelopmentPreview = true }),
+            new PaymentPreviewEnvironment()
+        );
+        var controller = SignupModuleTestServices.Create(db, Options.Create(Convention), clock, guard, paymentLinks: links);
+        var (status, response) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = token }, Ct));
+        Assert.Equal(200, status);
+        Assert.NotNull(response.PaymentLink);
+        Assert.StartsWith("/payment#token=", response.PaymentLink);
+        var capability = links.Read(response.PaymentLink["/payment#token=".Length..]);
+        Assert.NotNull(capability);
+        Assert.Equal(response.Info!.Id, capability.ParticipantId);
+
+        var preview = await new PublicPaymentsController(db, links,
+            ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db),
+            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db)).Preview(
+            new PublicPaymentRequest(response.PaymentLink["/payment#token=".Length..]), Ct);
+        var payment = Assert.IsType<PublicPaymentPreview>(Assert.IsType<OkObjectResult>(preview.Result).Value);
+        Assert.Equal(430, payment.Amount);
+        Assert.False(payment.CanPay);
+        Assert.Empty(await db.Payments.ToListAsync(Ct));
+
+        var rejected = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = token }, Ct));
+        Assert.Equal(409, rejected.Status);
+        Assert.Null(rejected.Value.PaymentLink);
+    }
 
     [Fact]
     public async Task RepeatedPriceEstimates_DoNotStoreADraft_AndUseTheReviewedPriceRules()

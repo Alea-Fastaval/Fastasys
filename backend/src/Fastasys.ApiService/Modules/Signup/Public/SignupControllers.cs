@@ -223,6 +223,7 @@ public class SignupController(
         Map(await review.Submit(request, ClientAddress(), ct));
 
     [HttpPost("confirm")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
     public async Task<ActionResult<SignupConfirmResponseDto>> Confirm(SignupConfirmRequestDto request, CancellationToken ct) =>
         Map(await confirm.Confirm(request, ClientAddress(), ct));

@@ -1,6 +1,6 @@
 namespace Fastasys.ApiService.Modules.Tickets.Contracts;
 
-public record TicketPriceFact(TicketKind Kind, int Price);
+public record TicketPriceFact(TicketKind Kind, int Price, string Name = "");
 
 public static class TicketPriceRules
 {

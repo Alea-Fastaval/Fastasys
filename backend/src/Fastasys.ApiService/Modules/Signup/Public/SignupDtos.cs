@@ -56,7 +56,12 @@ public record SignupConfirmRequestDto
 }
 
 // Info: the participant's number, and a new participant's password (only here, once)
-public record SignupConfirmResponseDto(SignupSubmitResultDto Result, SignupInfoDto? Info);
+public record SignupConfirmResponseDto(
+    SignupSubmitResultDto Result,
+    SignupInfoDto? Info,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentLink = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PaymentSimulation = false
+);
 
 // api/signup/load's request (the previous system: id and pass): the participant's number or e-mail address, and their password
 public record SignupLoadRequestDto

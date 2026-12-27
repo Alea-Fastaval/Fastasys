@@ -24,7 +24,7 @@ internal sealed class TicketCatalog(FastasysDbContext db) : ITicketCatalog, IPar
 
     public async Task<IReadOnlyList<TicketPriceFact>> ReadPricesAsync(int participantId, CancellationToken ct) =>
         await db.ParticipantTickets.AsNoTracking().Where(t => t.ParticipantId == participantId)
-            .Select(t => new TicketPriceFact(t.TicketType.Kind, t.TicketType.Price)).ToListAsync(ct);
+            .Select(t => new TicketPriceFact(t.TicketType.Kind, t.TicketType.Price, t.TicketType.Name)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<TicketAccountingFact>> ReadAccountingAsync(CancellationToken ct) =>
         await db.ParticipantTickets.AsNoTracking().Where(t => !t.Participant.IsAnnulled)

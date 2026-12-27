@@ -114,6 +114,28 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
     }
 
     [Fact]
+    public async Task StandardConfirmationPreviewUsesFictionalInternalPaymentLinkInBothLanguages()
+    {
+        using var client = await ClientAsync(EditPrivilege);
+        foreach (var language in new[] { "da", "en" })
+        {
+            var url = Url + "/signup-confirmation/" + language;
+            var detail = await client.GetFromJsonAsync<EmailTemplateDetail>(url, Ct);
+            Assert.NotNull(detail);
+            using var response = await client.PostAsJsonAsync(
+                url + "/preview",
+                new { subject = detail.Subject, body = detail.Body },
+                Ct
+            );
+            response.EnsureSuccessStatusCode();
+            var preview = await response.Content.ReadFromJsonAsync<EmailTemplateText>(cancellationToken: Ct);
+            Assert.NotNull(preview);
+            Assert.Contains("https://fastaval.example.invalid/payment#token=EXAMPLE_ONLY", preview.Body);
+            Assert.Equal(0, detail.Revision);
+        }
+    }
+
+    [Fact]
     public async Task SeparateLocalesPersistAndConcurrentRevisionCannotBeOverwritten()
     {
         using var client = await ClientAsync(EditPrivilege);

@@ -1,5 +1,7 @@
 import { Input } from '../../shared/components/input/input';
 import { CheckboxControl } from '../../shared/components/checkbox/checkbox';
+import { Button } from '@shared/components';
+import { internalPaymentLink } from '../payments/public-api';
 import { ButtonControl } from '../../shared/components/button/button-control';
 import { Select, SelectChoice } from '@shared/components/select/select';
 import { CommonModule } from '@angular/common';
@@ -67,7 +69,7 @@ interface PreviewConfig {
 
 @Component({
   selector: 'app-signup-preview',
-  imports: [Input, CheckboxControl, ButtonControl, Select, SelectChoice, CommonModule],
+  imports: [Input, CheckboxControl, Button, ButtonControl, Select, SelectChoice, CommonModule],
   providers: [ParticipantSignupSession],
   templateUrl: './signup-preview.html',
   styleUrl: './signup-preview.scss',
@@ -129,6 +131,7 @@ export class SignupPreviewComponent {
         page.sections.some(section => this.visibility(section.data) === 'normal' && unsupported(section.module)),
     ),
   );
+  protected readonly paymentLink = internalPaymentLink;
   protected readonly state = this.session.state;
   protected readonly estimate = this.session.estimate;
   protected readonly busy = computed(() => ['loading', 'reviewing', 'confirming'].includes(this.state().kind));

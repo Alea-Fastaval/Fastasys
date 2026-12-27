@@ -15,6 +15,7 @@ using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Signup.Public;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
@@ -26,7 +27,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
     SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
     IActivitySignupFacts activityFacts, IHeroSignupWrites heroWrites, IParticipantSignupWrites participantWrites,
     ITicketAssignmentWrites ticketWrites, IFoodSignupWrites foodWrites, IWearSignupWrites wearWrites,
-    IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null)
+    IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null, IPublicPaymentLinkIssuer? paymentLinks = null)
 {
     /// <summary>
     /// The previous system api/signup/confirm: applies a submitted signup, to a new participant or (with info) the participant who
@@ -157,7 +158,17 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
             isEdit ? "edit" : "new"
         );
 
-        return new(SignupOperationStatus.Success, new SignupConfirmResponseDto(result, new SignupInfoDto { Id = participant.Id, Password = password }));
+        // Payment capability is issued only after the successful confirmation commit.
+        var preparedTicketIds = outcome.Plan.TicketTypeIds.Concat(outcome.Plan.KeptTicketTypeIds).ToHashSet();
+        var hasJuniorTicket = context.Tickets.Concat(context.OwnTickets).Any(ticket =>
+            preparedTicketIds.Contains(ticket.Id) && ticket.Kind is TicketKind.Junior or TicketKind.JuniorReserve);
+        var paymentLink = result.Total > result.Paid ? paymentLinks?.Issue(new PaymentLinkSubject(
+            participant.Id, submission.Id, submission.ParticipantId, participant.PasswordHash,
+            submission.ConfirmedAt != null, participant.IsAnnulled, participant.CheckedInAt != null,
+            hasJuniorTicket || participant.CategoryId == ParticipantCategory.JuniorId)) : null;
+        return new(SignupOperationStatus.Success, new SignupConfirmResponseDto(result,
+            new SignupInfoDto { Id = participant.Id, Password = password }, paymentLink,
+            paymentLink != null && paymentLinks?.IsSimulationEnabled == true));
     }
 
     // The runs a signup wishes (activity:<schedule id>), to lock before they are read
