@@ -63,7 +63,12 @@ public sealed class ModuleDependencyTests
             root = root.Parent;
         Assert.NotNull(root);
 
-        using var workspace = MSBuildWorkspace.Create();
+        // The normal restore/build already reports NuGet diagnostics. Do not replay cached
+        // asset log messages as workspace failures during this separate semantic check.
+        using var workspace = MSBuildWorkspace.Create(new Dictionary<string, string>
+        {
+            ["EmitAssetsLogMessages"] = "false",
+        });
         var project = await workspace.OpenProjectAsync(Path.Combine(root.FullName,
             "backend", "src", "Fastasys.ApiService", "Fastasys.ApiService.csproj"),
             cancellationToken: TestContext.Current.CancellationToken);
