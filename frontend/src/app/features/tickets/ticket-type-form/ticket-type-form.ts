@@ -9,7 +9,6 @@ import {
   CreateTicketTypeDto,
   TICKET_AGE_GROUPS,
   TICKET_KINDS,
-  TicketAgeGroup,
   TicketCategory,
   TicketKind,
   TicketType,
@@ -23,20 +22,8 @@ import { dayWithDate, hasAudience, hasOwnDay, ticketDayOptions, translatedLongDa
 // indgang.type is varchar(64)
 export const MAX_TICKET_NAME_LENGTH = 64;
 
-export interface TicketTypeForm {
-  name: string;
-  price: number | null;
-  // "yyyy-mm-dd", or '' while not chosen
-  day: string;
-  kind: TicketKind | null;
-  ticketCategoryId?: number | null;
-  isAllConvention: boolean;
-  ageGroup: TicketAgeGroup;
-  isForAleaMembers: boolean;
-  isForOrganizers: boolean;
-  isFastaFamily: boolean;
-  isOfferedInSignup: boolean;
-}
+// The form uses an empty string until its day is selected; the API accepts null.
+export type TicketTypeForm = Omit<TicketTypeFieldsDto, 'day'> & { day: string };
 
 // The previous system's create form starts empty. A new type is for everyone and offered in the signup.
 export function newTicketTypeForm(): TicketTypeForm {

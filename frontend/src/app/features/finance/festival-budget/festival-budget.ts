@@ -1,3 +1,4 @@
+import { dkkFormatter } from '@shared/utils';
 import { FinanceApi, Scope, Totals, Line, Command, Summary, Budget } from '../finance-api';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -82,13 +83,7 @@ export class FestivalBudgetComponent implements OnInit {
   protected remove: Line | null = null;
   protected decision: Command | null = null;
   protected note = '';
-  private readonly currency = computed(
-    () =>
-      new Intl.NumberFormat(this.i18n.currentLang() === 'da' ? 'da-DK' : 'en-GB', {
-        style: 'currency',
-        currency: 'DKK',
-      }),
-  );
+  private readonly currency = computed(() => dkkFormatter(this.i18n.currentLang()));
   private readonly date = computed(
     () =>
       new Intl.DateTimeFormat(this.i18n.currentLang() === 'da' ? 'da-DK' : 'en-GB', {

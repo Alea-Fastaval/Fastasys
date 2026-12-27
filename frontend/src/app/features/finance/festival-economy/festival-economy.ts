@@ -1,3 +1,4 @@
+import { dkkFormatter } from '@shared/utils';
 import { FinanceApi, Owner, Post, Year, Overview, ScenarioLine as Baseline } from '../finance-api';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -42,13 +43,7 @@ export class FestivalEconomyComponent implements OnInit {
   );
   protected readonly left = computed(() => this.year()?.posts[this.leftPost() ?? -1] ?? null);
   protected readonly right = computed(() => this.otherYear()?.posts[this.rightPost() ?? -1] ?? null);
-  private readonly currency = computed(
-    () =>
-      new Intl.NumberFormat(this.i18nLanguage() === 'da' ? 'da-DK' : 'en-GB', {
-        style: 'currency',
-        currency: 'DKK',
-      }),
-  );
+  private readonly currency = computed(() => dkkFormatter(this.i18nLanguage()));
 
   public ngOnInit(): void {
     void this.load();

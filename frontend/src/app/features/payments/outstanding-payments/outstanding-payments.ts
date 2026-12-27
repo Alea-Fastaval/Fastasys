@@ -1,3 +1,4 @@
+import { dkkFormatter } from '@shared/utils';
 import { OutstandingReport, PaymentsApi } from '../payments-api';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -27,13 +28,7 @@ export class OutstandingPaymentsComponent implements OnInit {
         !input || String(row.id).includes(input) || row.name.toLocaleLowerCase(this.i18n.currentLang()).includes(input),
     );
   });
-  private readonly formatter = computed(
-    () =>
-      new Intl.NumberFormat(this.i18n.currentLang() === 'da' ? 'da-DK' : 'en-GB', {
-        style: 'currency',
-        currency: 'DKK',
-      }),
-  );
+  private readonly formatter = computed(() => dkkFormatter(this.i18n.currentLang()));
 
   public ngOnInit(): void {
     this.load();

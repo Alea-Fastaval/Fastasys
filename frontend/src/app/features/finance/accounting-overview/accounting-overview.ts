@@ -1,3 +1,4 @@
+import { dkkFormatter } from '@shared/utils';
 import { FinanceApi, AccountingLine, AccountingReport } from '../finance-api';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
@@ -40,13 +41,7 @@ export class AccountingOverviewComponent implements OnInit {
   protected readonly failed = signal(false);
   protected readonly charges = computed(() => groupAccountingLines(this.report()?.charges ?? []));
   protected readonly sales = computed(() => groupAccountingLines(this.report()?.sales ?? []));
-  private readonly currency = computed(
-    () =>
-      new Intl.NumberFormat(this.i18n.currentLang() === 'da' ? 'da-DK' : 'en-GB', {
-        style: 'currency',
-        currency: 'DKK',
-      }),
-  );
+  private readonly currency = computed(() => dkkFormatter(this.i18n.currentLang()));
 
   public ngOnInit(): void {
     this.load();

@@ -34,32 +34,15 @@ internal static class FoodOrders
         LockServings(db, [id], ct);
 
     public static Task<IDbContextTransaction?> LockServings(FastasysDbContext db, int[] ids, CancellationToken ct) =>
-        Lock(db, ServingLockQuery(ids), ct);
+        PostgresWriteLock.AcquireAsync(db, ServingLockQuery(ids), ct);
 
     // Serialize edits to a dish and legacy orders for that dish.
     public static Task<IDbContextTransaction?> LockTypes(FastasysDbContext db, int[] ids, CancellationToken ct) =>
-        Lock(db, $"SELECT 1 FROM \"FoodTypes\" WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR NO KEY UPDATE", ct);
+        PostgresWriteLock.AcquireAsync(db, $"SELECT 1 FROM \"FoodTypes\" WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR NO KEY UPDATE", ct);
 
     public static Task<int> LockServingRows(FastasysDbContext db, int[] ids, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync(ServingLockQuery(ids), ct);
 
     private static FormattableString ServingLockQuery(int[] ids) =>
         $"SELECT 1 FROM \"FoodServings\" WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR UPDATE";
-
-    private static async Task<IDbContextTransaction?> Lock(FastasysDbContext db, FormattableString query, CancellationToken ct)
-    {
-        if (!db.Database.IsNpgsql()) return null;
-
-        var transaction = await db.Database.BeginTransactionAsync(ct);
-        try
-        {
-            await db.Database.ExecuteSqlInterpolatedAsync(query, ct);
-            return transaction;
-        }
-        catch
-        {
-            await transaction.DisposeAsync();
-            throw;
-        }
-    }
 }

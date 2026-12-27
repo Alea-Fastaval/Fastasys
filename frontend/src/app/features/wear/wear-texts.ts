@@ -1,4 +1,5 @@
 import {
+  ParticipantWearOrderRow,
   WEAR_ATTRIBUTE_KINDS,
   WearAttribute,
   WearAttributeKind,
@@ -138,17 +139,7 @@ export function fixChoices(choices: AttributeChoice[], chosen: (number | null)[]
 }
 
 // An order row on the participant's edit page; id is null for a new order
-export interface WearOrderRow {
-  id: number | null;
-  wearPriceId: number;
-  attributeIds: number[];
-  name: string;
-  size: string | null;
-  categoryName: string;
-  unitPrice: number;
-  amount: number;
-  isReceived: boolean;
-}
+export type WearOrderRow = Omit<ParticipantWearOrderRow, 'id' | 'wearTypeId'> & { id: number | null };
 
 // "2 stk. T-shirt-Sort str. M — (Deltager - 150 DKK)". The previous system wrote the price as "150,-".
 export function orderRowText(row: WearOrderRow, words: { pieces: string; size: string }): string {
