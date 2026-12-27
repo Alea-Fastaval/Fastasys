@@ -97,9 +97,15 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
         return db;
     }
 
-    private static CheckInController Controller(FastasysDbContext db, ListLogger? logger = null) =>
+    private static CheckInController Controller(FastasysDbContext db, ListLogger? logger = null, CheckInChangeSpy? changes = null) =>
         new(
-            new RecordArrival(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }), new TestClock(Now), ParticipantModuleTestServices.Resolve<IArrivalFacts>(db)),
+            new RecordArrival(
+                db,
+                Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }),
+                new TestClock(Now),
+                ParticipantModuleTestServices.Resolve<IArrivalFacts>(db),
+                changes ?? new CheckInChangeSpy()
+            ),
             logger ?? new ListLogger()
         )
         {
@@ -303,8 +309,10 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
     public async Task Undo_OfAParticipantWhoIsNotCheckedIn_ChangesNothing()
     {
         using var db = await DbAsync();
+        var changes = new CheckInChangeSpy();
 
-        Ok(await Controller(db).Undo(new CheckInInputDto("7"), Ct));
+        Ok(await Controller(db, changes: changes).Undo(new CheckInInputDto("7"), Ct));
+        Assert.Equal(0, changes.Notifications);
 
         var participant = await ReloadAsync(db);
         Assert.Null(participant.CheckedInAt);

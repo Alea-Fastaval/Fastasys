@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Participants;
 using Fastasys.ApiService.Security;
 using System.Text;
 using Fastasys.ApiService.Data;
@@ -101,6 +102,9 @@ builder.Services.AddAuthorizationBuilder()
     // The previous system: Infonaut and Admin check participants in. Here participant editors and the check-in privilege, which the
     // Infonaut role gets (agreed 2026-12-08).
     .AddPolicy("CheckIn", "participant_edit", "checkin_edit")
+    .AddPolicy("CheckInLiveView", policy => policy.RequireAuthenticatedUser()
+        .RequireClaim("iss", builder.Configuration["Jwt:Issuer"] ?? "Fastasys")
+        .RequireClaim("aud", builder.Configuration["Jwt:Audience"] ?? "FastasysClients"))
     .AddPolicy("ActivityView", "activity_view", "activity_edit", TeamPlacementAccess.Privilege)
     .AddPolicy(TeamPlacementAccess.Policy, TeamPlacementAccess.Privilege)
     .AddPolicy("ActivityManagement", "activity_edit")
@@ -209,6 +213,7 @@ app.UseAuthorization();
 // Map controllers first so endpoint routing metadata is available
 app.MapControllers();
 app.MapHealthChecks("/health");
+app.MapCheckInLiveUpdates();
 
 // Enable Swagger JSON (the OpenAPI document Scalar and Swagger UI read)
 app.UseSwagger();

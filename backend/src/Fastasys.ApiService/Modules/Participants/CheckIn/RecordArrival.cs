@@ -11,7 +11,13 @@ namespace Fastasys.ApiService.Modules.Participants.CheckIn;
 public record ArrivalFailure(string Reason, string Message, int? ParticipantId = null);
 public record ArrivalResult<T>(T? Value, ArrivalFailure? Failure) where T : class;
 
-public sealed class RecordArrival(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock, IArrivalFacts facts)
+public sealed class RecordArrival(
+    FastasysDbContext db,
+    IOptions<ConventionOptions> convention,
+    TimeProvider clock,
+    IArrivalFacts facts,
+    ICheckInChangePublisher changes
+)
 {
     public async Task<ArrivalResult<CheckInResultDto>> CheckInAsync(string? input, bool addPaymentNote, CancellationToken ct)
     {
@@ -33,15 +39,24 @@ public sealed class RecordArrival(FastasysDbContext db, IOptions<ConventionOptio
         if (participant == null) return new(null, failure);
 
         // The existing undo restores exactly the settled difference. A zero balance remains zero.
+        var previousCheckIn = participant.CheckedInAt;
+        var changed = previousCheckIn is not null;
         if (participant.CheckInBalance is int balance && balance != 0)
         {
+            changed = true;
             participant.AmountPaid -= balance;
             participant.CheckInBalance = null;
         }
         participant.CheckedInAt = null;
         participant.UpdatedAt = clock.GetUtcNow().UtcDateTime;
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { return new(null, PaymentChanged(participant.Id)); }
+        catch (DbUpdateConcurrencyException)
+        {
+            if (await CurrentCheckInAsync(participant.Id, ct) != previousCheckIn)
+                return new(null, new("checkInChanged", "The participant check-in status changed. Reload and retry.", participant.Id));
+            return new(null, PaymentChanged(participant.Id));
+        }
+        if (changed) await changes.PublishAsync();
         return new(new(participant.Id, participant.DisplayName()), null);
     }
 
@@ -63,7 +78,13 @@ public sealed class RecordArrival(FastasysDbContext db, IOptions<ConventionOptio
         var sleepsOnPremises = await facts.SleepsOnPremisesAsync(participant.Id, ct);
         var dates = await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct);
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { return new(null, PaymentChanged(participant.Id)); }
+        catch (DbUpdateConcurrencyException)
+        {
+            if (await CurrentCheckInAsync(participant.Id, ct) is not null)
+                return new(null, new("alreadyCheckedIn", "The participant is already checked in", participant.Id));
+            return new(null, PaymentChanged(participant.Id));
+        }
+        await changes.PublishAsync();
         return new(new(participant.Id, participant.DisplayName(), balance, sleepsOnPremises,
             ParticipantRules.IsUnder18(participant.BirthDate, dates.Start)), null);
     }
@@ -76,6 +97,9 @@ public sealed class RecordArrival(FastasysDbContext db, IOptions<ConventionOptio
         var participant = id == null ? null : await db.Participants.SingleOrDefaultAsync(p => p.Id == id, ct);
         return participant == null ? (null, NotFound()) : (participant, null);
     }
+
+    private Task<DateTime?> CurrentCheckInAsync(int id, CancellationToken ct) =>
+        db.Participants.AsNoTracking().Where(p => p.Id == id).Select(p => p.CheckedInAt).SingleOrDefaultAsync(ct);
 
     private static ArrivalFailure NotFound() => new("notFound", "No participant has that id");
     private static ArrivalFailure PaymentChanged(int id) => new("paymentChanged", "The participant balance changed. Reload and retry.", id);

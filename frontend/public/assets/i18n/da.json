@@ -612,6 +612,8 @@
     }
   },
   "dashboard": {
+    "refresh": "Opdater",
+    "liveUnavailable": "Liveopdatering af check-in er ikke tilgængelig. Opdatér for at se de seneste tal.",
     "loading": "Henter statistik …",
     "loadFailed": "Statistikken kunne ikke hentes.",
     "retry": "Prøv igen",

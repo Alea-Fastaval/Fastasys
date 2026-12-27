@@ -256,6 +256,9 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         {
             // Both the legacy check-in and audited bank records update the same whole-DKK balance.
             participant.Property(p => p.AmountPaid).IsConcurrencyToken();
+            // A fully prepaid participant may check in without changing AmountPaid. Only one
+            // concurrent transition may succeed, and an old undo must not erase a newer check-in.
+            participant.Property(p => p.CheckedInAt).IsConcurrencyToken();
             participant.Property(p => p.PreferredLanguage).HasConversion<string>();
             participant.PrimitiveCollection(p => p.ActivityLanguages).ElementType().HasConversion<string>();
             participant.PrimitiveCollection(p => p.SleepingAreas).ElementType().HasConversion<string>();

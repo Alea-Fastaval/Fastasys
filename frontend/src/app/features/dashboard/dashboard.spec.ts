@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { LoginComponent } from '../login/login';
 import { DashboardComponent, DashboardData } from './dashboard';
+import { CheckInLiveEvent, CheckInLiveService } from '../../shared/services/check-in-live.service';
+import { Subject } from 'rxjs';
 
 const emptyStats: DashboardData = {
   registrations: {
@@ -28,11 +30,18 @@ const emptyStats: DashboardData = {
 
 describe('Dashboard', () => {
   let http: HttpTestingController;
+  let live: Subject<CheckInLiveEvent>;
   const token = () => `header.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))}.signature`;
 
   beforeEach(() => {
+    live = new Subject<CheckInLiveEvent>();
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: CheckInLiveService, useValue: { events: live } },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -104,5 +113,36 @@ describe('Dashboard', () => {
     expect(page?.querySelector('.breakdown')?.textContent).toBeDefined();
     const label = [...(page?.querySelectorAll('dt') ?? [])].find(dt => dt.textContent?.trim() === 'dashboard.noShows');
     expect(label?.nextElementSibling?.textContent?.trim()).toBe('0');
+  });
+
+  it('refetches after subscribing and committed change notifications, with a manual refresh while disconnected', async () => {
+    localStorage.setItem('fastasys_auth_token', token());
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/', DashboardComponent);
+    (await vi.waitFor(() => http.expectOne('/api/auth/me'))).flush({});
+    const dashboard = await navigation;
+    http.expectOne('/assets/i18n/en.json').flush({});
+    http.expectOne('/api/dashboard').flush(emptyStats);
+    live.next('connected');
+    (await vi.waitFor(() => http.expectOne('/api/dashboard'))).flush(emptyStats);
+    expect(dashboard.liveConnected()).toBe(true);
+    dashboard.load();
+    const staleRequest = http.expectOne('/api/dashboard');
+    live.next('changed');
+    live.next('changed');
+    (await vi.waitFor(() => http.expectOne('/api/dashboard'))).flush({
+      ...emptyStats,
+      checkIns: { ...emptyStats.checkIns, total: 1 },
+    });
+    expect(staleRequest.cancelled).toBe(true);
+    expect(dashboard.data()?.checkIns.total).toBe(1);
+    live.next('unavailable');
+    expect(dashboard.liveConnected()).toBe(false);
+    dashboard.load();
+    http.expectOne('/api/dashboard').flush({ ...emptyStats, checkIns: { ...emptyStats.checkIns, total: 2 } });
+    expect(dashboard.data()?.checkIns.total).toBe(2);
+    live.next('connected');
+    (await vi.waitFor(() => http.expectOne('/api/dashboard'))).flush(emptyStats);
+    expect(dashboard.data()?.checkIns.total).toBe(0);
   });
 });

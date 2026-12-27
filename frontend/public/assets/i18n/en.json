@@ -612,6 +612,8 @@
     }
   },
   "dashboard": {
+    "refresh": "Refresh",
+    "liveUnavailable": "Live check-in updates are unavailable. Refresh to see the latest figures.",
     "loading": "Loading statistics…",
     "loadFailed": "Statistics could not be loaded.",
     "retry": "Try again",
