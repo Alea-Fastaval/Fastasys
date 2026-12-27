@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Globalization;
 using System.Security.Claims;
@@ -312,9 +313,7 @@ public record CountryDto(string Code, string NameDanish, string NameEnglish);
 
 public record GameOptionDto(int Id, string Title, string TitleEnglish);
 
-public record LodgingSearchRoomDto(int Id, string Name);
 
-public record LodgingSearchOptionsDto(IReadOnlyList<LodgingSearchRoomDto> Rooms, DateOnly[] Nights);
 
 // The choices of the selects on the participant page and in the forms
 public record ParticipantOptionsDto(
@@ -368,7 +367,7 @@ public class ParticipantsController : ControllerBase
     private readonly SaveParticipant _saveParticipant;
     private readonly DeleteParticipant _deleteParticipant;
     private readonly IParticipantTicketFacts _ticketFacts;
-    private readonly ITicketLodgingFacts _ticketLodgingFacts;
+    private readonly ILodgingReadFacts _lodgingFacts;
     private readonly IParticipantFoodPriceFacts _foodFacts;
     private readonly IWearOrderFacts _wearFacts;
 
@@ -377,7 +376,7 @@ public class ParticipantsController : ControllerBase
         IAuthorizationService authorization,
         ILogger<ParticipantsController> logger,
         IOptions<ConventionOptions> convention,
-        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IParticipantTicketFacts ticketFacts, ITicketLodgingFacts ticketLodgingFacts, IParticipantFoodPriceFacts foodFacts, IWearOrderFacts wearFacts)
+        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IParticipantTicketFacts ticketFacts, ILodgingReadFacts lodgingFacts, IParticipantFoodPriceFacts foodFacts, IWearOrderFacts wearFacts)
     {
         _db = db;
         _authorization = authorization;
@@ -386,7 +385,7 @@ public class ParticipantsController : ControllerBase
         _saveParticipant = saveParticipant;
         _deleteParticipant = deleteParticipant;
         _ticketFacts = ticketFacts;
-        _ticketLodgingFacts = ticketLodgingFacts;
+        _lodgingFacts = lodgingFacts;
         _foodFacts = foodFacts;
         _wearFacts = wearFacts;
     }
@@ -519,60 +518,11 @@ public class ParticipantsController : ControllerBase
         return Ok(new ParticipantSearchResultDto(directId, rows));
     }
 
-    private async Task<Dictionary<LodgingSearchCriterion, HashSet<int>>> ReadLodgingMatches(
-        LodgingSearchCriterion[] criteria,
-        CancellationToken ct
-    )
-    {
-        if (criteria.Length == 0)
-            return [];
+    private Task<Dictionary<LodgingSearchCriterion, HashSet<int>>> ReadLodgingMatches(LodgingSearchCriterion[] criteria, CancellationToken ct) =>
+        _lodgingFacts.ReadMatchesAsync(criteria, ct);
 
-        var calendar = await LodgingPlanner.ReadCalendar(_db, _ticketLodgingFacts, _convention, ct);
-        if (calendar.Nights.Length == 0)
-            return [];
-
-        var roomIds = criteria.Select(filter => filter.RoomId).Distinct().ToArray();
-        var assignments = await LodgingPlanner
-            .Assignments(_db, calendar.Nights)
-            .AsNoTracking()
-            .Where(item => item.RoomId.HasValue && roomIds.Contains(item.RoomId.Value))
-            .Select(item => new
-            {
-                item.RoomId,
-                item.Date,
-                item.ParticipantId,
-            })
-            .ToListAsync(ct);
-        var assignmentsByRoom = assignments.ToLookup(item => item.RoomId);
-        return criteria.ToDictionary(
-            filter => filter,
-            filter =>
-                assignmentsByRoom[filter.RoomId]
-                    .Where(item => filter.Night is null || item.Date == filter.Night)
-                    .Select(item => item.ParticipantId)
-                    .ToHashSet()
-        );
-    }
-
-    private async Task<LodgingSearchOptionsDto> ReadLodgingOptions(CancellationToken ct)
-    {
-        var calendar = await LodgingPlanner.ReadCalendar(_db, _ticketLodgingFacts, _convention, ct);
-        if (calendar.Nights.Length == 0)
-            return new LodgingSearchOptionsDto([], []);
-
-        var assignedRoomIds = LodgingPlanner
-            .Assignments(_db, calendar.Nights)
-            .Where(item => item.RoomId.HasValue)
-            .Select(item => item.RoomId);
-        var rooms = await _db
-            .Rooms.AsNoTracking()
-            .Where(room => room.AllowsSleeping || assignedRoomIds.Contains(room.Id))
-            .OrderBy(room => room.Name)
-            .ThenBy(room => room.Id)
-            .Select(room => new LodgingSearchRoomDto(room.Id, room.Name))
-            .ToListAsync(ct);
-        return new LodgingSearchOptionsDto(rooms, calendar.Nights);
-    }
+    private Task<LodgingSearchOptionsDto> ReadLodgingOptions(CancellationToken ct) =>
+        _lodgingFacts.ReadOptionsAsync(ct);
 
     [HttpGet("options")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

@@ -1,13 +1,11 @@
+using Fastasys.ApiService.Workflows.RoomLodging;
 using System.Text.Json;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Rooms.Attributes;
 using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Fastasys.ApiService.Modules.Rooms.Domain;
-using Fastasys.ApiService.Modules.Tickets.Contracts;
-using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Fastasys.ApiService.Modules.Rooms.Catalog;
@@ -27,9 +25,9 @@ public enum SaveRoomStatus
 }
 
 public sealed record SaveRoomResult(SaveRoomStatus Status, RoomDto? Room = null,
-    LodgingConflict[]? Conflicts = null, string? ImpactToken = null);
+    RoomCapacityConflict[]? Conflicts = null, string? ImpactToken = null);
 
-public sealed class SaveRoom(FastasysDbContext db, IOptions<ConventionOptions> convention, IRoomLodgingFacts lodgingFacts, ITicketLodgingFacts ticketFacts)
+public sealed class SaveRoom(FastasysDbContext db, IRoomLodgingImpact lodgingImpact)
 {
     public async Task<SaveRoomResult> ReadImpactAsync(int id, int? sleepingCapacity, CancellationToken ct)
     {
@@ -42,21 +40,17 @@ public sealed class SaveRoom(FastasysDbContext db, IOptions<ConventionOptions> c
         var current = RoomCatalogRules.EffectiveSleepingCapacity(room.AllowsSleeping, room.SleepingCapacity);
         var target = sleepingCapacity ?? 0;
         var conflicts = target < current ? await CapacityImpact(id, target, ct) : [];
-        return new(SaveRoomStatus.Saved, Conflicts: conflicts, ImpactToken: LodgingPlanner.ImpactToken(id, current, target, conflicts));
+        return new(SaveRoomStatus.Saved, Conflicts: conflicts, ImpactToken: RoomImpactRules.ImpactToken(id, current, target, conflicts));
     }
 
-    private async Task<LodgingConflict[]> CapacityImpact(int id, int target, CancellationToken ct)
-    {
-        var calendar = await LodgingPlanner.ReadCalendar(db, ticketFacts, convention.Value, ct);
-        return await LodgingPlanner.FindConflicts(db, lodgingFacts, calendar.Nights, ct, id, target);
-    }
+    private Task<RoomCapacityConflict[]> CapacityImpact(int id, int target, CancellationToken ct) => lodgingImpact.ReadAsync(id, target, ct);
 
     public async Task<SaveRoomResult> ExecuteAsync(int? id, RoomFieldsDto dto, CancellationToken ct)
     {
         if (!RoomCatalogRules.TryReadFields(dto.Name, dto.Location, dto.Capacity, dto.Description, out var fields))
             return new(SaveRoomStatus.InvalidRoom);
 
-        await using var transaction = await LodgingWrites.Begin(db, ct);
+        await using var transaction = await LodgingWriteTransaction.Begin(db, ct);
         try
         {
             var room = id.HasValue
@@ -73,7 +67,7 @@ public sealed class SaveRoom(FastasysDbContext db, IOptions<ConventionOptions> c
             var roomType = dto.LodgingRoomType is null ? room.LodgingRoomType : dto.LodgingRoomType.Trim().ToLowerInvariant();
             if (roomType == "")
                 roomType = null;
-            if (roomType is not null && !LodgingPlanner.IsRoomType(roomType))
+            if (roomType is not null && !RoomImpactRules.IsRoomType(roomType))
                 return new(SaveRoomStatus.InvalidLodgingRoomType);
 
             var targetCapacity = sleepingCapacity ?? 0;
@@ -89,7 +83,7 @@ public sealed class SaveRoom(FastasysDbContext db, IOptions<ConventionOptions> c
                 var conflicts = await CapacityImpact(existingId, targetCapacity, ct);
                 if (conflicts.Length > 0)
                 {
-                    var impactToken = LodgingPlanner.ImpactToken(existingId, RoomCatalogRules.EffectiveSleepingCapacity(room.AllowsSleeping, room.SleepingCapacity), targetCapacity, conflicts);
+                    var impactToken = RoomImpactRules.ImpactToken(existingId, RoomCatalogRules.EffectiveSleepingCapacity(room.AllowsSleeping, room.SleepingCapacity), targetCapacity, conflicts);
                     if (dto.LodgingImpactToken != impactToken)
                         return new(SaveRoomStatus.CapacityConfirmationRequired, Conflicts: conflicts, ImpactToken: impactToken);
                 }

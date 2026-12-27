@@ -47,5 +47,6 @@ public static class RoomsModule
         services.AddScoped<IRoomBookingFacts, RoomCatalog>()
             .AddScoped<IRoomLodgingFacts, RoomCatalog>()
             .AddScoped<IRoomActivityProjection, RoomActivityProjection>()
+            .AddScoped<IRoomLodgingImpact, RoomLodgingImpact>()
             .AddScoped<SaveRoom>();
 }

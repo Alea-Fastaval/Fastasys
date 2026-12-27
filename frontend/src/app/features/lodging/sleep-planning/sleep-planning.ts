@@ -1,4 +1,5 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
+import { LodgingApi } from '../lodging-api';
 import { Component, computed, DestroyRef, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -24,7 +25,6 @@ import {
 } from './sleep-planning-model';
 import { SleepPlanningStatus } from './sleep-planning-status';
 
-const endpoint = '/api/lodging';
 type Filter = 'special' | 'all' | 'groups' | 'conflicts';
 type NoteKey = keyof typeof sleepCopy.da;
 const noSnapshot: LodgingSnapshot = { nights: [], rooms: [], participants: [], assignments: [], conflicts: [] };
@@ -36,7 +36,7 @@ const noSnapshot: LodgingSnapshot = { nights: [], rooms: [], participants: [], a
   styleUrl: './sleep-planning.scss',
 })
 export class SleepPlanningComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(LodgingApi);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(TranslationService);
   private readonly notifications = inject(Notifications);
@@ -231,8 +231,8 @@ export class SleepPlanningComponent implements OnInit {
     if (this.loading() || this.saving()) return;
     this.loading.set(true);
     this.loadError.set(false);
-    this.http
-      .get<LodgingSnapshot>(endpoint)
+    this.api
+      .planner()
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: snapshot => {
@@ -398,7 +398,7 @@ export class SleepPlanningComponent implements OnInit {
 
   protected unlink(member: LodgingParticipant): void {
     if (!this.mayEdit() || this.saving()) return;
-    this.mutate(this.http.delete<LodgingSnapshot>(endpoint + '/groups/members/' + member.id), 'groupLinkFailed', false);
+    this.mutate(this.api.unlink(member.id), 'groupLinkFailed', false);
   }
 
   protected selectGroupRoom(roomId: number | null): void {
@@ -420,13 +420,13 @@ export class SleepPlanningComponent implements OnInit {
 
   protected applyDefaults(): void {
     if (!this.mayEdit() || !this.defaultRoom() || this.saving() || this.drafts().length) return;
-    this.mutate(this.http.post<LodgingSnapshot>(endpoint + '/defaults', {}), 'failed', false);
+    this.mutate(this.api.defaults(), 'failed', false);
     this.confirmingDefaults.set(false);
   }
 
   protected save(): void {
     if (this.cannotSave()) return;
-    this.mutate(this.http.put<LodgingSnapshot>(endpoint + '/assignments', { changes: this.drafts() }), 'failed', true);
+    this.mutate(this.api.saveAssignments(this.drafts()), 'failed', true);
   }
 
   protected showConflictSummary(): void {
@@ -463,11 +463,7 @@ export class SleepPlanningComponent implements OnInit {
 
   private linkGroup(participantId: number, targetId: number, allowMerge: boolean): void {
     if (!this.mayEdit() || this.saving()) return;
-    this.mutate(
-      this.http.post<LodgingSnapshot>(endpoint + '/groups', { participantIds: [participantId, targetId], allowMerge }),
-      'groupLinkFailed',
-      false,
-    );
+    this.mutate(this.api.link([participantId, targetId], allowMerge), 'groupLinkFailed', false);
     this.mergeTargetId.set(null);
     this.groupSearch.set('');
   }

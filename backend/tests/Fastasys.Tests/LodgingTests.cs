@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Lodging.Contracts;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
@@ -79,7 +81,11 @@ public sealed class LodgingTests : IAsyncDisposable
         using var cleared = await SaveAsync(editor, assigned with { RoomId = null, State = "pending" });
         Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
 
-        var url = $"/api/log/audit?target={participantId}";
+        // The global target filter also matches another entity with the same numeric id.
+        // Scope this scenario to the uniquely authenticated editor, while retaining the participant-prefix filter.
+        var identity = await editor.GetFromJsonAsync<JsonElement>("/api/auth/me", Ct);
+        var actorId = identity.GetProperty("userId").GetString();
+        var url = $"/api/log/audit?target={participantId}&actor={actorId}";
         var history = await editor.GetFromJsonAsync<LogPage<AuditLogRow>>(url, Ct);
         Assert.Equal(2, history!.Total);
         Assert.All(history.Items, row =>

@@ -1,10 +1,12 @@
+using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Participants.Profile;
 
-internal sealed class ParticipantEligibility(FastasysDbContext db) : IParticipantEligibility
+internal sealed class ParticipantEligibility(FastasysDbContext db) : IParticipantEligibility, IParticipantLodgingFacts
 {
     public async Task<ParticipantHandoutFact?> ReadHandoutIdentityAsync(int participantId, CancellationToken ct)
     {
@@ -26,4 +28,24 @@ internal sealed class ParticipantEligibility(FastasysDbContext db) : IParticipan
 
     public Task<int> CountActiveAsync(IReadOnlyCollection<int> participantIds, CancellationToken ct) =>
         db.Participants.CountAsync(p => participantIds.Contains(p.Id) && !p.IsAnnulled, ct);
+    public async Task<IReadOnlyList<ParticipantLodgingFact>> ReadPlanningPeopleAsync(int[] participantIds, int[] assignedParticipantIds, DateOnly firstNight, CancellationToken ct)
+    {
+        var people = await db.Participants.AsNoTracking().Where(person => participantIds.Contains(person.Id) && (!person.IsAnnulled || assignedParticipantIds.Contains(person.Id)))
+            .Select(person => new
+            {
+                person.Id,
+                person.FirstName,
+                person.LastName,
+                person.Nickname,
+                person.BirthDate,
+                person.SleepingNote,
+                person.CommentNote,
+                person.SleepingAreas,
+                person.IsAnnulled,
+            }).ToArrayAsync(ct);
+        return people.Select(person => new ParticipantLodgingFact(person.Id,
+            Participant.DisplayName(person.FirstName, person.LastName, person.Nickname),
+            ParticipantRules.AgeOn(person.BirthDate, firstNight), person.SleepingNote, person.CommentNote,
+            person.SleepingAreas.Select(SleepingAreaValues.KeyOf).Distinct().ToArray(), person.IsAnnulled)).ToArray();
+    }
 }

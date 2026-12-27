@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Lodging;
 using Fastasys.ApiService.Modules.Wear;
 using Fastasys.ApiService.Modules.Activities;
 using Fastasys.ApiService.Modules.Food;
@@ -18,5 +19,6 @@ public static class FastasysModules
             .AddParticipantsModule()
             .AddTicketsModule()
             .AddFoodModule()
-            .AddWearModule();
+            .AddWearModule()
+            .AddLodgingModule();
 }

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;

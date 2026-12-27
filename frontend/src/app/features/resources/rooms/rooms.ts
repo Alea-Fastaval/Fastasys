@@ -30,7 +30,7 @@ import { ButtonControl } from '../../../shared/components/button/button-control'
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { LODGING_VIEW } from '@shared/types/module-privileges';
-import { SleepPlanningStatus } from '@features/participants/public-api';
+import { SleepPlanningStatus } from '@features/lodging/public-api';
 import { ROOM_EDIT, ROOM_MAP_EDIT, ROOM_VIEW_PRIVILEGES } from '@shared/types/room-privileges';
 import {
   type MarkerPosition,

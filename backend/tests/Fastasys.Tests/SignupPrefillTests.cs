@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Text.Json.Nodes;
 using System.Text.Json;

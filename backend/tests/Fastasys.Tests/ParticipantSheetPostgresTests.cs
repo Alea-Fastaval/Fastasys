@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
@@ -99,7 +100,7 @@ public class ParticipantSheetPostgresTests
             });
         await db.SaveChangesAsync(ct);
 
-        var controller = new ParticipantSheetController(db, Options.Create(new ConventionOptions()), ParticipantModuleTestServices.Resolve<ITicketLodgingFacts>(db));
+        var controller = new ParticipantSheetController(db, ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions())));
         var sheet = Assert.IsType<ParticipantSheetDto>((await controller.Get(participant.Id, ct)).Value);
         Assert.Equal("Preview guest", sheet.DisplayName);
         Assert.False(sheet.IsBasedOnStaffCheckIn);
@@ -162,7 +163,7 @@ public class ParticipantSheetPostgresTests
             new RunSeat { Run = allocatedRun, Participant = attendee, Role = RunSeatRole.Player, SeatNumber = 1 });
         await db.SaveChangesAsync(ct);
 
-        var sheet = new ParticipantSheetController(db, Options.Create(new ConventionOptions()), ParticipantModuleTestServices.Resolve<ITicketLodgingFacts>(db));
+        var sheet = new ParticipantSheetController(db, ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions())));
         var checkIn = new CheckInController(new RecordArrival(db, Options.Create(new ConventionOptions()),
             TimeProvider.System, ParticipantModuleTestServices.Resolve<IArrivalFacts>(db)), NullLogger<CheckInController>.Instance);
         Assert.IsType<NotFoundResult>((await sheet.Get(attendee.Id, ct)).Result);

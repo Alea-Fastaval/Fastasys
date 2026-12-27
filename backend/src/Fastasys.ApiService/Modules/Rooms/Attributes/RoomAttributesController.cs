@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Workflows.RoomLodging;
 using System.Data;
 using System.Text.Json;
 using Fastasys.ApiService.Data;
@@ -42,7 +43,7 @@ public class RoomAttributesController(FastasysDbContext db) : ControllerBase
     [Authorize(Policy = "RoomEdit")]
     public async Task<IActionResult> DeleteDefinition(int id, CancellationToken ct)
     {
-        await using var transaction = await LodgingWrites.Begin(db, ct);
+        await using var transaction = await LodgingWriteTransaction.Begin(db, ct);
         var definition = await db.RoomAttributeDefinitions.FindAsync([id], ct);
         if (definition is null)
             return NotFound();
@@ -76,7 +77,7 @@ public class RoomAttributesController(FastasysDbContext db) : ControllerBase
             return BadRequest(new { code = "invalid_attribute_definition" });
 
         // Serialize with room edits, which validate the same definitions and options.
-        await using var transaction = await LodgingWrites.Begin(db, ct);
+        await using var transaction = await LodgingWriteTransaction.Begin(db, ct);
         try
         {
             var definition = id.HasValue ? await db.RoomAttributeDefinitions.FindAsync([id.Value], ct) : new RoomAttributeDefinition();

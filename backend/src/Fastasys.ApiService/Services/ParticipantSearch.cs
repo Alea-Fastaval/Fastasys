@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Lodging.Contracts;
 using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -87,7 +88,7 @@ public sealed record ParticipantCriteria
     public IReadOnlyList<TicketChoice>? Tickets { get; init; }
 }
 
-public sealed record LodgingSearchCriterion(int RoomId, DateOnly? Night = null);
+
 
 /// <summary>
 /// The participant searches of the previous system: the quick search in the page header (IndexController::main and

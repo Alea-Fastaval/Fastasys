@@ -2,9 +2,9 @@ using Fastasys.ApiService.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Workflows.RoomLodging;
 
-internal static class LodgingWrites
+internal static class LodgingWriteTransaction
 {
     // Serializes planner saves and capacity changes (also room-attribute edits through the same room write path)
     // across app instances. Use READ COMMITTED: the statements after acquiring the lock see the preceding commit.
