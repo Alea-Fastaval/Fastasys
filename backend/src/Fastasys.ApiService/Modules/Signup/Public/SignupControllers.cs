@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Signup.Load;
 using Fastasys.ApiService.Modules.Signup.Review;
 using Fastasys.ApiService.Modules.Signup.Settings;
@@ -39,7 +40,7 @@ namespace Fastasys.ApiService.Modules.Signup.Public;
 [EnableRateLimiting(SignupClientOptions.ReadRateLimit)]
 public class SignupController(
     FastasysDbContext db, SignupStatusReader statusReader, ITicketCatalog ticketCatalog,
-    IFoodCatalog foodCatalog, IWearCatalog wearCatalog, IActivitySignupFacts activityFacts,
+    IFoodCatalog foodCatalog, IWearCatalog wearCatalog, IActivitySignupFacts activityFacts, IOrganizerAreaFacts areaFacts,
     ReviewSignup review, ConfirmSignup confirm, LoadSignup load
 ) : ControllerBase
 {
@@ -273,7 +274,7 @@ public class SignupController(
     }
 
     private async Task<SignupPublicContent.MainConfigValues> MainConfigValuesAsync(CancellationToken ct) =>
-        await SignupEngineLoader.MainConfigValuesAsync(db, ticketCatalog, await StatusAsync(ct), ct);
+        await SignupEngineLoader.MainConfigValuesAsync(db, ticketCatalog, areaFacts, await StatusAsync(ct), ct);
 
     private static SignupTexts Texts(string? english, string? danish) => new() { English = english, Danish = danish };
 }

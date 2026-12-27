@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.ReadProjections.Signup;
 using Fastasys.ApiService.Modules.Signup.Forms;
@@ -2476,7 +2477,7 @@ public static class SignupEngine
             {
                 AddError("organizer", new JsonObject { ["type"] = "no_organizer_selection", ["id"] = "participant" });
             }
-            else if (participant.OrganizerAreaId is OrganizerArea.ScenarioAuthorId or OrganizerArea.BoardGameDesignerId)
+            else if (participant.OrganizerAreaId is OrganizerAreaIds.ScenarioAuthorId or OrganizerAreaIds.BoardGameDesignerId)
             {
                 participant.IsAuthorOrDesigner = true;
             }

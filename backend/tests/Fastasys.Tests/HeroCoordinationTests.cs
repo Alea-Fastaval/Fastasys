@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -175,7 +176,7 @@ public class HeroCoordinationTests
         await db.Database.MigrateAsync(Ct);
         var (shift, _, _, volunteer, other) = await SeedShifts(db);
         var room = new Room { Name = "Reference slice room" };
-        var designer = new Participant { FirstName = "Designer", OrganizerAreaId = OrganizerArea.BoardGameDesignerId };
+        var designer = new Participant { FirstName = "Designer", OrganizerAreaId = OrganizerAreaIds.BoardGameDesignerId };
         db.Participants.Add(designer);
 
         Schedule MakeSchedule(string title, DateTime start, DateTime end, bool exclusive = true) => new()

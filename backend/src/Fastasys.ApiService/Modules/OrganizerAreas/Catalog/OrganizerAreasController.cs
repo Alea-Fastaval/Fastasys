@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using System.ComponentModel.DataAnnotations;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -8,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.OrganizerAreas.Catalog;
 
 public record OrganizerAreaContactInput(int? UserId, [StringLength(150)] string? Name);
 
@@ -28,7 +29,7 @@ public record OrganizerAreaInput(
 [Route("api/organizer-areas")]
 [Authorize(Roles = RequireActiveAdminFilter.Role)]
 [TypeFilter(typeof(RequireActiveAdminFilter))]
-public class OrganizerAreasController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
+public class OrganizerAreasController(FastasysDbContext db, IOptions<ConventionOptions> convention, IAreaUsageFacts usage) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
@@ -37,12 +38,7 @@ public class OrganizerAreasController(FastasysDbContext db, IOptions<ConventionO
         var areas = await db.OrganizerAreas.AsNoTracking().Where(row => !row.IsArchived).OrderBy(row => row.NameDanish).ToListAsync(ct);
         var assignments = await db.OrganizerAreaYears.AsNoTracking().Include(row => row.Contacts).Where(row => row.Year == year)
             .ToDictionaryAsync(row => row.AreaId, ct);
-        var budgetStates = await db.FestivalBudgets.AsNoTracking().Where(row => row.Year == year && row.AreaId != null)
-            .Select(row => new { row.ScopeId, row.Stage, row.ApprovedRevision }).ToDictionaryAsync(row => row.ScopeId, ct);
-        var areasWithBudgets = await db.FestivalBudgets.AsNoTracking().Where(row => row.AreaId != null).Select(row => row.ScopeId)
-            .Distinct().ToListAsync(ct);
-        var areasWithParticipants = await db.Participants.AsNoTracking().Where(row => row.OrganizerAreaId.HasValue)
-            .Select(row => row.OrganizerAreaId!.Value).Distinct().ToListAsync(ct);
+        var dependencies = await usage.ReadAsync(year, ct);
         var areasWithAssignments = await db.OrganizerAreaYears.AsNoTracking()
             .Where(row => row.Contacts.Any() || row.Notes != null).Select(row => row.AreaId).Distinct().ToListAsync(ct);
         return Ok(new
@@ -50,15 +46,15 @@ public class OrganizerAreasController(FastasysDbContext db, IOptions<ConventionO
             year,
             rows = areas.Select(area =>
         {
-            var budget = budgetStates.GetValueOrDefault(area.Id);
+            var budget = dependencies.BudgetsThisYear.GetValueOrDefault(area.Id);
             return new
             {
                 area,
                 assignment = assignments.TryGetValue(area.Id, out var assignment) ? Map(assignment) : null,
                 budgetStage = budget?.Stage ?? "empty",
                 approvedRevision = budget?.ApprovedRevision ?? 0,
-                canRemove = !IsSystemArea(area.Id) && !areasWithBudgets.Contains(area.Id)
-                    && !areasWithParticipants.Contains(area.Id) && !areasWithAssignments.Contains(area.Id),
+                canRemove = !IsSystemArea(area.Id) && !dependencies.AreasWithBudgets.Contains(area.Id)
+                    && !dependencies.AreasWithParticipants.Contains(area.Id) && !areasWithAssignments.Contains(area.Id),
             };
         })
         });
@@ -85,8 +81,7 @@ public class OrganizerAreasController(FastasysDbContext db, IOptions<ConventionO
         var area = await db.OrganizerAreas.FindAsync([id], ct);
         if (area is null || area.IsArchived) return NotFound();
         if (input.Confirmation != area.NameDanish || IsSystemArea(id)
-            || await db.FestivalBudgets.AnyAsync(row => row.ScopeId == id, ct)
-            || await db.Participants.AnyAsync(row => row.OrganizerAreaId == id, ct)
+            || await usage.HasBudgetOrParticipantsAsync(id, ct)
             || await db.OrganizerAreaYears.AnyAsync(row => row.AreaId == id && (row.Contacts.Any() || row.Notes != null), ct))
             return Conflict();
         area.IsArchived = true;
@@ -164,7 +159,7 @@ public class OrganizerAreasController(FastasysDbContext db, IOptions<ConventionO
 
     private async Task<int?> CurrentYear(CancellationToken ct) => (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
 
-    private static bool IsSystemArea(int id) => id is OrganizerArea.ScenarioAuthorId or OrganizerArea.BoardGameDesignerId;
+    private static bool IsSystemArea(int id) => id is OrganizerAreaIds.ScenarioAuthorId or OrganizerAreaIds.BoardGameDesignerId;
 
     private static object Map(OrganizerAreaYear assignment) => new
     {

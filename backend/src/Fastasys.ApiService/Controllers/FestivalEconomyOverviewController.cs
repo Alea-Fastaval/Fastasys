@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Data;
 using System.Security.Claims;
@@ -14,7 +15,7 @@ namespace Fastasys.ApiService.Controllers;
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/economy/overview")]
-public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOptions<ConventionOptions> convention, IPaymentLedgerFacts payments) : ControllerBase
+public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOptions<ConventionOptions> convention, IPaymentLedgerFacts payments, IOrganizerAreaFacts areaFacts) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
@@ -27,8 +28,7 @@ public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOpt
         var active = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
         var budgets = await db.FestivalBudgets.AsNoTracking().Where(row => row.ApprovedRevision > 0)
             .Include(row => row.Revisions.Where(item => item.Action == "approve" || item.Action == "correct")).ToListAsync(ct);
-        var owners = await db.OrganizerAreas.AsNoTracking().ToDictionaryAsync(area => area.Id,
-            area => new { da = area.NameDanish, en = area.NameEnglish }, ct);
+        var owners = (await areaFacts.ReadAsync(null, ct)).ToDictionary(area => area.Id, area => new { da = area.NameDanish, en = area.NameEnglish });
         var allocations = await db.FestivalReceiptAllocations.AsNoTracking()
             .Where(item => item.Receipt.PostedAtUtc.HasValue && !item.Receipt.VoidedAtUtc.HasValue)
             .GroupBy(item => new { item.Receipt.Year, item.ScopeId, item.BudgetLineId, item.Post })
@@ -102,8 +102,7 @@ public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOpt
         var approved = await db.FestivalBudgets.AsNoTracking().Where(row => row.ApprovedRevision > 0 &&
             (row.Year == baselineYear || row.Year == active))
             .Include(row => row.Revisions.Where(item => item.Action == "approve" || item.Action == "correct")).ToListAsync(ct);
-        var owners = await db.OrganizerAreas.AsNoTracking()
-            .ToDictionaryAsync(area => area.Id, area => new { da = area.NameDanish, en = area.NameEnglish }, ct);
+        var owners = (await areaFacts.ReadAsync(null, ct)).ToDictionary(area => area.Id, area => new { da = area.NameDanish, en = area.NameEnglish });
         var baseline = approved.Where(row => row.Year == baselineYear).ToArray();
         var current = approved.Where(row => row.Year == active).ToArray();
         var lines = baseline.SelectMany(plan => FestivalBudgetController.Approved(plan).Select(line => new

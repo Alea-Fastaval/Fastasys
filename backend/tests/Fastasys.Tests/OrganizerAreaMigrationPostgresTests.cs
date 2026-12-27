@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -60,7 +61,7 @@ public class OrganizerAreaMigrationPostgresTests
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync("20261212192731_LinkHeroForceAvailability", ct);
 
-        var existingId = OrganizerArea.ScenarioAuthorId;
+        var existingId = OrganizerAreaIds.ScenarioAuthorId;
         // The entity's new fields do not exist on the old schema.
         var existingName = await db.Database.SqlQueryRaw<string>(
             """SELECT "NameDanish" AS "Value" FROM organizer_areas WHERE "Id" = {0}""", existingId

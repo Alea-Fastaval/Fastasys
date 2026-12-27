@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Directory;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -66,6 +67,33 @@ public class OrganizerDirectoryTests
         Assert.IsType<BadRequestObjectResult>(await directory.Update(2, new(null, 3), Ct));
         Assert.IsType<BadRequestObjectResult>(await directory.Update(2, new(null, 4), Ct));
         Assert.IsType<NotFoundResult>(await directory.Update(3, new(null, 1), Ct));
+    }
+
+    [PostgresFact]
+    public async Task OpposingReportingEditsCannotBothCommit()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using (var seed = new FastasysDbContext(database.Options))
+        {
+            await seed.Database.MigrateAsync(Ct);
+            seed.Participants.AddRange(
+                new Participant { Id = 9871, FirstName = "First", CategoryId = ParticipantCategory.OrganizerId },
+                new Participant { Id = 9872, FirstName = "Second", CategoryId = ParticipantCategory.OrganizerId });
+            await seed.SaveChangesAsync(Ct);
+        }
+
+        await using var first = new FastasysDbContext(database.Options);
+        await using var second = new FastasysDbContext(database.Options);
+        var results = await Task.WhenAll(
+            new OrganizerDirectoryController(first).Update(9871, new(null, 9872), Ct),
+            new OrganizerDirectoryController(second).Update(9872, new(null, 9871), Ct));
+        Assert.Single(results.OfType<NoContentResult>());
+        Assert.Single(results, result => result is ConflictObjectResult or BadRequestObjectResult);
+
+        await using var verify = new FastasysDbContext(database.Options);
+        var links = await verify.Participants.AsNoTracking().Where(p => p.Id == 9871 || p.Id == 9872)
+            .Select(p => p.ReportsToOrganizerId).ToArrayAsync(Ct);
+        Assert.Single(links, link => link.HasValue);
     }
 
     [Fact]

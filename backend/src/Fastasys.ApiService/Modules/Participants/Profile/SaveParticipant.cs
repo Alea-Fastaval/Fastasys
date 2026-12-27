@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Globalization;
 using System.Text.Json;
@@ -12,7 +13,7 @@ namespace Fastasys.ApiService.Modules.Participants.Profile;
 public enum ProfileWriteOutcome { Saved, NotFound, Invalid, Conflict }
 public record ProfileWriteResult(ProfileWriteOutcome Outcome, int Id, string? Message = null);
 
-public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup games, IParticipantPaymentWrites payments)
+public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup games, IParticipantPaymentWrites payments, IOrganizerAreaFacts areaFacts)
 {
     private const int MaxTinyUnsigned = 255;
     private const int MinTinySigned = -128;
@@ -137,7 +138,7 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
 
     private Task<bool> IsKnownCountryAsync(string code) => _db.Countries.AnyAsync(c => c.Code == code);
 
-    private Task<bool> IsKnownOrganizerAreaAsync(int id) => _db.OrganizerAreas.AnyAsync(a => a.Id == id && !a.IsArchived);
+    private Task<bool> IsKnownOrganizerAreaAsync(int id) => areaFacts.IsActiveAsync(id);
 
     // The participant page and the forms only offer scenarios and board games (the previous system ParticipantModel::getGames)
     private Task<bool> IsKnownGameAsync(int id) =>

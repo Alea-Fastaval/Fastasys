@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -11,10 +12,10 @@ using Fastasys.ApiService.ReadProjections.Signup;
 
 namespace Fastasys.ApiService.Modules.Signup.Evaluation;
 
-public sealed class SignupEvaluation(FastasysDbContext db, ITicketCatalog ticketCatalog, IFoodCatalog foodCatalog, IWearCatalog wearCatalog, IActivitySignupFacts activityFacts)
+public sealed class SignupEvaluation(FastasysDbContext db, ITicketCatalog ticketCatalog, IFoodCatalog foodCatalog, IWearCatalog wearCatalog, IActivitySignupFacts activityFacts, IOrganizerAreaFacts areaFacts)
 {
     public Task<SignupEngine.Context> ReadContextAsync(SignupStatusDto status, string language, int? participantId, DateTime now, CancellationToken ct) =>
-        SignupEngineLoader.LoadAsync(db, ticketCatalog, foodCatalog, wearCatalog, activityFacts, status, language, participantId, now, ct);
+        SignupEngineLoader.LoadAsync(db, ticketCatalog, foodCatalog, wearCatalog, activityFacts, areaFacts, status, language, participantId, now, ct);
 
     // Share submit's full form and price evaluation, without its password attempt or submission writes.
     public async Task<(SignupSubmitResultDto Result, bool HasErrors)> EvaluateAsync(

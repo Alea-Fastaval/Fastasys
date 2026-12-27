@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Signup.Evaluation;
 using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -170,10 +171,10 @@ public static class SignupPrefill
             "organizer" => Tick(participant.OrganizerAreaId != null),
             // The previous system: the author collection, role for a scenario author and board for a board game designer
             "author" => Tick(
-                participant.IsAuthorOrDesigner && participant.OrganizerAreaId == OrganizerArea.ScenarioAuthorId
+                participant.IsAuthorOrDesigner && participant.OrganizerAreaId == OrganizerAreaIds.ScenarioAuthorId
             ),
             "designer" => Tick(
-                participant.IsAuthorOrDesigner && participant.OrganizerAreaId == OrganizerArea.BoardGameDesignerId
+                participant.IsAuthorOrDesigner && participant.OrganizerAreaId == OrganizerAreaIds.BoardGameDesignerId
             ),
             "fornavn" => participant.FirstName,
             "efternavn" => participant.LastName,

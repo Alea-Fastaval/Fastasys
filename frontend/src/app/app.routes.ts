@@ -34,10 +34,7 @@ import { HeroCoordinationComponent, heroCoordinationGuard } from './features/her
 import { HeroForceComponent } from './features/hero-force/hero-force';
 import { LoginComponent } from './features/login/login';
 import { ProfileComponent } from './features/profile/profile';
-import {
-  OrganizerDirectoryComponent,
-  organizerDirectoryGuard,
-} from './features/organizer-directory/organizer-directory';
+import { OrganizerDirectoryComponent, organizerDirectoryGuard } from '@features/organizer-areas/public-api';
 import { ParticipantsComponent } from './features/participants/participants';
 import { ActivitySettingsComponent } from './features/management/activity-settings/activity-settings';
 import { SignupSettingsComponent } from './features/signup/signup-settings/signup-settings';
@@ -474,9 +471,7 @@ export const routes: Routes = [
   {
     path: 'user-management/organizer-areas',
     loadComponent: () =>
-      import('./features/user-management/organizer-areas/organizer-areas').then(
-        module => module.OrganizerAreasComponent,
-      ),
+      import('./features/organizer-areas/catalog/organizer-areas').then(module => module.OrganizerAreasComponent),
     canActivate: [authGuard, adminManagementGuard],
     data: { page: ['nav.admin', 'organizerAreas.title'] },
   },

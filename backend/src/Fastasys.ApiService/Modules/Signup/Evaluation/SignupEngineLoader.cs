@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Modules.Signup.Contracts;
 using Fastasys.ApiService.Modules.Signup.Forms;
@@ -26,6 +27,7 @@ public static class SignupEngineLoader
         IFoodCatalog foodCatalog,
         IWearCatalog wearCatalog,
         IActivitySignupFacts activityFacts,
+        IOrganizerAreaFacts areaFacts,
         SignupStatusDto status,
         string language,
         int? participantId,
@@ -44,7 +46,7 @@ public static class SignupEngineLoader
             .ToDictionaryAsync(module => module.Key, module => module.Definition, ct);
 
         // The main module as the signup reads it, since the form's config rules compare its computed values
-        var mainValues = await MainConfigValuesAsync(db, ticketCatalog, status, ct);
+        var mainValues = await MainConfigValuesAsync(db, ticketCatalog, areaFacts, status, ct);
         var main = modules.TryGetValue(SignupPublicContent.MainConfigKey, out var mainDefinition)
             ? SignupPublicContent.MainConfig(mainDefinition, mainValues)
             : [];
@@ -151,21 +153,12 @@ public static class SignupEngineLoader
     public static async Task<SignupPublicContent.MainConfigValues> MainConfigValuesAsync(
         FastasysDbContext db,
         ITicketCatalog ticketCatalog,
+        IOrganizerAreaFacts areaFacts,
         SignupStatusDto status,
         CancellationToken ct
     )
     {
-        var organizerAreas = await db
-            .OrganizerAreas.AsNoTracking()
-            .Where(area => !area.IsArchived)
-            .OrderBy(area => area.Id)
-            .Select(area => new
-            {
-                area.Id,
-                area.NameDanish,
-                area.NameEnglish,
-            })
-            .ToListAsync(ct);
+        var organizerAreas = await areaFacts.ReadActiveAsync(ct);
         var countries = await db
             .Countries.AsNoTracking()
             .Select(country => new

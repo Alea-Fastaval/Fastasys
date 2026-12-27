@@ -487,12 +487,12 @@
     "suffixes": ["error", "info", "success", "warning"]
   },
   {
-    "source": "src/app/features/user-management/organizer-areas/organizer-areas.html",
+    "source": "src/app/features/organizer-areas/catalog/organizer-areas.html",
     "prefix": "organizerAreas.",
     "suffixes": ["actions", "areaAndSubcategory", "budgetStatus", "no", "year", "yes"]
   },
   {
-    "source": "src/app/features/organizer-directory/organizer-directory.html",
+    "source": "src/app/features/organizer-areas/directory/organizer-directory.html",
     "prefix": "organizerDirectory.",
     "suffixes": ["directoryChanged", "reportingCycle", "saveFailed", "unknownOrganizer"]
   },

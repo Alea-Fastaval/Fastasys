@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
@@ -28,7 +29,7 @@ public record ReceiptAction(Guid Stamp, [Required, RegularExpression("^(post|voi
 [ApiController]
 [Authorize]
 [Route("api/economy/receipts/{year:int}")]
-public class FestivalReceiptsController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock) : ControllerBase
+public class FestivalReceiptsController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock, IOrganizerAreaFacts areaFacts) : ControllerBase
 {
     private const int MaxFile = 5 * 1024 * 1024;
     internal const string Manage = "finance_receipt_manage";
@@ -50,7 +51,7 @@ public class FestivalReceiptsController(FastasysDbContext db, IOptions<Conventio
     {
         if (await Actor(ct) is null) return Forbid();
         var sources = await Sources(year, ct);
-        var names = await db.OrganizerAreas.AsNoTracking().ToDictionaryAsync(area => area.Id, area => area.NameDanish, ct);
+        var names = (await areaFacts.ReadAsync(null, ct)).ToDictionary(area => area.Id, area => area.NameDanish);
         return Ok(sources.OrderBy(item => item.Value.Line.Post).ThenBy(item => item.Value.Line.Title).Select(item => new
         {
             item.Key.ScopeId,

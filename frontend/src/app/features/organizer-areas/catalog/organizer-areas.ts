@@ -1,40 +1,11 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { OrganizerAreaApi, Area, AreaRow, Assignment, Contact, Person } from '../organizer-area-api';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Drawer, Modal, Table, Badge, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { FestivalYearService } from '@shared/services/festival-year.service';
 import { firstValueFrom } from 'rxjs';
-
-interface Contact {
-  userId: number | null;
-  name: string | null;
-}
-interface Assignment {
-  hagContacts: Contact[];
-  areaLeads: Contact[];
-  organizers?: Contact[];
-  notes: string | null;
-}
-interface Area {
-  nameDanish: string;
-  nameEnglish: string | null;
-  subcategory: string | null;
-  areaEmail: string | null;
-}
-interface AreaRow {
-  area: Area & { id: number };
-  assignment: Assignment | null;
-  budgetStage: 'empty' | 'draft' | 'submitted' | 'approved';
-  approvedRevision: number;
-  canRemove: boolean;
-}
-interface Person {
-  id: number;
-  name: string;
-}
-
-const endpoint = '/api/organizer-areas';
 
 @Component({
   selector: 'app-organizer-areas',
@@ -43,7 +14,7 @@ const endpoint = '/api/organizer-areas';
   styleUrl: './organizer-areas.scss',
 })
 export class OrganizerAreasComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(OrganizerAreaApi);
   private readonly festivalYear = inject(FestivalYearService);
   readonly rows = signal<AreaRow[]>([]);
   readonly people = signal<Person[]>([]);
@@ -58,7 +29,7 @@ export class OrganizerAreasComponent implements OnInit {
 
   ngOnInit() {
     void this.refresh();
-    void firstValueFrom(this.http.get<Person[]>(endpoint + '/people')).then(
+    void firstValueFrom(this.api.people()).then(
       people => this.people.set(people),
       () => this.error.set('organizerAreas.peopleError'),
     );
@@ -68,7 +39,7 @@ export class OrganizerAreasComponent implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const result = await firstValueFrom(this.http.get<{ year: number; rows: AreaRow[] }>(endpoint));
+      const result = await firstValueFrom(this.api.list());
       this.year.set(result.year);
       this.festivalYear.set(result.year);
       this.rows.set(result.rows);
@@ -144,9 +115,7 @@ export class OrganizerAreasComponent implements OnInit {
       const { organizers, ...details } = editor.input;
       const organizerUserIds = organizers.flatMap(contact => (contact.userId === null ? [] : [contact.userId]));
       const input = { ...details, organizerUserIds, year: this.year() };
-      await firstValueFrom(
-        editor.id === null ? this.http.post(endpoint, input) : this.http.put(endpoint + '/' + editor.id, input),
-      );
+      await firstValueFrom(this.api.save(editor.id, input));
       this.editor = null;
       await this.refresh();
     } catch (error) {
@@ -179,7 +148,7 @@ export class OrganizerAreasComponent implements OnInit {
     this.error.set('');
     try {
       await firstValueFrom(
-        this.http.post(endpoint + '/' + row.area.id + '/remove', {
+        this.api.remove(row.area.id, {
           confirmation: this.confirmation,
           year: this.year(),
         }),

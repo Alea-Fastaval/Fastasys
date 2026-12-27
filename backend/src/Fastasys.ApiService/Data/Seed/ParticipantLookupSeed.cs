@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Data.Entities;
 
 namespace Fastasys.ApiService.Data.Seed;
@@ -77,8 +78,8 @@ public static class ParticipantLookupSeed
 
     public static readonly OrganizerArea[] OrganizerAreas =
     [
-        new() { Id = OrganizerArea.ScenarioAuthorId, NameDanish = "Scenarieforfatter" },
-        new() { Id = OrganizerArea.BoardGameDesignerId, NameDanish = "Brætspilsdesigner" },
+        new() { Id = OrganizerAreaIds.ScenarioAuthorId, NameDanish = "Scenarieforfatter" },
+        new() { Id = OrganizerAreaIds.BoardGameDesignerId, NameDanish = "Brætspilsdesigner" },
         .. OtherAreas.Select((name, index) => new OrganizerArea { Id = index + 3, NameDanish = name }),
     ];
 }
