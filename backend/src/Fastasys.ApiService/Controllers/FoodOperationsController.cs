@@ -1,5 +1,6 @@
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,7 +29,7 @@ public class FoodOperationsController(FastasysDbContext db) : ControllerBase
         var serving = await FoodOrders.GetServing(db, servingId, ct);
         if (serving is null) return NotFound(new { code = "servingNotFound" });
 
-        var number = ParticipantRules.IdFromBarcode(lookup, serving.Date.Year) ??
+        var number = ParticipantBadge.IdFromBarcode(lookup, serving.Date.Year) ??
             (int.TryParse(lookup, out var participantId) ? participantId : 0);
         if (number is <= 0 or > int.MaxValue) return NotFound(new { code = "participantNotFound" });
         var participant = await db.Participants.AsNoTracking().SingleOrDefaultAsync(p => p.Id == number && !p.IsAnnulled, ct);

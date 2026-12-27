@@ -2,9 +2,13 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data.Seed;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Participants.CheckIn;
+using Fastasys.ApiService.Modules.Participants.IdCards;
+using Fastasys.ApiService.Modules.Participants.Profile;
+using Fastasys.ApiService.ReadProjections.Participants;
 using Fastasys.ApiService.Services;
 using Fastasys.Tests.testHelpers;
 

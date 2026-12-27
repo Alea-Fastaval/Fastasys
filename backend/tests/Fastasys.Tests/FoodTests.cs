@@ -1,7 +1,8 @@
 using System.Net.Http.Json;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.Mvc;
@@ -92,7 +93,7 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Equal(HttpStatusCode.Conflict, orderedTypeDelete.StatusCode);
         using var dateChange = await staff.PutAsJsonAsync($"/api/food/types/{dish.Id}", lunchDish with { ServingIds = [nextDay.Id] }, Ct);
         Assert.Equal(HttpStatusCode.Conflict, dateChange.StatusCode);
-        var lookup = root + $"/participants/{ParticipantRules.Ean8ForParticipant(seller.Id, date.Year)}";
+        var lookup = root + $"/participants/{ParticipantBadge.Ean8ForParticipant(seller.Id, date.Year)}";
         var sellerOrders = await staff.GetFromJsonAsync<FoodParticipantDto>(lookup, Ct);
         Assert.Equal(2, Assert.Single(sellerOrders!.Orders).Remaining);
         var tomorrow = await staff.GetFromJsonAsync<FoodParticipantDto>($"/api/food/servings/{nextDay.Id}/participants/{seller.Id}", Ct);

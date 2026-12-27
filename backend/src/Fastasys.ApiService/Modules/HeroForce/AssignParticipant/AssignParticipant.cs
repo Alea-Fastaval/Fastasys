@@ -1,7 +1,8 @@
 using System.Data;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -19,7 +20,8 @@ public enum AssignmentOutcome
 public sealed class AssignParticipant(
     FastasysDbContext db,
     TimeProvider clock,
-    IActivityBusyPeriods busyPeriods)
+    IActivityBusyPeriods busyPeriods,
+    IParticipantEligibility participants)
 {
     public async Task<AssignmentOutcome> ExecuteAsync(int shiftId, int participantId, CancellationToken ct)
     {
@@ -31,35 +33,29 @@ public sealed class AssignParticipant(
             var shift = await db.HeroForceShifts.AsNoTracking().SingleOrDefaultAsync(s => s.Id == shiftId, ct);
             if (shift is null)
                 return AssignmentOutcome.NotFound;
-            var participant = await db
-                .Participants.AsNoTracking()
-                .SingleOrDefaultAsync(p => p.Id == participantId && !p.IsAnnulled, ct);
-            if (participant is null)
+            if (!await participants.IsActiveAsync(participantId, ct))
                 return AssignmentOutcome.NotFound;
             var alreadyAssigned = await db.HeroForceShiftParticipants.AnyAsync(
-                a => a.ShiftId == shiftId && a.ParticipantId == participant.Id,
+                a => a.ShiftId == shiftId && a.ParticipantId == participantId,
                 ct
             );
             if (alreadyAssigned)
                 return AssignmentOutcome.Assigned;
 
-            var count = await (
-                from a in db.HeroForceShiftParticipants
-                join p in db.Participants on a.ParticipantId equals p.Id
-                where a.ShiftId == shiftId && !p.IsAnnulled
-                select a
-            ).CountAsync(ct);
+            var assignedIds = await db.HeroForceShiftParticipants.Where(a => a.ShiftId == shiftId)
+                .Select(a => a.ParticipantId).ToArrayAsync(ct);
+            var count = await participants.CountActiveAsync(assignedIds, ct);
             if (count >= shift.MaxParticipants)
                 return AssignmentOutcome.Full;
 
             var overlaps = await db.HeroForceShiftParticipants.AnyAsync(
                 a =>
-                    a.ParticipantId == participant.Id
+                    a.ParticipantId == participantId
                     && a.Shift.StartTime < shift.EndTime
                     && shift.StartTime < a.Shift.EndTime,
                 ct
             );
-            var periods = await busyPeriods.ReadActivePrimaryAsync(participant.Id, ct);
+            var periods = await busyPeriods.ReadActivePrimaryAsync(participantId, ct);
             if (
                 overlaps
                 || periods.Any(s => s.Start < shift.EndTime && shift.StartTime < s.End)
@@ -70,7 +66,7 @@ public sealed class AssignParticipant(
                 new HeroForceShiftParticipant
                 {
                     ShiftId = shiftId,
-                    ParticipantId = participant.Id,
+                    ParticipantId = participantId,
                     SignedUpAt = clock.GetUtcNow().UtcDateTime,
                 }
             );

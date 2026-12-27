@@ -1,8 +1,9 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using System.Text;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 
 namespace Fastasys.ApiService.Services;
 
@@ -102,7 +103,7 @@ public static partial class ParticipantSearch
     {
         var number = PhpIntval(query);
         if (number == 0) return null;
-        var id = ParticipantRules.IdFromBarcode(query, currentYear) ?? number;
+        var id = ParticipantBadge.IdFromBarcode(query, currentYear) ?? number;
         return id is > 0 and <= int.MaxValue && existingIds.Contains((int)id) ? (int)id : null;
     }
 
@@ -130,7 +131,7 @@ public static partial class ParticipantSearch
         var number = PhpIntval(term);
         if (number != 0)
         {
-            var id = ParticipantRules.IdFromBarcode(term, currentYear) ?? number;
+            var id = ParticipantBadge.IdFromBarcode(term, currentYear) ?? number;
             return p => like.Matches(p.PhoneNumber) || p.Id == id;
         }
 
@@ -202,7 +203,7 @@ public static partial class ParticipantSearch
         // ID: the id in a badge, or intval() of the text
         if (IsUsed(c.Id))
         {
-            var id = ParticipantRules.IdFromBarcode(c.Id, currentYear) ?? PhpIntval(c.Id!);
+            var id = ParticipantBadge.IdFromBarcode(c.Id, currentYear) ?? PhpIntval(c.Id!);
             yield return p => p.Id == id;
         }
 

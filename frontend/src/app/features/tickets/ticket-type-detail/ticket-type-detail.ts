@@ -5,7 +5,7 @@ import { TicketType } from '@shared/types';
 import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-import { priceText } from '../../participants/participant-price/participant-price';
+import { priceText } from '@features/participants/public-api';
 import { dayWithDate, hasAudience, hasOwnDay, translatedLongDay } from '../ticket-texts';
 
 // The previous system indgang/entry/:id: (showtype.phtml): Id, Type, Pris and Start, with a "ret/slet" link. The previous system's heading

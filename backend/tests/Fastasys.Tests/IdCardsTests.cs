@@ -1,6 +1,9 @@
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Participants.IdCards;
+using Fastasys.ApiService.Modules.Participants.Photo;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -344,7 +347,7 @@ public class IdCardsTests
 
         var first = cards[0];
         Assert.True(first.HasPhoto);
-        Assert.Equal(ParticipantRules.Ean8ForParticipant(42, 2027), first.Barcode);
+        Assert.Equal(ParticipantBadge.Ean8ForParticipant(42, 2027), first.Barcode);
         Assert.Equal(
             new Dictionary<IdCardDataSource, string>
             {

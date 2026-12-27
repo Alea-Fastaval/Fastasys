@@ -1,12 +1,13 @@
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Participants.IdCards;
 
 // One ID card to draw: the participant's template, whether they have a photo, their EAN-8 barcode number and the
 // texts the template's text items can show
@@ -95,7 +96,7 @@ public class IdCardsController : ControllerBase
                     p.Id,
                     p.TemplateId!.Value,
                     p.HasPhoto,
-                    ParticipantRules.Ean8ForParticipant(p.Id, year),
+                    ParticipantBadge.Ean8ForParticipant(p.Id, year),
                     new Dictionary<IdCardDataSource, string>
                     {
                         [IdCardDataSource.Id] = p.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),

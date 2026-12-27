@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.Extensions.Configuration;
 
@@ -169,18 +170,18 @@ public class ParticipantRulesTests
     [Fact]
     public void IdFromBarcode_ReadsTheIdFromAnEan8WithTheCurrentYear()
     {
-        var code = ParticipantRules.Ean8ForParticipant(1234, 2027);
+        var code = ParticipantBadge.Ean8ForParticipant(1234, 2027);
 
         // Weights 3,1,3,1,3,1,3 on 2701234 give 35, so the check digit is 5
         Assert.Equal("27012345", code);
-        Assert.Equal(1234, ParticipantRules.IdFromBarcode(code, 27));
+        Assert.Equal(1234, ParticipantBadge.IdFromBarcode(code, 27));
     }
 
     [Fact]
     public void IdFromBarcode_GivesSevenDigitsForAnEan8FromAnotherYear()
     {
         // The previous system EAN8ToNumber: when the year doesn't match, the first seven digits are the "id"
-        Assert.Equal(2701234, ParticipantRules.IdFromBarcode("27012345", 26));
+        Assert.Equal(2701234, ParticipantBadge.IdFromBarcode("27012345", 26));
     }
 
     [Theory]
@@ -192,7 +193,7 @@ public class ParticipantRulesTests
     [InlineData(null)]
     public void IdFromBarcode_IgnoresWhatIsNotABarcode(string? input)
     {
-        Assert.Null(ParticipantRules.IdFromBarcode(input, 27));
+        Assert.Null(ParticipantBadge.IdFromBarcode(input, 27));
     }
 
     [Fact]
@@ -200,8 +201,8 @@ public class ParticipantRulesTests
     {
         // The previous system numberToEAN13 doesn't count the first digit: odd positions 1-11 weigh 3 (2 and 4 give 18),
         // even positions 2-10 weigh 1 (1 and 3 give 4), so 000000001234 gets check digit 8
-        Assert.Equal(1234, ParticipantRules.IdFromBarcode("0000000012348", 27));
-        Assert.Null(ParticipantRules.IdFromBarcode("0000000012345", 27));
+        Assert.Equal(1234, ParticipantBadge.IdFromBarcode("0000000012348", 27));
+        Assert.Null(ParticipantBadge.IdFromBarcode("0000000012345", 27));
     }
 
     // The previous system Deltagere::isBusyBetween: a period is busy when it starts inside a busy period, ends inside one, or

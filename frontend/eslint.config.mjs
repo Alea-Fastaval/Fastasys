@@ -85,7 +85,7 @@ export default defineConfig(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [sharedUiImport, featureImport('activities|runs|resources/rooms')] },
+        { patterns: [sharedUiImport, featureImport('activities|runs|resources/rooms|participants|check-in')] },
       ],
     },
   },
@@ -93,14 +93,54 @@ export default defineConfig(
     files: ['src/app/features/activities/**/*.ts', 'src/app/features/runs/**/*.ts'],
     ignores: ['**/*.spec.ts', '**/*.test.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [sharedUiImport, featureImport('hero-force|resources/rooms')] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [sharedUiImport, featureImport('hero-force|resources/rooms|participants|check-in')] },
+      ],
     },
   },
   {
     files: ['src/app/features/resources/rooms/**/*.ts'],
     ignores: ['**/*.spec.ts', '**/*.test.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [sharedUiImport, featureImport('activities|runs|hero-force')] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [sharedUiImport, featureImport('activities|runs|hero-force|participants|check-in')] },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/participants/**/*.ts', 'src/app/features/id-cards/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [sharedUiImport, featureImport('activities|runs|hero-force|resources/rooms|check-in')] },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/check-in/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [sharedUiImport, featureImport('activities|runs|hero-force|resources/rooms|participants')] },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/**/*.ts'],
+    ignores: [
+      'src/app/features/{activities,runs,hero-force,resources/rooms,participants,id-cards,check-in}/**',
+      '**/*.spec.ts',
+      '**/*.test.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [sharedUiImport, featureImport('participants|check-in|id-cards')] },
+      ],
     },
   },
   {
