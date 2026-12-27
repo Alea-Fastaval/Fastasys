@@ -1,7 +1,9 @@
+using Fastasys.ApiService.Modules.Finance.Domain;
+using static Fastasys.ApiService.Modules.Finance.Domain.BudgetRules;
+using static Fastasys.ApiService.Modules.Finance.Budgets.BudgetSnapshots;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
-using System.Text.Json;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
@@ -11,18 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
-namespace Fastasys.ApiService.Controllers;
-
-public record BudgetLine(
-    Guid Id,
-    [Required, StringLength(120)] string Post,
-    [Required, StringLength(160)] string Title,
-    [RegularExpression("^(income|expense)$")] string Kind,
-    [Range(1, 100000)] int Quantity,
-    decimal UnitPrice,
-    [RegularExpression("^(required|optional)$")] string Priority,
-    [StringLength(1000)] string? Note
-);
+namespace Fastasys.ApiService.Modules.Finance.Budgets;
 
 public record BudgetCommand(
     Guid? Stamp,
@@ -36,8 +27,6 @@ public record BudgetCommand(
 [Route("api/economy/budgets/{year:int}")]
 public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionOptions> convention, IOrganizerAreaFacts areaFacts) : ControllerBase
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
     [HttpGet]
     public async Task<IActionResult> List([Range(2000, 2100)] int year, CancellationToken ct)
     {
@@ -110,35 +99,13 @@ public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionO
         var note = Clean(command.Note);
         var lines = Parse(plan.WorkingLines);
 
-        switch (command.Action)
-        {
-            case "save" or "submit" when plan.Stage == "draft":
-                if (!TryNormalize(command.Lines, out lines)) return BadRequest();
-                if (command.Action == "submit" && lines.Length == 0 && plan.ApprovedRevision == 0) return BadRequest();
-                plan.WorkingLines = Pack(lines);
-                if (command.Action == "submit") plan.Stage = "submitted";
-                break;
-            case "withdraw" when plan.Stage == "submitted":
-                plan.Stage = "draft";
-                break;
-            case "return" when plan.Stage == "submitted" && note is not null:
-                plan.Stage = "draft";
-                break;
-            case "approve" when plan.Stage == "submitted":
-                plan.Stage = "approved";
-                plan.ApprovedRevision++;
-                break;
-            case "revise" when plan.Stage == "approved":
-                plan.Stage = "draft";
-                break;
-            case "correct" when plan.Stage == "approved" && note is not null:
-                if (!TryNormalize(command.Lines, out lines)) return BadRequest();
-                plan.WorkingLines = Pack(lines);
-                plan.ApprovedRevision++;
-                break;
-            default:
-                return Conflict();
-        }
+        var transition = ChangeStage(plan.Stage, plan.ApprovedRevision, command.Action, note, command.Lines, lines);
+        if (transition.Outcome == BudgetChangeOutcome.Invalid) return BadRequest();
+        if (transition.Outcome == BudgetChangeOutcome.Conflict) return Conflict();
+        plan.Stage = transition.Stage;
+        plan.ApprovedRevision = transition.ApprovedRevision;
+        lines = transition.Lines;
+        if (transition.ReplaceLines) plan.WorkingLines = Pack(lines);
 
         if (command.Action != "save")
         {
@@ -225,48 +192,6 @@ public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionO
         };
     }
 
-    internal static BudgetLine[] Approved(FestivalBudget? plan) =>
-        Parse(plan?.Revisions.SingleOrDefault(row => row.Version == plan.ApprovedRevision && row.Action is "approve" or "correct")?.Lines);
-
-    private static BudgetTotals Totals(BudgetLine[] lines)
-    {
-        var income = lines.Where(row => row.Kind == "income").Sum(row => row.Quantity * row.UnitPrice);
-        var expense = lines.Where(row => row.Kind == "expense").Sum(row => row.Quantity * row.UnitPrice);
-        return new BudgetTotals(income, expense, income - expense);
-    }
-
-    private static PostSummary[] SummarizePosts(BudgetLine[] approved, BudgetLine[] working, IEnumerable<(string Post, decimal Amount)>? actual = null)
-    {
-        // Display grouping within a single scope and year, not a financial or cross-year identity.
-        var comparer = StringComparer.OrdinalIgnoreCase;
-        var approvedPosts = approved.GroupBy(line => line.Post, comparer).ToDictionary(group => group.Key, group => Totals(group.ToArray()), comparer);
-        var workingPosts = working.GroupBy(line => line.Post, comparer).ToDictionary(group => group.Key, group => Totals(group.ToArray()), comparer);
-        var bookedPosts = (actual ?? []).GroupBy(item => item.Post, comparer)
-            .ToDictionary(group => group.Key, group => group.Sum(item => item.Amount), comparer);
-        return approvedPosts.Keys.Concat(workingPosts.Keys).Concat(bookedPosts.Keys).Distinct(comparer)
-            .Order(StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("da-DK"), true))
-            .Select(name => new PostSummary(name, approvedPosts.GetValueOrDefault(name), workingPosts.GetValueOrDefault(name), bookedPosts.GetValueOrDefault(name)))
-            .ToArray();
-    }
-
-    private sealed record BudgetTotals(decimal Income, decimal Expense, decimal Net);
-    private sealed record PostSummary(string Name, BudgetTotals? Approved, BudgetTotals? Proposed, decimal BookedExpense);
-
-    private static bool TryNormalize(BudgetLine[]? input, out BudgetLine[] lines)
-    {
-        lines = [];
-        if (input is null || input.Length > 500 || input.Any(line => line is null
-            || line.Id == Guid.Empty || string.IsNullOrWhiteSpace(line.Post) || string.IsNullOrWhiteSpace(line.Title)
-            || line.Kind is not ("income" or "expense") || line.Priority is not ("required" or "optional")
-            || line.Quantity is < 1 or > 100000 || line.UnitPrice is < 0 or > 10000000 || decimal.Round(line.UnitPrice, 2) != line.UnitPrice || line.UnitPrice * line.Quantity > 1000000000)
-            || input.Select(row => row.Id).Distinct().Count() != input.Length) return false;
-        lines = input.Select(row => row with { Post = row.Post.Trim(), Title = row.Title.Trim(), Note = Clean(row.Note) }).ToArray();
-        return true;
-    }
-
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-    private static BudgetLine[] Parse(string? json) => json is null ? [] : JsonSerializer.Deserialize<BudgetLine[]>(json, Json) ?? [];
-    private static string Pack(BudgetLine[] lines) => JsonSerializer.Serialize(lines, Json);
     private sealed record Scope(int Id, string NameDanish, string? NameEnglish, string? Subcategory, bool Archived);
     private sealed record BudgetAccess(int ActorId, bool Review, bool ReadAll, int[] Areas, int[] EditableAreas)
     {

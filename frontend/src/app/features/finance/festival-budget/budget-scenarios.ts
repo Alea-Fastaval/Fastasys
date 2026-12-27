@@ -1,30 +1,11 @@
+import { FinanceApi, ScenarioLine as BudgetLine, ScenarioBaseline as Baseline } from '../finance-api';
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Button, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { firstValueFrom } from 'rxjs';
-
-interface BudgetLine {
-  scopeId: number;
-  id: string;
-  post: string;
-  title: string;
-  kind: 'income' | 'expense';
-  quantity: number;
-  unitPrice: number;
-  owner: { da: string; en: string | null } | null;
-}
-
-interface Baseline {
-  activeYear: number | null;
-  baselineYear: number | null;
-  hasBaseline: boolean;
-  approvedActiveNet: number | null;
-  lines: BudgetLine[];
-}
 
 interface EditableAmounts {
   quantity: number | null;
@@ -68,7 +49,7 @@ export function lineNet(kind: BudgetLine['kind'], inputs: EditableAmounts): numb
   styleUrl: './budget-scenarios.scss',
 })
 export class BudgetScenariosComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(FinanceApi);
   private readonly i18n = inject(TranslationService);
   protected readonly data = signal<Baseline | null>(null);
   protected readonly busy = signal(false);
@@ -101,7 +82,7 @@ export class BudgetScenariosComponent implements OnInit {
     this.busy.set(true);
     this.error.set(false);
     try {
-      this.data.set(await firstValueFrom(this.http.get<Baseline>('/api/economy/overview/scenario-baseline')));
+      this.data.set(await firstValueFrom(this.api.scenarioBaseline()));
     } catch {
       this.error.set(true);
     } finally {

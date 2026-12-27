@@ -1,9 +1,9 @@
-import { Checkbox } from '../../shared/components/checkbox/checkbox';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { FinanceApi, Receipt, Target, Action } from '../finance-api';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
-import { Drawer, Modal, Table, Badge, Button, Card, Input, Select, SelectChoice } from '@shared/components';
+import { Checkbox, Drawer, Modal, Table, Badge, Button, Card, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { FestivalYearService } from '@shared/services/festival-year.service';
@@ -14,33 +14,9 @@ import { RECEIPT_MANAGE } from '@shared/types/finance-privileges';
 export const receiptGuard: CanActivateFn = () =>
   inject(AuthService).hasPrivilege(RECEIPT_MANAGE) || inject(Router).createUrlTree(['/']);
 
-interface Target {
-  scopeId: number;
-  budgetLineId: string;
-  post: string;
-  title: string;
-  owner: string | null;
-}
 interface Allocation {
   key: string;
   amount: number;
-}
-interface Receipt {
-  id: number;
-  reference: string;
-  stamp: string;
-  date: string;
-  description: string;
-  purchaser: string;
-  note: string | null;
-  amount: number;
-  isPersonalExpense: boolean;
-  postedAtUtc: string | null;
-  voidedAtUtc: string | null;
-  voidReason: string | null;
-  reimbursedOn: string | null;
-  attachment: string | null;
-  allocations: { scopeId: number; budgetLineId: string; post: string; lineTitle: string; amount: number }[];
 }
 interface Editor {
   row: Receipt | null;
@@ -52,8 +28,6 @@ interface Editor {
   isPersonalExpense: boolean;
   allocations: Allocation[];
 }
-type Action = 'post' | 'void' | 'reimburse';
-
 @Component({
   selector: 'app-festival-receipts',
   imports: [
@@ -74,7 +48,7 @@ type Action = 'post' | 'void' | 'reimburse';
   styleUrl: './festival-receipts.scss',
 })
 export class FestivalReceiptsComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(FinanceApi);
   private readonly festival = inject(FestivalYearService);
   private readonly i18n = inject(TranslationService);
   private readonly year = signal<number | null>(null);
@@ -114,8 +88,8 @@ export class FestivalReceiptsComponent implements OnInit {
       }
       this.year.set(year);
       const [rows, choices] = await Promise.all([
-        firstValueFrom(this.http.get<Receipt[]>(this.url())),
-        firstValueFrom(this.http.get<Target[]>(this.url('/budget-lines'))),
+        firstValueFrom(this.api.receipts(this.year())),
+        firstValueFrom(this.api.receiptTargets(this.year())),
       ]);
       this.rows.set(rows);
       this.choices.set(choices);
@@ -161,17 +135,13 @@ export class FestivalReceiptsComponent implements OnInit {
           return { scopeId: Number(scopeId), budgetLineId, amount: item.amount };
         }),
       };
-      editor.row = await firstValueFrom(
-        editor.row
-          ? this.http.put<Receipt>(this.url('/' + editor.row.id), body)
-          : this.http.post<Receipt>(this.url(), body),
-      );
+      editor.row = await firstValueFrom(this.api.saveReceipt(this.year(), editor.row?.id ?? null, body));
       this.accept(editor.row);
       if (this.selectedFile) {
         const form = new FormData();
         form.set('stamp', editor.row.stamp);
         form.set('file', this.selectedFile);
-        editor.row = await firstValueFrom(this.http.post<Receipt>(this.url('/' + editor.row.id + '/attachment'), form));
+        editor.row = await firstValueFrom(this.api.attachReceipt(this.year(), editor.row.id, form));
         this.accept(editor.row);
       }
       this.editor = null;
@@ -195,7 +165,7 @@ export class FestivalReceiptsComponent implements OnInit {
     if (!decision) return;
     await this.perform(async () => {
       const current = await firstValueFrom(
-        this.http.post<Receipt>(this.url('/' + decision.row.id + '/actions'), {
+        this.api.changeReceipt(this.year(), decision.row.id, {
           stamp: decision.row.stamp,
           action: decision.action,
           reason: this.reason || null,
@@ -209,9 +179,7 @@ export class FestivalReceiptsComponent implements OnInit {
 
   protected async download(row: Receipt): Promise<void> {
     await this.perform(async () => {
-      const blob = await firstValueFrom(
-        this.http.get(this.url('/' + row.id + '/attachment'), { responseType: 'blob' }),
-      );
+      const blob = await firstValueFrom(this.api.downloadReceipt(this.year(), row.id));
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = objectUrl;
@@ -247,9 +215,6 @@ export class FestivalReceiptsComponent implements OnInit {
 
   private accept(row: Receipt): void {
     this.rows.update(rows => [row, ...rows.filter(old => old.id !== row.id)].sort((a, b) => b.id - a.id));
-  }
-  private url(suffix = ''): string {
-    return '/api/economy/receipts/' + this.year() + suffix;
   }
   private sum(items: readonly { amount: number }[]): number {
     return items.reduce((total, item) => total + this.cents(item.amount), 0) / 100;

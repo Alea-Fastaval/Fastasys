@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Finance.Budgets;
+using Fastasys.ApiService.Modules.Finance.Domain;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
@@ -10,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Finance.Receipts;
 
 public record ReceiptAllocationInput(int ScopeId, Guid BudgetLineId, decimal Amount);
 public record ReceiptInput(
@@ -84,7 +86,7 @@ public class FestivalReceiptsController(FastasysDbContext db, IOptions<Conventio
         await using var stream = new MemoryStream((int)file.Length);
         await file.CopyToAsync(stream, ct);
         var bytes = stream.ToArray();
-        var extension = Extension(bytes);
+        var extension = ReceiptRules.Extension(bytes);
         if (extension is null) return BadRequest();
         var attachment = await db.FestivalReceiptAttachments.FindAsync([id], ct);
         if (attachment is null)
@@ -158,12 +160,7 @@ public class FestivalReceiptsController(FastasysDbContext db, IOptions<Conventio
         var actor = await Actor(ct);
         if (actor is null) return Forbid();
         if (!await IsActiveYear(year, ct)) return Conflict();
-        if (input.Date == default || input.Date > CopenhagenToday() || !Money(input.Amount) ||
-            string.IsNullOrWhiteSpace(input.Description) || string.IsNullOrWhiteSpace(input.Purchaser) ||
-            input.Allocations.Any(item => item is null || !Money(item.Amount)) ||
-            input.Allocations.Sum(item => item.Amount) > input.Amount ||
-            input.Allocations.Select(item => (item.ScopeId, item.BudgetLineId)).Distinct().Count() != input.Allocations.Length)
-            return BadRequest();
+        if (!ReceiptRules.IsValidDraft(input, CopenhagenToday())) return BadRequest();
 
         var row = id is int value ? await Find(year, value, ct) : new FestivalReceipt
         {
@@ -217,7 +214,7 @@ public class FestivalReceiptsController(FastasysDbContext db, IOptions<Conventio
     {
         var budgets = await db.FestivalBudgets.AsNoTracking().Where(row => row.Year == year && row.ApprovedRevision > 0)
             .Include(row => row.Revisions.Where(item => item.Action == "approve" || item.Action == "correct")).ToListAsync(ct);
-        return budgets.SelectMany(row => FestivalBudgetController.Approved(row).Where(line => line.Kind == "expense")
+        return budgets.SelectMany(row => BudgetSnapshots.Approved(row).Where(line => line.Kind == "expense")
             .Select(line => (row.ScopeId, row.ApprovedRevision, Line: line)))
             .ToDictionary(item => (item.ScopeId, item.Line.Id), item => (item.ApprovedRevision, item.Line));
     }
@@ -237,7 +234,6 @@ public class FestivalReceiptsController(FastasysDbContext db, IOptions<Conventio
     private async Task<bool> IsActiveYear(int year, CancellationToken ct) =>
         (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year == year;
     private DateOnly CopenhagenToday() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(clock.GetUtcNow(), "Europe/Copenhagen").DateTime);
-    private static bool Money(decimal amount) => amount is > 0 and <= 1000000000 && decimal.Round(amount, 2) == amount;
     private static string Reference(int year, int id) => $"BIL-{year}-{id:D4}";
 
     private async Task<bool> Store(CancellationToken ct)
@@ -245,14 +241,6 @@ public class FestivalReceiptsController(FastasysDbContext db, IOptions<Conventio
         try { await db.SaveChangesAsync(ct); return true; }
         catch (DbUpdateConcurrencyException) { return false; }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { return false; }
-    }
-
-    private static string? Extension(ReadOnlySpan<byte> bytes)
-    {
-        if (bytes.StartsWith("%PDF-"u8)) return "pdf";
-        if (bytes.StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })) return "png";
-        if (bytes.StartsWith(new byte[] { 255, 216, 255 })) return "jpg";
-        return null;
     }
 
     private static object Summary(FestivalReceipt row, string? extension) => new

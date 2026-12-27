@@ -1,6 +1,6 @@
 using System.Security.Claims;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Security;
 
 internal static class AccountingAccess
 {

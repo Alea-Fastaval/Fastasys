@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Finance.Budgets;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Data;
@@ -9,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Finance.Reporting;
 
 [ApiController]
 [Authorize]
@@ -42,7 +43,7 @@ public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOpt
             .Concat(manualBank.Keys).Concat(active.HasValue ? [active.Value] : Array.Empty<int>()).Distinct().OrderDescending().Select(year =>
         {
             var approved = budgets.Where(row => row.Year == year)
-                .SelectMany(row => FestivalBudgetController.Approved(row).Select(line => (row.ScopeId, Line: line))).ToArray();
+                .SelectMany(row => BudgetSnapshots.Approved(row).Select(line => (row.ScopeId, Line: line))).ToArray();
             var currentNames = approved.ToDictionary(item => (item.ScopeId, item.Line.Id), item => item.Line.Post);
             var forYear = allocations.Where(row => row.Year == year)
                 .Select(row => (row.ScopeId, Name: currentNames.GetValueOrDefault((row.ScopeId, row.BudgetLineId)) ?? row.Post, row.Amount))
@@ -105,7 +106,7 @@ public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOpt
         var owners = (await areaFacts.ReadAsync(null, ct)).ToDictionary(area => area.Id, area => new { da = area.NameDanish, en = area.NameEnglish });
         var baseline = approved.Where(row => row.Year == baselineYear).ToArray();
         var current = approved.Where(row => row.Year == active).ToArray();
-        var lines = baseline.SelectMany(plan => FestivalBudgetController.Approved(plan).Select(line => new
+        var lines = baseline.SelectMany(plan => BudgetSnapshots.Approved(plan).Select(line => new
         {
             plan.ScopeId,
             line.Id,
@@ -116,7 +117,7 @@ public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOpt
             line.UnitPrice,
             owner = owners.GetValueOrDefault(plan.ScopeId),
         })).OrderBy(line => line.Post, StringComparer.CurrentCultureIgnoreCase).ThenBy(line => line.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
-        var approvedActiveNet = current.Length == 0 ? (decimal?)null : current.SelectMany(FestivalBudgetController.Approved)
+        var approvedActiveNet = current.Length == 0 ? (decimal?)null : current.SelectMany(BudgetSnapshots.Approved)
             .Sum(line => (line.Kind == "income" ? 1 : -1) * line.Quantity * line.UnitPrice);
         if (tx is not null) await tx.CommitAsync(ct);
         return Ok(new { activeYear = active, baselineYear, hasBaseline = baseline.Length > 0, approvedActiveNet, lines });

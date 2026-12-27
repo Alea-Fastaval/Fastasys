@@ -26,6 +26,11 @@ internal sealed class TicketCatalog(FastasysDbContext db) : ITicketCatalog, IPar
         await db.ParticipantTickets.AsNoTracking().Where(t => t.ParticipantId == participantId)
             .Select(t => new TicketPriceFact(t.TicketType.Kind, t.TicketType.Price)).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<TicketAccountingFact>> ReadAccountingAsync(CancellationToken ct) =>
+        await db.ParticipantTickets.AsNoTracking().Where(t => !t.Participant.IsAnnulled)
+            .GroupBy(t => new { t.TicketType.Kind, t.TicketType.Name, t.TicketType.Price })
+            .Select(g => new TicketAccountingFact(g.Key.Kind, g.Key.Name, g.Count(), (decimal)g.Key.Price * g.Count())).ToListAsync(ct);
+
     public async Task<IReadOnlyDictionary<int, decimal>> ReadActiveChargesAsync(CancellationToken ct) =>
         await db.ParticipantTickets.AsNoTracking().Where(t => !t.Participant.IsAnnulled)
             .GroupBy(t => t.ParticipantId).Select(g => new { Id = g.Key, Amount = g.Sum(t => (decimal)t.TicketType.Price) })
