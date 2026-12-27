@@ -1,3 +1,5 @@
+using Fastasys.ApiService.ReadProjections.Activities;
+using Fastasys.ApiService.Modules.Activities.Programme;
 using Fastasys.ApiService.Modules.Activities.Authorization;
 using Fastasys.ApiService.Modules.Activities.Domain;
 using Fastasys.ApiService.Modules.Activities.Karma;
@@ -10,7 +12,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Activities.Pool;
 
 // The "Tilmeldinger" table under one schedule of the previous system activity page (visaktivitet.phtml, .afviklingsbox-signups)
 public record ScheduleSignupsDto(int ScheduleId, IReadOnlyList<SignupPoolRowDto> Signups);
@@ -21,7 +23,7 @@ public record ScheduleSignupsDto(int ScheduleId, IReadOnlyList<SignupPoolRowDto>
 // - Name is the chosen name (agreed 2026-11-21; the previous system shows fornavn and efternavn).
 // - Karma is the participant's current total, the same as the runs show (KarmaService).
 // - Age is null when the birth date is unknown.
-// - Language is "dk", "uk" or null (see SignupRules.LanguageFlag); ActivityLanguages is what the hover shows.
+// - Language is "dk", "uk" or null (see SignupPoolLanguage.LanguageFlag); ActivityLanguages is what the hover shows.
 // - DesiredActivitiesReached is the heart: null for none, true for a filled one, false for an empty one.
 // - Note is the participant's "Andre kommentarer"; only users who may edit participants get it (null otherwise).
 // - IsOnTeam rows are hidden. IsBusy and IsLocked rows can't be dragged; IsDoubleBooked rows get a dashed border.
@@ -92,10 +94,8 @@ public class ActivitySignupsController : ControllerBase
             .Select(w => new { w.ScheduleId, w.ParticipantId, w.Role, w.Priority })
             .ToListAsync();
         var participantIds = wishes.Select(w => w.ParticipantId).Distinct().ToList();
-        var participants = await _db.Participants
-            .AsNoTracking()
-            .Where(p => participantIds.Contains(p.Id))
-            .ToDictionaryAsync(p => p.Id);
+        var participants = await ActivityPoolParticipant.From(_db.Participants.AsNoTracking()
+            .Where(p => participantIds.Contains(p.Id)), mayReadNotes).ToDictionaryAsync(p => p.Id);
 
         // Seats on the activity's runs (on-team), all player seats (the heart) and all wishes with their times
         // (double bookings)
@@ -124,7 +124,7 @@ public class ActivitySignupsController : ControllerBase
                 Blocks = w.Schedule.AdditionalBlocks.Select(block => new ScheduleWindow(block.StartTime, block.EndTime)).ToList()
             })
             .ToListAsync();
-        var spots = await ParticipantSpots.LoadManyAsync(_db, participants.Values.ToList());
+        var spots = await ParticipantSpots.LoadManyAsync(_db, participants.Values.Select(p => p.SpotIdentity).ToList());
         var karma = TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User)
             ? await _karma.CalculateAsync(participantIds)
             : null;
@@ -165,7 +165,7 @@ public class ActivitySignupsController : ControllerBase
                         w.Priority,
                         karma?.GetValueOrDefault(p.Id),
                         ParticipantRules.AgeOn(p.BirthDate, today),
-                        SignupRules.LanguageFlag(p.ActivityLanguages),
+                        SignupPoolLanguage.LanguageFlag(p.ActivityLanguages),
                         p.ActivityLanguages,
                         p.DesiredActivities,
                         SignupRules.DesiredActivitiesReached(p.DesiredActivities, playerSeats.GetValueOrDefault(p.Id)),

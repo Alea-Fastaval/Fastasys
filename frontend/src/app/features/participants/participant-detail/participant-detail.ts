@@ -14,7 +14,7 @@ import { ParticipantWearComponent } from '../participant-wear/participant-wear';
 import { ParticipantEntranceFoodComponent } from '../participant-entrance-food/participant-entrance-food';
 import { ParticipantSleepingComponent } from '../participant-sleeping/participant-sleeping';
 import { ParticipantActivitiesComponent } from '../participant-activities/participant-activities';
-import { ParticipantActivitySignupsComponent } from '../participant-activity-signups/participant-activity-signups';
+import { ParticipantActivitySignupsComponent } from '@features/activities/public-api';
 import { ParticipantIdCardComponent } from '../participant-id-card/participant-id-card';
 import { ParticipantHeroTasksComponent } from '../participant-hero-tasks/participant-hero-tasks';
 import { ParticipantHeroSignupsComponent } from '../participant-hero-signups/participant-hero-signups';

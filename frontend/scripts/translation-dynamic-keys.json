@@ -539,7 +539,7 @@
     ]
   },
   {
-    "source": "src/app/features/participants/participant-seats/participant-seats.html",
+    "source": "src/app/features/activities/participant-seats/participant-seats.html",
     "prefix": "participants.activities.roles.",
     "suffixes": ["Designer"]
   },

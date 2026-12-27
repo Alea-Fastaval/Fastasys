@@ -1,5 +1,6 @@
+import { ParticipantActivityApi } from '../participant-activity-api';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -65,7 +66,7 @@ export function canAddSeat(
   styleUrl: './participant-seats.scss',
 })
 export class ParticipantSeatsComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly activityApi = inject(ParticipantActivityApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
@@ -85,7 +86,7 @@ export class ParticipantSeatsComponent implements OnInit {
   public readonly runOptionDisabled = runOptionDisabled;
 
   public ngOnInit(): void {
-    this.http.get<ParticipantSeats>(`/api/participants/${this.participantId}/seats`).subscribe({
+    this.activityApi.seats(this.participantId).subscribe({
       next: page => {
         this.page.set(page);
         this.seats.set(page.seats);
@@ -187,7 +188,7 @@ export class ParticipantSeatsComponent implements OnInit {
       seats: this.seats().map(seat => ({ runId: seat.runId, role: seat.role })),
     };
     this.busy.set(true);
-    this.http.put<UpdateParticipantSeatsResult>(`/api/participants/${this.participantId}/seats`, dto).subscribe({
+    this.activityApi.updateSeats(this.participantId, dto).subscribe({
       next: result => {
         const { type, key } = updateMessage(result);
         this.backToParticipant(type, key);

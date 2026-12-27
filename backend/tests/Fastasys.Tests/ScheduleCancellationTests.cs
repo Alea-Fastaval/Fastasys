@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Activities.Wishes;
+using Fastasys.ApiService.Modules.Activities.Seats;
+using Fastasys.ApiService.Modules.Activities.Runs;
 using Fastasys.ApiService.Modules.Activities.Karma;
 using Fastasys.ApiService.Modules.Activities.Catalog;
 using Fastasys.ApiService.Modules.Activities.Contracts;

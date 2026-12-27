@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Activities.Wishes;
+using Fastasys.ApiService.Modules.Activities.Programme;
+using Fastasys.ApiService.ReadProjections.Activities;
 using Fastasys.ApiService.Modules.Activities.Authorization;
 using Fastasys.ApiService.Modules.Activities.Schedules;
 using Fastasys.ApiService.Modules.Activities.Domain;
@@ -11,7 +14,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Activities.Seats;
 
 // The previous system deltager/updateaktivitet/:id: ("Opdater Aktiviteter", the "Ret/slet" link of the Aktiviteter box)
 public record ParticipantSeatsDto(
@@ -98,11 +101,11 @@ public class ParticipantSeatsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<ParticipantSeatsDto>> Get(int participantId)
     {
-        var participant = await _db.Participants.AsNoTracking().FirstOrDefaultAsync(p => p.Id == participantId);
+        var participant = await ActivityParticipantFacts.From(_db.Participants.AsNoTracking().Where(p => p.Id == participantId)).FirstOrDefaultAsync();
         if (participant == null) return NotFound(new { message = "Participant not found" });
         if (participant.IsActivityLocked) return Conflict(Locked);
 
-        var spots = await ParticipantSpots.LoadAsync(_db, participant);
+        var spots = await ParticipantSpots.LoadAsync(_db, participant.SpotIdentity);
         var busy = ParticipantSpots.BusyPeriods(spots).ToList();
 
         var seats = spots
@@ -241,7 +244,7 @@ public class ParticipantSeatsController : ControllerBase
             return BadRequest(new { message = "A run is listed more than once" });
         }
 
-        var participant = await _db.Participants.AsNoTracking().FirstOrDefaultAsync(p => p.Id == participantId);
+        var participant = await ActivityParticipantFacts.From(_db.Participants.AsNoTracking().Where(p => p.Id == participantId)).FirstOrDefaultAsync();
         if (participant == null) return NotFound(new { message = "Participant not found" });
         if (participant.IsActivityLocked) return Conflict(Locked);
 

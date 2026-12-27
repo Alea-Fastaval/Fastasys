@@ -167,44 +167,6 @@ public record ParticipantIdCardDto(string? PhotoUrl, int? TemplateId, string? Te
 public record IdCardTemplateOptionDto(int Id, string Name);
 
 // One row of the Aktivitetstilmeldinger box of the previous system participant page (visdeltager.phtml, .activity-signup):
-// Aktivitet ("Title / TitleEnglish", linked to the activity), Tid ("Onsdag 10:00 -> Onsdag 14:00"), Prio and S / SL.
-// Priority is shown as it is: 1-4 for players, and 0 (from the previous system signup) or 1 for game masters.
-public record ParticipantActivitySignupDto(
-    int ActivityId,
-    string Title,
-    string TitleEnglish,
-    int ScheduleId,
-    DateTime Start,
-    DateTime End,
-    int Priority,
-    RunSeatRole Role);
-
-// What the participant is on a row of the Aktiviteter box (the previous system pladser.type): "spiller", "spilleder", or
-// "designer" for a designer's own game
-[JsonConverter(typeof(JsonStringEnumConverter<ParticipantActivityRole>))]
-public enum ParticipantActivityRole
-{
-    Player,
-    GameMaster,
-    Designer
-}
-
-// One row of the Aktiviteter box of the previous system participant page (visdeltager.phtml, .aktivitetboxen):
-// Aktivitet (Title, linked to the activity), Tid ("Onsdag 10:00 -> Onsdag 14:00"), S / SL (Role), Hold (RunNumber,
-// linked to the run) and Sted ("RoomName, RoomLocation").
-// The rows of a board game designer's own game and of the activities with automatic signup have no run, so RunId and
-// RunNumber are null and the room is the schedule's meeting room, which can be missing.
-public record ParticipantActivityDto(
-    int ActivityId,
-    string Title,
-    DateTime Start,
-    DateTime End,
-    ParticipantActivityRole Role,
-    int? RunId,
-    int? RunNumber,
-    string? RoomName,
-    string? RoomLocation);
-
 // The line of the Indgang/Mad box a ticket is shown on
 [JsonConverter(typeof(JsonStringEnumConverter<TicketLine>))]
 public enum TicketLine
@@ -327,13 +289,14 @@ public class ParticipantsController : ControllerBase
     private readonly ILodgingReadFacts _lodgingFacts;
     private readonly IWearOrderFacts _wearFacts;
     private readonly IHeroAvailabilityFacts _heroFacts;
+    private readonly IActivityProgrammeFacts _programmeFacts;
 
     public ParticipantsController(
         FastasysDbContext db,
         IAuthorizationService authorization,
         ILogger<ParticipantsController> logger,
         IOptions<ConventionOptions> convention,
-        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IPaymentPriceFacts priceFacts, ILodgingReadFacts lodgingFacts, IPaymentLedgerFacts payments, IWearOrderFacts wearFacts, IOrganizerAreaFacts areaFacts, IHeroAvailabilityFacts heroFacts)
+        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IPaymentPriceFacts priceFacts, ILodgingReadFacts lodgingFacts, IPaymentLedgerFacts payments, IWearOrderFacts wearFacts, IOrganizerAreaFacts areaFacts, IHeroAvailabilityFacts heroFacts, IActivityProgrammeFacts programmeFacts)
     {
         _db = db;
         _authorization = authorization;
@@ -347,6 +310,7 @@ public class ParticipantsController : ControllerBase
         _areaFacts = areaFacts;
         _wearFacts = wearFacts;
         _heroFacts = heroFacts;
+        _programmeFacts = programmeFacts;
     }
 
     // The previous system deltager/visalle without a search: every participant in id order
@@ -698,8 +662,8 @@ public class ParticipantsController : ControllerBase
         var mayViewProgramme = canEdit || (await _authorization.AuthorizeAsync(User, "ActivityView")).Succeeded;
         var programme = mayViewProgramme
             ? new ParticipantProgrammeDto(
-                await LoadActivitiesAsync(p),
-                (await ParticipantSignupRows.LoadAsync(_db, p.Id)).Select(s => s.ToDto()).ToList(),
+                await _programmeFacts.ReadActivitiesAsync(new(p.Id, p.OrganizerAreaId, p.GameActivityId)),
+                await _programmeFacts.ReadWishesAsync(p.Id),
                 // TODO when the hero force is ported: load the participant's shifts here (see ParticipantHeroTaskDto)
                 HeroTasks: null,
                 HeroSignups: (await _heroFacts.ReadAsync(p.Id, default))
@@ -780,13 +744,6 @@ public class ParticipantsController : ControllerBase
             p.IdCardTemplateId is int own ? names.GetValueOrDefault(own) : null,
             categoryTemplateId is int category ? names.GetValueOrDefault(category) : null);
     }
-
-    // The Aktiviteter box: the previous system Deltagere::getPladser (see ParticipantSpots.LoadAsync)
-    private async Task<IReadOnlyList<ParticipantActivityDto>> LoadActivitiesAsync(Participant p) =>
-        (await ParticipantSpots.LoadAsync(_db, p))
-            .Select(s => new ParticipantActivityDto(
-                s.ActivityId, s.Title, s.Start, s.End, s.Role, s.RunId, s.RunNumber, s.RoomName, s.RoomLocation))
-            .ToList();
 
     private string? CurrentUserId() => User?.FindFirstValue(ClaimTypes.NameIdentifier);
 }

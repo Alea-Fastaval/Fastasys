@@ -6,7 +6,7 @@ using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Activities.Programme;
 
 // One of the participant's spots (the previous system Pladser or SpecialSpot): a seat on a run, or a designer row without a run
 internal sealed record ParticipantSpot(
@@ -38,12 +38,12 @@ internal static class ParticipantSpots
     // Fastasys, so map 54-56 and 17-19 to the new ids first.
     // The rows are then sorted by start time. PHP's uasort is stable, so at equal times the seats come first, then
     // the designer rows, then the automatic ones.
-    public static async Task<List<ParticipantSpot>> LoadAsync(FastasysDbContext db, Participant p) =>
+    public static async Task<List<ParticipantSpot>> LoadAsync(FastasysDbContext db, ParticipantSpotIdentity p) =>
         (await LoadManyAsync(db, [p]))[p.Id];
 
     // The same for several participants at once, with one query for each kind of spot (the activity page's signup
     // table needs it for every participant on it)
-    public static async Task<Dictionary<int, List<ParticipantSpot>>> LoadManyAsync(FastasysDbContext db, IReadOnlyCollection<Participant> participants)
+    public static async Task<Dictionary<int, List<ParticipantSpot>>> LoadManyAsync(FastasysDbContext db, IReadOnlyCollection<ParticipantSpotIdentity> participants)
     {
         var ids = participants.Select(p => p.Id).ToList();
         var seats = await db.RunSeats

@@ -1,7 +1,6 @@
 using Fastasys.ApiService.Modules.Activities.Contracts;
-using Fastasys.ApiService.Data.Entities;
 
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Activities.Domain;
 
 /// <summary>
 /// Business rules for signup wishes (the previous system: deltagere_tilmeldinger, entities/deltagere_tilmeldinger.php and the
@@ -51,16 +50,6 @@ public static class SignupRules
     // their seats, so it counted each seat once per wish.
     public static bool? DesiredActivitiesReached(int desiredActivities, int playerSeats) =>
         desiredActivities > 0 ? desiredActivities == playerSeats : null;
-
-    // The flag: the previous system shows dk or uk only when the participant's activity languages are exactly Danish or exactly
-    // English (deltagere.sprog 'dansk' or 'engelsk'); any other set gets none
-    public static string? LanguageFlag(IReadOnlyCollection<ParticipantLanguage> languages) =>
-        languages.Count != 1 ? null : languages.Single() switch
-        {
-            ParticipantLanguage.Danish => "dk",
-            ParticipantLanguage.English => "uk",
-            _ => null
-        };
 
     // The previous system ActivityModel::getDoubleBookings: a game master wish is double-booked when the participant has another
     // wish whose schedule overlaps it. This is the previous system's own test (the game master's schedule starts inside the other

@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Activities.Programme;
+using Fastasys.ApiService.ReadProjections.Activities;
 using Fastasys.ApiService.Modules.Activities.Authorization;
 using Fastasys.ApiService.Modules.Activities.Schedules;
 using Fastasys.ApiService.Modules.Activities.Domain;
@@ -13,7 +15,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Activities.Runs;
 
 public record RunSeatDto(int SeatNumber, int ParticipantId, string ParticipantName, int? Karma, RunSeatRole Role);
 
@@ -323,7 +325,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
                 $"SELECT 1 FROM participants WHERE \"Id\" = {dto.ParticipantId} FOR UPDATE"
             );
 
-        var participant = await db.Participants.AsNoTracking().SingleOrDefaultAsync(p => p.Id == dto.ParticipantId);
+        var participant = await ActivityParticipantFacts.From(db.Participants.AsNoTracking().Where(p => p.Id == dto.ParticipantId)).SingleOrDefaultAsync();
         if (participant == null)
             return NotFound(new { message = "Participant not found" });
 
@@ -512,7 +514,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
     private async Task<bool> CanAssignSignupAsync(
         Schedule schedule,
-        Participant participant,
+        ActivityParticipantFacts participant,
         RunSeatRole signupRole,
         RunSeatRole role
     )
@@ -546,7 +548,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         if (!schedule.Activity.IsTimeExclusive)
             return true;
 
-        var spots = await ParticipantSpots.LoadAsync(db, participant);
+        var spots = await ParticipantSpots.LoadAsync(db, participant.SpotIdentity);
         var busy = ParticipantSpots.BusyPeriods(spots.Where(spot => !spot.IsCancelled)).ToList();
         return ScheduleTiming.Windows(schedule).All(window => !RunRules.IsBusyBetween(busy, window.Start, window.End));
     }

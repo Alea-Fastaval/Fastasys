@@ -1,5 +1,6 @@
+import { ParticipantActivityApi } from '../participant-activity-api';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -50,7 +51,7 @@ export function canAddSignup(
   styleUrl: './participant-signups.scss',
 })
 export class ParticipantSignupsComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly activityApi = inject(ParticipantActivityApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
@@ -68,7 +69,7 @@ export class ParticipantSignupsComponent implements OnInit {
   public priority = 1;
 
   public ngOnInit(): void {
-    this.http.get<ParticipantSignups>(`/api/participants/${this.participantId}/signups`).subscribe({
+    this.activityApi.signups(this.participantId).subscribe({
       next: page => {
         this.page.set(page);
         this.signups.set(page.signups);
@@ -137,7 +138,7 @@ export class ParticipantSignupsComponent implements OnInit {
       signups: this.signups().map(s => ({ scheduleId: s.scheduleId, role: s.role, priority: s.priority })),
     };
     this.busy.set(true);
-    this.http.put(`/api/participants/${this.participantId}/signups`, dto).subscribe({
+    this.activityApi.updateSignups(this.participantId, dto).subscribe({
       next: () => {
         this.backToParticipant('success', 'updated');
       },

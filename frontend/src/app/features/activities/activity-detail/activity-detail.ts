@@ -1,5 +1,5 @@
 import { Component, DestroyRef, OnInit, signal, inject, computed } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -37,6 +37,7 @@ import { TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso, formatClock, toConventionLocalInput, toConventionTime } from '@shared/utils';
 import { bookingRoomOptions, RoomCatalogApi } from '@features/resources/rooms/public-api';
+import { RunApi } from '../run-api';
 import { ActivityApi } from '../activity-api';
 import { activityErrorKey } from '../activity-errors';
 import { DragItem, SeatChange, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
@@ -97,7 +98,7 @@ export interface PageMessage {
   styleUrl: './activity-detail.scss',
 })
 export class ActivityDetailComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly runApi = inject(RunApi);
   private readonly api = inject(ActivityApi);
   private readonly roomsApi = inject(RoomCatalogApi);
   private readonly route = inject(ActivatedRoute);
@@ -320,8 +321,8 @@ export class ActivityDetailComponent implements OnInit {
   private loadRunRooms(schedule: ActivitySchedule): void {
     this.runRooms.set([]);
     this.loadingRunRooms.set(true);
-    this.http
-      .get<BookingRoomOption[]>(`/api/runs/schedule/${schedule.id}/available-rooms`)
+    this.runApi
+      .scheduleRooms(schedule.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: rooms => {
@@ -352,8 +353,8 @@ export class ActivityDetailComponent implements OnInit {
     const dto: CreateRunDto = { scheduleId: schedule.id, roomId };
     this.creatingRun.set(true);
     this.runError.set(null);
-    this.http
-      .post<Run>('/api/runs', dto)
+    this.runApi
+      .create(dto)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -417,7 +418,7 @@ export class ActivityDetailComponent implements OnInit {
     }
 
     this.busy.set(true);
-    this.http.delete(`/api/runs/${run.id}`, { params: { removeParticipants } }).subscribe({
+    this.runApi.remove(run.id, removeParticipants).subscribe({
       next: () => {
         this.message.set(null);
         this.loadSchedules();
@@ -430,8 +431,8 @@ export class ActivityDetailComponent implements OnInit {
     if (!this.canAssign() || this.busy() || this.assigning()) return;
 
     this.busy.set(true);
-    this.http
-      .delete<Run>(`/api/runs/${run.id}/seats/${seat.participantId}`)
+    this.runApi
+      .removeSeat(run.id, seat.participantId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -492,10 +493,8 @@ export class ActivityDetailComponent implements OnInit {
 
   private saveGameMaster(run: Run, seat: RunSeat, incumbent?: RunSeat): void {
     this.busy.set(true);
-    this.http
-      .put<Run>(`/api/runs/${run.id}/seats/${seat.participantId}/game-master`, null, {
-        params: incumbent ? { replaceGameMasterId: incumbent.participantId } : {},
-      })
+    this.runApi
+      .promote(run.id, seat.participantId, incumbent?.participantId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: updated => {
@@ -592,8 +591,8 @@ export class ActivityDetailComponent implements OnInit {
 
     this.assigning.set(true);
     this.assignmentError.set(null);
-    this.http
-      .post<Run>(`/api/runs/${run.id}/seats`, {
+    this.runApi
+      .addSeat(run.id, {
         participantId: selected.participantId,
         role,
         signupRole: selected.signupRole,
@@ -712,11 +711,11 @@ export class ActivityDetailComponent implements OnInit {
     if (!change) return;
     const { participantId } = item;
     const add = change.add;
-    const remove$ = this.http.delete(`/api/runs/${change.removeFromRunId}/seats/${participantId}`);
+    const remove$ = this.runApi.removeSeat(change.removeFromRunId, participantId);
     const add$: Observable<unknown> =
       add === null
         ? of(null)
-        : this.http.post<Run>(`/api/runs/${add.runId}/seats`, {
+        : this.runApi.addSeat(add.runId, {
             participantId,
             role: add.role,
           } satisfies CreateRunSeatDto);
@@ -749,7 +748,7 @@ export class ActivityDetailComponent implements OnInit {
       },
     });
     // The tables change with the runs (who is on a team)
-    this.http.get<ScheduleSignups[]>(`/api/activities/${this.activityId}/signups`).subscribe({
+    this.api.signups(this.activityId).subscribe({
       next: signups => this.signups.set(signups),
       error: err => console.error('Failed to load signups:', err),
     });
