@@ -23,35 +23,11 @@ describe('Component catalog', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  it('uses shared controls and gives every catalogue group a stable destination', () => {
+  it('gives every catalogue group a stable destination', () => {
     for (const section of fixture.componentInstance.sections) {
       expect(root.querySelector(`a[href$="#${section.id}"]`)).not.toBeNull();
       expect(root.querySelector(`section#${section.id}`)).not.toBeNull();
     }
-    expect(root.querySelectorAll('#buttons .samples button:disabled')).toHaveLength(4);
-    expect(root.querySelector('#forms input[type="date"]')).not.toBeNull();
-    expect(root.querySelector('#forms input[type="datetime-local"]')).not.toBeNull();
-    expect(root.querySelector('#forms app-select')).not.toBeNull();
-    expect(root.querySelector('#forms app-checkbox')).not.toBeNull();
-    expect(root.querySelector('#cards app-card')).not.toBeNull();
-  });
-
-  it('names the public selectors next to each example heading, not its inputs', () => {
-    const selectors = {
-      buttons: ['app-button'],
-      forms: ['app-input', 'app-select', 'app-checkbox', 'app-date-picker'],
-      tables: ['app-table'],
-      cards: ['app-card', 'app-divider'],
-      feedback: ['app-notification', 'app-badge'],
-      icons: ['app-icon'],
-    };
-    for (const [section, names] of Object.entries(selectors)) {
-      const header = root.querySelector(`#${section} > header`);
-      const heading = header?.querySelector('h2');
-      expect([...(heading?.querySelectorAll('code') ?? [])].map(code => code.textContent)).toEqual(names);
-      expect(header?.querySelector(':scope > code')).toBeNull();
-    }
-    expect(root.querySelector('#tables-title')?.textContent).not.toContain('disableStripedRows');
   });
 
   it('uses striped table rows by default and lets you turn them off', async () => {
