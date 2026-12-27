@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.CheckIn.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -51,7 +52,8 @@ public class CheckInController(
     FastasysDbContext db,
     IOptions<ConventionOptions> convention,
     TimeProvider clock,
-    ILogger<CheckInController> logger
+    ILogger<CheckInController> logger,
+    ICheckInChangePublisher changes
 ) : ControllerBase
 {
     // The desk's "Check-in" (mark-checkedin)
@@ -80,8 +82,11 @@ public class CheckInController(
         // The previous system restored the amount paid only when the check-in had settled a difference (the browser sent
         // previously_paid only then), and then cleared the balance. A balance of 0 stayed 0, so "Afregnet ved check-in"
         // shows 0 after the undo; that is kept.
+        var previousCheckIn = participant.CheckedInAt;
+        var changed = previousCheckIn is not null;
         if (participant.CheckInBalance is int balance && balance != 0)
         {
+            changed = true;
             participant.AmountPaid -= balance;
             participant.CheckInBalance = null;
         }
@@ -93,8 +98,12 @@ public class CheckInController(
         }
         catch (DbUpdateConcurrencyException)
         {
+            if (await CurrentCheckInAsync(participant.Id, ct) != previousCheckIn)
+                return Refused("checkInChanged", "The participant check-in status changed. Reload and retry.", participant.Id);
             return Refused("paymentChanged", "The participant balance changed. Reload and retry.", participant.Id);
         }
+
+        if (changed) await changes.PublishAsync();
 
         logger.LogInformation(
             "Participant {ParticipantId} marked not checked in by user {UserId}",
@@ -156,8 +165,12 @@ public class CheckInController(
         }
         catch (DbUpdateConcurrencyException)
         {
+            if (await CurrentCheckInAsync(participant.Id, ct) is not null)
+                return Refused("alreadyCheckedIn", "The participant is already checked in", participant.Id);
             return Refused("paymentChanged", "The participant balance changed. Reload and retry.", participant.Id);
         }
+
+        await changes.PublishAsync();
 
         logger.LogInformation(
             "Participant {ParticipantId} checked in by user {UserId}",
@@ -215,6 +228,9 @@ public class CheckInController(
 
         return (participant, null);
     }
+
+    private Task<DateTime?> CurrentCheckInAsync(int id, CancellationToken ct) =>
+        db.Participants.AsNoTracking().Where(p => p.Id == id).Select(p => p.CheckedInAt).SingleOrDefaultAsync(ct);
 
     private ConflictObjectResult Refused(string reason, string message, int participantId) =>
         Conflict(

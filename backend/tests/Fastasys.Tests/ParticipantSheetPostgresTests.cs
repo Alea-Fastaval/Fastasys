@@ -159,7 +159,7 @@ public class ParticipantSheetPostgresTests
 
         var sheet = new ParticipantSheetController(db, Options.Create(new ConventionOptions()));
         var checkIn = new CheckInController(db, Options.Create(new ConventionOptions()),
-            TimeProvider.System, NullLogger<CheckInController>.Instance);
+            TimeProvider.System, NullLogger<CheckInController>.Instance, new CheckInChangeSpy());
         Assert.IsType<NotFoundResult>((await sheet.Get(attendee.Id, ct)).Result);
         Assert.True(Assert.IsType<ParticipantSheetDto>((await sheet.Get(legacyNoShow.Id, ct)).Value).IsBasedOnStaffCheckIn);
         Assert.IsType<NotFoundResult>((await sheet.Get(annulled.Id, ct)).Result);

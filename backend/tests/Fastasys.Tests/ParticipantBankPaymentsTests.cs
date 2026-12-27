@@ -53,7 +53,7 @@ public class ParticipantBankPaymentsTests
         Assert.IsType<ForbidResult>(await noAccess.Reverse(person.Id, id, new("Attempt"), ct));
         Assert.IsType<NotFoundResult>(await payments.Reverse(another.Id, id, new("Wrong participant"), ct));
 
-        var checkIn = new CheckInController(db, options, clock, NullLogger<CheckInController>.Instance) { ControllerContext = Context(volunteer.Id) };
+        var checkIn = new CheckInController(db, options, clock, NullLogger<CheckInController>.Instance, new CheckInChangeSpy()) { ControllerContext = Context(volunteer.Id) };
         Assert.IsType<OkObjectResult>((await checkIn.Undo(new(person.Id.ToString()), ct)).Result);
         Assert.Equal(350, person.AmountPaid);
         var reversed = Payload(await payments.Reverse(person.Id, id, new("Wrong participant"), ct));

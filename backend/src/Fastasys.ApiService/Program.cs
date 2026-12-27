@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.CheckIn.Contracts;
+using Fastasys.ApiService.Modules.CheckIn.LiveUpdates;
+using Microsoft.AspNetCore.Http.Connections;
 using Fastasys.ApiService.Security;
 using System.Text;
 using Fastasys.ApiService.Data;
@@ -21,6 +24,8 @@ if (builder.Environment.IsEnvironment("Testing"))
 }
 
 builder.Services.AddHealthChecks();
+builder.Services.AddSignalR();
+builder.Services.AddScoped<ICheckInChangePublisher, CheckInLivePublisher>();
 builder.Services.AddSingleton<RequestDiagnostics>();
 builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, LogAccessHandler>();
 builder.Services.AddHostedService<RequestDiagnosticsWriter>();
@@ -99,6 +104,9 @@ builder.Services.AddAuthorizationBuilder()
     // The previous system: Infonaut and Admin check participants in. Here participant editors and the check-in privilege, which the
     // Infonaut role gets (agreed 2026-12-08).
     .AddPolicy("CheckIn", "participant_edit", "checkin_edit")
+    .AddPolicy("CheckInLiveView", policy => policy.RequireAuthenticatedUser()
+        .RequireClaim("iss", builder.Configuration["Jwt:Issuer"] ?? "Fastasys")
+        .RequireClaim("aud", builder.Configuration["Jwt:Audience"] ?? "FastasysClients"))
     .AddPolicy("ActivityView", "activity_view", "activity_edit", TeamPlacementAccess.Privilege)
     .AddPolicy(TeamPlacementAccess.Policy, TeamPlacementAccess.Privilege)
     .AddPolicy("ActivityManagement", "activity_edit")
@@ -207,6 +215,14 @@ app.UseAuthorization();
 // Map controllers first so endpoint routing metadata is available
 app.MapControllers();
 app.MapHealthChecks("/health");
+// Initially use header-authenticated long polling. Browser WebSockets/SSE put bearer tokens in
+// the URL; enable those only after end-to-end reverse proxy and logging configuration is verified.
+app.MapHub<CheckInLiveHub>("/api/live/check-ins", options =>
+{
+    options.Transports = HttpTransportType.LongPolling;
+    options.LongPolling.PollTimeout = TimeSpan.FromSeconds(25);
+    options.CloseOnAuthenticationExpiration = true;
+});
 
 // Enable Swagger JSON (the OpenAPI document Scalar and Swagger UI read)
 app.UseSwagger();
