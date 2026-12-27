@@ -1,9 +1,10 @@
-using Fastasys.Tests.testHelpers;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Participants.Profile;
 using Fastasys.ApiService.Services;
+using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

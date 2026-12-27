@@ -2,8 +2,11 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Participants.CheckIn;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Participants.Domain;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -95,9 +98,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
 
     private static CheckInController Controller(FastasysDbContext db, ListLogger? logger = null) =>
         new(
-            db,
-            Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }),
-            new TestClock(Now),
+            new RecordArrival(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }), new TestClock(Now), ParticipantModuleTestServices.Resolve<IArrivalFacts>(db)),
             logger ?? new ListLogger()
         )
         {
@@ -250,13 +251,13 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
     {
         using var db = await DbAsync();
         // This year's badge: the year, the id and a check digit
-        var badge = ParticipantRules.Ean8ForParticipant(7, 2027);
+        var badge = ParticipantBadge.Ean8ForParticipant(7, 2027);
 
         Assert.Equal(7, Ok(await Controller(db).CheckIn(new CheckInInputDto(badge), Ct)).ParticipantId);
 
         // Last year's badge holds another number (its first seven digits), so nobody has it
         db.ChangeTracker.Clear();
-        var old = await Controller(db).CheckIn(new CheckInInputDto(ParticipantRules.Ean8ForParticipant(7, 2026)), Ct);
+        var old = await Controller(db).CheckIn(new CheckInInputDto(ParticipantBadge.Ean8ForParticipant(7, 2026)), Ct);
         Assert.Equal("notFound", Reason(old.Result));
     }
 
@@ -376,11 +377,9 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
     [InlineData(451, 450.5, 451, 0)]
     public void Settle_RoundsATotalWithØre(int paid, double total, int expectedPaid, int expectedBalance)
     {
-        var participant = new Participant { AmountPaid = paid };
-
-        Assert.Equal(expectedBalance, CheckInController.Settle(participant, (decimal)total));
-        Assert.Equal(expectedPaid, participant.AmountPaid);
-        Assert.Equal(expectedBalance, participant.CheckInBalance);
+        var result = ArrivalSettlement.Settle(paid, (decimal)total);
+        Assert.Equal(expectedPaid, result.Total);
+        Assert.Equal(expectedBalance, result.Balance);
     }
 
     // The previous system: Infonaut and Admin. Here participant editors and checkin_edit (given to Infonaut), agreed 2026-12-08.

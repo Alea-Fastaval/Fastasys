@@ -1,5 +1,5 @@
 import type { SelectOption } from '@shared/components';
-import type { BookingRoomOption } from '@shared/types';
+import type { BookingRoomOption, RunRoom } from '@shared/types';
 import { mapForLocation, roomMaps } from './room-maps';
 
 export function bookingRoomOptions(
@@ -23,4 +23,9 @@ export function bookingRoomOptions(
 
 export function shownRoom(choices: readonly BookingRoomOption[], roomId: number | null | undefined): number | null {
   return choices.some(room => room.id === roomId) ? (roomId ?? null) : null;
+}
+
+// The previous system shows a room as trim("beskrivelse, omraade, skole", ' ,'); Fastasys rooms have a name and a location
+export function roomLabel(room: Pick<RunRoom, 'name' | 'location'>): string {
+  return `${room.name}, ${room.location}`.replace(/^[ ,]+|[ ,]+$/g, '');
 }

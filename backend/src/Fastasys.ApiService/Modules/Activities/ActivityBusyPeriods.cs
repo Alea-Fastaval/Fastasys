@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -23,8 +24,16 @@ internal sealed class ActivityBusyPeriods(FastasysDbContext db) : IActivityBusyP
     }
 }
 
+internal sealed class ActivityGameLookup(FastasysDbContext db) : IActivityGameLookup
+{
+    public Task<bool> IsScenarioOrBoardGameAsync(int id) =>
+        db.Activities.AnyAsync(a => a.Id == id && (a.Type == ActivityType.BoardGame || a.Type == ActivityType.Scenario));
+}
+
 internal static class ActivitiesModule
 {
     public static IServiceCollection AddActivitiesModule(this IServiceCollection services) =>
-        services.AddScoped<IActivityBusyPeriods, ActivityBusyPeriods>();
+        services.AddScoped<IActivityBusyPeriods, ActivityBusyPeriods>()
+            .AddScoped<IActivityGameLookup, ActivityGameLookup>()
+            .AddScoped<IActivityParticipantRemoval, ActivityParticipantRemoval>();
 }

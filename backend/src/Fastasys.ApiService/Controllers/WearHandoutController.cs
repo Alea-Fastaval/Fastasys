@@ -1,10 +1,10 @@
 using System.Data;
-using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -258,7 +258,7 @@ public class WearHandoutController(FastasysDbContext db, ILogger<WearHandoutCont
         if (reviewedParticipantId == null && (string.IsNullOrEmpty(input) || input == "0"))
             return (null, BadRequest(new { message = "The participant id is missing", reason = "noInput" }));
 
-        var id = reviewedParticipantId ?? ParticipantIdOf(input!, CopenhagenNow().Year);
+        var id = reviewedParticipantId ?? ParticipantBadge.ParticipantIdOf(input!, CopenhagenNow().Year);
         var participant =
             id == null ? null : await db.Participants.AsNoTracking().Include(p => p.Category).FirstOrDefaultAsync(p => p.Id == id);
         // The previous system: "ingen bruger med det id"
@@ -266,18 +266,6 @@ public class WearHandoutController(FastasysDbContext db, ILogger<WearHandoutCont
             return (null, NotFound(new { message = "No participant has that id", reason = "notFound" }));
 
         return (participant, null);
-    }
-
-    // A scanned badge's id, or else the number typed
-    public static int? ParticipantIdOf(string input, int year)
-    {
-        var fromBarcode = ParticipantRules.IdFromBarcode(input, year);
-        if (fromBarcode is { } barcodeId)
-            return barcodeId is > 0 and <= int.MaxValue ? (int)barcodeId : null;
-
-        return int.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out var typed) && typed > 0
-            ? typed
-            : null;
     }
 
     private async Task<WearHandoutResultDto> ResultAsync(Participant participant)

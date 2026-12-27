@@ -1,13 +1,13 @@
 using System.Linq.Expressions;
 using System.Security.Claims;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Participants.IdCards;
 
 // A template on the previous system "ID skabeloner" page (id-templates). Width and Height are the background's size in pixels.
 public record IdCardTemplateDto(int Id, string Name, int Width, int Height, bool HasBackground, IReadOnlyList<IdCardTemplateItemDto> Items);

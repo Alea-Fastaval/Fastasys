@@ -1,12 +1,12 @@
 using System.Security.Claims;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Participants.Photo;
 
 // The upload page's two images as data URLs ("data:image/png;base64,..."): the image as it was chosen, and the cut-out
 // for the ID card

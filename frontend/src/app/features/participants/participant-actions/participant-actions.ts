@@ -1,7 +1,8 @@
+import { CheckInApi } from '@features/check-in/public-api';
 import { Button } from '@shared/components';
 import { Component, inject, signal, input, output } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { CheckInResult, Participant, ParticipantCheckInDto } from '@shared/types';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Participant, ParticipantCheckInDto } from '@shared/types';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { priceText } from '../participant-price/participant-price';
@@ -95,7 +96,7 @@ export function participantActions(p: Participant): ParticipantAction[] {
   styleUrl: './participant-actions.scss',
 })
 export class ParticipantActionsComponent {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(CheckInApi);
   private readonly translation = inject(TranslationService);
 
   public readonly participant = input.required<Participant>();
@@ -155,7 +156,7 @@ export class ParticipantActionsComponent {
   private checkIn(addPaymentNote: boolean): void {
     this.busy.set(true);
     const dto: ParticipantCheckInDto = { addPaymentNote };
-    this.http.post<CheckInResult>(`/api/participants/${this.participant().id}/check-in`, dto).subscribe({
+    this.api.checkInParticipant(this.participant().id, dto).subscribe({
       next: () => {
         this.busy.set(false);
         this.message.set({ type: 'success', text: this.translation.translate('participants.checkIn.done') });

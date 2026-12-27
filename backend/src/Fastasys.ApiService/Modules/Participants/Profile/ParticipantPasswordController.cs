@@ -4,7 +4,7 @@ using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Participants.Profile;
 
 // The new password, shown once
 public record ParticipantPasswordDto(string Password);
