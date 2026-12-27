@@ -361,6 +361,36 @@ public class ParticipantsController : ControllerBase
             return Forbid();
         }
 
+        // The default table and local lookup need only these seven scalar values.
+        // Do not load unrelated tickets, availability, notes or activity descriptions.
+        if (steps.Count == 0 && columns.All(c => c is "category" or "email" or "nickname" or "phoneNumber"))
+        {
+            var compact = await _db.Participants.AsNoTracking().OrderBy(p => p.Id)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.FirstName,
+                    p.LastName,
+                    CategoryName = p.Category == null ? null : p.Category.Name,
+                    p.Email,
+                    p.Nickname,
+                    p.PhoneNumber,
+                })
+                .ToListAsync(ct);
+            var requested = columns.Distinct().ToArray();
+            var compactRows = compact.Select(p => new ParticipantRowDto(
+                p.Id, p.FirstName + " " + p.LastName,
+                requested.ToDictionary(c => c, c => (object?)(c switch
+                {
+                    "category" => p.CategoryName,
+                    "email" => p.Email,
+                    "nickname" => p.Nickname,
+                    "phoneNumber" => p.PhoneNumber,
+                    _ => null
+                })))).ToList();
+            return Ok(new ParticipantSearchResultDto(null, compactRows));
+        }
+
         var activityIds = steps.Select(s => s.Criteria?.ActivityId).OfType<int>().Distinct().ToArray();
         if (activityIds.Length > 0 && !(await _authorization.AuthorizeAsync(User, "ActivityView")).Succeeded)
         {
