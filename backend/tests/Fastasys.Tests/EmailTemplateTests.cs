@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Modules.Communications.Templates;
+using Fastasys.ApiService.Modules.Communications.Notifications;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
@@ -106,6 +107,9 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
     public async Task PreviewRendersSampleTextWithoutSavingOrUsingParticipantData()
     {
         using var client = await ClientAsync(EditPrivilege);
+        var mock = factory.Services.GetRequiredService<IMockNotificationService>();
+        var emailCount = mock.GetSentEmails().Count;
+        var smsCount = mock.GetSentSms().Count;
         var result = await client.PostAsJsonAsync(
             Payment + "/da/preview",
             new { subject = "På forhånd tak", body = "<b>{{firstName}}</b>, betalingen var {{amount}} kr." },
@@ -116,6 +120,8 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
         Assert.NotNull(preview);
         Assert.Equal("<b>Alex Example</b>, betalingen var 500 kr.", preview.Body);
         Assert.Equal(0, (await client.GetFromJsonAsync<EmailTemplateDetail>(Payment + "/da", Ct))!.Revision);
+        Assert.Equal(emailCount, mock.GetSentEmails().Count);
+        Assert.Equal(smsCount, mock.GetSentSms().Count);
     }
 
     [Fact]

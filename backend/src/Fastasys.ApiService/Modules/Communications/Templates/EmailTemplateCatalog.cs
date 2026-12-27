@@ -1,8 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Fastasys.ApiService.Modules.Communications.Contracts;
 
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Communications.Templates;
 
 public sealed record EmailTemplatePlaceholder(string Key, string Label, string Example, bool Required);
 
@@ -20,7 +21,13 @@ public sealed record EmailTemplateDefinition(
 
 public sealed record EmailTemplateValidationError(string Code, string Message);
 
-public static partial class EmailTemplateCatalog
+internal sealed class EmailTemplateAvailability : IEmailTemplateAvailability
+{
+    public bool Supports(string templateKey, string language) =>
+        EmailTemplateCatalog.All.TryGetValue(templateKey, out var template) && template.Versions.ContainsKey(language);
+}
+
+internal static partial class EmailTemplateCatalog
 {
     public const int SubjectLimit = 200;
     public const int BodyLimit = 20000;

@@ -1,48 +1,14 @@
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
-
-public record CreateNewsletterDto(string Subject, string Body);
+namespace Fastasys.ApiService.Modules.Communications.Support;
 
 public record CreateTicketDto(string Title, string Description, int UserId);
 
 public record AddTicketMessageDto(int UserId, string Content);
-
-[ApiController]
-[Route("api/[controller]")]
-public class NewslettersController(FastasysDbContext db) : ControllerBase
-{
-    [HttpGet]
-    [Authorize]
-    public async Task<IActionResult> GetNewsletters()
-    {
-        var items = await db.Newsletters.AsNoTracking().ToListAsync();
-        return Ok(items);
-    }
-
-    [HttpPost]
-    [Authorize]
-    public async Task<IActionResult> CreateNewsletter([FromBody] CreateNewsletterDto dto)
-    {
-        var newsletter = new Newsletter
-        {
-            Subject = dto.Subject,
-            Body = dto.Body,
-            CreatedAt = DateTime.UtcNow,
-            SentAt = DateTime.UtcNow,
-            RecipientCount = await db.Participants.CountAsync(),
-        };
-
-        db.Newsletters.Add(newsletter);
-        await db.SaveChangesAsync();
-        return Ok(newsletter);
-    }
-}
 
 [ApiController]
 [Route("api/[controller]")]
@@ -72,8 +38,8 @@ public class TicketsController(FastasysDbContext db) : ControllerBase
     [Authorize]
     public async Task<IActionResult> CreateTicket([FromBody] CreateTicketDto dto)
     {
-        var user = await db.Users.FindAsync(dto.UserId);
-        if (user == null)
+        var username = await db.Users.AsNoTracking().Where(user => user.Id == dto.UserId).Select(user => user.Username).SingleOrDefaultAsync();
+        if (username == null)
             return NotFound(new { message = "User not found" });
 
         var ticket = new Ticket
@@ -95,7 +61,7 @@ public class TicketsController(FastasysDbContext db) : ControllerBase
                 ticket.Title,
                 ticket.Description,
                 Status = ticket.Status.ToString(),
-                CreatedBy = user.Username,
+                CreatedBy = username,
                 ticket.CreatedAt,
             }
         );
@@ -121,44 +87,5 @@ public class TicketsController(FastasysDbContext db) : ControllerBase
         await db.SaveChangesAsync();
 
         return Ok(new { message = "Message added to ticket" });
-    }
-}
-
-public record SendEmailDto(string RecipientEmail, string Subject, string Body);
-
-public record SendSmsDto(string PhoneNumber, string Text);
-
-[ApiController]
-[Route("api/[controller]")]
-public class NotificationsController(IMockNotificationService notificationService) : ControllerBase
-{
-    [HttpPost("email")]
-    [Authorize]
-    public async Task<IActionResult> SendEmail([FromBody] SendEmailDto dto)
-    {
-        await notificationService.SendEmailAsync(dto.RecipientEmail, dto.Subject, dto.Body);
-        return Ok(new { message = "Email dispatched via Mock Notification Service" });
-    }
-
-    [HttpPost("sms")]
-    [Authorize]
-    public async Task<IActionResult> SendSms([FromBody] SendSmsDto dto)
-    {
-        await notificationService.SendSmsAsync(dto.PhoneNumber, dto.Text);
-        return Ok(new { message = "SMS dispatched via Mock Notification Service" });
-    }
-
-    [HttpGet("emails")]
-    [Authorize]
-    public IActionResult GetSentEmails()
-    {
-        return Ok(notificationService.GetSentEmails());
-    }
-
-    [HttpGet("sms")]
-    [Authorize]
-    public IActionResult GetSentSms()
-    {
-        return Ok(notificationService.GetSentSms());
     }
 }

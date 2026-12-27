@@ -11,6 +11,7 @@ using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Workflows.Signup;
 using Microsoft.EntityFrameworkCore;
 using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Participants.Contracts;
@@ -25,7 +26,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
     SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
     IActivitySignupFacts activityFacts, IHeroSignupWrites heroWrites, IParticipantSignupWrites participantWrites,
     ITicketAssignmentWrites ticketWrites, IFoodSignupWrites foodWrites, IWearSignupWrites wearWrites,
-    ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null)
+    IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null)
 {
     /// <summary>
     /// The previous system api/signup/confirm: applies a submitted signup, to a new participant or (with info) the participant who
@@ -136,6 +137,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
         SignupConfirmationMail.Stage(
             db,
             confirmationMail?.Value,
+            templates,
             submission,
             participant,
             outcome.Plan,

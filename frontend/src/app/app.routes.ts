@@ -85,7 +85,7 @@ import {
   EmailTemplatesComponent,
   emailTemplateAccessGuard,
   emailTemplateUnsavedGuard,
-} from './features/user-management/email-templates/email-templates';
+} from './features/communications/public-api';
 import { UsersComponent } from './features/user-management/users/users';
 import { auditViewGuard, loggingViewGuard, LogOverviewComponent } from '@features/log-overview/log-overview';
 

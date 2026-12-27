@@ -238,7 +238,7 @@
     "suffixes": ["bookedExpense", "budgetExpense", "budgetIncome", "overview"]
   },
   {
-    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "source": "src/app/features/communications/email-templates/email-templates.html",
     "prefix": "emailTemplates.",
     "suffixes": [
       "conflict",
@@ -253,17 +253,17 @@
     ]
   },
   {
-    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "source": "src/app/features/communications/email-templates/email-templates.html",
     "prefix": "emailTemplates.categories.",
     "suffixes": ["access", "event", "payment", "registration"]
   },
   {
-    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "source": "src/app/features/communications/email-templates/email-templates.html",
     "prefix": "emailTemplates.locales.",
     "suffixes": ["da", "en"]
   },
   {
-    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "source": "src/app/features/communications/email-templates/email-templates.html",
     "prefix": "emailTemplates.names.",
     "suffixes": [
       "evaluation",
@@ -287,7 +287,7 @@
     ]
   },
   {
-    "source": "src/app/features/user-management/email-templates/email-templates.html",
+    "source": "src/app/features/communications/email-templates/email-templates.html",
     "prefix": "emailTemplates.sourceStatus.",
     "suffixes": ["ported", "reference"]
   },
