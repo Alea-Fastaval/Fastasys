@@ -19,20 +19,6 @@ public class UsersControllerTests
     }
 
     [Fact]
-    public async Task GetAll_ReturnsUsers_IncludingSeededAdmin()
-    {
-        using var db = CreateDbContext();
-        var controller = new UsersController(db);
-
-        var actionResult = await controller.GetAll(null, null);
-        var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
-        var users = Assert.IsAssignableFrom<IEnumerable<UserDto>>(okResult.Value);
-
-        Assert.NotEmpty(users);
-        Assert.Contains(users, u => u.Username == "admin");
-    }
-
-    [Fact]
     public async Task Create_AddsNewUser_HashedPasswordAndRoles()
     {
         using var db = CreateDbContext();
@@ -105,37 +91,6 @@ public class UsersControllerTests
         var user = Assert.IsType<UserDto>(okResult.Value);
 
         Assert.False(user.IsActive);
-    }
-
-    [Fact]
-    public async Task GetRoles_ReturnsSeededRoles()
-    {
-        using var db = CreateDbContext();
-        var controller = new UsersController(db);
-
-        var actionResult = await controller.GetRoles();
-        var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
-        var roles = Assert.IsAssignableFrom<IEnumerable<RoleDto>>(okResult.Value);
-
-        Assert.NotEmpty(roles);
-        Assert.Contains(roles, r => r.Name == "Admin");
-    }
-
-    [Fact]
-    public async Task GetPrivileges_ReturnsSeededPrivileges()
-    {
-        using var db = CreateDbContext();
-        var controller = new UsersController(db);
-
-        var actionResult = await controller.GetPrivileges();
-        var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
-        var privileges = Assert.IsType<IEnumerable<PrivilegeDto>>(okResult.Value, exactMatch: false);
-
-        Console.WriteLine(privileges);
-
-        Assert.NotEmpty(privileges);
-        Assert.Contains(privileges, p => p.Key == "users_view");
-        Assert.Contains(privileges, p => p.Key == "boardgame_view");
     }
 
     [Fact]

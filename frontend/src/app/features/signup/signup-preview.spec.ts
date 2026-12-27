@@ -3,9 +3,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignupPreviewComponent } from './signup-preview';
 import { canOpenSignupPreview } from './signup-preview-access';
+import { signupQuoteDebounceMs } from './participant-signup-session';
 import { signupPreviewRoutes } from './signup-preview.routes';
 
 const status = {
@@ -260,17 +261,22 @@ describe('internal participant signup preview', () => {
     expect(host.textContent).not.toContain('Tilmeldingen er lukket i denne database');
     expect(host.querySelector('#preview-code, button[type="submit"]')).toBeNull();
     expect(query<HTMLInputElement>('#preview-welcome-0-0').disabled).toBe(false);
-    fill('#preview-welcome-0-0', 'Synthetic text');
-    const event = new Event('submit', { bubbles: true, cancelable: true });
-    query<HTMLFormElement>('form').dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(true);
-    fixture.detectChanges();
-    expect(host.textContent).toContain('Dette modul kan endnu ikke forhåndsvises');
-    expect(host.querySelector('button[type="submit"]')).toBeNull();
-    click('.step-actions .back');
-    expect(query<HTMLInputElement>('#preview-welcome-0-0').value).toBe('Synthetic text');
-    await new Promise(resolve => setTimeout(resolve, 350));
-    http.expectNone(request => request.method !== 'GET' || request.url === '/api/signup/pages');
+    vi.useFakeTimers();
+    try {
+      fill('#preview-welcome-0-0', 'Synthetic text');
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+      query<HTMLFormElement>('form').dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      fixture.detectChanges();
+      expect(host.textContent).toContain('Dette modul kan endnu ikke forhåndsvises');
+      expect(host.querySelector('button[type="submit"]')).toBeNull();
+      click('.step-actions .back');
+      expect(query<HTMLInputElement>('#preview-welcome-0-0').value).toBe('Synthetic text');
+      await vi.advanceTimersByTimeAsync(signupQuoteDebounceMs);
+      http.expectNone(request => request.method !== 'GET' || request.url === '/api/signup/pages');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps independent nights, equal dorm preferences and a note while blocking non-organizer selection', () => {
