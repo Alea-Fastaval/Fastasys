@@ -1,6 +1,7 @@
+using Fastasys.ApiService.Modules.Activities.Programme;
+using Fastasys.ApiService.Modules.Activities.Runs;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Modules.Activities.Domain;
 using Fastasys.ApiService.Modules.Activities.Schedules;
 using Microsoft.AspNetCore.Authorization;
@@ -237,7 +238,7 @@ public partial class ActivitiesController
             if (changedWindows.Count > 0)
             {
                 var participants = await db.RunSeats.AsNoTracking().Where(seat => seat.Run.ScheduleId == scheduleId)
-                    .Select(seat => seat.Participant).Distinct().ToListAsync();
+                    .Select(seat => new ParticipantSpotIdentity(seat.ParticipantId, seat.Participant.OrganizerAreaId, seat.Participant.GameActivityId)).Distinct().ToListAsync();
                 if (participants.Count > 0)
                 {
                     if (db.Database.IsNpgsql())

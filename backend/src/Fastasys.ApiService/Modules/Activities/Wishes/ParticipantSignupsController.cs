@@ -1,3 +1,4 @@
+using Fastasys.ApiService.ReadProjections.Activities;
 using Fastasys.ApiService.Modules.Activities.Schedules;
 using Fastasys.ApiService.Modules.Activities.Domain;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -9,7 +10,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Activities.Wishes;
 
 // The previous system deltager/updatetilmelding/:id: ("Opdater Aktivitets-tilmeldinger", the "Ret/slet" link of the
 // Aktivitetstilmeldinger box) and the dialog that opens when a row of that box is clicked
@@ -283,9 +284,9 @@ public class ParticipantSignupsController : ControllerBase
     }
 
     // The participant, or why the request is refused: not found, or activity-locked
-    private async Task<(Participant? Participant, ObjectResult? Refusal)> LoadParticipantAsync(int participantId)
+    private async Task<(ActivityParticipantFacts? Participant, ObjectResult? Refusal)> LoadParticipantAsync(int participantId)
     {
-        var participant = await _db.Participants.AsNoTracking().FirstOrDefaultAsync(p => p.Id == participantId);
+        var participant = await ActivityParticipantFacts.From(_db.Participants.AsNoTracking().Where(p => p.Id == participantId)).FirstOrDefaultAsync();
         if (participant == null) return (null, NotFound(new { message = "Participant not found" }));
         if (participant.IsActivityLocked) return (null, Conflict(Locked));
         return (participant, null);

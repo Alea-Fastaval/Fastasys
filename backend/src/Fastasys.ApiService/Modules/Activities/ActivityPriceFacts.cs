@@ -1,5 +1,5 @@
+using Fastasys.ApiService.Modules.Activities.Programme;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
-using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -23,7 +23,7 @@ internal sealed class ActivityPriceFacts(FastasysDbContext db) : IActivityPriceF
 
         // calcActivities(false): the spots of the Aktiviteter box (Deltagere::getPladser), with a designer's automatic
         // spots
-        var spots = (await ParticipantSpots.LoadAsync(db, new Participant { Id = participantId, OrganizerAreaId = organizerAreaId, GameActivityId = gameActivityId })).Where(s => !s.IsCancelled).ToList();
+        var spots = (await ParticipantSpots.LoadAsync(db, new ParticipantSpotIdentity(participantId, organizerAreaId, gameActivityId))).Where(s => !s.IsCancelled).ToList();
         var activityIds = spots.Select(s => s.ActivityId).Distinct().ToList();
         var activityPrices = await db.Activities
             .AsNoTracking()

@@ -2,6 +2,8 @@ import {
   ActivitiesComponent,
   ActivityDetailComponent,
   ActivityFormComponent,
+  ParticipantSeatsComponent,
+  ParticipantSignupsComponent,
   ScheduleFormComponent,
   ActivitySettingsComponent,
 } from './features/activities/public-api';
@@ -55,8 +57,6 @@ import { SignupSubmissionsComponent } from './features/signup/signup-submissions
 import { SignupResetComponent } from './features/signup/signup-reset/signup-reset';
 import { ParticipantDetailComponent } from './features/participants/participant-detail/participant-detail';
 import { ParticipantFormComponent } from './features/participants/participant-form/participant-form';
-import { ParticipantSeatsComponent } from './features/participants/participant-seats/participant-seats';
-import { ParticipantSignupsComponent } from './features/participants/participant-signups/participant-signups';
 import { ParticipantPhotoComponent } from './features/participants/participant-photo/participant-photo';
 import { IdCardTemplatesComponent } from './features/id-cards/id-card-templates/id-card-templates';
 import { IdCardsPrintComponent } from './features/id-cards/id-cards-print/id-cards-print';

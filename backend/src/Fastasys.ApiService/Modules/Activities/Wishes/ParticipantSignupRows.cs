@@ -3,7 +3,7 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Activities.Wishes;
 
 // One of the participant's signup wishes with what the pages need to show and check it
 internal sealed record SignupRow(

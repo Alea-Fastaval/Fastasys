@@ -1,5 +1,6 @@
+import { ParticipantActivityApi } from '../participant-activity-api';
 import { Component, inject, signal, input, output } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -10,7 +11,6 @@ import {
   SignupActivityOption,
   SignupPrioritiesDto,
   SignupScheduleOption,
-  SignupUpdateResult,
   UpdateSignupDto,
 } from '@shared/types';
 import { Icon, Card, Button, Input, Select, SelectChoice } from '@shared/components';
@@ -69,7 +69,7 @@ export interface SignupEditor {
   styleUrl: './participant-activity-signups.scss',
 })
 export class ParticipantActivitySignupsComponent {
-  private readonly http = inject(HttpClient);
+  private readonly activityApi = inject(ParticipantActivityApi);
   private readonly translation = inject(TranslationService);
 
   public readonly signups = input.required<ParticipantActivitySignup[]>();
@@ -101,7 +101,7 @@ export class ParticipantActivitySignupsComponent {
       open();
       return;
     }
-    this.http.get<ParticipantSignups>(`/api/participants/${this.participantId()}/signups`).subscribe({
+    this.activityApi.signups(this.participantId()).subscribe({
       next: options => {
         this.options.set(options);
         open();
@@ -146,7 +146,7 @@ export class ParticipantActivitySignupsComponent {
       priority: Number(editor.priority),
     };
     this.busy.set(true);
-    this.http.put<SignupUpdateResult>(`${this.signupsUrl()}/${original.scheduleId}/${original.role}`, dto).subscribe({
+    this.activityApi.updateSignup(this.participantId(), original.scheduleId, original.role, dto).subscribe({
       next: result => {
         this.busy.set(false);
         this.editor.set(null);
@@ -169,7 +169,7 @@ export class ParticipantActivitySignupsComponent {
     if (!editor || !confirm(this.translation.translate('participants.signups.confirmDelete'))) return;
     const { original } = editor;
     this.busy.set(true);
-    this.http.delete(`${this.signupsUrl()}/${original.scheduleId}/${original.role}`).subscribe({
+    this.activityApi.removeSignup(this.participantId(), original.scheduleId, original.role).subscribe({
       next: () => {
         this.busy.set(false);
         this.editor.set(null);
@@ -194,7 +194,7 @@ export class ParticipantActivitySignupsComponent {
     if (!list) return;
     const dto: SignupPrioritiesDto = { scheduleIds: list.map(signup => signup.scheduleId) };
     this.busy.set(true);
-    this.http.put(`${this.signupsUrl()}/priorities`, dto).subscribe({
+    this.activityApi.updatePriorities(this.participantId(), dto).subscribe({
       next: () => {
         this.busy.set(false);
         this.conflicts.set(null);
@@ -205,9 +205,5 @@ export class ParticipantActivitySignupsComponent {
         this.errorKey.set(signupErrorKey(err, 'signupUpdateFailed'));
       },
     });
-  }
-
-  private signupsUrl(): string {
-    return `/api/participants/${this.participantId()}/signups`;
   }
 }

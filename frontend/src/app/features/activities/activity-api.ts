@@ -10,6 +10,7 @@ import {
   CreateScheduleDto,
   UpdateScheduleDto,
   KarmaType,
+  ScheduleSignups,
 } from '@shared/types';
 
 export interface ArtworkMetadata {
@@ -83,6 +84,10 @@ export class ActivityApi {
 
   public deleteSchedule(activityId: number | string, scheduleId: number | string) {
     return this.http.delete<null>(this.schedulePath(activityId, scheduleId));
+  }
+
+  public signups(activityId: number | string) {
+    return this.http.get<ScheduleSignups[]>(this.path(activityId) + '/signups');
   }
 
   public artwork(id: number | string) {

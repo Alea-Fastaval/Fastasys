@@ -1,5 +1,5 @@
 import { Component, OnInit, signal, inject, computed } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { RunApi } from '@features/activities/public-api';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CreateRunSeatDto, RUN_SEAT_ROLES, Run, RunSeatRole } from '@shared/types';
@@ -17,7 +17,7 @@ import { ACTIVITY_EDIT, TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privil
 })
 export class RunDetailComponent implements OnInit {
   private readonly notifications = inject(Notifications);
-  private readonly http = inject(HttpClient);
+  private readonly runApi = inject(RunApi);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
   protected readonly mayEdit = computed(() => this.auth.hasPrivilege(...ACTIVITY_EDIT));
@@ -33,7 +33,7 @@ export class RunDetailComponent implements OnInit {
 
   public ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
-    this.http.get<Run>(`/api/runs/${id}`).subscribe({
+    this.runApi.get(id).subscribe({
       next: data => this.run.set(data),
       error: () => this.notFound.set(true),
     });
@@ -58,7 +58,7 @@ export class RunDetailComponent implements OnInit {
 
     const dto: CreateRunSeatDto = { participantId: this.participantId, role: this.role };
     this.busy.set(true);
-    this.http.post<Run>(`/api/runs/${run.id}/seats`, dto).subscribe({
+    this.runApi.addSeat(run.id, dto).subscribe({
       next: updated => {
         this.run.set(updated);
         this.participantId = null;
@@ -74,7 +74,7 @@ export class RunDetailComponent implements OnInit {
     if (!this.mayPlaceTeams() || this.auth.accessPreview() || !run) return;
 
     this.busy.set(true);
-    this.http.delete<Run>(`/api/runs/${run.id}/seats/${participantId}`).subscribe({
+    this.runApi.removeSeat(run.id, participantId).subscribe({
       next: updated => {
         this.run.set(updated);
         this.busy.set(false);

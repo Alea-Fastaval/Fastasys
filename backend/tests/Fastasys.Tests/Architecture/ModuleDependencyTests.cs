@@ -16,12 +16,6 @@ public sealed class ModuleDependencyTests
     // this list as a substitute for putting new code in its owning module.
     private static readonly Dictionary<string, string> LegacyOwners = new(StringComparer.Ordinal)
     {
-        [Api + "Controllers.ActivitySignupsController"] = Activities,
-        [Api + "Controllers.ParticipantSeatChoiceDto"] = Activities,
-        [Api + "Controllers.ParticipantSeatsController"] = Activities,
-        [Api + "Controllers.ParticipantSpot"] = Activities,
-        [Api + "Controllers.ParticipantSpots"] = Activities,
-        [Api + "Controllers.RunsController"] = Activities,
         [Api + "Data.Entities.Activity"] = Activities,
         [Api + "Data.Entities.ActivityArtwork"] = Activities,
         [Api + "Data.Entities.ActivitySettings"] = Activities,

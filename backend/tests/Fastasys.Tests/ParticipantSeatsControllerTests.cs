@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Seats;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Controllers;

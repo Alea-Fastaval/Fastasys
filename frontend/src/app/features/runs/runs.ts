@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { RunApi } from '@features/activities/public-api';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Icon, RadioChoice, RadioGroup, Button, Select, SelectChoice, Table, Badge } from '@shared/components';
@@ -94,7 +94,7 @@ export function sortRuns(runs: RunSummary[], sort: RunSort | null): RunSummary[]
   styleUrl: './runs.scss',
 })
 export class RunsComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly runApi = inject(RunApi);
   private readonly query = inject(QueryParamsService);
   private readonly translation = inject(TranslationService);
   protected readonly day = this.query.text('day');
@@ -142,7 +142,7 @@ export class RunsComponent implements OnInit {
 
   protected load(): void {
     this.error.set(false);
-    this.http.get<RunSummary[]>('/api/runs').subscribe({
+    this.runApi.list().subscribe({
       next: data => this.runs.set(data),
       error: () => this.error.set(true),
     });

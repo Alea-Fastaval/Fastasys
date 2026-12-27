@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Activities.Wishes;
+using Fastasys.ApiService.Modules.Activities.Seats;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
