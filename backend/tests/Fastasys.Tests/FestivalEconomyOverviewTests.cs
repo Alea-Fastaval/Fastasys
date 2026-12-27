@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Finance.Reporting;
+using Fastasys.ApiService.Modules.Finance.Domain;
+using Fastasys.ApiService.Modules.Finance.Budgets;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Security.Claims;

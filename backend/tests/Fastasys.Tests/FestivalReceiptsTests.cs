@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Finance.Receipts;
+using Fastasys.ApiService.Modules.Finance.Domain;
+using Fastasys.ApiService.Modules.Finance.Budgets;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using System.Security.Claims;
 using System.Text.Json;
@@ -35,7 +38,7 @@ public class FestivalReceiptsTests
         var expenseB = new BudgetLine(Guid.NewGuid(), "Drift", "Fragt", "expense", 1, 400m, "required", null);
         var budget = new FestivalBudgetController(db, options, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Context(finance.Id) };
         var proposed = Payload(await budget.Change(year, 0, new(null, "submit", [expenseA, expenseB], null), ct));
-        await budget.Change(year, 0, new(Stamp(proposed), "approve", null, null), ct);
+        var approved = Payload(await budget.Change(year, 0, new(Stamp(proposed), "approve", null, null), ct));
 
         var receipts = new FestivalReceiptsController(db, options, clock, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Context(finance.Id) };
         var privateViewer = new FestivalReceiptsController(db, options, clock, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Context(viewer.Id) };
@@ -55,6 +58,16 @@ public class FestivalReceiptsTests
         var download = Assert.IsType<FileContentResult>(await receipts.Download(year, id, ct));
         Assert.EndsWith(".pdf", download.FileDownloadName);
         Assert.Equal("application/octet-stream", download.ContentType);
+
+        // A draft's allocation is tied to the approved budget version. A correction cannot silently
+        // approve stale receipt allocations, even when the same budget line IDs remain.
+        var corrected = Payload(await budget.Change(year, 0,
+            new(Stamp(approved), "correct", [expenseA with { UnitPrice = 1600m }, expenseB], "Correct amount"), ct));
+        Assert.IsType<ConflictResult>(await receipts.Change(year, id, new(Stamp(receipt), "post", null, null), ct));
+        Assert.Equal(0m, await Booked());
+        receipt = Payload(await receipts.Edit(year, id, input with { Stamp = Stamp(receipt) }, ct));
+        Assert.All(await db.FestivalReceiptAllocations.AsNoTracking().Where(row => row.ReceiptId == id).ToListAsync(ct),
+            row => Assert.Equal(corrected.GetProperty("version").GetInt32(), row.BudgetVersion));
 
         var draftStamp = Stamp(receipt);
         receipt = Payload(await receipts.Change(year, id, new(draftStamp, "post", null, null), ct));

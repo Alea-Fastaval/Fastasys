@@ -1,5 +1,12 @@
-import { FestivalEconomyComponent } from './features/festival-economy/festival-economy';
-import { FestivalReceiptsComponent, receiptGuard } from './features/festival-receipts/festival-receipts';
+import {
+  FestivalEconomyComponent,
+  FestivalReceiptsComponent,
+  receiptGuard,
+  FestivalBudgetComponent,
+  budgetGuard,
+  AccountingOverviewComponent,
+  accountingViewGuard,
+} from '@features/finance/public-api';
 import { Routes } from '@angular/router';
 import { authGuard, requireAllPrivileges, requireAnyPrivilege } from '@shared/guards';
 import {
@@ -21,8 +28,6 @@ import {
   SALES_OUTLET_VIEW,
   SCENARIO_VOTE_VIEW,
 } from '@shared/types/module-privileges';
-import { FestivalBudgetComponent, budgetGuard } from './features/festival-budget/festival-budget';
-import { AccountingOverviewComponent, accountingViewGuard } from './features/accounting-overview/accounting-overview';
 import { OutstandingPaymentsComponent } from '@features/payments/public-api';
 import { ActivitiesComponent } from './features/activities/activities';
 import { ActivityDetailComponent } from './features/activities/activity-detail/activity-detail';

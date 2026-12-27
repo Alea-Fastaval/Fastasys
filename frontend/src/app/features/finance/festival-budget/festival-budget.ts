@@ -1,4 +1,5 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { FinanceApi, Scope, Totals, Line, Command, Summary, Budget } from '../finance-api';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
@@ -13,62 +14,6 @@ import { BUDGET_PRIVILEGES } from '@shared/types/finance-privileges';
 
 export const budgetGuard: CanActivateFn = () =>
   inject(AuthService).hasPrivilege(...BUDGET_PRIVILEGES) || inject(Router).createUrlTree(['/']);
-
-interface Scope {
-  id: number;
-  nameDanish: string;
-  nameEnglish: string | null;
-  subcategory: string | null;
-  archived: boolean;
-}
-interface Totals {
-  income: number;
-  expense: number;
-  net: number;
-}
-interface Line {
-  id: string;
-  post: string;
-  title: string;
-  kind: 'income' | 'expense';
-  quantity: number;
-  unitPrice: number;
-  priority: 'required' | 'optional';
-  note: string | null;
-}
-type Stage = 'empty' | 'draft' | 'submitted' | 'approved';
-type Command = 'save' | 'submit' | 'withdraw' | 'return' | 'approve' | 'revise' | 'correct';
-interface PostSummary {
-  name: string;
-  approved: Totals | null;
-  proposed: Totals | null;
-  bookedExpense: number;
-}
-interface Summary {
-  scope: Scope;
-  stage: Stage;
-  version: number;
-  canDraft: boolean;
-  posts: PostSummary[];
-}
-interface Revision {
-  number: number;
-  version: number;
-  action: Command;
-  actorId: number;
-  atUtc: string;
-  note: string | null;
-  totals: Totals;
-}
-interface Budget extends Summary {
-  stamp: string | null;
-  canReview: boolean;
-  approved: Totals;
-  proposed: Totals;
-  lines: Line[];
-  approvedLines: Line[];
-  history: Revision[] | null;
-}
 
 export function budgetTotals(lines: readonly Line[]): Totals {
   let income = 0;
@@ -100,7 +45,7 @@ export function budgetTotals(lines: readonly Line[]): Totals {
   styleUrl: './festival-budget.scss',
 })
 export class FestivalBudgetComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(FinanceApi);
   private readonly auth = inject(AuthService);
   protected readonly canCompare = computed(() =>
     this.auth.hasPrivilege('accounting_view', 'accounting_edit', 'budget_approve'),
@@ -177,14 +122,14 @@ export class FestivalBudgetComponent implements OnInit {
         return;
       }
       this.year.set(year);
-      this.scopes.set(await firstValueFrom(this.http.get<Summary[]>(this.endpoint())));
+      this.scopes.set(await firstValueFrom(this.api.budgets(this.year())));
       this.chosenScope.set(null);
       this.reset(null);
     });
   }
 
   protected async select(id: number): Promise<void> {
-    await this.request(async () => this.reset(await firstValueFrom(this.http.get<Budget>(this.endpoint(id)))));
+    await this.request(async () => this.reset(await firstValueFrom(this.api.budget(this.year(), id))));
   }
 
   protected back(): void {
@@ -247,7 +192,7 @@ export class FestivalBudgetComponent implements OnInit {
     if (!detail) return;
     await this.request(async () => {
       const updated = await firstValueFrom(
-        this.http.put<Budget>(this.endpoint(detail.scope.id), {
+        this.api.changeBudget(this.year(), detail.scope.id, {
           stamp: detail.stamp,
           action,
           note: this.note || null,
@@ -267,10 +212,6 @@ export class FestivalBudgetComponent implements OnInit {
     this.dirty.set(false);
     this.correcting.set(false);
     this.saved.set(false);
-  }
-
-  private endpoint(scopeId?: number): string {
-    return '/api/economy/budgets/' + this.year() + (scopeId === undefined ? '' : '/' + scopeId);
   }
 
   private async request(action: () => Promise<void>): Promise<void> {

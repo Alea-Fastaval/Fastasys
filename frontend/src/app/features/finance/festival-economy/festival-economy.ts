@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { FinanceApi, Owner, Post, Year, Overview, ScenarioLine as Baseline } from '../finance-api';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Table, Button, Card, Select, SelectChoice } from '@shared/components';
@@ -6,40 +6,6 @@ import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { firstValueFrom } from 'rxjs';
 
-interface Owner {
-  da: string;
-  en: string | null;
-}
-interface Post {
-  scopeId: number;
-  name: string;
-  owner: Owner | null;
-  budgetIncome: number | null;
-  budgetExpense: number | null;
-  bookedExpense: number | null;
-}
-interface Baseline {
-  scopeId: number;
-  id: string;
-  title: string;
-  post: string;
-  kind: 'income' | 'expense';
-  quantity: number;
-  unitPrice: number;
-  owner: Owner | null;
-}
-interface Year {
-  year: number;
-  hasApprovedBudget: boolean;
-  receiptCount: number;
-  manualBankPayments: number | null;
-  posts: Post[];
-  scenarioLines: Baseline[];
-}
-interface Overview {
-  activeYear: number | null;
-  years: Year[];
-}
 type Panel = 'overview' | 'history';
 
 @Component({
@@ -49,7 +15,7 @@ type Panel = 'overview' | 'history';
   styleUrl: './festival-economy.scss',
 })
 export class FestivalEconomyComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(FinanceApi);
   private readonly i18n = inject(TranslationService);
   protected readonly i18nLanguage = this.i18n.currentLang;
   protected readonly panels = ['overview', 'history'] as const;
@@ -92,7 +58,7 @@ export class FestivalEconomyComponent implements OnInit {
     this.loading.set(true);
     this.failed.set(false);
     try {
-      const data = await firstValueFrom(this.http.get<Overview>('/api/economy/overview'));
+      const data = await firstValueFrom(this.api.overview());
       this.data.set(data);
       this.changeYear(data.activeYear ?? data.years[0]?.year ?? null);
     } catch {

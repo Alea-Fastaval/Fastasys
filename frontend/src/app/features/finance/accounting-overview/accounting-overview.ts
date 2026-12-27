@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { FinanceApi, AccountingLine, AccountingReport } from '../finance-api';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { Table, Button, Card } from '@shared/components';
@@ -9,20 +9,6 @@ export const ACCOUNTING_PRIVILEGES = ['accounting_view', 'accounting_edit'] as c
 export const accountingViewGuard: CanActivateFn = () =>
   inject(AuthService).hasPrivilege(...ACCOUNTING_PRIVILEGES) || inject(Router).createUrlTree(['/']);
 
-interface AccountingLine {
-  category: string;
-  name: string;
-  nameEnglish: string | null;
-  quantity: number;
-  amount: number;
-}
-interface AccountingReport {
-  charges: AccountingLine[];
-  chargeTotal: number;
-  recordedParticipantPayments: number;
-  sales: AccountingLine[];
-  recordedSalesTotal: number;
-}
 interface AccountingGroup {
   category: string;
   rows: AccountingLine[];
@@ -47,7 +33,7 @@ export function groupAccountingLines(lines: AccountingLine[]): AccountingGroup[]
   styleUrl: './accounting-overview.scss',
 })
 export class AccountingOverviewComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(FinanceApi);
   protected readonly i18n = inject(TranslationService);
   protected readonly report = signal<AccountingReport | null>(null);
   protected readonly loading = signal(false);
@@ -74,7 +60,7 @@ export class AccountingOverviewComponent implements OnInit {
     if (this.loading()) return;
     this.loading.set(true);
     this.failed.set(false);
-    this.http.get<AccountingReport>('/api/accounting-overview').subscribe({
+    this.api.accounting().subscribe({
       next: report => {
         this.report.set(report);
         this.loading.set(false);

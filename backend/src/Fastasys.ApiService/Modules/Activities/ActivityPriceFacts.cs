@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -33,6 +34,33 @@ internal sealed class ActivityPriceFacts(FastasysDbContext db) : IActivityPriceF
             .ToList();
 
         return (PriceRules.Activities(signups), PriceRules.Activities(assigned));
+    }
+
+    public async Task<IReadOnlyList<ActivityAccountingFact>> ReadAccountingAsync(CancellationToken ct)
+    {
+        // Match ParticipantPrices.CheckInTotal: assigned player spots, not signup wishes or hosts.
+        var seats = await db.RunSeats.AsNoTracking()
+            .Where(s => s.Role == RunSeatRole.Player && s.Run.Schedule.CancelledAt == null
+                && !s.Participant.IsAnnulled && s.Run.Schedule.Activity.Price != 0)
+            .GroupBy(s => new { s.Run.Schedule.Activity.Title, s.Run.Schedule.Activity.TitleEnglish, s.Run.Schedule.Activity.Price })
+            .Select(g => new ActivityAccountingFact(
+                g.Key.Title, g.Key.TitleEnglish, g.Count(), (decimal)g.Key.Price * g.Count()
+            )).ToListAsync(ct);
+
+        // A designer's automatic player spots are also charged by ParticipantSpots/ParticipantPrices.
+        var designers = await db.Participants.CountAsync(
+            p => !p.IsAnnulled && p.OrganizerAreaId == OrganizerAreaIds.BoardGameDesignerId, ct);
+        if (designers > 0)
+        {
+            var automatic = await db.Schedules.AsNoTracking()
+                .Where(s => s.CancelledAt == null && s.Activity.AutoSignupCategory == AutoSignupCategory.Designer && s.Activity.Price != 0)
+                .Select(s => new { s.Activity.Title, s.Activity.TitleEnglish, s.Activity.Price }).ToListAsync(ct);
+            seats.AddRange(automatic.Select(s => new ActivityAccountingFact(
+                s.Title, s.TitleEnglish, designers, (decimal)s.Price * designers
+            )));
+        }
+
+        return seats;
     }
 
     public async Task<IReadOnlyDictionary<int, decimal>> ReadActiveWishesAsync(CancellationToken ct) =>

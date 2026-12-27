@@ -1,4 +1,4 @@
-using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Data;
 using Fastasys.ApiService.Data.Entities;
