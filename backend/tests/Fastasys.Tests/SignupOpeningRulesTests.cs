@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Contracts;
 using System.Globalization;
 using Fastasys.ApiService.Services;
 using Microsoft.Extensions.Configuration;
@@ -61,20 +62,6 @@ public class SignupOpeningRulesTests
     public void IsLate_NeverWhileTheSignupEndIsNotSet()
     {
         Assert.False(SignupOpeningRules.IsLate(null, Utc("2027-12-01T12:00:00Z")));
-    }
-
-    [Theory]
-    [InlineData("2027-02-01T00:00", "2027-01-31T23:00:00Z")] // winter time, UTC+1
-    [InlineData("2027-03-29T10:00", "2027-03-29T08:00:00Z")] // summer time, UTC+2
-    [InlineData("2027-03-28T01:59", "2027-03-28T00:59:00Z")] // just before the clocks go forward
-    [InlineData("2027-03-28T02:30", "2027-03-28T01:30:00Z")] // the skipped hour is read an hour later: 03:30
-    [InlineData("2027-10-31T02:30", "2027-10-31T01:30:00Z")] // a time that exists twice is read as winter time
-    public void CopenhagenToUtc_ReadsDanishWallClockTime(string wallClock, string expected)
-    {
-        var utc = SignupOpeningRules.CopenhagenToUtc(DateTime.Parse(wallClock, CultureInfo.InvariantCulture));
-
-        Assert.Equal(Utc(expected), utc);
-        Assert.Equal(DateTimeKind.Utc, utc.Kind);
     }
 
     [Fact]

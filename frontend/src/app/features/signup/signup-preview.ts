@@ -1,7 +1,7 @@
 import { Input } from '../../shared/components/input/input';
 import { CheckboxControl } from '../../shared/components/checkbox/checkbox';
 import { Button } from '@shared/components';
-import { internalPaymentLink } from '../public-payment/public-payment-api';
+import { internalPaymentLink } from '../payments/public-api';
 import { ButtonControl } from '../../shared/components/button/button-control';
 import { Select, SelectChoice } from '@shared/components/select/select';
 import { CommonModule } from '@angular/common';

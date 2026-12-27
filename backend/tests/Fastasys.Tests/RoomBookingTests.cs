@@ -1,6 +1,9 @@
+using Fastasys.ApiService.Modules.Activities.Runs;
+using Fastasys.ApiService.Modules.Activities.Karma;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Modules.Rooms.Catalog;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
@@ -111,7 +114,7 @@ public sealed class RoomBookingTests(TestWebApplicationFactory factory) : IClass
         db.AddRange(existing, unavailable, available, newSchedule);
         await db.SaveChangesAsync(Ct);
 
-        var runs = new RunsController(db, NullLogger<RunsController>.Instance, new KarmaService(db));
+        var runs = new RunsController(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db));
         var choices = Assert.IsType<OkObjectResult>((await runs.GetAvailableRooms(existing.Id)).Result);
         Assert.Equal(available.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<RunRoomDto>>(choices.Value)).Id);
         Assert.IsType<BadRequestObjectResult>((await runs.Update(existing.Id, new UpdateRunDto(unavailable.Id))).Result);

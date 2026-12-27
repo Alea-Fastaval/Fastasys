@@ -19,6 +19,10 @@ public class Payment
     public string TransactionId { get; set; } = string.Empty;
     public PaymentStatus Status { get; set; } = PaymentStatus.Pending;
     public string PaymentProvider { get; set; } = "fritid.dk";
+    // Separate local transaction reference from provider debtor and invoice identifiers.
+    public string? ProviderAccountReference { get; set; }
+    public string? ProviderMemberId { get; set; }
+    public string? ProviderInvoiceId { get; set; }
     public string? CallbackData { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? CompletedAt { get; set; }

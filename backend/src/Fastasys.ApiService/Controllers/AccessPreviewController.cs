@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Outlets.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Security;
@@ -12,14 +13,14 @@ namespace Fastasys.ApiService.Controllers;
 [Authorize(Roles = RequireActiveAdminFilter.Role)]
 [TypeFilter(typeof(RequireActiveAdminFilter))]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AccessPreviewController(FastasysDbContext db, AccessPreview preview, ILogger<AccessPreviewController> logger)
+public sealed class AccessPreviewController(FastasysDbContext db, AccessPreview preview, ILogger<AccessPreviewController> logger, IOutletMembershipFacts outlets)
     : ControllerBase
 {
     [HttpPost("{targetId:int}")]
     public async Task<ActionResult<AccessPreviewSession>> Start(int targetId, CancellationToken ct)
     {
         if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actorId)) return Forbid();
-        var target = await AccessPreview.LoadTargetAsync(db, targetId, ct);
+        var target = await AccessPreview.LoadTargetAsync(db, outlets, targetId, ct);
         if (target is null) return NotFound();
 
         var bearer = Request.Headers.Authorization.ToString();

@@ -1,10 +1,6 @@
-using System.Net.Http.Headers;
+using Fastasys.ApiService.Modules.Voting.Boardgames;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Services;
 using Fastasys.Tests.testHelpers;
 using Microsoft.Extensions.Configuration;
 
@@ -38,20 +34,7 @@ public class BoardgameVotingTests(TestWebApplicationFactory factory) : IClassFix
         Assert.Empty(results.Rows);
         Assert.Equal(HttpStatusCode.MethodNotAllowed, (await viewer.PostAsJsonAsync(Url, new { }, Ct)).StatusCode);
 
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        var user = new User
-        {
-            Username = $"boardgame-admin-{Guid.NewGuid():N}",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("test-password"),
-            IsActive = true,
-        };
-        user.UserRoles.Add(new UserRole { Role = new Role { Name = "Admin" } });
-        db.Users.Add(user);
-        await db.SaveChangesAsync(Ct);
-        var auth = await scope.ServiceProvider.GetRequiredService<IAuthService>().LoginAsync(new(user.Username, "test-password"));
-        using var admin = factory.CreateClient();
-        admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
+        using var admin = await new TestHelper(factory).CreateAdminClientAsync();
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(Url, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/scenario-voting/results", Ct)).StatusCode);
     }

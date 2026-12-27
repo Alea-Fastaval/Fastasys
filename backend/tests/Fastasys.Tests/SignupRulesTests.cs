@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Activities.Domain;
+using Fastasys.ApiService.Modules.Activities.Pool;
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 
@@ -76,11 +79,11 @@ public class SignupRulesTests
     [Fact]
     public void LanguageFlag_OnlyForExactlyDanishOrExactlyEnglish()
     {
-        Assert.Equal("dk", SignupRules.LanguageFlag([ParticipantLanguage.Danish]));
-        Assert.Equal("uk", SignupRules.LanguageFlag([ParticipantLanguage.English]));
-        Assert.Null(SignupRules.LanguageFlag([ParticipantLanguage.Scandinavian]));
-        Assert.Null(SignupRules.LanguageFlag([ParticipantLanguage.Danish, ParticipantLanguage.English]));
-        Assert.Null(SignupRules.LanguageFlag([]));
+        Assert.Equal("dk", SignupPoolLanguage.LanguageFlag([ParticipantLanguage.Danish]));
+        Assert.Equal("uk", SignupPoolLanguage.LanguageFlag([ParticipantLanguage.English]));
+        Assert.Null(SignupPoolLanguage.LanguageFlag([ParticipantLanguage.Scandinavian]));
+        Assert.Null(SignupPoolLanguage.LanguageFlag([ParticipantLanguage.Danish, ParticipantLanguage.English]));
+        Assert.Null(SignupPoolLanguage.LanguageFlag([]));
     }
 
     // The game master's schedule is 10-14

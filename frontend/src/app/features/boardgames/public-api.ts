@@ -1,0 +1,1 @@
+export { BoardgamesComponent } from './boardgames';

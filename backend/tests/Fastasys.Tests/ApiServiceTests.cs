@@ -1,3 +1,7 @@
+using Fastasys.ApiService.Modules.Communications.Support;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Boardgames;
+using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -37,7 +41,7 @@ public class ApiServiceTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
-        var authService = new AuthService(db, config);
+        var authService = new AuthService(db, config, ParticipantModuleTestServices.Resolve<IOutletMembershipFacts>(db));
 
         var result = await authService.LoginAsync(new LoginDto("testuser", "password123"));
 
@@ -72,27 +76,11 @@ public class ApiServiceTests
         Assert.True(admin.IsActive);
 
         var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
-        var authService = new AuthService(db, config);
+        var authService = new AuthService(db, config, ParticipantModuleTestServices.Resolve<IOutletMembershipFacts>(db));
 
         var loginResult = await authService.LoginAsync(new LoginDto("admin", "admin123"));
         Assert.NotNull(loginResult);
         Assert.Equal("admin", loginResult.User.Username);
-    }
-
-    [Fact]
-    public async Task PaymentsController_CreatePayment_ReturnsTransactionId()
-    {
-        using var db = CreateDbContext();
-        var participant = new Participant { FirstName = "Alice", LastName = "Wonder" };
-        db.Participants.Add(participant);
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var mockPaymentService = new MockPaymentService(Microsoft.Extensions.Logging.Abstractions.NullLogger<MockPaymentService>.Instance);
-        var controller = new PaymentsController(db, mockPaymentService);
-        var result = await controller.CreatePayment(new CreatePaymentRequestDto(participant.Id, 250.00m));
-
-        var okResult = Assert.IsType<OkObjectResult>(result);
-        Assert.NotNull(okResult.Value);
     }
 
     [Fact]
@@ -118,7 +106,7 @@ public class ApiServiceTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
-        var authService = new AuthService(db, config);
+        var authService = new AuthService(db, config, ParticipantModuleTestServices.Resolve<IOutletMembershipFacts>(db));
 
         var response = await authService.LoginAsync(new LoginDto("legacyuser", "legacy123"));
 
@@ -138,8 +126,8 @@ public class ApiServiceTests
         db.Participants.Add(participant);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var controller = new BoardgamesController(db);
-        var checkoutResult = await controller.Checkout(game.Id, new CheckoutBoardgameDto(participant.Id));
+        var controller = new BoardgamesController(db, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db));
+        var checkoutResult = await controller.Checkout(game.Id, new CheckoutBoardgameDto(participant.Id), TestContext.Current.CancellationToken);
         Assert.IsType<OkObjectResult>(checkoutResult);
 
         var updatedGame = await db.Boardgames.FindAsync([game.Id], TestContext.Current.CancellationToken);
@@ -149,13 +137,6 @@ public class ApiServiceTests
         var returnResult = await controller.Return(game.Id);
         Assert.IsType<OkObjectResult>(returnResult);
         Assert.True(updatedGame.IsPresent);
-    }
-
-    [Fact]
-    public void ShopController_RetiresTheUnscopedDemoOrderFlow()
-    {
-        var result = new ShopController().Retired();
-        Assert.Equal(410, Assert.IsType<StatusCodeResult>(result).StatusCode);
     }
 
     [Fact]
@@ -170,6 +151,17 @@ public class ApiServiceTests
         var result = await controller.CreateTicket(new CreateTicketDto("Need Help", "I lost my badge", user.Id));
 
         Assert.IsType<OkObjectResult>(result);
+        var ticket = Assert.Single(db.Tickets);
+        Assert.Equal(user.Id, ticket.CreatedById);
+        Assert.Equal(TicketStatus.Open, ticket.Status);
+        Assert.IsType<NotFoundObjectResult>(await controller.CreateTicket(new("Missing user", "Unavailable", -1)));
+        Assert.IsType<NotFoundObjectResult>(await controller.AddMessage(-1, new(user.Id, "Invalid")));
+        Assert.Empty(db.TicketMessages);
+        Assert.IsType<OkObjectResult>(await controller.AddMessage(ticket.Id, new(user.Id, "Follow-up")));
+        var message = Assert.Single(db.TicketMessages);
+        Assert.Equal(user.Id, message.UserId);
+        Assert.Equal(ticket.Id, message.TicketId);
+        Assert.Equal("Follow-up", message.Content);
         Assert.Single(db.Tickets);
     }
 

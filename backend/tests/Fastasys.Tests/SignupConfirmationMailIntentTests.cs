@@ -1,7 +1,15 @@
+using Fastasys.ApiService.Modules.Communications.Contracts;
+using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.Modules.Signup.Confirmation;
+using Fastasys.ApiService.Modules.Signup.Evaluation;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -32,14 +40,8 @@ public sealed class SignupConfirmationMailIntentTests
         FastasysDbContext db,
         IOptions<SignupConfirmationMailOptions>? record = null
     ) =>
-        new(
-            db,
-            Options.Create(Convention),
-            new FixedClock(),
-            new SignupPasswordGuard(Options.Create(new SignupClientOptions())),
-            NullLogger<SignupController>.Instance,
-            record
-        );
+        SignupModuleTestServices.Create(db, Options.Create(Convention), new FixedClock(),
+            new SignupPasswordGuard(Options.Create(new SignupClientOptions())), record);
 
     private sealed class FixedClock : TimeProvider
     {
@@ -259,7 +261,7 @@ public sealed class SignupConfirmationMailIntentTests
             OwnTickets = ticketKind is { } kind ? [new(1, 0, new DateOnly(2027, 3, 24), kind, true)] : [],
         };
 
-        SignupConfirmationMail.Stage(db, Record.Value, submission, participant, plan, context, false);
+        SignupConfirmationMail.Stage(db, Record.Value, ParticipantModuleTestServices.Resolve<IEmailTemplateAvailability>(db), submission, participant, plan, context, false);
 
         Assert.Empty(db.ChangeTracker.Entries<SignupConfirmationMailIntent>());
     }

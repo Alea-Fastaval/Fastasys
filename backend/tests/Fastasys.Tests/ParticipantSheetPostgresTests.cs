@@ -1,6 +1,15 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
+using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Modules.Lodging.Contracts;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Participants.CheckIn;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,9 +24,8 @@ public class ParticipantSheetPostgresTests
     public async Task SheetUsesOnlyCurrentAllocationsAndTheParticipantFacingMessage()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(ct);
         var start = new DateTime(2027, 3, 25, 10, 0, 0, DateTimeKind.Utc);
         var day = DateOnly.FromDateTime(start);
         var participant = new Participant
@@ -94,7 +102,7 @@ public class ParticipantSheetPostgresTests
             });
         await db.SaveChangesAsync(ct);
 
-        var controller = new ParticipantSheetController(db, Options.Create(new ConventionOptions()));
+        var controller = new ParticipantSheetController(db, ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions())));
         var sheet = Assert.IsType<ParticipantSheetDto>((await controller.Get(participant.Id, ct)).Value);
         Assert.Equal("Preview guest", sheet.DisplayName);
         Assert.False(sheet.IsBasedOnStaffCheckIn);
@@ -138,9 +146,8 @@ public class ParticipantSheetPostgresTests
     public async Task StaffCheckInCanUnlockThePreviewWithoutARecordButNotForDraftsOrAfterUndo()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(ct);
         var time = new DateTime(2027, 3, 25, 10, 0, 0, DateTimeKind.Utc);
         var attendee = new Participant { FirstName = "Staff-created guest", Email = "synthetic@example.invalid" };
         var incomplete = new Participant { FirstName = "Draft guest" };
@@ -157,9 +164,9 @@ public class ParticipantSheetPostgresTests
             new RunSeat { Run = allocatedRun, Participant = attendee, Role = RunSeatRole.Player, SeatNumber = 1 });
         await db.SaveChangesAsync(ct);
 
-        var sheet = new ParticipantSheetController(db, Options.Create(new ConventionOptions()));
-        var checkIn = new CheckInController(db, Options.Create(new ConventionOptions()),
-            TimeProvider.System, NullLogger<CheckInController>.Instance);
+        var sheet = new ParticipantSheetController(db, ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions())));
+        var checkIn = new CheckInController(new RecordArrival(db, Options.Create(new ConventionOptions()),
+            TimeProvider.System, ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db), new CheckInChangeSpy()), NullLogger<CheckInController>.Instance);
         Assert.IsType<NotFoundResult>((await sheet.Get(attendee.Id, ct)).Result);
         Assert.True(Assert.IsType<ParticipantSheetDto>((await sheet.Get(legacyNoShow.Id, ct)).Value).IsBasedOnStaffCheckIn);
         Assert.IsType<NotFoundResult>((await sheet.Get(annulled.Id, ct)).Result);

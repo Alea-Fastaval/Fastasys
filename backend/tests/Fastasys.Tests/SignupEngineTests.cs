@@ -1,10 +1,18 @@
+using Fastasys.ApiService.Modules.Signup.Evaluation;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
+using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using Fastasys.ApiService.Data;
+using System.Text.Json;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
-using static Fastasys.ApiService.Services.SignupEngine;
+using static Fastasys.ApiService.Modules.Signup.Evaluation.SignupEngine;
 
 namespace Fastasys.Tests;
 

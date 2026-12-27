@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Finance.Domain;
+using Fastasys.ApiService.Modules.Finance.Budgets;
+using Fastasys.ApiService.Modules.OrganizerAreas.Catalog;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -10,6 +13,7 @@ using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -20,9 +24,8 @@ public sealed class ScopedBudgetRolesTests
     {
         const string password = "local-test-password";
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(ct);
         var area = new OrganizerArea { NameDanish = "FastaQuests" };
         var other = new OrganizerArea { NameDanish = "Other area" };
         db.AddRange(area, other);
@@ -112,7 +115,7 @@ public sealed class ScopedBudgetRolesTests
             {
                 Username = name,
                 Email = name + "@example.test",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+                PasswordHash = TestHelper.GetSeedPasswordHash(password),
                 UserRoles = [new UserRole { RoleId = roleId }],
             };
             db.Users.Add(user);

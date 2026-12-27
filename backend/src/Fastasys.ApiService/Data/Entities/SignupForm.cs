@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Forms;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 

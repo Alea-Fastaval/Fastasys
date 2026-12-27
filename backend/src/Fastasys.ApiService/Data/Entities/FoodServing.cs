@@ -1,12 +1,6 @@
-using System.Text.Json.Serialization;
+using Fastasys.ApiService.Modules.Food.Contracts;
 
 namespace Fastasys.ApiService.Data.Entities;
-
-[JsonConverter(typeof(JsonStringEnumConverter<MealPeriod>))]
-public enum MealPeriod { Breakfast, Lunch, Dinner }
-
-[JsonConverter(typeof(JsonStringEnumConverter<FoodDiet>))]
-public enum FoodDiet { Standard, Vegetarian, Vegan }
 
 // Times are local to the convention, in Europe/Copenhagen. A food order already identifies the day and dish.
 public class FoodServing

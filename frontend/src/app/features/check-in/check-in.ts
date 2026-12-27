@@ -1,12 +1,13 @@
 import { Input } from '../../shared/components/input/input';
 import { AfterViewInit, Component, inject, signal, viewChild } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { CheckInInputDto, CheckInResult, CheckInUndoResult } from '@shared/types';
+import { CheckInInputDto, CheckInResult } from '@shared/types';
 import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { priceText } from '../participants/participant-price/participant-price';
+import { priceText } from '@features/payments/public-api';
+import { CheckInApi } from './check-in-api';
 
 // One extra line under the message: what the participant owes or gets back, that they sleep at Fastaval, or that they
 // are under 18. The previous system shows each in its own colour.
@@ -41,7 +42,7 @@ const ERROR_KEYS: Record<string, string> = {
   styleUrl: './check-in.scss',
 })
 export class CheckInComponent implements AfterViewInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(CheckInApi);
   private readonly translation = inject(TranslationService);
 
   // Not named "userId": in the template a reference with that name would hide the property, so [(ngModel)] would
@@ -75,7 +76,7 @@ export class CheckInComponent implements AfterViewInit {
 
     this.busy.set(true);
     const dto: CheckInInputDto = { input: this.lastUser };
-    this.http.post<CheckInResult>('/api/check-in', dto).subscribe({
+    this.api.checkIn(dto).subscribe({
       next: result => {
         this.busy.set(false);
         this.showUndo.set(true);
@@ -105,7 +106,7 @@ export class CheckInComponent implements AfterViewInit {
     this.showUndo.set(false);
     this.focus();
     const dto: CheckInInputDto = { input: this.lastUser };
-    this.http.post<CheckInUndoResult>('/api/check-in/undo', dto).subscribe({
+    this.api.undo(dto).subscribe({
       next: result => {
         this.busy.set(false);
         this.result.set({

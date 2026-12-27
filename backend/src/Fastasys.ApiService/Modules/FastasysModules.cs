@@ -1,0 +1,36 @@
+using Fastasys.ApiService.Modules.Outlets;
+using Fastasys.ApiService.Modules.Communications;
+using Fastasys.ApiService.Modules.Finance;
+using Fastasys.ApiService.Modules.OrganizerAreas;
+using Fastasys.ApiService.Modules.Payments;
+using Fastasys.ApiService.Modules.Signup;
+using Fastasys.ApiService.Modules.Lodging;
+using Fastasys.ApiService.Modules.Wear;
+using Fastasys.ApiService.Modules.Activities;
+using Fastasys.ApiService.Modules.Food;
+using Fastasys.ApiService.Modules.HeroForce;
+using Fastasys.ApiService.Modules.Participants;
+using Fastasys.ApiService.Modules.Rooms;
+using Fastasys.ApiService.Modules.Tickets;
+
+namespace Fastasys.ApiService.Modules;
+
+public static class FastasysModules
+{
+    // One composition surface for the API, with module-owned registrations.
+    public static IServiceCollection AddFastasysModules(this IServiceCollection services) =>
+        services.AddActivitiesModule()
+            .AddHeroForceModule()
+            .AddRoomsModule()
+            .AddParticipantsModule()
+            .AddTicketsModule()
+            .AddFoodModule()
+            .AddWearModule()
+            .AddLodgingModule()
+            .AddSignupModule()
+            .AddPaymentsModule()
+            .AddOrganizerAreasModule()
+            .AddFinanceModule()
+            .AddOutletsModule()
+            .AddCommunicationsModule();
+}

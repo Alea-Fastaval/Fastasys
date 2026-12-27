@@ -1,15 +1,24 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Lodging.Contracts;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Rooms.Catalog;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
-public sealed class LodgingTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
+public sealed class LodgingTests : IAsyncDisposable
 {
+    // Each scenario owns its entire database, including audit entries and generated IDs.
+    private readonly TestWebApplicationFactory factory = new();
+
+    public ValueTask DisposeAsync() => factory.DisposeAsync();
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly DateOnly Wednesday = new(2027, 3, 24);
     private static readonly DateOnly Friday = new(2027, 3, 26);
@@ -58,6 +67,10 @@ public sealed class LodgingTests(TestWebApplicationFactory factory) : IClassFixt
         using var editor = await new TestHelper(factory).CreateClientWithPrivilegeAsync(["lodging_edit", "audit_log_view"]);
         var participantId = seed.People[0];
         var assigned = Assign(participantId, Wednesday, seed.Room.Id);
+        // Keep a genuine audit entry for another participant: the target filter must
+        // exclude it, in addition to the no-op and rejected change producing no entries.
+        using var unrelated = await SaveAsync(editor, Assign(seed.People[1], Friday, seed.Room.Id));
+        Assert.Equal(HttpStatusCode.OK, unrelated.StatusCode);
 
         using var created = await SaveAsync(editor, assigned);
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);
@@ -68,7 +81,11 @@ public sealed class LodgingTests(TestWebApplicationFactory factory) : IClassFixt
         using var cleared = await SaveAsync(editor, assigned with { RoomId = null, State = "pending" });
         Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
 
-        var url = $"/api/log/audit?target={participantId}";
+        // The global target filter also matches another entity with the same numeric id.
+        // Scope this scenario to the uniquely authenticated editor, while retaining the participant-prefix filter.
+        var identity = await editor.GetFromJsonAsync<JsonElement>("/api/auth/me", Ct);
+        var actorId = identity.GetProperty("userId").GetString();
+        var url = $"/api/log/audit?target={participantId}&actor={actorId}";
         var history = await editor.GetFromJsonAsync<LogPage<AuditLogRow>>(url, Ct);
         Assert.Equal(2, history!.Total);
         Assert.All(history.Items, row =>
@@ -212,11 +229,6 @@ public sealed class LodgingTests(TestWebApplicationFactory factory) : IClassFixt
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        db.LodgingAssignments.RemoveRange(db.LodgingAssignments);
-        db.LodgingGroupMembers.RemoveRange(db.LodgingGroupMembers);
-        db.LodgingGroups.RemoveRange(db.LodgingGroups);
-        db.ParticipantTickets.RemoveRange(db.ParticipantTickets);
-        await db.SaveChangesAsync(Ct);
         var room = new Room
         {
             Name = "Hall",

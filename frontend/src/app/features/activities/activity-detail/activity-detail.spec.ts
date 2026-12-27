@@ -85,11 +85,11 @@ describe('ActivityDetailComponent', () => {
   let schedulerOnly: boolean;
   let useRealPrivileges: boolean;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     mayPlace = true;
     schedulerOnly = false;
     useRealPrivileges = false;
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [ActivityDetailComponent],
       providers: [
         provideHttpClient(),
@@ -97,7 +97,7 @@ describe('ActivityDetailComponent', () => {
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '5' }) } } },
       ],
-    }).compileComponents();
+    });
 
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -495,7 +495,7 @@ describe('ActivityDetailComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('activities.messages.notFound');
   });
 
-  it('shows each schedule with its runs, what they are missing and their participants', () => {
+  it('renders the schedule teams, participants, edit link and accessible headings', () => {
     const fixture = renderLoaded();
 
     const text: string = fixture.nativeElement.textContent;
@@ -514,6 +514,26 @@ describe('ActivityDetailComponent', () => {
     expect(headers[1].textContent).not.toContain('runs.fields.needsGameMasters');
     expect(headers[0].textContent).not.toContain('activities.yes');
     expect(headers[0].querySelector('.delete-run button')?.getAttribute('aria-label')).toBe('runs.deleteRun');
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(
+      [...page.querySelectorAll('.schedule-body .occurrence-panel > legend')].map(legend => legend.textContent?.trim()),
+    ).toEqual(['activities.detailFlow.teams', 'activities.detailFlow.signups']);
+
+    const link: HTMLAnchorElement = fixture.nativeElement.querySelector(
+      'app-card.schedule .schedule-header app-button.edit-schedule a',
+    );
+    expect(link.getAttribute('href')).toBe('/activities/5/schedules/9/edit');
+    expect(link.textContent).toContain('activities.editDelete');
+
+    const headings = [...page.querySelectorAll('.signup-pool th.icon[tabindex="0"]')];
+    expect(headings.map(th => th.getAttribute('aria-label'))).toEqual([
+      'activities.signups.karma',
+      'activities.signups.age',
+      'activities.signups.desiredReached',
+      'activities.signups.language',
+      'participants.notes.commentNote',
+    ]);
   });
 
   it('puts game masters first with a crown and sorts players alphabetically', () => {
@@ -537,23 +557,6 @@ describe('ActivityDetailComponent', () => {
       false,
       false,
     ]);
-  });
-
-  it('uses matching legends for teams and signups in each occurrence', () => {
-    const page = renderLoaded().nativeElement as HTMLElement;
-    expect(
-      [...page.querySelectorAll('.schedule-body .occurrence-panel > legend')].map(legend => legend.textContent?.trim()),
-    ).toEqual(['activities.detailFlow.teams', 'activities.detailFlow.signups']);
-  });
-
-  it('each schedule links to its "Ret/slet" page', () => {
-    const fixture = renderLoaded();
-
-    const link: HTMLAnchorElement = fixture.nativeElement.querySelector(
-      'app-card.schedule .schedule-header app-button.edit-schedule a',
-    );
-    expect(link.getAttribute('href')).toBe('/activities/5/schedules/9/edit');
-    expect(link.textContent).toContain('activities.editDelete');
   });
 
   it('creates a team only after a room has been explicitly selected', () => {
@@ -854,18 +857,6 @@ describe('ActivityDetailComponent', () => {
     expect(page.querySelector('.seats')).toBeNull();
     expect(page.querySelector('.signup-pool')?.textContent).toContain('Test Spilleder');
     expect(fixture.componentInstance.message()?.key).toBe('activities.detailFlow.assignment.removed');
-  });
-
-  it('labels all icon headings for both keyboard and mouse users', () => {
-    const page = renderLoaded().nativeElement as HTMLElement;
-    const headings = [...page.querySelectorAll('.signup-pool th.icon[tabindex="0"]')];
-    expect(headings.map(th => th.getAttribute('aria-label'))).toEqual([
-      'activities.signups.karma',
-      'activities.signups.age',
-      'activities.signups.desiredReached',
-      'activities.signups.language',
-      'participants.notes.commentNote',
-    ]);
   });
 
   it('shows the signups of each schedule, without those already on a team', () => {

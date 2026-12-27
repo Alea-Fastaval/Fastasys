@@ -576,6 +576,10 @@
     "message": "Tilmelding via Fastasys er ikke åben. Se Fastavals hjemmeside for oplysninger om, hvordan du tilmelder dig."
   },
   "publicPayment": {
+    "breakdown": "Tilmeldingens prisoversigt",
+    "otherCharges": "Øvrige tilmeldingsudgifter",
+    "total": "I alt",
+    "alreadyPaid": "Allerede betalt",
     "title": "Betaling",
     "language": "Sprog",
     "designPreview": "Forhåndsvisning med fiktive oplysninger. Du kan ikke gennemføre en betaling her.",
@@ -649,6 +653,8 @@
     }
   },
   "dashboard": {
+    "refresh": "Opdater",
+    "liveUnavailable": "Liveopdatering af check-in er ikke tilgængelig. Opdatér for at se de seneste tal.",
     "loading": "Henter statistik …",
     "loadFailed": "Statistikken kunne ikke hentes.",
     "retry": "Prøv igen",

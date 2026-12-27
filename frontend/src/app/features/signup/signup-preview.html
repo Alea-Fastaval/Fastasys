@@ -425,7 +425,7 @@
         <h3>{{ copy('Prisoversigt', 'Price breakdown') }}</h3>
         <dl class="breakdown">
           @for (group of current.result.categories | keyvalue; track group.key) { @for (line of group.value; track
-          $index) { @if (line['price'] !== null && line['price'] !== undefined) {
+          $index) { @if (priceAmount(line) !== null && priceAmount(line) !== 0) {
           <div>
             <dt>{{ priceLabel(group.key, line) }}</dt>
             <dd>{{ priceAmount(line) | currency: 'DKK' : 'code' : '1.0-2' }}</dd>

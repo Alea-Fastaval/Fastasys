@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.ReadProjections.Rooms;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
@@ -53,9 +55,8 @@ public sealed class RoomUsageTests(TestWebApplicationFactory factory) : IClassFi
     [PostgresFact]
     public async Task UsageShowsBothBlocksSeparatelyAndMasksContinuationWhenActivityViewIsMissing()
     {
-        await using var testDb = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var testDb = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(testDb.Options);
-        await db.Database.MigrateAsync(Ct);
         var day = new DateOnly(2027, 3, 26);
         var start = new DateTime(2027, 3, 26, 8, 0, 0, DateTimeKind.Utc);
         var firstRoom = new Room { Name = "First room" };
@@ -93,9 +94,8 @@ public sealed class RoomUsageTests(TestWebApplicationFactory factory) : IClassFi
     [PostgresFact]
     public async Task DayReadRetainsExactOverlapsAcrossDanishClockChangeAndMasksHiddenBookings()
     {
-        await using var testDb = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var testDb = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(testDb.Options);
-        await db.Database.MigrateAsync(Ct);
         var saturday = new DateOnly(2027, 3, 27);
         var start = new DateTime(2027, 3, 27, 3, 0, 0, DateTimeKind.Utc);
         var end = new DateTime(2027, 3, 28, 2, 0, 0, DateTimeKind.Utc);
@@ -193,9 +193,8 @@ public sealed class RoomUsageTests(TestWebApplicationFactory factory) : IClassFi
     [PostgresFact]
     public async Task BookingDetailsOnlyIncludeTheVisibleOccurrencesTeamsAndChosenNames()
     {
-        await using var testDb = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var testDb = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(testDb.Options);
-        await db.Database.MigrateAsync(Ct);
         var start = new DateTime(2027, 3, 27, 21, 0, 0, DateTimeKind.Utc);
         var room = new Room { Name = "A14" };
         var otherRoom = new Room { Name = "B21" };

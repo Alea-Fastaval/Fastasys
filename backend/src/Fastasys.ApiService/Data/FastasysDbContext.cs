@@ -1,5 +1,8 @@
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data.Seed;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Data;
@@ -236,6 +239,21 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
 
         modelBuilder.Entity<RolePrivilege>().HasKey(rp => new { rp.RoleId, rp.PrivilegeId });
 
+        modelBuilder.Entity<Payment>(payment =>
+        {
+            payment.Property(row => row.ProviderAccountReference).HasMaxLength(128);
+            payment.Property(row => row.ProviderMemberId).HasMaxLength(128);
+            payment.Property(row => row.ProviderInvoiceId).HasMaxLength(128);
+            // Preserve the unconditional FK index for historical payments as well as the partial pilot index.
+            payment.HasIndex(row => row.ParticipantId);
+            // The hosted payment pilot needs a durable guard against duplicate concurrent invoice creation.
+            payment.HasIndex(row => new { row.ParticipantId, row.PaymentProvider }).IsUnique()
+                .HasFilter("\"PaymentProvider\" = 'ForeningLet' AND \"Status\" = 0");
+            payment.HasIndex(row => new { row.PaymentProvider, row.ProviderAccountReference, row.ProviderInvoiceId }).IsUnique()
+                .HasFilter("\"ProviderInvoiceId\" IS NOT NULL").HasDatabaseName("IX_Payments_ProviderAccountInvoice");
+            payment.HasIndex(row => row.TransactionId).IsUnique().HasFilter("\"PaymentProvider\" = 'ForeningLet'");
+        });
+
         modelBuilder.Entity<ParticipantBankPayment>(payment =>
         {
             payment.HasOne<Participant>().WithMany().HasForeignKey(row => row.ParticipantId).OnDelete(DeleteBehavior.Restrict);
@@ -254,6 +272,9 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         {
             // Both the legacy check-in and audited bank records update the same whole-DKK balance.
             participant.Property(p => p.AmountPaid).IsConcurrencyToken();
+            // A fully prepaid participant may check in without changing AmountPaid. Only one
+            // concurrent transition may succeed, and an old undo must not erase a newer check-in.
+            participant.Property(p => p.CheckedInAt).IsConcurrencyToken();
             participant.Property(p => p.PreferredLanguage).HasConversion<string>();
             participant.PrimitiveCollection(p => p.ActivityLanguages).ElementType().HasConversion<string>();
             participant.PrimitiveCollection(p => p.SleepingAreas).ElementType().HasConversion<string>();

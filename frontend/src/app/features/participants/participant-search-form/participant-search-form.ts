@@ -29,7 +29,7 @@ import {
 } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { ticketSearchText, translatedShortDay } from '../../tickets/ticket-texts';
+import { ticketSearchText, translatedShortDay } from '@features/tickets/public-api';
 
 // The previous system ja/nej selects start empty, which means the field is not used
 export type YesNoChoice = '' | 'ja' | 'nej';

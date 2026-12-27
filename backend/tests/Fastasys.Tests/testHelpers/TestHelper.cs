@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -7,27 +8,42 @@ namespace Fastasys.Tests.testHelpers;
 
 public class TestHelper
 {
+    internal const string TestPassword = "test-password";
+    // Share only immutable, default-strength hashes for fixed synthetic seed passwords.
+    // Different passwords use different hashes. Real verification, user identities and tokens remain independent.
+    private static readonly ConcurrentDictionary<string, Lazy<string>> SeedPasswordHashes = new(StringComparer.Ordinal);
 
+    internal static string GetSeedPasswordHash(string password) =>
+        SeedPasswordHashes.GetOrAdd(password, value => new Lazy<string>(() => BCrypt.Net.BCrypt.HashPassword(value))).Value;
+
+    internal static string TestPasswordHash => GetSeedPasswordHash(TestPassword);
     private readonly TestWebApplicationFactory _factory;
     public TestHelper(TestWebApplicationFactory factory)
     {
         _factory = factory;
     }
 
-    public async Task<HttpClient> CreateClientWithPrivilegeAsync(string privilegeKey)
-    {
-        return await CreateClientWithPrivilegeAsync([privilegeKey]);
-    }
+    public Task<HttpClient> CreateClientWithPrivilegeAsync(string privilegeKey) =>
+        CreateClientWithPrivilegeAsync([privilegeKey]);
 
-    public async Task<HttpClient> CreateClientWithPrivilegeAsync(string[] privilegeKeys)
+    public Task<HttpClient> CreateClientWithPrivilegeAsync(string[] privilegeKeys) =>
+        CreateStaffClientAsync(privilegeKeys, false, TestPassword);
+
+    internal Task<HttpClient> CreateClientAsync(string? privilegeKey, bool admin = false, string password = "password") =>
+        privilegeKey is null
+            ? Task.FromResult(_factory.CreateClient())
+            : CreateStaffClientAsync([privilegeKey], admin, password);
+
+    internal Task<HttpClient> CreateAdminClientAsync() => CreateStaffClientAsync([], true, TestPassword);
+
+    private async Task<HttpClient> CreateStaffClientAsync(string[] privilegeKeys, bool admin, string password)
     {
         var suffix = Guid.NewGuid().ToString("N");
-        const string password = "test-password";
 
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-            var role = new Role { Name = $"role-{suffix}" };
+            var role = new Role { Name = admin ? "Admin" : $"role-{suffix}" };
             foreach (var privilegeKey in privilegeKeys)
             {
                 role
@@ -40,12 +56,11 @@ public class TestHelper
                         Key = privilegeKey
                     }
                 });
-                db.SaveChanges();
             }
             var user = new User
             {
                 Username = $"user-{suffix}",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+                PasswordHash = GetSeedPasswordHash(password),
                 Email = $"{suffix}@example.invalid",
                 IsActive = true
             };
@@ -63,5 +78,4 @@ public class TestHelper
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.Token);
         return client;
     }
-
 }

@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Lodging.Contracts;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -11,6 +13,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -28,9 +31,7 @@ public sealed class ParticipantLodgingSearchTests(TestWebApplicationFactory fact
     [PostgresFact]
     public async Task AssignedHallAndNightCombineWithSearchCriteriaWithoutRevealingLodgingToOtherViewers()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using (var setup = new FastasysDbContext(database.Options))
-            await setup.Database.MigrateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
 
         await using var host = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
@@ -296,7 +297,7 @@ public sealed class ParticipantLodgingSearchTests(TestWebApplicationFactory fact
         var user = new User
         {
             Username = name,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(TestPassword),
+            PasswordHash = TestHelper.GetSeedPasswordHash(TestPassword),
             Email = name + "@example.invalid",
         };
         user.UserRoles.Add(new UserRole { Role = role });

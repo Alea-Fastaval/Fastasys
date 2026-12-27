@@ -1,8 +1,11 @@
+using Fastasys.ApiService.Conventions;
+using Fastasys.ApiService.Modules.Lodging.Contracts;
 using System.Globalization;
-using System.Text;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using System.Text;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 
 namespace Fastasys.ApiService.Services;
 
@@ -86,7 +89,7 @@ public sealed record ParticipantCriteria
     public IReadOnlyList<TicketChoice>? Tickets { get; init; }
 }
 
-public sealed record LodgingSearchCriterion(int RoomId, DateOnly? Night = null);
+
 
 /// <summary>
 /// The participant searches of the previous system: the quick search in the page header (IndexController::main and
@@ -102,7 +105,7 @@ public static partial class ParticipantSearch
     {
         var number = PhpIntval(query);
         if (number == 0) return null;
-        var id = ParticipantRules.IdFromBarcode(query, currentYear) ?? number;
+        var id = ParticipantBadge.IdFromBarcode(query, currentYear) ?? number;
         return id is > 0 and <= int.MaxValue && existingIds.Contains((int)id) ? (int)id : null;
     }
 
@@ -130,7 +133,7 @@ public static partial class ParticipantSearch
         var number = PhpIntval(term);
         if (number != 0)
         {
-            var id = ParticipantRules.IdFromBarcode(term, currentYear) ?? number;
+            var id = ParticipantBadge.IdFromBarcode(term, currentYear) ?? number;
             return p => like.Matches(p.PhoneNumber) || p.Id == id;
         }
 
@@ -194,7 +197,7 @@ public static partial class ParticipantSearch
     public static string CheckInText(DateTime? checkedInAt) =>
         checkedInAt == null
             ? "0000-00-00 00:00:00"
-            : TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(checkedInAt.Value, DateTimeKind.Utc), "Europe/Copenhagen")
+            : ConventionTime.LocalFromUtc(DateTime.SpecifyKind(checkedInAt.Value, DateTimeKind.Utc))
                 .ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
     private static IEnumerable<Func<Participant, bool>> Predicates(ParticipantCriteria c, int currentYear)
@@ -202,7 +205,7 @@ public static partial class ParticipantSearch
         // ID: the id in a badge, or intval() of the text
         if (IsUsed(c.Id))
         {
-            var id = ParticipantRules.IdFromBarcode(c.Id, currentYear) ?? PhpIntval(c.Id!);
+            var id = ParticipantBadge.IdFromBarcode(c.Id, currentYear) ?? PhpIntval(c.Id!);
             yield return p => p.Id == id;
         }
 

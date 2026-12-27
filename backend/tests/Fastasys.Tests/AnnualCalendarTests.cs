@@ -1,14 +1,15 @@
+using Fastasys.ApiService.Modules.AnnualCalendar.Entries;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Fastasys.ApiService;
-using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -21,21 +22,20 @@ public sealed class AnnualCalendarTests
         const string path = "/api/annual-calendar";
         const string publicPath = "/api/public/annual-calendar";
         var ct = TestContext.Current.CancellationToken;
-        await using var testDb = await PostgresTestDatabase.CreateAsync(ct);
+        await using var testDb = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(testDb.Options);
-        await db.Database.MigrateAsync(ct);
         var admin = new User
         {
             Username = "calendar-admin",
             Email = "admin@example.invalid",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+            PasswordHash = TestHelper.GetSeedPasswordHash(password),
             UserRoles = [new UserRole { Role = new Role { Name = "Admin" } }],
         };
         var staff = new User
         {
             Username = "calendar-staff",
             Email = "staff@example.invalid",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+            PasswordHash = TestHelper.GetSeedPasswordHash(password),
         };
         db.AddRange(admin, staff);
         var old = new AnnualCalendarEntry
@@ -89,6 +89,24 @@ public sealed class AnnualCalendarTests
         Assert.Empty((await Public()).GetProperty("entries").EnumerateArray());
         await HasStatus(await editor.DeleteAsync($"{path}/{id}?stamp={Stamp(unpublished)}", ct), HttpStatusCode.NoContent);
         Assert.Empty((await Ok(await editor.GetAsync(path, ct))).GetProperty("entries").EnumerateArray());
+
+        // A saved convention date, rather than a second calendar setting, selects both projections.
+        var settings = await db.SignupSettings.SingleOrDefaultAsync(row => row.Id == SignupSettings.SingletonId, ct);
+        if (settings is null)
+        {
+            settings = new SignupSettings();
+            db.SignupSettings.Add(settings);
+        }
+        settings.DatesRevision = 1;
+        settings.ConventionStart = new DateOnly(2026, 3, 25);
+        await db.SaveChangesAsync(ct);
+        var previousSeason = await Public();
+        Assert.Equal(2026, previousSeason.GetProperty("year").GetInt32());
+        Assert.Equal(old.Id, Assert.Single(previousSeason.GetProperty("entries").EnumerateArray()).GetProperty("id").GetInt32());
+        var previousAdmin = await Ok(await editor.GetAsync(path, ct));
+        Assert.Equal(2026, previousAdmin.GetProperty("year").GetInt32());
+        Assert.Equal(old.Id, Assert.Single(previousAdmin.GetProperty("entries").EnumerateArray()).GetProperty("id").GetInt32());
+        await HasStatus(await editor.PostAsJsonAsync(path, input, ct), HttpStatusCode.Conflict);
 
         db.UserRoles.RemoveRange(await db.UserRoles.Where(x => x.UserId == admin.Id).ToArrayAsync(ct));
         await db.SaveChangesAsync(ct);

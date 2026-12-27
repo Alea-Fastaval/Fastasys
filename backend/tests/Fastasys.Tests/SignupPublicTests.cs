@@ -1,8 +1,15 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
+using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Net;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -68,13 +75,8 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
         DateTimeOffset now,
         ConventionOptions? convention = null
     ) =>
-        new(
-            db,
-            Options.Create(convention ?? Convention),
-            new TestClock(now),
-            new SignupPasswordGuard(Options.Create(new SignupClientOptions())),
-            NullLogger<SignupController>.Instance
-        );
+        SignupModuleTestServices.Create(db, Options.Create(convention ?? Convention), new TestClock(now),
+            new SignupPasswordGuard(Options.Create(new SignupClientOptions())));
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
@@ -343,7 +345,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
             new ParticipantTicket { ParticipantId = 3, TicketTypeId = 2 }
         );
         // The organizer areas and countries are the seeded ones; one area gets an English name
-        (await db.OrganizerAreas.SingleAsync(area => area.Id == OrganizerArea.ScenarioAuthorId, Ct)).NameEnglish =
+        (await db.OrganizerAreas.SingleAsync(area => area.Id == OrganizerAreaIds.ScenarioAuthorId, Ct)).NameEnglish =
             "Scenario writer";
         db.Activities.AddRange(
             new Activity

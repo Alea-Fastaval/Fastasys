@@ -1,0 +1,23 @@
+using Fastasys.ApiService.Modules.Signup.Confirmation;
+using Fastasys.ApiService.Modules.Signup.Evaluation;
+using Fastasys.ApiService.Modules.Signup.Load;
+using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.Modules.Signup.Review;
+using Fastasys.ApiService.Modules.Signup.Settings;
+using Fastasys.ApiService.Workflows.Signup;
+
+namespace Fastasys.ApiService.Modules.Signup;
+
+internal static class SignupModule
+{
+    internal static IServiceCollection AddSignupModule(this IServiceCollection services) => services
+        .AddScoped<SignupStatusReader>()
+        .AddScoped<SignupSettingsOperations>()
+        .AddScoped<SignupParticipantSnapshot>()
+        .AddScoped<SignupIdentity>()
+        .AddScoped<SignupEvaluation>()
+        .AddScoped<ReviewSignup>()
+        .AddScoped<ConfirmSignup>()
+        .AddScoped<LoadSignup>()
+        .AddScoped<ResetSignupYear>();
+}

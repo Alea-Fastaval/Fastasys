@@ -1,7 +1,13 @@
+using Fastasys.ApiService.Modules.Payments.Outstanding;
+using Fastasys.ApiService.Modules.Payments.Contracts;
+using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -33,16 +39,15 @@ public class OutstandingPaymentsTests
     [PostgresFact]
     public async Task OutstandingProjectionRunsAgainstPostgres()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         await VerifyFixture(db);
     }
 
     private static OutstandingPaymentsController Controller(FastasysDbContext db, string privilege)
     {
         var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("privilege", privilege)], "test"));
-        return new OutstandingPaymentsController(db)
+        return new OutstandingPaymentsController(db, ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db))
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = user } },
         };

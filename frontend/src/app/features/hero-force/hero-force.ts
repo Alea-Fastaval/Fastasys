@@ -1,7 +1,7 @@
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { HeroForceShift } from '@shared/types';
+import { HeroForceShift } from './hero-force.types';
+import { HeroForceApi } from './hero-force-api';
 import { Icon, Badge, Card } from '@shared/components';
 
 @Component({
@@ -11,11 +11,11 @@ import { Icon, Badge, Card } from '@shared/components';
   styleUrl: './hero-force.scss',
 })
 export class HeroForceComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(HeroForceApi);
 
   public readonly shifts = signal<HeroForceShift[]>([]);
 
   public ngOnInit(): void {
-    this.http.get<HeroForceShift[]>('/api/hero-force/shifts').subscribe(data => this.shifts.set(data));
+    this.api.shifts().subscribe(data => this.shifts.set(data));
   }
 }

@@ -576,6 +576,10 @@
     "message": "Registration through Fastasys is not open. Check the Fastaval website for information on how to register."
   },
   "publicPayment": {
+    "breakdown": "Signup price breakdown",
+    "otherCharges": "Other signup charges",
+    "total": "Total",
+    "alreadyPaid": "Already paid",
     "title": "Payment",
     "language": "Language",
     "designPreview": "Preview with fictional details. You cannot make a payment here.",
@@ -649,6 +653,8 @@
     }
   },
   "dashboard": {
+    "refresh": "Refresh",
+    "liveUnavailable": "Live check-in updates are unavailable. Refresh to see the latest figures.",
     "loading": "Loading statistics…",
     "loadFailed": "Statistics could not be loaded.",
     "retry": "Try again",

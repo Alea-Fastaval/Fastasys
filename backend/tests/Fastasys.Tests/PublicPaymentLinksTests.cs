@@ -1,5 +1,7 @@
 using System.Net.Http.Json;
-using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Modules.Payments.Public;
+using Fastasys.ApiService.Modules.Payments.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
@@ -76,9 +78,18 @@ public sealed class PublicPaymentLinksTests(TestWebApplicationFactory factory)
             Language = "en",
         };
 
+    private static string? Issue(PublicPaymentLinks links, Participant participant, SignupSubmission submission) =>
+        links.Issue(new PaymentLinkSubject(participant.Id, submission.Id, submission.ParticipantId,
+            participant.PasswordHash, submission.ConfirmedAt != null, participant.IsAnnulled,
+            participant.CheckedInAt != null, participant.CategoryId == ParticipantCategory.JuniorId));
+
+    private static PublicPaymentsController Controller(FastasysDbContext db, PublicPaymentLinks links) => new(db, links,
+        ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db),
+        ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db));
+
     private static string Token(PublicPaymentLinks links, Participant participant, SignupSubmission submission)
     {
-        var path = links.Issue(participant, submission);
+        var path = Issue(links, participant, submission);
         Assert.NotNull(path);
         Assert.StartsWith("/payment#token=", path);
         return Uri.UnescapeDataString(path["/payment#token=".Length..]);
@@ -89,16 +100,16 @@ public sealed class PublicPaymentLinksTests(TestWebApplicationFactory factory)
     {
         var participant = Participant();
         var submission = Submission(participant);
-        Assert.Null(Links(enabled: false).Issue(participant, submission));
-        Assert.Null(Links(environment: Environments.Production).Issue(participant, submission));
+        Assert.Null(Issue(Links(enabled: false), participant, submission));
+        Assert.Null(Issue(Links(environment: Environments.Production), participant, submission));
         var links = Links();
         Assert.Null(links.Read("42"));
         Assert.Null(links.Read(submission.Token));
         submission.ConfirmedAt = null;
-        Assert.Null(links.Issue(participant, submission));
+        Assert.Null(Issue(links, participant, submission));
         submission.ConfirmedAt = Now.UtcDateTime;
         submission.ParticipantId++;
-        Assert.Null(links.Issue(participant, submission));
+        Assert.Null(Issue(links, participant, submission));
     }
 
     [Fact]
@@ -152,7 +163,7 @@ public sealed class PublicPaymentLinksTests(TestWebApplicationFactory factory)
         await db.SaveChangesAsync(Ct);
         var links = Links();
         var token = Token(links, participant, submission);
-        var controller = new PublicPaymentsController(db, links);
+        var controller = Controller(db, links);
         var result = (await controller.Preview(new PublicPaymentRequest(token), Ct)).Result;
         var preview = Assert.IsType<PublicPaymentPreview>(Assert.IsType<OkObjectResult>(result).Value);
         Assert.Equal(350, preview.Amount);
@@ -234,27 +245,42 @@ public sealed class PublicPaymentLinksTests(TestWebApplicationFactory factory)
                 Participant = participant,
                 TicketType = new TicketType
                 {
-                    Name = "Fictional entry",
-                    Price = 850,
+                    Name = "Festival Partout billet",
+                    Price = 600,
                     Kind = TicketKind.Entrance,
                 },
+            },
+            new ParticipantTicket
+            {
+                Participant = participant,
+                TicketType = new TicketType { Name = "Overnatning alle dage", Price = 250, Kind = TicketKind.Sleeping },
             }
         );
         await db.SaveChangesAsync(Ct);
         const string url = "https://test.checkout.dibspayment.eu/hostedpaymentpage/?pid=fixture";
         var links = Links(simulation: true, isolated: true, demoUrl: url);
-        var controller = new PublicPaymentsController(db, links);
+        var controller = Controller(db, links);
         var request = new PublicPaymentRequest(Token(links, participant, submission));
         var preview = Assert.IsType<PublicPaymentPreview>(
             Assert.IsType<OkObjectResult>((await controller.Preview(request, Ct)).Result).Value
         );
-        Assert.Equal(new PublicPaymentPreview("ready", 350, CanPay: true, Simulation: true), preview);
+        Assert.Equal("ready", preview.Status);
+        Assert.True(preview.CanPay);
+        Assert.True(preview.Simulation);
+        Assert.Equal(350, preview.Amount);
+        Assert.Equal(850, preview.Summary!.Total);
+        Assert.Equal(500, preview.Summary.Paid);
+        Assert.Equal([new PublicPaymentLine("Festival Partout billet", 600), new PublicPaymentLine("Overnatning alle dage", 250)], preview.Summary.Lines);
         for (var i = 0; i < 2; i++)
         {
             var start = Assert.IsType<PublicPaymentStart>(
                 Assert.IsType<OkObjectResult>((await controller.Start(request, Ct)).Result).Value
             );
-            Assert.Equal(new PublicPaymentStart("ready", url, Simulation: true, Amount: 350), start);
+            Assert.Equal("ready", start.Status);
+            Assert.Equal(url, start.CheckoutUrl);
+            Assert.True(start.Simulation);
+            Assert.Equal(350, start.Amount);
+            Assert.Equal(preview.Summary.Lines, start.Summary!.Lines);
         }
         Assert.False(await db.Payments.AnyAsync(Ct));
         Assert.Equal(500, participant.AmountPaid);

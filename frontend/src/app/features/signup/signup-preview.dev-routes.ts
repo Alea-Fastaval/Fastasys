@@ -8,7 +8,7 @@ export const signupPreviewRoutes: Routes = [
   {
     path: 'internal/payment-preview',
     canMatch: [() => canOpenSignupPreview(true, isDevMode(), inject(DOCUMENT).location.hostname)],
-    loadComponent: () => import('../public-payment/public-payment').then(module => module.PublicPaymentComponent),
+    loadComponent: () => import('../payments/public-api').then(module => module.PublicPaymentComponent),
     data: { paymentDesignPreview: true, standalonePage: true },
   },
   {

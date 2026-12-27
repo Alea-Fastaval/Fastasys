@@ -1,14 +1,20 @@
-using System.Net;
-using System.Net.Http.Headers;
+using Fastasys.ApiService.Modules.Wear.Domain;
+using Fastasys.ApiService.Modules.Wear.Distribution;
+using Fastasys.ApiService.Modules.Wear.Orders;
+using Fastasys.ApiService.Modules.Wear.Catalog;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Net.Http.Json;
+using System.Net;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -50,10 +56,10 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         new(db, NullLogger<WearOrdersController>.Instance);
 
     private static WearHandoutController Handout(FastasysDbContext db) =>
-        new(db, NullLogger<WearHandoutController>.Instance);
+        new(new WearHandoutOperations(db, NullLogger<WearHandoutController>.Instance, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db)));
 
     private static ParticipantWearController ParticipantWear(FastasysDbContext db) =>
-        new(db, NullLogger<ParticipantWearController>.Instance);
+        new(db, NullLogger<ParticipantWearController>.Instance, ParticipantModuleTestServices.Resolve<ReplaceWearOrders>(db), ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db));
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
@@ -443,7 +449,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         var attributes = new HashSet<int> { S, M };
         var images = new HashSet<int> { 7 };
         (bool, string) Check(CreateWearTypeDto dto) =>
-            WearTypesController.Validate(dto, categories, attributes, images);
+            WearCatalogRules.Validate(dto, categories, attributes, images, WearType.MaxNameLength);
         var valid = new CreateWearTypeDto
         {
             NameDanish = "Hoodie",
@@ -922,12 +928,12 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         var year = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen").Year;
 
         var result = Value(
-            await Handout(db).HandOut(new WearHandoutInputDto(ParticipantRules.Ean8ForParticipant(2, year)))
+            await Handout(db).HandOut(new WearHandoutInputDto(ParticipantBadge.Ean8ForParticipant(2, year)))
         );
 
         Assert.Equal(2, result.ParticipantId);
-        Assert.Equal(2, WearHandoutController.ParticipantIdOf("00002", year));
-        Assert.Null(WearHandoutController.ParticipantIdOf("abc", year));
+        Assert.Equal(2, ParticipantBadge.ParticipantIdOf("00002", year));
+        Assert.Null(ParticipantBadge.ParticipantIdOf("abc", year));
     }
 
     [Fact]
@@ -1143,34 +1149,8 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
 
     // ---- Authorization ----
 
-    private async Task<HttpClient> ClientAsync(string? privilege)
-    {
-        if (privilege == null)
-            return factory.CreateClient();
-        var username = $"wear-{Guid.NewGuid():N}";
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        var role = new Role { Name = username };
-        role.RolePrivileges.Add(
-            new RolePrivilege
-            {
-                Privilege = new Privilege { Key = privilege, Name = privilege },
-            }
-        );
-        var user = new User
-        {
-            Username = username,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("password"),
-            IsActive = true,
-        };
-        user.UserRoles.Add(new UserRole { Role = role });
-        db.Users.Add(user);
-        await db.SaveChangesAsync(Ct);
-        var auth = await scope.ServiceProvider.GetRequiredService<IAuthService>().LoginAsync(new(username, "password"));
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
-        return client;
-    }
+    private Task<HttpClient> ClientAsync(string? privilege) =>
+        new TestHelper(factory).CreateClientAsync(privilege);
 
     [Theory]
     [InlineData(

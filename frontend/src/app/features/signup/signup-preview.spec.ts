@@ -3,9 +3,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignupPreviewComponent } from './signup-preview';
 import { canOpenSignupPreview } from './signup-preview-access';
+import { signupQuoteDebounceMs } from './participant-signup-session';
 import { signupPreviewRoutes } from './signup-preview.routes';
 
 const status = {
@@ -18,7 +19,11 @@ const status = {
 const labels = (da: string, en: string) => ({ da, en });
 const result = {
   errors: {},
-  categories: { entry: [{ key: 'entry:partout', price: 400 }], activity: [{ key: 'activity:10', price: 30 }] },
+  categories: {
+    entry: [{ key: 'entry:partout', price: 400 }],
+    activity: [{ key: 'activity:10', price: 30 }],
+    practical: [{ key: 'fornavn', price: 0 }],
+  },
   total: 430,
   paid: 0,
 };
@@ -260,17 +265,22 @@ describe('internal participant signup preview', () => {
     expect(host.textContent).not.toContain('Tilmeldingen er lukket i denne database');
     expect(host.querySelector('#preview-code, button[type="submit"]')).toBeNull();
     expect(query<HTMLInputElement>('#preview-welcome-0-0').disabled).toBe(false);
-    fill('#preview-welcome-0-0', 'Synthetic text');
-    const event = new Event('submit', { bubbles: true, cancelable: true });
-    query<HTMLFormElement>('form').dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(true);
-    fixture.detectChanges();
-    expect(host.textContent).toContain('Dette modul kan endnu ikke forhåndsvises');
-    expect(host.querySelector('button[type="submit"]')).toBeNull();
-    click('.step-actions .back');
-    expect(query<HTMLInputElement>('#preview-welcome-0-0').value).toBe('Synthetic text');
-    await new Promise(resolve => setTimeout(resolve, 350));
-    http.expectNone(request => request.method !== 'GET' || request.url === '/api/signup/pages');
+    vi.useFakeTimers();
+    try {
+      fill('#preview-welcome-0-0', 'Synthetic text');
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+      query<HTMLFormElement>('form').dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      fixture.detectChanges();
+      expect(host.textContent).toContain('Dette modul kan endnu ikke forhåndsvises');
+      expect(host.querySelector('button[type="submit"]')).toBeNull();
+      click('.step-actions .back');
+      expect(query<HTMLInputElement>('#preview-welcome-0-0').value).toBe('Synthetic text');
+      await vi.advanceTimersByTimeAsync(signupQuoteDebounceMs);
+      http.expectNone(request => request.method !== 'GET' || request.url === '/api/signup/pages');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps independent nights, equal dorm preferences and a note while blocking non-organizer selection', () => {
@@ -378,6 +388,8 @@ describe('internal participant signup preview', () => {
     submit.flush({ token: 'preview-quote', result });
     fixture.detectChanges();
     expect(host.querySelector('.price-summary')?.textContent).toMatch(/DKK\s*430/);
+    expect(host.querySelector('.price-summary .breakdown')?.textContent).not.toContain('Fornavn');
+    expect(host.querySelectorAll('.price-summary .breakdown > div')).toHaveLength(2);
 
     click('.price-summary button');
     const confirm = http.expectOne('/api/signup/confirm');

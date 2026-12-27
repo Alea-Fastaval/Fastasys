@@ -1,0 +1,188 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Signup.Evaluation;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Fastasys.ApiService.Modules.Signup.Settings;
+using Fastasys.ApiService.ReadProjections.Signup;
+using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Workflows.Signup;
+using Microsoft.EntityFrameworkCore;
+using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Modules.Communications.Contracts;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Payments.Contracts;
+using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
+using Fastasys.ApiService.Modules.Wear.Contracts;
+using Microsoft.Extensions.Options;
+
+namespace Fastasys.ApiService.Modules.Signup.Confirmation;
+
+public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statusReader, TimeProvider clock,
+    SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
+    IActivitySignupFacts activityFacts, IHeroSignupWrites heroWrites, IParticipantSignupWrites participantWrites,
+    ITicketAssignmentWrites ticketWrites, IFoodSignupWrites foodWrites, IWearSignupWrites wearWrites,
+    IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null, IPublicPaymentLinkIssuer? paymentLinks = null)
+{
+    /// <summary>
+    /// The previous system api/signup/confirm: applies a submitted signup, to a new participant or (with info) the participant who
+    /// submitted their edit, and returns the participant's number and a new participant's password. It runs the signup
+    /// again, since things may have changed since the submit, and writes everything in one transaction or nothing (B1:
+    /// The previous system wrote as it went and left an empty participant behind on errors). A token is confirmed once (agreed
+    /// 2026-12-07; the previous system made a second participant). Can optionally record a held, non-sendable mail intent.
+    /// </summary>
+    public async Task<SignupOperationResult<SignupConfirmResponseDto>> Confirm(
+        SignupConfirmRequestDto request,
+        string address, CancellationToken ct
+    )
+    {
+        if (string.IsNullOrEmpty(request.Token))
+        {
+            return new(SignupOperationStatus.Invalid, Message: "A confirm needs the token from submit");
+        }
+
+        var status = await statusReader.ReadAsync(ct);
+        if (!status.IsSignupOpen)
+        {
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Forbidden, "signup_closed");
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (request.Info != null)
+        {
+            var (refusal, refusalStatus, found) = await identity.CheckPasswordAsync(request.Info, now, address, ct);
+            if (found == null)
+            {
+                return SignupResponses.ConfirmRefused(refusalStatus, refusal!);
+            }
+        }
+
+        await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(ct) : null;
+
+        // Two confirms of the same token wait for each other here, so only one of them confirms it
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM signup_submissions WHERE \"Token\" = {request.Token} FOR UPDATE",
+                ct
+            );
+        }
+        var submission = await db.SignupSubmissions.SingleOrDefaultAsync(s => s.Token == request.Token, ct);
+        if (submission == null)
+        {
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Missing, "unknown_token");
+        }
+        if (submission.ConfirmedAt != null)
+        {
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "already_confirmed");
+        }
+
+        // A new participant's signup is confirmed without info, an edit with the participant who submitted it
+        if (submission.ParticipantId != request.Info?.Id)
+        {
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Invalid, "wrong_info");
+        }
+
+        var signup = JsonNode.Parse(submission.Data)!.AsObject();
+
+        // Cancelling a schedule takes the same lock, so the runs read below stay as they are until the commit
+        await activityFacts.LockRunsAsync(ScheduleIdsOf(signup), ct);
+
+        var isEdit = submission.ParticipantId != null;
+        var participant = isEdit
+            ? await participants.ReadAsync(submission.ParticipantId!.Value, true, ct)
+            : new Participant();
+        var context = await evaluation.ReadContextAsync(status, submission.Language, isEdit ? participant.Id : null, now, ct);
+        if (isEdit)
+        {
+            context = SignupPrefill.ForEdit(context, participant);
+        }
+
+        var outcome = SignupEngine.Apply(signup, context, participant);
+        var result = new SignupSubmitResultDto(
+            outcome.Errors,
+            outcome.Categories,
+            outcome.Total,
+            participant.AmountPaid
+        );
+        if (outcome.HasErrors)
+        {
+            // Nothing is written: the transaction is rolled back and the changed participant isn't saved
+            return new(SignupOperationStatus.Invalid, new SignupConfirmResponseDto(result, null));
+        }
+
+        var reviewError =
+            ReviewedPriceRules.Refusal(submission.ReviewedTotal, submission.ReviewedPaid, result.Total, result.Paid);
+        if (reviewError != null)
+        {
+            // Do not consume the token, change the recorded quote, or write any participant data. The client
+            // must submit a fresh review and show it to the participant before an explicit confirmation.
+            var errors = new JsonObject { ["confirm"] = new JsonArray { new JsonObject { ["type"] = reviewError } } };
+            return new(SignupOperationStatus.Conflict, new SignupConfirmResponseDto(result with { Errors = errors }, null));
+        }
+
+        string? password = null;
+        if (!isEdit)
+        {
+            password = await participants.InsertAsync(participant, now, ct);
+        }
+
+        SignupConfirmation.Apply(participantWrites, activityFacts, heroWrites, ticketWrites, foodWrites, wearWrites, participant, outcome, context, now);
+        submission.ConfirmedAt = now;
+        submission.ParticipantId = participant.Id;
+        SignupConfirmationMail.Stage(
+            db,
+            confirmationMail?.Value,
+            templates,
+            submission,
+            participant,
+            outcome.Plan,
+            context,
+            isEdit
+        );
+        await db.SaveChangesAsync(ct);
+        if (transaction != null)
+        {
+            await transaction.CommitAsync(ct);
+        }
+
+        logger.LogInformation(
+            "Signup submission {SubmissionId} confirmed for participant {ParticipantId} ({Kind})",
+            submission.Id,
+            participant.Id,
+            isEdit ? "edit" : "new"
+        );
+
+        // Payment capability is issued only after the successful confirmation commit.
+        var preparedTicketIds = outcome.Plan.TicketTypeIds.Concat(outcome.Plan.KeptTicketTypeIds).ToHashSet();
+        var hasJuniorTicket = context.Tickets.Concat(context.OwnTickets).Any(ticket =>
+            preparedTicketIds.Contains(ticket.Id) && ticket.Kind is TicketKind.Junior or TicketKind.JuniorReserve);
+        var paymentLink = result.Total > result.Paid ? paymentLinks?.Issue(new PaymentLinkSubject(
+            participant.Id, submission.Id, submission.ParticipantId, participant.PasswordHash,
+            submission.ConfirmedAt != null, participant.IsAnnulled, participant.CheckedInAt != null,
+            hasJuniorTicket || participant.CategoryId == ParticipantCategory.JuniorId)) : null;
+        return new(SignupOperationStatus.Success, new SignupConfirmResponseDto(result,
+            new SignupInfoDto { Id = participant.Id, Password = password }, paymentLink,
+            paymentLink != null && paymentLinks?.IsSimulationEnabled == true));
+    }
+
+    // The runs a signup wishes (activity:<schedule id>), to lock before they are read
+    private static IEnumerable<int> ScheduleIdsOf(JsonObject signup) =>
+        signup
+            .Select(page => page.Value)
+            .OfType<JsonObject>()
+            .SelectMany(page => page.Select(entry => entry.Key))
+            .Where(key => key.StartsWith("activity:", StringComparison.Ordinal))
+            .Select(key =>
+                int.TryParse(key["activity:".Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+                    ? id
+                    : 0
+            )
+            .Where(id => id > 0);
+
+}

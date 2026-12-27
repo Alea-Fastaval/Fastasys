@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { FoodDiet, FoodType, MealPeriod } from '@shared/types';
+import { FoodDiet, FoodType, MealPeriod, ParticipantFood, UpdateParticipantFoodDto } from '@shared/types';
 import { firstValueFrom } from 'rxjs';
 
 export const mealPeriods: readonly MealPeriod[] = ['Breakfast', 'Lunch', 'Dinner'];
@@ -150,6 +150,14 @@ export class FoodApi {
 
   public cancelOffer(serving: number, offerId: string) {
     return firstValueFrom(this.http.delete<null>(this.servingUrl(serving) + '/offers/' + offerId));
+  }
+
+  public participantOrders(participantId: number) {
+    return this.http.get<ParticipantFood>(`/api/participants/${participantId}/food`);
+  }
+
+  public updateParticipantOrders(participantId: number, dto: UpdateParticipantFoodDto) {
+    return this.http.put(`/api/participants/${participantId}/food`, dto);
   }
 
   private servingUrl(id: number): string {

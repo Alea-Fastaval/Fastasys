@@ -66,6 +66,17 @@ export function formatClock(time: ConventionTime): string {
   return `${pad(time.hour)}:${pad(time.minute)}`;
 }
 
+// The previous system "Tilmeldt": date('Y-m-d') in Danish time
+export function formatConventionDate(instant: string): string {
+  const time = toConventionTime(instant);
+  return `${time.year}-${pad(time.month)}-${pad(time.day)}`;
+}
+
+// The previous system "Checked in": date('Y-m-d H:i') in Danish time
+export function formatConventionDateTime(instant: string): string {
+  return `${formatConventionDate(instant)} ${formatClock(toConventionTime(instant))}`;
+}
+
 // The value for an <input type="datetime-local">, e.g. "2027-03-24T10:00"
 export function toConventionLocalInput(instant: string | number | Date): string {
   const time = toConventionTime(instant);
