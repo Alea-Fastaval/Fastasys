@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;

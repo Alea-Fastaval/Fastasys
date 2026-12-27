@@ -1,0 +1,132 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Signup.Evaluation;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Fastasys.ApiService.Modules.Signup.Settings;
+using Fastasys.ApiService.ReadProjections.Signup;
+using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Workflows.Signup;
+using Microsoft.EntityFrameworkCore;
+using Fastasys.ApiService.Modules.Signup.Public;
+
+namespace Fastasys.ApiService.Modules.Signup.Review;
+
+public sealed class ReviewSignup(FastasysDbContext db, SignupStatusReader statusReader, TimeProvider clock,
+    SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
+    ILogger<SignupController> logger, SignupQuoteAccess? quoteAccess = null)
+{
+    public async Task<SignupOperationResult<SignupQuoteDto>> Quote(SignupQuoteRequestDto request, CancellationToken ct)
+    {
+        if (request.Signup == null || request.Lang is not ("da" or "en"))
+            return new(SignupOperationStatus.Invalid, new SignupQuoteDto(null, null, "invalid"));
+
+        var status = await statusReader.ReadAsync(ct);
+        if (!status.IsSignupOpen)
+            return new(SignupOperationStatus.Forbidden, new SignupQuoteDto(null, null, "signup_closed"));
+
+        Participant? participant = null;
+        if (request.QuoteAccess is { } access)
+        {
+            if (quoteAccess?.Read(access) is { } ticket)
+            {
+                participant = await participants.FindAsync(ticket.ParticipantId, false, ct);
+                if (participant != null && !quoteAccess.Matches(ticket, participant))
+                    participant = null;
+            }
+
+            // Do not distinguish a malformed token, an expired one, or a participant who no longer has access.
+            if (participant == null)
+                return new(SignupOperationStatus.Unauthorized, new SignupQuoteDto(null, null, "quote_access_expired"));
+        }
+
+        var outcome = await evaluation.EvaluateAsync(
+            request.Signup,
+            request.Lang,
+            status,
+            participant,
+            clock.GetUtcNow().UtcDateTime,
+            ct
+        );
+        return new(SignupOperationStatus.Success,
+            outcome.HasErrors
+                ? new SignupQuoteDto(null, null, "incomplete")
+                : new SignupQuoteDto(outcome.Result.Total, outcome.Result.Paid)
+        );
+    }
+
+    /// <summary>
+    /// The previous system api/signup/submit: a dry run of the signup, for a new participant or (with info) one who edits their
+    /// signup. It returns the errors and the price breakdown; without errors the signup is stored and its token returned,
+    /// to confirm it with. The previous system wrote every submit to a file, also one with errors; only a signup without errors is
+    /// stored here, with a random token. While the signup is closed, nobody can submit (agreed 2026-12-06). The previous system's
+    /// edit took the participant's number without the password; the password is checked here, since the dry run shows
+    /// the participant's own tickets and prices.
+    /// </summary>
+    public async Task<SignupOperationResult<SignupSubmitResponseDto>> Submit(
+        SignupSubmitRequestDto request,
+        string address, CancellationToken ct
+    )
+    {
+        if (request.Signup == null || request.Language is not ("da" or "en"))
+        {
+            return new(SignupOperationStatus.Invalid, Message: "A signup needs signup ({page: {key: value}}) and lang (da or en)");
+        }
+
+        var status = await statusReader.ReadAsync(ct);
+        if (!status.IsSignupOpen)
+        {
+            return SignupResponses.Refused(SignupOperationStatus.Forbidden, "signup_closed", token: null);
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        Participant? participant = null;
+        if (request.Info != null)
+        {
+            var (refusal, refusalStatus, found) = await identity.CheckPasswordAsync(request.Info, now, address, ct);
+            if (found == null)
+            {
+                return SignupResponses.Refused(refusalStatus, refusal!, token: null);
+            }
+
+            // An untracked copy: evaluating the form must not alter any stored participant.
+            participant = await participants.ReadAsync(found.Value, false, ct);
+        }
+
+        var (result, hasErrors) = await evaluation.EvaluateAsync(
+            request.Signup,
+            request.Language,
+            status,
+            participant,
+            now,
+            ct
+        );
+        if (hasErrors)
+        {
+            return new(SignupOperationStatus.Invalid, new SignupSubmitResponseDto(result, null));
+        }
+
+        var submission = new SignupSubmission
+        {
+            Token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SignupSubmission.TokenLength / 2)),
+            Data = request.Signup.ToJsonString(SignupFormJson.Storage),
+            ReviewedTotal = result.Total,
+            ReviewedPaid = result.Paid,
+            Language = request.Language,
+            ParticipantId = participant?.Id,
+            CreatedAt = now,
+        };
+        db.SignupSubmissions.Add(submission);
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation(
+            "Signup submission {SubmissionId} stored for participant {ParticipantId}",
+            submission.Id,
+            submission.ParticipantId
+        );
+
+        return new(SignupOperationStatus.Success, new SignupSubmitResponseDto(result, submission.Token));
+    }
+
+}

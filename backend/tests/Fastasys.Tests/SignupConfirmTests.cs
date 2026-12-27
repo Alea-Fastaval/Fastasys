@@ -1,3 +1,9 @@
+using Fastasys.ApiService.Modules.Signup.Settings;
+using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.ReadProjections.Signup;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.Lodging.Groups;
 using Fastasys.ApiService.Modules.Lodging.Assignments;
 using Fastasys.ApiService.Modules.Lodging.Planning;
@@ -167,16 +173,7 @@ public class SignupConfirmTests
         };
 
     private SignupController Signup(FastasysDbContext db, SignupQuoteAccess? quoteAccess = null) =>
-        new(
-            db,
-            Options.Create(Convention),
-            clock,
-            guard,
-            NullLogger<SignupController>.Instance,
-            ParticipantModuleTestServices.Resolve<ITicketCatalog>(db),
-            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IFoodCatalog>(db), ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(db), ParticipantModuleTestServices.Resolve<IWearCatalog>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db),
-            quoteAccess: quoteAccess
-        );
+        SignupModuleTestServices.Create(db, Options.Create(Convention), clock, guard, quoteAccess: quoteAccess);
 
     private static JsonObject NewSignup() =>
         JsonNode
@@ -498,7 +495,7 @@ public class SignupConfirmTests
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
 
-        var signupController = new SignupController(db, dates, clock, guard, NullLogger<SignupController>.Instance, ParticipantModuleTestServices.Resolve<ITicketCatalog>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IFoodCatalog>(db), ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(db), ParticipantModuleTestServices.Resolve<IWearCatalog>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db));
+        var signupController = SignupModuleTestServices.Create(db, dates, clock, guard);
         async Task<int> Register(string email, JsonObject entry)
         {
             var signup = NewSignup();
@@ -699,6 +696,53 @@ public class SignupConfirmTests
         Assert.Null(response.Info);
         Assert.Empty(await db.Participants.ToListAsync(Ct));
         Assert.Null((await db.SignupSubmissions.SingleAsync(Ct)).ConfirmedAt);
+    }
+
+    [PostgresFact]
+    public async Task ConfirmationReevaluatesCancelledRunAfterWaitingForItsLock()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var setup = await FormAsync(database.Options);
+        var token = await SubmitAsync(setup, NewSignup());
+
+        // Hold the exact schedule transaction used by cancellation. Confirmation must wait
+        // after locking its submission, then reject based on the committed cancellation.
+        await using var cancellation = new FastasysDbContext(database.Options);
+        await using var held = await ScheduleWriteLock.AcquireAsync(cancellation, Schedule);
+        (await cancellation.Schedules.SingleAsync(row => row.Id == Schedule, Ct)).CancelledAt = OnTime;
+        await cancellation.SaveChangesAsync(Ct);
+
+        var signal = new ConfirmScheduleLockAttempt();
+        await using var reader = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>(database.Options)
+            .AddInterceptors(signal).Options);
+        var pending = ConfirmAsync(reader, token);
+        await signal.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.False(pending.IsCompleted);
+        await held!.CommitAsync(Ct);
+
+        var (status, response) = await pending.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.Equal(StatusCodes.Status400BadRequest, status);
+        Assert.NotEmpty(response.Result.Errors);
+        Assert.Null(response.Info);
+        await using var verify = new FastasysDbContext(database.Options);
+        Assert.Empty(await verify.Participants.AsNoTracking().ToListAsync(Ct));
+        Assert.Empty(await verify.ScheduleSignups.AsNoTracking().ToListAsync(Ct));
+        Assert.Null((await verify.SignupSubmissions.SingleAsync(row => row.Token == token, Ct)).ConfirmedAt);
+    }
+
+    private sealed class ConfirmScheduleLockAttempt : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> NonQueryExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM schedule", StringComparison.Ordinal)
+                && command.CommandText.Contains("FOR UPDATE", StringComparison.Ordinal))
+                Started.TrySetResult();
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
     }
 
     [Fact]

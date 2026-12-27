@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data.Entities;
 
 namespace Fastasys.ApiService.Services;
@@ -62,7 +63,5 @@ public static class RunRules
     // Deltagere::isBusyBetween (a = the new period, b = a busy one): a starts inside b, ends inside b, or covers b.
     // Periods that only touch don't overlap.
     public static bool Overlaps(DateTime aStart, DateTime aEnd, DateTime bStart, DateTime bEnd) =>
-        (aStart >= bStart && aStart < bEnd)
-        || (aEnd > bStart && aEnd <= bEnd)
-        || (aStart < bStart && aEnd > bEnd);
+        ActivitySignupRules.Overlaps(aStart, aEnd, bStart, bEnd);
 }

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.ReadProjections.Rooms;
 using System.Net.Http.Json;
 using System.Security.Claims;

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;

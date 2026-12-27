@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Signup.Settings;
+using Fastasys.ApiService.Modules.Signup.Contracts;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -258,7 +260,7 @@ public class SignupSettingsTests(TestWebApplicationFactory factory) : IClassFixt
 
     private static SignupSettingsController CreateController(
         FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock, ListLogger logger
-    ) => new(db, convention, clock, logger)
+    ) => new(new SignupSettingsOperations(db, convention, clock), logger)
     {
         ControllerContext = new ControllerContext
         {

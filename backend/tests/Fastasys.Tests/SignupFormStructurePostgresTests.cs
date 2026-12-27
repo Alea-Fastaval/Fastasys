@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
@@ -62,15 +64,7 @@ public class SignupFormStructurePostgresTests
         Assert.True(JsonNode.DeepEquals(practicalDefinition, afterDefinition));
 
         using var guard = new SignupPasswordGuard(Options.Create(new SignupClientOptions()));
-        var publicForm = new SignupController(
-            readDb,
-            Options.Create(new ConventionOptions()),
-            TimeProvider.System,
-            guard,
-            NullLogger<SignupController>.Instance,
-            ParticipantModuleTestServices.Resolve<ITicketCatalog>(readDb),
-            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(readDb), ParticipantModuleTestServices.Resolve<IFoodCatalog>(readDb), ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(readDb), ParticipantModuleTestServices.Resolve<IWearCatalog>(readDb), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(readDb)
-        );
+        var publicForm = SignupModuleTestServices.Create(readDb, Options.Create(new ConventionOptions()), TimeProvider.System, guard);
         var publicPages = Value(await publicForm.GetPages(Ct));
         Assert.NotEmpty(publicPages);
         Assert.Equal(created.Key, publicPages[0].Key);

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 
@@ -38,12 +39,4 @@ public class RunSeat
 
     public int ParticipantId { get; set; }
     public virtual Participant Participant { get; set; } = null!;
-}
-
-/// <summary>the previous system pladser.type: spiller, spilleder.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<RunSeatRole>))]
-public enum RunSeatRole
-{
-    Player,
-    GameMaster
 }

@@ -35,5 +35,6 @@ internal static class ActivitiesModule
     public static IServiceCollection AddActivitiesModule(this IServiceCollection services) =>
         services.AddScoped<IActivityBusyPeriods, ActivityBusyPeriods>()
             .AddScoped<IActivityGameLookup, ActivityGameLookup>()
-            .AddScoped<IActivityParticipantRemoval, ActivityParticipantRemoval>();
+            .AddScoped<IActivityParticipantRemoval, ActivityParticipantRemoval>()
+            .AddScoped<IActivitySignupFacts, ActivitySignupFacts>();
 }

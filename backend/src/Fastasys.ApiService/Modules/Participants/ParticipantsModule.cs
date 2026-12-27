@@ -18,6 +18,7 @@ internal static class ParticipantsModule
             .AddScoped<ICheckInChangePublisher, CheckInLivePublisher>()
             .AddScoped<IParticipantEligibility, ParticipantEligibility>()
             .AddScoped<IParticipantLodgingFacts, ParticipantEligibility>()
+            .AddScoped<IParticipantSignupWrites, ParticipantSignupWrites>()
             .AddScoped<DeleteParticipant>()
             .AddScoped<IArrivalFacts, ArrivalFacts>();
     }
