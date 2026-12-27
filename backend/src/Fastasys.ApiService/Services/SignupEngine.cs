@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -87,19 +88,6 @@ public static class SignupEngine
         ["dansk"] = ParticipantLanguage.Danish,
         ["engelsk"] = ParticipantLanguage.English,
         ["skandinavisk"] = ParticipantLanguage.Scandinavian,
-    };
-
-    // The previous system deltagere.sleeping_area values (sleeping_area:<value>)
-    private static readonly IReadOnlyDictionary<string, SleepingArea> SleepingAreas = new Dictionary<
-        string,
-        SleepingArea
-    >(StringComparer.Ordinal)
-    {
-        ["regular"] = SleepingArea.Regular,
-        ["sober"] = SleepingArea.Sober,
-        ["youth"] = SleepingArea.Youth,
-        ["organizer"] = SleepingArea.Organizer,
-        ["family"] = SleepingArea.Family,
     };
 
     // The hero grid's time slots (hero:<date>-<slot>); the previous system stored them as the hours "7-12", "12-17", "17-24"
@@ -964,7 +952,7 @@ public static class SignupEngine
                 case "sleeping_area":
                     if (!IsOn(pageKey, key, text))
                         return 0;
-                    if (!SleepingAreas.TryGetValue(item, out var area))
+                    if (!SleepingAreaValues.TryRead(item, out var area))
                     {
                         AddError(pageKey, new JsonObject { ["type"] = "unknown_sleeping_area", ["id"] = key });
                         return 0;
@@ -2470,7 +2458,7 @@ public static class SignupEngine
             // replaced them all on every signup.
             languages.AddRange(KeptTicks("activity_language:", Languages).Where(kept => !languages.Contains(kept)));
             sleepingAreas.AddRange(
-                KeptTicks("sleeping_area:", SleepingAreas).Where(kept => !sleepingAreas.Contains(kept))
+                KeptTicks("sleeping_area:", SleepingAreaValues.Options).Where(kept => !sleepingAreas.Contains(kept))
             );
             participant.ActivityLanguages = [.. languages.Order()];
             participant.SleepingAreas = [.. sleepingAreas];
@@ -2762,7 +2750,7 @@ public static class SignupEngine
     public static string LanguageValue(ParticipantLanguage language) =>
         Languages.Single(entry => entry.Value == language).Key;
 
-    public static string SleepingAreaValue(SleepingArea area) => SleepingAreas.Single(entry => entry.Value == area).Key;
+    public static string SleepingAreaValue(SleepingArea area) => SleepingAreaValues.KeyOf(area);
 
     public static string HeroPeriodValue(HeroPeriod period) => HeroPeriods.Single(entry => entry.Value == period).Key;
 

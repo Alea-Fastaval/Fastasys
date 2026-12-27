@@ -12,6 +12,7 @@ internal static class ParticipantsModule
         services.AddScoped<SaveParticipant>()
             .AddScoped<RecordArrival>()
             .AddScoped<IParticipantEligibility, ParticipantEligibility>()
+            .AddScoped<IParticipantLodgingFacts, ParticipantEligibility>()
             .AddScoped<DeleteParticipant>()
             .AddScoped<IArrivalFacts, ArrivalFacts>();
 }

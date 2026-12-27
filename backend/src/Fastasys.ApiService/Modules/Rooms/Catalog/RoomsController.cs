@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Workflows.RoomLodging;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
@@ -69,7 +70,7 @@ public class RoomsController(FastasysDbContext db, IRoomBookingFacts bookingFact
     [HttpGet("{id:int}/lodging-impact")]
     [Authorize(Policy = "RoomEdit")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<ActionResult<LodgingConflict[]>> GetLodgingImpact(int id, int? sleepingCapacity, CancellationToken ct)
+    public async Task<ActionResult<RoomCapacityConflict[]>> GetLodgingImpact(int id, int? sleepingCapacity, CancellationToken ct)
     {
         var result = await saveRoom.ReadImpactAsync(id, sleepingCapacity, ct);
         if (result.Status == SaveRoomStatus.InvalidSleepingCapacity)
@@ -103,7 +104,7 @@ public class RoomsController(FastasysDbContext db, IRoomBookingFacts bookingFact
     [Authorize(Policy = "RoomEdit")]
     public async Task<IActionResult> DeleteRoom(int id, CancellationToken ct)
     {
-        await using var transaction = await LodgingWrites.Begin(db, ct);
+        await using var transaction = await LodgingWriteTransaction.Begin(db, ct);
         var room = await db.Rooms.Include(item => item.Attributes).SingleOrDefaultAsync(item => item.Id == id, ct);
         if (room is null)
             return NotFound();

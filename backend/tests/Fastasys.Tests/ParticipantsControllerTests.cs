@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Security.Claims;
 using System.Text.Json;
@@ -63,7 +64,7 @@ public class ParticipantsControllerTests
             Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd }),
             new SaveParticipant(db, ParticipantModuleTestServices.Resolve<IActivityGameLookup>(db)),
             new DeleteParticipant(db, ParticipantModuleTestServices.Resolve<IActivityParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<IHeroParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db)),
-            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), ParticipantModuleTestServices.Resolve<ITicketLodgingFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantFoodPriceFacts>(db), ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db));
+            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd })), ParticipantModuleTestServices.Resolve<IParticipantFoodPriceFacts>(db), ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db));
 
     private static CreateParticipantDto ValidCreate() => new()
     {

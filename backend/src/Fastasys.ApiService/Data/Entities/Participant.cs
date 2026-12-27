@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
@@ -227,15 +228,4 @@ public enum ParticipantLanguage
     Danish,
     English,
     Scandinavian
-}
-
-/// <summary>the previous system deltagere.sleeping_area: regular, sober, youth, organizer, family.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<SleepingArea>))]
-public enum SleepingArea
-{
-    Regular,
-    Sober,
-    Youth,
-    Organizer,
-    Family
 }

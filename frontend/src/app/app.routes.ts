@@ -169,7 +169,7 @@ export const routes: Routes = [
   {
     path: 'participants/overnight',
     loadComponent: () =>
-      import('./features/participants/sleep-planning/sleep-planning').then(module => module.SleepPlanningComponent),
+      import('./features/lodging/sleep-planning/sleep-planning').then(module => module.SleepPlanningComponent),
     canActivate: [requireAnyPrivilege(LODGING_VIEW)],
     data: { page: ['nav.participants', 'nav.lodging'] },
   },

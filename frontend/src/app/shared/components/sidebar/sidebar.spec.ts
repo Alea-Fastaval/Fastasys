@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AuthService } from '@shared/services';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SleepPlanningStatus } from '../../../features/participants/sleep-planning/sleep-planning-status';
+import { SleepPlanningStatus } from '@features/lodging/public-api';
 import { Sidebar } from './sidebar';
 
 describe('Sidebar', () => {
