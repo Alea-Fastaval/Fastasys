@@ -937,6 +937,7 @@
   },
   "participants": {
     "detail": {
+      "hasAdminNote": "Har interne adminnoter",
       "contactLanguage": "Kontakt og sprog",
       "organizerPractical": "Arrangør og praktisk",
       "registration": "Personlige oplysninger og tilmelding",
@@ -1215,6 +1216,7 @@
       "notReceived": "Ikke udleveret"
     },
     "sleeping": {
+      "preferredAreas": "Ønskede soveområder",
       "title": "Soveplads",
       "period": "Tidsrum",
       "room": "Sted",

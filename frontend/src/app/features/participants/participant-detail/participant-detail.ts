@@ -276,10 +276,6 @@ export class ParticipantDetailComponent {
       label: 'participants.fields.activityLanguages',
       text: (_, d) => d.activityLanguages.map(l => LANGUAGE_VALUES[l]).join(', '),
     },
-    {
-      label: 'participants.fields.sleepingAreas',
-      text: (_, d) => d.sleepingAreas.map(a => a.toLowerCase()).join(', '),
-    },
   ];
 
   public readonly preferenceFields: EditableField[] = [

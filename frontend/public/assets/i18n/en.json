@@ -937,6 +937,7 @@
   },
   "participants": {
     "detail": {
+      "hasAdminNote": "Has internal admin notes",
       "contactLanguage": "Contact and language",
       "organizerPractical": "Organizer and practical details",
       "registration": "Personal and registration details",
@@ -1215,6 +1216,7 @@
       "notReceived": "Not handed out"
     },
     "sleeping": {
+      "preferredAreas": "Preferred sleeping areas",
       "title": "Sleeping place",
       "period": "Period",
       "room": "Place",
