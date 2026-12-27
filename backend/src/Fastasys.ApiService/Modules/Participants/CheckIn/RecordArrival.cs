@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
@@ -65,7 +66,7 @@ public sealed class RecordArrival(
         participant.CheckedInAt = now;
         participant.UpdatedAt = now;
         var checkInTotal = await facts.CheckInTotalAsync(participant.Id, ct);
-        var balance = await payments.StageCheckInAsync(participant.Id, checkInTotal, ParticipantRules.DanishDate(now), addPaymentNote, ct);
+        var balance = await payments.StageCheckInAsync(participant.Id, checkInTotal, ConventionTime.DateFromStoredUtc(now), addPaymentNote, ct);
 
         var sleepsOnPremises = await facts.SleepsOnPremisesAsync(participant.Id, ct);
         var dates = await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct);
@@ -84,7 +85,7 @@ public sealed class RecordArrival(
     private async Task<(Participant?, ArrivalFailure?)> FindParticipantAsync(string? input, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(input) || input == "0") return (null, new("noInput", "The participant id is missing"));
-        var year = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(clock.GetUtcNow(), "Europe/Copenhagen").Year;
+        var year = ConventionTime.DateAt(clock.GetUtcNow()).Year;
         var id = ParticipantBadge.ParticipantIdOf(input, year);
         var participant = id == null ? null : await db.Participants.SingleOrDefaultAsync(p => p.Id == id, ct);
         return participant == null ? (null, NotFound()) : (participant, null);

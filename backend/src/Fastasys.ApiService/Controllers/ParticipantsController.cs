@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
@@ -399,7 +400,7 @@ public class ParticipantsController : ControllerBase
             .Include(p => p.HeroAvailability)
             .OrderBy(p => p.Id)
             .ToListAsync(ct);
-        var year = CopenhagenNow().Year;
+        var year = ConventionTime.DateFromUtc(DateTime.UtcNow).Year;
 
         IReadOnlyList<int>? found = null;
         foreach (var step in steps)
@@ -534,13 +535,10 @@ public class ParticipantsController : ControllerBase
     private static int? ToParticipantId(long input)
     {
         var text = input.ToString(CultureInfo.InvariantCulture);
-        var fromBarcode = ParticipantBadge.IdFromBarcode(text, CopenhagenNow().Year);
+        var fromBarcode = ParticipantBadge.IdFromBarcode(text, ConventionTime.DateFromUtc(DateTime.UtcNow).Year);
         var id = fromBarcode ?? input;
         return id is > 0 and <= int.MaxValue ? (int)id : null;
     }
-
-    private static DateTime CopenhagenNow() =>
-        TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen");
 
     // Returns whether the searches and columns can be used and, if not, why
     private static (bool IsValid, string Error) ValidateSearch(IReadOnlyList<ParticipantSearchStepDto> steps, IReadOnlyList<string> columns)

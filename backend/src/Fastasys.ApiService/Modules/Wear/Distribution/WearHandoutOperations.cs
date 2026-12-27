@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using System.Data;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -191,7 +192,7 @@ public sealed class WearHandoutOperations(FastasysDbContext db, ILogger<WearHand
         if (reviewedParticipantId == null && (string.IsNullOrEmpty(input) || input == "0"))
             return (null, new HandoutRefusalFact(HandoutRefusalKind.Invalid, "The participant id is missing", "noInput", null));
 
-        var id = reviewedParticipantId ?? ParticipantBadge.ParticipantIdOf(input!, CopenhagenNow().Year);
+        var id = reviewedParticipantId ?? ParticipantBadge.ParticipantIdOf(input!, ConventionTime.DateFromUtc(DateTime.UtcNow).Year);
         var participant =
             id == null ? null : await eligibility.ReadHandoutIdentityAsync(id.Value, default);
         // The previous system: "ingen bruger med det id"
@@ -216,8 +217,5 @@ public sealed class WearHandoutOperations(FastasysDbContext db, ILogger<WearHand
 
     private static HandoutRefusalFact Refused(string reason, string message, int participantId) =>
         new(HandoutRefusalKind.Blocked, message, reason, participantId);
-
-    private static DateTime CopenhagenNow() =>
-        TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen");
 
 }

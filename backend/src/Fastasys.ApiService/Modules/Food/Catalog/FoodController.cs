@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using System.ComponentModel.DataAnnotations;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
@@ -120,7 +121,7 @@ public class FoodController(FastasysDbContext db, ServingOrderOperations orders)
     [Authorize(Policy = "FoodServingView")]
     public async Task<IReadOnlyList<FoodServingDto>> GetServings(CancellationToken ct)
     {
-        var now = FoodOrders.LocalNow();
+        var now = ConventionTime.LocalFromUtc(DateTime.UtcNow);
         var servings = await db.FoodServings.AsNoTracking().Include(s => s.FoodTypes)
             .OrderBy(s => s.Date).ThenBy(s => s.StartsAt).ToListAsync(ct);
         return servings.Select(s => MapServing(s, now)).ToArray();
@@ -147,7 +148,7 @@ public class FoodController(FastasysDbContext db, ServingOrderOperations orders)
         {
             return Conflict(new { code = "servingExists" });
         }
-        return StatusCode(StatusCodes.Status201Created, MapServing(serving, FoodOrders.LocalNow()));
+        return StatusCode(StatusCodes.Status201Created, MapServing(serving, ConventionTime.LocalFromUtc(DateTime.UtcNow)));
     }
 
     [HttpPut("servings/{id:int}")]
@@ -164,7 +165,7 @@ public class FoodController(FastasysDbContext db, ServingOrderOperations orders)
         serving.EndsAt = ends;
         await db.SaveChangesAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        return MapServing(serving, FoodOrders.LocalNow());
+        return MapServing(serving, ConventionTime.LocalFromUtc(DateTime.UtcNow));
     }
 
     [HttpDelete("servings/{id:int}")]

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Modules.Signup.Contracts;
@@ -82,7 +83,7 @@ public static class SignupEngineLoader
             IsJuniorOpen = status.IsJuniorSignupOpen,
             ConventionStart = status.ConventionStart,
             ConventionEnd = status.ConventionEnd,
-            Today = ParticipantRules.DanishDate(nowUtc),
+            Today = ConventionTime.DateFromStoredUtc(nowUtc),
             JuniorParticipantCount = mainValues.JuniorParticipantCount,
             Tickets = tickets,
             CategoryIds = (await db.ParticipantCategories.Select(category => category.Id).ToListAsync(ct)).ToHashSet(),
@@ -176,7 +177,7 @@ public static class SignupEngineLoader
             // The previous system: open from con.juniorsignup; Fastasys's junior signup also needs the signup to be open
             IsJuniorSignupOpen = status.IsJuniorSignupOpen,
             JuniorSignupStart = status.JuniorSignupStart is { } instant
-                ? SignupOpeningRules.UtcToCopenhagen(instant)
+                ? ConventionTime.LocalFromUtc(instant)
                 : null,
             OrganizerAreas = [.. organizerAreas.Select(area => (area.Id, area.NameDanish, area.NameEnglish))],
             Countries =

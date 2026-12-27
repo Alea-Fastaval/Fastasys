@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using System.Text.RegularExpressions;
 using Fastasys.ApiService.Data.Entities;
 
@@ -42,11 +43,7 @@ public static partial class ParticipantRules
     //   Danish time.
     // Nobody is late while the signup end isn't set.
     public static bool IsLateSignup(DateTime signedUpAt, DateOnly? signupEnd) =>
-        signupEnd is DateOnly end && DanishDate(signedUpAt) > end;
-
-    // The date in Denmark at a UTC instant
-    public static DateOnly DanishDate(DateTime utc) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(utc, DateTimeKind.Utc), "Europe/Copenhagen"));
+        signupEnd is DateOnly end && ConventionTime.DateFromStoredUtc(signedUpAt) > end;
 
     // The previous system Deltagere::setInsertId gives a new participant the lowest id that isn't used. The Infonaut range
     // (900-929), the id reserved for one e-mail address and the 1-5000 search window were dropped on 2026-11-11.

@@ -8,7 +8,6 @@ using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Fastasys.ApiService.Modules.Rooms.Maps;
 
@@ -84,7 +83,7 @@ public sealed class VenueRoomMapsController(FastasysDbContext db) : ControllerBa
         attachment.ContentType = contentType;
         map.Version = Guid.NewGuid();
         map.ImageVersion = Guid.NewGuid();
-        return await Store(creating, ct) ? Ok(Summary(id, map)) : Conflict();
+        return await db.TrySaveOptimisticAsync(ct, uniqueViolationIsConflict: creating) ? Ok(Summary(id, map)) : Conflict();
     }
 
     [HttpPut("{id}/markers")]
@@ -118,7 +117,7 @@ public sealed class VenueRoomMapsController(FastasysDbContext db) : ControllerBa
         map ??= AddMap(id);
         map.Version = Guid.NewGuid();
         map.MarkersJson = JsonSerializer.Serialize(input.Markers);
-        return await Store(creating, ct) ? Ok(Summary(id, map)) : Conflict();
+        return await db.TrySaveOptimisticAsync(ct, uniqueViolationIsConflict: creating) ? Ok(Summary(id, map)) : Conflict();
     }
 
     private VenueRoomMap AddMap(string id)
@@ -126,23 +125,6 @@ public sealed class VenueRoomMapsController(FastasysDbContext db) : ControllerBa
         var map = new VenueRoomMap { Id = id };
         db.VenueRoomMaps.Add(map);
         return map;
-    }
-
-    private async Task<bool> Store(bool creating, CancellationToken ct)
-    {
-        try
-        {
-            await db.SaveChangesAsync(ct);
-            return true;
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return false;
-        }
-        catch (DbUpdateException e) when (creating && e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            return false;
-        }
     }
 
     private static VenueRoomMapDto Summary(string id, VenueRoomMap? map) =>

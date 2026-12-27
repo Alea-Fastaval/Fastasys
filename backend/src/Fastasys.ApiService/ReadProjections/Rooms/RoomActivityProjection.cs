@@ -1,4 +1,4 @@
-using Fastasys.ApiService.Modules.Signup.Contracts;
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Fastasys.ApiService.Services;
@@ -19,8 +19,8 @@ internal sealed class RoomActivityProjection(FastasysDbContext db, IOptions<Conv
             return Array.Empty<RoomActivityDto>();
 
         // The convention year is Danish local time; schedules are stored as UTC instants.
-        var startOfYear = SignupOpeningRules.CopenhagenToUtc(new DateTime(year.Value, 1, 1));
-        var endOfYear = SignupOpeningRules.CopenhagenToUtc(new DateTime(year.Value + 1, 1, 1));
+        var startOfYear = ConventionTime.CopenhagenToUtc(new DateTime(year.Value, 1, 1));
+        var endOfYear = ConventionTime.CopenhagenToUtc(new DateTime(year.Value + 1, 1, 1));
 
         var runs = db.Runs.AsNoTracking().Where(run =>
             run.Schedule.CancelledAt == null && !run.Schedule.Activity.IsHidden);

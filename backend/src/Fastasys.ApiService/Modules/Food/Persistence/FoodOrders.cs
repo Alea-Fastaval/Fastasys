@@ -8,10 +8,6 @@ namespace Fastasys.ApiService.Modules.Food.Persistence;
 
 internal static class FoodOrders
 {
-    private static readonly TimeZoneInfo Copenhagen = TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
-
-    public static DateTime LocalNow() => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Copenhagen);
-
     public static Task<FoodServing?> GetServing(FastasysDbContext db, int id, CancellationToken ct) =>
         db.FoodServings.AsNoTracking().Include(serving => serving.FoodTypes).SingleOrDefaultAsync(serving => serving.Id == id, ct);
 

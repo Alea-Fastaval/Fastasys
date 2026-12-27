@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
@@ -56,7 +57,7 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
         var year = await FestivalYear(ct);
         if (year is null) return Conflict(new { reason = "missingFestivalYear" });
         var now = clock.GetUtcNow();
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(now, "Europe/Copenhagen").DateTime);
+        var today = ConventionTime.DateAt(now);
         if (input.BookingDate == default || input.BookingDate > today || input.Amount is < 1 or > 10000000 ||
             input.BankFee is < 0 or > 10000000 || decimal.Round(input.BankFee, 2) != input.BankFee ||
             string.IsNullOrWhiteSpace(input.BankReference))

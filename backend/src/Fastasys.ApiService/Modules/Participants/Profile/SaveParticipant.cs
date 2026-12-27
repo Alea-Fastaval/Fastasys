@@ -90,14 +90,8 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
     {
         Normalize(participant);
         participant.UpdatedAt = DateTime.UtcNow;
-        try
-        {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
+        if (!await _db.TrySaveOptimisticAsync(default))
             return new(ProfileWriteOutcome.Conflict, id, "The participant balance changed. Reload and retry.");
-        }
 
         return new(ProfileWriteOutcome.Saved, id);
     }

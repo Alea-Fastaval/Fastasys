@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -39,7 +40,6 @@ public record DashboardDto(
 [Route("api/dashboard")]
 public class DashboardController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock) : ControllerBase
 {
-    private static readonly TimeZoneInfo Copenhagen = TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
 
     [HttpGet]
     public async Task<DashboardDto> Get(CancellationToken cancellationToken)
@@ -57,7 +57,7 @@ public class DashboardController(FastasysDbContext db, IOptions<ConventionOption
         var signups = participants.Where(p => p.SignedUpAt > DateTime.MinValue && p.SignedUpAt <= now).ToArray();
         var countsByCategory = signups.GroupBy(p => p.CategoryId).ToDictionary(group => group.Key, group => group.Count());
         var categories = await db.ParticipantCategories.AsNoTracking().OrderBy(c => c.Id).ToListAsync(cancellationToken);
-        var ageReferenceDate = start ?? DanishDate(now);
+        var ageReferenceDate = start ?? ConventionTime.DateFromUtc(now);
         var ages = signups.Select(p => ParticipantRules.AgeOn(p.BirthDate, ageReferenceDate)).OfType<int>().Where(age => age >= 0).ToArray();
         var ageBands = new int[6];
         foreach (var age in ages)
@@ -67,7 +67,7 @@ public class DashboardController(FastasysDbContext db, IOptions<ConventionOption
             signups.Length,
             signups.Count(p => p.SignedUpAt >= now.AddHours(-24)),
             signups.Count(p => p.SignedUpAt >= now.AddDays(-7)),
-            signups.GroupBy(p => DanishDate(p.SignedUpAt))
+            signups.GroupBy(p => ConventionTime.DateFromUtc(p.SignedUpAt))
                 .OrderBy(group => group.Key)
                 .Select(group => new DashboardDailyCount(group.Key, group.Count())).ToArray(),
             categories.Select(c => new DashboardCategoryCount(c.Id, c.Name, countsByCategory.GetValueOrDefault(c.Id))).ToArray(),
@@ -85,8 +85,8 @@ public class DashboardController(FastasysDbContext db, IOptions<ConventionOption
             checkIns.Count(time => time >= now.AddHours(-72)),
             // The configured end is the last day, inclusive, in Copenhagen. A partially paid registration counts;
             // current unpaid, cancelled, and checked-in participants do not.
-            dates.End is { } end && DanishDate(now) > end
-                ? signups.Count(p => DanishDate(p.SignedUpAt) <= end && p.AmountPaid > 0 && p.CheckedInAt == null)
+            dates.End is { } end && ConventionTime.DateFromUtc(now) > end
+                ? signups.Count(p => ConventionTime.DateFromUtc(p.SignedUpAt) <= end && p.AmountPaid > 0 && p.CheckedInAt == null)
                 : null
         );
 
@@ -109,7 +109,4 @@ public class DashboardController(FastasysDbContext db, IOptions<ConventionOption
 
         return new DashboardDto(registrations, arrivals, wear, food);
     }
-
-    private static DateOnly DanishDate(DateTime utc) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, Copenhagen));
 }

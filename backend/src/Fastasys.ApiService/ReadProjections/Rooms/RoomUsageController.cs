@@ -1,4 +1,4 @@
-using Fastasys.ApiService.Modules.Signup.Contracts;
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -63,14 +63,14 @@ public sealed class RoomUsageController(
         )
             return Ok(new RoomUsageDto(null, null, null, null, null, []));
 
-        var localNow = SignupOpeningRules.UtcToCopenhagen(clock.GetUtcNow().UtcDateTime);
+        var localNow = ConventionTime.LocalFromUtc(clock.GetUtcNow().UtcDateTime);
         var today = DateOnly.FromDateTime(localNow.AddHours(-DayCutoff.Hour));
         var selectedDay = day ?? (today >= first && today <= last ? today : first);
         if (selectedDay < first || selectedDay > last)
             return BadRequest();
 
-        var start = SignupOpeningRules.CopenhagenToUtc(selectedDay.ToDateTime(DayCutoff));
-        var end = SignupOpeningRules.CopenhagenToUtc(selectedDay.AddDays(1).ToDateTime(DayCutoff));
+        var start = ConventionTime.CopenhagenToUtc(selectedDay.ToDateTime(DayCutoff));
+        var end = ConventionTime.CopenhagenToUtc(selectedDay.AddDays(1).ToDateTime(DayCutoff));
 
         // Like the room assignment guard, only actual team reservations occupy rooms. Meeting points
         // and briefings by themselves are not reservations. Hidden activities and occupancy-only readers

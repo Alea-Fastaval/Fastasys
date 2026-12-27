@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Npgsql;
 
 namespace Fastasys.ApiService.Modules.Finance.Budgets;
 
@@ -122,18 +121,8 @@ public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionO
         }
         plan.Stamp = Guid.NewGuid();
         if (isNew) db.FestivalBudgets.Add(plan);
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
+        if (!await db.TrySaveOptimisticAsync(ct, uniqueViolationIsConflict: true))
             return Conflict();
-        }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            return Conflict();
-        }
         return Ok(Detail(plan, scope, access));
     }
 
