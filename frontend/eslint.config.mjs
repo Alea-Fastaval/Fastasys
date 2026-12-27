@@ -3,6 +3,20 @@ import angular from 'angular-eslint';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+const sharedUiImport = {
+  group: ['ng-zorro-antd', 'ng-zorro-antd/**'],
+  message: 'Use a Fastasys shared UI component or service.',
+};
+
+// Pilot: activity screens and runs belong to one capability. Cross-feature
+// imports go through a deliberate public-api entry, not private files.
+const featureImport = (features, allowPublicApi = true) => ({
+  regex: `^(?:@features/|(?:\\.\\./)+(?:features/)?)(?:${features})(?:$|/${
+    allowPublicApi ? '(?!public-api(?:\\.ts)?$)' : ''
+  })`,
+  message: 'Use the public feature API or a shared capability.',
+});
+
 export default defineConfig(
   {
     files: ['src/**/*.ts'],
@@ -60,11 +74,30 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
-          patterns: [
-            { group: ['ng-zorro-antd', 'ng-zorro-antd/**'], message: 'Use a Fastasys shared UI component or service.' },
-          ],
+          patterns: [sharedUiImport],
         },
       ],
+    },
+  },
+  {
+    files: ['src/app/features/hero-force/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [sharedUiImport, featureImport('activities|runs')] }],
+    },
+  },
+  {
+    files: ['src/app/features/activities/**/*.ts', 'src/app/features/runs/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [sharedUiImport, featureImport('hero-force')] }],
+    },
+  },
+  {
+    files: ['src/app/shared/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [featureImport('activities|runs|hero-force', false)] }],
     },
   },
   {

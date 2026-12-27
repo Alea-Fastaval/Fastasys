@@ -1,0 +1,12 @@
+using Fastasys.ApiService.Modules.Activities;
+using Fastasys.ApiService.Modules.HeroForce;
+
+namespace Fastasys.ApiService.Modules;
+
+public static class FastasysModules
+{
+    // One composition surface for the API, with module-owned registrations.
+    public static IServiceCollection AddFastasysModules(this IServiceCollection services) =>
+        services.AddActivitiesModule()
+            .AddHeroForceModule();
+}
