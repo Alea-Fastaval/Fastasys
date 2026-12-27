@@ -7,7 +7,11 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Services;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Fastasys.Tests;
 
@@ -23,7 +27,7 @@ public sealed class CheckInLiveTests(TestWebApplicationFactory factory) : IClass
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await anonymous.PostAsync($"{Hub}/negotiate?negotiateVersion=1", null, Ct)).StatusCode);
 
-        using var preview = await StaffAsync("participant_view");
+        using var preview = await StaffAsync(factory, "participant_view");
         preview.Client.DefaultRequestHeaders.Add(AccessPreview.Header, "not-a-real-preview-ticket");
         Assert.Equal(HttpStatusCode.Forbidden,
             (await preview.Client.PostAsync($"{Hub}/negotiate?negotiateVersion=1", null, Ct)).StatusCode);
@@ -32,13 +36,27 @@ public sealed class CheckInLiveTests(TestWebApplicationFactory factory) : IClass
     [Fact]
     public async Task CheckInAndUndoInvalidateOnlyTheSubscribedStaffProjectionAfterSave()
     {
-        using var viewer = await StaffAsync("participant_view");
-        using var revoked = await StaffAsync("participant_view");
-        using var desk = await StaffAsync("checkin_edit");
+        // This scenario changes the effective convention. Do not mutate the shared test
+        // host's database, since other HTTP test classes depend on the default edition.
+        var databaseName = Guid.NewGuid().ToString();
+        await using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<FastasysDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<FastasysDbContext>>();
+                services.AddDbContext<FastasysDbContext>((provider, options) =>
+                    options.UseInMemoryDatabase(databaseName)
+                        .AddInterceptors(provider.GetRequiredService<AmountPaidLogInterceptor>())
+                );
+            })
+        );
+        using var viewer = await StaffAsync(host, "participant_view");
+        using var revoked = await StaffAsync(host, "participant_view");
+        using var desk = await StaffAsync(host, "checkin_edit");
         var connection = await SubscribeAsync(viewer.Client);
         var revokedConnection = await SubscribeAsync(revoked.Client);
         int participantId;
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = host.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             var revokedUser = await db.Users.SingleAsync(u => u.Id == revoked.Id, Ct);
@@ -52,7 +70,7 @@ public sealed class CheckInLiveTests(TestWebApplicationFactory factory) : IClass
         var input = new CheckInInputDto(participantId.ToString());
         Assert.Equal(HttpStatusCode.OK, (await desk.Client.PostAsJsonAsync("/api/check-in", input, Ct)).StatusCode);
         await AssertInvalidationAsync(viewer.Client, connection);
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = host.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             Assert.NotNull((await db.Participants.SingleAsync(p => p.Id == participantId, Ct)).CheckedInAt);
@@ -66,7 +84,7 @@ public sealed class CheckInLiveTests(TestWebApplicationFactory factory) : IClass
         var nextConnection = await SubscribeAsync(viewer.Client);
         Assert.Equal(HttpStatusCode.OK, (await desk.Client.PostAsJsonAsync("/api/check-in/undo", input, Ct)).StatusCode);
         await AssertInvalidationAsync(viewer.Client, nextConnection);
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = host.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             Assert.Null((await db.Participants.SingleAsync(p => p.Id == participantId, Ct)).CheckedInAt);
@@ -74,7 +92,7 @@ public sealed class CheckInLiveTests(TestWebApplicationFactory factory) : IClass
 
         // The current deployment has one convention's records, but an existing subscription must not
         // carry over if its configured edition changes. Only a fresh authorized subscription sees the new edition.
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = host.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             var settings = await db.SignupSettings.SingleOrDefaultAsync(Ct);
@@ -91,7 +109,6 @@ public sealed class CheckInLiveTests(TestWebApplicationFactory factory) : IClass
         Assert.Equal(HttpStatusCode.OK, (await desk.Client.PostAsJsonAsync("/api/check-in", input, Ct)).StatusCode);
         await AssertInvalidationAsync(viewer.Client, newEdition);
         await AssertNoInvalidationAsync(viewer.Client, nextConnection);
-
     }
 
     // Exercise the real ASP.NET Core negotiated long-polling route without another test-only client package.
@@ -142,9 +159,9 @@ public sealed class CheckInLiveTests(TestWebApplicationFactory factory) : IClass
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync(url, timeout.Token));
     }
 
-    private async Task<StaffClient> StaffAsync(string privilege)
+    private static async Task<StaffClient> StaffAsync(WebApplicationFactory<Program> host, string privilege)
     {
-        using var scope = factory.Services.CreateScope();
+        using var scope = host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var username = $"live-{Guid.NewGuid():N}";
         var user = new User { Username = username, PasswordHash = BCrypt.Net.BCrypt.HashPassword("password"), IsActive = true };
@@ -155,7 +172,7 @@ public sealed class CheckInLiveTests(TestWebApplicationFactory factory) : IClass
         db.Users.Add(user);
         await db.SaveChangesAsync(Ct);
         var auth = await scope.ServiceProvider.GetRequiredService<IAuthService>().LoginAsync(new(username, "password"));
-        var client = factory.CreateClient();
+        var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
         return new StaffClient(client, user.Id);
     }
