@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
@@ -68,7 +69,7 @@ public class SignupFormStructurePostgresTests
             guard,
             NullLogger<SignupController>.Instance,
             ParticipantModuleTestServices.Resolve<ITicketCatalog>(readDb),
-            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(readDb), ParticipantModuleTestServices.Resolve<IFoodCatalog>(readDb), ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(readDb)
+            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(readDb), ParticipantModuleTestServices.Resolve<IFoodCatalog>(readDb), ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(readDb), ParticipantModuleTestServices.Resolve<IWearCatalog>(readDb), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(readDb)
         );
         var publicPages = Value(await publicForm.GetPages(Ct));
         Assert.NotEmpty(publicPages);

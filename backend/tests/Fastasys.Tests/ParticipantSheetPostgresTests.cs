@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;

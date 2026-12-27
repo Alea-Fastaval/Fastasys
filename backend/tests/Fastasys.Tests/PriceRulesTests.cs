@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
@@ -215,7 +216,7 @@ public class PriceRulesTests
     [Fact]
     public void Wear_MultipliesEachPriceByItsAmount()
     {
-        Assert.Equal(2 * 100 + 250, Wear([new WearOrder(100, 2), new WearOrder(250, 1)]));
+        Assert.Equal(2 * 100 + 250, WearPriceRules.Total([new WearOrderPrice(100, 2), new WearOrderPrice(250, 1)]));
     }
 
     [Fact]
@@ -239,7 +240,7 @@ public class PriceRulesTests
     {
         Assert.Equal(0, Entry([]));
         Assert.Equal(0, Food([], financialSupport: true));
-        Assert.Equal(0, Wear([]));
+        Assert.Equal(0, WearPriceRules.Total([]));
         Assert.Equal(0, Activities([]));
     }
 }

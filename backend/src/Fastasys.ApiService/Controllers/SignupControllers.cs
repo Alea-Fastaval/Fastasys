@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
@@ -135,31 +136,6 @@ public record SignupRunDto(int Id, int ActivityId, DateOnly Day, DateTime Starts
 
 public record SignupRunBlockDto(DateTime StartsAt, DateTime EndsAt);
 
-// A wear type in the signup (the previous system getWear). MaxOrder 0 means the signup's default.
-public record SignupWearDto(
-    int Id,
-    SignupTexts Name,
-    SignupTexts Description,
-    int Position,
-    IReadOnlyList<SignupWearPriceDto> Prices,
-    int MaxOrder,
-    bool IsRequired,
-    IReadOnlyList<SignupWearVariantDto> Variants,
-    IReadOnlyList<SignupWearImageDto> Images
-);
-
-public record SignupWearPriceDto(int ParticipantCategoryId, int Price);
-
-// A variant: its attributes by kind, in the previous system's order (model, design, color, size)
-public record SignupWearVariantDto(int Variant, IReadOnlyList<SignupWearAttributeKindDto> Kinds);
-
-public record SignupWearAttributeKindDto(WearAttributeKind Kind, IReadOnlyList<SignupWearAttributeDto> Attributes);
-
-public record SignupWearAttributeDto(int Id, SignupTexts Name, int Position);
-
-// An image of a wear type, read from api/signup/wear-images/{id}: for all of it, and/or for the listed attributes
-public record SignupWearImageDto(int Id, bool IsForAll, IReadOnlyList<int> AttributeIds);
-
 /// <summary>
 /// The public signup (the previous system SignupApiController, api/signup/*): the form's pages and settings and what can be chosen
 /// in it, and submitting a signup. Anyone may read them, also while the signup is closed, so the client can say so. The
@@ -180,6 +156,8 @@ public class SignupController(
     ITicketAssignmentWrites ticketWrites,
     IFoodCatalog foodCatalog,
     IFoodSignupWrites foodWrites,
+    IWearCatalog wearCatalog,
+    IWearSignupWrites wearWrites,
     IOptions<SignupConfirmationMailOptions>? confirmationMail = null,
     SignupQuoteAccess? quoteAccess = null
 ) : ControllerBase
@@ -366,17 +344,7 @@ public class SignupController(
     [HttpGet("wear")]
     public async Task<ActionResult<IReadOnlyList<SignupWearDto>>> GetWear(CancellationToken ct)
     {
-        var types = await db
-            .WearTypes.AsNoTracking()
-            .Include(type => type.Prices)
-            .Include(type => type.VariantAttributes)
-                .ThenInclude(variant => variant.Attribute)
-            .Include(type => type.ImageLinks)
-            .AsSplitQuery()
-            .OrderBy(type => type.Id)
-            .ToListAsync(ct);
-
-        return Ok(types.Select(ToWearDto).ToList());
+        return Ok(await wearCatalog.ReadPublicTypesAsync(ct));
     }
 
     // A wear image for the signup. The previous system's images were files in its public uploads folder; Fastasys keeps them behind
@@ -384,11 +352,7 @@ public class SignupController(
     [HttpGet("wear-images/{id:int}")]
     public async Task<IActionResult> GetWearImage(int id, CancellationToken ct)
     {
-        var image = await db
-            .WearImages.AsNoTracking()
-            .Where(image => image.Id == id && db.WearImageLinks.Any(link => link.WearImageId == id))
-            .Select(image => new { image.Data, image.ContentType })
-            .FirstOrDefaultAsync(ct);
+        var image = await wearCatalog.ReadPublicImageAsync(id, ct);
         return image == null ? NotFound(new { message = "Wear image not found" }) : File(image.Data, image.ContentType);
     }
 
@@ -588,6 +552,7 @@ public class SignupController(
             db,
             ticketCatalog,
             foodCatalog,
+            wearCatalog,
             status,
             submission.Language,
             isEdit ? participant.Id : null,
@@ -632,7 +597,7 @@ public class SignupController(
             await InsertAsync(participant, ct);
         }
 
-        SignupConfirmation.Apply(db, ticketWrites, foodWrites, participant, outcome, context, now);
+        SignupConfirmation.Apply(db, ticketWrites, foodWrites, wearWrites, participant, outcome, context, now);
         submission.ConfirmedAt = now;
         submission.ParticipantId = participant.Id;
         SignupConfirmationMail.Stage(
@@ -719,6 +684,7 @@ public class SignupController(
             db,
             ticketCatalog,
             foodCatalog,
+            wearCatalog,
             await StatusAsync(ct),
             "en",
             participant.Id,
@@ -749,7 +715,7 @@ public class SignupController(
         CancellationToken ct
     )
     {
-        var context = await SignupEngineLoader.LoadAsync(db, ticketCatalog, foodCatalog, status, language, existing?.Id, now, ct);
+        var context = await SignupEngineLoader.LoadAsync(db, ticketCatalog, foodCatalog, wearCatalog, status, language, existing?.Id, now, ct);
         if (existing != null)
             context = SignupPrefill.ForEdit(context, existing);
 
@@ -846,54 +812,6 @@ public class SignupController(
     // The previous system put the signup's own errors (wrong_info, database) on the confirm page
     private static SignupSubmitResultDto ErrorResult(string type) =>
         new(new JsonObject { ["confirm"] = new JsonArray { new JsonObject { ["type"] = type } } }, [], 0, 0);
-
-    public static SignupWearDto ToWearDto(WearType type) =>
-        new(
-            type.Id,
-            Texts(type.NameEnglish, type.NameDanish),
-            Texts(type.DescriptionEnglish, type.DescriptionDanish),
-            type.Position,
-            type.Prices.OrderBy(price => price.Id)
-                .Select(price => new SignupWearPriceDto(price.ParticipantCategoryId, price.Price))
-                .ToList(),
-            type.MaxOrder,
-            type.IsRequired,
-            type.VariantAttributes.GroupBy(variant => variant.Variant)
-                .OrderBy(variant => variant.Key)
-                .Select(variant => new SignupWearVariantDto(
-                    variant.Key,
-                    variant
-                        .GroupBy(entry => entry.Attribute.Kind)
-                        .OrderBy(kind => kind.Key)
-                        .Select(kind => new SignupWearAttributeKindDto(
-                            kind.Key,
-                            kind.Select(entry => entry.Attribute)
-                                .OrderBy(attribute => attribute.Position)
-                                .ThenBy(attribute => attribute.Id)
-                                .Select(attribute => new SignupWearAttributeDto(
-                                    attribute.Id,
-                                    Texts(attribute.NameEnglish, attribute.NameDanish),
-                                    attribute.Position
-                                ))
-                                .ToList()
-                        ))
-                        .ToList()
-                ))
-                .ToList(),
-            type.ImageLinks.GroupBy(link => link.WearImageId)
-                .OrderBy(image => image.Key)
-                .Select(image => new SignupWearImageDto(
-                    image.Key,
-                    image.Any(link => link.AttributeId == null),
-                    image
-                        .Where(link => link.AttributeId != null)
-                        .Select(link => link.AttributeId!.Value)
-                        .Distinct()
-                        .Order()
-                        .ToList()
-                ))
-                .ToList()
-        );
 
     // Whether the signup is late, and whether the junior signup is open, as api/signup/status says
     private async Task<(bool IsLate, bool IsJuniorOpen)> StateAsync(CancellationToken ct)

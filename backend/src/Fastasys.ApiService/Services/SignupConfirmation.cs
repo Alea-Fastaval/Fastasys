@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Food.Contracts;
@@ -17,6 +18,7 @@ public static class SignupConfirmation
         FastasysDbContext db,
         ITicketAssignmentWrites ticketWrites,
         IFoodSignupWrites foodWrites,
+        IWearSignupWrites wearWrites,
         Participant participant,
         SignupEngine.Outcome outcome,
         SignupEngine.Context context,
@@ -51,7 +53,7 @@ public static class SignupConfirmation
         }
         if (plan.ReplacesWearOrders)
         {
-            ReplaceWearOrders(db, participant, plan);
+            wearWrites.StageReviewedOrders(participant.Id, participant.WearOrders.Select(order => order.Id).ToArray(), plan.WearOrders);
         }
         if (plan.ReplacesHeroAvailability)
         {
@@ -102,51 +104,6 @@ public static class SignupConfirmation
                     Priority = priority,
                 }
             );
-        }
-    }
-
-    // The previous system removeAllWear. An order with the same price, amount and attributes as one in the signup is kept as it is.
-    private static void ReplaceWearOrders(FastasysDbContext db, Participant participant, SignupEngine.Plan plan)
-    {
-        var unmatched = participant.WearOrders.OrderBy(order => order.Id).ToList();
-        var added = new List<SignupEngine.PlannedWearOrder>();
-        foreach (var planned in plan.WearOrders)
-        {
-            var same = unmatched.FirstOrDefault(order =>
-                order.WearPriceId == planned.WearPriceId
-                && order.Amount == planned.Amount
-                && order
-                    .Attributes.Select(attribute => attribute.AttributeId)
-                    .Order()
-                    .SequenceEqual(planned.AttributeIds.Distinct().Order())
-            );
-            if (same != null)
-            {
-                unmatched.Remove(same);
-            }
-            else
-            {
-                added.Add(planned);
-            }
-        }
-
-        foreach (var order in unmatched)
-        {
-            db.ParticipantWearOrders.Remove(order);
-        }
-        foreach (var planned in added)
-        {
-            var order = new ParticipantWearOrder
-            {
-                ParticipantId = participant.Id,
-                WearPriceId = planned.WearPriceId,
-                Amount = planned.Amount,
-            };
-            foreach (var attributeId in planned.AttributeIds.Distinct())
-            {
-                order.Attributes.Add(new ParticipantWearOrderAttribute { AttributeId = attributeId });
-            }
-            db.ParticipantWearOrders.Add(order);
         }
     }
 

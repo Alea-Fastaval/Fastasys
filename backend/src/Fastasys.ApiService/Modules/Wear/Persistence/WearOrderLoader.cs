@@ -1,10 +1,11 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Wear.Persistence;
 
 /// <summary>Loads wear orders with what their texts need: the wear type, the price and the attributes.</summary>
-public static class WearOrderLoader
+internal static class WearOrderLoader
 {
     public sealed record LoadedOrder(
         int Id,

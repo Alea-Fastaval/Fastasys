@@ -1,3 +1,4 @@
+import { WearApi } from '../wear-api';
 import {
   Component,
   DestroyRef,
@@ -10,7 +11,7 @@ import {
   input,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MoveWearTypeDto, WearTypeSummary } from '@shared/types';
 import { Notifications, Table, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
@@ -20,8 +21,6 @@ import { WearTypeFormComponent } from '../wear-type-form/wear-type-form';
 
 type CatalogPanel = { mode: 'new' } | { mode: 'details' | 'edit' | 'delete'; type: WearTypeSummary };
 
-const api = '/api/wear-types';
-
 @Component({
   selector: 'app-wear-types',
   imports: [Table, Button, TranslatePipe, WearTypeDetailComponent, WearTypeFormComponent],
@@ -30,7 +29,7 @@ const api = '/api/wear-types';
 })
 export class WearTypesComponent implements OnInit {
   private readonly notifications = inject(Notifications);
-  private readonly http = inject(HttpClient);
+  private readonly wearApi = inject(WearApi);
   private readonly destroy = inject(DestroyRef);
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('catalogDialog');
   private readonly title = viewChild<ElementRef<HTMLElement>>('dialogTitle');
@@ -61,8 +60,8 @@ export class WearTypesComponent implements OnInit {
   public load(): void {
     this.busy.set(true);
     this.failed.set(false);
-    this.http
-      .get<WearTypeSummary[]>(api)
+    this.wearApi
+      .types()
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: types => {
@@ -109,8 +108,8 @@ export class WearTypesComponent implements OnInit {
     if (!this.mayEdit || this.saving() || this.deleteBlocked() || panel?.mode !== 'delete') return;
     this.deleteError.set(null);
     this.saving.set(true);
-    this.http
-      .delete(`${api}/${panel.type.id}`)
+    this.wearApi
+      .deleteType(panel.type.id)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: () => {
@@ -134,8 +133,8 @@ export class WearTypesComponent implements OnInit {
     this.busy.set(true);
     this.moveFailed.set(false);
     const dto: MoveWearTypeDto = { direction };
-    this.http
-      .put(`${api}/${type.id}/position`, dto)
+    this.wearApi
+      .moveType(type.id, dto)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: () => this.load(),

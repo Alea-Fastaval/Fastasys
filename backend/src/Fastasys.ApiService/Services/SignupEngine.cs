@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.Json;
@@ -111,18 +112,6 @@ public static class SignupEngine
         ["evening"] = HeroPeriod.Evening,
     };
 
-    public sealed record WearPriceOption(int Id, int Price);
-
-    // A wear type with its price per participant category and its variants. IsRequired: the participant must order it
-    // when it has a price for them.
-    public sealed record WearOption(
-        int Id,
-        int MaxOrder,
-        IReadOnlyDictionary<int, WearPriceOption> PricesByCategory,
-        IReadOnlyList<WearRules.VariantAttribute> Variants,
-        bool IsRequired
-    );
-
     // A schedule the signup offers (not cancelled, of an activity that isn't hidden or a system activity). IsFull: the
     // activity's MaxSignups is reached by other participants' wishes to play. Day: the convention day it is listed under
     // (api/signup/activities, with day_cutoff); StartsAt and EndsAt are UTC.
@@ -211,7 +200,6 @@ public static class SignupEngine
 
     public sealed record PlannedFood(int FoodTypeId, DateOnly Date);
 
-    public sealed record PlannedWearOrder(int WearPriceId, int Amount, IReadOnlyList<int> AttributeIds);
 
     public sealed record PlannedWish(int ScheduleId, RunSeatRole Role, int Priority);
 

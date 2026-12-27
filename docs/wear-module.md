@@ -1,0 +1,13 @@
+# Wear module
+
+The Wear migration (#332) keeps the existing catalogue, category-price rows, variants, images, participant orders and stock/handout counts in the shared PostgreSQL schema. It introduces no stock ledger, feature, schema migration or new dependency.
+
+- `Modules/Wear/Catalog` owns the catalogue, variants, attributes, prices and image maintenance. Validation in `Domain/WearCatalogRules` preserves the old names, limits, and existing price/attribute/image checks. Staff catalogue writes retain the existing single EF save, including the refusal to remove prices already ordered.
+- `Modules/Wear/Orders` owns staff replacement, order counts and order settlement. The replacement validates all requested rows before modifying any and retains an existing row's price id, attributes and issued status. Price totals and variant selection are pure provider-owned rules.
+- `Modules/Wear/Distribution` owns the handout review and decision. The participant identity/check-in fact comes from Participants. The existing repeatable-read review, serializable confirmation, revision incorporating PostgreSQL row versions, and all-or-nothing refusal/undo remain unchanged.
+- `IWearCatalog` supplies the signup read model and public image access (only images linked to a wear type). `IWearSignupWrites` stages reviewed order changes in the caller's existing transaction and staged participant deletion, preserving a matching issued row and its stored price/variant. `IWearOrderFacts` supplies participant details, current price totals and the accounting report's existing grouped charges. No provider independently commits a cross-module transaction.
+- Angular Wear owns one typed data service. Participant edit consumes its public API. The existing feature import guard protects this feature; there are no new exemptions.
+
+Remaining transitional seams: the shared EF entity model and joined staff directory/stock dashboard and participant-sheet read projections remain; neither owns nor writes Wear orders. The existing registration engine still orchestrates pricing against provider-owned options and prefill uses its tracked snapshot until the signup migration. Controllers keep their established HTTP contracts and authorization. This is a logical module within the monolith, not a separate assembly or database.
+
+Verification uses the existing catalogue, variant, signup, accounting, participant and distribution tests. The PostgreSQL staged-write regression verifies committed and rolled-back changes, preservation of a previously issued variant and price, and actual charge calculation. The existing concurrent handout regression exercises competing confirmations and stale undo on real PostgreSQL.

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
@@ -19,6 +20,7 @@ public static class SignupEngineLoader
         FastasysDbContext db,
         ITicketCatalog ticketCatalog,
         IFoodCatalog foodCatalog,
+        IWearCatalog wearCatalog,
         SignupStatusDto status,
         string language,
         int? participantId,
@@ -53,14 +55,7 @@ public static class SignupEngineLoader
 
         var servings = await foodCatalog.ReadSignupServingsAsync(ct);
 
-        var wearTypes = await db
-            .WearTypes.AsNoTracking()
-            .Include(type => type.Prices)
-            .Include(type => type.VariantAttributes)
-                .ThenInclude(variant => variant.Attribute)
-            .AsSplitQuery()
-            .ToListAsync(ct);
-        var wearAttributes = await db.WearAttributes.AsNoTracking().ToListAsync(ct);
+        var wear = await wearCatalog.ReadOptionsAsync(ct);
 
         // The runs the signup offers (as api/signup/activities) and whether other participants' wishes to play have
         // filled them (the previous system: max_signups, 0 = no limit). Annulled participants aren't counted (agreed 2026-12-06).
@@ -132,24 +127,8 @@ public static class SignupEngineLoader
                         )
                 )
             ),
-            Wear = wearTypes.ToDictionary(
-                type => type.Id,
-                type => new SignupEngine.WearOption(
-                    type.Id,
-                    type.MaxOrder,
-                    type.Prices.ToDictionary(
-                        price => price.ParticipantCategoryId,
-                        price => new SignupEngine.WearPriceOption(price.Id, price.Price)
-                    ),
-                    type.VariantAttributes.Select(variant => new WearRules.VariantAttribute(
-                            variant.Variant,
-                            ToRule(variant.Attribute)
-                        ))
-                        .ToList(),
-                    type.IsRequired
-                )
-            ),
-            WearAttributes = wearAttributes.ToDictionary(attribute => attribute.Id, ToRule),
+            Wear = wear.Options,
+            WearAttributes = wear.Attributes,
             Runs = runs.ToDictionary(
                 run => run.Id,
                 run => new SignupEngine.RunOption(
@@ -255,6 +234,4 @@ public static class SignupEngineLoader
         };
     }
 
-    private static WearRules.Attribute ToRule(WearAttribute attribute) =>
-        new(attribute.Id, attribute.Kind, attribute.NameDanish, attribute.Position);
 }

@@ -1,5 +1,5 @@
+import { WearApi } from '../wear-api';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { UpdateWearOrderReceivedDto, WearOrderLine, WearOrderListParticipant } from '@shared/types';
 import { NotificationOutlet, Button } from '@shared/components';
@@ -20,7 +20,7 @@ import { AuthService } from '@shared/services';
   styleUrl: './wear-orders.scss',
 })
 export class WearOrdersComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly wearApi = inject(WearApi);
   private readonly route = inject(ActivatedRoute);
 
   public readonly unfilled = this.route.snapshot.data['unfilled'] === true;
@@ -30,12 +30,10 @@ export class WearOrdersComponent implements OnInit {
   public readonly markFailed = signal(false);
 
   public ngOnInit(): void {
-    this.http
-      .get<WearOrderListParticipant[]>('/api/wear-orders', { params: { unfilled: String(this.unfilled) } })
-      .subscribe({
-        next: participants => this.participants.set(participants),
-        error: () => this.failed.set(true),
-      });
+    this.wearApi.orders(this.unfilled).subscribe({
+      next: participants => this.participants.set(participants),
+      error: () => this.failed.set(true),
+    });
   }
 
   public print(): void {
@@ -46,7 +44,7 @@ export class WearOrdersComponent implements OnInit {
   public toggle(order: WearOrderLine): void {
     const dto: UpdateWearOrderReceivedDto = { isReceived: !order.isReceived };
     this.markFailed.set(false);
-    this.http.put(`/api/wear-orders/${order.id}/received`, dto).subscribe({
+    this.wearApi.setReceived(order.id, dto).subscribe({
       next: () =>
         this.participants.update(list =>
           (list ?? []).map(p => ({
