@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.HeroForce.Coordination;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using System.Net.Http.Json;

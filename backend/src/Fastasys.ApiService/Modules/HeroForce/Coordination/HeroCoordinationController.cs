@@ -2,12 +2,13 @@ using System.ComponentModel.DataAnnotations;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.HeroForce.AssignParticipant;
+using AssignmentOperation = Fastasys.ApiService.Modules.HeroForce.AssignParticipant.AssignParticipant;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.HeroForce.Coordination;
 
 public sealed record CreateHeroCategory(
     [Required, StringLength(64)] string NameDanish,
@@ -28,7 +29,7 @@ public sealed record AssignHeroParticipant(int ParticipantId);
 [Route("api/hero-force/coordination")]
 [Authorize(Policy = "HeroForceManagement")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class HeroCoordinationController(FastasysDbContext db, AssignParticipant assignParticipant) : ControllerBase
+public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentOperation assignParticipant) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Overview(CancellationToken ct)

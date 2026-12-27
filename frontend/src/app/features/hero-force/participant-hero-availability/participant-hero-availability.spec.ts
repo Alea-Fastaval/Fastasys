@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HeroAvailability, ParticipantHeroAvailability } from '@shared/types';
+import { HeroAvailability, ParticipantHeroAvailability } from '../hero.types';
 import { Notifications } from '@shared/components';
 import {
   ANY_CATEGORY,

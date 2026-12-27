@@ -66,7 +66,7 @@ public class ParticipantsControllerTests
             Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd }),
             new SaveParticipant(db, ParticipantModuleTestServices.Resolve<IActivityGameLookup>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)),
             new DeleteParticipant(db, ParticipantModuleTestServices.Resolve<IActivityParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<IHeroParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db)),
-            ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db), ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd })), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db), ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db));
+            ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db), ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd })), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db), ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db), ParticipantModuleTestServices.Resolve<IHeroAvailabilityFacts>(db));
 
     private static CreateParticipantDto ValidCreate() => new()
     {

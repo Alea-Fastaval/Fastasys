@@ -5,7 +5,8 @@ import { provideRouter } from '@angular/router';
 import { describe, it, expect } from 'vitest';
 import { ParticipantHeroSignup } from '@shared/types';
 import { Weekday } from '@shared/utils';
-import { ParticipantHeroSignupsComponent, heroSignupPeriodText, weekdayOf } from './participant-hero-signups';
+import { ParticipantHeroSignupsComponent } from './participant-hero-signups';
+import { heroSignupPeriodText, weekdayOf } from '@features/hero-force/public-api';
 
 const danish: Record<Weekday, string> = {
   Monday: 'Mandag',
