@@ -1,4 +1,4 @@
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Communications.Notifications;
 
 public record EmailMessage(string RecipientEmail, string Subject, string Body, DateTime SentAt);
 

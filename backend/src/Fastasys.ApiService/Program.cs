@@ -67,7 +67,6 @@ builder.Services.AddSingleton<AccessPreview>();
 builder.Services.AddDataProtection();
 builder.Services.AddScoped<KarmaService>();
 builder.Services.AddFastasysModules();
-builder.Services.AddSingleton<IMockNotificationService, MockNotificationService>();
 
 // JWT Authentication Setup
 var jwtSecret = builder.Configuration["Jwt:Secret"] ?? "FastasysSuperSecretSecurityKey2026!FormatLengthForHS256";

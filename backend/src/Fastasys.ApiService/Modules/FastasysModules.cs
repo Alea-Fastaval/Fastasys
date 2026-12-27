@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Modules.Outlets;
+using Fastasys.ApiService.Modules.Communications;
 using Fastasys.ApiService.Modules.Finance;
 using Fastasys.ApiService.Modules.OrganizerAreas;
 using Fastasys.ApiService.Modules.Payments;
@@ -30,5 +31,6 @@ public static class FastasysModules
             .AddPaymentsModule()
             .AddOrganizerAreasModule()
             .AddFinanceModule()
-            .AddOutletsModule();
+            .AddOutletsModule()
+            .AddCommunicationsModule();
 }

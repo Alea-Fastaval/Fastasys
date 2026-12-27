@@ -26,6 +26,8 @@ internal sealed class ParticipantEligibility(FastasysDbContext db) : IParticipan
     public Task<bool> IsActiveAsync(int participantId, CancellationToken ct) =>
         db.Participants.AnyAsync(p => p.Id == participantId && !p.IsAnnulled, ct);
 
+    public Task<int> CountAllAsync(CancellationToken ct) => db.Participants.CountAsync(ct);
+
     public Task<int> CountActiveAsync(IReadOnlyCollection<int> participantIds, CancellationToken ct) =>
         db.Participants.CountAsync(p => participantIds.Contains(p.Id) && !p.IsAnnulled, ct);
     public async Task<IReadOnlyList<ParticipantLodgingFact>> ReadPlanningPeopleAsync(int[] participantIds, int[] assignedParticipantIds, DateOnly firstNight, CancellationToken ct)

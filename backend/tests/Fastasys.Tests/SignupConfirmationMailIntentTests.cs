@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Modules.Signup.Public;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Signup.Evaluation;
@@ -260,7 +261,7 @@ public sealed class SignupConfirmationMailIntentTests
             OwnTickets = ticketKind is { } kind ? [new(1, 0, new DateOnly(2027, 3, 24), kind, true)] : [],
         };
 
-        SignupConfirmationMail.Stage(db, Record.Value, submission, participant, plan, context, false);
+        SignupConfirmationMail.Stage(db, Record.Value, ParticipantModuleTestServices.Resolve<IEmailTemplateAvailability>(db), submission, participant, plan, context, false);
 
         Assert.Empty(db.ChangeTracker.Entries<SignupConfirmationMailIntent>());
     }
