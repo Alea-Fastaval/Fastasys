@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.Lodging.Contracts;
@@ -261,7 +262,6 @@ public record ParticipantWearOrderDto(int Amount, string Name, string? Size, int
 
 public record ParticipantCategoryDto(int Id, string Name);
 
-public record OrganizerAreaDto(int Id, string NameDanish, string? NameEnglish);
 
 public record CountryDto(string Code, string NameDanish, string NameEnglish);
 
@@ -322,6 +322,7 @@ public class ParticipantsController : ControllerBase
     private readonly DeleteParticipant _deleteParticipant;
     private readonly IPaymentPriceFacts _priceFacts;
     private readonly IPaymentLedgerFacts _payments;
+    private readonly IOrganizerAreaFacts _areaFacts;
     private readonly ILodgingReadFacts _lodgingFacts;
     private readonly IWearOrderFacts _wearFacts;
 
@@ -330,7 +331,7 @@ public class ParticipantsController : ControllerBase
         IAuthorizationService authorization,
         ILogger<ParticipantsController> logger,
         IOptions<ConventionOptions> convention,
-        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IPaymentPriceFacts priceFacts, ILodgingReadFacts lodgingFacts, IPaymentLedgerFacts payments, IWearOrderFacts wearFacts)
+        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IPaymentPriceFacts priceFacts, ILodgingReadFacts lodgingFacts, IPaymentLedgerFacts payments, IWearOrderFacts wearFacts, IOrganizerAreaFacts areaFacts)
     {
         _db = db;
         _authorization = authorization;
@@ -341,6 +342,7 @@ public class ParticipantsController : ControllerBase
         _priceFacts = priceFacts;
         _lodgingFacts = lodgingFacts;
         _payments = payments;
+        _areaFacts = areaFacts;
         _wearFacts = wearFacts;
     }
 
@@ -485,8 +487,7 @@ public class ParticipantsController : ControllerBase
         // Sorting by Danish name happens in the browser (the previous system: ORDER BY name_da COLLATE utf8mb4_danish_ci)
         var categories = await _db.ParticipantCategories.AsNoTracking().OrderBy(c => c.Id)
             .Select(c => new ParticipantCategoryDto(c.Id, c.Name)).ToListAsync();
-        var areas = await _db.OrganizerAreas.AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Id)
-            .Select(a => new OrganizerAreaDto(a.Id, a.NameDanish, a.NameEnglish)).ToListAsync();
+        var areas = await _areaFacts.ReadActiveAsync(default);
         var countries = await _db.Countries.AsNoTracking().OrderBy(c => c.Code)
             .Select(c => new CountryDto(c.Code, c.NameDanish, c.NameEnglish)).ToListAsync();
         // The search picker includes every activity type. Match the catalog's access rules, including hidden titles.

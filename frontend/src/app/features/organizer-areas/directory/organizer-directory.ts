@@ -1,5 +1,5 @@
-import { Input } from '../../shared/components/input/input';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Organizer, OrganizerAreaApi } from '../organizer-area-api';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
@@ -14,22 +14,12 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router, RouterLink } from '@angular/router';
-import { Table, Button, Select, SelectChoice } from '@shared/components';
+import { Input, Table, Button, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 
 export const organizerDirectoryGuard: CanActivateFn = () =>
   inject(AuthService).hasPrivilege('participant_view', 'participant_edit') || inject(Router).createUrlTree(['/']);
-
-interface Organizer {
-  id: number;
-  name: string;
-  areaId: number | null;
-  area: string | null;
-  areaEnglish: string | null;
-  title: string | null;
-  reportsToId: number | null;
-}
 
 @Component({
   selector: 'app-organizer-directory',
@@ -38,7 +28,7 @@ interface Organizer {
   styleUrl: './organizer-directory.scss',
 })
 export class OrganizerDirectoryComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(OrganizerAreaApi);
   private readonly i18n = inject(TranslationService);
   private readonly destroy = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -91,8 +81,8 @@ export class OrganizerDirectoryComponent implements OnInit {
   protected load(): void {
     this.loading.set(true);
     this.loadFailed.set(false);
-    this.http
-      .get<Organizer[]>('/api/organizer-directory')
+    this.api
+      .directory()
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: entries => {
@@ -120,8 +110,8 @@ export class OrganizerDirectoryComponent implements OnInit {
     if (!selected || !this.mayEdit || this.saving()) return;
     this.saving.set(true);
     this.saveError.set('');
-    this.http
-      .put<null>(`/api/organizer-directory/${selected.id}`, {
+    this.api
+      .updateDirectory(selected.id, {
         title: this.title.trim() || null,
         reportsToId: this.supervisorId,
       })

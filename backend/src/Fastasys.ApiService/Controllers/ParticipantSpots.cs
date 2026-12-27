@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Linq.Expressions;
 using Fastasys.ApiService.Data;
@@ -71,7 +72,7 @@ internal static class ParticipantSpots
             })
             .ToListAsync();
 
-        var designers = participants.Where(p => p.OrganizerAreaId == OrganizerArea.BoardGameDesignerId).ToList();
+        var designers = participants.Where(p => p.OrganizerAreaId == OrganizerAreaIds.BoardGameDesignerId).ToList();
         var gameIds = designers.Where(p => p.GameActivityId != null).Select(p => p.GameActivityId!.Value).Distinct().ToList();
         var ownGames = gameIds.Count == 0
             ? []
@@ -84,7 +85,7 @@ internal static class ParticipantSpots
         return participants.ToDictionary(p => p.Id, p =>
         {
             var own = seats.Where(s => s.ParticipantId == p.Id).Select(s => s.Spot).ToList();
-            if (p.OrganizerAreaId != OrganizerArea.BoardGameDesignerId)
+            if (p.OrganizerAreaId != OrganizerAreaIds.BoardGameDesignerId)
             {
                 return own;
             }

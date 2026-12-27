@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
@@ -178,7 +179,7 @@ public class ParticipantSeatsControllerTests
                 AddGame(d, 1, "Mit spil", Wednesday(10));
                 AddGame(d, 2, "Samtidig", Wednesday(12));
             },
-            p => { p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId; p.GameActivityId = 1; });
+            p => { p.OrganizerAreaId = OrganizerAreaIds.BoardGameDesignerId; p.GameActivityId = 1; });
 
         var page = Ok(await CreateController(db).Get(1));
 

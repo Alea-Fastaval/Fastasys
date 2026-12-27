@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
@@ -91,7 +92,7 @@ public sealed class AccountingOverviewController(FastasysDbContext db, IWearOrde
 
         // A designer's automatic player spots are also charged by ParticipantSpots/ParticipantPrices.
         var designers = await db.Participants.CountAsync(
-            p => !p.IsAnnulled && p.OrganizerAreaId == OrganizerArea.BoardGameDesignerId, ct);
+            p => !p.IsAnnulled && p.OrganizerAreaId == OrganizerAreaIds.BoardGameDesignerId, ct);
         if (designers > 0)
         {
             var automatic = await db.Schedules.AsNoTracking()

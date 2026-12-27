@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas;
 using Fastasys.ApiService.Modules.Payments;
 using Fastasys.ApiService.Modules.Signup;
 using Fastasys.ApiService.Modules.Lodging;
@@ -24,5 +25,6 @@ public static class FastasysModules
             .AddWearModule()
             .AddLodgingModule()
             .AddSignupModule()
-            .AddPaymentsModule();
+            .AddPaymentsModule()
+            .AddOrganizerAreasModule();
 }

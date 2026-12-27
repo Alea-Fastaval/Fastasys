@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
+using Fastasys.ApiService.Modules.OrganizerAreas.Catalog;
 using System.Security.Claims;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
@@ -61,7 +63,7 @@ public class FestivalBudgetTests
         var resubmitted = await Act(lead, Stamp(returned), "submit", [line]);
         var approved = await Act(reviewer, Stamp(resubmitted), "approve");
         Assert.Equal(8400m, approved.GetProperty("approved").GetProperty("expense").GetDecimal());
-        var catalog = new OrganizerAreasController(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }));
+        var catalog = new OrganizerAreasController(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }), ParticipantModuleTestServices.Resolve<IAreaUsageFacts>(db));
         Assert.IsType<ConflictResult>(await catalog.Remove(bar, new("Bar", 2027), ct));
         Assert.False(area.IsArchived);
 
@@ -105,7 +107,7 @@ public class FestivalBudgetTests
         Assert.True(unbudgeted.GetProperty("canDraft").GetBoolean());
         return;
 
-        FestivalBudgetController As(User actor) => new(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }))
+        FestivalBudgetController As(User actor) => new(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db))
         {
             ControllerContext = new ControllerContext
             {

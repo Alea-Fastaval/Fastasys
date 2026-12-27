@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Domain;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using Fastasys.ApiService.Data;
@@ -7,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.OrganizerAreas.Directory;
 
 public sealed record OrganizerDirectoryEntry(
     int Id,
@@ -82,14 +83,8 @@ public sealed class OrganizerDirectoryController(FastasysDbContext db) : Control
                 var links = await db.Participants.AsNoTracking()
                     .Where(p => p.ReportsToOrganizerId != null)
                     .ToDictionaryAsync(p => p.Id, p => p.ReportsToOrganizerId, cancellationToken);
-                int? next = supervisor;
-                var visited = new HashSet<int>();
-                while (next is { } current)
-                {
-                    if (current == id || !visited.Add(current))
-                        return BadRequest(new { code = "reportingCycle" });
-                    next = links.GetValueOrDefault(current);
-                }
+                if (ReportingHierarchy.WouldCycle(id, supervisor, links))
+                    return BadRequest(new { code = "reportingCycle" });
             }
 
             var title = input.Title?.Trim();

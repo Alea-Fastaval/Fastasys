@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
@@ -63,9 +64,9 @@ public class ParticipantsControllerTests
             new FakeAuthorization(canEdit, mayViewActivities),
             NullLogger<ParticipantsController>.Instance,
             Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd }),
-            new SaveParticipant(db, ParticipantModuleTestServices.Resolve<IActivityGameLookup>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db)),
+            new SaveParticipant(db, ParticipantModuleTestServices.Resolve<IActivityGameLookup>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)),
             new DeleteParticipant(db, ParticipantModuleTestServices.Resolve<IActivityParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<IHeroParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db)),
-            ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db), ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd })), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db), ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db));
+            ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db), ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd })), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db), ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db));
 
     private static CreateParticipantDto ValidCreate() => new()
     {
@@ -339,7 +340,7 @@ public class ParticipantsControllerTests
         var created = Ok(await CreateController(db).Create(ValidCreate() with
         {
             CountryCode = "SE",
-            OrganizerAreaId = OrganizerArea.BoardGameDesignerId,
+            OrganizerAreaId = OrganizerAreaIds.BoardGameDesignerId,
             GameActivityId = game.Id,
             ActivityLanguages = [ParticipantLanguage.English, ParticipantLanguage.Scandinavian],
         }));
@@ -386,7 +387,7 @@ public class ParticipantsControllerTests
         var scenario = new Activity { Title = "Et scenarie", Type = ActivityType.Scenario };
         db.Activities.Add(scenario);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        await AddAsync(db, 1, p => p.OrganizerAreaId = OrganizerArea.ScenarioAuthorId);
+        await AddAsync(db, 1, p => p.OrganizerAreaId = OrganizerAreaIds.ScenarioAuthorId);
         var controller = CreateController(db);
 
         var updated = Ok(await controller.Update(1, ValidUpdate() with { CountryCode = "NO", OrganizerAreaId = null, GameActivityId = scenario.Id }));
@@ -427,7 +428,7 @@ public class ParticipantsControllerTests
     {
         using var db = CreateDbContext();
         await AddAsync(db, 2);
-        await AddAsync(db, 5, p => { p.AdminNote = "Intern note"; p.CommentNote = "Fra tilmeldingen"; p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId; });
+        await AddAsync(db, 5, p => { p.AdminNote = "Intern note"; p.CommentNote = "Fra tilmeldingen"; p.OrganizerAreaId = OrganizerAreaIds.BoardGameDesignerId; });
         await AddAsync(db, 9);
 
         var participant = Ok(await CreateController(db).Get(5));
@@ -554,7 +555,7 @@ public class ParticipantsControllerTests
         db.Runs.Add(new Run { Id = 400, ScheduleId = 40, Number = 2, RoomId = 1 });
         db.RunSeats.Add(new RunSeat { RunId = 400, SeatNumber = 1, ParticipantId = 1, Role = RunSeatRole.Player });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        await AddAsync(db, 1, p => { p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId; p.GameActivityId = 1; });
+        await AddAsync(db, 1, p => { p.OrganizerAreaId = OrganizerAreaIds.BoardGameDesignerId; p.GameActivityId = 1; });
 
         var activities = Ok(await CreateController(db).Get(1)).Programme!.Activities;
 
@@ -579,7 +580,7 @@ public class ParticipantsControllerTests
         db.Add(designerMeeting);
         db.Add(ScheduleOf(20, designerMeeting, Wednesday(9)));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        await AddAsync(db, 1, p => p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId);
+        await AddAsync(db, 1, p => p.OrganizerAreaId = OrganizerAreaIds.BoardGameDesignerId);
 
         var activities = Ok(await CreateController(db).Get(1)).Programme!.Activities;
 
@@ -587,7 +588,7 @@ public class ParticipantsControllerTests
     }
 
     [Theory]
-    [InlineData(OrganizerArea.ScenarioAuthorId)]
+    [InlineData(OrganizerAreaIds.ScenarioAuthorId)]
     [InlineData(17)]
     public async Task Get_AddsNoAutomaticSignupsForOtherOrganizerAreas(int organizerAreaId)
     {
@@ -868,7 +869,7 @@ public class ParticipantsControllerTests
         Assert.False(await Accepted("categoryId", 99));
         Assert.True(await Accepted("countryCode", "SE"));
         Assert.False(await Accepted("countryCode", "XX"));
-        Assert.True(await Accepted("organizerAreaId", OrganizerArea.ScenarioAuthorId));
+        Assert.True(await Accepted("organizerAreaId", OrganizerAreaIds.ScenarioAuthorId));
         Assert.True(await Accepted("organizerAreaId", null));
         Assert.False(await Accepted("organizerAreaId", 9999));
         // The page only offers scenarios and board games
@@ -1008,7 +1009,7 @@ public class ParticipantsControllerTests
         // The previous system visdeltager's Pris breakdown box (Deltagere::calc*, see PriceRulesTests for the rules). The
         // participant is a Brætspilsdesigner with Økonomisk støtte, whose confirmed signup cost 1200.
         using var db = CreateDbContext();
-        await AddAsync(db, 1, p => { p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId; p.FinancialSupport = true; p.OriginalPrice = 1200; });
+        await AddAsync(db, 1, p => { p.OrganizerAreaId = OrganizerAreaIds.BoardGameDesignerId; p.FinancialSupport = true; p.OriginalPrice = 1200; });
         await AddAsync(db, 2);
 
         db.TicketTypes.AddRange(
@@ -1109,7 +1110,7 @@ public class ParticipantsControllerTests
         // The previous system has no cancellation. The user decided (2026-12-05) that wishes and spots on a cancelled schedule
         // cost nothing; the automatic spots of a Brætspilsdesigner included.
         using var db = CreateDbContext();
-        await AddAsync(db, 1, p => p.OrganizerAreaId = OrganizerArea.BoardGameDesignerId);
+        await AddAsync(db, 1, p => p.OrganizerAreaId = OrganizerAreaIds.BoardGameDesignerId);
         var room = new Room { Id = 1, Name = "Lokale A1", Location = "Skolen" };
         var paid = Game(1, "Betalt spil");
         paid.Price = 30;

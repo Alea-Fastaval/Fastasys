@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using System.Security.Claims;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
@@ -32,12 +33,12 @@ public class FestivalReceiptsTests
         var clock = new TestClock(new DateTimeOffset(2027, 3, 27, 12, 0, 0, TimeSpan.Zero));
         var expenseA = new BudgetLine(Guid.NewGuid(), "Drikkevarer", "Juice", "expense", 1, 1500m, "required", null);
         var expenseB = new BudgetLine(Guid.NewGuid(), "Drift", "Fragt", "expense", 1, 400m, "required", null);
-        var budget = new FestivalBudgetController(db, options) { ControllerContext = Context(finance.Id) };
+        var budget = new FestivalBudgetController(db, options, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Context(finance.Id) };
         var proposed = Payload(await budget.Change(year, 0, new(null, "submit", [expenseA, expenseB], null), ct));
         await budget.Change(year, 0, new(Stamp(proposed), "approve", null, null), ct);
 
-        var receipts = new FestivalReceiptsController(db, options, clock) { ControllerContext = Context(finance.Id) };
-        var privateViewer = new FestivalReceiptsController(db, options, clock) { ControllerContext = Context(viewer.Id) };
+        var receipts = new FestivalReceiptsController(db, options, clock, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Context(finance.Id) };
+        var privateViewer = new FestivalReceiptsController(db, options, clock, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Context(viewer.Id) };
         var input = new ReceiptInput(null, start, "Kvittering fra baren", "Testperson", null, 600m, true,
             [new(0, expenseA.Id, 400m), new(0, expenseB.Id, 200m)]);
         Assert.IsType<ForbidResult>(await privateViewer.Create(year, input, ct));

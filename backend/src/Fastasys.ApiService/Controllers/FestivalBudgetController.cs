@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Json;
@@ -33,7 +34,7 @@ public record BudgetCommand(
 [ApiController]
 [Authorize]
 [Route("api/economy/budgets/{year:int}")]
-public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
+public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionOptions> convention, IOrganizerAreaFacts areaFacts) : ControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -42,11 +43,7 @@ public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionO
     {
         var access = await Access(year, ct);
         if (access is null) return Forbid();
-        var areas = await db.OrganizerAreas.AsNoTracking()
-            .Where(area => access.ReadAll || access.Areas.Contains(area.Id))
-            .OrderBy(area => area.NameDanish)
-            .Select(area => new { area.Id, area.NameDanish, area.NameEnglish, area.Subcategory, area.IsArchived })
-            .ToListAsync(ct);
+        var areas = await areaFacts.ReadAsync(access.ReadAll ? null : access.Areas, ct);
         var visible = areas.Select(area => area.Id).Append(access.ReadAll ? 0 : -1).ToArray();
         var plans = await db.FestivalBudgets.AsNoTracking().Where(plan => plan.Year == year && visible.Contains(plan.ScopeId))
             .Include(plan => plan.Revisions.Where(revision => revision.Action == "approve" || revision.Action == "correct"))
@@ -176,10 +173,12 @@ public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionO
     private Task<FestivalBudget?> Find(int year, int scopeId, CancellationToken ct) =>
         db.FestivalBudgets.Include(plan => plan.Revisions).SingleOrDefaultAsync(plan => plan.Year == year && plan.ScopeId == scopeId, ct);
 
-    private Task<Scope?> GetScope(int scopeId, CancellationToken ct) => scopeId == 0
-        ? Task.FromResult<Scope?>(new Scope(0, "Fælles poster", "Shared entries", null, false))
-        : db.OrganizerAreas.AsNoTracking().Where(area => area.Id == scopeId)
-            .Select(area => new Scope(area.Id, area.NameDanish, area.NameEnglish, area.Subcategory, area.IsArchived)).SingleOrDefaultAsync(ct);
+    private async Task<Scope?> GetScope(int scopeId, CancellationToken ct)
+    {
+        if (scopeId == 0) return new Scope(0, "Fælles poster", "Shared entries", null, false);
+        var area = await areaFacts.FindAsync(scopeId, ct);
+        return area is null ? null : new Scope(area.Id, area.NameDanish, area.NameEnglish, area.Subcategory, area.IsArchived);
+    }
 
     private async Task<BudgetAccess?> Access(int year, CancellationToken ct)
     {
@@ -196,10 +195,7 @@ public class FestivalBudgetController(FastasysDbContext db, IOptions<ConventionO
         var mayEdit = actor.Rights.Contains("budget_area_edit");
         var mayView = actor.Rights.Contains("budget_area_view");
         var assignments = (mayEdit || mayView)
-            ? await db.Set<OrganizerAreaAssignment>().AsNoTracking()
-                .Where(row => row.Year == year && row.UserId == id && !row.IsHagContact &&
-                    (row.IsOrganizer ? mayView : mayEdit))
-                .Select(row => new { row.AreaId, row.IsOrganizer }).Distinct().ToArrayAsync(ct)
+            ? (await areaFacts.ReadMembershipsAsync(id, year, ct)).Where(row => row.IsOrganizer ? mayView : mayEdit).ToArray()
             : [];
         var areas = assignments.Select(row => row.AreaId).Distinct().ToArray();
         var editableAreas = assignments.Where(row => !row.IsOrganizer).Select(row => row.AreaId).ToArray();

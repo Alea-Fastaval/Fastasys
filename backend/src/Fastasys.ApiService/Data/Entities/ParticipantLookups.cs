@@ -44,10 +44,6 @@ public class ParticipantCategory
 [Table("organizer_areas")]
 public class OrganizerArea
 {
-    // The previous system code assumes 1 = Scenarieforfatter and 2 = Brætspilsdesigner; the ids are kept
-    public const int ScenarioAuthorId = 1;
-    public const int BoardGameDesignerId = 2;
-
     public int Id { get; set; }
 
     public string NameDanish { get; set; } = string.Empty;
