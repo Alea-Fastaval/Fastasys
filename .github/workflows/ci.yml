@@ -76,22 +76,73 @@ jobs:
         if: matrix.check == 'Test'
         run: dotnet restore "$TEST_PROJECT"
 
-      - name: Build test project and its API reference
+      # Test result caching is deliberately at suite granularity. Main and manual
+      # runs always execute tests; only exact successful PR results can be reused.
+      - name: Fingerprint backend test inputs
         if: matrix.check == 'Test'
+        id: backend-test-key
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${ImageOS:-}" || -z "${ImageVersion:-}" ]]; then exit 0; fi
+          postgres_image="$(docker image inspect postgres:18-alpine --format '{{.Id}}')" || exit 0
+          [[ -n "$postgres_image" ]] || exit 0
+          tree="$(git ls-tree HEAD | awk -F '\t' '$2 != "frontend" && $2 != "docs" && $2 != "README.md" && $2 != "AGENTS.md"')" || exit 0
+          [[ -n "$tree" && -s "${API_PROJECT%/*}/obj/project.assets.json" && -s "${TEST_PROJECT%/*}/obj/project.assets.json" ]] || exit 0
+          assets="$(find backend -path '*/obj/project.assets.json' -type f -print0 | sort -z | xargs -0 -r sha256sum)" || exit 0
+          sdk="$(dotnet --version)" || exit 0
+          key="$(printf '%s\n' "$tree" "$assets" "$RUNNER_OS" "$RUNNER_ARCH" "$ImageOS" "$ImageVersion" "$postgres_image" "$sdk" "$(date -u +%F)" | sha256sum | cut -d' ' -f1)"
+          echo "key=backend-test-result-v1-$key" >> "$GITHUB_OUTPUT"
+
+      - name: Cache successful backend test results
+        if: >-
+          matrix.check == 'Test' && steps.backend-test-key.outputs.key != '' &&
+          (github.event_name == 'push' ||
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        id: backend-test-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            backend/coverage/coverage.cobertura.*.xml
+            backend/coverage/verified-run-id
+          key: ${{ steps.backend-test-key.outputs.key }}
+
+      - name: Check reusable backend test result
+        if: matrix.check == 'Test'
+        id: backend-test-reuse
+        shell: bash
+        env:
+          CACHE_HIT: ${{ steps.backend-test-cache.outputs.cache-hit }}
+        run: |
+          files=(backend/coverage/coverage.cobertura.*.xml)
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$CACHE_HIT" == true && -s "${files[0]}" && -s backend/coverage/verified-run-id ]]; then
+            run_id="$(cat backend/coverage/verified-run-id)"
+            if [[ "$run_id" =~ ^[0-9]+$ ]]; then
+              echo "reuse=true" >> "$GITHUB_OUTPUT"
+              echo "**Backend test result reused:** identical inputs; tests passed in [run $run_id](https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id). No new tests executed." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+
+      - name: Build test project and its API reference
+        if: matrix.check == 'Test' && steps.backend-test-reuse.outputs.reuse != 'true'
         run: dotnet build "$TEST_PROJECT" --configuration Release --no-restore
 
       - name: Test against isolated PostgreSQL
-        if: matrix.check == 'Test'
+        if: matrix.check == 'Test' && steps.backend-test-reuse.outputs.reuse != 'true'
         env:
           FASTASYS_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports['5432'] }};Database=postgres;Username=postgres;Password=fastasys-ci-only
-        run: >-
-          dotnet test --project "$TEST_PROJECT"
-          --configuration Release --no-build --no-restore
-          --results-directory "${{ github.workspace }}/backend/coverage"
-          --coverlet --coverlet-output-format cobertura
-          --coverlet-include '[Fastasys.ApiService]*'
-          --coverlet-exclude-by-file '**/Data/Migrations/*.Designer.cs'
-          --coverlet-exclude-by-file '**/Data/Migrations/*ModelSnapshot.cs'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf backend/coverage
+          dotnet test --project "$TEST_PROJECT" \
+            --configuration Release --no-build --no-restore \
+            --results-directory "${{ github.workspace }}/backend/coverage" \
+            --coverlet --coverlet-output-format cobertura \
+            --coverlet-include '[Fastasys.ApiService]*' \
+            --coverlet-exclude-by-file '**/Data/Migrations/*.Designer.cs' \
+            --coverlet-exclude-by-file '**/Data/Migrations/*ModelSnapshot.cs'
+          printf '%s\n' "$GITHUB_RUN_ID" > backend/coverage/verified-run-id
 
       - name: Generate backend coverage summary
         if: matrix.check == 'Test'
@@ -154,10 +205,6 @@ jobs:
         if: matrix.check == 'Format' || matrix.check == 'Lint'
         run: npm ci --ignore-scripts
 
-      - name: Install dependencies for build or tests
-        if: matrix.check == 'Build' || matrix.check == 'Test'
-        run: npm ci
-
       - name: Verify formatting
         if: matrix.check == 'Format'
         run: npm run format:check
@@ -166,9 +213,62 @@ jobs:
         if: matrix.check == 'Lint'
         run: npm run lint
 
-      - name: Test
+      - name: Fingerprint frontend test inputs
         if: matrix.check == 'Test'
-        run: npm run test
+        id: frontend-test-key
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${ImageOS:-}" || -z "${ImageVersion:-}" ]]; then exit 0; fi
+          tree="$(git -C .. ls-tree HEAD | awk -F '\t' '$2 != "backend" && $2 != "docs" && $2 != "README.md" && $2 != "AGENTS.md"')" || exit 0
+          [[ -n "$tree" ]] || exit 0
+          node_version="$(node --version)" || exit 0
+          npm_version="$(npm --version)" || exit 0
+          key="$(printf '%s\n' "$tree" "$RUNNER_OS" "$RUNNER_ARCH" "$ImageOS" "$ImageVersion" "$node_version" "$npm_version" "$(date -u +%F)" | sha256sum | cut -d' ' -f1)"
+          echo "key=frontend-test-result-v1-$key" >> "$GITHUB_OUTPUT"
+
+      - name: Cache successful frontend test results
+        if: >-
+          matrix.check == 'Test' && steps.frontend-test-key.outputs.key != '' &&
+          (github.event_name == 'push' ||
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        id: frontend-test-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            frontend/coverage/fastasys/cobertura-coverage.xml
+            frontend/coverage/fastasys/lcov.info
+            frontend/coverage/fastasys/lcov-report/
+            frontend/coverage/fastasys/verified-run-id
+          key: ${{ steps.frontend-test-key.outputs.key }}
+
+      - name: Check reusable frontend test result
+        if: matrix.check == 'Test'
+        id: frontend-test-reuse
+        shell: bash
+        env:
+          CACHE_HIT: ${{ steps.frontend-test-cache.outputs.cache-hit }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$CACHE_HIT" == true && -s coverage/fastasys/cobertura-coverage.xml && -s coverage/fastasys/lcov.info && -s coverage/fastasys/lcov-report/index.html && -s coverage/fastasys/verified-run-id ]]; then
+            run_id="$(cat coverage/fastasys/verified-run-id)"
+            if [[ "$run_id" =~ ^[0-9]+$ ]]; then
+              echo "reuse=true" >> "$GITHUB_OUTPUT"
+              echo "**Frontend test result reused:** identical inputs; tests passed in [run $run_id](https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id). No new tests executed." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+
+      - name: Install dependencies for build or tests
+        if: matrix.check == 'Build' || (matrix.check == 'Test' && steps.frontend-test-reuse.outputs.reuse != 'true')
+        run: npm ci
+
+      - name: Test
+        if: matrix.check == 'Test' && steps.frontend-test-reuse.outputs.reuse != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf coverage
+          npm run test
+          printf '%s\n' "$GITHUB_RUN_ID" > coverage/fastasys/verified-run-id
 
       - uses: actions/setup-dotnet@v6
         if: matrix.check == 'Test'
