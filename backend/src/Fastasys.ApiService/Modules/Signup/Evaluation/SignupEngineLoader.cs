@@ -120,7 +120,7 @@ public static class SignupEngineLoader
                     SignupPublicContent.ConventionDay(run.StartTime, dayCutoff),
                     DateTime.SpecifyKind(run.StartTime, DateTimeKind.Utc),
                     DateTime.SpecifyKind(run.EndTime, DateTimeKind.Utc),
-                    run.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartsAt, block.EndsAt)).ToList()
+                    run.AdditionalBlocks
                 )
             ),
         };

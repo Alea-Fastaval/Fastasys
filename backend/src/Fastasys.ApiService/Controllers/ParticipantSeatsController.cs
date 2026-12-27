@@ -1,4 +1,3 @@
-using Fastasys.ApiService.Modules.Signup.Evaluation;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
@@ -134,7 +133,7 @@ public class ParticipantSeatsController : ControllerBase
                         s.StartTime,
                         s.EndTime,
                         Blocks = s.AdditionalBlocks.Select(block =>
-                            new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList(),
+                            new ScheduleWindow(block.StartTime, block.EndTime)).ToList(),
                         Runs = s.Runs
                             .OrderBy(r => r.Id)
                             .Select(r => new

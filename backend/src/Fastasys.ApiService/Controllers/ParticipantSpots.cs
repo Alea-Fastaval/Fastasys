@@ -1,4 +1,3 @@
-using Fastasys.ApiService.Modules.Signup.Evaluation;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Linq.Expressions;
 using Fastasys.ApiService.Data;
@@ -23,7 +22,7 @@ internal sealed record ParticipantSpot(
     string? RoomLocation,
     // The schedule was cancelled (a Fastasys addition; the previous system has no cancellation). Only the price uses it.
     bool IsCancelled,
-    IReadOnlyList<SignupEngine.ScheduleWindow>? AdditionalBlocks = null, int? ScheduleId = null);
+    IReadOnlyList<ScheduleWindow>? AdditionalBlocks = null, int? ScheduleId = null);
 
 // The previous system Deltagere::getPladser, used by the Aktiviteter box, the seat editor and isBusyBetween
 internal static class ParticipantSpots
@@ -67,7 +66,7 @@ internal static class ParticipantSpots
                     s.Run.Room.Name,
                     s.Run.Room.Location,
                     s.Run.Schedule.CancelledAt != null,
-                    s.Run.Schedule.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime))
+                    s.Run.Schedule.AdditionalBlocks.Select(block => new ScheduleWindow(block.StartTime, block.EndTime))
                         .ToList(), s.Run.ScheduleId)
             })
             .ToListAsync();
@@ -123,6 +122,6 @@ internal static class ParticipantSpots
                 s.Room != null ? s.Room.Name : null,
                 s.Room != null ? s.Room.Location : null,
                 s.CancelledAt != null,
-                s.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList(), s.Id))
+                s.AdditionalBlocks.Select(block => new ScheduleWindow(block.StartTime, block.EndTime)).ToList(), s.Id))
             .ToListAsync();
 }

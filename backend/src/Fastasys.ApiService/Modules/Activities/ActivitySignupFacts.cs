@@ -23,7 +23,7 @@ internal sealed class ActivitySignupFacts(FastasysDbContext db) : IActivitySignu
                 schedule.Activity.CanSignUp, schedule.Activity.IsTimeExclusive, schedule.Activity.GameMasterLanguage,
                 schedule.Activity.MaxPlayersPerTeam, schedule.StartTime, schedule.EndTime,
                 schedule.AdditionalBlocks.OrderBy(block => block.StartTime)
-                    .Select(block => new ActivitySignupBlock(block.StartTime, block.EndTime)).ToList(),
+                    .Select(block => new ScheduleWindow(block.StartTime, block.EndTime)).ToList(),
                 schedule.Signups.Count(signup => signup.Role == RunSeatRole.Player && !signup.Participant.IsAnnulled
                     && signup.ParticipantId != excludedParticipantId))).ToListAsync(ct);
 

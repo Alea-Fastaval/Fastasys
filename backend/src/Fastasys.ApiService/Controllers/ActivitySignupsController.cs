@@ -1,4 +1,3 @@
-using Fastasys.ApiService.Modules.Signup.Evaluation;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -79,7 +78,7 @@ public class ActivitySignupsController : ControllerBase
                 s.Id,
                 s.StartTime,
                 s.EndTime,
-                Blocks = s.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList()
+                Blocks = s.AdditionalBlocks.Select(block => new ScheduleWindow(block.StartTime, block.EndTime)).ToList()
             })
             .ToListAsync();
         var scheduleIds = schedules.Select(s => s.Id).ToList();
@@ -119,7 +118,7 @@ public class ActivitySignupsController : ControllerBase
                 w.Role,
                 w.Schedule.StartTime,
                 w.Schedule.EndTime,
-                Blocks = w.Schedule.AdditionalBlocks.Select(block => new SignupEngine.ScheduleWindow(block.StartTime, block.EndTime)).ToList()
+                Blocks = w.Schedule.AdditionalBlocks.Select(block => new ScheduleWindow(block.StartTime, block.EndTime)).ToList()
             })
             .ToListAsync();
         var spots = await ParticipantSpots.LoadManyAsync(_db, participants.Values.ToList());
@@ -128,7 +127,7 @@ public class ActivitySignupsController : ControllerBase
             : null;
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen"));
 
-        bool IsDoubleBooked(int participantId, int scheduleId, IReadOnlyList<SignupEngine.ScheduleWindow> windows) =>
+        bool IsDoubleBooked(int participantId, int scheduleId, IReadOnlyList<ScheduleWindow> windows) =>
             allWishes.Any(w => w.ParticipantId == participantId && w.ScheduleId == scheduleId && w.Role == RunSeatRole.GameMaster)
             && allWishes.Any(w => w.ParticipantId == participantId && w.ScheduleId != scheduleId
                 && w.Blocks.Prepend(new(w.StartTime, w.EndTime)).Any(other => windows.Any(window =>

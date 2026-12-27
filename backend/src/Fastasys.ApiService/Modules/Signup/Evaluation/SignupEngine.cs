@@ -130,8 +130,6 @@ public static class SignupEngine
         public IEnumerable<ScheduleWindow> Windows => (AdditionalBlocks ?? []).Prepend(new(StartsAt, EndsAt));
     }
 
-    public readonly record struct ScheduleWindow(DateTime StartsAt, DateTime EndsAt);
-
     // The hero grid (config module hero): the time slots, each left out of its first Skip days, and how many cells the
     // participant must tick
     public sealed record HeroSlot(string Key, int Skip);
