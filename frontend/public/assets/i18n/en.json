@@ -1,4 +1,16 @@
 {
+  "boardgameCheckout": {
+    "action": "Check out",
+    "title": "Check out: {{game}}",
+    "cancel": "Cancel",
+    "searchLabel": "Find a participant by name, nickname or participant number",
+    "search": "Search",
+    "borrower": "Select borrower",
+    "noMatches": "No participants found.",
+    "lookupFailed": "The borrower search failed. Try again.",
+    "alreadyLoaned": "The game is already on loan. Close this window and review the catalog.",
+    "failed": "The loan could not be saved. Check the participant and try again."
+  },
   "tagInput": {
     "add": "Add",
     "remove": "Remove {{tag}}",
