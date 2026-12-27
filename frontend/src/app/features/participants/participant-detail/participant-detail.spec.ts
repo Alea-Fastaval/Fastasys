@@ -291,7 +291,7 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(edit?.getAttribute('href') ?? null).toBe(isShown ? '/participants/7/entrance-food-wear' : null);
   });
 
-  it("shows the previous system's buttons above the page, disabled until they are ported", async () => {
+  it('does not offer check-in or active participant actions for an annulled participant', async () => {
     // The fixture's participant is annulled, so there is no check-in
     const { element } = await setup();
 
