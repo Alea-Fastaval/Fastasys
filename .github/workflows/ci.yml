@@ -95,7 +95,7 @@ jobs:
 
       - name: Generate backend coverage summary
         if: matrix.check == 'Test'
-        uses: danielpalme/ReportGenerator-GitHub-Action@v5.6.3
+        uses: danielpalme/ReportGenerator-GitHub-Action@v5
         with:
           reports: backend/coverage/coverage.cobertura.*.xml
           targetdir: ${{ runner.temp }}/backend-coverage-summary
@@ -178,7 +178,7 @@ jobs:
 
       - name: Generate frontend coverage summary
         if: matrix.check == 'Test'
-        uses: danielpalme/ReportGenerator-GitHub-Action@v5.6.3
+        uses: danielpalme/ReportGenerator-GitHub-Action@v5
         with:
           reports: frontend/coverage/fastasys/lcov.info
           sourcedirs: frontend
