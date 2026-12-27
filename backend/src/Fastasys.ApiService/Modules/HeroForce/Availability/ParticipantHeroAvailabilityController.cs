@@ -1,4 +1,6 @@
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
+using Fastasys.ApiService.Modules.HeroForce.Domain;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -8,11 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace Fastasys.ApiService.Controllers;
-
-// A period the participant can help the hero force: the category (null is any category, "Alle"), the day and the part
-// of the day
-public record HeroAvailabilityDto(int? CategoryId, string? CategoryName, DateOnly Date, HeroPeriod Period);
+namespace Fastasys.ApiService.Modules.HeroForce.Availability;
 
 // A category in the edit page's select (the previous system gdscategories.name_da)
 public record HeroTaskCategoryDto(int Id, string NameDanish);
@@ -24,9 +22,6 @@ public record ParticipantHeroAvailabilityDto(
     IReadOnlyList<HeroAvailabilityDto> Availability,
     IReadOnlyList<HeroTaskCategoryDto> Categories
 );
-
-// A period the participant should have
-public record HeroAvailabilityFieldsDto(int? CategoryId, DateOnly? Date, HeroPeriod? Period);
 
 // The page's "Opdater": the periods the participant should have
 public record UpdateParticipantHeroAvailabilityDto(IReadOnlyList<HeroAvailabilityFieldsDto>? Availability);
@@ -41,15 +36,17 @@ public record UpdateParticipantHeroAvailabilityDto(IReadOnlyList<HeroAvailabilit
 public class ParticipantHeroAvailabilityController(
     FastasysDbContext db,
     IOptions<ConventionOptions> convention,
-    ILogger<ParticipantHeroAvailabilityController> logger
+    ILogger<ParticipantHeroAvailabilityController> logger,
+    IParticipantEligibility participants,
+    IHeroAvailabilityFacts facts
 ) : ControllerBase
 {
     private const string NotFoundMessage = "Participant not found";
 
     [HttpGet]
-    public async Task<ActionResult<ParticipantHeroAvailabilityDto>> Get(int participantId)
+    public async Task<ActionResult<ParticipantHeroAvailabilityDto>> Get(int participantId, CancellationToken ct = default)
     {
-        if (!await db.Participants.AnyAsync(p => p.Id == participantId))
+        if (!await participants.ExistsAsync(participantId, ct))
             return NotFound(new { message = NotFoundMessage });
 
         var categories = await db
@@ -58,7 +55,7 @@ public class ParticipantHeroAvailabilityController(
             .Select(c => new HeroTaskCategoryDto(c.Id, c.NameDanish))
             .ToListAsync();
 
-        return Ok(new ParticipantHeroAvailabilityDto(participantId, await LoadAsync(db, participantId), categories));
+        return Ok(new ParticipantHeroAvailabilityDto(participantId, await facts.ReadAsync(participantId, ct), categories));
     }
 
     // "Opdater": the list replaces the participant's periods. The previous system deleted them all and added the posted ones back,
@@ -66,16 +63,16 @@ public class ParticipantHeroAvailabilityController(
     // for any category, and the same period twice failed on its primary key after the delete; now a period listed
     // twice is kept once and nothing changes unless all of it is saved (fixed 2026-11-26).
     [HttpPut]
-    public async Task<IActionResult> Update(int participantId, [FromBody] UpdateParticipantHeroAvailabilityDto dto)
+    public async Task<IActionResult> Update(int participantId, [FromBody] UpdateParticipantHeroAvailabilityDto dto, CancellationToken ct = default)
     {
-        if (!await db.Participants.AnyAsync(p => p.Id == participantId))
+        if (!await participants.ExistsAsync(participantId, ct))
             return NotFound(new { message = NotFoundMessage });
 
         var current = await db.ParticipantHeroAvailability.Where(a => a.ParticipantId == participantId).ToListAsync();
         var categoryIds = (await db.HeroTaskCategories.Select(c => c.Id).ToListAsync()).ToHashSet();
         var posted = dto.Availability ?? [];
         var dates = await ConventionOptions.ReadEffectiveAsync(db, convention.Value, HttpContext?.RequestAborted ?? default);
-        var (isValid, error) = Validate(posted, categoryIds, dates, current.Select(a => a.Date).ToHashSet());
+        var (isValid, error) = HeroAvailabilityRules.Validate(posted, categoryIds, dates.Start, dates.End, current.Select(a => a.Date).ToHashSet());
         if (!isValid)
             return BadRequest(new { message = error });
 
@@ -116,55 +113,6 @@ public class ParticipantHeroAvailabilityController(
         );
 
         return NoContent();
-    }
-
-    // Returns whether the posted periods are valid and, if not, why. Invalid input is expected, so it never throws.
-    // currentDates are the days the participant has periods on already; they can stay outside the convention's days.
-    public static (bool IsValid, string Error) Validate(
-        IReadOnlyList<HeroAvailabilityFieldsDto> availability,
-        IReadOnlySet<int> categoryIds,
-        ConventionOptions convention,
-        IReadOnlySet<DateOnly> currentDates
-    )
-    {
-        foreach (var period in availability)
-        {
-            if (period.Date is not { } date)
-                return (false, "A period needs a day");
-            if (period.Period is not { } part || !Enum.IsDefined(part))
-                return (false, "A period needs a part of the day");
-            if (period.CategoryId is { } categoryId && !categoryIds.Contains(categoryId))
-                return (false, "Unknown hero force category");
-
-            // Without the dates in the configuration the day can't be checked
-            if (
-                !currentDates.Contains(date)
-                && convention.Start is { } start
-                && convention.End is { } end
-                && (date < start || date > end)
-            )
-            {
-                return (false, "A period must be on one of the convention's days");
-            }
-        }
-
-        return (true, string.Empty);
-    }
-
-    // The participant's periods by day and time (see HeroAvailabilityRules.Order)
-    public static async Task<IReadOnlyList<HeroAvailabilityDto>> LoadAsync(FastasysDbContext db, int participantId)
-    {
-        var rows = await db
-            .ParticipantHeroAvailability.AsNoTracking()
-            .Where(a => a.ParticipantId == participantId)
-            .Select(a => new HeroAvailabilityDto(
-                a.CategoryId,
-                a.Category == null ? null : a.Category.NameDanish,
-                a.Date,
-                a.Period
-            ))
-            .ToListAsync();
-        return HeroAvailabilityRules.Order(rows, r => r.Date, r => r.Period, r => r.CategoryId).ToList();
     }
 
     private string? CurrentUserId() => User?.FindFirstValue(ClaimTypes.NameIdentifier);

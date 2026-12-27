@@ -36,8 +36,12 @@ import { ActivityFormComponent } from './features/activities/activity-form/activ
 import { ScheduleFormComponent } from './features/activities/schedule-form/schedule-form';
 import { BoardgamesComponent } from './features/boardgames/public-api';
 import { DashboardComponent } from './features/dashboard/dashboard';
-import { HeroCoordinationComponent, heroCoordinationGuard } from './features/hero-force/coordination/hero-coordination';
-import { HeroForceComponent } from './features/hero-force/hero-force';
+import {
+  HeroCoordinationComponent,
+  heroCoordinationGuard,
+  HeroForceComponent,
+  ParticipantHeroAvailabilityComponent,
+} from './features/hero-force/public-api';
 import { LoginComponent } from './features/login/login';
 import { ProfileComponent } from './features/profile/profile';
 import { OrganizerDirectoryComponent, organizerDirectoryGuard } from '@features/organizer-areas/public-api';
@@ -70,7 +74,6 @@ import { WearOrdersComponent } from './features/wear/wear-orders/wear-orders';
 import { WearHandoutComponent, wearHandoutAccessGuard } from './features/wear/wear-handout/wear-handout';
 import { TicketTypesComponent, ticketWorkspaceRedirect } from './features/tickets/ticket-types/ticket-types';
 import { ParticipantEntranceFoodWearComponent } from './features/participants/participant-entrance-food-wear/participant-entrance-food-wear';
-import { ParticipantHeroAvailabilityComponent } from './features/participants/participant-hero-availability/participant-hero-availability';
 import { ScenarioBallotComponent, ScenarioJuryComponent } from './features/scenario-voting/public-api';
 import { SignupClosedComponent } from './features/signup-closed/signup-closed';
 import { staffSignupPreviewGuard } from './features/signup/signup-preview-access';

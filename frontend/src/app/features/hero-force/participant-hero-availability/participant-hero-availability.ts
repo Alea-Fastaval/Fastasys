@@ -1,6 +1,5 @@
 import { ParticipantSignupApi } from '@features/signup/public-api';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -11,12 +10,13 @@ import {
   HeroTaskCategory,
   ParticipantHeroAvailability,
   UpdateParticipantHeroAvailabilityDto,
-} from '@shared/types';
+} from '../hero.types';
 import { Notifications, Button, Card, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { dayWithDate, ticketDayOptions, translatedLongDay } from '@features/tickets/public-api';
-import { heroSignupPeriodText } from '../participant-hero-signups/participant-hero-signups';
+import { heroSignupPeriodText } from '../hero-period-text';
+import { HeroForceApi } from '../hero-force-api';
 
 // The category select's choice for any category ("Alle")
 export const ANY_CATEGORY = 'any';
@@ -52,7 +52,7 @@ export function addHeroPeriod(rows: HeroAvailability[], row: HeroAvailability): 
   styleUrl: './participant-hero-availability.scss',
 })
 export class ParticipantHeroAvailabilityComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(HeroForceApi);
   private readonly signupApi = inject(ParticipantSignupApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -84,7 +84,7 @@ export class ParticipantHeroAvailabilityComponent implements OnInit {
       },
       error: () => undefined,
     });
-    this.http.get<ParticipantHeroAvailability>(`/api/participants/${this.participantId}/hero-availability`).subscribe({
+    this.api.availability(this.participantId).subscribe({
       next: page => {
         this.page.set(page);
         this.rows.set(page.availability);
@@ -144,7 +144,7 @@ export class ParticipantHeroAvailabilityComponent implements OnInit {
     const dto: UpdateParticipantHeroAvailabilityDto = {
       availability: this.rows().map(r => ({ categoryId: r.categoryId, date: r.date, period: r.period })),
     };
-    this.http.put(`/api/participants/${this.participantId}/hero-availability`, dto).subscribe({
+    this.api.updateAvailability(this.participantId, dto).subscribe({
       next: () => this.backToParticipant('success', 'updated'),
       error: () => this.backToParticipant('error', 'heroAvailabilityUpdateFailed'),
     });

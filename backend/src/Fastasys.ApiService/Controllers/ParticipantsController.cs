@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.Lodging.Contracts;
@@ -325,13 +326,14 @@ public class ParticipantsController : ControllerBase
     private readonly IOrganizerAreaFacts _areaFacts;
     private readonly ILodgingReadFacts _lodgingFacts;
     private readonly IWearOrderFacts _wearFacts;
+    private readonly IHeroAvailabilityFacts _heroFacts;
 
     public ParticipantsController(
         FastasysDbContext db,
         IAuthorizationService authorization,
         ILogger<ParticipantsController> logger,
         IOptions<ConventionOptions> convention,
-        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IPaymentPriceFacts priceFacts, ILodgingReadFacts lodgingFacts, IPaymentLedgerFacts payments, IWearOrderFacts wearFacts, IOrganizerAreaFacts areaFacts)
+        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IPaymentPriceFacts priceFacts, ILodgingReadFacts lodgingFacts, IPaymentLedgerFacts payments, IWearOrderFacts wearFacts, IOrganizerAreaFacts areaFacts, IHeroAvailabilityFacts heroFacts)
     {
         _db = db;
         _authorization = authorization;
@@ -344,6 +346,7 @@ public class ParticipantsController : ControllerBase
         _payments = payments;
         _areaFacts = areaFacts;
         _wearFacts = wearFacts;
+        _heroFacts = heroFacts;
     }
 
     // The previous system deltager/visalle without a search: every participant in id order
@@ -699,8 +702,8 @@ public class ParticipantsController : ControllerBase
                 (await ParticipantSignupRows.LoadAsync(_db, p.Id)).Select(s => s.ToDto()).ToList(),
                 // TODO when the hero force is ported: load the participant's shifts here (see ParticipantHeroTaskDto)
                 HeroTasks: null,
-                HeroSignups: (await ParticipantHeroAvailabilityController.LoadAsync(_db, p.Id))
-                    .Select(a => new ParticipantHeroSignupDto(a.CategoryName, a.Date, HeroAvailabilityRules.HoursText(a.Period)))
+                HeroSignups: (await _heroFacts.ReadAsync(p.Id, default))
+                    .Select(a => new ParticipantHeroSignupDto(a.CategoryName, a.Date, HeroPeriodHours.Text(a.Period)))
                     .ToList())
             : null;
 

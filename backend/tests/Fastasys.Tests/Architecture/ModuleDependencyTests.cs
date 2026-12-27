@@ -41,15 +41,11 @@ public sealed class ModuleDependencyTests
         [Api + "Services.RunRules"] = Activities,
         [Api + "Services.ScheduleTiming"] = Activities,
         [Api + "Services.ScheduleWriteLock"] = Activities,
-        [Api + "Controllers.HeroCoordinationController"] = HeroForce,
-        [Api + "Controllers.HeroForceController"] = HeroForce,
-        [Api + "Controllers.ParticipantHeroAvailabilityController"] = HeroForce,
         [Api + "Data.Entities.HeroForceCategory"] = HeroForce,
         [Api + "Data.Entities.HeroForceShift"] = HeroForce,
         [Api + "Data.Entities.HeroForceShiftParticipant"] = HeroForce,
         [Api + "Data.Entities.HeroTaskCategory"] = HeroForce,
         [Api + "Data.Entities.ParticipantHeroAvailability"] = HeroForce,
-        [Api + "Services.HeroAvailabilityRules"] = HeroForce,
     };
 
     [Fact]

@@ -24,3 +24,9 @@ cd frontend && npm run lint
 ```
 
 As we extract modules into their own projects, retire the transitional mappings and enforce access through ordinary C# project references and access modifiers.
+
+## Hero Force owner completion
+
+The coordination overview, coordinated category/shift creation and assignment/unassignment, legacy category/shift list/create, and participant availability editor now live in HeroForce. Legacy and coordination HTTP policies/DTOs remain distinct; the existing overview uses joined read-only participant name facts (no contact details, no per-participant lookups). Availability validation and ordering are pure rules; the participant programme reads the published Hero availability contract rather than invoking a controller. The existence-only check for the editor deliberately includes annulled participants, while the staffing assignment still requires an active participant. The Hero Force pages and editor own their typed Angular API, and participant programme boxes retain their composed read-only view.
+
+This is a behavior-preserving completion of the reference migration, not implementation of #306. In particular existing assignment checks use primary exclusive activity periods, not all extra blocks or the proposed fifteen-minute arrival rule, and the legacy create-shift validation and participant programme's existing unported HeroTasks projection are unchanged. Shared EF data models and joined read projections remain transitional; actual lock/transaction behavior of the existing assign operation is unchanged.
