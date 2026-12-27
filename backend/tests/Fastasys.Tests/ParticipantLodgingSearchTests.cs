@@ -30,9 +30,7 @@ public sealed class ParticipantLodgingSearchTests(TestWebApplicationFactory fact
     [PostgresFact]
     public async Task AssignedHallAndNightCombineWithSearchCriteriaWithoutRevealingLodgingToOtherViewers()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using (var setup = new FastasysDbContext(database.Options))
-            await setup.Database.MigrateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
 
         await using var host = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>

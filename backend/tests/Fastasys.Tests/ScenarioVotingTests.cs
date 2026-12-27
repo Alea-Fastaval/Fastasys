@@ -93,9 +93,8 @@ public class ScenarioVotingTests
     [PostgresFact]
     public async Task ConcurrentRedemptionCanOnlyRecordOneChoice()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         var scenario = Session();
         scenario.AdditionalBlocks.Add(new ScheduleBlock { StartTime = Now.UtcDateTime.AddMinutes(-30), EndTime = Now.UtcDateTime.AddHours(1) });
         var code = ScenarioBallotCode.Generate();

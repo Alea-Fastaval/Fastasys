@@ -23,7 +23,7 @@ public sealed class LodgingPostgresTests
     public async Task ConcurrentPlannerRequestsCannotOverbookFinalBed()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         var night = new DateOnly(2027, 3, 24);
         var convention = Options.Create(new ConventionOptions { Start = night, End = night.AddDays(1) });
         var room = new Room { Name = "Hall", AllowsSleeping = true, SleepingCapacity = 1, LodgingRoomType = "regular" };
@@ -32,7 +32,6 @@ public sealed class LodgingPostgresTests
 
         await using (var setup = new FastasysDbContext(database.Options))
         {
-            await setup.Database.MigrateAsync(ct);
             Assert.False(setup.Database.HasPendingModelChanges());
             Assert.Equal(2, await setup.Privileges.CountAsync(item => item.Key == "lodging_edit" || item.Key == "lodging_view", ct));
             var ticket = new TicketType { Kind = TicketKind.Sleeping, Day = night, Name = "Wednesday night" };

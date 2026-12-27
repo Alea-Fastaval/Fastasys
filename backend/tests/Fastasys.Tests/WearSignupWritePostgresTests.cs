@@ -11,11 +11,10 @@ public sealed class WearSignupWritePostgresTests
     public async Task ReviewedReplacementPreservesIssuedVariantAndPriceAndRespectsCallerRollback()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         int participantId, keptId, priceId, sizeId, colorId;
         await using (var setup = new FastasysDbContext(database.Options))
         {
-            await setup.Database.MigrateAsync(ct);
             var person = new Participant { FirstName = "Synthetic" };
             var price = new WearPrice
             {

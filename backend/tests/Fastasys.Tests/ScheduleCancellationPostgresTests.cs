@@ -40,9 +40,8 @@ public class ScheduleCancellationPostgresTests
     [PostgresFact]
     public async Task SeatCreationValidatesSeatsCommittedWhileWaitingForTheScheduleLock()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         var participant = new Participant { FirstName = "Last seat" };
         var waiting = new Participant { FirstName = "Waiting" };
         var run = new Run
@@ -93,9 +92,8 @@ public class ScheduleCancellationPostgresTests
     [PostgresFact]
     public async Task RoomUpdateReturnsNotFoundIfRunIsDeletedWhileWaitingForTheScheduleLock()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         var run = new Run
         {
             Schedule = new Schedule

@@ -14,12 +14,11 @@ public sealed class BoardgameLoanPostgresTests
     public async Task RejectedCheckoutPreservesLoanAndReturnRetainsBorrowerHistory()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         var game = new Boardgame { Title = "Synthetic loan test", Barcode = "BG-Test" };
         var participant = new Participant { FirstName = "Synthetic", LastName = "Borrower", Nickname = "Borrower nickname", IsAnnulled = true };
         await using (var setup = new FastasysDbContext(database.Options))
         {
-            await setup.Database.MigrateAsync(ct);
             setup.AddRange(game, participant);
             await setup.SaveChangesAsync(ct);
         }

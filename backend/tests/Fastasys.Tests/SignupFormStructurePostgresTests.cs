@@ -21,9 +21,8 @@ public class SignupFormStructurePostgresTests
     [PostgresFact]
     public async Task AdminAndPublicFormUseSavedOrderAndRetainTheOriginalDefinitions()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         SignupFormSeed.Seed(db);
         var admin = new SignupFormController(db, NullLogger<SignupFormController>.Instance);
         var before = Value(await admin.GetPages(Ct));

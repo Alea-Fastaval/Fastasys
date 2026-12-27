@@ -14,14 +14,13 @@ public sealed class RoomCatalogPostgresTests
     public async Task CapacityPreviewAndSavePreserveRoomAndAssignmentsWhenConfirmationIsMissing()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         var night = new DateOnly(2027, 3, 24);
         var convention = Options.Create(new ConventionOptions { Start = night, End = night.AddDays(1) });
         var room = new Room { Name = "Hall", Location = "School", Capacity = 20, AllowsSleeping = true, SleepingCapacity = 1 };
         var participant = new Participant { FirstName = "Synthetic" };
         await using (var setup = new FastasysDbContext(database.Options))
         {
-            await setup.Database.MigrateAsync(ct);
             setup.AddRange(room, participant);
             await setup.SaveChangesAsync(ct);
             setup.LodgingAssignments.Add(new LodgingAssignment { ParticipantId = participant.Id, RoomId = room.Id, Date = night });

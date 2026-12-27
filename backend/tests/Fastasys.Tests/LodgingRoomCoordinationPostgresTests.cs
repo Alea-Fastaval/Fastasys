@@ -17,7 +17,7 @@ public sealed class LodgingRoomCoordinationPostgresTests
     public async Task CapacityReductionAndNewAssignmentCannotBothCommitAgainstTheSameReview()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         var night = new DateOnly(2027, 3, 24);
         var convention = Options.Create(new ConventionOptions { Start = night, End = night.AddDays(1) });
         var room = new Room { Name = "Hall", Location = "School", Capacity = 20, AllowsSleeping = true, SleepingCapacity = 2, LodgingRoomType = "regular" };
@@ -25,7 +25,6 @@ public sealed class LodgingRoomCoordinationPostgresTests
         var second = new Participant { FirstName = "Second", BirthDate = new DateOnly(1990, 1, 1), SleepingAreas = [SleepingArea.Regular] };
         await using (var setup = new FastasysDbContext(database.Options))
         {
-            await setup.Database.MigrateAsync(ct);
             var ticket = new TicketType { Kind = TicketKind.Sleeping, Day = night, Name = "Wednesday night" };
             setup.AddRange(room, first, second, ticket);
             setup.ParticipantTickets.AddRange(

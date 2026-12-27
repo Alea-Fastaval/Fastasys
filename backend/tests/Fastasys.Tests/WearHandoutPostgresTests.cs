@@ -18,9 +18,8 @@ public class WearHandoutPostgresTests
     [PostgresFact]
     public async Task OnlyOneConcurrentConfirmationWinsAndAnOldUndoCannotRevertAReissue()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
 
         var participant = new Participant
         {

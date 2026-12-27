@@ -241,8 +241,8 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     return options();
   };
 
-  it('shows the whole page with the notes to editors', async () => {
-    const { element } = await setup();
+  it('renders the annulled editor overview, notes, navigation and disabled actions', async () => {
+    const { fixture, element } = await setup();
 
     expect(element.textContent).toContain('Testa');
     expect(element.textContent).toContain('03-02-2001');
@@ -253,8 +253,6 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     // Annulleret: Ja in red
     expect(element.querySelector('.annulled')).not.toBeNull();
     // The admin note and the one signup note given; the missing signup notes are not shown
-    const notes = element.querySelectorAll('.notes app-card');
-    expect(notes.length).toBe(4);
     expect(element.textContent).toContain('Glæder mig');
     const sidebar = [...element.querySelectorAll('.info-boxes > *')].map(box => box.tagName.toLowerCase());
     expect(sidebar).toEqual(['app-participant-id-card', 'app-participant-price']);
@@ -277,23 +275,8 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     // Heltestyrke, Opgaver says that the hero force is not ported; Heltestyrken, Tilmeldinger is real
     expect(element.querySelector('.activity-boxes app-participant-hero-tasks .not-ported')).not.toBeNull();
     expect(element.querySelector('.activity-boxes app-participant-hero-signups .hero-table')).not.toBeNull();
-  });
 
-  it.each([
-    [['entrance_participant_edit'], true],
-    [['food_participant_edit'], true],
-    [['wear_participant_edit'], false],
-  ])('shows the Indgang/Mad box "Ret/slet" to a user with %j: %s', async (privileges, isShown) => {
-    // The edit page has an Indgang part (tickets) and a Mad part (food); either is reason enough to open it
-    const { element } = await setup(participant, false, privileges);
-
-    const edit = element.querySelector('app-participant-entrance-food app-button.edit-entrance-food a');
-    expect(edit?.getAttribute('href') ?? null).toBe(isShown ? '/participants/7/entrance-food-wear' : null);
-  });
-
-  it('does not offer check-in or active participant actions for an annulled participant', async () => {
     // The fixture's participant is annulled, so there is no check-in
-    const { element } = await setup();
 
     const actions = [...element.querySelectorAll<HTMLElement>('app-participant-actions .action')];
     expect(actions.map(a => a.dataset['action'])).toEqual([
@@ -307,6 +290,40 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector<HTMLButtonElement>('.card-actions app-button.character-sheet button')?.disabled).toBe(
       true,
     );
+
+    const links = [...element.querySelectorAll('.page-footer a')].map(a => a.getAttribute('href'));
+    expect(links).toEqual(['/participants/3', '/participants/9']);
+
+    const boxes = [...element.querySelectorAll<HTMLElement>('.notes .note-box')];
+    // Admin note, message to the participant, finance note and the one signup note given
+    expect(boxes.length).toBe(4);
+    expect(boxes[0].textContent?.trim()).toBe('Intern note');
+    expect(boxes[0].querySelector('.placeholder')).toBeNull();
+    expect(boxes[1].querySelector('.placeholder')?.textContent).toContain('participants.notePlaceholder');
+    expect(boxes[1].getAttribute('role')).toBe('button');
+
+    expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('participants.notCheckedIn');
+    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid()).toBe(
+      450,
+    );
+
+    expect(element.querySelector('.in-hero-force dd')?.textContent?.trim()).toBe('common.no');
+    expect(element.querySelector('.signed-up')?.classList.contains('late-signup')).toBe(false);
+    expect(element.querySelector('.under-18-banner')).toBeNull();
+    expect(element.querySelector('.under-18-tag')).toBeNull();
+    expect(element.querySelector('app-button.edit-seats a')).toBeNull();
+  });
+
+  it.each([
+    [['entrance_participant_edit'], true],
+    [['food_participant_edit'], true],
+    [['wear_participant_edit'], false],
+  ])('shows the Indgang/Mad box "Ret/slet" to a user with %j: %s', async (privileges, isShown) => {
+    // The edit page has an Indgang part (tickets) and a Mad part (food); either is reason enough to open it
+    const { element } = await setup(participant, false, privileges);
+
+    const edit = element.querySelector('app-participant-entrance-food app-button.edit-entrance-food a');
+    expect(edit?.getAttribute('href') ?? null).toBe(isShown ? '/participants/7/entrance-food-wear' : null);
   });
 
   it('summarizes the participant and places the ID card and prices next to the record', async () => {
@@ -325,35 +342,6 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector('.info-boxes app-participant-price')).not.toBeNull();
   });
 
-  it('does not expose organizer status, check-in status or notes for a basic participant response', async () => {
-    const { element } = await setup({ ...participant, details: null, programme: null, canEdit: false });
-
-    expect(element.querySelector('.identity-badges')?.textContent?.trim()).toBe('Deltager');
-    expect(element.querySelector('.identity-meta')?.textContent).not.toContain('Brætspilsdesigner');
-    expect(element.querySelector('.identity-actions [data-action="checkIn"]')).toBeNull();
-    expect(element.querySelector('.notes')).toBeNull();
-    expect(element.querySelector('.info-boxes app-participant-id-card')).toBeNull();
-  });
-
-  it('shows the check-in buttons for a participant who is neither checked in nor annulled', async () => {
-    const { element } = await setup({ ...participant, details: { ...details, isAnnulled: false } });
-
-    const actions = [...element.querySelectorAll<HTMLElement>('app-participant-actions .action')].map(
-      a => a.dataset['action'],
-    );
-    expect(actions).toContain('checkIn');
-    expect(actions).toContain('checkInAndPrint');
-  });
-
-  it('shows "Afregnet ved check-in" as "Ikke tjekket ind" before check-in', async () => {
-    const { fixture, element } = await setup();
-
-    expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('participants.notCheckedIn');
-    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid()).toBe(
-      450,
-    );
-  });
-
   // The previous system participant.js checkIn: the participant owes 150, so the page asks first, then checks in and reloads
   it('checks the participant in after "Marker betalt og fortsæt" and shows the balance', async () => {
     const owing: Participant = {
@@ -363,6 +351,7 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     };
     const { fixture, element } = await setup(owing);
 
+    expect(element.querySelector('.action[data-action="checkInAndPrint"]')).not.toBeNull();
     element.querySelector<HTMLButtonElement>('.action[data-action="checkIn"] button')?.click();
     fixture.detectChanges();
     expect(element.querySelector('.check-in-prompt h2')?.textContent?.trim()).toBe('participants.checkIn.pay');
@@ -394,10 +383,6 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     const signup = { category: 'Forplejning', date: '2027-03-24', hours: '7-12' };
     const withSignups = await setup({ ...participant, programme: { ...programme, heroSignups: [signup] } });
     expect(withSignups.element.querySelector('.in-hero-force dd')?.textContent?.trim()).toBe('common.yes');
-
-    TestBed.resetTestingModule();
-    const without = await setup({ ...participant, programme: { ...programme, heroSignups: [] } });
-    expect(without.element.querySelector('.in-hero-force dd')?.textContent?.trim()).toBe('common.no');
   });
 
   it('shows Tilmeldt in white on red for a late signup, like the previous system', async () => {
@@ -405,10 +390,6 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     const signedUp = late.element.querySelector('.signed-up');
     expect(signedUp?.textContent?.trim()).toBe('2026-11-01');
     expect(signedUp?.classList.contains('late-signup')).toBe(true);
-
-    TestBed.resetTestingModule();
-    const onTime = await setup();
-    expect(onTime.element.querySelector('.signed-up')?.classList.contains('late-signup')).toBe(false);
   });
 
   it('marks a participant who is under 18 with a banner and a tag next to Fødselsdato', async () => {
@@ -425,23 +406,11 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(birthDate?.querySelector('.under-18-tag')?.textContent?.trim()).toBe('participants.under18Tag');
   });
 
-  it('shows no under-18 marking for anyone else, viewers included', async () => {
-    const editor = await setup();
-    expect(editor.element.querySelector('.under-18-banner')).toBeNull();
-    expect(editor.element.querySelector('.under-18-tag')).toBeNull();
-
-    TestBed.resetTestingModule();
+  it('shows the under-18 marking even to a read-only viewer', async () => {
     const viewer = await setup({ ...participant, canEdit: false, programme: null, details: null, isUnder18: true });
     // The marking is about the personal info, which viewers see too
     expect(viewer.element.querySelector('.under-18-banner')).not.toBeNull();
     expect(viewer.element.querySelector('.under-18-tag')).not.toBeNull();
-  });
-
-  it('repeats "Vis forrige" and "Vis næste" at the bottom of the page, like the previous system', async () => {
-    const { element } = await setup();
-
-    const links = [...element.querySelectorAll('.page-footer a')].map(a => a.getAttribute('href'));
-    expect(links).toEqual(['/participants/3', '/participants/9']);
   });
 
   it('passes the price and the amount paid to the Pris breakdown box', async () => {
@@ -463,18 +432,6 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector('app-participant-price .signup-difference .amount')?.textContent?.trim()).toBe(
       '515 DKK',
     );
-  });
-
-  it('shows each note as a box, with a hint in the empty ones', async () => {
-    const { element } = await setup();
-
-    const boxes = [...element.querySelectorAll<HTMLElement>('.notes .note-box')];
-    // Admin note, message to the participant, finance note and the one signup note given
-    expect(boxes.length).toBe(4);
-    expect(boxes[0].textContent?.trim()).toBe('Intern note');
-    expect(boxes[0].querySelector('.placeholder')).toBeNull();
-    expect(boxes[1].querySelector('.placeholder')?.textContent).toContain('participants.notePlaceholder');
-    expect(boxes[1].getAttribute('role')).toBe('button');
   });
 
   it('turns a clicked note into a focused text box and saves it', async () => {
@@ -524,12 +481,6 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector('app-participant-activity-signups tbody tr.signup')).toBeNull();
   });
 
-  it("doesn't let the wishes of an activity-locked participant be changed", async () => {
-    const { element } = await setup({ ...participant, details: { ...details, isActivityLocked: true } });
-
-    expect(element.querySelector('app-participant-activity-signups app-button.edit-signups a')).toBeNull();
-  });
-
   it('links the Aktiviteter box to the seat editor for users who may edit activities', async () => {
     const { element } = await setup(participant, true);
 
@@ -538,14 +489,10 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     );
   });
 
-  it('has no seat editor link for users who may not edit activities, or when the participant is activity-locked', async () => {
-    // The previous system hides "Ret/slet" when Aktivitets-låst is ja; without Activity-admin, Infonaut or admin it shows "no access"
-    const withoutRight = await setup(participant, false);
-    expect(withoutRight.element.querySelector('app-button.edit-seats a')).toBeNull();
-
-    TestBed.resetTestingModule();
+  it('does not allow seat edits or wish edits for activity-locked participants', async () => {
     const locked = await setup({ ...participant, details: { ...details, isActivityLocked: true } }, true);
     expect(locked.element.querySelector('app-button.edit-seats a')).toBeNull();
+    expect(locked.element.querySelector('app-participant-activity-signups app-button.edit-signups a')).toBeNull();
   });
 
   it('shows only the personal info to users who may only view participants', async () => {
@@ -573,6 +520,11 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector('.card-actions a')).toBeNull();
     // Nor can they make a new password
     expect(element.querySelector('.card-actions app-button.new-password')).toBeNull();
+
+    expect(element.querySelector('.identity-badges')?.textContent?.trim()).toBe('Deltager');
+    expect(element.querySelector('.identity-meta')?.textContent).not.toContain('Brætspilsdesigner');
+    expect(element.querySelector('.identity-actions [data-action="checkIn"]')).toBeNull();
+    expect(element.querySelector('.info-boxes app-participant-id-card')).toBeNull();
   });
 
   it('makes a new password after the user confirms, and shows it once', async () => {

@@ -18,13 +18,12 @@ public class KarmaPostgresTests
     [PostgresFact]
     public async Task Batch_UsesThreeQueries_AndCountsGameMasterAndPlayerWishesOnTheSameSchedule()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         var both = new Participant { FirstName = "Both" };
         var gameMaster = new Participant { FirstName = "Game master" };
         var none = new Participant { FirstName = "None" };
         await using (var db = new FastasysDbContext(database.Options))
         {
-            await db.Database.MigrateAsync(Ct);
             var schedule = new Schedule
             {
                 Activity = new Activity

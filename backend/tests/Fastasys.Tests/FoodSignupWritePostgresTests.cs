@@ -11,13 +11,12 @@ public sealed class FoodSignupWritePostgresTests
     public async Task ReviewedFoodOrderChangesRetainLegacyAndKeptQuantitiesAndRespectCallerRollback()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         var day = new DateOnly(2027, 3, 24);
         var storedDay = FoodDates.OrderDate(day);
         int participantId, legacyId, keptId, newId;
         await using (var setup = new FastasysDbContext(database.Options))
         {
-            await setup.Database.MigrateAsync(ct);
             var person = new Participant { FirstName = "Synthetic" };
             var legacy = new FoodType { Name = "Historic", Price = 20, IsActive = false };
             var kept = new FoodType { Name = "Breakfast", Price = 30, MealPeriod = MealPeriod.Breakfast };

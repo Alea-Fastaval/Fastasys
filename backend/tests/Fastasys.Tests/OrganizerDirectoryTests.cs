@@ -72,10 +72,9 @@ public class OrganizerDirectoryTests
     [PostgresFact]
     public async Task OpposingReportingEditsCannotBothCommit()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using (var seed = new FastasysDbContext(database.Options))
         {
-            await seed.Database.MigrateAsync(Ct);
             seed.Participants.AddRange(
                 new Participant { Id = 9871, FirstName = "First", CategoryId = ParticipantCategory.OrganizerId },
                 new Participant { Id = 9872, FirstName = "Second", CategoryId = ParticipantCategory.OrganizerId });

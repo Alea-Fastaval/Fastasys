@@ -255,10 +255,9 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
     [PostgresFact]
     public async Task OnPostgres_TheCascadeRemovesEverythingThatBelongsToTheParticipants()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using (var db = new FastasysDbContext(database.Options))
         {
-            await db.Database.MigrateAsync(Ct);
             await SeedAsync(db);
             var ticketType = new TicketType { Name = "Indgang - Partout", Kind = TicketKind.Entrance };
             var foodType = new FoodType { Name = "Aftensmad" };
