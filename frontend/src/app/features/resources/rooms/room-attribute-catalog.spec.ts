@@ -4,7 +4,6 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Tooltip } from '@shared/components';
-import { fastasysIcons } from '@shared/components/icons';
 import { selectLabel } from '@shared/components/select/select.testing';
 import { TranslationService } from '@shared/services';
 import { describe, expect, it } from 'vitest';
@@ -18,7 +17,6 @@ function setup() {
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
-      fastasysIcons,
       {
         provide: TranslationService,
         useValue: { currentLang: signal('da'), translations: signal({}), translate: (key: string) => key },

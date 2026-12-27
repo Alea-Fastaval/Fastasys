@@ -45,12 +45,12 @@ describe('SignupPagesComponent', () => {
   let params: BehaviorSubject<ParamMap>;
   let scrollIntoView: Mock<(arg?: boolean | ScrollIntoViewOptions) => void>;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     // jsdom has no scrolling
     scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
     Element.prototype.scrollIntoView = scrollIntoView;
     params = new BehaviorSubject(convertToParamMap({ key: 'practical' }));
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [SignupPagesComponent],
       providers: [
         provideHttpClient(),
@@ -58,7 +58,7 @@ describe('SignupPagesComponent', () => {
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: params.asObservable(), snapshot: {} } },
       ],
-    }).compileComponents();
+    });
     http = TestBed.inject(HttpTestingController);
   });
 

@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NzPaginationComponent } from 'ng-zorro-antd/pagination';
 import { assert, expect, it, vi } from 'vitest';
-import { fastasysIcons } from '../icons';
 import { Table, type TableColumn } from './table';
 
 @Component({
@@ -181,7 +180,6 @@ class TableColumnControlsHost {
 }
 
 function setup() {
-  TestBed.configureTestingModule({ providers: [fastasysIcons] });
   const fixture = TestBed.createComponent(TableColumnControlsHost);
   const root = fixture.nativeElement as HTMLElement;
   const refresh = async () => {
