@@ -2,11 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { ActivitySummary } from '@shared/types';
 import { ActivitiesComponent, filterActivities } from './activities';
 import { AuthService } from '@shared/services';
-import { Notifications } from '@shared/components';
+import { Notifications } from '@shared/components/notification/notification';
 
 describe('filterActivities', () => {
   const games: ActivitySummary[] = [
@@ -27,7 +28,18 @@ describe('ActivitiesComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ActivitiesComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          { path: 'activities', component: ActivitiesComponent },
+          { path: 'runs', loadComponent: () => import('../runs/runs').then(module => module.RunsComponent) },
+          {
+            path: 'participants',
+            loadComponent: () => import('../participants/participants').then(module => module.ParticipantsComponent),
+          },
+        ]),
+      ],
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);
@@ -113,7 +125,7 @@ describe('ActivitiesComponent', () => {
     expect(!!(fixture.nativeElement as HTMLElement).querySelector('a[href="/activities/new"]')).toBe(visible);
   });
 
-  it('only sends the delete request after confirmation and then removes the row', async () => {
+  it('deletes only after confirmation, removes the row and does not replay the success notification on navigation', async () => {
     TestBed.inject(AuthService).currentUser.set({
       id: 2,
       username: 'helper',
@@ -123,31 +135,49 @@ describe('ActivitiesComponent', () => {
       roles: [],
       privileges: ['activity_edit'],
     });
-    const fixture = render();
+    const show = vi.spyOn(TestBed.inject(Notifications), 'show').mockImplementation(() => undefined);
+    const harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl('/activities', ActivitiesComponent);
+    httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
     httpMock.expectOne('/api/activities').flush([{ id: 7, title: 'Spil', titleEnglish: 'Game', type: 'Scenario' }]);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = harness.routeNativeElement as HTMLElement;
     host.querySelector<HTMLButtonElement>('.row-actions button')?.click();
-    fixture.detectChanges();
+    harness.detectChanges();
     httpMock.expectNone('/api/activities/7');
     expect(document.querySelector('.ant-modal-body')?.textContent).toContain('activityLists.confirmDelete');
     document.querySelector<HTMLButtonElement>('.ant-modal-footer button:last-child')?.click();
     const req = httpMock.expectOne('/api/activities/7');
     expect(req.request.method).toBe('DELETE');
     req.flush({});
-    expect(fixture.componentInstance.visibleActivities()).toEqual([]);
-  });
+    expect(component.visibleActivities()).toEqual([]);
+    expect(show).toHaveBeenCalledExactlyOnceWith('success', 'activities.messages.deleted', undefined);
 
-  it('does not replay a notification after navigation', () => {
-    const show = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
+    await harness.navigateByUrl('/runs');
+    httpMock.expectOne('/api/runs').flush([]);
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('runs.messages.notFound');
 
-    const fixture = render();
+    await harness.navigateByUrl('/participants');
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    httpMock.expectOne('/api/participants/search').flush({ directId: null, rows: [] });
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('participants.allParticipants');
+
+    await harness.navigateByUrl('/activities');
     httpMock.expectOne('/api/activities').flush([]);
-
-    expect(fixture.nativeElement.querySelector('app-notification')).toBeNull();
-    expect(show).not.toHaveBeenCalled();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('activityLists.noActivities');
+    expect(show).toHaveBeenCalledTimes(1);
   });
 });
