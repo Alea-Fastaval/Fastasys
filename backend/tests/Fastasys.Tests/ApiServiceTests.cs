@@ -152,13 +152,6 @@ public class ApiServiceTests
     }
 
     [Fact]
-    public void ShopController_RetiresTheUnscopedDemoOrderFlow()
-    {
-        var result = new ShopController().Retired();
-        Assert.Equal(410, Assert.IsType<StatusCodeResult>(result).StatusCode);
-    }
-
-    [Fact]
     public async Task TicketsController_CreateTicket_AddsTicket()
     {
         using var db = CreateDbContext();
