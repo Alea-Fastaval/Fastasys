@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Domain;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
@@ -221,7 +222,7 @@ public class ParticipantRulesTests
         var day = new DateTime(2027, 3, 24, 0, 0, 0, DateTimeKind.Utc);
         var busy = new[] { (day.AddHours(10), day.AddHours(14)) };
 
-        Assert.Equal(expected, ParticipantRules.IsBusyBetween(busy, day.AddHours(startHour), day.AddHours(endHour)));
+        Assert.Equal(expected, RunRules.IsBusyBetween(busy, day.AddHours(startHour), day.AddHours(endHour)));
     }
 
     [Fact]
@@ -229,7 +230,7 @@ public class ParticipantRulesTests
     {
         var day = new DateTime(2027, 3, 24, 0, 0, 0, DateTimeKind.Utc);
 
-        Assert.False(ParticipantRules.IsBusyBetween([], day, day.AddHours(4)));
+        Assert.False(RunRules.IsBusyBetween([], day, day.AddHours(4)));
     }
 
     // The previous system Deltagere alder: full years to today

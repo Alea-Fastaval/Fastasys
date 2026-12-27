@@ -1,4 +1,6 @@
 using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Modules.Activities.Karma;
+using Fastasys.ApiService.ReadProjections.Activities;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -38,5 +40,7 @@ internal static class ActivitiesModule
             .AddScoped<IActivityParticipantRemoval, ActivityParticipantRemoval>()
             .AddScoped<IActivitySignupFacts, ActivitySignupFacts>()
             .AddScoped<IActivityPriceFacts, ActivityPriceFacts>()
-            .AddScoped<IScenarioVotingFacts, ScenarioVotingFacts>();
+            .AddScoped<IScenarioVotingFacts, ScenarioVotingFacts>()
+            .AddScoped<KarmaService>()
+            .AddScoped<IActivityScheduleReferences, ActivityScheduleReferences>();
 }

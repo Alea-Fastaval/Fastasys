@@ -48,12 +48,6 @@ public static partial class ParticipantRules
     public static DateOnly DanishDate(DateTime utc) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(utc, DateTimeKind.Utc), "Europe/Copenhagen"));
 
-    // The previous system Deltagere::isBusyBetween: whether the period overlaps one of the participant's busy periods. The previous system's
-    // busy periods are the schedules of their seats (designer rows included) on time-exclusive activities, those
-    // schedules' multiblocks, and their hero force shifts; multiblocks and hero force are not ported yet.
-    public static bool IsBusyBetween(IEnumerable<(DateTime Start, DateTime End)> busyPeriods, DateTime start, DateTime end) =>
-        busyPeriods.Any(busy => RunRules.Overlaps(start, end, busy.Start, busy.End));
-
     // The previous system Deltagere::setInsertId gives a new participant the lowest id that isn't used. The Infonaut range
     // (900-929), the id reserved for one e-mail address and the 1-5000 search window were dropped on 2026-11-11.
     // The search is bounded: it checks 1 up to the highest used id, and if all of those are taken, the next one is free.

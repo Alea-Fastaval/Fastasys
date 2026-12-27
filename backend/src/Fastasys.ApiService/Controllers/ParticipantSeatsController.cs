@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Activities.Authorization;
+using Fastasys.ApiService.Modules.Activities.Schedules;
+using Fastasys.ApiService.Modules.Activities.Domain;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
@@ -163,7 +166,7 @@ public class ParticipantSeatsController : ControllerBase
                         s.EndTime,
                         // The previous system ActivityController::ajaxGetAfviklinger
                         a.IsTimeExclusive && s.Blocks.Prepend(new(s.StartTime, s.EndTime))
-                            .Any(window => ParticipantRules.IsBusyBetween(busy, window.StartsAt, window.EndsAt)),
+                            .Any(window => RunRules.IsBusyBetween(busy, window.StartsAt, window.EndsAt)),
                         s.Runs
                             .Select(r => new SeatRunOptionDto(
                                 r.Id,
@@ -203,8 +206,8 @@ public class ParticipantSeatsController : ControllerBase
         return wishes
             .Select(w =>
             {
-                var isBusy = w.IsTimeExclusive && (ParticipantRules.IsBusyBetween(busy, w.Start, w.End) ||
-                    additionalBlocks[w.ScheduleId].Any(block => ParticipantRules.IsBusyBetween(busy, block.StartTime, block.EndTime)));
+                var isBusy = w.IsTimeExclusive && (RunRules.IsBusyBetween(busy, w.Start, w.End) ||
+                    additionalBlocks[w.ScheduleId].Any(block => RunRules.IsBusyBetween(busy, block.StartTime, block.EndTime)));
                 var run = isBusy
                     ? null
                     : runs.FirstOrDefault(r => r.ScheduleId == w.ScheduleId && (w.Role == RunSeatRole.Player
@@ -275,7 +278,7 @@ public class ParticipantSeatsController : ControllerBase
             var run = runs.Single(r => r.Id == choice.RunId);
             var players = run.Seats.Count(s => s.Role == RunSeatRole.Player);
             var gameMasters = run.Seats.Count(s => s.Role == RunSeatRole.GameMaster);
-            if (!RunRules.HasRoomFor(choice.Role, players, gameMasters, run.Schedule.Activity))
+            if (!RunRules.HasRoomFor(choice.Role, players, gameMasters, run.Schedule.Activity.MaxPlayersPerTeam, run.Schedule.Activity.GameMastersPerTeam))
             {
                 fullRunIds.Add(run.Id);
                 continue;

@@ -2,7 +2,7 @@ using Fastasys.ApiService.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Activities.Schedules;
 
 /// <summary>Serializes cancellation and new preferences/runs/seats for the same scheduled occurrence.</summary>
 public static class ScheduleWriteLock

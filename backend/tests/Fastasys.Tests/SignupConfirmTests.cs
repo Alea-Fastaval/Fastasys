@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Schedules;
 using Fastasys.ApiService.Modules.Signup.Settings;
 using Fastasys.ApiService.Modules.Signup.Public;
 using Fastasys.ApiService.ReadProjections.Signup;

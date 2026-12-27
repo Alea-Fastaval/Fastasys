@@ -16,7 +16,7 @@ import {
   splitTags,
 } from '@shared/components';
 import { Component, DestroyRef, OnInit, signal, inject, computed, viewChildren } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -26,7 +26,6 @@ import {
   AUTO_SIGNUP_CATEGORIES,
   KARMA_TYPES,
   Activity,
-  ActivitySettings,
   ActivityFieldsDto,
   ActivityLanguage,
   ActivityType,
@@ -38,10 +37,7 @@ import {
 import { TranslatePipe } from '@shared/pipes';
 import { activityErrorKey } from '../activity-errors';
 
-interface ArtworkMetadata {
-  altText: string;
-  isPublic: boolean;
-}
+import { ActivityApi, ArtworkMetadata } from '../activity-api';
 
 const artworkLimit = 8 * 1024 * 1024;
 
@@ -177,7 +173,7 @@ export function toDto(form: ActivityForm): ActivityFieldsDto {
   styleUrl: './activity-form.scss',
 })
 export class ActivityFormComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(ActivityApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
@@ -230,7 +226,7 @@ export class ActivityFormComponent implements OnInit {
 
   public ngOnInit(): void {
     if (this.mayPlaceTeams())
-      this.http.get<ActivitySettings>('/api/activities/karma-defaults').subscribe({
+      this.api.karmaDefaults().subscribe({
         next: settings =>
           this.karmaPoints.set({
             None: 0,
@@ -248,7 +244,7 @@ export class ActivityFormComponent implements OnInit {
     }
 
     this.activityId.set(Number(id));
-    this.http.get<Activity>(`/api/activities/${id}`).subscribe({
+    this.api.get(id).subscribe({
       next: activity => {
         this.activityTitle.set(activity.title);
         this.form.set(toForm(activity));
@@ -323,7 +319,7 @@ export class ActivityFormComponent implements OnInit {
     if (id === null) return;
 
     this.busy.set(true);
-    this.http.delete(`/api/activities/${id}`).subscribe({
+    this.api.remove(id).subscribe({
       next: () => {
         this.notifications.showTranslated('success', 'activities.messages.deleted');
         this.router.navigate(['/activities']);
@@ -341,7 +337,7 @@ export class ActivityFormComponent implements OnInit {
   }
 
   private create(dto: CreateActivityDto): void {
-    this.http.post<Activity>('/api/activities', dto).subscribe({
+    this.api.create(dto).subscribe({
       next: created => {
         this.activityTitle.set(created.title);
         this.activityId.set(created.id);
@@ -352,22 +348,21 @@ export class ActivityFormComponent implements OnInit {
   }
 
   private update(id: number, dto: UpdateActivityDto): void {
-    this.http.put<Activity>(`/api/activities/${id}`, dto).subscribe({
+    this.api.update(id, dto).subscribe({
       next: () => this.finishSave(id, 'updated'),
       error: err => this.fail(activityErrorKey(err, 'updateFailed')),
     });
   }
 
   private loadArtwork(id: number): void {
-    const url = `/api/activities/${id}/artwork`;
     this.artworkLoading.set(true);
-    this.http
-      .get<ArtworkMetadata>(url)
+    this.api
+      .artwork(id)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: metadata => {
-          this.http
-            .get(url + '/content', { responseType: 'blob' })
+          this.api
+            .artworkContent(id)
             .pipe(takeUntilDestroyed(this.destroy))
             .subscribe({
               next: blob => {
@@ -392,7 +387,6 @@ export class ActivityFormComponent implements OnInit {
   }
 
   private finishSave(id: number, success: 'created' | 'updated'): void {
-    const url = `/api/activities/${id}/artwork`;
     const done = () => {
       this.notifications.showTranslated('success', 'activities.messages.' + success);
       void this.router.navigate(['/activities', id]);
@@ -409,7 +403,7 @@ export class ActivityFormComponent implements OnInit {
       this.busy.set(false);
     };
     if (this.removeSavedArtwork) {
-      this.http.delete(url).pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: done, error: artworkFailed });
+      this.api.deleteArtwork(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: done, error: artworkFailed });
       return;
     }
     const altText = this.artworkAlt().trim();
@@ -425,7 +419,7 @@ export class ActivityFormComponent implements OnInit {
     body.set('file', file, this.selectedArtwork?.name ?? (file.type === 'image/png' ? 'cover.png' : 'cover.jpg'));
     body.set('altText', altText);
     body.set('isPublic', String(isPublic));
-    this.http.put<ArtworkMetadata>(url, body).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.api.updateArtwork(id, body).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: done,
       error: artworkFailed,
     });

@@ -86,27 +86,6 @@ public class Activity
 
 
 
-/// <summary>the previous system aktiviteter.karmatype. The numeric values are the legacy ones used by the karma calculation.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<KarmaType>))]
-public enum KarmaType
-{
-    None = 0,
-    Big = 1,
-    Medium = 2,
-    Small = 3
-}
-
-/// <summary>the previous system aktiviteter.auto_signup_category.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<AutoSignupCategory>))]
-public enum AutoSignupCategory
-{
-    None,
-    All,
-    Organizer,
-    Author,
-    Designer
-}
-
 /// <summary>
 /// A schedule (the previous system: afvikling) is one occurrence of an activity. Its room is the meeting room;
 /// the teams playing it are its <see cref="Run"/>s, each in its own room.

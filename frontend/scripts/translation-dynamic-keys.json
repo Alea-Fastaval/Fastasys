@@ -178,7 +178,7 @@
     "suffixes": ["BoardGame", "Junior", "Quest", "Scenario", "System"]
   },
   {
-    "source": "src/app/features/management/activity-settings/activity-settings.html",
+    "source": "src/app/features/activities/activity-settings/activity-settings.html",
     "prefix": "activitySettings.",
     "suffixes": ["forbidden", "loadFailed", "saveFailed"]
   },

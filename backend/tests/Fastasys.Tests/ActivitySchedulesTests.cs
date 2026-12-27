@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Activities.Karma;
+using Fastasys.ApiService.Modules.Activities.Catalog;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.Tests.testHelpers;
 using Fastasys.ApiService.Services;
@@ -31,7 +33,7 @@ public class ActivitySchedulesTests
     }
 
     private static ActivitiesController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db));
+        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db));
 
     private static async Task<Activity> AddActivityAsync(FastasysDbContext db, string title = "Testscenarie")
     {
@@ -667,6 +669,32 @@ public class ActivitySchedulesTests
         Assert.Equal("signups", result.Value?.GetType().GetProperty("reason")?.GetValue(result.Value));
         Assert.Single(db.Schedules);
         Assert.Single(db.ScheduleSignups);
+    }
+
+    [PostgresFact]
+    public async Task DeleteSchedule_PreservesBallotsAndExistingConflictPrecedence()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await db.Database.MigrateAsync(Ct);
+        var activity = await AddActivityAsync(db);
+        var schedule = await AddScheduleAsync(db, activity, Start, End);
+        var ballot = new ScenarioBallot { ScheduleId = schedule.Id, CodeHash = new string('A', 64), ExpiresAt = End.AddDays(1).ToUniversalTime() };
+        var wish = new ScheduleSignup { Participant = new Participant { FirstName = "Synthetic" }, ScheduleId = schedule.Id, Role = RunSeatRole.Player, Priority = 1 };
+        db.AddRange(ballot, wish);
+        await db.SaveChangesAsync(Ct);
+
+        var controller = CreateController(db);
+        var withWish = Assert.IsType<ConflictObjectResult>(await controller.DeleteSchedule(activity.Id, schedule.Id));
+        Assert.Equal("signups", withWish.Value?.GetType().GetProperty("reason")?.GetValue(withWish.Value));
+        db.ScheduleSignups.Remove(wish);
+        await db.SaveChangesAsync(Ct);
+        var withBallot = Assert.IsType<ConflictObjectResult>(await controller.DeleteSchedule(activity.Id, schedule.Id));
+        Assert.Equal("ballots", withBallot.Value?.GetType().GetProperty("reason")?.GetValue(withBallot.Value));
+
+        await using var verify = new FastasysDbContext(database.Options);
+        Assert.True(await verify.Schedules.AnyAsync(row => row.Id == schedule.Id, Ct));
+        Assert.Equal(ballot.CodeHash, (await verify.ScenarioBallots.SingleAsync(row => row.ScheduleId == schedule.Id, Ct)).CodeHash);
     }
 
     [Fact]

@@ -1,8 +1,9 @@
+using Fastasys.ApiService.Modules.Activities.Domain;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Activities.Schedules;
 
 internal static class ScheduleTiming
 {

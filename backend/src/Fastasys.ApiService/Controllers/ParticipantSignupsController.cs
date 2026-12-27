@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Activities.Schedules;
+using Fastasys.ApiService.Modules.Activities.Domain;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;

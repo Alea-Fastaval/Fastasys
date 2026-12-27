@@ -1,9 +1,10 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Card, Button, Input } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { ActivitySettings } from '@shared/types';
+import { ActivityApi } from '../activity-api';
 
 @Component({
   selector: 'app-activity-settings',
@@ -12,8 +13,7 @@ import { ActivitySettings } from '@shared/types';
   styleUrl: './activity-settings.scss',
 })
 export class ActivitySettingsComponent implements OnInit {
-  private readonly http = inject(HttpClient);
-  private readonly url = '/api/management/activity-settings';
+  private readonly api = inject(ActivityApi);
   public readonly loaded = signal(false);
   public readonly loading = signal(false);
   public readonly saving = signal(false);
@@ -28,7 +28,7 @@ export class ActivitySettingsComponent implements OnInit {
   public load(): void {
     this.loading.set(true);
     this.error.set(null);
-    this.http.get<ActivitySettings>(this.url).subscribe({
+    this.api.settings().subscribe({
       next: settings => {
         this.form = settings;
         this.loaded.set(true);
@@ -57,7 +57,7 @@ export class ActivitySettingsComponent implements OnInit {
     this.saving.set(true);
     this.error.set(null);
     this.saved.set(false);
-    this.http.put<ActivitySettings>(this.url, this.form).subscribe({
+    this.api.updateSettings(this.form).subscribe({
       next: settings => {
         this.form = settings;
         this.saving.set(false);

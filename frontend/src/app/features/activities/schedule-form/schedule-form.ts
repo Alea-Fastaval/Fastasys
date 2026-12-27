@@ -1,15 +1,16 @@
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
-import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { Activity, ActivitySchedule, BookingRoomOption, ScheduleBlockInput, UpdateScheduleDto } from '@shared/types';
+import { ActivitySchedule, BookingRoomOption, ScheduleBlockInput, UpdateScheduleDto } from '@shared/types';
 import { Notifications, Card, Button, Input, Select } from '@shared/components';
 import { TranslationService } from '@shared/services';
 import { TranslatePipe } from '@shared/pipes';
 import { conventionLocalToIso, toConventionLocalInput } from '@shared/utils';
 import type { ScheduleForm } from '../activity-detail/activity-detail';
-import { bookingRoomOptions, shownRoom } from '@features/resources/rooms/public-api';
+import { bookingRoomOptions, shownRoom, RoomCatalogApi } from '@features/resources/rooms/public-api';
+import { ActivityApi } from '../activity-api';
 import { activityErrorKey } from '../activity-errors';
 
 // The message after a failed delete. The API refuses a schedule with runs or signups with 409; "signups" says which.
@@ -53,7 +54,8 @@ interface ScheduleEditorForm extends ScheduleForm {
   styleUrl: './schedule-form.scss',
 })
 export class ScheduleFormComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(ActivityApi);
+  private readonly roomsApi = inject(RoomCatalogApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly translation = inject(TranslationService);
@@ -86,8 +88,8 @@ export class ScheduleFormComponent implements OnInit {
     this.scheduleId = this.route.snapshot.paramMap.get('scheduleId') ?? '';
 
     forkJoin({
-      activity: this.http.get<Activity>(`/api/activities/${this.activityId}`),
-      schedule: this.http.get<ActivitySchedule>(this.scheduleUrl()),
+      activity: this.api.get(this.activityId),
+      schedule: this.api.schedule(this.activityId, this.scheduleId),
     }).subscribe({
       next: ({ activity, schedule }) => {
         this.activityTitle.set(activity.title);
@@ -207,7 +209,7 @@ export class ScheduleFormComponent implements OnInit {
       briefingRoomId: form.briefingEnabled ? form.briefingRoomId : null,
     };
     this.busy.set(true);
-    this.http.put<ActivitySchedule>(this.scheduleUrl(), dto).subscribe({
+    this.api.updateSchedule(this.activityId, this.scheduleId, dto).subscribe({
       next: () => this.returnToActivity('success', 'scheduleUpdated'),
       error: err => {
         this.busy.set(false);
@@ -232,7 +234,7 @@ export class ScheduleFormComponent implements OnInit {
   // Here the message says why (agreed 2026-11-05 for runs, 2026-11-13 for signups).
   public confirmDelete(): void {
     this.busy.set(true);
-    this.http.delete(this.scheduleUrl()).subscribe({
+    this.api.deleteSchedule(this.activityId, this.scheduleId).subscribe({
       next: () => this.returnToActivity('success', 'scheduleDeleted'),
       error: (err: HttpErrorResponse) => this.returnToActivity('error', deleteErrorKey(err)),
     });
@@ -244,7 +246,7 @@ export class ScheduleFormComponent implements OnInit {
   }
 
   private loadRooms(): void {
-    this.http.get<BookingRoomOption[]>('/api/rooms/booking-options').subscribe({
+    this.roomsApi.bookingOptions().subscribe({
       next: rooms => this.rooms.set(rooms),
       error: err =>
         this.notifications.showTranslated('error', 'activities.messages.' + activityErrorKey(err, 'roomOptionsFailed')),
@@ -254,9 +256,5 @@ export class ScheduleFormComponent implements OnInit {
   private returnToActivity(type: 'success' | 'error', key: string): void {
     this.notifications.showTranslated(type, 'activities.messages.' + key);
     this.router.navigate(['/activities', this.activityId]);
-  }
-
-  private scheduleUrl(): string {
-    return `/api/activities/${this.activityId}/schedules/${this.scheduleId}`;
   }
 }

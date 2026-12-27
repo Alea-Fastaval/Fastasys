@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Domain;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
@@ -263,7 +264,7 @@ public class KarmaRulesTests
             .Append(new KarmaAssignment(KarmaType.Big, RunSeatRole.GameMaster, true))
             .Append(new KarmaAssignment(KarmaType.Big, RunSeatRole.Player, false));
 
-        Assert.Equal(150, KarmaRules.Calculate([], assignments, settings));
+        Assert.Equal(150, KarmaRules.Calculate([], assignments, settings.SmallKarma, settings.MediumKarma, settings.BigKarma));
     }
 
     private static IEnumerable<KarmaSignup> PlayerSignups(int priority, int count) =>

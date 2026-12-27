@@ -36,7 +36,8 @@ import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso, formatClock, toConventionLocalInput, toConventionTime } from '@shared/utils';
-import { bookingRoomOptions } from '@features/resources/rooms/public-api';
+import { bookingRoomOptions, RoomCatalogApi } from '@features/resources/rooms/public-api';
+import { ActivityApi } from '../activity-api';
 import { activityErrorKey } from '../activity-errors';
 import { DragItem, SeatChange, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
 
@@ -97,6 +98,8 @@ export interface PageMessage {
 })
 export class ActivityDetailComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly api = inject(ActivityApi);
+  private readonly roomsApi = inject(RoomCatalogApi);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translation = inject(TranslationService);
@@ -146,8 +149,8 @@ export class ActivityDetailComponent implements OnInit {
     if (!activity || !karmaType || activity.karmaType === karmaType || !this.canAssign() || this.savingKarma()) return;
 
     this.savingKarma.set(true);
-    this.http
-      .patch<{ karmaType: KarmaType }>(`/api/activities/${activity.id}/karma`, { karmaType })
+    this.api
+      .setKarma(activity.id, karmaType)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -209,7 +212,7 @@ export class ActivityDetailComponent implements OnInit {
       const current = this.cover();
       if (current) URL.revokeObjectURL(current.url);
     });
-    this.http.get<Activity>(`/api/activities/${this.activityId}`).subscribe({
+    this.api.get(this.activityId).subscribe({
       next: data => {
         this.activity.set(data);
         this.loadArtwork();
@@ -220,14 +223,11 @@ export class ActivityDetailComponent implements OnInit {
   }
 
   private loadArtwork(): void {
-    const endpoint = `/api/activities/${this.activityId}/artwork`;
-    this.http
-      .get<{ altText: string }>(endpoint)
+    this.api
+      .artwork(this.activityId)
       .pipe(
         switchMap(metadata =>
-          this.http
-            .get(`${endpoint}/content`, { responseType: 'blob' })
-            .pipe(map(blob => ({ blob, altText: metadata.altText }))),
+          this.api.artworkContent(this.activityId).pipe(map(blob => ({ blob, altText: metadata.altText }))),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -249,7 +249,7 @@ export class ActivityDetailComponent implements OnInit {
     if (!this.canManage() || this.busy() || this.scheduleForm()) return;
     const draft: ScheduleForm = { start: '', end: '', roomId: null };
     this.scheduleForm.set(draft);
-    this.http.get<BookingRoomOption[]>('/api/rooms/booking-options').subscribe({
+    this.roomsApi.bookingOptions().subscribe({
       next: rooms => this.rooms.set(rooms),
       error: err => this.show('error', 'activities.messages.' + activityErrorKey(err, 'roomOptionsFailed')),
     });
@@ -294,7 +294,7 @@ export class ActivityDetailComponent implements OnInit {
       dto.briefingStartTime = briefingStartTime;
     }
     this.busy.set(true);
-    this.http.post<ActivitySchedule>(`/api/activities/${this.activityId}/schedules`, dto).subscribe({
+    this.api.createSchedule(this.activityId, dto).subscribe({
       next: () => {
         this.scheduleForm.set(null);
         this.show('success', 'activities.messages.scheduleCreated');
@@ -390,25 +390,21 @@ export class ActivityDetailComponent implements OnInit {
     this.pendingCancellation.set(null);
     const isCancelled = !schedule.isCancelled;
     this.busy.set(true);
-    this.http
-      .put<ActivitySchedule>(`/api/activities/${this.activityId}/schedules/${schedule.id}/cancellation`, {
-        isCancelled,
-      })
-      .subscribe({
-        next: () => {
-          this.message.set({
-            type: 'success',
-            key: isCancelled ? 'activities.messages.scheduleCancelled' : 'activities.messages.scheduleRestored',
-          });
-          this.loadSchedules();
-        },
-        error: err =>
-          this.show(
-            'error',
-            'activities.messages.' +
-              activityErrorKey(err, isCancelled ? 'scheduleCancelFailed' : 'scheduleRestoreFailed'),
-          ),
-      });
+    this.api.setCancellation(this.activityId, schedule.id, isCancelled).subscribe({
+      next: () => {
+        this.message.set({
+          type: 'success',
+          key: isCancelled ? 'activities.messages.scheduleCancelled' : 'activities.messages.scheduleRestored',
+        });
+        this.loadSchedules();
+      },
+      error: err =>
+        this.show(
+          'error',
+          'activities.messages.' +
+            activityErrorKey(err, isCancelled ? 'scheduleCancelFailed' : 'scheduleRestoreFailed'),
+        ),
+    });
   }
 
   // The previous system "Slet hold" deletes an empty run straight away; with participants it asks first and then removes
@@ -742,7 +738,7 @@ export class ActivityDetailComponent implements OnInit {
 
   private loadSchedules(): void {
     this.busy.set(true);
-    this.http.get<ActivitySchedule[]>(`/api/activities/${this.activityId}/schedules`).subscribe({
+    this.api.schedules(this.activityId).subscribe({
       next: schedules => {
         this.schedules.set(schedules);
         this.busy.set(false);

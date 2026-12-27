@@ -1,9 +1,10 @@
+using Fastasys.ApiService.Modules.Activities.Domain;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Activities.Karma;
 
 public sealed class KarmaService(FastasysDbContext db)
 {
@@ -58,7 +59,7 @@ public sealed class KarmaService(FastasysDbContext db)
                 KarmaRules.Calculate(
                     signupsByParticipant[id].Select(signup => new KarmaSignup(signup.Priority, signup.Role, true)),
                     assignmentsByParticipant[id].Select(seat => new KarmaAssignment(seat.KarmaType, seat.Role, true)),
-                    settings
+                    settings.SmallKarma, settings.MediumKarma, settings.BigKarma
                 )
         );
     }

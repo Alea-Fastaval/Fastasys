@@ -1,7 +1,6 @@
 using Fastasys.ApiService.Modules.Activities.Contracts;
-using Fastasys.ApiService.Data.Entities;
 
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Activities.Domain;
 
 public readonly record struct KarmaSignup(int? Priority, RunSeatRole Role, bool IsTimeExclusive);
 
@@ -9,15 +8,20 @@ public readonly record struct KarmaAssignment(KarmaType KarmaType, RunSeatRole R
 
 public static class KarmaRules
 {
+    public const int DefaultSmallKarma = 7;
+    public const int DefaultMediumKarma = 0;
+    public const int DefaultBigKarma = 10;
+
     private static readonly int[] FirstPriorityPoints = [-12, -20, -26, -29, -32, -34, -35, -36];
 
     public static int Calculate(
         IEnumerable<KarmaSignup> signups,
         IEnumerable<KarmaAssignment> assignments,
-        ActivitySettings? settings = null
+        int smallKarma = DefaultSmallKarma,
+        int mediumKarma = DefaultMediumKarma,
+        int bigKarma = DefaultBigKarma
     )
     {
-        settings ??= new ActivitySettings();
         var signupPoints = signups
             .Where(signup =>
                 signup.IsTimeExclusive && (signup.Role == RunSeatRole.GameMaster || signup.Priority.HasValue)
@@ -27,7 +31,7 @@ public static class KarmaRules
         var assignmentPoints = assignments
             .Where(assignment => assignment.IsTimeExclusive && assignment.Role != RunSeatRole.GameMaster)
             .GroupBy(assignment => assignment.KarmaType)
-            .Sum(group => GetAssignmentPoints(group.Key, settings) * Math.Min(group.Count(), 10));
+            .Sum(group => GetAssignmentPoints(group.Key, smallKarma, mediumKarma, bigKarma) * Math.Min(group.Count(), 10));
         return signupPoints + assignmentPoints;
     }
 
@@ -42,12 +46,12 @@ public static class KarmaRules
             _ => 0,
         };
 
-    private static int GetAssignmentPoints(KarmaType type, ActivitySettings settings) =>
+    private static int GetAssignmentPoints(KarmaType type, int smallKarma, int mediumKarma, int bigKarma) =>
         type switch
         {
-            KarmaType.Small => settings.SmallKarma,
-            KarmaType.Medium => settings.MediumKarma,
-            KarmaType.Big => settings.BigKarma,
+            KarmaType.Small => smallKarma,
+            KarmaType.Medium => mediumKarma,
+            KarmaType.Big => bigKarma,
             _ => 0,
         };
 }
