@@ -40,6 +40,22 @@ public sealed class RequestDiagnosticsMiddleware(
         }
 
         var started = Stopwatch.GetTimestamp();
+        if (action.ControllerTypeInfo.AsType() == typeof(ParticipantsController) && action.ActionName == nameof(ParticipantsController.Search))
+        {
+            http.Response.OnStarting(() =>
+            {
+                // This runs after authorization and any valid access preview, before the headers are sent.
+                // Expose only elapsed milliseconds to the authenticated staff client, never request data.
+                if (http.Response.StatusCode < 400
+                    && (StaffActor(http) is not null || http.User.Identity is { IsAuthenticated: true, AuthenticationType: "FastasysAccessPreview" })
+                    && !http.Response.Headers.ContainsKey("Server-Timing"))
+                {
+                    var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                    http.Response.Headers["Server-Timing"] = "app;dur=" + elapsed.ToString("F2", CultureInfo.InvariantCulture);
+                }
+                return Task.CompletedTask;
+            });
+        }
         try
         {
             await next(http);
