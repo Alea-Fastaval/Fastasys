@@ -679,7 +679,7 @@ public class ActivitySchedulesTests
         await db.Database.MigrateAsync(Ct);
         var activity = await AddActivityAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
-        var ballot = new ScenarioBallot { ScheduleId = schedule.Id, CodeHash = new string('A', 64), ExpiresAt = End.AddDays(1) };
+        var ballot = new ScenarioBallot { ScheduleId = schedule.Id, CodeHash = new string('A', 64), ExpiresAt = End.AddDays(1).ToUniversalTime() };
         var wish = new ScheduleSignup { Participant = new Participant { FirstName = "Synthetic" }, ScheduleId = schedule.Id, Role = RunSeatRole.Player, Priority = 1 };
         db.AddRange(ballot, wish);
         await db.SaveChangesAsync(Ct);
