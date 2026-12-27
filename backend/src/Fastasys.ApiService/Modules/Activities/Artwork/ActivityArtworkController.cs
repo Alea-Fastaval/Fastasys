@@ -78,15 +78,8 @@ public sealed class ActivityArtworkController(FastasysDbContext db) : Controller
         artwork.Bytes = bytes;
         try
         {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Conflict(new { code = "activity_artwork_changed" });
-        }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            return Conflict(new { code = "activity_artwork_changed" });
+            if (!await db.TrySaveOptimisticAsync(ct, uniqueViolationIsConflict: true))
+                return Conflict(new { code = "activity_artwork_changed" });
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
         {
@@ -104,14 +97,8 @@ public sealed class ActivityArtworkController(FastasysDbContext db) : Controller
         if (artwork is null)
             return NoContent();
         db.ActivityArtworks.Remove(artwork);
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
+        if (!await db.TrySaveOptimisticAsync(ct))
             return Conflict(new { code = "activity_artwork_changed" });
-        }
 
         return NoContent();
     }

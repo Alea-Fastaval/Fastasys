@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -30,7 +31,7 @@ public sealed class PublicAnnualCalendarController(FastasysDbContext db, IOption
     public async Task<IActionResult> List(CancellationToken ct)
     {
         var year = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(clock.GetUtcNow(), "Europe/Copenhagen").DateTime);
+        var today = ConventionTime.DateAt(clock.GetUtcNow());
         var entries = await db.AnnualCalendarEntries.AsNoTracking().Where(entry => entry.Year == year && entry.IsPublic)
             .OrderBy(entry => entry.StartDate).ThenBy(entry => entry.StartTime).ThenBy(entry => entry.Id)
             .Select(entry => new PublicAnnualCalendarEntry(entry.Id, entry.TitleDa, entry.TitleEn, entry.DescriptionDa,

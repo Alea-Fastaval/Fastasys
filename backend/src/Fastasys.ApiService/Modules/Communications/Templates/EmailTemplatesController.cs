@@ -3,7 +3,6 @@ using Fastasys.ApiService.Data.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Fastasys.ApiService.Modules.Communications.Templates;
 
@@ -102,20 +101,9 @@ public sealed class EmailTemplatesController(FastasysDbContext db) : ControllerB
             current.Revision++;
         }
 
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
+        // Another editor can save the first override between our read and insert.
+        if (!await db.TrySaveOptimisticAsync(ct, uniqueViolationIsConflict: true))
             return RevisionConflict();
-        }
-        catch (DbUpdateException e)
-            when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            // Another editor saved the first override between our read and insert.
-            return RevisionConflict();
-        }
         return Ok(Detail(template, lang, current));
     }
 

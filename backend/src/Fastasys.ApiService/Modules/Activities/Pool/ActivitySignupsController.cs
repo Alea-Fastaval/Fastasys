@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.ReadProjections.Activities;
 using Fastasys.ApiService.Modules.Activities.Programme;
 using Fastasys.ApiService.Modules.Activities.Authorization;
@@ -128,7 +129,7 @@ public class ActivitySignupsController : ControllerBase
         var karma = TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User)
             ? await _karma.CalculateAsync(participantIds)
             : null;
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen"));
+        var today = ConventionTime.DateFromUtc(DateTime.UtcNow);
 
         bool IsDoubleBooked(int participantId, int scheduleId, IReadOnlyList<ScheduleWindow> windows) =>
             allWishes.Any(w => w.ParticipantId == participantId && w.ScheduleId == scheduleId && w.Role == RunSeatRole.GameMaster)

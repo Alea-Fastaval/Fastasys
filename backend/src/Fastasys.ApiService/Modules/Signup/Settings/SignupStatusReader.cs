@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Signup.Contracts;
@@ -22,11 +23,11 @@ public sealed class SignupStatusReader(FastasysDbContext db, IOptions<Convention
             SignupOpeningRules.IsJuniorOpen(isOpen, convention.JuniorSignupStart, nowUtc),
             convention.SignupStartLocal is { } localStart ? DateOnly.FromDateTime(localStart) : null,
             convention.SignupEnd,
-            convention.JuniorSignupStart is DateTime junior ? SignupOpeningRules.CopenhagenToUtc(junior) : null,
+            convention.JuniorSignupStart is DateTime junior ? ConventionTime.CopenhagenToUtc(junior) : null,
             convention.Start,
             convention.End,
             convention.PayByDay,
-            convention.SignupStartLocal is DateTime start ? SignupOpeningRules.CopenhagenToUtc(start) : null,
+            convention.SignupStartLocal is DateTime start ? ConventionTime.CopenhagenToUtc(start) : null,
             SignupOpeningRules.HasEnded(finalDay, nowUtc)
         );
     }

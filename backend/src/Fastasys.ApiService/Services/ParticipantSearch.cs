@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Modules.Lodging.Contracts;
 using System.Globalization;
 using System.Text.Json.Serialization;
@@ -196,7 +197,7 @@ public static partial class ParticipantSearch
     public static string CheckInText(DateTime? checkedInAt) =>
         checkedInAt == null
             ? "0000-00-00 00:00:00"
-            : TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(checkedInAt.Value, DateTimeKind.Utc), "Europe/Copenhagen")
+            : ConventionTime.LocalFromUtc(DateTime.SpecifyKind(checkedInAt.Value, DateTimeKind.Utc))
                 .ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
     private static IEnumerable<Func<Participant, bool>> Predicates(ParticipantCriteria c, int currentYear)

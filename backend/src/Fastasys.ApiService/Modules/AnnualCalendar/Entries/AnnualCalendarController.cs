@@ -56,7 +56,7 @@ public sealed class AnnualCalendarController(FastasysDbContext db, IOptions<Conv
         if (entry is null) return NotFound();
         if (stamp != entry.Stamp) return Conflict();
         db.AnnualCalendarEntries.Remove(entry);
-        return await Store(ct) ? NoContent() : Conflict();
+        return await db.TrySaveOptimisticAsync(ct) ? NoContent() : Conflict();
     }
 
     private async Task<IActionResult> Save(int? id, AnnualCalendarInput input, CancellationToken ct)
@@ -84,24 +84,11 @@ public sealed class AnnualCalendarController(FastasysDbContext db, IOptions<Conv
         if (access.IsAdmin) entry.IsPublic = input.IsPublic;
         entry.Stamp = Guid.NewGuid();
         if (!id.HasValue) db.AnnualCalendarEntries.Add(entry);
-        return await Store(ct) ? Ok(entry) : Conflict();
+        return await db.TrySaveOptimisticAsync(ct) ? Ok(entry) : Conflict();
     }
 
     private async Task<int?> ActiveYear(CancellationToken ct) =>
         (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
-
-    private async Task<bool> Store(CancellationToken ct)
-    {
-        try
-        {
-            await db.SaveChangesAsync(ct);
-            return true;
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return false;
-        }
-    }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

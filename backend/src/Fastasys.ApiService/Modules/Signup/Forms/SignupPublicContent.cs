@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -15,8 +16,6 @@ public static class SignupPublicContent
     public const string HeroConfigKey = "hero";
     public const string JuniorPageKey = "junior";
     internal const string RetiredOwnGameKey = "game_id";
-
-    private static readonly TimeZoneInfo Copenhagen = TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
 
     // PHP date('M'): the English month names
     private static readonly string[] EnglishMonths =
@@ -201,7 +200,7 @@ public static class SignupPublicContent
     /// </summary>
     public static DateOnly ConventionDay(DateTime startUtc, int dayCutoff)
     {
-        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(startUtc, DateTimeKind.Utc), Copenhagen);
+        var local = ConventionTime.LocalFromUtc(DateTime.SpecifyKind(startUtc, DateTimeKind.Utc));
         var day = DateOnly.FromDateTime(local);
         return local.Hour < dayCutoff ? day.AddDays(-1) : day;
     }

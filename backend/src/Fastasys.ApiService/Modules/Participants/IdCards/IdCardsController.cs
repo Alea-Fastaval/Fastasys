@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Participants.Contracts;
@@ -85,7 +86,7 @@ public class IdCardsController : ControllerBase
 
         // The previous system Deltagere::getEan8Number with the convention's year (getConYear)
         var dates = await ConventionOptions.ReadEffectiveAsync(_db, _convention, HttpContext?.RequestAborted ?? default);
-        var year = dates.Start?.Year ?? TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen").Year;
+        var year = dates.Start?.Year ?? ConventionTime.DateFromUtc(DateTime.UtcNow).Year;
 
         var cards = wanted
             .Where(id => participants.TryGetValue(id, out var p) && p.TemplateId is int templateId && drawable.Contains(templateId))

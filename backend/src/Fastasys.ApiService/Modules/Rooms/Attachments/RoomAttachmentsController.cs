@@ -95,14 +95,8 @@ public sealed class RoomAttachmentsController(FastasysDbContext db) : Controller
             return BadRequest(new { code = "invalid_room_attachment" });
 
         Apply(attachment, upload);
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
+        if (!await db.TrySaveOptimisticAsync(ct))
             return NotFound();
-        }
 
         return Ok(Summary(attachment));
     }
@@ -116,14 +110,8 @@ public sealed class RoomAttachmentsController(FastasysDbContext db) : Controller
             return NotFound();
 
         db.RoomAttachments.Remove(attachment);
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
+        if (!await db.TrySaveOptimisticAsync(ct))
             return NotFound();
-        }
 
         return NoContent();
     }

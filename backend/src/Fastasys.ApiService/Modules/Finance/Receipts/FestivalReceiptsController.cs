@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Modules.Finance.Budgets;
 using Fastasys.ApiService.Modules.Finance.Domain;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
@@ -10,7 +11,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Npgsql;
 
 namespace Fastasys.ApiService.Modules.Finance.Receipts;
 
@@ -97,7 +97,7 @@ public class FestivalReceiptsController(FastasysDbContext db, IOptions<Conventio
         attachment.Bytes = bytes;
         attachment.Extension = extension;
         row.Stamp = Guid.NewGuid();
-        return await Store(ct) ? Ok(Summary(row, extension)) : Conflict();
+        return await db.TrySaveOptimisticAsync(ct, uniqueViolationIsConflict: true) ? Ok(Summary(row, extension)) : Conflict();
     }
 
     [HttpGet("{id:int}/attachment")]
@@ -144,7 +144,7 @@ public class FestivalReceiptsController(FastasysDbContext db, IOptions<Conventio
                 row.VoidedAtUtc = now;
                 break;
             case "reimburse" when row.PostedAtUtc.HasValue && row.IsPersonalExpense && row.ReimbursedOn is null &&
-                input.PaymentDate is DateOnly date && date >= row.Date && date <= CopenhagenToday():
+                input.PaymentDate is DateOnly date && date >= row.Date && date <= ConventionTime.DateAt(clock.GetUtcNow()):
                 row.ReimbursedOn = date;
                 row.ReimbursementRecordedBy = actor;
                 break;
@@ -152,7 +152,7 @@ public class FestivalReceiptsController(FastasysDbContext db, IOptions<Conventio
                 return Conflict();
         }
         row.Stamp = Guid.NewGuid();
-        return await Store(ct) ? Ok(Summary(row, extension)) : Conflict();
+        return await db.TrySaveOptimisticAsync(ct, uniqueViolationIsConflict: true) ? Ok(Summary(row, extension)) : Conflict();
     }
 
     private async Task<IActionResult> Save(int year, int? id, ReceiptInput input, CancellationToken ct)
@@ -160,7 +160,7 @@ public class FestivalReceiptsController(FastasysDbContext db, IOptions<Conventio
         var actor = await Actor(ct);
         if (actor is null) return Forbid();
         if (!await IsActiveYear(year, ct)) return Conflict();
-        if (!ReceiptRules.IsValidDraft(input, CopenhagenToday())) return BadRequest();
+        if (!ReceiptRules.IsValidDraft(input, ConventionTime.DateAt(clock.GetUtcNow()))) return BadRequest();
 
         var row = id is int value ? await Find(year, value, ct) : new FestivalReceipt
         {
@@ -207,7 +207,7 @@ public class FestivalReceiptsController(FastasysDbContext db, IOptions<Conventio
         row.IsPersonalExpense = input.IsPersonalExpense;
         row.Stamp = Guid.NewGuid();
         if (!id.HasValue) db.FestivalReceipts.Add(row);
-        return await Store(ct) ? Ok(Summary(row, await AttachmentExtension(row.Id, ct))) : Conflict();
+        return await db.TrySaveOptimisticAsync(ct, uniqueViolationIsConflict: true) ? Ok(Summary(row, await AttachmentExtension(row.Id, ct))) : Conflict();
     }
 
     private async Task<Dictionary<(int ScopeId, Guid BudgetLineId), (int Version, BudgetLine Line)>> Sources(int year, CancellationToken ct)
@@ -233,15 +233,7 @@ public class FestivalReceiptsController(FastasysDbContext db, IOptions<Conventio
         db.FestivalReceiptAttachments.AsNoTracking().Where(item => item.ReceiptId == id).Select(item => item.Extension).SingleOrDefaultAsync(ct);
     private async Task<bool> IsActiveYear(int year, CancellationToken ct) =>
         (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year == year;
-    private DateOnly CopenhagenToday() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(clock.GetUtcNow(), "Europe/Copenhagen").DateTime);
     private static string Reference(int year, int id) => $"BIL-{year}-{id:D4}";
-
-    private async Task<bool> Store(CancellationToken ct)
-    {
-        try { await db.SaveChangesAsync(ct); return true; }
-        catch (DbUpdateConcurrencyException) { return false; }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { return false; }
-    }
 
     private static object Summary(FestivalReceipt row, string? extension) => new
     {

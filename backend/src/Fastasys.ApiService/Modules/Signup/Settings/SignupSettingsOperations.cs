@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Signup.Contracts;
@@ -30,7 +31,7 @@ public sealed class SignupSettingsOperations(FastasysDbContext db, IOptions<Conv
             || values.JuniorSignupStartLocal is { Kind: not DateTimeKind.Unspecified }
         )
             return new(SignupDateOutcome.Invalid, Code: "local_time_required");
-        if (values.SignupStartLocal is { } localStart && !SignupOpeningRules.ExistsInCopenhagen(localStart))
+        if (values.SignupStartLocal is { } localStart && !ConventionTime.ExistsInCopenhagen(localStart))
             return new(SignupDateOutcome.Invalid, Code: "nonexistent_local_time");
 
         var settings = await db.SignupSettings.SingleOrDefaultAsync(s => s.Id == SignupSettings.SingletonId, ct);
