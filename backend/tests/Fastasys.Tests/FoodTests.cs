@@ -140,9 +140,8 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     [PostgresFact]
     public async Task ConcurrentHandoutsCannotExceedTheOrderedQuantity()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         var person = new Participant { FirstName = "Last breakfast" };
         var dish = new FoodType { Name = "Morgenmad", NameEnglish = "Breakfast", MealPeriod = MealPeriod.Breakfast, Diet = FoodDiet.Standard };
         db.AddRange(person, dish);

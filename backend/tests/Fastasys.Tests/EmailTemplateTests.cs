@@ -16,17 +16,6 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
     private const string EditPrivilege = "email_template_edit";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [PostgresFact]
-    public async Task ProductionMigrationRegistersViewPrivilegeWithoutAssigningIt()
-    {
-        await using var testDb = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new FastasysDbContext(testDb.Options);
-        await db.Database.MigrateAsync(Ct);
-
-        var right = await db.Privileges.SingleAsync(x => x.Key == "email_template_view", Ct);
-        Assert.False(await db.RolePrivileges.AnyAsync(grant => grant.PrivilegeId == right.Id, Ct));
-    }
-
     [Fact]
     public async Task DeniesAnonymousAndNonEditorsForAllEndpoints()
     {
@@ -206,7 +195,7 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
     }
 
     [PostgresFact]
-    public async Task MigrationMakesPrivilegeAssignableAndPersistsIndependentTemplateRevisions()
+    public async Task MigrationRegistersViewAndEditWithoutGrantingThemAndPersistsIndependentTemplateRevisions()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
         await using (var db = new FastasysDbContext(database.Options))
@@ -214,6 +203,8 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
             await db.Database.MigrateAsync(Ct);
             Assert.Single(await db.Privileges.Where(p => p.Key == EditPrivilege).ToListAsync(Ct));
             Assert.False(await db.RolePrivileges.AnyAsync(r => r.Privilege.Key == EditPrivilege, Ct));
+            var viewRight = await db.Privileges.SingleAsync(x => x.Key == "email_template_view", Ct);
+            Assert.False(await db.RolePrivileges.AnyAsync(grant => grant.PrivilegeId == viewRight.Id, Ct));
             var controller = new EmailTemplatesController(db);
             var result = await controller.Update(
                 "payment-confirmation",

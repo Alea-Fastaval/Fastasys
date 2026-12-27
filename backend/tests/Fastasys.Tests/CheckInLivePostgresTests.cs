@@ -17,13 +17,14 @@ namespace Fastasys.Tests;
 public sealed class CheckInLivePostgresTests
 {
     [PostgresFact]
-    public async Task CommittedSettlementInvalidatesButConflictingSettlementDoesNot()
+    public async Task CommittedSettlementPreservesChosenNameAndNoteAndOnlyCommittedTransitionsInvalidate()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(ct);
-        var participant = new Participant { FirstName = "Synthetic", AmountPaid = 100 };
+        var participant = new Participant { FirstName = "Legal", LastName = "Name", Nickname = "Chosen", AmountPaid = 300, PaymentNote = "Initial" };
+        var clock = new TestClock(new DateTimeOffset(2027, 3, 24, 9, 0, 0, TimeSpan.Zero));
+        const string expectedNote = "Initial\nDeltageren har betalt 150 ved checkin 2027-03-24";
         db.ParticipantTickets.Add(new ParticipantTicket
         {
             Participant = participant,
@@ -42,34 +43,69 @@ public sealed class CheckInLivePostgresTests
             // A new connection can already observe the committed data when the hint is published.
             await using var read = new FastasysDbContext(database.Options);
             var committed = await read.Participants.SingleAsync(p => p.Id == participant.Id, ct);
-            Assert.NotNull(committed.CheckedInAt);
+            Assert.Equal(clock.GetUtcNow().UtcDateTime, committed.CheckedInAt);
+            Assert.Equal(150, committed.CheckInBalance);
+            Assert.Equal(expectedNote, committed.PaymentNote);
             Assert.Equal(450, committed.AmountPaid);
         });
         var secondPublisher = new CheckInChangeSpy();
         var options = Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) });
         var firstController = new CheckInController(
-            new RecordArrival(first, options, TimeProvider.System, ParticipantModuleTestServices.Resolve<IArrivalFacts>(first), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(first), firstPublisher),
+            new RecordArrival(first, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(first), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(first), firstPublisher),
             NullLogger<CheckInController>.Instance);
         var secondController = new CheckInController(
-            new RecordArrival(second, options, TimeProvider.System, ParticipantModuleTestServices.Resolve<IArrivalFacts>(second), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(second), secondPublisher),
+            new RecordArrival(second, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(second), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(second), secondPublisher),
             NullLogger<CheckInController>.Instance);
-        Assert.IsType<OkObjectResult>((await firstController.CheckInParticipant(participant.Id, new(), ct)).Result);
-        Assert.IsType<ConflictObjectResult>((await secondController.CheckInParticipant(participant.Id, new(), ct)).Result);
+        var accepted = Assert.IsType<CheckInResultDto>(Assert.IsType<OkObjectResult>(
+            (await firstController.CheckInParticipant(participant.Id, new() { AddPaymentNote = true }, ct)).Result).Value);
+        Assert.Equal("Chosen", accepted.Name);
+        Assert.Equal(150, accepted.Balance);
+        Assert.IsType<ConflictObjectResult>((await secondController.CheckInParticipant(participant.Id, new() { AddPaymentNote = true }, ct)).Result);
         Assert.Equal(1, firstPublisher.Notifications);
         Assert.Equal(0, secondPublisher.Notifications);
-        db.ChangeTracker.Clear();
-        var saved = await db.Participants.SingleAsync(p => p.Id == participant.Id, ct);
-        Assert.Equal(450, saved.AmountPaid);
-        Assert.Equal(350, saved.CheckInBalance);
+        // An independently loaded duplicate must also refuse the request without adding a note or publishing.
+        var duplicatePublisher = new CheckInChangeSpy();
+        await using (var fresh = new FastasysDbContext(database.Options))
+        {
+            var duplicate = new CheckInController(
+                new RecordArrival(fresh, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(fresh), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(fresh), duplicatePublisher),
+                NullLogger<CheckInController>.Instance);
+            Assert.IsType<ConflictObjectResult>((await duplicate.CheckInParticipant(participant.Id, new() { AddPaymentNote = true }, ct)).Result);
+            Assert.Equal(0, duplicatePublisher.Notifications);
+            var saved = await fresh.Participants.AsNoTracking().SingleAsync(p => p.Id == participant.Id, ct);
+            Assert.Equal(450, saved.AmountPaid);
+            Assert.Equal(150, saved.CheckInBalance);
+            Assert.Equal(clock.GetUtcNow().UtcDateTime, saved.CheckedInAt);
+            Assert.Equal(expectedNote, saved.PaymentNote);
+        }
+
+        // A separate successful undo restores exactly the original amount, without removing the payment note.
+        var undoPublisher = new CheckInChangeSpy();
+        await using (var undo = new FastasysDbContext(database.Options))
+        {
+            var controller = new CheckInController(
+                new RecordArrival(undo, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(undo), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(undo), undoPublisher),
+                NullLogger<CheckInController>.Instance);
+            var undone = Assert.IsType<CheckInUndoResultDto>(Assert.IsType<OkObjectResult>(
+                (await controller.Undo(new(participant.Id.ToString()), ct)).Result).Value);
+            Assert.Equal("Chosen", undone.Name);
+            Assert.Equal(1, undoPublisher.Notifications);
+        }
+
+        await using var verification = new FastasysDbContext(database.Options);
+        var after = await verification.Participants.AsNoTracking().SingleAsync(p => p.Id == participant.Id, ct);
+        Assert.Null(after.CheckedInAt);
+        Assert.Null(after.CheckInBalance);
+        Assert.Equal(300, after.AmountPaid);
+        Assert.Equal(expectedNote, after.PaymentNote);
     }
 
     [PostgresFact]
     public async Task OnlyOneConcurrentFullyPaidCheckInCanCommitAndNotify()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(ct);
         var participant = new Participant { FirstName = "Fully paid", AmountPaid = 450 };
         db.ParticipantTickets.Add(new ParticipantTicket
         {

@@ -199,18 +199,15 @@ describe('RunsComponent', () => {
     expect(element.querySelector('tbody a')?.getAttribute('href')).toBe('/runs/3');
   });
 
-  it('links back to all activities from the page header', async () => {
-    const { element } = await open('/runs', []);
-    expect(element.querySelector('.page-header a')?.getAttribute('href')).toBe('/activities');
-    expect(element.querySelector('.page-header a')?.textContent?.trim()).toBe('nav.allActivities');
-  });
-
-  it('shows the previous system no-results text when there are no runs', async () => {
+  it('shows the empty run list and links back to all activities', async () => {
     const { element } = await open('/runs', []);
 
     expect(element.textContent).toContain('runs.messages.notFound');
     expect(element.querySelector('table')).toBeNull();
     expect(element.querySelector('nz-radio-group')).toBeNull();
+
+    expect(element.querySelector('.page-header a')?.getAttribute('href')).toBe('/activities');
+    expect(element.querySelector('.page-header a')?.textContent?.trim()).toBe('nav.allActivities');
   });
 
   it('offers "Alle" and every activity type, with "Alle" chosen when the URL has no type', async () => {

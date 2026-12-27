@@ -202,9 +202,8 @@ public class ParticipantsControllerTests
     [PostgresFact]
     public async Task Search_ActivityAssignmentsTranslateOnPostgres()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(TestContext.Current.CancellationToken);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
         await AssertActivitySearch(db);
     }
 

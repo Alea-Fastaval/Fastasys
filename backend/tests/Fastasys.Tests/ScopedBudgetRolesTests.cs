@@ -23,9 +23,8 @@ public sealed class ScopedBudgetRolesTests
     {
         const string password = "local-test-password";
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(ct);
         var area = new OrganizerArea { NameDanish = "FastaQuests" };
         var other = new OrganizerArea { NameDanish = "Other area" };
         db.AddRange(area, other);

@@ -11,12 +11,11 @@ public sealed class TicketAssignmentPostgresTests
     public async Task StagedReplacementAndRemovalRespectCallerTransactionAndReadFacts()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         int participantId, historicId, sleepingId;
         var day = new DateOnly(2027, 3, 24);
         await using (var setup = new FastasysDbContext(database.Options))
         {
-            await setup.Database.MigrateAsync(ct);
             var participant = new Participant { FirstName = "Synthetic" };
             var historical = new TicketType { Name = "Staff-only historical", Kind = TicketKind.Entrance, IsAllConvention = true, Price = 300, Day = day, IsOfferedInSignup = false };
             var sleeping = new TicketType { Name = "Sleeping", Kind = TicketKind.Sleeping, Price = 50, Day = day };

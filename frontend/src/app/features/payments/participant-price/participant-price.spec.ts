@@ -101,7 +101,7 @@ describe('ParticipantPriceComponent', () => {
   // TranslationService keeps the chosen language in localStorage
   afterEach(() => globalThis.localStorage?.removeItem('fastasys_lang'));
 
-  it('shows the lines in the previous system order with the totals and differences', async () => {
+  it('shows the totals and differences in order with the expected visual emphasis', async () => {
     const element = await render(price, 450);
 
     const rows = [...element.querySelectorAll('.price-breakdown tr')].map(rowText);
@@ -121,6 +121,13 @@ describe('ParticipantPriceComponent', () => {
       ['participants.price.unassignedActivities', '60 DKK'],
       ['participants.price.checkInTotal', '905 DKK'],
       ['participants.price.checkInDifference', '455 DKK'],
+    ]);
+
+    const underlined = [...element.querySelectorAll('.price-breakdown tr.underline')].map(row => row.className);
+    expect(underlined).toEqual([
+      'alea underline',
+      'signup-difference underline difference',
+      'check-in-difference underline difference',
     ]);
   });
 
@@ -143,17 +150,6 @@ describe('ParticipantPriceComponent', () => {
 
     expect(element.querySelector('.food .amount')?.textContent?.trim()).toBe('75,50 DKK');
     expect(element.querySelector('.check-in-total .amount')?.textContent?.trim()).toBe('830,50 DKK');
-  });
-
-  it('underlines Alea and the differences, and highlights the differences, like the previous system', async () => {
-    const element = await render(price, 450);
-
-    const underlined = [...element.querySelectorAll('.price-breakdown tr.underline')].map(row => row.className);
-    expect(underlined).toEqual([
-      'alea underline',
-      'signup-difference underline difference',
-      'check-in-difference underline difference',
-    ]);
   });
 
   it('puts the check-in total and the amount paid into the label of the last line', async () => {

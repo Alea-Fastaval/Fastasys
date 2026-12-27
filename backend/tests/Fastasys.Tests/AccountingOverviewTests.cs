@@ -49,9 +49,8 @@ public class AccountingOverviewTests
     [PostgresFact]
     public async Task AccountingProjectionRunsAgainstPostgres()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         await VerifyFixture(db);
     }
 

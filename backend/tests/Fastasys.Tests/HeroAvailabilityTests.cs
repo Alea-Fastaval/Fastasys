@@ -198,9 +198,8 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
     [PostgresFact]
     public async Task ExistingAnnulledParticipantCanMaintainAvailabilityWithoutDuplicateOrLostRows()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         var person = new Participant { FirstName = "Synthetic", IsAnnulled = true };
         db.ParticipantHeroAvailability.Add(new ParticipantHeroAvailability { Participant = person, Date = Day(24), Period = HeroPeriod.Morning });
         await db.SaveChangesAsync(Ct);

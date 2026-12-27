@@ -153,9 +153,8 @@ public class HeroCoordinationTests
     [PostgresFact]
     public async Task ParallelAssignmentsCannotBothTakeTheLastPlace()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         var (first, _, _, volunteer, other) = await SeedShifts(db);
         await using var a = new FastasysDbContext(database.Options);
         await using var b = new FastasysDbContext(database.Options);
@@ -173,9 +172,8 @@ public class HeroCoordinationTests
     [PostgresFact]
     public async Task AssignmentUsesActivityOwnedPrimaryPeriodsAndKeepsExistingRowsOnRejection()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         var (shift, _, _, volunteer, other) = await SeedShifts(db);
         var room = new Room { Name = "Reference slice room" };
         var designer = new Participant { FirstName = "Designer", OrganizerAreaId = OrganizerAreaIds.BoardGameDesignerId };

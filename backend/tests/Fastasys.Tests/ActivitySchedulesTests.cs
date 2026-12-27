@@ -674,9 +674,8 @@ public class ActivitySchedulesTests
     [PostgresFact]
     public async Task DeleteSchedule_PreservesBallotsAndExistingConflictPrecedence()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         var activity = await AddActivityAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
         var ballot = new ScenarioBallot { ScheduleId = schedule.Id, CodeHash = new string('A', 64), ExpiresAt = End.AddDays(1).ToUniversalTime() };

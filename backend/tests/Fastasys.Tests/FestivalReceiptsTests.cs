@@ -21,9 +21,8 @@ public class FestivalReceiptsTests
     public async Task PrivateReceiptPostsSplitCostsExactlyOnceAndReimbursementDoesNotChangeTheExpense()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(ct);
         var finance = new User { Username = "receipt-manager", Email = "receipts@example.test" };
         finance.UserRoles.Add(new UserRole { Role = new Role { Name = "Admin" } });
         var viewer = new User { Username = "receipt-viewer", Email = "viewer@example.test" };

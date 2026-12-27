@@ -79,7 +79,7 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
     [PostgresFact]
     public async Task RollingBackAnOuterTransactionRollsBackItsAudit()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         var http = new DefaultHttpContext
         {
             User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "17")], "test")),
@@ -89,7 +89,6 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         );
         await using (var db = new FastasysDbContext(database.Options, new HttpContextAccessor { HttpContext = http }))
         {
-            await db.Database.MigrateAsync(Ct);
             await using var transaction = await db.Database.BeginTransactionAsync(Ct);
             db.Rooms.Add(new Room { Name = "Synthetic rollback", Location = "Gymnasiet" });
             await db.SaveChangesAsync(Ct);
@@ -104,10 +103,9 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
     [PostgresFact]
     public async Task HostPersistsCommittedAuditAndSanitizedDiagnosticsOnPostgres()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using (var setup = new FastasysDbContext(database.Options))
         {
-            await setup.Database.MigrateAsync(Ct);
             Assert.False(setup.Database.HasPendingModelChanges());
             Assert.Equal(
                 2,

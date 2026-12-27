@@ -201,9 +201,8 @@ public class ActivitySignupsControllerTests
     [PostgresFact]
     public async Task PoolParticipantProjectionReadsLanguagesAndOnlyAuthorizedNotes()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         var activity = new Activity { Title = "Pool", MaxPlayersPerTeam = 5 };
         var schedule = new Schedule { Activity = activity, StartTime = Wednesday(10), EndTime = Wednesday(14) };
         var participant = new Participant

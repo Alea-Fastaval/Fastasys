@@ -24,9 +24,8 @@ public class ParticipantSheetPostgresTests
     public async Task SheetUsesOnlyCurrentAllocationsAndTheParticipantFacingMessage()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(ct);
         var start = new DateTime(2027, 3, 25, 10, 0, 0, DateTimeKind.Utc);
         var day = DateOnly.FromDateTime(start);
         var participant = new Participant
@@ -147,9 +146,8 @@ public class ParticipantSheetPostgresTests
     public async Task StaffCheckInCanUnlockThePreviewWithoutARecordButNotForDraftsOrAfterUndo()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(ct);
         var time = new DateTime(2027, 3, 25, 10, 0, 0, DateTimeKind.Utc);
         var attendee = new Participant { FirstName = "Staff-created guest", Email = "synthetic@example.invalid" };
         var incomplete = new Participant { FirstName = "Draft guest" };
