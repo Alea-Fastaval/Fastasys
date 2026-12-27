@@ -56,17 +56,37 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
     }
 
     [Fact]
-    public async Task ACurrentActiveAdministratorCanReadAccountsRolesAndPrivileges()
+    public async Task ACurrentActiveAdministratorCanReadSeededAccountsRolesAndPrivileges()
     {
-        var (client, _) = await AdminClientAsync();
-        using (client)
+        await using var seededHost = new TestWebApplicationFactory();
+        using (var scope = seededHost.Services.CreateScope())
         {
-            foreach (var path in new[] { "/api/users", "/api/users/roles", "/api/users/privileges" })
-            {
-                using var response = await client.GetAsync(path, Ct);
-                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            }
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            await db.Database.EnsureCreatedAsync(Ct);
+            DbSeeder.Seed(db);
         }
+
+        using var client = seededHost.CreateClient();
+        using var login = await client.PostAsJsonAsync("/api/auth/login", new LoginDto("admin", "admin123"), Ct);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var auth = Assert.IsType<AuthResponseDto>(await login.Content.ReadFromJsonAsync<AuthResponseDto>(Ct));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.Token);
+
+        using var userResponse = await client.GetAsync("/api/users", Ct);
+        Assert.Equal(HttpStatusCode.OK, userResponse.StatusCode);
+        var users = Assert.IsType<UserDto[]>(await userResponse.Content.ReadFromJsonAsync<UserDto[]>(Ct));
+        Assert.Contains(users, user => user.Username == "admin");
+
+        using var roleResponse = await client.GetAsync("/api/users/roles", Ct);
+        Assert.Equal(HttpStatusCode.OK, roleResponse.StatusCode);
+        var roles = Assert.IsType<RoleDto[]>(await roleResponse.Content.ReadFromJsonAsync<RoleDto[]>(Ct));
+        Assert.Contains(roles, role => role.Name == "Admin");
+
+        using var privilegeResponse = await client.GetAsync("/api/users/privileges", Ct);
+        Assert.Equal(HttpStatusCode.OK, privilegeResponse.StatusCode);
+        var privileges = Assert.IsType<PrivilegeDto[]>(await privilegeResponse.Content.ReadFromJsonAsync<PrivilegeDto[]>(Ct));
+        Assert.Contains(privileges, privilege => privilege.Key == "users_view");
+        Assert.Contains(privileges, privilege => privilege.Key == "boardgame_view");
     }
 
     [Fact]
@@ -286,11 +306,11 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var role = await db.Roles.FirstOrDefaultAsync(role => role.Name == "Admin", Ct) ?? new Role { Name = "Admin" };
-        const string password = "test-password";
+        const string password = TestHelper.TestPassword;
         var user = new User
         {
             Username = $"test-admin-{Guid.NewGuid():N}",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+            PasswordHash = TestHelper.TestPasswordHash,
             IsActive = true,
         };
         user.UserRoles.Add(new UserRole { Role = role });

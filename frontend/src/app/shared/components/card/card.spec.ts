@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Card } from './card';
 
 describe('Card Component', () => {
-  let component: Card;
   let fixture: ComponentFixture<Card>;
 
   beforeEach(async () => {
@@ -12,12 +11,6 @@ describe('Card Component', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(Card);
-    component = fixture.componentInstance;
-  });
-
-  it('should create card component', () => {
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
   });
 
   it('should render title and subtitle when provided', () => {
