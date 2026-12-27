@@ -12,7 +12,7 @@ public sealed class AuditChangesAttribute : Attribute;
 
 internal static class CommittedAudit
 {
-    internal sealed record Change(string Type, EntityEntry Entry, string Action, string OriginalKey)
+    internal sealed record Change(string Type, EntityEntry Entry, string Action, string OriginalKey, string[]? ChangedFields)
     {
         public AuditEntry ToAudit(int actor, DateTime now) =>
             new()
@@ -22,6 +22,7 @@ internal static class CommittedAudit
                 TargetType = Type,
                 TargetId = Action == Create ? Key(Entry) : OriginalKey,
                 Action = Action,
+                ChangedFields = ChangedFields,
             };
     }
 
@@ -89,16 +90,123 @@ internal static class CommittedAudit
                 _ => null,
             };
             if (target is not null)
-                result.Add(new Change(target, entry, action, action == Create ? "" : Key(entry)));
+                result.Add(new Change(target, entry, action, action == Create ? "" : Key(entry), CaptureFields(entry, target)));
             if (
                 entry.Entity is Participant
                 && entry.State == EntityState.Modified
                 && action != Update
                 && entry.Property(nameof(Participant.AmountPaid)).IsModified
             )
-                result.Add(new Change("participantPayment", entry, Update, Key(entry)));
+                result.Add(new Change("participantPayment", entry, Update, Key(entry), CaptureFields(entry, "participantPayment")));
         }
         return [.. result];
+    }
+
+    // Stable identifiers only. Never copy values, arbitrary property names, credentials or sensitive note content.
+    // Capture before the first save, because EF accepts tracked changes after that save.
+    private static string[]? CaptureFields(EntityEntry entry, string target)
+    {
+        if (entry.State != EntityState.Modified)
+            return null;
+
+        (string Property, string Label)[] allowed = entry.Entity switch
+        {
+            Participant when target == "participantPayment" => [(nameof(Participant.AmountPaid), "amountPaid")],
+            Participant =>
+            [
+                (nameof(Participant.FirstName), "firstName"),
+                (nameof(Participant.LastName), "lastName"),
+                (nameof(Participant.Nickname), "nickname"),
+                (nameof(Participant.BirthDate), "birthDate"),
+                (nameof(Participant.Email), "email"),
+                (nameof(Participant.PhoneNumber), "phone"),
+                (nameof(Participant.CategoryId), "category"),
+                (nameof(Participant.OrganizerAreaId), "organizerArea"),
+                (nameof(Participant.PreferredLanguage), "preferredLanguage"),
+                (nameof(Participant.PhotoConsent), "photoConsent"),
+            ],
+            Activity =>
+            [
+                (nameof(Activity.Title), "title"),
+                (nameof(Activity.TitleEnglish), "titleEnglish"),
+                (nameof(Activity.Type), "type"),
+                (nameof(Activity.DurationHours), "duration"),
+                (nameof(Activity.MinAge), "minAge"),
+                (nameof(Activity.MaxSignups), "maxSignups"),
+                (nameof(Activity.CanSignUp), "canSignUp"),
+                (nameof(Activity.IsHidden), "visibility"),
+                (nameof(Activity.MinPlayersPerTeam), "minPlayers"),
+                (nameof(Activity.MaxPlayersPerTeam), "maxPlayers"),
+                (nameof(Activity.GameMastersPerTeam), "gameMasters"),
+            ],
+            Schedule =>
+            [
+                (nameof(Schedule.StartTime), "startTime"),
+                (nameof(Schedule.EndTime), "endTime"),
+                (nameof(Schedule.RoomId), "room"),
+                (nameof(Schedule.BriefingStartTime), "briefingTime"),
+                (nameof(Schedule.BriefingRoomId), "briefingRoom"),
+            ],
+            Room =>
+            [
+                (nameof(Room.Name), "name"),
+                (nameof(Room.Location), "location"),
+                (nameof(Room.Capacity), "capacity"),
+                (nameof(Room.SleepingCapacity), "sleepingCapacity"),
+                (nameof(Room.AllowsSleeping), "allowsSleeping"),
+                (nameof(Room.IsBookable), "bookable"),
+                (nameof(Room.Description), "description"),
+            ],
+            Run =>
+            [
+                (nameof(Run.Number), "teamNumber"),
+                (nameof(Run.RoomId), "room"),
+            ],
+            RunSeat =>
+            [
+                (nameof(RunSeat.Role), "role"),
+                (nameof(RunSeat.ParticipantId), "participant"),
+            ],
+            LodgingAssignment =>
+            [
+                (nameof(LodgingAssignment.RoomId), "room"),
+            ],
+            User =>
+            [
+                (nameof(User.Username), "username"),
+                (nameof(User.FirstName), "firstName"),
+                (nameof(User.LastName), "lastName"),
+                (nameof(User.Email), "email"),
+            ],
+            Role =>
+            [
+                (nameof(Role.Name), "name"),
+                (nameof(Role.Description), "description"),
+            ],
+            RoomAttributeDefinition =>
+            [
+                (nameof(RoomAttributeDefinition.Name), "name"),
+                (nameof(RoomAttributeDefinition.Type), "type"),
+                (nameof(RoomAttributeDefinition.OptionsJson), "options"),
+            ],
+            RoomAttributeValue =>
+            [
+                (nameof(RoomAttributeValue.BooleanValue), "attributeValue"),
+                (nameof(RoomAttributeValue.IntegerValue), "attributeValue"),
+                (nameof(RoomAttributeValue.TextValue), "attributeValue"),
+            ],
+            _ => [],
+        };
+        var labels = allowed
+            .Where(item =>
+            {
+                var property = entry.Property(item.Property);
+                return property.IsModified && !Equals(property.OriginalValue, property.CurrentValue);
+            })
+            .Select(item => item.Label)
+            .Distinct()
+            .ToArray();
+        return labels.Length == 0 ? null : labels;
     }
 
     // Keep this vocabulary deliberate: the event explains what happened without retaining values.

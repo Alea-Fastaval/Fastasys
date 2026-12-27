@@ -18,4 +18,6 @@ public sealed class AuditEntry
 
     [MaxLength(16)]
     public required string Action { get; init; }
+
+    public string[]? ChangedFields { get; init; }
 }

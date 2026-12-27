@@ -254,6 +254,44 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         Assert.Empty(hiddenMatch.Items);
         Assert.Equal(0, hiddenMatch.Total);
 
+        var updatedRoom = new RoomFieldsDto(privateMarker, "Gymnasiet", 12, privateMarker + "-updated");
+        (await client.PutAsJsonAsync($"/api/rooms/{room.Id}", updatedRoom, Ct)).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/rooms/{room.Id}", updatedRoom, Ct)).EnsureSuccessStatusCode();
+        var updatedHistory = await client.GetFromJsonAsync<LogPage<AuditLogRow>>($"/api/log/audit?actor={actorId}", Ct);
+        Assert.NotNull(updatedHistory);
+        Assert.Equal(2, updatedHistory.Total);
+        Assert.Equal(new[] { "capacity", "description" }, updatedHistory.Items[0].ChangedFields);
+        Assert.Null(updatedHistory.Items[1].ChangedFields);
+        Assert.DoesNotContain(privateMarker, await client.GetStringAsync("/api/log/audit", Ct));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/log/audit", Ct)).StatusCode);
+
+        int participantId;
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var participant = new Participant { FirstName = "Synthetic birth date test", BirthDate = new DateOnly(1996, 11, 12) };
+            db.Participants.Add(participant);
+            await db.SaveChangesAsync(Ct);
+            participantId = participant.Id;
+        }
+        var birthdayUrl = $"/api/participants/{participantId}/fields/birthDate";
+        (await administrator.PutAsJsonAsync(birthdayUrl, new { value = "1996-11-13" }, Ct)).EnsureSuccessStatusCode();
+        (await administrator.PutAsJsonAsync(birthdayUrl, new { value = "1996-11-13" }, Ct)).EnsureSuccessStatusCode();
+        (await administrator.PutAsJsonAsync($"/api/participants/{participantId}/fields/adminNote", new { value = privateMarker }, Ct)).EnsureSuccessStatusCode();
+        var participantHistory = await client.GetFromJsonAsync<LogPage<AuditLogRow>>($"/api/log/audit?actor={administratorId}", Ct);
+        Assert.NotNull(participantHistory);
+        // The participant endpoint always writes UpdatedAt, so the existing coarse audit events still exist.
+        // Neither the timestamp touch nor the unrelated private note may be displayed as a changed field.
+        Assert.Equal(3, participantHistory.Total);
+        Assert.Single(participantHistory.Items, item => item.ChangedFields?.SequenceEqual(["birthDate"]) == true);
+        Assert.Equal(2, participantHistory.Items.Count(item => item.ChangedFields is null));
+        var rawParticipantHistory = await client.GetStringAsync($"/api/log/audit?actor={administratorId}", Ct);
+        Assert.DoesNotContain("1996-11-12", rawParticipantHistory);
+        Assert.DoesNotContain("1996-11-13", rawParticipantHistory);
+        Assert.DoesNotContain(privateMarker, rawParticipantHistory);
+
+
+
         LogPage<DiagnosticLogRow>? diagnostics = null;
         for (var attempt = 0; attempt < 50; attempt++)
         {

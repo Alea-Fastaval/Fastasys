@@ -23,6 +23,8 @@ describe('LogOverviewComponent', () => {
             translate: (key: string) =>
               new Map([
                 ['log.target.room', 'Lokale'],
+                ['log.auditChange', 'Ændring'],
+                ['log.changedField.birthDate', 'Fødselsdato'],
                 ['log.action.accountStatus', 'Kontostatus ændret'],
                 ['log.operation.readRoom', 'Hent lokale'],
                 ['log.http.404', 'Ikke fundet'],
@@ -214,12 +216,26 @@ describe('LogOverviewComponent', () => {
             targetId: '23',
             action: 'create',
           },
+          {
+            id: 2,
+            occurredAtUtc: '2026-12-18T21:00:00Z',
+            actorUserId: 7,
+            actorName: 'synthetic-staff',
+            actorFullName: null,
+            targetType: 'participant',
+            targetId: '24',
+            action: 'update',
+            changedFields: ['birthDate'],
+          },
         ],
-        total: 1,
+        total: 2,
       });
     fixture.detectChanges();
     expect(element.querySelector('tbody')?.textContent).toContain('Demonstration Participant (synthetic-staff)');
     expect(element.querySelector('tbody')?.textContent).toContain('#23');
+    expect(element.querySelector('thead')?.textContent).toContain('Ændring');
+    expect(element.querySelectorAll('tbody tr')[0]?.textContent).toContain('—');
+    expect(element.querySelectorAll('tbody tr')[1]?.textContent).toContain('Fødselsdato');
     expect(element.querySelector('#log-level')).toBeNull();
   });
 });
