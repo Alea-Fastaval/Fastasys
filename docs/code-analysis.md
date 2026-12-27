@@ -1,18 +1,23 @@
-# Code analysis: proposed rollout
+# Code analysis and architecture enforcement
 
-Keep static analysis separate from test evidence. A code scanner can flag a suspicious pattern; it cannot tell whether Fastaval assigns the right people to a room or whether a test would catch the wrong assignment.
+Static analysis is one source of evidence, not proof of good architecture or correct business behavior. Use the existing [.NET SDK analyzers](https://learn.microsoft.com/en-us/dotnet/fundamentals/productivity/code-analysis), [Angular/TypeScript ESLint](../frontend/eslint.config.mjs), compiler checks and test suite first. Do not introduce a separate analysis project, scanner or custom CI script unless a particular rule and its verification justify the extra maintenance.
+
+## Existing checks and incremental adoption
+
+- Backend formatting, compiler/SDK analyzers, build, tests and EF migration checks run in the existing CI. Frontend formatting, Angular/TypeScript lint, tests and build run there too. Backend and frontend coverage reports inform reviews; there is no percentage threshold.
+- [PR #311](https://github.com/Alea-Fastaval/Fastasys/pull/311) proposes a transitional module rule in the existing xUnit suite with Microsoft's stable Roslyn APIs. It does not enforce the complete architecture, and is separate from this documentation change.
+- Prefer C# project references and access modifiers for real backend module boundaries. For frontend imports, extend the existing ESLint configuration using standard [no-restricted-imports](https://eslint.org/docs/latest/rules/no-restricted-imports) rules where suitable. Verify with both allowed and deliberately forbidden examples, including aliased and relative imports.
+- Baseline existing debt explicitly when a new rule is introduced. Block new violations, not the entire legacy backlog; verify that resolving an exemption lets us remove it, and that changing an exemption does not silently bypass the rule. Avoid duplicating one check in multiple jobs. Measure CI impact before requiring additional checks.
+- Review remains necessary for domain meaning, vertical-slice cohesion, dependency direction, authorization and test quality. See [architecture](architecture.md) for the ordered implementation steps and [engineering standards](engineering-standards.md) for evidence required.
+
+## Additional scanners: free/open-source project only
 
 | Option | Role in Fastasys | Cost and setup |
 | --- | --- | --- |
-| GitHub Code Quality | Maintainability and reliability findings in GitHub; recommended first pilot | [GitHub's billing docs](https://docs.github.com/en/billing/concepts/product-billing/github-code-quality) explicitly allow public organization repositories without a paid plan. AI findings and assignment to Copilot have separate billing checks. Use standard GitHub-hosted runners and check the enablement screen before saving. |
-| GitHub code scanning with CodeQL | Security-oriented analysis; a separate feature even though Code Quality uses the CodeQL engine | [Available for public repositories](https://docs.github.com/en/code-security/concepts/code-scanning/code-scanning). Consider separately; do not count security scans as a test-quality or maintainability gate. |
-| SonarQube Cloud OSS | Alternative if GitHub's reports are missing a useful view or language coverage | [Sonar's OSS plan](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans) documents branch and PR analysis for public projects. Verify eligibility and authorize the GitHub App separately before connecting. Do not self-host or run both tools by default. |
+| GitHub code scanning with CodeQL | Security-oriented analysis; a maintainer has reported enabling default setup. Verify its actual results separately from code-quality or architecture rules. | [Available for public repositories](https://docs.github.com/en/code-security/concepts/code-scanning/code-scanning). Do not count security scans as test-quality evidence. |
+| GitHub Code Quality | Optional future maintainability/reliability pilot, distinct from CodeQL security scanning. | [GitHub's billing docs](https://docs.github.com/en/billing/concepts/product-billing/github-code-quality) describe public repository eligibility and separate costs for AI features. The enablement screen must confirm zero incremental cost; do not activate any paid product or AI option. |
+| SonarQube Cloud OSS | Alternative if existing checks and GitHub results leave concrete gaps in maintainability analysis. | [Sonar's OSS plan](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans) documents branch and PR analysis for public projects. Verify eligibility and authorize the GitHub App separately before connecting. Do not self-host or run both tools by default. |
 
-## Phase 1: baseline, then observe
+If a maintainer later approves a free quality-scanner pilot, establish a default-branch baseline, inspect representative frontend/backend PRs and record actionable findings, false positives and turnaround before considering a blocking gate. Avoid AI scans and auto-remediation; do not enable billing. Target new actionable findings, not legacy backlog or an arbitrary line-coverage target.
 
-1. Review the [engineering standards](engineering-standards.md) first. Leave current lint, tests and coverage unchanged.
-2. After agreement on the standards, a maintainer can open [Fastasys repository settings](https://github.com/Alea-Fastaval/Fastasys/settings), then **Security → Code quality**. Follow [GitHub's enablement guide](https://docs.github.com/en/code-security/how-tos/maintain-quality-code/enable-code-quality). Confirm the repo-only scope, standard hosted runners and zero paid commitment. Check which of C# and JavaScript/TypeScript the settings offer and verify both in the scan results; do not assume coverage imports or language analysis work until seen.
-3. Keep AI scanning, paid features, automated remediation and merge rules off. Let the default-branch scan establish a baseline and inspect a few representative frontend and backend PRs. Record useful findings, false positives and PR turnaround, rather than equating a long findings list with success.
-4. Continue only if maintainers find the signal useful. If a stricter rule is later justified, propose it separately and target actionable new findings, not legacy backlog or an arbitrary line-coverage target. Leave the existing ReportGenerator reports in place. If the pilot is noisy, disable it rather than running a second scanner in parallel.
-
-No tooling, billing, repository settings, or CI change is part of this proposal.
+No tool installation, billing, repository settings, or CI change is part of this agreement's documentation PR.
