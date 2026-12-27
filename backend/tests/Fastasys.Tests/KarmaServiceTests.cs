@@ -1,3 +1,8 @@
+using Fastasys.ApiService.Modules.Activities.Runs;
+using Fastasys.ApiService.Modules.Activities.Karma;
+using Fastasys.ApiService.Modules.Activities.Catalog;
+using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.Tests.testHelpers;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -188,9 +193,9 @@ public class KarmaServiceTests
         db.AddRange(freeRoom, otherRoom);
         await db.SaveChangesAsync(Ct);
         var karma = new KarmaService(db);
-        var runs = new RunsController(db, NullLogger<RunsController>.Instance, karma)
+        var runs = new RunsController(db, NullLogger<RunsController>.Instance, karma, TestRoomFacts.Booking(db))
         { ControllerContext = TeamPlacementTestContext.Create() };
-        var activities = new ActivitiesController(db, NullLogger<ActivitiesController>.Instance, karma)
+        var activities = new ActivitiesController(db, NullLogger<ActivitiesController>.Instance, karma, TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db))
         { ControllerContext = TeamPlacementTestContext.Create() };
         static RunDto RunValue(ActionResult<RunDto> value) =>
             Assert.IsType<RunDto>(Assert.IsType<OkObjectResult>(value.Result).Value);

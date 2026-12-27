@@ -5,7 +5,7 @@ import { Subscription } from 'rxjs';
 import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { formatConventionDateTime } from '../participant-format';
+import { formatConventionDateTime } from '@shared/utils';
 
 interface SheetActivity {
   title: string;

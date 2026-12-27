@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
 

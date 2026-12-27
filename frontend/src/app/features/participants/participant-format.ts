@@ -1,5 +1,4 @@
 import { PreferredLanguage } from '@shared/types';
-import { formatClock, toConventionTime } from '@shared/utils';
 
 // The stored value when the participant hasn't given their pronouns yet (the column's default). The previous system showed it as
 // "Ingen" and let staff choose it; since 2026-11-21 it is shown blank and can't be chosen, because nobody has no
@@ -75,24 +74,9 @@ export function formatBirthDate(date: string | null): string {
   return `${day}-${month}-${year}`;
 }
 
-// The previous system "Tilmeldt": date('Y-m-d') in Danish time
-export function formatConventionDate(instant: string): string {
-  const time = toConventionTime(instant);
-  return `${time.year}-${pad(time.month)}-${pad(time.day)}`;
-}
-
-// The previous system "Checked in": date('Y-m-d H:i') in Danish time
-export function formatConventionDateTime(instant: string): string {
-  return `${formatConventionDate(instant)} ${formatClock(toConventionTime(instant))}`;
-}
-
 // The previous system sorts countries, organizer areas and games with utf8mb4_danish_ci (æ, ø, å after z)
 const danish = new Intl.Collator('da');
 
 export function sortByDanish<T>(items: readonly T[], name: (item: T) => string): T[] {
   return [...items].sort((a, b) => danish.compare(name(a), name(b)));
-}
-
-function pad(value: number): string {
-  return value.toString().padStart(2, '0');
 }

@@ -1,0 +1,2 @@
+# No existing forbidden pairs remain in the Activities/Hero Force pilot.
+# Do not add new violations here.

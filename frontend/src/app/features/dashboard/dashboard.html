@@ -1,5 +1,12 @@
 <div class="page-container">
-  @if (loading()) {
+  @if (data()) {
+  <div class="live-actions">
+    @if (!liveConnected() || stale()) {
+    <span class="muted" role="status">{{ 'dashboard.liveUnavailable' | translate }}</span>
+    }
+    <app-button (click)="load()">{{ 'dashboard.refresh' | translate }}</app-button>
+  </div>
+  } @if (loading()) {
   <p role="status">{{ 'dashboard.loading' | translate }}</p>
   } @else if (data(); as stats) {
   <div class="dashboard-grid">

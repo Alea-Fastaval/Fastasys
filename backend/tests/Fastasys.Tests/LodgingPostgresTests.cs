@@ -1,8 +1,15 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Lodging.Groups;
+using Fastasys.ApiService.Modules.Lodging.Assignments;
+using Fastasys.ApiService.Modules.Lodging.Planning;
+using Fastasys.ApiService.Modules.Lodging.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
+using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +23,7 @@ public sealed class LodgingPostgresTests
     public async Task ConcurrentPlannerRequestsCannotOverbookFinalBed()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         var night = new DateOnly(2027, 3, 24);
         var convention = Options.Create(new ConventionOptions { Start = night, End = night.AddDays(1) });
         var room = new Room { Name = "Hall", AllowsSleeping = true, SleepingCapacity = 1, LodgingRoomType = "regular" };
@@ -25,7 +32,6 @@ public sealed class LodgingPostgresTests
 
         await using (var setup = new FastasysDbContext(database.Options))
         {
-            await setup.Database.MigrateAsync(ct);
             Assert.False(setup.Database.HasPendingModelChanges());
             Assert.Equal(2, await setup.Privileges.CountAsync(item => item.Key == "lodging_edit" || item.Key == "lodging_view", ct));
             var ticket = new TicketType { Kind = TicketKind.Sleeping, Day = night, Name = "Wednesday night" };
@@ -38,7 +44,7 @@ public sealed class LodgingPostgresTests
 
         await using var db1 = new FastasysDbContext(database.Options);
         await using var db2 = new FastasysDbContext(database.Options);
-        LodgingController Planner(FastasysDbContext db) => new(db, convention)
+        LodgingController Planner(FastasysDbContext db) => new(ParticipantModuleTestServices.Resolve<LodgingQueries>(db, convention), ParticipantModuleTestServices.Resolve<SaveLodgingAssignments>(db, convention), ParticipantModuleTestServices.Resolve<ApplyDefaultLodging>(db, convention), ParticipantModuleTestServices.Resolve<ChangeLodgingGroup>(db, convention))
         {
             ControllerContext = new()
             {

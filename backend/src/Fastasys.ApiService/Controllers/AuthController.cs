@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Services;
@@ -8,7 +9,7 @@ namespace Fastasys.ApiService.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AuthController(IAuthService authService, FastasysDbContext db) : ControllerBase
+public class AuthController(IAuthService authService, FastasysDbContext db, IOutletMembershipFacts outlets) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -67,7 +68,7 @@ public class AuthController(IAuthService authService, FastasysDbContext db) : Co
                 username,
                 email,
                 roles,
-                privileges = await EffectivePrivileges.ForSessionAsync(db, User, ct),
+                privileges = await EffectivePrivileges.ForSessionAsync(db, outlets, User, ct),
             }
         );
     }

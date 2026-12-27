@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Outlets.Contracts;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -9,7 +10,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Fastasys.ApiService.Services;
 
-public class AuthService(FastasysDbContext db, IConfiguration configuration) : IAuthService
+public class AuthService(FastasysDbContext db, IConfiguration configuration, IOutletMembershipFacts outlets) : IAuthService
 {
     public async Task<AuthResponseDto?> LoginAsync(LoginDto dto)
     {
@@ -80,7 +81,7 @@ public class AuthService(FastasysDbContext db, IConfiguration configuration) : I
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var roles = user.UserRoles.Select(ur => ur.Role.Name).Distinct().ToList();
-        var privileges = await EffectivePrivileges.ForUserAsync(db, user);
+        var privileges = await EffectivePrivileges.ForUserAsync(outlets, user);
 
         var claims = new List<Claim>
         {

@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Wear.Distribution;
 using System.Data.Common;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
@@ -16,9 +18,8 @@ public class WearHandoutPostgresTests
     [PostgresFact]
     public async Task OnlyOneConcurrentConfirmationWinsAndAnOldUndoCannotRevertAReissue()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
 
         var participant = new Participant
         {
@@ -90,7 +91,7 @@ public class WearHandoutPostgresTests
     }
 
     private static WearHandoutController Controller(FastasysDbContext db) =>
-        new(db, NullLogger<WearHandoutController>.Instance);
+        new(new WearHandoutOperations(db, NullLogger<WearHandoutController>.Instance, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db)));
 
     private static WearHandoutReviewDto Success(ActionResult<WearHandoutReviewDto> result) =>
         Assert.IsType<WearHandoutReviewDto>(Assert.IsType<OkObjectResult>(result.Result).Value);

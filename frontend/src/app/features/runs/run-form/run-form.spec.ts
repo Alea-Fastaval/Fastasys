@@ -6,7 +6,8 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { describe, afterEach, it, expect, vi } from 'vitest';
 import { Run, RunRoom } from '@shared/types';
 import { Notifications } from '@shared/components';
-import { RunFormComponent, roomLabel } from './run-form';
+import { RunFormComponent } from './run-form';
+import { roomLabel } from '@features/resources/rooms/public-api';
 
 const run: Run = {
   id: 7,

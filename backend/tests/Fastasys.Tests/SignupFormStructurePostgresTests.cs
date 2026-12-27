@@ -1,6 +1,11 @@
+using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -16,9 +21,8 @@ public class SignupFormStructurePostgresTests
     [PostgresFact]
     public async Task AdminAndPublicFormUseSavedOrderAndRetainTheOriginalDefinitions()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         SignupFormSeed.Seed(db);
         var admin = new SignupFormController(db, NullLogger<SignupFormController>.Instance);
         var before = Value(await admin.GetPages(Ct));
@@ -59,13 +63,7 @@ public class SignupFormStructurePostgresTests
         Assert.True(JsonNode.DeepEquals(practicalDefinition, afterDefinition));
 
         using var guard = new SignupPasswordGuard(Options.Create(new SignupClientOptions()));
-        var publicForm = new SignupController(
-            readDb,
-            Options.Create(new ConventionOptions()),
-            TimeProvider.System,
-            guard,
-            NullLogger<SignupController>.Instance
-        );
+        var publicForm = SignupModuleTestServices.Create(readDb, Options.Create(new ConventionOptions()), TimeProvider.System, guard);
         var publicPages = Value(await publicForm.GetPages(Ct));
         Assert.NotEmpty(publicPages);
         Assert.Equal(created.Key, publicPages[0].Key);

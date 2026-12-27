@@ -1,13 +1,18 @@
+using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Net;
-using System.Text;
 using System.Text.Json.Nodes;
+using System.Text;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -94,13 +99,8 @@ public class SignupSubmitTests(TestWebApplicationFactory factory) : IClassFixtur
     }
 
     private static SignupController Signup(FastasysDbContext db) =>
-        new(
-            db,
-            Options.Create(Convention),
-            new TestClock(OnTime),
-            new SignupPasswordGuard(Options.Create(new SignupClientOptions())),
-            NullLogger<SignupController>.Instance
-        );
+        SignupModuleTestServices.Create(db, Options.Create(Convention), new TestClock(OnTime),
+            new SignupPasswordGuard(Options.Create(new SignupClientOptions())));
 
     private static JsonObject ValidSignup() =>
         new()

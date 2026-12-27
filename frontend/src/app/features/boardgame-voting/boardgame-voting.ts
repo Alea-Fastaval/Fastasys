@@ -1,23 +1,10 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Button, Card, Table, type TableColumn } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 
-interface BoardgameVotingRow {
-  gameId: number;
-  title: string;
-  place: number | null;
-  firstPreferences: number;
-  ballotAppearances: number;
-}
-
-interface BoardgameVotingResults {
-  year: number | null;
-  ballotCount: number;
-  rows: BoardgameVotingRow[];
-}
+import { BoardgameVotingApi, BoardgameVotingRow, BoardgameVotingResults } from './boardgame-voting-api';
 
 @Component({
   selector: 'app-boardgame-voting',
@@ -31,7 +18,7 @@ interface BoardgameVotingResults {
   `,
 })
 export class BoardgameVotingComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(BoardgameVotingApi);
   private readonly i18n = inject(TranslationService);
   private readonly untilDestroyed = takeUntilDestroyed<BoardgameVotingResults>();
   protected readonly results = signal<BoardgameVotingResults | null>(null);
@@ -69,8 +56,8 @@ export class BoardgameVotingComponent implements OnInit {
     if (this.loading()) return;
     this.loading.set(true);
     this.loadError.set(false);
-    this.http
-      .get<BoardgameVotingResults>('/api/boardgame-voting/results')
+    this.api
+      .results()
       .pipe(this.untilDestroyed)
       .subscribe({
         next: results => {

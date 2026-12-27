@@ -137,18 +137,12 @@ describe('ParticipantActionsComponent', () => {
     expect(checkedIn()).toBe(0);
   });
 
-  it('says "Deltageren skal betale {x} ekstra" or "Deltageren skal have {x} tilbage"', async () => {
-    const { component } = await render(editorView);
-
-    expect(component.outstandingText(150)).toBe('participants.checkIn.pay');
-    expect(component.outstandingText(-150)).toBe('participants.checkIn.refund');
-  });
-
   it('asks the API to note the payment after "Marker betalt og fortsæt"', async () => {
     const { fixture, element, checkedIn } = await render({ ...editorView, price: { ...price, checkInTotal: 600 } });
 
     button(element, 'checkIn')?.click();
     fixture.detectChanges();
+    expect(element.querySelector('.check-in-prompt h2')?.textContent?.trim()).toBe('participants.checkIn.pay');
     element.querySelector<HTMLButtonElement>('.check-in-prompt app-button.mark-paid button')?.click();
     const request = http.expectOne('/api/participants/7/check-in');
     expect(request.request.body).toEqual({ addPaymentNote: true });

@@ -1,10 +1,11 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Modules.Communications.Templates;
+using Fastasys.ApiService.Modules.Communications.Notifications;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -14,17 +15,6 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
     private const string Payment = Url + "/payment-confirmation";
     private const string EditPrivilege = "email_template_edit";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    [PostgresFact]
-    public async Task ProductionMigrationRegistersViewPrivilegeWithoutAssigningIt()
-    {
-        await using var testDb = await PostgresTestDatabase.CreateAsync(Ct);
-        await using var db = new FastasysDbContext(testDb.Options);
-        await db.Database.MigrateAsync(Ct);
-
-        var right = await db.Privileges.SingleAsync(x => x.Key == "email_template_view", Ct);
-        Assert.False(await db.RolePrivileges.AnyAsync(grant => grant.PrivilegeId == right.Id, Ct));
-    }
 
     [Fact]
     public async Task DeniesAnonymousAndNonEditorsForAllEndpoints()
@@ -106,6 +96,9 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
     public async Task PreviewRendersSampleTextWithoutSavingOrUsingParticipantData()
     {
         using var client = await ClientAsync(EditPrivilege);
+        var mock = factory.Services.GetRequiredService<IMockNotificationService>();
+        var emailCount = mock.GetSentEmails().Count;
+        var smsCount = mock.GetSentSms().Count;
         var result = await client.PostAsJsonAsync(
             Payment + "/da/preview",
             new { subject = "På forhånd tak", body = "<b>{{firstName}}</b>, betalingen var {{amount}} kr." },
@@ -116,6 +109,8 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
         Assert.NotNull(preview);
         Assert.Equal("<b>Alex Example</b>, betalingen var 500 kr.", preview.Body);
         Assert.Equal(0, (await client.GetFromJsonAsync<EmailTemplateDetail>(Payment + "/da", Ct))!.Revision);
+        Assert.Equal(emailCount, mock.GetSentEmails().Count);
+        Assert.Equal(smsCount, mock.GetSentSms().Count);
     }
 
     [Fact]
@@ -200,7 +195,7 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
     }
 
     [PostgresFact]
-    public async Task MigrationMakesPrivilegeAssignableAndPersistsIndependentTemplateRevisions()
+    public async Task MigrationRegistersViewAndEditWithoutGrantingThemAndPersistsIndependentTemplateRevisions()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
         await using (var db = new FastasysDbContext(database.Options))
@@ -208,6 +203,8 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
             await db.Database.MigrateAsync(Ct);
             Assert.Single(await db.Privileges.Where(p => p.Key == EditPrivilege).ToListAsync(Ct));
             Assert.False(await db.RolePrivileges.AnyAsync(r => r.Privilege.Key == EditPrivilege, Ct));
+            var viewRight = await db.Privileges.SingleAsync(x => x.Key == "email_template_view", Ct);
+            Assert.False(await db.RolePrivileges.AnyAsync(grant => grant.PrivilegeId == viewRight.Id, Ct));
             var controller = new EmailTemplatesController(db);
             var result = await controller.Update(
                 "payment-confirmation",
@@ -225,32 +222,6 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
         Assert.Equal("en", saved.Language);
     }
 
-    private async Task<HttpClient> ClientAsync(string privilege)
-    {
-        var username = $"email-template-{Guid.NewGuid():N}";
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        var role = new Role { Name = username };
-        role.RolePrivileges.Add(
-            new RolePrivilege
-            {
-                Privilege = new Privilege { Key = privilege, Name = privilege },
-            }
-        );
-        var user = new User
-        {
-            Username = username,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("test-only-password", workFactor: 4),
-            IsActive = true,
-        };
-        user.UserRoles.Add(new UserRole { Role = role });
-        db.Users.Add(user);
-        await db.SaveChangesAsync(Ct);
-        var auth = await scope
-            .ServiceProvider.GetRequiredService<IAuthService>()
-            .LoginAsync(new(username, "test-only-password"));
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
-        return client;
-    }
+    private Task<HttpClient> ClientAsync(string privilege) =>
+        new TestHelper(factory).CreateClientAsync(privilege, password: "test-only-password");
 }

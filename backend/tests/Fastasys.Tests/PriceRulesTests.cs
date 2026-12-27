@@ -1,5 +1,10 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.Data.Entities;
-using static Fastasys.ApiService.Services.PriceRules;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
+using static Fastasys.ApiService.Modules.Food.Contracts.MealPriceRules;
+using static Fastasys.ApiService.Modules.Tickets.Contracts.TicketPriceRules;
+using static Fastasys.ApiService.Modules.Activities.Contracts.PriceRules;
 
 namespace Fastasys.Tests;
 
@@ -16,7 +21,7 @@ public class PriceRulesTests
     private static FoodOrder Dinner(int day, decimal price = 60m, int quantity = 1, int foodTypeId = 2) =>
         new(Day(day), foodTypeId, price, MealPeriod.Dinner, quantity);
 
-    private static readonly TicketRow[] Tickets =
+    private static readonly TicketPriceFact[] Tickets =
     [
         new(TicketKind.Entrance, 400),
         new(TicketKind.Entrance, 120),
@@ -74,7 +79,7 @@ public class PriceRulesTests
     [MemberData(nameof(SignupKinds))]
     public void TheSignupKinds_AreEntranceOrOther(TicketKind kind, bool isEntrance)
     {
-        TicketRow[] tickets = [new(kind, 100)];
+        TicketPriceFact[] tickets = [new(kind, 100)];
 
         Assert.Equal(isEntrance ? 100 : 0, Entry(tickets));
         Assert.Equal(0, Alea(tickets));
@@ -86,7 +91,7 @@ public class PriceRulesTests
     public void EveryKind_IsCountedOnExactlyOneLine()
     {
         // A kind added later must not fall between the lines
-        TicketRow[] tickets = [.. Enum.GetValues<TicketKind>().Select(kind => new TicketRow(kind, 10))];
+        TicketPriceFact[] tickets = [.. Enum.GetValues<TicketKind>().Select(kind => new TicketPriceFact(kind, 10))];
 
         Assert.Equal(tickets.Sum(t => t.Price), Entry(tickets) + Alea(tickets) + Other(tickets));
     }
@@ -211,7 +216,7 @@ public class PriceRulesTests
     [Fact]
     public void Wear_MultipliesEachPriceByItsAmount()
     {
-        Assert.Equal(2 * 100 + 250, Wear([new WearOrder(100, 2), new WearOrder(250, 1)]));
+        Assert.Equal(2 * 100 + 250, WearPriceRules.Total([new WearOrderPrice(100, 2), new WearOrderPrice(250, 1)]));
     }
 
     [Fact]
@@ -235,7 +240,7 @@ public class PriceRulesTests
     {
         Assert.Equal(0, Entry([]));
         Assert.Equal(0, Food([], financialSupport: true));
-        Assert.Equal(0, Wear([]));
+        Assert.Equal(0, WearPriceRules.Total([]));
         Assert.Equal(0, Activities([]));
     }
 }

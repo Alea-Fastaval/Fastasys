@@ -10,7 +10,7 @@ The pilot creates a synthetic debtor using `POST /api/member?version=1` with a s
 
 The database reserves a pending attempt before communicating with the provider; the debtor and invoice IDs are stored separately from the local reference. Repeat requests can retrieve the existing unpaid invoice via `GET /api/invoice/id/{id}?version=1` if its amount remains valid and payment history shows no matching entries. Ambiguous writes are not retried. The stored account reference prevents accidentally reusing an existing invoice when an operator changes account configuration. One outstanding attempt is allowed per participant for the pilot.
 
-The authenticated status endpoint reads `GET /api/payments/startdate/{from}/enddate/{to}?version=1` within the documented 31-date maximum. One matching recorded payment of the exact amount, same debtor and invoice is reported as evidence; mismatched, partial, duplicated, refunded or ambiguous entries need review. The documentation does not establish a per-entry currency, transaction ID, signed webhook, settlement or fees contract. It is not safe to post automatically from this evidence. The local status stays Pending and `Participant.AmountPaid` is never changed. Returning from the hosted page cannot mark a registration paid.
+The active-Admin status endpoint reads `GET /api/payments/startdate/{from}/enddate/{to}?version=1` within the documented 31-date maximum. One matching recorded payment of the exact amount, same debtor and invoice is reported as evidence; mismatched, partial, duplicated, refunded or ambiguous entries need review. The documentation does not establish a per-entry currency, transaction ID, signed webhook, settlement or fees contract. It is not safe to post automatically from this evidence. The local status stays Pending and `Participant.AmountPaid` is never changed. Returning from the hosted page cannot mark a registration paid.
 
 ## Isolated test setup
 
@@ -25,11 +25,11 @@ The authenticated status endpoint reads `GET /api/payments/startdate/{from}/endd
    - `OnlinePaymentPilot__ForeningLet__ActivityId`: the internal test activity ID.
    - `OnlinePaymentPilot__ForeningLet__ApiUsername` and `OnlinePaymentPilot__ForeningLet__ApiPassword`: privately supplied API credentials.
 
-If any mandatory configuration is missing, the endpoint fails closed. Keep `Enabled` false outside this pilot. No production config is changed by the implementation.
+If any mandatory configuration is missing, the endpoint fails closed. The API refuses this pilot in the Production host environment even if the configuration is set to enabled. Keep `Enabled` false outside this pilot. No production config is changed by the implementation.
 
 ## Exercise the pilot
 
-- In the existing API reference, authenticate as Admin and call `POST /api/payments/create` with `{"participantId": <synthetic id>}`. The server calculates the amount from the current registration, less the canonical recorded balance. It returns a Pending attempt, local transaction ID and checkout URL. Open the URL only in the confirmed test environment and use the provider's approved test payment mechanism. Do not share the checkout link.
+- In the existing API reference, authenticate as an active Admin (a revoked Admin role invalidates pilot access even with an older token) and call `POST /api/payments/create` with `{"participantId": <synthetic id>}`. The server calculates the amount from the current registration, less the canonical recorded balance. It returns a Pending attempt, local transaction ID and checkout URL. Open the URL only in the confirmed test environment and use the provider's approved test payment mechanism. Do not share the checkout link.
 - Query `GET /api/payments/{transactionId}/status` as Admin before and after the test. The status shows the local attempt and separate provider evidence, not a financial posting. An unsigned callback or browser redirect has no effect.
 - Repeating the create call must not create another member or invoice. After an uncertain response, verify in the provider's test association using the local reference; do not clear a pending row or retry provider writes while the earlier invoice may be payable.
 - Test cancellation, an unavailable provider, and an exact test payment. Verify the provider's amount, invoice reference, currency semantics and debtor. Reconcile a test refund/fee/payout with the same invoice and confirm the provider's durable transaction IDs and settlement semantics with ForeningLet and finance.

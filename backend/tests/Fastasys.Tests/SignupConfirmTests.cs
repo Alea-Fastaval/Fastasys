@@ -1,8 +1,24 @@
+using Fastasys.ApiService.Modules.Activities.Schedules;
+using Fastasys.ApiService.Modules.Signup.Settings;
+using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.ReadProjections.Signup;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
+using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Modules.Lodging.Groups;
+using Fastasys.ApiService.Modules.Lodging.Assignments;
+using Fastasys.ApiService.Modules.Lodging.Planning;
+using Fastasys.ApiService.Modules.Lodging.Contracts;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Participants.Profile;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
+using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -158,14 +174,7 @@ public class SignupConfirmTests
         };
 
     private SignupController Signup(FastasysDbContext db, SignupQuoteAccess? quoteAccess = null) =>
-        new(
-            db,
-            Options.Create(Convention),
-            clock,
-            guard,
-            NullLogger<SignupController>.Instance,
-            quoteAccess: quoteAccess
-        );
+        SignupModuleTestServices.Create(db, Options.Create(Convention), clock, guard, quoteAccess: quoteAccess);
 
     private static JsonObject NewSignup() =>
         JsonNode
@@ -232,7 +241,7 @@ public class SignupConfirmTests
             Email = $"p{id}@example.invalid",
             BirthDate = new DateOnly(1990, 5, 1),
             Pronouns = "ask",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+            PasswordHash = TestHelper.GetSeedPasswordHash(password),
             AmountPaid = 100,
         };
         db.Participants.Add(participant);
@@ -487,7 +496,7 @@ public class SignupConfirmTests
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
 
-        var signupController = new SignupController(db, dates, clock, guard, NullLogger<SignupController>.Instance);
+        var signupController = SignupModuleTestServices.Create(db, dates, clock, guard);
         async Task<int> Register(string email, JsonObject entry)
         {
             var signup = NewSignup();
@@ -505,7 +514,7 @@ public class SignupConfirmTests
         }
 
         var fullStayGuest = await Register("partout@example.invalid", new JsonObject { ["sleeping:partout"] = "on" });
-        var planner = new LodgingController(db, dates)
+        var planner = new LodgingController(ParticipantModuleTestServices.Resolve<LodgingQueries>(db, dates), ParticipantModuleTestServices.Resolve<SaveLodgingAssignments>(db, dates), ParticipantModuleTestServices.Resolve<ApplyDefaultLodging>(db, dates), ParticipantModuleTestServices.Resolve<ChangeLodgingGroup>(db, dates))
         {
             ControllerContext = new ControllerContext
             {
@@ -537,7 +546,7 @@ public class SignupConfirmTests
         // A terminal cleanup Monday is never a statistics column. Even if configured, a Monday
         // sleeping ticket remains available to the planner under the existing rules.
         var monday = lastDay.AddDays(1);
-        var mondayPlanner = new LodgingController(db, Options.Create(new ConventionOptions { Start = Convention.Start, End = monday }))
+        var mondayPlanner = new LodgingController(ParticipantModuleTestServices.Resolve<LodgingQueries>(db, Options.Create(new ConventionOptions { Start = Convention.Start, End = monday })), ParticipantModuleTestServices.Resolve<SaveLodgingAssignments>(db, Options.Create(new ConventionOptions { Start = Convention.Start, End = monday })), ParticipantModuleTestServices.Resolve<ApplyDefaultLodging>(db, Options.Create(new ConventionOptions { Start = Convention.Start, End = monday })), ParticipantModuleTestServices.Resolve<ChangeLodgingGroup>(db, Options.Create(new ConventionOptions { Start = Convention.Start, End = monday })))
         {
             ControllerContext = planner.ControllerContext,
         };
@@ -558,7 +567,7 @@ public class SignupConfirmTests
             new(fullStayGuest, lastDay, hallOne.Id, "assigned"),
         ]), Ct)).Result);
 
-        var sheet = new ParticipantSheetController(db, dates);
+        var sheet = new ParticipantSheetController(db, ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, dates));
         Assert.Empty((await sheet.Get(guest, Ct)).Value!.Lodging);
         var saved = await planner.UpdateAssignments(new([
             new(guest, Convention.Start.Value, hallOne.Id, "assigned"),
@@ -688,6 +697,53 @@ public class SignupConfirmTests
         Assert.Null(response.Info);
         Assert.Empty(await db.Participants.ToListAsync(Ct));
         Assert.Null((await db.SignupSubmissions.SingleAsync(Ct)).ConfirmedAt);
+    }
+
+    [PostgresFact]
+    public async Task ConfirmationReevaluatesCancelledRunAfterWaitingForItsLock()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var setup = await FormAsync(database.Options);
+        var token = await SubmitAsync(setup, NewSignup());
+
+        // Hold the exact schedule transaction used by cancellation. Confirmation must wait
+        // after locking its submission, then reject based on the committed cancellation.
+        await using var cancellation = new FastasysDbContext(database.Options);
+        await using var held = await ScheduleWriteLock.AcquireAsync(cancellation, Schedule);
+        (await cancellation.Schedules.SingleAsync(row => row.Id == Schedule, Ct)).CancelledAt = OnTime;
+        await cancellation.SaveChangesAsync(Ct);
+
+        var signal = new ConfirmScheduleLockAttempt();
+        await using var reader = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>(database.Options)
+            .AddInterceptors(signal).Options);
+        var pending = ConfirmAsync(reader, token);
+        await signal.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.False(pending.IsCompleted);
+        await held!.CommitAsync(Ct);
+
+        var (status, response) = await pending.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.Equal(StatusCodes.Status400BadRequest, status);
+        Assert.NotEmpty(response.Result.Errors);
+        Assert.Null(response.Info);
+        await using var verify = new FastasysDbContext(database.Options);
+        Assert.Empty(await verify.Participants.AsNoTracking().ToListAsync(Ct));
+        Assert.Empty(await verify.ScheduleSignups.AsNoTracking().ToListAsync(Ct));
+        Assert.Null((await verify.SignupSubmissions.SingleAsync(row => row.Token == token, Ct)).ConfirmedAt);
+    }
+
+    private sealed class ConfirmScheduleLockAttempt : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> NonQueryExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM schedule", StringComparison.Ordinal)
+                && command.CommandText.Contains("FOR UPDATE", StringComparison.Ordinal))
+                Started.TrySetResult();
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
     }
 
     [Fact]

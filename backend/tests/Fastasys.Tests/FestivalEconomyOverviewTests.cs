@@ -1,3 +1,8 @@
+using Fastasys.ApiService.Modules.Finance.Reporting;
+using Fastasys.ApiService.Modules.Finance.Domain;
+using Fastasys.ApiService.Modules.Finance.Budgets;
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Security.Claims;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
@@ -17,19 +22,18 @@ public class FestivalEconomyOverviewTests
     public async Task HistoryAndActualExpensesOnlyUseApprovedBudgetsAndUnreversedReceipts()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(ct);
         var manager = new User { Username = "overview-hag", Email = "overview-hag@example.test" };
         manager.UserRoles.Add(new UserRole { Role = new Role { Name = "Admin" } });
         var ordinary = new User { Username = "overview-denied", Email = "overview-denied@example.test" };
         db.AddRange(manager, ordinary);
         await db.SaveChangesAsync(ct);
         var options = Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) });
-        var dashboard = new FestivalEconomyOverviewController(db, options) { ControllerContext = Principal(ordinary.Id) };
+        var dashboard = new FestivalEconomyOverviewController(db, options, ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Principal(ordinary.Id) };
         Assert.IsType<ForbidResult>(await dashboard.Get(ct));
         dashboard.ControllerContext = Principal(manager.Id);
-        var editor = new FestivalBudgetController(db, options) { ControllerContext = Principal(manager.Id) };
+        var editor = new FestivalBudgetController(db, options, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Principal(manager.Id) };
         var line = new BudgetLine(Guid.NewGuid(), "Drikkevarer", "Juice", "expense", 10, 90m, "required", null);
         var income = line with { Id = Guid.NewGuid(), Post = "Indgang", Title = "Billet", Kind = "income", Quantity = 10, UnitPrice = 120m };
         await Approve(2026, [line with { Id = Guid.NewGuid(), Post = "Barindkøb", Quantity = 3 }]);
@@ -113,7 +117,7 @@ public class FestivalEconomyOverviewTests
 
         async Task<Guid> Approve(int year, BudgetLine[] lines)
         {
-            var atThatFestival = new FestivalBudgetController(db, Options.Create(new ConventionOptions { Start = new DateOnly(year, 3, 24) }))
+            var atThatFestival = new FestivalBudgetController(db, Options.Create(new ConventionOptions { Start = new DateOnly(year, 3, 24) }), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db))
             { ControllerContext = Principal(manager.Id) };
             var proposal = Payload(await atThatFestival.Change(year, 0, new(null, "submit", lines, null), ct));
             var approved = Payload(await atThatFestival.Change(year, 0, new(proposal.GetProperty("stamp").GetGuid(), "approve", null, null), ct));

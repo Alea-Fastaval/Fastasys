@@ -1,11 +1,11 @@
+import { TicketApi } from '../ticket-api';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { TicketType } from '@shared/types';
 import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-import { priceText } from '../../participants/participant-price/participant-price';
+import { priceText } from '@features/payments/public-api';
 import { dayWithDate, hasAudience, hasOwnDay, translatedLongDay } from '../ticket-texts';
 
 // The previous system indgang/entry/:id: (showtype.phtml): Id, Type, Pris and Start, with a "ret/slet" link. The previous system's heading
@@ -18,7 +18,7 @@ import { dayWithDate, hasAudience, hasOwnDay, translatedLongDay } from '../ticke
   styleUrl: './ticket-type-detail.scss',
 })
 export class TicketTypeDetailComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly ticketApi = inject(TicketApi);
   private readonly route = inject(ActivatedRoute);
   private readonly longDay = translatedLongDay(inject(TranslationService));
 
@@ -33,7 +33,7 @@ export class TicketTypeDetailComponent implements OnInit {
 
   public ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
-    this.http.get<TicketType>(`/api/ticket-types/${id}`).subscribe({
+    this.ticketApi.getType(String(id)).subscribe({
       next: type => this.type.set(type),
       error: () => this.notFound.set(true),
     });

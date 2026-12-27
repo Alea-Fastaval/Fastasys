@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Rooms.Attachments;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Fastasys.ApiService.Controllers;

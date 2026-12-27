@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
@@ -11,9 +12,8 @@ public class SignupFormProvisioningPostgresTests
     [PostgresFact]
     public async Task ProvisioningSeedsOnlySignupDefinitionsAndIsSafeToRerunConcurrently()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         var usersBefore = await db.Users.CountAsync(Ct);
         var participantsBefore = await db.Participants.CountAsync(Ct);
         Assert.False((await db.SignupSettings.AsNoTracking().SingleAsync(Ct)).IsOpen);
@@ -35,9 +35,8 @@ public class SignupFormProvisioningPostgresTests
     [PostgresFact]
     public async Task PartialCatalogRequiresOptInAndPreservesCustomPagesAndEdits()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         var seedPages = SignupFormSeed.ReadResources("pages");
         var welcome = seedPages.Single(page => page.Key == "welcome");
         var edited = SignupFormJson.ParsePage(SignupFormSeed.PageFromSeed(welcome.Key, welcome.Json));

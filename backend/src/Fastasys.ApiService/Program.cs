@@ -1,8 +1,11 @@
+using Fastasys.ApiService.Modules.Activities.Authorization;
+using Fastasys.ApiService.Modules.Signup.Confirmation;
+using Fastasys.ApiService.Modules.Participants;
 using Fastasys.ApiService.Security;
 using System.Text;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules;
 using Fastasys.ApiService.Services;
-using Fastasys.ApiService.Services.Payments;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -63,15 +66,7 @@ builder.Services.AddSignupClientAccess(builder.Configuration);
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<AccessPreview>();
 builder.Services.AddDataProtection();
-builder.Services.AddScoped<KarmaService>();
-builder.Services.Configure<OnlinePaymentPilotOptions>(builder.Configuration.GetSection(OnlinePaymentPilotOptions.Section));
-builder.Services.Configure<ForeningLetPaymentOptions>(builder.Configuration.GetSection(ForeningLetPaymentOptions.Section));
-builder.Services.AddHttpClient<IHostedPaymentProvider, ForeningLetPaymentProvider>(client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(30);
-    client.MaxResponseContentBufferSize = 2 * 1024 * 1024;
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
-builder.Services.AddSingleton<IMockNotificationService, MockNotificationService>();
+builder.Services.AddFastasysModules();
 
 // JWT Authentication Setup
 var jwtSecret = builder.Configuration["Jwt:Secret"] ?? "FastasysSuperSecretSecurityKey2026!FormatLengthForHS256";
@@ -106,6 +101,9 @@ builder.Services.AddAuthorizationBuilder()
     // The previous system: Infonaut and Admin check participants in. Here participant editors and the check-in privilege, which the
     // Infonaut role gets (agreed 2026-12-08).
     .AddPolicy("CheckIn", "participant_edit", "checkin_edit")
+    .AddPolicy("CheckInLiveView", policy => policy.RequireAuthenticatedUser()
+        .RequireClaim("iss", builder.Configuration["Jwt:Issuer"] ?? "Fastasys")
+        .RequireClaim("aud", builder.Configuration["Jwt:Audience"] ?? "FastasysClients"))
     .AddPolicy("ActivityView", "activity_view", "activity_edit", TeamPlacementAccess.Privilege)
     .AddPolicy(TeamPlacementAccess.Policy, TeamPlacementAccess.Privilege)
     .AddPolicy("ActivityManagement", "activity_edit")
@@ -214,6 +212,7 @@ app.UseAuthorization();
 // Map controllers first so endpoint routing metadata is available
 app.MapControllers();
 app.MapHealthChecks("/health");
+app.MapCheckInLiveUpdates();
 
 // Enable Swagger JSON (the OpenAPI document Scalar and Swagger UI read)
 app.UseSwagger();

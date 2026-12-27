@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { ParticipantActivity } from '@shared/types';
 import { Card, Button } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
-import { roomLabel } from '../../runs/run-form/run-form';
+import { roomLabel } from '@features/resources/rooms/public-api';
 
 // The Sted column: "room, location". The previous system writes "beskrivelse, skole" as is, so a room without a location ends in
 // ", "; Fastasys trims that like the run form does (agreed 2026-11-13). A row without a room (a designer's schedule

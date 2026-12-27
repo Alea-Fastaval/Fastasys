@@ -1,15 +1,20 @@
-using System.Net.Http.Headers;
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Participants.CheckIn;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Payments.Domain;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -93,11 +98,15 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
         return db;
     }
 
-    private static CheckInController Controller(FastasysDbContext db, ListLogger? logger = null) =>
+    private static CheckInController Controller(FastasysDbContext db, ListLogger? logger = null, CheckInChangeSpy? changes = null) =>
         new(
-            db,
-            Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }),
-            new TestClock(Now),
+            new RecordArrival(
+                db,
+                Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }),
+                new TestClock(Now),
+                ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db),
+                changes ?? new CheckInChangeSpy()
+            ),
             logger ?? new ListLogger()
         )
         {
@@ -250,13 +259,13 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
     {
         using var db = await DbAsync();
         // This year's badge: the year, the id and a check digit
-        var badge = ParticipantRules.Ean8ForParticipant(7, 2027);
+        var badge = ParticipantBadge.Ean8ForParticipant(7, 2027);
 
         Assert.Equal(7, Ok(await Controller(db).CheckIn(new CheckInInputDto(badge), Ct)).ParticipantId);
 
         // Last year's badge holds another number (its first seven digits), so nobody has it
         db.ChangeTracker.Clear();
-        var old = await Controller(db).CheckIn(new CheckInInputDto(ParticipantRules.Ean8ForParticipant(7, 2026)), Ct);
+        var old = await Controller(db).CheckIn(new CheckInInputDto(ParticipantBadge.Ean8ForParticipant(7, 2026)), Ct);
         Assert.Equal("notFound", Reason(old.Result));
     }
 
@@ -301,8 +310,10 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
     public async Task Undo_OfAParticipantWhoIsNotCheckedIn_ChangesNothing()
     {
         using var db = await DbAsync();
+        var changes = new CheckInChangeSpy();
 
-        Ok(await Controller(db).Undo(new CheckInInputDto("7"), Ct));
+        Ok(await Controller(db, changes: changes).Undo(new CheckInInputDto("7"), Ct));
+        Assert.Equal(0, changes.Notifications);
 
         var participant = await ReloadAsync(db);
         Assert.Null(participant.CheckedInAt);
@@ -376,11 +387,9 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
     [InlineData(451, 450.5, 451, 0)]
     public void Settle_RoundsATotalWithØre(int paid, double total, int expectedPaid, int expectedBalance)
     {
-        var participant = new Participant { AmountPaid = paid };
-
-        Assert.Equal(expectedBalance, CheckInController.Settle(participant, (decimal)total));
-        Assert.Equal(expectedPaid, participant.AmountPaid);
-        Assert.Equal(expectedBalance, participant.CheckInBalance);
+        var result = ArrivalSettlement.Settle(paid, (decimal)total);
+        Assert.Equal(expectedPaid, result.Total);
+        Assert.Equal(expectedBalance, result.Balance);
     }
 
     // The previous system: Infonaut and Admin. Here participant editors and checkin_edit (given to Infonaut), agreed 2026-12-08.
@@ -416,32 +425,6 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
         );
     }
 
-    private async Task<HttpClient> ClientAsync(string? privilege, bool admin = false)
-    {
-        if (privilege == null)
-            return factory.CreateClient();
-        var username = $"check-in-{Guid.NewGuid():N}";
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        var role = new Role { Name = admin ? "Admin" : username };
-        role.RolePrivileges.Add(
-            new RolePrivilege
-            {
-                Privilege = new Privilege { Key = privilege, Name = privilege },
-            }
-        );
-        var user = new User
-        {
-            Username = username,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("password"),
-            IsActive = true,
-        };
-        user.UserRoles.Add(new UserRole { Role = role });
-        db.Users.Add(user);
-        await db.SaveChangesAsync(Ct);
-        var auth = await scope.ServiceProvider.GetRequiredService<IAuthService>().LoginAsync(new(username, "password"));
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
-        return client;
-    }
+    private Task<HttpClient> ClientAsync(string? privilege, bool admin = false) =>
+        new TestHelper(factory).CreateClientAsync(privilege, admin);
 }

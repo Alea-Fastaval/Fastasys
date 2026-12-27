@@ -65,5 +65,6 @@ export interface UpdateRunDto {
 export interface CreateRunSeatDto {
   participantId: number;
   role: RunSeatRole;
+  signupRole?: RunSeatRole;
   requireEligibleSignup?: boolean;
 }

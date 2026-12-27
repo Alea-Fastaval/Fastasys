@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Activities.Domain;
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 
@@ -48,12 +50,12 @@ public class RunRulesTests
         var activity = new Activity { MinPlayersPerTeam = 3, MaxPlayersPerTeam = 5, GameMastersPerTeam = 1 };
 
         // A player can still be added above the minimum, up to the maximum
-        Assert.True(RunRules.HasRoomFor(RunSeatRole.Player, 4, 1, activity));
-        Assert.False(RunRules.HasRoomFor(RunSeatRole.Player, 5, 0, activity));
+        Assert.True(RunRules.HasRoomFor(RunSeatRole.Player, 4, 1, activity.MaxPlayersPerTeam, activity.GameMastersPerTeam));
+        Assert.False(RunRules.HasRoomFor(RunSeatRole.Player, 5, 0, activity.MaxPlayersPerTeam, activity.GameMastersPerTeam));
 
         // Game masters are capped by spilledere_per_hold, independent of the players
-        Assert.True(RunRules.HasRoomFor(RunSeatRole.GameMaster, 5, 0, activity));
-        Assert.False(RunRules.HasRoomFor(RunSeatRole.GameMaster, 0, 1, activity));
+        Assert.True(RunRules.HasRoomFor(RunSeatRole.GameMaster, 5, 0, activity.MaxPlayersPerTeam, activity.GameMastersPerTeam));
+        Assert.False(RunRules.HasRoomFor(RunSeatRole.GameMaster, 0, 1, activity.MaxPlayersPerTeam, activity.GameMastersPerTeam));
     }
 
     [Theory]

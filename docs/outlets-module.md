@@ -1,0 +1,9 @@
+# Sales outlets module (#338)
+
+- The outlet catalog, membership and product HTTP slices retain the same MVC controller identity, routes, response codes, validation, active-admin checks and database-based per-outlet permissions. Viewer membership never conveys manager rights; a global module grant never reveals unassigned outlets. Stable SKU normalization, price precision, existing stock and archival rules remain unchanged.
+- `IOutletMembershipFacts` supplies live active membership flags to authentication and access-preview grants. The authentication boundary retains its existing real role/privilege checks and the outlet controller still enforces access for each outlet.
+- `IOutletAccountingFacts` supplies the exact recorded sales amounts to Finance rather than pricing old transactions at today's catalog price. `IOutletSalesHistory` stages detachment of participant references during the existing confirmed annual reset; the reset's single save retains the sale, quantity, amount and product.
+- Angular route and screen remain the same (including the legacy `/shop` redirect), using the sales-outlets feature and typed HTTP service. Unused frontend types for retired checkout endpoints are removed.
+- The old checkout and sales endpoints deliberately return 410 Gone. This behavior-preserving migration does not add a sale registration API or a POS, and no new sale is created by it. A future sale-registration feature requires its own requirements and review. Shared EF remains transitional.
+
+Evidence: existing authorization/preview/membership-revocation, product stock and archive/retired checkout, PostgreSQL migration/scoped SKU, accounting report and annual-reset tests. The existing PostgreSQL reset test now also verifies the retained recorded amount and quantity through the owner accounting contract.

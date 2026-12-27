@@ -1,3 +1,4 @@
+import { TicketApi } from '../ticket-api';
 import { ButtonControl } from '../../../shared/components/button/button-control';
 import {
   Component,
@@ -12,13 +13,13 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RedirectFunction, Router } from '@angular/router';
 import { ENTRANCE_KINDS, TICKET_KINDS, TicketCategory, TicketKind, TicketType } from '@shared/types';
 import { Notifications, Table, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-import { priceText } from '../../participants/participant-price/participant-price';
+import { priceText } from '@features/payments/public-api';
 import { dayWithDate, hasAudience, hasOwnDay, translatedShortDay } from '../ticket-texts';
 import { TicketCategoriesComponent } from '../ticket-categories/ticket-categories';
 import { TicketTypeFormComponent } from '../ticket-type-form/ticket-type-form';
@@ -49,8 +50,6 @@ export function ticketWorkspaceRedirect(mode: 'new' | 'view' | 'edit'): Redirect
     });
 }
 
-const api = '/api/ticket-types';
-
 @Component({
   selector: 'app-ticket-types',
   imports: [
@@ -70,7 +69,7 @@ const api = '/api/ticket-types';
 })
 export class TicketTypesComponent implements OnInit {
   private readonly notifications = inject(Notifications);
-  private readonly http = inject(HttpClient);
+  private readonly ticketApi = inject(TicketApi);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
@@ -237,8 +236,8 @@ export class TicketTypesComponent implements OnInit {
     const id = ++this.requestId;
     this.loading.set(true);
     this.failed.set(null);
-    this.http
-      .get<TicketType[]>(api)
+    this.ticketApi
+      .listTypes()
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: rows => {
@@ -310,8 +309,8 @@ export class TicketTypesComponent implements OnInit {
     if (!ticket || this.panel()?.mode !== 'delete' || !this.mayEdit() || this.saving()) return;
     this.saving.set(true);
     this.panelError.set(null);
-    this.http
-      .delete(`${api}/${ticket.id}`)
+    this.ticketApi
+      .deleteType(ticket.id)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: () => {
@@ -344,8 +343,8 @@ export class TicketTypesComponent implements OnInit {
 
   public loadCategories(): void {
     this.categoryError.set(false);
-    this.http
-      .get<TicketCategory[]>('/api/ticket-categories')
+    this.ticketApi
+      .listCategories()
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: rows => this.categories.set(rows),

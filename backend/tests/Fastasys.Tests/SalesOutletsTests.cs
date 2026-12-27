@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Outlets;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -14,6 +15,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -311,7 +313,7 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
         var user = new User
         {
             Username = $"outlet-{Guid.NewGuid():N}",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("disposable-test-only"),
+            PasswordHash = TestHelper.GetSeedPasswordHash("disposable-test-only"),
             IsActive = true,
         };
         var role = new Role { Name = admin ? "Admin" : user.Username };

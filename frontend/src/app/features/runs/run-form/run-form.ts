@@ -1,18 +1,13 @@
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
-import { HttpClient } from '@angular/common/http';
+import { RunApi } from '@features/activities/public-api';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Run, RunRoom, UpdateRunDto } from '@shared/types';
 import { Notifications, Card, Button, Select } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-import { bookingRoomOptions, shownRoom } from '../../resources/rooms/booking-room-options';
-
-// The previous system shows a room as trim("beskrivelse, omraade, skole", ' ,'); Fastasys rooms have a name and a location
-export function roomLabel(room: Pick<RunRoom, 'name' | 'location'>): string {
-  return `${room.name}, ${room.location}`.replace(/^[ ,]+|[ ,]+$/g, '');
-}
+import { bookingRoomOptions, shownRoom } from '@features/resources/rooms/public-api';
 
 // The previous system hold/edit/:id: (only the room can be changed) and its delete confirmation
 @Component({
@@ -22,7 +17,7 @@ export function roomLabel(room: Pick<RunRoom, 'name' | 'location'>): string {
   styleUrl: './run-form.scss',
 })
 export class RunFormComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly runApi = inject(RunApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
@@ -47,14 +42,14 @@ export class RunFormComponent implements OnInit {
 
   public ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
-    this.http.get<Run>(`/api/runs/${id}`).subscribe({
+    this.runApi.get(id).subscribe({
       next: run => {
         this.run.set(run);
         this.roomId = run.roomId;
       },
       error: () => this.notFound.set(true),
     });
-    this.http.get<RunRoom[]>(`/api/runs/${id}/available-rooms`).subscribe({
+    this.runApi.rooms(id).subscribe({
       next: rooms => this.rooms.set(rooms),
       error: err => console.error('Failed to load rooms:', err),
     });
@@ -67,7 +62,7 @@ export class RunFormComponent implements OnInit {
 
     const dto: UpdateRunDto = { roomId: this.roomId };
     this.busy.set(true);
-    this.http.put<Run>(`/api/runs/${run.id}`, dto).subscribe({
+    this.runApi.update(run.id, dto).subscribe({
       next: () => {
         this.notifications.showTranslated('success', 'runs.messages.updated');
         this.router.navigate(['/runs', run.id]);
@@ -94,7 +89,7 @@ export class RunFormComponent implements OnInit {
     if (!run || !this.mayDelete()) return;
 
     this.busy.set(true);
-    this.http.delete(`/api/runs/${run.id}`, { params: { removeParticipants: true } }).subscribe({
+    this.runApi.remove(run.id, true).subscribe({
       next: () => {
         this.notifications.showTranslated('success', 'runs.messages.deleted');
         this.router.navigate(['/runs']);

@@ -1,5 +1,22 @@
-import { FestivalEconomyComponent } from './features/festival-economy/festival-economy';
-import { FestivalReceiptsComponent, receiptGuard } from './features/festival-receipts/festival-receipts';
+import {
+  ActivitiesComponent,
+  ActivityDetailComponent,
+  ActivityFormComponent,
+  ParticipantSeatsComponent,
+  ParticipantSignupsComponent,
+  ScheduleFormComponent,
+  ActivitySettingsComponent,
+} from './features/activities/public-api';
+import { loadPublicCalendar, loadAdminCalendar } from './features/annual-calendar/public-api';
+import {
+  FestivalEconomyComponent,
+  FestivalReceiptsComponent,
+  receiptGuard,
+  FestivalBudgetComponent,
+  budgetGuard,
+  AccountingOverviewComponent,
+  accountingViewGuard,
+} from '@features/finance/public-api';
 import { Routes } from '@angular/router';
 import { authGuard, requireAllPrivileges, requireAnyPrivilege } from '@shared/guards';
 import {
@@ -21,33 +38,25 @@ import {
   SALES_OUTLET_VIEW,
   SCENARIO_VOTE_VIEW,
 } from '@shared/types/module-privileges';
-import { FestivalBudgetComponent, budgetGuard } from './features/festival-budget/festival-budget';
-import { AccountingOverviewComponent, accountingViewGuard } from './features/accounting-overview/accounting-overview';
-import { OutstandingPaymentsComponent } from './features/outstanding-payments/outstanding-payments';
-import { ActivitiesComponent } from './features/activities/activities';
-import { ActivityDetailComponent } from './features/activities/activity-detail/activity-detail';
-import { ActivityFormComponent } from './features/activities/activity-form/activity-form';
-import { ScheduleFormComponent } from './features/activities/schedule-form/schedule-form';
-import { BoardgamesComponent } from './features/boardgames/boardgames';
+import { OutstandingPaymentsComponent } from '@features/payments/public-api';
+import { BoardgamesComponent } from './features/boardgames/public-api';
 import { DashboardComponent } from './features/dashboard/dashboard';
-import { HeroCoordinationComponent, heroCoordinationGuard } from './features/hero-force/coordination/hero-coordination';
-import { HeroForceComponent } from './features/hero-force/hero-force';
+import {
+  HeroCoordinationComponent,
+  heroCoordinationGuard,
+  HeroForceComponent,
+  ParticipantHeroAvailabilityComponent,
+} from './features/hero-force/public-api';
 import { LoginComponent } from './features/login/login';
 import { ProfileComponent } from './features/profile/profile';
-import {
-  OrganizerDirectoryComponent,
-  organizerDirectoryGuard,
-} from './features/organizer-directory/organizer-directory';
+import { OrganizerDirectoryComponent, organizerDirectoryGuard } from '@features/organizer-areas/public-api';
 import { ParticipantsComponent } from './features/participants/participants';
-import { ActivitySettingsComponent } from './features/management/activity-settings/activity-settings';
-import { SignupSettingsComponent } from './features/management/signup-settings/signup-settings';
-import { SignupPagesComponent } from './features/management/signup-pages/signup-pages';
-import { SignupSubmissionsComponent } from './features/management/signup-submissions/signup-submissions';
-import { SignupResetComponent } from './features/management/signup-reset/signup-reset';
+import { SignupSettingsComponent } from './features/signup/signup-settings/signup-settings';
+import { SignupPagesComponent } from './features/signup/signup-pages/signup-pages';
+import { SignupSubmissionsComponent } from './features/signup/signup-submissions/signup-submissions';
+import { SignupResetComponent } from './features/signup/signup-reset/signup-reset';
 import { ParticipantDetailComponent } from './features/participants/participant-detail/participant-detail';
 import { ParticipantFormComponent } from './features/participants/participant-form/participant-form';
-import { ParticipantSeatsComponent } from './features/participants/participant-seats/participant-seats';
-import { ParticipantSignupsComponent } from './features/participants/participant-signups/participant-signups';
 import { ParticipantPhotoComponent } from './features/participants/participant-photo/participant-photo';
 import { IdCardTemplatesComponent } from './features/id-cards/id-card-templates/id-card-templates';
 import { IdCardsPrintComponent } from './features/id-cards/id-cards-print/id-cards-print';
@@ -67,8 +76,7 @@ import { WearOrdersComponent } from './features/wear/wear-orders/wear-orders';
 import { WearHandoutComponent, wearHandoutAccessGuard } from './features/wear/wear-handout/wear-handout';
 import { TicketTypesComponent, ticketWorkspaceRedirect } from './features/tickets/ticket-types/ticket-types';
 import { ParticipantEntranceFoodWearComponent } from './features/participants/participant-entrance-food-wear/participant-entrance-food-wear';
-import { ParticipantHeroAvailabilityComponent } from './features/participants/participant-hero-availability/participant-hero-availability';
-import { ScenarioBallotComponent, ScenarioJuryComponent } from './features/scenario-voting/scenario-voting';
+import { ScenarioBallotComponent, ScenarioJuryComponent } from './features/scenario-voting/public-api';
 import { SignupClosedComponent } from './features/signup-closed/signup-closed';
 import { staffSignupPreviewGuard } from './features/signup/signup-preview-access';
 import { signupPreviewRoutes } from './features/signup/signup-preview.routes';
@@ -82,7 +90,7 @@ import {
   EmailTemplatesComponent,
   emailTemplateAccessGuard,
   emailTemplateUnsavedGuard,
-} from './features/user-management/email-templates/email-templates';
+} from './features/communications/public-api';
 import { UsersComponent } from './features/user-management/users/users';
 import { auditViewGuard, loggingViewGuard, LogOverviewComponent } from '@features/log-overview/log-overview';
 
@@ -101,8 +109,7 @@ export const routes: Routes = [
   },
   {
     path: 'aarshjul',
-    loadComponent: () =>
-      import('./features/annual-calendar/annual-calendar').then(module => module.AnnualCalendarComponent),
+    loadComponent: loadPublicCalendar,
     data: { page: ['annualCalendar.title'], standalonePage: true },
   },
   { path: 'login', component: LoginComponent, data: { page: ['nav.login'], standalonePage: true } },
@@ -125,7 +132,7 @@ export const routes: Routes = [
   {
     path: 'activities/boardgame-voting',
     loadComponent: () =>
-      import('./features/boardgame-voting/boardgame-voting').then(module => module.BoardgameVotingComponent),
+      import('./features/boardgame-voting/public-api').then(module => module.BoardgameVotingComponent),
     canActivate: [requireAnyPrivilege(BOARDGAME_VOTE_VIEW)],
     data: { page: ['nav.activities', 'boardgameVoting.title'] },
   },
@@ -169,7 +176,7 @@ export const routes: Routes = [
   {
     path: 'participants/overnight',
     loadComponent: () =>
-      import('./features/participants/sleep-planning/sleep-planning').then(module => module.SleepPlanningComponent),
+      import('./features/lodging/sleep-planning/sleep-planning').then(module => module.SleepPlanningComponent),
     canActivate: [requireAnyPrivilege(LODGING_VIEW)],
     data: { page: ['nav.participants', 'nav.lodging'] },
   },
@@ -284,7 +291,7 @@ export const routes: Routes = [
   { path: 'shop', redirectTo: 'sales-outlets', pathMatch: 'full' },
   {
     path: 'sales-outlets',
-    loadComponent: () => import('./features/shop/shop').then(module => module.SalesOutletsComponent),
+    loadComponent: () => import('./features/sales-outlets/public-api').then(module => module.SalesOutletsComponent),
     canActivate: [requireAnyPrivilege(SALES_OUTLET_VIEW)],
     data: { page: ['salesOutlets.title'] },
   },
@@ -474,9 +481,7 @@ export const routes: Routes = [
   {
     path: 'user-management/organizer-areas',
     loadComponent: () =>
-      import('./features/user-management/organizer-areas/organizer-areas').then(
-        module => module.OrganizerAreasComponent,
-      ),
+      import('./features/organizer-areas/catalog/organizer-areas').then(module => module.OrganizerAreasComponent),
     canActivate: [authGuard, adminManagementGuard],
     data: { page: ['nav.admin', 'organizerAreas.title'] },
   },
@@ -491,8 +496,7 @@ export const routes: Routes = [
   },
   {
     path: 'user-management/aarshjul',
-    loadComponent: () =>
-      import('./features/annual-calendar/annual-calendar-admin').then(module => module.AnnualCalendarAdminComponent),
+    loadComponent: loadAdminCalendar,
     canActivate: [requireAnyPrivilege(ANNUAL_CALENDAR_EDIT)],
     data: { page: ['nav.admin', 'annualCalendar.title'] },
   },

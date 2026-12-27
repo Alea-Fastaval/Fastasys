@@ -1,36 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
+import { CheckInLiveService } from '../../shared/services/check-in-live.service';
+import { Subject, auditTime, catchError, EMPTY, filter, fromEvent, merge, switchMap, tap } from 'rxjs';
 
-interface OrderCount {
-  id: number;
-  name: string;
-  nameEnglish: string | null;
-  size: string | null;
-  ordered: number;
-  handedOut?: number | null;
-}
-
-export interface DashboardData {
-  registrations: {
-    total: number;
-    last24Hours: number;
-    last7Days: number;
-    byDay: { date: string; count: number }[];
-    byCategory: { id: number; name: string; count: number }[];
-    ageReferenceDate: string;
-    ageBands: number[];
-    unknownAge: number;
-    averageAge: number | null;
-  };
-  checkIns: { total: number; last24Hours: number; last72Hours: number; noShows: number | null };
-  wear: OrderCount[];
-  food: OrderCount[];
-}
+import { DashboardDataService, type DashboardData, type OrderCount } from './dashboard-data.service';
+export type { DashboardData } from './dashboard-data.service';
 
 function chartBars(rows: { label: string; count: number }[]) {
   const maximum = rows.reduce((max, row) => Math.max(max, row.count), 1);
@@ -44,7 +22,9 @@ function chartBars(rows: { label: string; count: number }[]) {
   styleUrl: './dashboard.scss',
 })
 export class DashboardComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly dashboardData = inject(DashboardDataService);
+  private readonly live = inject(CheckInLiveService);
+  private readonly reloads = new Subject<boolean>();
   private readonly destroyRef = inject(DestroyRef);
   private readonly translation = inject(TranslationService);
   private readonly locale = computed(() => (this.translation.currentLang() === 'da' ? 'da-DK' : 'en-GB'));
@@ -53,6 +33,8 @@ export class DashboardComponent implements OnInit {
   );
 
   readonly loading = signal(true);
+  readonly liveConnected = signal(false);
+  readonly stale = signal(false);
   readonly data = signal<DashboardData | null>(null);
   readonly ageBandLabels = ['0–9', '10–19', '20–29', '30–39', '40–49', '50+'];
   readonly dailyChart = computed(() =>
@@ -68,21 +50,46 @@ export class DashboardComponent implements OnInit {
   );
 
   public ngOnInit(): void {
-    this.load();
-  }
-
-  public load(): void {
-    this.loading.set(true);
-    this.http
-      .get<DashboardData>('/api/dashboard')
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    // switchMap ignores late responses; bursts produce one authoritative snapshot rather than one request each.
+    this.reloads
+      .pipe(
+        switchMap(showLoading => {
+          if (showLoading && !this.data()) this.loading.set(true);
+          return this.dashboardData.read().pipe(
+            catchError(() => {
+              this.loading.set(false);
+              this.stale.set(true);
+              return EMPTY;
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: data => {
           this.data.set(data);
           this.loading.set(false);
+          this.stale.set(false);
         },
-        error: () => this.loading.set(false),
       });
+
+    merge(
+      this.live.events.pipe(
+        tap(event => {
+          if (event === 'unavailable') this.liveConnected.set(false);
+          if (event === 'connected') this.liveConnected.set(true);
+        }),
+        filter(event => event !== 'unavailable'),
+      ),
+      fromEvent(window, 'focus'),
+    )
+      .pipe(auditTime(200), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.reloads.next(false));
+    this.load();
+  }
+
+  public load(): void {
+    this.reloads.next(true);
   }
 
   public formatDate(date: string): string {

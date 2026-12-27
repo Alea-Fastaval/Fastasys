@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using Fastasys.ApiService.Modules.Activities.Domain;
 
 namespace Fastasys.ApiService.Data.Entities;
 
@@ -7,7 +8,7 @@ public class ActivitySettings
 {
     public const int SingletonId = 1;
     public int Id { get; set; } = SingletonId;
-    public int SmallKarma { get; set; } = 7;
-    public int MediumKarma { get; set; }
-    public int BigKarma { get; set; } = 10;
+    public int SmallKarma { get; set; } = KarmaRules.DefaultSmallKarma;
+    public int MediumKarma { get; set; } = KarmaRules.DefaultMediumKarma;
+    public int BigKarma { get; set; } = KarmaRules.DefaultBigKarma;
 }

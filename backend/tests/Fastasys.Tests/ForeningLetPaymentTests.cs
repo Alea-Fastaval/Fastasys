@@ -1,18 +1,20 @@
+using Microsoft.AspNetCore.Hosting;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Modules.Payments.Hosted;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
-using Fastasys.ApiService.Services.Payments;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Hosting;
 
 namespace Fastasys.Tests;
 
@@ -75,11 +77,14 @@ public sealed class ForeningLetPaymentTests
 
     private static WebApplicationFactory<Program> Host(
         TestWebApplicationFactory factory, ScriptedHandler handler, bool enabled = true, bool isolated = true, bool configured = true,
-        string? connectionString = null
+        string? connectionString = null, string environment = "Testing"
     )
     {
         var dbName = Guid.NewGuid().ToString();
-        return factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        return factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment(environment);
+            builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<DbContextOptions<FastasysDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<FastasysDbContext>>();
@@ -98,7 +103,8 @@ public sealed class ForeningLetPaymentTests
                 options.IsolatedTestAccountConfirmed = isolated;
                 options.TestParticipantId = PilotParticipantId;
             });
-        }));
+        });
+        });
     }
 
     private static async Task<HttpClient> Client(WebApplicationFactory<Program> host, bool admin = true)
@@ -124,7 +130,7 @@ public sealed class ForeningLetPaymentTests
         return client;
     }
 
-    private static async Task Seed(WebApplicationFactory<Program> host)
+    private static async Task Seed(WebApplicationFactory<Program> host, int ticketPrice = 650)
     {
         using var scope = host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
@@ -136,23 +142,27 @@ public sealed class ForeningLetPaymentTests
             Email = "notexported@example.invalid",
             AmountPaid = 50
         };
-        var ticket = new TicketType { Name = "Synthetic", Kind = TicketKind.Entrance, Price = 650, Day = new DateOnly(2027, 3, 24) };
+        var ticket = new TicketType { Name = "Synthetic", Kind = TicketKind.Entrance, Price = ticketPrice, Day = new DateOnly(2027, 3, 24) };
         db.ParticipantTickets.Add(new ParticipantTicket { Participant = participant, TicketType = ticket });
         await db.SaveChangesAsync(Ct);
     }
 
     [Theory]
-    [InlineData(false, true, true)]
-    [InlineData(true, false, true)]
-    [InlineData(true, true, false)]
-    public async Task DisabledOrIncompleteConfigurationCallsNoProvider(bool enabled, bool isolated, bool configured)
+    [InlineData(false, true, true, "Testing")]
+    [InlineData(true, false, true, "Testing")]
+    [InlineData(true, true, false, "Testing")]
+    [InlineData(true, true, true, "Production")]
+    public async Task DisabledOrIncompleteConfigurationOrProductionCallsNoProvider(bool enabled, bool isolated, bool configured, string environment)
     {
         var handler = new ScriptedHandler();
         await using var factory = new TestWebApplicationFactory();
-        await using var host = Host(factory, handler, enabled, isolated, configured);
+        await using var host = Host(factory, handler, enabled, isolated, configured, environment: environment);
+        Assert.Equal(environment, host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName);
         using var client = await Client(host);
         using var result = await client.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, result.StatusCode);
+        using var status = await client.GetAsync("/api/payments/locally-synthetic/status", Ct);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, status.StatusCode);
         Assert.Equal(0, handler.Calls);
     }
 
@@ -169,6 +179,41 @@ public sealed class ForeningLetPaymentTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await other.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync(Create, new CreatePaymentRequestDto(999), Ct)).StatusCode);
+        // A signed token must not retain this privileged pilot after the account loses its role.
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+        var assignment = await db.UserRoles.SingleAsync(row => row.Role.Name == "Admin", Ct);
+        db.UserRoles.Remove(assignment);
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct)).StatusCode);
+        Assert.Equal(0, handler.Calls);
+    }
+
+    [Fact]
+    public async Task FractionalCanonicalBalanceRequiresReviewWithoutCreatingAnInvoice()
+    {
+        var handler = new ScriptedHandler();
+        await using var factory = new TestWebApplicationFactory();
+        await using var host = Host(factory, handler);
+        using var admin = await Client(host);
+        await Seed(host, ticketPrice: 400);
+
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+        db.ParticipantFoods.Add(new ParticipantFood
+        {
+            ParticipantId = PilotParticipantId,
+            FoodType = new FoodType { Name = "Synthetic food", Price = 0.50m },
+            Date = new DateTime(2027, 3, 24),
+            Quantity = 1,
+        });
+        await db.SaveChangesAsync(Ct);
+
+        using var result = await admin.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct);
+        Assert.Equal(HttpStatusCode.Conflict, result.StatusCode);
+        var body = await result.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("unsupportedBalance", body.GetProperty("reason").GetString());
+        Assert.Empty(await db.Payments.ToListAsync(Ct));
         Assert.Equal(0, handler.Calls);
     }
 
@@ -395,8 +440,7 @@ public sealed class ForeningLetPaymentTests
     [PostgresFact]
     public async Task SecondRequestCannotCreateAnotherProviderInvoiceWhileFirstIsInFlight()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await using (var setup = new FastasysDbContext(database.Options)) await setup.Database.MigrateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         var connectionString = database.Options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString;
         var handler = new ScriptedHandler();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -445,9 +489,8 @@ public sealed class ForeningLetPaymentTests
     [PostgresFact]
     public async Task DatabaseGuardRejectsConcurrentPendingProviderAttempts()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await db.Database.MigrateAsync(Ct);
         db.Participants.Add(new Participant { Id = PilotParticipantId, FirstName = "Synthetic" });
         db.Payments.Add(new Payment
         {

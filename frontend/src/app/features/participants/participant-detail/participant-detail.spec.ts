@@ -15,8 +15,8 @@ import {
 } from '@shared/types';
 import { AuthService } from '@shared/services';
 import { ParticipantDetailComponent, editorValue } from './participant-detail';
-import { ParticipantActivitySignupsComponent } from '../participant-activity-signups/participant-activity-signups';
-import { ParticipantPriceComponent } from '../participant-price/participant-price';
+import { ParticipantActivitySignupsComponent } from '@features/activities/public-api';
+import { ParticipantPriceComponent } from '@features/payments/public-api';
 
 const details: ParticipantDetails = {
   organizerAreaId: 2,
@@ -175,9 +175,9 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
   });
 
   // privileges, when given, are the user's only privileges; otherwise every privilege check answers mayEditActivities
-  const setup = async (loaded: Participant = participant, mayEditActivities = false, privileges?: string[]) => {
+  const setup = (loaded: Participant = participant, mayEditActivities = false, privileges?: string[]) => {
     const params = new BehaviorSubject(convertToParamMap({ id: String(loaded.id) }));
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [ParticipantDetailComponent],
       providers: [
         provideHttpClient(),
@@ -185,7 +185,7 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: params } },
       ],
-    }).compileComponents();
+    });
 
     httpMock = TestBed.inject(HttpTestingController);
     // Only the seat editor link asks; it needs team_assignment_edit
@@ -241,8 +241,8 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     return options();
   };
 
-  it('shows the whole page with the notes to editors', async () => {
-    const { element } = await setup();
+  it('renders the annulled editor overview, notes, navigation and disabled actions', () => {
+    const { fixture, element } = setup();
 
     expect(element.textContent).toContain('Testa');
     expect(element.textContent).toContain('03-02-2001');
@@ -253,8 +253,6 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     // Annulleret: Ja in red
     expect(element.querySelector('.annulled')).not.toBeNull();
     // The admin note and the one signup note given; the missing signup notes are not shown
-    const notes = element.querySelectorAll('.notes app-card');
-    expect(notes.length).toBe(4);
     expect(element.textContent).toContain('Glæder mig');
     const sidebar = [...element.querySelectorAll('.info-boxes > *')].map(box => box.tagName.toLowerCase());
     expect(sidebar).toEqual(['app-participant-id-card', 'app-participant-price']);
@@ -277,23 +275,8 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     // Heltestyrke, Opgaver says that the hero force is not ported; Heltestyrken, Tilmeldinger is real
     expect(element.querySelector('.activity-boxes app-participant-hero-tasks .not-ported')).not.toBeNull();
     expect(element.querySelector('.activity-boxes app-participant-hero-signups .hero-table')).not.toBeNull();
-  });
 
-  it.each([
-    [['entrance_participant_edit'], true],
-    [['food_participant_edit'], true],
-    [['wear_participant_edit'], false],
-  ])('shows the Indgang/Mad box "Ret/slet" to a user with %j: %s', async (privileges, isShown) => {
-    // The edit page has an Indgang part (tickets) and a Mad part (food); either is reason enough to open it
-    const { element } = await setup(participant, false, privileges);
-
-    const edit = element.querySelector('app-participant-entrance-food app-button.edit-entrance-food a');
-    expect(edit?.getAttribute('href') ?? null).toBe(isShown ? '/participants/7/entrance-food-wear' : null);
-  });
-
-  it("shows the previous system's buttons above the page, disabled until they are ported", async () => {
     // The fixture's participant is annulled, so there is no check-in
-    const { element } = await setup();
 
     const actions = [...element.querySelectorAll<HTMLElement>('app-participant-actions .action')];
     expect(actions.map(a => a.dataset['action'])).toEqual([
@@ -307,10 +290,44 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector<HTMLButtonElement>('.card-actions app-button.character-sheet button')?.disabled).toBe(
       true,
     );
+
+    const links = [...element.querySelectorAll('.page-footer a')].map(a => a.getAttribute('href'));
+    expect(links).toEqual(['/participants/3', '/participants/9']);
+
+    const boxes = [...element.querySelectorAll<HTMLElement>('.notes .note-box')];
+    // Admin note, message to the participant, finance note and the one signup note given
+    expect(boxes.length).toBe(4);
+    expect(boxes[0].textContent?.trim()).toBe('Intern note');
+    expect(boxes[0].querySelector('.placeholder')).toBeNull();
+    expect(boxes[1].querySelector('.placeholder')?.textContent).toContain('participants.notePlaceholder');
+    expect(boxes[1].getAttribute('role')).toBe('button');
+
+    expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('participants.notCheckedIn');
+    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid()).toBe(
+      450,
+    );
+
+    expect(element.querySelector('.in-hero-force dd')?.textContent?.trim()).toBe('common.no');
+    expect(element.querySelector('.signed-up')?.classList.contains('late-signup')).toBe(false);
+    expect(element.querySelector('.under-18-banner')).toBeNull();
+    expect(element.querySelector('.under-18-tag')).toBeNull();
+    expect(element.querySelector('app-button.edit-seats a')).toBeNull();
   });
 
-  it('summarizes the participant and places the ID card and prices next to the record', async () => {
-    const { element } = await setup({
+  it.each([
+    [['entrance_participant_edit'], true],
+    [['food_participant_edit'], true],
+    [['wear_participant_edit'], false],
+  ])('shows the Indgang/Mad box "Ret/slet" to a user with %j: %s', (privileges, isShown) => {
+    // The edit page has an Indgang part (tickets) and a Mad part (food); either is reason enough to open it
+    const { element } = setup(participant, false, privileges);
+
+    const edit = element.querySelector('app-participant-entrance-food app-button.edit-entrance-food a');
+    expect(edit?.getAttribute('href') ?? null).toBe(isShown ? '/participants/7/entrance-food-wear' : null);
+  });
+
+  it('summarizes the participant and places the ID card and prices next to the record', () => {
+    const { element } = setup({
       ...participant,
       details: { ...details, isAnnulled: false, checkedInAt: '2027-03-24T09:00:00Z' },
     });
@@ -325,44 +342,16 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector('.info-boxes app-participant-price')).not.toBeNull();
   });
 
-  it('does not expose organizer status, check-in status or notes for a basic participant response', async () => {
-    const { element } = await setup({ ...participant, details: null, programme: null, canEdit: false });
-
-    expect(element.querySelector('.identity-badges')?.textContent?.trim()).toBe('Deltager');
-    expect(element.querySelector('.identity-meta')?.textContent).not.toContain('Brætspilsdesigner');
-    expect(element.querySelector('.identity-actions [data-action="checkIn"]')).toBeNull();
-    expect(element.querySelector('.notes')).toBeNull();
-    expect(element.querySelector('.info-boxes app-participant-id-card')).toBeNull();
-  });
-
-  it('shows the check-in buttons for a participant who is neither checked in nor annulled', async () => {
-    const { element } = await setup({ ...participant, details: { ...details, isAnnulled: false } });
-
-    const actions = [...element.querySelectorAll<HTMLElement>('app-participant-actions .action')].map(
-      a => a.dataset['action'],
-    );
-    expect(actions).toContain('checkIn');
-    expect(actions).toContain('checkInAndPrint');
-  });
-
-  it('shows "Afregnet ved check-in" as "Ikke tjekket ind" before check-in', async () => {
-    const { fixture, element } = await setup();
-
-    expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('participants.notCheckedIn');
-    expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid()).toBe(
-      450,
-    );
-  });
-
   // The previous system participant.js checkIn: the participant owes 150, so the page asks first, then checks in and reloads
-  it('checks the participant in after "Marker betalt og fortsæt" and shows the balance', async () => {
+  it('checks the participant in after "Marker betalt og fortsæt" and shows the balance', () => {
     const owing: Participant = {
       ...participant,
       price: { ...participant.price, assignedActivities: 600, checkInTotal: 600 },
       details: { ...details, isAnnulled: false },
     };
-    const { fixture, element } = await setup(owing);
+    const { fixture, element } = setup(owing);
 
+    expect(element.querySelector('.action[data-action="checkInAndPrint"]')).not.toBeNull();
     element.querySelector<HTMLButtonElement>('.action[data-action="checkIn"] button')?.click();
     fixture.detectChanges();
     expect(element.querySelector('.check-in-prompt h2')?.textContent?.trim()).toBe('participants.checkIn.pay');
@@ -390,29 +379,21 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     );
   });
 
-  it('shows "Med i Heltestyrken" from the hero force signups', async () => {
+  it('shows "Med i Heltestyrken" from the hero force signups', () => {
     const signup = { category: 'Forplejning', date: '2027-03-24', hours: '7-12' };
-    const withSignups = await setup({ ...participant, programme: { ...programme, heroSignups: [signup] } });
+    const withSignups = setup({ ...participant, programme: { ...programme, heroSignups: [signup] } });
     expect(withSignups.element.querySelector('.in-hero-force dd')?.textContent?.trim()).toBe('common.yes');
-
-    TestBed.resetTestingModule();
-    const without = await setup({ ...participant, programme: { ...programme, heroSignups: [] } });
-    expect(without.element.querySelector('.in-hero-force dd')?.textContent?.trim()).toBe('common.no');
   });
 
-  it('shows Tilmeldt in white on red for a late signup, like the previous system', async () => {
-    const late = await setup({ ...participant, details: { ...details, isLateSignup: true } });
+  it('shows Tilmeldt in white on red for a late signup, like the previous system', () => {
+    const late = setup({ ...participant, details: { ...details, isLateSignup: true } });
     const signedUp = late.element.querySelector('.signed-up');
     expect(signedUp?.textContent?.trim()).toBe('2026-11-01');
     expect(signedUp?.classList.contains('late-signup')).toBe(true);
-
-    TestBed.resetTestingModule();
-    const onTime = await setup();
-    expect(onTime.element.querySelector('.signed-up')?.classList.contains('late-signup')).toBe(false);
   });
 
-  it('marks a participant who is under 18 with a banner and a tag next to Fødselsdato', async () => {
-    const { element } = await setup({ ...participant, birthDate: '2011-02-03', isUnder18: true });
+  it('marks a participant who is under 18 with a banner and a tag next to Fødselsdato', () => {
+    const { element } = setup({ ...participant, birthDate: '2011-02-03', isUnder18: true });
 
     // Above the participant record, where staff can see it before the detailed fields
     const banner = element.querySelector('.under-18-banner');
@@ -425,26 +406,14 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(birthDate?.querySelector('.under-18-tag')?.textContent?.trim()).toBe('participants.under18Tag');
   });
 
-  it('shows no under-18 marking for anyone else, viewers included', async () => {
-    const editor = await setup();
-    expect(editor.element.querySelector('.under-18-banner')).toBeNull();
-    expect(editor.element.querySelector('.under-18-tag')).toBeNull();
-
-    TestBed.resetTestingModule();
-    const viewer = await setup({ ...participant, canEdit: false, programme: null, details: null, isUnder18: true });
+  it('shows the under-18 marking even to a read-only viewer', () => {
+    const viewer = setup({ ...participant, canEdit: false, programme: null, details: null, isUnder18: true });
     // The marking is about the personal info, which viewers see too
     expect(viewer.element.querySelector('.under-18-banner')).not.toBeNull();
     expect(viewer.element.querySelector('.under-18-tag')).not.toBeNull();
   });
 
-  it('repeats "Vis forrige" and "Vis næste" at the bottom of the page, like the previous system', async () => {
-    const { element } = await setup();
-
-    const links = [...element.querySelectorAll('.page-footer a')].map(a => a.getAttribute('href'));
-    expect(links).toEqual(['/participants/3', '/participants/9']);
-  });
-
-  it('passes the price and the amount paid to the Pris breakdown box', async () => {
+  it('passes the price and the amount paid to the Pris breakdown box', () => {
     const price: ParticipantPrice = {
       originalPrice: 0,
       entry: 400,
@@ -457,7 +426,7 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
       signupTotal: 965,
       checkInTotal: 905,
     };
-    const { element } = await setup({ ...participant, price });
+    const { element } = setup({ ...participant, price });
 
     // Prepaid 450 (amountPaid), so 965 - 450 is still to pay for the signup
     expect(element.querySelector('app-participant-price .signup-difference .amount')?.textContent?.trim()).toBe(
@@ -465,20 +434,8 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     );
   });
 
-  it('shows each note as a box, with a hint in the empty ones', async () => {
-    const { element } = await setup();
-
-    const boxes = [...element.querySelectorAll<HTMLElement>('.notes .note-box')];
-    // Admin note, message to the participant, finance note and the one signup note given
-    expect(boxes.length).toBe(4);
-    expect(boxes[0].textContent?.trim()).toBe('Intern note');
-    expect(boxes[0].querySelector('.placeholder')).toBeNull();
-    expect(boxes[1].querySelector('.placeholder')?.textContent).toContain('participants.notePlaceholder');
-    expect(boxes[1].getAttribute('role')).toBe('button');
-  });
-
-  it('turns a clicked note into a focused text box and saves it', async () => {
-    const { component, fixture, element } = await setup();
+  it('turns a clicked note into a focused text box and saves it', () => {
+    const { component, fixture, element } = setup();
 
     element.querySelectorAll<HTMLElement>('.notes .note-box')[1].click();
     fixture.detectChanges();
@@ -497,8 +454,8 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector('.note.saved')?.textContent).toContain('Husk at hente nøglen');
   });
 
-  it('shows the Aktivitetstilmeldinger box after Aktiviteter and reloads the participant when a wish changes', async () => {
-    const { fixture, element } = await setup();
+  it('shows the Aktivitetstilmeldinger box after Aktiviteter and reloads the participant when a wish changes', () => {
+    const { fixture, element } = setup();
 
     // The previous system's two rows: Aktiviteter | Heltestyrke, Opgaver and Aktivitetstilmeldinger | Heltestyrken, Tilmeldinger
     const boxes = [...element.querySelectorAll('.activity-boxes > *')].map(box => box.tagName.toLowerCase());
@@ -524,32 +481,22 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector('app-participant-activity-signups tbody tr.signup')).toBeNull();
   });
 
-  it("doesn't let the wishes of an activity-locked participant be changed", async () => {
-    const { element } = await setup({ ...participant, details: { ...details, isActivityLocked: true } });
-
-    expect(element.querySelector('app-participant-activity-signups app-button.edit-signups a')).toBeNull();
-  });
-
-  it('links the Aktiviteter box to the seat editor for users who may edit activities', async () => {
-    const { element } = await setup(participant, true);
+  it('links the Aktiviteter box to the seat editor for users who may edit activities', () => {
+    const { element } = setup(participant, true);
 
     expect(element.querySelector('app-participant-activities app-button.edit-seats a')?.getAttribute('href')).toBe(
       '/participants/7/activities',
     );
   });
 
-  it('has no seat editor link for users who may not edit activities, or when the participant is activity-locked', async () => {
-    // The previous system hides "Ret/slet" when Aktivitets-låst is ja; without Activity-admin, Infonaut or admin it shows "no access"
-    const withoutRight = await setup(participant, false);
-    expect(withoutRight.element.querySelector('app-button.edit-seats a')).toBeNull();
-
-    TestBed.resetTestingModule();
-    const locked = await setup({ ...participant, details: { ...details, isActivityLocked: true } }, true);
+  it('does not allow seat edits or wish edits for activity-locked participants', () => {
+    const locked = setup({ ...participant, details: { ...details, isActivityLocked: true } }, true);
     expect(locked.element.querySelector('app-button.edit-seats a')).toBeNull();
+    expect(locked.element.querySelector('app-participant-activity-signups app-button.edit-signups a')).toBeNull();
   });
 
-  it('shows only the personal info to users who may only view participants', async () => {
-    const { component, element } = await setup({ ...participant, canEdit: false, programme: null, details: null });
+  it('shows only the personal info to users who may only view participants', () => {
+    const { component, element } = setup({ ...participant, canEdit: false, programme: null, details: null });
 
     expect(component.options()).toBeNull();
     expect(element.textContent).toContain('Testa');
@@ -573,11 +520,16 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector('.card-actions a')).toBeNull();
     // Nor can they make a new password
     expect(element.querySelector('.card-actions app-button.new-password')).toBeNull();
+
+    expect(element.querySelector('.identity-badges')?.textContent?.trim()).toBe('Deltager');
+    expect(element.querySelector('.identity-meta')?.textContent).not.toContain('Brætspilsdesigner');
+    expect(element.querySelector('.identity-actions [data-action="checkIn"]')).toBeNull();
+    expect(element.querySelector('.info-boxes app-participant-id-card')).toBeNull();
   });
 
-  it('makes a new password after the user confirms, and shows it once', async () => {
+  it('makes a new password after the user confirms, and shows it once', () => {
     // Agreed 2026-12-07: the API keeps only the password's hash, so the user passes the new one on
-    const { component, element, fixture, params } = await setup();
+    const { component, element, fixture, params } = setup();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     const button = () => element.querySelector<HTMLButtonElement>('.card-actions app-button.new-password button');
 
@@ -602,8 +554,8 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector('.new-password-shown')).toBeNull();
   });
 
-  it('says so when no new password could be made', async () => {
-    const { component, element, fixture } = await setup();
+  it('says so when no new password could be made', () => {
+    const { component, element, fixture } = setup();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     component.createPassword(shown(component));
@@ -618,9 +570,9 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(component.passwordBusy()).toBe(false);
   });
 
-  it('shows the activity boxes, read-only, to viewers who may view activities', async () => {
+  it('shows the activity boxes, read-only, to viewers who may view activities', () => {
     // The previous system's "Read-only activity" role (agreed 2026-11-18): the API sends the programme but not the details
-    const { element } = await setup({ ...participant, canEdit: false, details: null }, true);
+    const { element } = setup({ ...participant, canEdit: false, details: null }, true);
 
     expect(element.querySelector('.notes')).toBeNull();
     const boxes = [...element.querySelectorAll('.activity-boxes > *')].map(box => box.tagName.toLowerCase());
@@ -638,8 +590,8 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector('app-button.edit-signups a')).toBeNull();
   });
 
-  it('saves a clicked field and shows the result', async () => {
-    const { component } = await setup();
+  it('saves a clicked field and clears the success indicator after two seconds', () => {
+    const { component, fixture, element } = setup();
     const def = field(component, 'lastName');
 
     component.startEdit(def, shown(component));
@@ -650,15 +602,33 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     const req = httpMock.expectOne('/api/participants/7/fields/lastName');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ value: 'van der Berg' });
-    req.flush({ ...participant, lastName: 'van der Berg' });
 
-    expect(component.participant()?.lastName).toBe('van der Berg');
-    expect(component.editor()).toBeNull();
-    expect(component.saved()).toBe('lastName');
+    // Control the blink timer instead of relying on the test runner's elapsed wall time.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      req.flush({ ...participant, lastName: 'van der Berg' });
+      fixture.detectChanges();
+
+      expect(component.participant()?.lastName).toBe('van der Berg');
+      expect(component.editor()).toBeNull();
+      expect(component.saved()).toBe('lastName');
+      expect(element.querySelector('.field.saved')?.textContent).toContain('van der Berg');
+
+      vi.advanceTimersByTime(1999);
+      fixture.detectChanges();
+      expect(element.querySelector('.field.saved')).not.toBeNull();
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(component.saved()).toBeNull();
+      expect(element.querySelector('.field.saved')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('saves the pronoun widget as one value', async () => {
-    const { component } = await setup();
+  it('saves the pronoun widget as one value', () => {
+    const { component } = setup();
     const def = field(component, 'pronouns');
 
     component.startEdit(def, shown(component));
@@ -670,9 +640,9 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(component.participant()?.pronouns).toBe('ask');
   });
 
-  it('shows pronouns not given yet blank and saves only once some are picked', async () => {
+  it('shows pronouns not given yet blank and saves only once some are picked', () => {
     // The previous system showed "Ingen" and could save it; since 2026-11-21 nobody can be given no pronouns
-    const { component, fixture, element } = await setup({ ...participant, pronouns: 'none' });
+    const { component, fixture, element } = setup({ ...participant, pronouns: 'none' });
     const def = field(component, 'pronouns');
     const editing = () => {
       const editor = component.editor();
@@ -697,8 +667,8 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(component.participant()?.pronouns).toBe('msmo');
   });
 
-  it('keeps the editor open with an error when the save fails', async () => {
-    const { component } = await setup();
+  it('keeps the editor open with an error when the save fails', () => {
+    const { component } = setup();
     const def = field(component, 'birthDate');
 
     component.startEdit(def, shown(component));
@@ -712,8 +682,8 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(component.editor()).not.toBeNull();
   });
 
-  it('offers no organizer area first and sorts the countries in Danish order', async () => {
-    const { component } = await setup();
+  it('offers no organizer area first and sorts the countries in Danish order', () => {
+    const { component } = setup();
 
     const areas = choices(component, 'organizerAreaId');
     expect(areas[0]).toMatchObject({ value: null, labelKey: 'participants.noOrganizerArea' });
@@ -721,8 +691,8 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(countries).toEqual(['Danmark', 'Åland']);
   });
 
-  it('goes to the previous and next participant with the arrow keys', async () => {
-    const { component, navigate } = await setup();
+  it('goes to the previous and next participant with the arrow keys', () => {
+    const { component, navigate } = setup();
 
     component.onKeyUp(new KeyboardEvent('keyup', { key: 'ArrowLeft' }));
     component.onKeyUp(new KeyboardEvent('keyup', { key: 'ArrowRight' }));
@@ -731,8 +701,8 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(navigate).toHaveBeenCalledWith(['/participants', 9]);
   });
 
-  it('loads the next participant when the id in the URL changes', async () => {
-    const { component, params } = await setup();
+  it('loads the next participant when the id in the URL changes', () => {
+    const { component, params } = setup();
 
     params.next(convertToParamMap({ id: '9' }));
     httpMock.expectOne('/api/participants/9').flush({ ...participant, id: 9, firstName: 'Næste' });
@@ -740,9 +710,9 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(component.participant()?.firstName).toBe('Næste');
   });
 
-  it('shows that the participant was not found', async () => {
+  it('shows that the participant was not found', () => {
     const params = new BehaviorSubject(convertToParamMap({ id: '404' }));
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [ParticipantDetailComponent],
       providers: [
         provideHttpClient(),
@@ -750,7 +720,7 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: params } },
       ],
-    }).compileComponents();
+    });
     httpMock = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(ParticipantDetailComponent);
     fixture.detectChanges();

@@ -3,6 +3,58 @@ import angular from 'angular-eslint';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+const sharedUiImport = {
+  group: ['ng-zorro-antd', 'ng-zorro-antd/**'],
+  message: 'Use a Fastasys shared UI component or service.',
+};
+
+// Pilot: activity screens and runs belong to one capability. Cross-feature
+// imports go through a deliberate public-api entry, not private files.
+const featureImport = (features, allowPublicApi = true) => ({
+  regex: `^(?:@features/|(?:\\.\\./)+(?:features/)?)(?:${features})(?:$|/${
+    allowPublicApi ? '(?!public-api(?:\\.ts)?$)' : ''
+  })`,
+  message: 'Use the public feature API or a shared capability.',
+});
+
+// Each owner may import its own private files. Other migrated features
+// expose only their public API. The id-cards migration belongs to participants;
+// its former import path is still guarded only on the legacy route boundary.
+const featureOwners = [
+  ['activities', 'runs'],
+  ['hero-force'],
+  ['resources/rooms'],
+  ['participants', 'id-cards'],
+  ['check-in'],
+  ['tickets'],
+  ['resources/food'],
+  ['wear'],
+  ['lodging'],
+  ['signup'],
+  ['payments'],
+  ['organizer-areas'],
+  ['finance'],
+  ['sales-outlets'],
+  ['boardgames'],
+  ['scenario-voting', 'boardgame-voting'],
+  ['annual-calendar'],
+  ['communications'],
+];
+
+const testFiles = ['**/*.spec.ts', '**/*.test.ts'];
+const ownedPaths = featureOwners.flat();
+const guardedPaths = ownedPaths.filter(path => path !== 'id-cards');
+const featureBoundary = owned => ({
+  files: owned.map(path => `src/app/features/${path}/**/*.ts`),
+  ignores: testFiles,
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      { patterns: [sharedUiImport, featureImport(guardedPaths.filter(path => !owned.includes(path)).join('|'))] },
+    ],
+  },
+});
+
 export default defineConfig(
   {
     files: ['src/**/*.ts'],
@@ -60,8 +112,45 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
+          patterns: [sharedUiImport],
+        },
+      ],
+    },
+  },
+  ...featureOwners.map(featureBoundary),
+  {
+    files: ['src/app/features/**/*.ts'],
+    ignores: [...ownedPaths.map(path => `src/app/features/${path}/**`), ...testFiles],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          // Existing unmigrated consumers of the initial pilot retain their
+          // former imports; new module boundaries still require a public API.
           patterns: [
-            { group: ['ng-zorro-antd', 'ng-zorro-antd/**'], message: 'Use a Fastasys shared UI component or service.' },
+            sharedUiImport,
+            featureImport(
+              ownedPaths
+                .filter(path => !['activities', 'runs', 'hero-force', 'resources/rooms'].includes(path))
+                .join('|'),
+            ),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/shared/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            featureImport('activities|runs|hero-force|resources/rooms|tickets|resources/food', false),
+            featureImport(
+              'lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar|communications',
+            ),
           ],
         },
       ],
