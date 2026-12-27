@@ -2,8 +2,11 @@ namespace Fastasys.ApiService.Modules.Participants.Contracts;
 
 public record ActiveParticipantFact(int Id, string Name);
 
+public sealed record ParticipantHandoutFact(int Id, string Name, string CategoryName, bool IsAnnulled, bool IsCheckedIn);
+
 public interface IParticipantEligibility
 {
+    Task<ParticipantHandoutFact?> ReadHandoutIdentityAsync(int participantId, CancellationToken ct);
     Task<bool> ExistsAsync(int participantId, CancellationToken ct);
     Task<ActiveParticipantFact?> ReadActiveIdentityAsync(int participantId, CancellationToken ct);
     Task<bool> IsActiveAsync(int participantId, CancellationToken ct);

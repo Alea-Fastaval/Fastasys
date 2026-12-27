@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Wear.Catalog;
 
 // An uploaded image in the edit form's "Tilføj billede" list
 public record WearImageDto(int Id, string FileName);

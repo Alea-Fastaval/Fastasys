@@ -1,3 +1,4 @@
+import { WearApi } from '../wear-api';
 import {
   NotificationOutlet,
   Notifications,
@@ -10,7 +11,7 @@ import {
 } from '@shared/components';
 import { Component, DestroyRef, OnDestroy, OnInit, inject, signal, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -140,7 +141,7 @@ export function linkedImageIds(links: WearImageLink[]): number[] {
   styleUrl: './wear-type-form.scss',
 })
 export class WearTypeFormComponent implements OnInit, OnDestroy {
-  private readonly http = inject(HttpClient);
+  private readonly wearApi = inject(WearApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
@@ -183,9 +184,9 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
     if (id) this.wearId.set(Number(id));
 
     forkJoin({
-      attributes: this.http.get<WearAttribute[]>('/api/wear-attributes'),
-      categories: this.http.get<ParticipantCategory[]>('/api/wear-types/categories'),
-      images: this.http.get<WearImage[]>('/api/wear-images'),
+      attributes: this.wearApi.attributes(),
+      categories: this.wearApi.categories(),
+      images: this.wearApi.images(),
     })
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
@@ -199,8 +200,8 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
       });
 
     if (!id) return;
-    this.http
-      .get<WearTypeDetail>(`/api/wear-types/${id}`)
+    this.wearApi
+      .type(id)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: wear => {
@@ -364,7 +365,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
     if (id === null) return;
 
     this.busy.set(true);
-    this.http.delete(`/api/wear-types/${id}`).subscribe({
+    this.wearApi.deleteType(id).subscribe({
       next: () => {
         this.notifications.showTranslated('success', 'wear.messages.deleted');
         void this.router.navigate(['/wear']);
@@ -386,7 +387,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   }
 
   private create(dto: WearTypeFieldsDto): void {
-    this.http.post<WearTypeDetail>('/api/wear-types', dto).subscribe({
+    this.wearApi.createType(dto).subscribe({
       next: created => {
         if (this.inlineId() !== undefined) {
           this.savedInCatalog(created);
@@ -400,7 +401,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   }
 
   private update(id: number, dto: WearTypeFieldsDto): void {
-    this.http.put<WearTypeDetail>(`/api/wear-types/${id}`, dto).subscribe({
+    this.wearApi.updateType(id, dto).subscribe({
       next: updated => {
         if (this.inlineId() !== undefined) {
           this.savedInCatalog(updated);
@@ -436,8 +437,8 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   // The images are behind login, so they are fetched and shown as object URLs
   private loadPreview(id: number): void {
     if (this.previewUrls()[id]) return;
-    this.http
-      .get(`/api/wear-images/${id}/file`, { responseType: 'blob' })
+    this.wearApi
+      .image(id)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: blob => {

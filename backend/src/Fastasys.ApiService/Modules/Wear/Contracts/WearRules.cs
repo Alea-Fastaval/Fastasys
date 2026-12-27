@@ -1,6 +1,5 @@
-using Fastasys.ApiService.Data.Entities;
 
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Wear.Contracts;
 
 /// <summary>
 /// The wear rules the previous system spreads over Wear, DeltagereWear and WearModel: an order's texts, whether an order's

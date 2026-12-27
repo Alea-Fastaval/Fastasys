@@ -1,6 +1,6 @@
+import { WearApi } from '../wear-api';
 import { Input } from '../../../shared/components/input/input';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import {
   CreateWearAttributeDto,
@@ -51,7 +51,7 @@ export function isChanged(row: AttributeRow): boolean {
   styleUrl: './wear-attributes.scss',
 })
 export class WearAttributesComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly wearApi = inject(WearApi);
   private readonly translation = inject(TranslationService);
 
   public readonly kinds = WEAR_ATTRIBUTE_KINDS;
@@ -63,7 +63,7 @@ export class WearAttributesComponent implements OnInit {
   public readonly busy = signal(false);
 
   public ngOnInit(): void {
-    this.http.get<WearAttribute[]>('/api/wear-attributes').subscribe({
+    this.wearApi.attributes().subscribe({
       next: attributes => this.rows.set(sortAttributes(attributes).map(toRow)),
       error: () => this.failed.set(true),
     });
@@ -95,9 +95,7 @@ export class WearAttributesComponent implements OnInit {
     const fields: UpdateWearAttributeDto = { nameDanish: row.nameDanish, nameEnglish: row.nameEnglish };
     const created: CreateWearAttributeDto = { ...fields, kind: row.kind };
     const request =
-      row.id === null
-        ? this.http.post<WearAttribute>('/api/wear-attributes', created)
-        : this.http.put<WearAttribute>(`/api/wear-attributes/${row.id}`, fields);
+      row.id === null ? this.wearApi.createAttribute(created) : this.wearApi.updateAttribute(row.id, fields);
     request.subscribe({
       next: saved => {
         this.rows.update(rows => (rows ?? []).map(r => (r === row ? toRow(saved) : r)));

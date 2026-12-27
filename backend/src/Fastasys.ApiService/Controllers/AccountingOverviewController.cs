@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
@@ -23,7 +24,7 @@ public sealed record AccountingOverview(
 [Route("api/accounting-overview")]
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AccountingOverviewController(FastasysDbContext db) : ControllerBase
+public sealed class AccountingOverviewController(FastasysDbContext db, IWearOrderFacts wearFacts) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<AccountingOverview>> Get(CancellationToken ct)
@@ -44,17 +45,7 @@ public sealed class AccountingOverviewController(FastasysDbContext db) : Control
             TicketCategory(t.Kind), t.Name, null, t.Quantity, (decimal)t.Price * t.Quantity
         )));
 
-        var wear = await db.ParticipantWearOrders.AsNoTracking()
-            .Where(o => !o.Participant.IsAnnulled)
-            .GroupBy(o => new { o.WearPrice.WearType.NameDanish, o.WearPrice.WearType.NameEnglish, Category = o.WearPrice.ParticipantCategory.Name })
-            .Select(g => new
-            {
-                g.Key.NameDanish,
-                g.Key.NameEnglish,
-                g.Key.Category,
-                Quantity = g.Sum(o => o.Amount),
-                Amount = g.Sum(o => (decimal)o.WearPrice.Price * o.Amount),
-            }).ToListAsync(ct);
+        var wear = await wearFacts.ReadAccountingAsync(ct);
         charges.AddRange(wear.Select(row => new AccountingLine(
             "Wear", row.NameDanish + " · " + row.Category,
             string.IsNullOrWhiteSpace(row.NameEnglish) ? null : row.NameEnglish + " · " + row.Category,

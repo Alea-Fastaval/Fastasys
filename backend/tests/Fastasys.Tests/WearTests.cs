@@ -1,3 +1,8 @@
+using Fastasys.ApiService.Modules.Wear.Domain;
+using Fastasys.ApiService.Modules.Wear.Distribution;
+using Fastasys.ApiService.Modules.Wear.Orders;
+using Fastasys.ApiService.Modules.Wear.Catalog;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net;
@@ -51,10 +56,10 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         new(db, NullLogger<WearOrdersController>.Instance);
 
     private static WearHandoutController Handout(FastasysDbContext db) =>
-        new(db, NullLogger<WearHandoutController>.Instance);
+        new(new WearHandoutOperations(db, NullLogger<WearHandoutController>.Instance, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db)));
 
     private static ParticipantWearController ParticipantWear(FastasysDbContext db) =>
-        new(db, NullLogger<ParticipantWearController>.Instance);
+        new(db, NullLogger<ParticipantWearController>.Instance, ParticipantModuleTestServices.Resolve<ReplaceWearOrders>(db), ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db));
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
@@ -444,7 +449,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         var attributes = new HashSet<int> { S, M };
         var images = new HashSet<int> { 7 };
         (bool, string) Check(CreateWearTypeDto dto) =>
-            WearTypesController.Validate(dto, categories, attributes, images);
+            WearCatalogRules.Validate(dto, categories, attributes, images, WearType.MaxNameLength);
         var valid = new CreateWearTypeDto
         {
             NameDanish = "Hoodie",

@@ -1,5 +1,6 @@
+import { WearApi } from '../wear-api';
 import { Component, OnDestroy, inject, signal } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { CreateWearImageDto, WearImage } from '@shared/types';
 import { NotificationOutlet, Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
@@ -35,7 +36,7 @@ export function readAsDataUrl(file: Blob): Promise<string> {
   styleUrl: './wear-image-upload.scss',
 })
 export class WearImageUploadComponent implements OnDestroy {
-  private readonly http = inject(HttpClient);
+  private readonly wearApi = inject(WearApi);
 
   public readonly file = signal<File | null>(null);
   public readonly busy = signal(false);
@@ -72,7 +73,7 @@ export class WearImageUploadComponent implements OnDestroy {
     }
 
     const dto: CreateWearImageDto = { fileName: file.name, data };
-    this.http.post<WearImage>('/api/wear-images', dto).subscribe({
+    this.wearApi.uploadImage(dto).subscribe({
       next: image => {
         this.revoke();
         this.uploaded.set(image);

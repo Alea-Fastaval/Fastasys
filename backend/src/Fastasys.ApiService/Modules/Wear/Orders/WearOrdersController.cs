@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Wear.Catalog;
+using Fastasys.ApiService.Modules.Wear.Persistence;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -7,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Wear.Orders;
 
 // The previous system wear/breakdown ("Bestillings-oversigt"): the size columns (every size attribute by position) and the rows
 // (see WearRules.Breakdown). A row reads "({WearTypeId}) {WearTypeName} - {attribute} - ...", then I alt (Total),

@@ -1,5 +1,5 @@
+import { WearApi } from '../wear-api';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { WearBreakdown, WearBreakdownRow } from '@shared/types';
 import { Button, Card } from '@shared/components';
@@ -35,7 +35,7 @@ export function breakdownCells(row: WearBreakdownRow, breakdown: WearBreakdown):
   styleUrl: './wear-breakdown.scss',
 })
 export class WearBreakdownComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly wearApi = inject(WearApi);
 
   public readonly mayList = inject(AuthService).hasPrivilege('wear_list_view', 'wear_distribute_edit');
   public readonly breakdown = signal<WearBreakdown | null>(null);
@@ -44,7 +44,7 @@ export class WearBreakdownComponent implements OnInit {
   public readonly cells = breakdownCells;
 
   public ngOnInit(): void {
-    this.http.get<WearBreakdown>('/api/wear-orders/breakdown').subscribe({
+    this.wearApi.breakdown().subscribe({
       next: breakdown => this.breakdown.set(breakdown),
       error: () => this.failed.set(true),
     });

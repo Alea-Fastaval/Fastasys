@@ -1,6 +1,5 @@
 import { FoodApi } from '@features/resources/food/public-api';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, forkJoin } from 'rxjs';
@@ -29,6 +28,7 @@ import { TicketApi, ticketOptionText, translatedShortDay } from '@features/ticke
 import {
   AttributeChoice,
   WearOrderRow,
+  WearApi,
   addOrder,
   allowedOptions,
   attributeChoices,
@@ -38,7 +38,7 @@ import {
   orderRowText,
   priceOptionText,
   sizeName,
-} from '../../wear/wear-texts';
+} from '@features/wear/public-api';
 
 // imwedit.js setupIndgang: "Tilføj" adds the chosen type unless it is already listed
 export function addTicket(tickets: TicketTypeOption[], chosen: TicketTypeOption | undefined): TicketTypeOption[] {
@@ -149,7 +149,7 @@ export function isPortionsValid(row: ParticipantFoodOrder): boolean {
   styleUrl: './participant-entrance-food-wear.scss',
 })
 export class ParticipantEntranceFoodWearComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly wearApi = inject(WearApi);
   private readonly ticketApi = inject(TicketApi);
   private readonly foodApi = inject(FoodApi);
   private readonly route = inject(ActivatedRoute);
@@ -208,7 +208,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
       });
     }
     if (this.mayEditWear) {
-      this.http.get<ParticipantWear>(`/api/participants/${this.participantId}/wear`).subscribe({
+      this.wearApi.participantOrders(this.participantId).subscribe({
         next: page => {
           this.wearPage.set(page);
           this.wearRows.set(page.orders.map(toWearRow));
@@ -343,7 +343,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
     }
     if (this.wearPage()) {
       const dto: UpdateParticipantWearDto = { orders: this.wearRows().map(toWearDto) };
-      requests.push(this.http.put(`/api/participants/${this.participantId}/wear`, dto));
+      requests.push(this.wearApi.updateParticipantOrders(this.participantId, dto));
     }
     if (requests.length === 0) return;
 

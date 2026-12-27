@@ -1,114 +1,48 @@
 using System.Data;
-using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Participants.Contracts;
-using Fastasys.ApiService.Services;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
+using Fastasys.ApiService.Modules.Wear.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Wear.Distribution;
 
-// "Indtast/scan deltager id": a participant id or a scanned badge
-public record WearHandoutInputDto(string? Input);
+public enum HandoutRefusalKind { Invalid, Missing, Blocked }
+public sealed record HandoutRefusalFact(HandoutRefusalKind Kind, string Message, string Reason, int? ParticipantId);
+public sealed record HandoutOutcome<T>(T? Result, HandoutRefusalFact? Refusal);
 
-// A line of the result: "{Name}: {Amount} stk.", then " i str. {Size}" when the order has a size
-public record WearHandoutItemDto(string Name, int Amount, string? Size);
-
-// The result of "Marker udleveret" or "Undo": the participant (ID and chosen name), their category, which "Marker
-// udleveret" shows after each line, and their orders
-public record WearHandoutResultDto(
-    int ParticipantId,
-    string Name,
-    string CategoryName,
-    IReadOnlyList<WearHandoutItemDto> Items
-);
-
-// The scanner sends only the number. The second request identifies the reviewed participant and version.
-public record WearHandoutDecisionDto(int ParticipantId, string? Revision);
-
-public record WearHandoutReviewAttributeDto(WearAttributeKind Kind, string Name);
-
-public record WearHandoutReviewItemDto(
-    int Id,
-    string Name,
-    int Amount,
-    bool IsReceived,
-    IReadOnlyList<WearHandoutReviewAttributeDto> Attributes
-);
-
-public record WearHandoutReviewDto(
-    int ParticipantId,
-    string Name,
-    string Revision,
-    IReadOnlyList<WearHandoutReviewItemDto> Items
-);
-
-// The previous system "Wear-udlevering" (wear/handout, WearModel::markWearReceived and undoReceiveWear): scanning a participant
-// hands out all their wear at once, and Undo takes it back. The previous system marked the orders one by one and stopped at the
-// first that was already handed out, so the ones before it stayed changed; now nothing changes when it is refused
-// (agreed 2026-11-26). The previous system meant to refuse a participant who isn't checked in, but its check of
-// '0000-00-00 00:00:00' never fired; it is enforced here (agreed 2026-11-26). An annulled participant is refused too,
-// which the previous system didn't do (changed 2026-11-26); Undo isn't, so a handout can still be taken back. The page took
-// WearController/* in the previous system; here it takes wear_distribute_edit.
-[ApiController]
-[Route("api/wear-handout")]
-[Authorize(Policy = "WearDistribution")]
-[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class WearHandoutController(FastasysDbContext db, ILogger<WearHandoutController> logger) : ControllerBase
+public sealed class WearHandoutOperations(FastasysDbContext db, ILogger<WearHandoutController> logger, IParticipantEligibility eligibility)
 {
-    // Keep the original write endpoints for existing clients. The volunteer screen uses the review flow below.
-    [HttpPost]
-    public Task<ActionResult<WearHandoutResultDto>> HandOut([FromBody] WearHandoutInputDto dto) =>
-        ChangeAsync(dto.Input, true, null, ResultAsync);
+    public Task<HandoutOutcome<WearHandoutResultDto>> ChangeAsync(string? input, bool received, string? userId) =>
+        ChangeAsync(input, received, null, ResultAsync, userId);
 
-    [HttpPost("undo")]
-    public Task<ActionResult<WearHandoutResultDto>> Undo([FromBody] WearHandoutInputDto dto) =>
-        ChangeAsync(dto.Input, false, null, ResultAsync);
+    public Task<HandoutOutcome<WearHandoutReviewDto>> DecideAsync(int participantId, string revision, bool received, string? userId) =>
+        ChangeAsync(null, received, revision, ReviewAsync, userId, participantId);
 
-    // A read-only action using a body so the scanned value is not part of the URL.
-    [HttpPost("review")]
-    public async Task<ActionResult<WearHandoutReviewDto>> Review([FromBody] WearHandoutInputDto dto)
+    public async Task<HandoutOutcome<WearHandoutReviewDto>> ReviewAsync(string? input)
     {
         await using var tx = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead)
             : null;
-        var (participant, refusal) = await FindParticipantAsync(dto.Input);
+        var (participant, refusal) = await FindParticipantAsync(input);
         if (participant == null)
-            return refusal!;
+            return new(null, refusal);
         if (HandoutRefusal(participant) is { } blocked)
-            return blocked;
+            return new(null, blocked);
 
         var review = await ReviewAsync(participant);
         return review.Items.Count == 0
-            ? Refused("noWear", "The participant hasn't ordered wear", participant.Id)
-            : Ok(review);
+            ? new(null, Refused("noWear", "The participant hasn't ordered wear", participant.Id))
+            : new(review, null);
     }
 
-    [HttpPost("confirm")]
-    public Task<ActionResult<WearHandoutReviewDto>> Confirm([FromBody] WearHandoutDecisionDto dto) =>
-        DecideAsync(dto, true);
-
-    [HttpPost("confirm/undo")]
-    public Task<ActionResult<WearHandoutReviewDto>> UndoReviewed([FromBody] WearHandoutDecisionDto dto) =>
-        DecideAsync(dto, false);
-
-    private Task<ActionResult<WearHandoutReviewDto>> DecideAsync(WearHandoutDecisionDto dto, bool received) =>
-        dto.ParticipantId < 1 || dto.Revision is not { Length: 64 }
-            ? Task.FromResult<ActionResult<WearHandoutReviewDto>>(
-                BadRequest(new { message = "Review the wear order before confirming", reason = "reviewChanged" })
-            )
-            : ChangeAsync(null, received, dto.Revision, ReviewAsync, dto.ParticipantId);
-
-    private async Task<ActionResult<T>> ChangeAsync<T>(
+    private async Task<HandoutOutcome<T>> ChangeAsync<T>(
         string? input,
         bool received,
         string? expectedRevision,
-        Func<Participant, Task<T>> result,
+        Func<ParticipantHandoutFact, Task<T>> result, string? userId,
         int? reviewedParticipantId = null
     )
     {
@@ -122,28 +56,28 @@ public class WearHandoutController(FastasysDbContext db, ILogger<WearHandoutCont
         {
             var (participant, refusal) = await FindParticipantAsync(input, reviewedParticipantId);
             if (participant == null)
-                return refusal!;
+                return new(default, refusal);
             participantId = participant.Id;
             if (received && HandoutRefusal(participant) is { } blocked)
-                return blocked;
+                return new(default, blocked);
 
             if (expectedRevision != null &&
                 !string.Equals((await ReviewAsync(participant)).Revision, expectedRevision, StringComparison.Ordinal))
-                return Changed(participantId);
+                return new(default, Changed(participantId));
 
             var orders = await db.ParticipantWearOrders
                 .Where(o => o.ParticipantId == participant.Id)
                 .OrderBy(o => o.Id)
                 .ToListAsync();
             if (orders.Count == 0)
-                return Refused("noWear", "The participant hasn't ordered wear", participant.Id);
+                return new(default, Refused("noWear", "The participant hasn't ordered wear", participant.Id));
 
             // Preserve the all-or-nothing handoff. A partly handed out order needs separate resolution, not
             // an accidental second handout or a rollback of goods distributed by another volunteer.
             if (received && orders.Any(o => o.IsReceived))
-                return Refused("alreadyReceived", "Some of the participant's wear is already handed out", participant.Id);
+                return new(default, Refused("alreadyReceived", "Some of the participant's wear is already handed out", participant.Id));
             if (!received && orders.Any(o => !o.IsReceived))
-                return Refused("notReceived", "Not all of the participant's wear is handed out", participant.Id);
+                return new(default, Refused("notReceived", "Not all of the participant's wear is handed out", participant.Id));
 
             foreach (var order in orders)
             {
@@ -160,13 +94,13 @@ public class WearHandoutController(FastasysDbContext db, ILogger<WearHandoutCont
                 string.Join(',', orders.Select(o => o.Id)),
                 participant.Id,
                 received ? "handed out" : "not handed out",
-                CurrentUserId()
+                userId
             );
-            return Ok(response);
+            return new(response, null);
         }
         catch (Exception exception) when (IsConcurrentChange(exception))
         {
-            return Changed(participantId);
+            return new(default, Changed(participantId));
         }
     }
 
@@ -187,19 +121,18 @@ public class WearHandoutController(FastasysDbContext db, ILogger<WearHandoutCont
         return false;
     }
 
-    private ConflictObjectResult Changed(int? participantId) =>
-        Conflict(new { message = "The wear order changed; review it again", reason = "reviewChanged", participantId });
+    private static HandoutRefusalFact Changed(int? participantId) => new(HandoutRefusalKind.Blocked, "The wear order changed; review it again", "reviewChanged", participantId);
 
-    private ConflictObjectResult? HandoutRefusal(Participant participant)
+    private static HandoutRefusalFact? HandoutRefusal(ParticipantHandoutFact participant)
     {
         if (participant.IsAnnulled)
             return Refused("annulled", "The participant is annulled", participant.Id);
-        if (participant.CheckedInAt == null)
+        if (!participant.IsCheckedIn)
             return Refused("notCheckedIn", "The participant isn't checked in", participant.Id);
         return null;
     }
 
-    private async Task<WearHandoutReviewDto> ReviewAsync(Participant participant)
+    private async Task<WearHandoutReviewDto> ReviewAsync(ParticipantHandoutFact participant)
     {
         var orders = await WearOrderLoader.LoadAsync(
             db.ParticipantWearOrders.Where(o => o.ParticipantId == participant.Id)
@@ -233,7 +166,7 @@ public class WearHandoutController(FastasysDbContext db, ILogger<WearHandoutCont
         )));
         return new WearHandoutReviewDto(
             participant.Id,
-            participant.DisplayName(),
+            participant.Name,
             revision,
             orders.Select(order => new WearHandoutReviewItemDto(
                 order.Id,
@@ -249,50 +182,42 @@ public class WearHandoutController(FastasysDbContext db, ILogger<WearHandoutCont
     private sealed record WearOrderVersion(int Id, string Version);
 
     // Resolve the participant id from the desk input or a scanned badge.
-    private async Task<(Participant? Participant, ActionResult? Refusal)> FindParticipantAsync(
+    private async Task<(ParticipantHandoutFact? Participant, HandoutRefusalFact? Refusal)> FindParticipantAsync(
         string? input, int? reviewedParticipantId = null
     )
     {
         input = input?.Trim();
         // The previous system: "bruger id mangler" (PHP's empty(), so "0" too)
         if (reviewedParticipantId == null && (string.IsNullOrEmpty(input) || input == "0"))
-            return (null, BadRequest(new { message = "The participant id is missing", reason = "noInput" }));
+            return (null, new HandoutRefusalFact(HandoutRefusalKind.Invalid, "The participant id is missing", "noInput", null));
 
         var id = reviewedParticipantId ?? ParticipantBadge.ParticipantIdOf(input!, CopenhagenNow().Year);
         var participant =
-            id == null ? null : await db.Participants.AsNoTracking().Include(p => p.Category).FirstOrDefaultAsync(p => p.Id == id);
+            id == null ? null : await eligibility.ReadHandoutIdentityAsync(id.Value, default);
         // The previous system: "ingen bruger med det id"
         if (participant == null)
-            return (null, NotFound(new { message = "No participant has that id", reason = "notFound" }));
+            return (null, new HandoutRefusalFact(HandoutRefusalKind.Missing, "No participant has that id", "notFound", null));
 
         return (participant, null);
     }
 
-    private async Task<WearHandoutResultDto> ResultAsync(Participant participant)
+    private async Task<WearHandoutResultDto> ResultAsync(ParticipantHandoutFact participant)
     {
         var orders = await WearOrderLoader.LoadAsync(
             db.ParticipantWearOrders.Where(o => o.ParticipantId == participant.Id)
         );
         return new WearHandoutResultDto(
             participant.Id,
-            participant.DisplayName(),
-            participant.Category.Name,
+            participant.Name,
+            participant.CategoryName,
             orders.Select(o => new WearHandoutItemDto(o.Name, o.Amount, o.Size)).ToList()
         );
     }
 
-    private ConflictObjectResult Refused(string reason, string message, int participantId) =>
-        Conflict(
-            new
-            {
-                message,
-                reason,
-                participantId,
-            }
-        );
+    private static HandoutRefusalFact Refused(string reason, string message, int participantId) =>
+        new(HandoutRefusalKind.Blocked, message, reason, participantId);
 
     private static DateTime CopenhagenNow() =>
         TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen");
 
-    private string? CurrentUserId() => User?.FindFirstValue(ClaimTypes.NameIdentifier);
 }

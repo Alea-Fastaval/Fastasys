@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
@@ -44,7 +45,7 @@ public class OutstandingPaymentsTests
     private static OutstandingPaymentsController Controller(FastasysDbContext db, string privilege)
     {
         var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("privilege", privilege)], "test"));
-        return new OutstandingPaymentsController(db)
+        return new OutstandingPaymentsController(db, ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db))
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = user } },
         };

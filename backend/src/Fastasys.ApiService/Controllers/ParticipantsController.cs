@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
@@ -369,13 +370,14 @@ public class ParticipantsController : ControllerBase
     private readonly IParticipantTicketFacts _ticketFacts;
     private readonly ITicketLodgingFacts _ticketLodgingFacts;
     private readonly IParticipantFoodPriceFacts _foodFacts;
+    private readonly IWearOrderFacts _wearFacts;
 
     public ParticipantsController(
         FastasysDbContext db,
         IAuthorizationService authorization,
         ILogger<ParticipantsController> logger,
         IOptions<ConventionOptions> convention,
-        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IParticipantTicketFacts ticketFacts, ITicketLodgingFacts ticketLodgingFacts, IParticipantFoodPriceFacts foodFacts)
+        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IParticipantTicketFacts ticketFacts, ITicketLodgingFacts ticketLodgingFacts, IParticipantFoodPriceFacts foodFacts, IWearOrderFacts wearFacts)
     {
         _db = db;
         _authorization = authorization;
@@ -386,6 +388,7 @@ public class ParticipantsController : ControllerBase
         _ticketFacts = ticketFacts;
         _ticketLodgingFacts = ticketLodgingFacts;
         _foodFacts = foodFacts;
+        _wearFacts = wearFacts;
     }
 
     // The previous system deltager/visalle without a search: every participant in id order
@@ -720,7 +723,7 @@ public class ParticipantsController : ControllerBase
 
     // The Wear box: the participant's orders in id order (see ParticipantWearOrderDto)
     private async Task<IReadOnlyList<ParticipantWearOrderDto>> LoadWearOrdersAsync(int participantId) =>
-        (await WearOrderLoader.LoadAsync(_db.ParticipantWearOrders.Where(o => o.ParticipantId == participantId)))
+        (await _wearFacts.ReadOrdersAsync(participantId))
             .Select(o => new ParticipantWearOrderDto(o.Amount, o.Name, o.Size, o.UnitPrice, o.IsReceived))
             .ToList();
 
@@ -820,7 +823,7 @@ public class ParticipantsController : ControllerBase
             previousId,
             nextId,
             canEdit,
-            Price: await ParticipantPrices.LoadAsync(_db, p, _ticketFacts, _foodFacts),
+            Price: await ParticipantPrices.LoadAsync(_db, p, _ticketFacts, _foodFacts, _wearFacts),
             programme,
             details,
             await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == p.Id));
