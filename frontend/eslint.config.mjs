@@ -89,7 +89,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|resources/rooms|participants|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|resources/rooms|participants|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -106,7 +106,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'hero-force|resources/rooms|participants|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'hero-force|resources/rooms|participants|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -123,7 +123,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|participants|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|participants|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -140,7 +140,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|resources/rooms|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -157,7 +157,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|participants|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|resources/rooms|participants|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -167,7 +167,7 @@ export default defineConfig(
   {
     files: ['src/app/features/**/*.ts'],
     ignores: [
-      'src/app/features/{activities,runs,hero-force,resources/rooms,resources/food,participants,id-cards,check-in,tickets,wear,lodging,signup,payments,organizer-areas,finance,sales-outlets,boardgames,scenario-voting,boardgame-voting}/**',
+      'src/app/features/{activities,runs,hero-force,resources/rooms,resources/food,participants,id-cards,check-in,tickets,wear,lodging,signup,payments,organizer-areas,finance,sales-outlets,boardgames,scenario-voting,boardgame-voting,annual-calendar}/**',
       '**/*.spec.ts',
       '**/*.test.ts',
     ],
@@ -178,7 +178,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'participants|check-in|id-cards|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'participants|check-in|id-cards|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -195,7 +195,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|participants|check-in|signup|resources/food|wear|lodging|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|resources/rooms|participants|check-in|signup|resources/food|wear|lodging|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -212,7 +212,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|resources/rooms|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -229,7 +229,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -246,7 +246,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -263,7 +263,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -280,7 +280,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -297,7 +297,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -314,7 +314,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -331,7 +331,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|finance|boardgames|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|finance|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -348,7 +348,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|scenario-voting|boardgame-voting',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
@@ -365,7 +365,24 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|annual-calendar',
+            ),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/annual-calendar/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport(
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
             ),
           ],
         },
@@ -382,7 +399,7 @@ export default defineConfig(
           patterns: [
             featureImport('activities|runs|hero-force|resources/rooms|tickets|resources/food', false),
             featureImport(
-              'lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting',
+              'lodging|signup|payments|organizer-areas|finance|sales-outlets|boardgames|scenario-voting|boardgame-voting|annual-calendar',
             ),
           ],
         },
