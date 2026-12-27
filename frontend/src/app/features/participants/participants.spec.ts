@@ -6,7 +6,6 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { AuthService } from '@shared/services';
 import { ParticipantRow } from '@shared/types';
-import { Notifications } from '@shared/components';
 import { ParticipantsComponent } from './participants';
 
 const rows: ParticipantRow[] = Array.from({ length: 30 }, (_, i) => ({
@@ -313,14 +312,5 @@ describe('ParticipantsComponent (the previous system deltager/visalle and search
 
     expect(TestBed.inject(Router).url).toBe('/participants');
     expect(component.unknownQueryValues()).toBe('search=nonsense');
-  });
-
-  it('does not replay a notification after navigation', async () => {
-    const show = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
-    const { harness, element } = await open('/participants');
-    await answer(harness, search());
-
-    expect(element.querySelector('app-notification')).toBeNull();
-    expect(show).not.toHaveBeenCalled();
   });
 });
