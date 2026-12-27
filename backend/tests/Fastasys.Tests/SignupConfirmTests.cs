@@ -1,3 +1,4 @@
+using Fastasys.Tests.testHelpers;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
@@ -505,7 +506,7 @@ public class SignupConfirmTests
         }
 
         var fullStayGuest = await Register("partout@example.invalid", new JsonObject { ["sleeping:partout"] = "on" });
-        var planner = new LodgingController(db, dates)
+        var planner = new LodgingController(db, dates, TestRoomFacts.Lodging(db))
         {
             ControllerContext = new ControllerContext
             {
@@ -537,7 +538,7 @@ public class SignupConfirmTests
         // A terminal cleanup Monday is never a statistics column. Even if configured, a Monday
         // sleeping ticket remains available to the planner under the existing rules.
         var monday = lastDay.AddDays(1);
-        var mondayPlanner = new LodgingController(db, Options.Create(new ConventionOptions { Start = Convention.Start, End = monday }))
+        var mondayPlanner = new LodgingController(db, Options.Create(new ConventionOptions { Start = Convention.Start, End = monday }), TestRoomFacts.Lodging(db))
         {
             ControllerContext = planner.ControllerContext,
         };

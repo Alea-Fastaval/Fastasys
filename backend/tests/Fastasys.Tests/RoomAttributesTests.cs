@@ -1,6 +1,8 @@
+using Fastasys.ApiService.Modules.Rooms.Attributes;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Modules.Rooms.Catalog;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.Tests.testHelpers;

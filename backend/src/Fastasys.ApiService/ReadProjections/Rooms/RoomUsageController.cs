@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.ReadProjections.Rooms;
 
 public record RoomUsageBookingDto(
     int RoomId,

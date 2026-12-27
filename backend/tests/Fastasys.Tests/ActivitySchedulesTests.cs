@@ -1,3 +1,4 @@
+using Fastasys.Tests.testHelpers;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
@@ -29,7 +30,7 @@ public class ActivitySchedulesTests
     }
 
     private static ActivitiesController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db));
+        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db));
 
     private static async Task<Activity> AddActivityAsync(FastasysDbContext db, string title = "Testscenarie")
     {

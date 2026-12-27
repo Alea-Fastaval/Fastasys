@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Rooms.Maps;
 
 public sealed record VenueMapMarker([Required, StringLength(100)] string Id, [property: JsonRequired] decimal X, [property: JsonRequired] decimal Y);
 

@@ -36,7 +36,7 @@ import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso, formatClock, toConventionLocalInput, toConventionTime } from '@shared/utils';
-import { bookingRoomOptions } from '../../resources/rooms/booking-room-options';
+import { bookingRoomOptions } from '@features/resources/rooms/public-api';
 import { activityErrorKey } from '../activity-errors';
 import { DragItem, SeatChange, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
 

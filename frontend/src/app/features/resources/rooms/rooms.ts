@@ -29,7 +29,6 @@ import {
 import { ButtonControl } from '../../../shared/components/button/button-control';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-import type { Room as CatalogRoom } from '@shared/types';
 import { LODGING_VIEW } from '@shared/types/module-privileges';
 import { SleepPlanningStatus } from '../../participants/sleep-planning/sleep-planning-status';
 import { ROOM_EDIT, ROOM_MAP_EDIT, ROOM_VIEW_PRIVILEGES } from '@shared/types/room-privileges';
@@ -54,15 +53,8 @@ import { RoomUsage } from './room-usage';
 import { RoomMapPan } from './room-map-pan';
 import type { RoomAttributeDefinition, RoomAttributeValue } from './room-attributes';
 
-type Room = CatalogRoom & {
-  readonly attributes?: readonly RoomAttributeValue[];
-  readonly allowsSleeping?: boolean;
-  readonly sleepingCapacity?: number | null;
-  readonly isBookable?: boolean;
-  readonly photoCount?: number;
-  readonly lodgingRoomType?: string | null;
-  readonly isDefaultLodgingRoom?: boolean;
-};
+import { RoomCatalogApi, type RoomCatalogEntry as Room, type RoomCapacityConflict } from './room-catalog-api';
+
 type AttributeDraft = Readonly<Partial<Record<number, RoomAttributeValue['value'] | null>>>;
 
 export const roomViewGuard: CanActivateFn = () =>
@@ -71,13 +63,6 @@ export const roomViewGuard: CanActivateFn = () =>
 const MAPS_API = '/api/room-maps';
 const ATTRIBUTES_API = '/api/room-attributes';
 const MAX_ROOM_CAPACITY = 9999;
-
-interface RoomCapacityConflict {
-  readonly date: string;
-  readonly assigned: number;
-  readonly capacity: number;
-  readonly over: number;
-}
 
 const lodgingCategories = ['', 'regular', 'sober', 'youth', 'organizer', 'family'] as const;
 
@@ -131,6 +116,7 @@ const emptyDraft: RoomDraft = {
 })
 export class RoomsComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
+  private readonly catalog = inject(RoomCatalogApi);
   private readonly lodgingStatus = inject(SleepPlanningStatus);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -402,7 +388,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
   protected load(): void {
     this.loading.set(true);
     this.loadFailed.set(false);
-    this.http.get<Room[]>('/api/rooms').subscribe({
+    this.catalog.list().subscribe({
       next: rooms => {
         this.rooms.set(rooms);
         this.restoreLinkedPoint();
@@ -822,11 +808,8 @@ export class RoomsComponent implements OnInit, OnDestroy {
       return;
     }
     this.saving.set(true);
-    this.http
-      .get<readonly RoomCapacityConflict[]>(`/api/rooms/${id}/lodging-impact`, {
-        params: { sleepingCapacity: draft.sleepingCapacity ?? 0 },
-        observe: 'response',
-      })
+    this.catalog
+      .previewCapacity(id, draft.sleepingCapacity ?? 0)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -881,8 +864,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
                 : [{ definitionId: Number(id), value: typeof value === 'string' ? value.trim() : value }],
             ),
     };
-    const request =
-      id === null ? this.http.post<Room>('/api/rooms', data) : this.http.put<Room>(`/api/rooms/${id}`, data);
+    const request = this.catalog.save(id, data);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: room => {
         this.roomCapacityImpact.set(null);
@@ -933,7 +915,7 @@ export class RoomsComponent implements OnInit, OnDestroy {
     if (!room || !this.mayEditRooms() || this.saving()) return;
     this.saving.set(true);
     this.deleteError.set(null);
-    this.http.delete(`/api/rooms/${room.id}`).subscribe({
+    this.catalog.delete(room.id).subscribe({
       next: () => {
         this.lodgingStatus.requestRefresh();
         const deletedSelectedRoom = this.activePoint()?.room?.id === room.id || this.linkRoomId === room.id;

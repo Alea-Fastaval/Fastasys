@@ -1,6 +1,7 @@
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,7 @@ namespace Fastasys.ApiService.Controllers;
 [Authorize]
 [Route("api/lodging")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
+public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionOptions> convention, IRoomLodgingFacts roomFacts) : ControllerBase
 {
     public sealed record AssignmentChanges(LodgingAssignmentDto[]? Changes);
     public sealed record GroupChanges(int[]? ParticipantIds, bool AllowMerge = false);
@@ -21,14 +22,14 @@ public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionO
     public async Task<ActionResult<LodgingSnapshot>> GetPlanner(CancellationToken ct)
     {
         if (!MayView()) return Forbid();
-        return await LodgingPlanner.Snapshot(db, await Calendar(ct), ct);
+        return await LodgingPlanner.Snapshot(db, roomFacts, await Calendar(ct), ct);
     }
 
     [HttpGet("conflicts")]
     public async Task<ActionResult<LodgingConflict[]>> GetConflicts(CancellationToken ct)
     {
         if (!MayView()) return Forbid();
-        return await LodgingPlanner.FindConflicts(db, (await Calendar(ct)).Nights, ct);
+        return await LodgingPlanner.FindConflicts(db, roomFacts, (await Calendar(ct)).Nights, ct);
     }
 
     [HttpPut("assignments")]
@@ -46,7 +47,7 @@ public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionO
         var nights = calendar.Nights;
         if (nights.Length == 0)
             return Conflict(new { code = "lodging_dates_not_configured" });
-        var snapshot = await LodgingPlanner.Snapshot(db, calendar, ct);
+        var snapshot = await LodgingPlanner.Snapshot(db, roomFacts, calendar, ct);
         var rooms = snapshot.Rooms.ToDictionary(room => room.Id);
         var people = snapshot.Participants.ToDictionary(person => person.Id);
         var rows = await LodgingPlanner.Assignments(db, nights).ToListAsync(ct);
@@ -104,7 +105,7 @@ public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionO
                 db.LodgingAssignments.Add(next);
         }
         await db.SaveChangesAsync(ct);
-        var result = await LodgingPlanner.Snapshot(db, calendar, ct);
+        var result = await LodgingPlanner.Snapshot(db, roomFacts, calendar, ct);
         if (transaction is not null)
             await transaction.CommitAsync(ct);
         return result;
@@ -120,7 +121,7 @@ public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionO
         var nights = calendar.Nights;
         if (nights.Length == 0)
             return Conflict(new { code = "lodging_dates_not_configured" });
-        var snapshot = await LodgingPlanner.Snapshot(db, calendar, ct);
+        var snapshot = await LodgingPlanner.Snapshot(db, roomFacts, calendar, ct);
         if (snapshot.Rooms.SingleOrDefault(room => room.IsDefault && room.Capacity > 0) is not { } target)
             return Conflict(new { code = "default_room_not_configured" });
         var occupied = snapshot.Assignments.Where(item => item.RoomId == target.Id)
@@ -141,7 +142,7 @@ public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionO
             }
         }
         await db.SaveChangesAsync(ct);
-        var result = await LodgingPlanner.Snapshot(db, calendar, ct);
+        var result = await LodgingPlanner.Snapshot(db, roomFacts, calendar, ct);
         if (transaction is not null)
             await transaction.CommitAsync(ct);
         return result;
@@ -159,7 +160,7 @@ public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionO
         var nights = calendar.Nights;
         if (nights.Length == 0)
             return Conflict(new { code = "lodging_dates_not_configured" });
-        var snapshot = await LodgingPlanner.Snapshot(db, calendar, ct);
+        var snapshot = await LodgingPlanner.Snapshot(db, roomFacts, calendar, ct);
         var people = snapshot.Participants.Where(person => !person.IsAnnulled && person.RequestedNights.Length > 0)
             .ToDictionary(person => person.Id);
         if (ids.Any(id => !people.ContainsKey(id)))
@@ -193,7 +194,7 @@ public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionO
             db.LodgingGroups.RemoveRange(await db.LodgingGroups.Where(group => redundant.Contains(group.Id)).ToListAsync(ct));
             await db.SaveChangesAsync(ct);
         }
-        var result = await LodgingPlanner.Snapshot(db, calendar, ct);
+        var result = await LodgingPlanner.Snapshot(db, roomFacts, calendar, ct);
         if (transaction is not null)
             await transaction.CommitAsync(ct);
         return result;
@@ -225,7 +226,7 @@ public sealed class LodgingController(FastasysDbContext db, IOptions<ConventionO
                 db.LodgingGroupMembers.Remove(member);
             await db.SaveChangesAsync(ct);
         }
-        var result = await LodgingPlanner.Snapshot(db, calendar, ct);
+        var result = await LodgingPlanner.Snapshot(db, roomFacts, calendar, ct);
         if (transaction is not null)
             await transaction.CommitAsync(ct);
         return result;
