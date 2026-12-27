@@ -2,8 +2,9 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors;
@@ -174,6 +175,8 @@ public class SignupController(
     TimeProvider clock,
     SignupPasswordGuard passwordGuard,
     ILogger<SignupController> logger,
+    ITicketCatalog ticketCatalog,
+    ITicketAssignmentWrites ticketWrites,
     IOptions<SignupConfirmationMailOptions>? confirmationMail = null,
     SignupQuoteAccess? quoteAccess = null
 ) : ControllerBase
@@ -587,6 +590,7 @@ public class SignupController(
             : new Participant();
         var context = await SignupEngineLoader.LoadAsync(
             db,
+            ticketCatalog,
             status,
             submission.Language,
             isEdit ? participant.Id : null,
@@ -631,7 +635,7 @@ public class SignupController(
             await InsertAsync(participant, ct);
         }
 
-        SignupConfirmation.Apply(db, participant, outcome, context, now);
+        SignupConfirmation.Apply(db, ticketWrites, participant, outcome, context, now);
         submission.ConfirmedAt = now;
         submission.ParticipantId = participant.Id;
         SignupConfirmationMail.Stage(
@@ -716,6 +720,7 @@ public class SignupController(
         // The previous system counted the priorities of the English texts
         var context = await SignupEngineLoader.LoadAsync(
             db,
+            ticketCatalog,
             await StatusAsync(ct),
             "en",
             participant.Id,
@@ -746,7 +751,7 @@ public class SignupController(
         CancellationToken ct
     )
     {
-        var context = await SignupEngineLoader.LoadAsync(db, status, language, existing?.Id, now, ct);
+        var context = await SignupEngineLoader.LoadAsync(db, ticketCatalog, status, language, existing?.Id, now, ct);
         if (existing != null)
             context = SignupPrefill.ForEdit(context, existing);
 
@@ -916,7 +921,7 @@ public class SignupController(
     }
 
     private async Task<SignupPublicContent.MainConfigValues> MainConfigValuesAsync(CancellationToken ct) =>
-        await SignupEngineLoader.MainConfigValuesAsync(db, await StatusAsync(ct), ct);
+        await SignupEngineLoader.MainConfigValuesAsync(db, ticketCatalog, await StatusAsync(ct), ct);
 
     private static SignupTexts Texts(string? english, string? danish) => new() { English = english, Danish = danish };
 }

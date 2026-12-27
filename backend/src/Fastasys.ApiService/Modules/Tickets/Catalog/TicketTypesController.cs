@@ -1,13 +1,15 @@
 using System.Security.Claims;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Domain;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Tickets.Catalog;
 
 // A ticket type (the previous system indgang) with the number of participants who have it (the previous system "Antal solgt"), not counting
 // annulled participants (see SoldTickets)
@@ -277,75 +279,17 @@ public class TicketTypesController(
             })
             .ToList();
 
-    // Whether a type is for one day of its own, picked in the form's "Dag". A partout type is for the whole convention,
-    // and an Alea membership isn't for a day at all, so they get the convention's first day (agreed 2026-11-25).
-    public static bool HasOwnDay(TicketKind kind, bool isAllConvention) =>
-        !isAllConvention && kind != TicketKind.AleaMembership;
+    // Existing HTTP DTO and convention configuration are mapped into the pure ticket policy.
+    public static bool HasOwnDay(TicketKind kind, bool isAllConvention) => TicketTypeRules.HasOwnDay(kind, isAllConvention);
 
-    // Returns whether the form fields are valid and, if not, why. Invalid input is expected, so it never throws.
-    // currentDay is the day of the type being updated.
-    public static (bool IsValid, string Error) Validate(
-        TicketTypeFieldsDto dto,
-        ConventionOptions convention,
-        DateOnly? currentDay = null
-    )
-    {
-        // The previous system refuses a type that PHP's empty() calls empty, which includes "0"
-        if (string.IsNullOrEmpty(dto.Name) || dto.Name == "0")
-            return (false, "Type is required");
-        if (dto.Name.Length > TicketType.MaxNameLength)
-            return (false, $"Type can be at most {TicketType.MaxNameLength} characters");
+    private static TicketTypeDraft Draft(TicketTypeFieldsDto dto) => new(dto.Name, dto.Price, dto.Day, dto.Kind,
+        dto.TicketCategoryId, dto.IsAllConvention, dto.AgeGroup);
 
-        // The previous system's create form takes digits only (ctype_digit): whole kroner, 0 or more. Its edit form took anything
-        // and stored text or an empty price as 0; it is checked like create (fixed 2026-11-24).
-        if (dto.Price is null or < 0)
-            return (false, "Price must be a whole number of 0 or more");
+    public static (bool IsValid, string Error) Validate(TicketTypeFieldsDto dto, ConventionOptions convention, DateOnly? currentDay = null)
+        => TicketTypeRules.Validate(Draft(dto), convention.Start, convention.End, currentDay);
 
-        if (dto.Kind is not { } kind || !Enum.IsDefined(kind))
-            return (false, "Unknown kind");
-
-        if (dto.TicketCategoryId is { } categoryId && (categoryId <= 0 || kind != TicketKind.Other))
-            return (false, "Custom categories are only available for other tickets");
-
-        if (dto.AgeGroup is { } ageGroup && !Enum.IsDefined(ageGroup))
-            return (false, "Unknown age group");
-
-        // The previous system turned an empty or unreadable start into 1 January 1970 (fixed 2026-11-24)
-        var hasOwnDay = HasOwnDay(kind, dto.IsAllConvention);
-        if (DayToStore(dto, convention, currentDay) is not { } day)
-        {
-            return hasOwnDay ? (false, "Day is required") : (false, "The convention's first day is not configured");
-        }
-
-        // The day is picked from the convention's days (agreed 2026-11-25; the previous system's date picker only suggested them).
-        // A type keeps a day outside them when it isn't changed. Without the dates in the configuration it can't be
-        // checked.
-        if (
-            hasOwnDay
-            && convention.Start is { } start
-            && convention.End is { } end
-            && (day < start || day > end)
-            && day != currentDay
-        )
-        {
-            return (false, "Day must be one of the convention's days");
-        }
-
-        return (true, string.Empty);
-    }
-
-    // The day to store. A type without a day of its own (partout, or an Alea membership; see HasOwnDay) gets the
-    // convention's first day, whatever was sent, like the previous system's partout types had (agreed 2026-11-25; the form hides
-    // "Dag" for it). Without that date in the configuration it keeps its day, or takes the one sent. null when there is
-    // no day to store.
-    public static DateOnly? DayToStore(
-        TicketTypeFieldsDto dto,
-        ConventionOptions convention,
-        DateOnly? currentDay = null
-    ) =>
-        HasOwnDay(dto.Kind ?? TicketKind.Entrance, dto.IsAllConvention)
-            ? dto.Day
-            : convention.Start ?? currentDay ?? dto.Day;
+    public static DateOnly? DayToStore(TicketTypeFieldsDto dto, ConventionOptions convention, DateOnly? currentDay = null)
+        => TicketTypeRules.DayToStore(Draft(dto), convention.Start, currentDay);
 
     // Stores the fields. The age group and the Alea/organizer ticks are only kept for entrance and sleep tickets, and
     // FastaFamily only for sleep tickets (the form hides them for other kinds), so a type changed to another kind

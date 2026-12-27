@@ -1,6 +1,9 @@
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Tickets.Catalog;
+using Fastasys.ApiService.Modules.Tickets.Categories;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;

@@ -1,4 +1,6 @@
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
+using static Fastasys.ApiService.Modules.Tickets.Contracts.TicketPriceRules;
 using static Fastasys.ApiService.Services.PriceRules;
 
 namespace Fastasys.Tests;
@@ -16,7 +18,7 @@ public class PriceRulesTests
     private static FoodOrder Dinner(int day, decimal price = 60m, int quantity = 1, int foodTypeId = 2) =>
         new(Day(day), foodTypeId, price, MealPeriod.Dinner, quantity);
 
-    private static readonly TicketRow[] Tickets =
+    private static readonly TicketPriceFact[] Tickets =
     [
         new(TicketKind.Entrance, 400),
         new(TicketKind.Entrance, 120),
@@ -74,7 +76,7 @@ public class PriceRulesTests
     [MemberData(nameof(SignupKinds))]
     public void TheSignupKinds_AreEntranceOrOther(TicketKind kind, bool isEntrance)
     {
-        TicketRow[] tickets = [new(kind, 100)];
+        TicketPriceFact[] tickets = [new(kind, 100)];
 
         Assert.Equal(isEntrance ? 100 : 0, Entry(tickets));
         Assert.Equal(0, Alea(tickets));
@@ -86,7 +88,7 @@ public class PriceRulesTests
     public void EveryKind_IsCountedOnExactlyOneLine()
     {
         // A kind added later must not fall between the lines
-        TicketRow[] tickets = [.. Enum.GetValues<TicketKind>().Select(kind => new TicketRow(kind, 10))];
+        TicketPriceFact[] tickets = [.. Enum.GetValues<TicketKind>().Select(kind => new TicketPriceFact(kind, 10))];
 
         Assert.Equal(tickets.Sum(t => t.Price), Entry(tickets) + Alea(tickets) + Other(tickets));
     }

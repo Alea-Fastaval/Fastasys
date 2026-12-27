@@ -24,7 +24,7 @@ import { Notifications, Button, Card, Input, Select, SelectChoice } from '@share
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { Weekday, weekdayOfDate } from '@shared/utils';
-import { ticketOptionText, translatedShortDay } from '../../tickets/ticket-texts';
+import { TicketApi, ticketOptionText, translatedShortDay } from '@features/tickets/public-api';
 import {
   AttributeChoice,
   WearOrderRow,
@@ -149,6 +149,7 @@ export function isPortionsValid(row: ParticipantFoodOrder): boolean {
 })
 export class ParticipantEntranceFoodWearComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly ticketApi = inject(TicketApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
@@ -186,7 +187,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
 
   public ngOnInit(): void {
     if (this.mayEditTickets) {
-      this.http.get<ParticipantTickets>(`/api/participants/${this.participantId}/tickets`).subscribe({
+      this.ticketApi.participantTickets(this.participantId).subscribe({
         next: page => {
           this.ticketsPage.set(page);
           this.tickets.set(page.tickets);
@@ -329,7 +330,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
     const requests: Observable<unknown>[] = [];
     if (this.ticketsPage()) {
       const dto: UpdateParticipantTicketsDto = { ticketTypeIds: this.tickets().map(t => t.id) };
-      requests.push(this.http.put(`/api/participants/${this.participantId}/tickets`, dto));
+      requests.push(this.ticketApi.updateParticipantTickets(this.participantId, dto));
     }
     if (this.foodPage()) {
       if (!this.isFoodValid()) return;

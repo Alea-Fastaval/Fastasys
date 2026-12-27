@@ -7,6 +7,7 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Participants.CheckIn;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Participants.Domain;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

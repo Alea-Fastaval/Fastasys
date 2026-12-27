@@ -3,6 +3,7 @@ using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Participants.Profile;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.DataProtection;
@@ -166,6 +167,8 @@ public class SignupConfirmTests
             clock,
             guard,
             NullLogger<SignupController>.Instance,
+            ParticipantModuleTestServices.Resolve<ITicketCatalog>(db),
+            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db),
             quoteAccess: quoteAccess
         );
 
@@ -489,7 +492,7 @@ public class SignupConfirmTests
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
 
-        var signupController = new SignupController(db, dates, clock, guard, NullLogger<SignupController>.Instance);
+        var signupController = new SignupController(db, dates, clock, guard, NullLogger<SignupController>.Instance, ParticipantModuleTestServices.Resolve<ITicketCatalog>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db));
         async Task<int> Register(string email, JsonObject entry)
         {
             var signup = NewSignup();
@@ -507,7 +510,7 @@ public class SignupConfirmTests
         }
 
         var fullStayGuest = await Register("partout@example.invalid", new JsonObject { ["sleeping:partout"] = "on" });
-        var planner = new LodgingController(db, dates, TestRoomFacts.Lodging(db))
+        var planner = new LodgingController(db, dates, TestRoomFacts.Lodging(db), ParticipantModuleTestServices.Resolve<ITicketLodgingFacts>(db))
         {
             ControllerContext = new ControllerContext
             {
@@ -539,7 +542,7 @@ public class SignupConfirmTests
         // A terminal cleanup Monday is never a statistics column. Even if configured, a Monday
         // sleeping ticket remains available to the planner under the existing rules.
         var monday = lastDay.AddDays(1);
-        var mondayPlanner = new LodgingController(db, Options.Create(new ConventionOptions { Start = Convention.Start, End = monday }), TestRoomFacts.Lodging(db))
+        var mondayPlanner = new LodgingController(db, Options.Create(new ConventionOptions { Start = Convention.Start, End = monday }), TestRoomFacts.Lodging(db), ParticipantModuleTestServices.Resolve<ITicketLodgingFacts>(db))
         {
             ControllerContext = planner.ControllerContext,
         };
@@ -560,7 +563,7 @@ public class SignupConfirmTests
             new(fullStayGuest, lastDay, hallOne.Id, "assigned"),
         ]), Ct)).Result);
 
-        var sheet = new ParticipantSheetController(db, dates);
+        var sheet = new ParticipantSheetController(db, dates, ParticipantModuleTestServices.Resolve<ITicketLodgingFacts>(db));
         Assert.Empty((await sheet.Get(guest, Ct)).Value!.Lodging);
         var saved = await planner.UpdateAssignments(new([
             new(guest, Convention.Start.Value, hallOne.Id, "assigned"),

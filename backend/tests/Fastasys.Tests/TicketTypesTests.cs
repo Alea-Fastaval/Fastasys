@@ -1,8 +1,11 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Tickets.Catalog;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Entitlements;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +40,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         new(db, Options.Create(Convention), NullLogger<TicketTypesController>.Instance);
 
     private static ParticipantTicketsController Tickets(FastasysDbContext db) =>
-        new(db, NullLogger<ParticipantTicketsController>.Instance);
+        new(db, ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), NullLogger<ParticipantTicketsController>.Instance);
 
     private static TicketType Type(
         int id,

@@ -7,6 +7,8 @@ using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Participants.Profile;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Entitlements;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Workflows.Participants;
 using Microsoft.AspNetCore.Authorization;
@@ -58,7 +60,8 @@ public class ParticipantsControllerTests
             NullLogger<ParticipantsController>.Instance,
             Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd }),
             new SaveParticipant(db, ParticipantModuleTestServices.Resolve<IActivityGameLookup>(db)),
-            new DeleteParticipant(db, ParticipantModuleTestServices.Resolve<IActivityParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<IHeroParticipantRemoval>(db)));
+            new DeleteParticipant(db, ParticipantModuleTestServices.Resolve<IActivityParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<IHeroParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db)),
+            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), ParticipantModuleTestServices.Resolve<ITicketLodgingFacts>(db));
 
     private static CreateParticipantDto ValidCreate() => new()
     {

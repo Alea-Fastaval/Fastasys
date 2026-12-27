@@ -1,5 +1,6 @@
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -41,7 +42,7 @@ public record SheetWearVariantDto(string Name, string NameEnglish);
 [Authorize(Policy = "ParticipantManagement")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/participants/{participantId:int}/sheet")]
-public class ParticipantSheetController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
+public class ParticipantSheetController(FastasysDbContext db, IOptions<ConventionOptions> convention, ITicketLodgingFacts ticketFacts) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<ParticipantSheetDto>> Get(int participantId, CancellationToken ct)
@@ -110,8 +111,8 @@ public class ParticipantSheetController(FastasysDbContext db, IOptions<Conventio
             TicketKinds.IsEntrance(ticket.Kind) ? "entrance" : ticket.Kind == TicketKind.Sleeping ? "sleeping" : "other",
             ticket.Day, ticket.IsAllConvention)).ToArray();
 
-        var calendar = await LodgingPlanner.ReadCalendar(db, convention.Value, ct);
-        var lodging = await LodgingPlanner.AssignedRooms(db, calendar, participantId, ct);
+        var calendar = await LodgingPlanner.ReadCalendar(db, ticketFacts, convention.Value, ct);
+        var lodging = await LodgingPlanner.AssignedRooms(db, ticketFacts, calendar, participantId, ct);
         var meals = await LoadMeals(participantId, ct);
         var wear = await db.ParticipantWearOrders.AsNoTracking()
             .Where(order => order.ParticipantId == participantId)

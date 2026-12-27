@@ -1,16 +1,11 @@
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
-
-// A ticket type in the edit page's select and list, and in the participant search's Indgang section. The pages show
-// it as "{Name} ({short day of Day})" and the search as "{Name} {short day of Day}". A type without a day of its own
-// (TicketTypesController.HasOwnDay) shows "Partout" instead of the day, or only the name for an Alea membership.
-public record TicketTypeOptionDto(int Id, string Name, DateOnly Day, TicketKind Kind, bool IsAllConvention);
+namespace Fastasys.ApiService.Modules.Tickets.Entitlements;
 
 // The Indgang part of the previous system's "Rediger indgang, mad og wear" page (deltager/updatemadwear/:id:): the participant's
 // tickets, in ticket type id order, and every ticket type the select offers, in id order
@@ -29,7 +24,7 @@ public record UpdateParticipantTicketsDto(IReadOnlyList<int>? TicketTypeIds);
 [ApiController]
 [Route("api/participants/{participantId:int}/tickets")]
 [Authorize(Policy = "ParticipantTicketManagement")]
-public class ParticipantTicketsController(FastasysDbContext db, ILogger<ParticipantTicketsController> logger)
+public class ParticipantTicketsController(FastasysDbContext db, ITicketAssignmentWrites writes, ILogger<ParticipantTicketsController> logger)
     : ControllerBase
 {
     private const string NotFoundMessage = "Participant not found";
@@ -73,14 +68,7 @@ public class ParticipantTicketsController(FastasysDbContext db, ILogger<Particip
 
         var requested = (dto.TicketTypeIds ?? []).Distinct().ToList();
         var wanted = await db.TicketTypes.Where(t => requested.Contains(t.Id)).Select(t => t.Id).ToListAsync();
-        var current = await db.ParticipantTickets.Where(t => t.ParticipantId == participantId).ToListAsync();
-
-        db.ParticipantTickets.RemoveRange(current.Where(t => !wanted.Contains(t.TicketTypeId)));
-        db.ParticipantTickets.AddRange(
-            wanted
-                .Where(id => !current.Any(t => t.TicketTypeId == id))
-                .Select(id => new ParticipantTicket { ParticipantId = participantId, TicketTypeId = id })
-        );
+        await writes.StageReplaceAsync(participantId, wanted, HttpContext?.RequestAborted ?? default);
 
         try
         {

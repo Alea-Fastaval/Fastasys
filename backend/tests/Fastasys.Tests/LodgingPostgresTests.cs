@@ -1,7 +1,8 @@
 using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.Http;
@@ -39,7 +40,7 @@ public sealed class LodgingPostgresTests
 
         await using var db1 = new FastasysDbContext(database.Options);
         await using var db2 = new FastasysDbContext(database.Options);
-        LodgingController Planner(FastasysDbContext db) => new(db, convention, TestRoomFacts.Lodging(db))
+        LodgingController Planner(FastasysDbContext db) => new(db, convention, TestRoomFacts.Lodging(db), ParticipantModuleTestServices.Resolve<ITicketLodgingFacts>(db))
         {
             ControllerContext = new()
             {

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -64,7 +65,9 @@ public class SignupFormStructurePostgresTests
             Options.Create(new ConventionOptions()),
             TimeProvider.System,
             guard,
-            NullLogger<SignupController>.Instance
+            NullLogger<SignupController>.Instance,
+            ParticipantModuleTestServices.Resolve<ITicketCatalog>(readDb),
+            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(readDb)
         );
         var publicPages = Value(await publicForm.GetPages(Ct));
         Assert.NotEmpty(publicPages);

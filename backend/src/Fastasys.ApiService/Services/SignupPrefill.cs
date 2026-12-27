@@ -1,7 +1,8 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Services;
@@ -60,7 +61,7 @@ public static class SignupPrefill
                     .ThenInclude(attribute => attribute.Attribute)
             .AsSplitQuery();
 
-    public static SignupEngine.TicketOption TicketOptionOf(TicketType type) =>
+    public static TicketOption TicketOptionOf(TicketType type) =>
         new(
             type.Id,
             type.Price,

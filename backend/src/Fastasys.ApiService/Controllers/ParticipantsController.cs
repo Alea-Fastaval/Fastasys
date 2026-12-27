@@ -6,6 +6,7 @@ using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Participants.Profile;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Workflows.Participants;
 using Microsoft.AspNetCore.Authorization;
@@ -364,13 +365,15 @@ public class ParticipantsController : ControllerBase
     private readonly ConventionOptions _convention;
     private readonly SaveParticipant _saveParticipant;
     private readonly DeleteParticipant _deleteParticipant;
+    private readonly IParticipantTicketFacts _ticketFacts;
+    private readonly ITicketLodgingFacts _ticketLodgingFacts;
 
     public ParticipantsController(
         FastasysDbContext db,
         IAuthorizationService authorization,
         ILogger<ParticipantsController> logger,
         IOptions<ConventionOptions> convention,
-        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant)
+        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IParticipantTicketFacts ticketFacts, ITicketLodgingFacts ticketLodgingFacts)
     {
         _db = db;
         _authorization = authorization;
@@ -378,6 +381,8 @@ public class ParticipantsController : ControllerBase
         _convention = convention.Value;
         _saveParticipant = saveParticipant;
         _deleteParticipant = deleteParticipant;
+        _ticketFacts = ticketFacts;
+        _ticketLodgingFacts = ticketLodgingFacts;
     }
 
     // The previous system deltager/visalle without a search: every participant in id order
@@ -516,7 +521,7 @@ public class ParticipantsController : ControllerBase
         if (criteria.Length == 0)
             return [];
 
-        var calendar = await LodgingPlanner.ReadCalendar(_db, _convention, ct);
+        var calendar = await LodgingPlanner.ReadCalendar(_db, _ticketLodgingFacts, _convention, ct);
         if (calendar.Nights.Length == 0)
             return [];
 
@@ -545,7 +550,7 @@ public class ParticipantsController : ControllerBase
 
     private async Task<LodgingSearchOptionsDto> ReadLodgingOptions(CancellationToken ct)
     {
-        var calendar = await LodgingPlanner.ReadCalendar(_db, _convention, ct);
+        var calendar = await LodgingPlanner.ReadCalendar(_db, _ticketLodgingFacts, _convention, ct);
         if (calendar.Nights.Length == 0)
             return new LodgingSearchOptionsDto([], []);
 
@@ -812,7 +817,7 @@ public class ParticipantsController : ControllerBase
             previousId,
             nextId,
             canEdit,
-            Price: await ParticipantPrices.LoadAsync(_db, p),
+            Price: await ParticipantPrices.LoadAsync(_db, p, _ticketFacts),
             programme,
             details,
             await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == p.Id));
