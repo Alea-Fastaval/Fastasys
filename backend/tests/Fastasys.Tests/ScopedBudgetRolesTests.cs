@@ -13,6 +13,7 @@ using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -114,7 +115,7 @@ public sealed class ScopedBudgetRolesTests
             {
                 Username = name,
                 Email = name + "@example.test",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+                PasswordHash = TestHelper.GetSeedPasswordHash(password),
                 UserRoles = [new UserRole { RoleId = roleId }],
             };
             db.Users.Add(user);

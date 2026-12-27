@@ -1,6 +1,5 @@
 using Fastasys.ApiService.Modules.Signup.Settings;
 using Fastasys.ApiService.Modules.Signup.Contracts;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
@@ -14,6 +13,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -49,34 +49,8 @@ public class SignupSettingsTests(TestWebApplicationFactory factory) : IClassFixt
         ) => Messages.Add(formatter(state, exception));
     }
 
-    private async Task<HttpClient> ClientAsync(string? privilege, bool admin = false)
-    {
-        if (privilege == null)
-            return factory.CreateClient();
-        var username = $"signup-settings-{Guid.NewGuid():N}";
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        var role = new Role { Name = admin ? "Admin" : username };
-        role.RolePrivileges.Add(
-            new RolePrivilege
-            {
-                Privilege = new Privilege { Key = privilege, Name = privilege },
-            }
-        );
-        var user = new User
-        {
-            Username = username,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("password"),
-            IsActive = true,
-        };
-        user.UserRoles.Add(new UserRole { Role = role });
-        db.Users.Add(user);
-        await db.SaveChangesAsync(Ct);
-        var auth = await scope.ServiceProvider.GetRequiredService<IAuthService>().LoginAsync(new(username, "password"));
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
-        return client;
-    }
+    private Task<HttpClient> ClientAsync(string? privilege, bool admin = false) =>
+        new TestHelper(factory).CreateClientAsync(privilege, admin);
 
     [Theory]
     [InlineData(null, false, HttpStatusCode.Unauthorized)]

@@ -1,16 +1,16 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Tickets.Catalog;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Entitlements;
-using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -699,34 +699,8 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         Assert.IsType<NotFoundObjectResult>(await Tickets(db).Update(9, new UpdateParticipantTicketsDto([1])));
     }
 
-    private async Task<HttpClient> ClientAsync(string? privilege)
-    {
-        if (privilege == null)
-            return factory.CreateClient();
-        var username = $"tickets-{Guid.NewGuid():N}";
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        var role = new Role { Name = username };
-        role.RolePrivileges.Add(
-            new RolePrivilege
-            {
-                Privilege = new Privilege { Key = privilege, Name = privilege },
-            }
-        );
-        var user = new User
-        {
-            Username = username,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("password"),
-            IsActive = true,
-        };
-        user.UserRoles.Add(new UserRole { Role = role });
-        db.Users.Add(user);
-        await db.SaveChangesAsync(Ct);
-        var auth = await scope.ServiceProvider.GetRequiredService<IAuthService>().LoginAsync(new(username, "password"));
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
-        return client;
-    }
+    private Task<HttpClient> ClientAsync(string? privilege) =>
+        new TestHelper(factory).CreateClientAsync(privilege);
 
     [Theory]
     [InlineData(null, HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized)]

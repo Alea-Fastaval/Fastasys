@@ -9,6 +9,7 @@ using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -27,14 +28,14 @@ public sealed class AnnualCalendarTests
         {
             Username = "calendar-admin",
             Email = "admin@example.invalid",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+            PasswordHash = TestHelper.GetSeedPasswordHash(password),
             UserRoles = [new UserRole { Role = new Role { Name = "Admin" } }],
         };
         var staff = new User
         {
             Username = "calendar-staff",
             Email = "staff@example.invalid",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+            PasswordHash = TestHelper.GetSeedPasswordHash(password),
         };
         db.AddRange(admin, staff);
         var old = new AnnualCalendarEntry

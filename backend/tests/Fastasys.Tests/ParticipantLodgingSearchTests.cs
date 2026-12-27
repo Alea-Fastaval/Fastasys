@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -296,7 +297,7 @@ public sealed class ParticipantLodgingSearchTests(TestWebApplicationFactory fact
         var user = new User
         {
             Username = name,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(TestPassword),
+            PasswordHash = TestHelper.GetSeedPasswordHash(TestPassword),
             Email = name + "@example.invalid",
         };
         user.UserRoles.Add(new UserRole { Role = role });

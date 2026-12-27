@@ -2,7 +2,6 @@ using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Workflows.Signup;
 using Fastasys.ApiService.Modules.Signup.Administration;
 using Fastasys.ApiService.Modules.Activities.Contracts;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
@@ -14,6 +13,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -43,34 +43,8 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
         ) => Messages.Add(formatter(state, exception));
     }
 
-    private async Task<HttpClient> ClientAsync(string? privilege, bool admin = false)
-    {
-        if (privilege == null)
-            return factory.CreateClient();
-        var username = $"signup-reset-{Guid.NewGuid():N}";
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        var role = new Role { Name = admin ? "Admin" : username };
-        role.RolePrivileges.Add(
-            new RolePrivilege
-            {
-                Privilege = new Privilege { Key = privilege, Name = privilege },
-            }
-        );
-        var user = new User
-        {
-            Username = username,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("password"),
-            IsActive = true,
-        };
-        user.UserRoles.Add(new UserRole { Role = role });
-        db.Users.Add(user);
-        await db.SaveChangesAsync(Ct);
-        var auth = await scope.ServiceProvider.GetRequiredService<IAuthService>().LoginAsync(new(username, "password"));
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
-        return client;
-    }
+    private Task<HttpClient> ClientAsync(string? privilege, bool admin = false) =>
+        new TestHelper(factory).CreateClientAsync(privilege, admin);
 
     // The previous system showed the page only to admin. The admin's request here isn't confirmed, so nothing in the shared
     // database is deleted.
