@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Activities.Authorization;
+using Fastasys.ApiService.Modules.Activities.Domain;
+using Fastasys.ApiService.Modules.Activities.Karma;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -151,7 +154,7 @@ public class ActivitySignupsController : ControllerBase
                         activity.IsReplayable);
                     var windows = schedule.Blocks.Prepend(new(schedule.StartTime, schedule.EndTime)).ToList();
                     var isBusy = activity.IsTimeExclusive && !isOnTeam
-                        && windows.Any(window => ParticipantRules.IsBusyBetween(ParticipantSpots.BusyPeriods(spots[p.Id]),
+                        && windows.Any(window => RunRules.IsBusyBetween(ParticipantSpots.BusyPeriods(spots[p.Id]),
                             window.StartsAt, window.EndsAt));
                     var note = mayReadNotes && !string.IsNullOrWhiteSpace(p.CommentNote) ? p.CommentNote.Trim() : null;
 

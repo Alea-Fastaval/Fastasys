@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Activities.Artwork;
 
 public sealed record ActivityArtworkDto(
     string AltText, bool IsPublic, Guid Version, string ContentType, int Width, int Height

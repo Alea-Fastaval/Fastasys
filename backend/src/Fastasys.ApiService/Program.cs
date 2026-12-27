@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Authorization;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Participants;
 using Fastasys.ApiService.Security;
@@ -65,7 +66,6 @@ builder.Services.AddSignupClientAccess(builder.Configuration);
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<AccessPreview>();
 builder.Services.AddDataProtection();
-builder.Services.AddScoped<KarmaService>();
 builder.Services.AddFastasysModules();
 
 // JWT Authentication Setup

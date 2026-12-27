@@ -1,7 +1,6 @@
 using Fastasys.ApiService.Modules.Activities.Contracts;
-using Fastasys.ApiService.Data.Entities;
 
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Activities.Domain;
 
 /// <summary>A room booked by a run during its schedule.</summary>
 public readonly record struct RoomBooking(int RoomId, DateTime Start, DateTime End, bool IsRoomExclusive);
@@ -22,10 +21,10 @@ public static class RunRules
 
     // The previous system Pladser::setDeltagerPlads: a player can only be added while the run can use players,
     // a game master only while the run still needs game masters.
-    public static bool HasRoomFor(RunSeatRole role, int players, int gameMasters, Activity activity) =>
+    public static bool HasRoomFor(RunSeatRole role, int players, int gameMasters, int maxPlayersPerTeam, int gameMastersPerTeam) =>
         role == RunSeatRole.Player
-            ? CanUsePlayers(players, activity.MaxPlayersPerTeam)
-            : NeedsGameMasters(gameMasters, activity.GameMastersPerTeam);
+            ? CanUsePlayers(players, maxPlayersPerTeam)
+            : NeedsGameMasters(gameMasters, gameMastersPerTeam);
 
     // The previous system Hold::getNextHoldnummer: MAX(holdnummer) + 1 within the schedule, so gaps are never reused
     public static int NextRunNumber(IEnumerable<int> numbersInSchedule) =>
@@ -64,4 +63,7 @@ public static class RunRules
     // Periods that only touch don't overlap.
     public static bool Overlaps(DateTime aStart, DateTime aEnd, DateTime bStart, DateTime bEnd) =>
         ActivitySignupRules.Overlaps(aStart, aEnd, bStart, bEnd);
+    // Existing busy-period rule; overlap excludes periods that only touch.
+    public static bool IsBusyBetween(IEnumerable<(DateTime Start, DateTime End)> busyPeriods, DateTime start, DateTime end) =>
+        busyPeriods.Any(busy => Overlaps(start, end, busy.Start, busy.End));
 }

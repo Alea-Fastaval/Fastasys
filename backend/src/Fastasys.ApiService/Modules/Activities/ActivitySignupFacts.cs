@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Schedules;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Activities.Contracts;

@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Activities.Karma;
+using Fastasys.ApiService.Modules.Activities.Catalog;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.Tests.testHelpers;
 using Fastasys.ApiService.Controllers;
@@ -19,7 +21,7 @@ public class ScheduleCancellationTests
         new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
     private static ActivitiesController Activities(FastasysDbContext db) =>
-        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db)) { ControllerContext = TeamPlacementTestContext.Create() };
+        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static RunsController Runs(FastasysDbContext db) =>
         new(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db)) { ControllerContext = TeamPlacementTestContext.Create() };

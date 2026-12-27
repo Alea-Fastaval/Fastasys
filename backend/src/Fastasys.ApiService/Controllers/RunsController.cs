@@ -1,3 +1,7 @@
+using Fastasys.ApiService.Modules.Activities.Authorization;
+using Fastasys.ApiService.Modules.Activities.Schedules;
+using Fastasys.ApiService.Modules.Activities.Domain;
+using Fastasys.ApiService.Modules.Activities.Karma;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
@@ -544,7 +548,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
         var spots = await ParticipantSpots.LoadAsync(db, participant);
         var busy = ParticipantSpots.BusyPeriods(spots.Where(spot => !spot.IsCancelled)).ToList();
-        return ScheduleTiming.Windows(schedule).All(window => !ParticipantRules.IsBusyBetween(busy, window.Start, window.End));
+        return ScheduleTiming.Windows(schedule).All(window => !RunRules.IsBusyBetween(busy, window.Start, window.End));
     }
 
     // Returns whether the participant can get a seat on the run and, if not, why
@@ -557,7 +561,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
         var players = run.Seats.Count(s => s.Role == RunSeatRole.Player);
         var gameMasters = run.Seats.Count(s => s.Role == RunSeatRole.GameMaster);
-        if (!RunRules.HasRoomFor(dto.Role, players, gameMasters, run.Schedule.Activity))
+        if (!RunRules.HasRoomFor(dto.Role, players, gameMasters, run.Schedule.Activity.MaxPlayersPerTeam, run.Schedule.Activity.GameMastersPerTeam))
         {
             return (
                 false,

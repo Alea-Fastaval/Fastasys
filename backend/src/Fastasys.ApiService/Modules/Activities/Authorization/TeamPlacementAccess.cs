@@ -1,6 +1,6 @@
 using System.Security.Claims;
 
-namespace Fastasys.ApiService.Security;
+namespace Fastasys.ApiService.Modules.Activities.Authorization;
 
 public static class TeamPlacementAccess
 {

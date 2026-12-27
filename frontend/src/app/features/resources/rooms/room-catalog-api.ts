@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { Room as CatalogRoom } from '@shared/types';
+import type { BookingRoomOption, Room as CatalogRoom } from '@shared/types';
 import type { RoomAttributeValue } from './room-attributes';
 
 export type RoomCatalogEntry = CatalogRoom & {
@@ -40,6 +40,10 @@ export class RoomCatalogApi {
 
   public list() {
     return this.http.get<RoomCatalogEntry[]>('/api/rooms');
+  }
+
+  public bookingOptions() {
+    return this.http.get<BookingRoomOption[]>('/api/rooms/booking-options');
   }
 
   public previewCapacity(id: number, sleepingCapacity: number) {

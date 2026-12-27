@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Karma;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Data.Common;
 using Fastasys.ApiService.Data;

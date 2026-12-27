@@ -1,3 +1,10 @@
+import {
+  ActivitiesComponent,
+  ActivityDetailComponent,
+  ActivityFormComponent,
+  ScheduleFormComponent,
+  ActivitySettingsComponent,
+} from './features/activities/public-api';
 import { loadPublicCalendar, loadAdminCalendar } from './features/annual-calendar/public-api';
 import {
   FestivalEconomyComponent,
@@ -30,10 +37,6 @@ import {
   SCENARIO_VOTE_VIEW,
 } from '@shared/types/module-privileges';
 import { OutstandingPaymentsComponent } from '@features/payments/public-api';
-import { ActivitiesComponent } from './features/activities/activities';
-import { ActivityDetailComponent } from './features/activities/activity-detail/activity-detail';
-import { ActivityFormComponent } from './features/activities/activity-form/activity-form';
-import { ScheduleFormComponent } from './features/activities/schedule-form/schedule-form';
 import { BoardgamesComponent } from './features/boardgames/public-api';
 import { DashboardComponent } from './features/dashboard/dashboard';
 import {
@@ -46,7 +49,6 @@ import { LoginComponent } from './features/login/login';
 import { ProfileComponent } from './features/profile/profile';
 import { OrganizerDirectoryComponent, organizerDirectoryGuard } from '@features/organizer-areas/public-api';
 import { ParticipantsComponent } from './features/participants/participants';
-import { ActivitySettingsComponent } from './features/management/activity-settings/activity-settings';
 import { SignupSettingsComponent } from './features/signup/signup-settings/signup-settings';
 import { SignupPagesComponent } from './features/signup/signup-pages/signup-pages';
 import { SignupSubmissionsComponent } from './features/signup/signup-submissions/signup-submissions';
