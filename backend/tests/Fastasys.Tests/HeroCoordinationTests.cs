@@ -3,7 +3,7 @@ using System.Text.Json;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Modules.Activities;
+using Fastasys.ApiService.Modules;
 using Fastasys.ApiService.Modules.HeroForce.AssignParticipant;
 using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.Authorization;
@@ -26,8 +26,7 @@ public class HeroCoordinationTests
         new ServiceCollection()
             .AddSingleton(db)
             .AddSingleton(TimeProvider.System)
-            .AddActivitiesModule()
-            .AddScoped<AssignParticipant>()
+            .AddFastasysModules()
             .BuildServiceProvider();
 
     private static HeroCoordinationController Controller(FastasysDbContext db, IServiceProvider services) =>

@@ -1,8 +1,7 @@
 using Fastasys.ApiService.Security;
 using System.Text;
 using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Modules.Activities;
-using Fastasys.ApiService.Modules.HeroForce.AssignParticipant;
+using Fastasys.ApiService.Modules;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -65,8 +64,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<AccessPreview>();
 builder.Services.AddDataProtection();
 builder.Services.AddScoped<KarmaService>();
-builder.Services.AddActivitiesModule();
-builder.Services.AddScoped<AssignParticipant>();
+builder.Services.AddFastasysModules();
 builder.Services.AddSingleton<IMockPaymentService, MockPaymentService>();
 builder.Services.AddSingleton<IMockNotificationService, MockNotificationService>();
 

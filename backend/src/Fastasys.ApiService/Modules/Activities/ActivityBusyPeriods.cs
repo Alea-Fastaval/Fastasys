@@ -23,7 +23,7 @@ internal sealed class ActivityBusyPeriods(FastasysDbContext db) : IActivityBusyP
     }
 }
 
-public static class ActivitiesModule
+internal static class ActivitiesModule
 {
     public static IServiceCollection AddActivitiesModule(this IServiceCollection services) =>
         services.AddScoped<IActivityBusyPeriods, ActivityBusyPeriods>();
