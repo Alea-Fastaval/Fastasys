@@ -88,12 +88,12 @@ public class OrganizerDirectoryTests
             new OrganizerDirectoryController(first).Update(9871, new(null, 9872), Ct),
             new OrganizerDirectoryController(second).Update(9872, new(null, 9871), Ct));
         Assert.Single(results.OfType<NoContentResult>());
-        Assert.Single(results.Where(result => result is ConflictObjectResult or BadRequestObjectResult));
+        Assert.Single(results, result => result is ConflictObjectResult or BadRequestObjectResult);
 
         await using var verify = new FastasysDbContext(database.Options);
         var links = await verify.Participants.AsNoTracking().Where(p => p.Id == 9871 || p.Id == 9872)
             .Select(p => p.ReportsToOrganizerId).ToArrayAsync(Ct);
-        Assert.Single(links.OfType<int>());
+        Assert.Single(links, link => link.HasValue);
     }
 
     [Fact]

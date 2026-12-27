@@ -97,6 +97,9 @@ public sealed class OrganizerDirectoryController(FastasysDbContext db) : Control
         catch (Exception ex) when (
             ex is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure }
                 or DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure } }
+                // Npgsql's non-retrying execution strategy wraps transient serialization failures.
+                or InvalidOperationException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure } }
+                or InvalidOperationException { InnerException: DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure } } }
         )
         {
             return Conflict(new { code = "directoryChanged" });
