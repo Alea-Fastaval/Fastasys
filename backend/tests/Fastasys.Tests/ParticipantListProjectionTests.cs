@@ -64,7 +64,7 @@ public sealed class ParticipantListProjectionTests
         commands.Sql.Clear();
         using var list = await client.PostAsJsonAsync("/api/participants/search", request, Ct);
         list.EnsureSuccessStatusCode();
-        var sql = Assert.Single(commands.Sql.Where(command => command.Contains("FROM participants", StringComparison.OrdinalIgnoreCase)));
+        var sql = Assert.Single(commands.Sql, command => command.Contains("FROM participants", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain("participant_tickets", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("participant_hero_availability", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("PasswordHash", sql, StringComparison.OrdinalIgnoreCase);
