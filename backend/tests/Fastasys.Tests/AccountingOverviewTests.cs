@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Modules.Finance.Reporting;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;

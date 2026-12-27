@@ -89,7 +89,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|resources/rooms|participants|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance',
+              'activities|runs|resources/rooms|participants|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets',
             ),
           ],
         },
@@ -106,7 +106,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'hero-force|resources/rooms|participants|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance',
+              'hero-force|resources/rooms|participants|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets',
             ),
           ],
         },
@@ -123,7 +123,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|participants|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance',
+              'activities|runs|hero-force|participants|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets',
             ),
           ],
         },
@@ -140,7 +140,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance',
+              'activities|runs|hero-force|resources/rooms|check-in|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets',
             ),
           ],
         },
@@ -157,7 +157,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|participants|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance',
+              'activities|runs|hero-force|resources/rooms|participants|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets',
             ),
           ],
         },
@@ -167,7 +167,7 @@ export default defineConfig(
   {
     files: ['src/app/features/**/*.ts'],
     ignores: [
-      'src/app/features/{activities,runs,hero-force,resources/rooms,resources/food,participants,id-cards,check-in,tickets,wear,lodging,signup,payments,organizer-areas,finance}/**',
+      'src/app/features/{activities,runs,hero-force,resources/rooms,resources/food,participants,id-cards,check-in,tickets,wear,lodging,signup,payments,organizer-areas,finance,sales-outlets}/**',
       '**/*.spec.ts',
       '**/*.test.ts',
     ],
@@ -178,7 +178,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'participants|check-in|id-cards|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance',
+              'participants|check-in|id-cards|tickets|resources/food|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets',
             ),
           ],
         },
@@ -195,7 +195,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|participants|check-in|signup|resources/food|wear|lodging|payments|organizer-areas|finance',
+              'activities|runs|hero-force|resources/rooms|participants|check-in|signup|resources/food|wear|lodging|payments|organizer-areas|finance|sales-outlets',
             ),
           ],
         },
@@ -212,7 +212,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|finance',
+              'activities|runs|hero-force|resources/rooms|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|finance|sales-outlets',
             ),
           ],
         },
@@ -229,7 +229,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|lodging|signup|payments|organizer-areas|finance',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|lodging|signup|payments|organizer-areas|finance|sales-outlets',
             ),
           ],
         },
@@ -246,7 +246,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|signup|payments|organizer-areas|finance',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|signup|payments|organizer-areas|finance|sales-outlets',
             ),
           ],
         },
@@ -263,7 +263,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|payments|organizer-areas|finance',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|payments|organizer-areas|finance|sales-outlets',
             ),
           ],
         },
@@ -280,7 +280,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|organizer-areas|finance',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|organizer-areas|finance|sales-outlets',
             ),
           ],
         },
@@ -297,7 +297,7 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|finance',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|finance|sales-outlets',
             ),
           ],
         },
@@ -314,7 +314,24 @@ export default defineConfig(
           patterns: [
             sharedUiImport,
             featureImport(
-              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas',
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|sales-outlets',
+            ),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/sales-outlets/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport(
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear|lodging|signup|payments|organizer-areas|finance',
             ),
           ],
         },
@@ -330,7 +347,7 @@ export default defineConfig(
         {
           patterns: [
             featureImport('activities|runs|hero-force|resources/rooms|tickets|resources/food', false),
-            featureImport('lodging|signup|payments|organizer-areas|finance'),
+            featureImport('lodging|signup|payments|organizer-areas|finance|sales-outlets'),
           ],
         },
       ],

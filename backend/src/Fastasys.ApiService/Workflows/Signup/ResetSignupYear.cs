@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Signup.Administration;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +7,7 @@ namespace Fastasys.ApiService.Workflows.Signup;
 
 // Existing explicitly authorized Admin-only edition cleanup. The caller confirms before invoking.
 // One save preserves the existing cascades and retention of non-participant sales.
-public sealed class ResetSignupYear(FastasysDbContext db)
+public sealed class ResetSignupYear(FastasysDbContext db, IOutletSalesHistory sales)
 {
     public async Task<ResetSignupResultDto> ExecuteAsync(CancellationToken ct)
     {
@@ -17,10 +18,7 @@ public sealed class ResetSignupYear(FastasysDbContext db)
         db.HeroForceShiftParticipants.RemoveRange(await db.HeroForceShiftParticipants.ToListAsync(ct));
         var submissions = await db.SignupSubmissions.ToListAsync(ct);
         db.SignupSubmissions.RemoveRange(submissions);
-        foreach (var sale in await db.Sales.Where(sale => sale.ParticipantId != null).ToListAsync(ct))
-        {
-            sale.ParticipantId = null;
-        }
+        await sales.StageDetachParticipantLinksAsync(ct);
 
         // The database's cascade delete removes the rest with them: tickets, signup wishes, meals with their
         // handouts and offers, wear orders, hero force availability, ID photos, payments and board game loans.
