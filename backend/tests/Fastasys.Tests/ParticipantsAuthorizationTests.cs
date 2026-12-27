@@ -6,6 +6,7 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data.Seed;
 using Fastasys.ApiService.Services;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -20,8 +21,8 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
     {
         _factory = factory;
 
-        // The in-memory database is shared with the other test classes. EnsureCreated only adds the seed data
-        // when nothing has used the database yet, so the lookups the participants need are added here if missing.
+        // This class shares its own fixture. EnsureCreated only adds the seed data to an empty database,
+        // so add the lookups the participants need if they are missing.
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         db.Database.EnsureCreated();
@@ -38,7 +39,7 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
     private async Task<HttpClient> CreateClientWithPrivilegesAsync(params string[] privilegeKeys)
     {
         var suffix = Guid.NewGuid().ToString("N");
-        const string password = "test-password";
+        const string password = TestHelper.TestPassword;
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -51,7 +52,7 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
             var user = new User
             {
                 Username = $"user-{suffix}",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+                PasswordHash = TestHelper.TestPasswordHash,
                 Email = $"{suffix}@example.invalid",
                 IsActive = true
             };
