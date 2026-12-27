@@ -1,10 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Modules.Voting.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Voting.Boardgames;
 
 [ApiController]
 [Route("api/boardgame-voting")]
