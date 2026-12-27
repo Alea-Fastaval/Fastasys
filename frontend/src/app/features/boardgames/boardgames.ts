@@ -2,9 +2,9 @@ import { Input } from '../../shared/components/input/input';
 import { ButtonControl } from '../../shared/components/button/button-control';
 import { Component, OnInit, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { Boardgame, BoardgameLoan } from '@shared/types';
+import { Boardgame, BoardgameLoan } from './boardgames.types';
+import { BoardgameApi } from './boardgame-api';
 import { Badge, Card } from '@shared/components';
 import { AuthService } from '@shared/services';
 import { BOARDGAME_DISTRIBUTION } from '@shared/types/module-privileges';
@@ -16,7 +16,7 @@ import { BOARDGAME_DISTRIBUTION } from '@shared/types/module-privileges';
   styleUrl: './boardgames.scss',
 })
 export class BoardgamesComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(BoardgameApi);
   private readonly auth = inject(AuthService);
   protected readonly mayDistribute = computed(() => this.auth.hasPrivilege(...BOARDGAME_DISTRIBUTION));
 
@@ -29,10 +29,9 @@ export class BoardgamesComponent implements OnInit {
   }
 
   public loadData(): void {
-    const url = this.searchQuery ? `/api/boardgames?search=${encodeURIComponent(this.searchQuery)}` : '/api/boardgames';
-    this.http.get<Boardgame[]>(url).subscribe(data => this.games.set(data));
+    this.api.catalog(this.searchQuery).subscribe(data => this.games.set(data));
     if (this.mayDistribute()) {
-      this.http.get<BoardgameLoan[]>('/api/boardgames/loans').subscribe(data => this.loans.set(data));
+      this.api.loans().subscribe(data => this.loans.set(data));
     }
   }
 
@@ -42,11 +41,11 @@ export class BoardgamesComponent implements OnInit {
 
   public checkout(game: Boardgame): void {
     if (!this.mayDistribute()) return;
-    this.http.post(`/api/boardgames/${game.id}/checkout`, { participantId: 1 }).subscribe(() => this.loadData());
+    this.api.checkout(game.id, { participantId: 1 }).subscribe(() => this.loadData());
   }
 
   public returnGame(game: Boardgame): void {
     if (!this.mayDistribute()) return;
-    this.http.post(`/api/boardgames/${game.id}/return`, {}).subscribe(() => this.loadData());
+    this.api.returnGame(game.id).subscribe(() => this.loadData());
   }
 }

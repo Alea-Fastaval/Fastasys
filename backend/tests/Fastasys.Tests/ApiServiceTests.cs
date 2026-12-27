@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Boardgames;
 using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Modules.Payments.Mock;
 using Fastasys.ApiService.Controllers;
@@ -140,8 +142,8 @@ public class ApiServiceTests
         db.Participants.Add(participant);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var controller = new BoardgamesController(db);
-        var checkoutResult = await controller.Checkout(game.Id, new CheckoutBoardgameDto(participant.Id));
+        var controller = new BoardgamesController(db, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db));
+        var checkoutResult = await controller.Checkout(game.Id, new CheckoutBoardgameDto(participant.Id), TestContext.Current.CancellationToken);
         Assert.IsType<OkObjectResult>(checkoutResult);
 
         var updatedGame = await db.Boardgames.FindAsync([game.Id], TestContext.Current.CancellationToken);

@@ -1,32 +1,14 @@
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Boardgames;
 
 public record CheckoutBoardgameDto(int ParticipantId);
 
-[ApiController]
-[Route("api/[controller]")]
-[Authorize(Policy = "BoardgameView")]
-public class BoardgamesController(FastasysDbContext db) : ControllerBase
+public partial class BoardgamesController
 {
-    [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] string? search)
-    {
-        var query = db.Boardgames.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            query = query.Where(b =>
-                b.Title.Contains(search) || b.Author.Contains(search) || b.Barcode.Contains(search)
-            );
-        }
-        var games = await query.ToListAsync();
-        return Ok(games);
-    }
-
     [HttpGet("loans")]
     [Authorize(Policy = "BoardgameDistribution")]
     public async Task<IActionResult> GetLoans()
@@ -53,7 +35,7 @@ public class BoardgamesController(FastasysDbContext db) : ControllerBase
 
     [HttpPost("{id:int}/checkout")]
     [Authorize(Policy = "BoardgameDistribution")]
-    public async Task<IActionResult> Checkout(int id, [FromBody] CheckoutBoardgameDto dto)
+    public async Task<IActionResult> Checkout(int id, [FromBody] CheckoutBoardgameDto dto, CancellationToken ct = default)
     {
         var game = await db.Boardgames.FindAsync(id);
         if (game == null)
@@ -62,8 +44,7 @@ public class BoardgamesController(FastasysDbContext db) : ControllerBase
         if (!game.IsPresent)
             return BadRequest(new { message = "Boardgame is currently on loan" });
 
-        var participant = await db.Participants.FindAsync(dto.ParticipantId);
-        if (participant == null)
+        if (!await participants.ExistsAsync(dto.ParticipantId, ct))
             return NotFound(new { message = "Participant not found" });
 
         game.IsPresent = false;

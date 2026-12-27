@@ -33,7 +33,7 @@ import { ActivitiesComponent } from './features/activities/activities';
 import { ActivityDetailComponent } from './features/activities/activity-detail/activity-detail';
 import { ActivityFormComponent } from './features/activities/activity-form/activity-form';
 import { ScheduleFormComponent } from './features/activities/schedule-form/schedule-form';
-import { BoardgamesComponent } from './features/boardgames/boardgames';
+import { BoardgamesComponent } from './features/boardgames/public-api';
 import { DashboardComponent } from './features/dashboard/dashboard';
 import { HeroCoordinationComponent, heroCoordinationGuard } from './features/hero-force/coordination/hero-coordination';
 import { HeroForceComponent } from './features/hero-force/hero-force';
