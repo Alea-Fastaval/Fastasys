@@ -6,6 +6,15 @@ namespace Fastasys.ApiService.Modules.Participants.Profile;
 
 internal sealed class ParticipantEligibility(FastasysDbContext db) : IParticipantEligibility
 {
+    public Task<bool> ExistsAsync(int participantId, CancellationToken ct) =>
+        db.Participants.AnyAsync(p => p.Id == participantId, ct);
+
+    public async Task<ActiveParticipantFact?> ReadActiveIdentityAsync(int participantId, CancellationToken ct)
+    {
+        var person = await db.Participants.AsNoTracking().SingleOrDefaultAsync(p => p.Id == participantId && !p.IsAnnulled, ct);
+        return person is null ? null : new(person.Id, person.DisplayName());
+    }
+
     public Task<bool> IsActiveAsync(int participantId, CancellationToken ct) =>
         db.Participants.AnyAsync(p => p.Id == participantId && !p.IsAnnulled, ct);
 

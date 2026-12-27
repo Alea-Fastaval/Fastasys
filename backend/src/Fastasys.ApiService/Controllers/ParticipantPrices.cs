@@ -1,5 +1,6 @@
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
@@ -10,15 +11,11 @@ namespace Fastasys.ApiService.Controllers;
 // PriceRules
 internal static class ParticipantPrices
 {
-    public static async Task<ParticipantPriceDto> LoadAsync(FastasysDbContext db, Participant p, IParticipantTicketFacts ticketFacts)
+    public static async Task<ParticipantPriceDto> LoadAsync(FastasysDbContext db, Participant p, IParticipantTicketFacts ticketFacts, IParticipantFoodPriceFacts foodFacts)
     {
         var tickets = await ticketFacts.ReadPricesAsync(p.Id, default);
 
-        var food = await db.ParticipantFoods
-            .AsNoTracking()
-            .Where(o => o.ParticipantId == p.Id)
-            .Select(o => new PriceRules.FoodOrder(o.Date, o.FoodTypeId, o.FoodType.Price, o.FoodType.MealPeriod, o.Quantity))
-            .ToListAsync();
+        var food = await foodFacts.ReadPricesAsync(p.Id, default);
 
         var wear = await db.ParticipantWearOrders
             .AsNoTracking()
@@ -51,7 +48,7 @@ internal static class ParticipantPrices
         return new ParticipantPriceDto(
             OriginalPrice: p.OriginalPrice ?? 0,
             Entry: TicketPriceRules.Entry(tickets),
-            Food: PriceRules.Food(food, p.FinancialSupport),
+            Food: MealPriceRules.Food(food, p.FinancialSupport),
             Wear: PriceRules.Wear(wear),
             SignedUpActivities: PriceRules.Activities(signups),
             AssignedActivities: PriceRules.Activities(assigned),

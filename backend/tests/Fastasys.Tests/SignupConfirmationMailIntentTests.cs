@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Http;
@@ -40,7 +41,7 @@ public sealed class SignupConfirmationMailIntentTests
             new SignupPasswordGuard(Options.Create(new SignupClientOptions())),
             NullLogger<SignupController>.Instance,
             ParticipantModuleTestServices.Resolve<ITicketCatalog>(db),
-            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db),
+            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IFoodCatalog>(db), ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(db),
             record
         );
 

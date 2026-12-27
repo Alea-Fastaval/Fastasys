@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

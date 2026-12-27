@@ -1,9 +1,10 @@
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
-using Microsoft.EntityFrameworkCore;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Food.Persistence;
 
 internal static class FoodOrders
 {
@@ -11,14 +12,12 @@ internal static class FoodOrders
 
     public static DateTime LocalNow() => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Copenhagen);
 
-    public static DateTime OrderDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-
     public static Task<FoodServing?> GetServing(FastasysDbContext db, int id, CancellationToken ct) =>
         db.FoodServings.AsNoTracking().Include(serving => serving.FoodTypes).SingleOrDefaultAsync(serving => serving.Id == id, ct);
 
     public static IQueryable<ParticipantFood> ForServing(FastasysDbContext db, FoodServing serving)
     {
-        var date = OrderDate(serving.Date);
+        var date = FoodDates.OrderDate(serving.Date);
         var types = serving.FoodTypes.Select(food => food.Id).ToArray();
         return db.ParticipantFoods.Where(order => order.Date == date && types.Contains(order.FoodTypeId) && !order.Participant.IsAnnulled);
     }

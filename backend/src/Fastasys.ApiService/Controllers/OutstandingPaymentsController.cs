@@ -1,6 +1,7 @@
 using System.Data;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -52,11 +53,11 @@ public sealed class OutstandingPaymentsController(FastasysDbContext db) : Contro
             .Select(o => new
             {
                 o.ParticipantId,
-                Food = new PriceRules.FoodOrder(o.Date, o.FoodTypeId, o.FoodType.Price, o.FoodType.MealPeriod, o.Quantity),
+                Food = new FoodOrder(o.Date, o.FoodTypeId, o.FoodType.Price, o.FoodType.MealPeriod, o.Quantity),
             }).ToListAsync(ct);
         var support = participants.Where(p => p.FinancialSupport).Select(p => p.Id).ToHashSet();
         foreach (var group in foodOrders.GroupBy(o => o.ParticipantId))
-            Add(group.Key, PriceRules.Food(group.Select(o => o.Food), support.Contains(group.Key)));
+            Add(group.Key, MealPriceRules.Food(group.Select(o => o.Food), support.Contains(group.Key)));
 
         var rows = participants.Select(p =>
             {

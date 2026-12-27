@@ -1,6 +1,7 @@
 using System.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -63,7 +64,7 @@ public sealed class AccountingOverviewController(FastasysDbContext db) : Control
         var foodOrders = await db.ParticipantFoods.AsNoTracking()
             .Where(o => !o.Participant.IsAnnulled)
             .Select(o => new FoodCharge(o.ParticipantId, o.Participant.FinancialSupport, o.FoodType.Name,
-                o.FoodType.NameEnglish, new PriceRules.FoodOrder(
+                o.FoodType.NameEnglish, new FoodOrder(
                     o.Date, o.FoodTypeId, o.FoodType.Price, o.FoodType.MealPeriod, o.Quantity
                 )
             )).ToListAsync(ct);
@@ -71,7 +72,7 @@ public sealed class AccountingOverviewController(FastasysDbContext db) : Control
         foreach (var group in foodOrders.GroupBy(order => order.ParticipantId))
         {
             var orders = group.ToArray();
-            var net = PriceRules.FoodPrices(orders.Select(o => o.Order).ToArray(), orders[0].FinancialSupport).Prices;
+            var net = MealPriceRules.FoodPrices(orders.Select(o => o.Order).ToArray(), orders[0].FinancialSupport).Prices;
             for (var i = 0; i < orders.Length; i++)
             {
                 var row = orders[i];
@@ -142,5 +143,5 @@ public sealed class AccountingOverviewController(FastasysDbContext db) : Control
         };
     }
 
-    private sealed record FoodCharge(int ParticipantId, bool FinancialSupport, string Name, string? NameEnglish, PriceRules.FoodOrder Order);
+    private sealed record FoodCharge(int ParticipantId, bool FinancialSupport, string Name, string? NameEnglish, FoodOrder Order);
 }

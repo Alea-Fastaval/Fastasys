@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Food.Contracts;
 
 namespace Fastasys.ApiService.Data;
 

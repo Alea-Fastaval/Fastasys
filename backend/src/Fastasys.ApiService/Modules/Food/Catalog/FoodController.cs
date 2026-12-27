@@ -1,13 +1,16 @@
 using System.ComponentModel.DataAnnotations;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Food.Domain;
+using Fastasys.ApiService.Modules.Food.Orders;
+using Fastasys.ApiService.Modules.Food.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Food.Catalog;
 
 public record FoodTypeRequest([Required, MaxLength(256)] string Name, [Required, MaxLength(256)] string NameEnglish,
     [Required] decimal? Price, [Required] MealPeriod? MealPeriod, [Required] FoodDiet? Diet, [Required] int[] ServingIds);
@@ -28,7 +31,7 @@ public record SetFoodOrderDto(int ParticipantId, int FoodTypeId, [Required, Rang
 [ApiController]
 [Authorize]
 [Route("api/food")]
-public class FoodController(FastasysDbContext db) : ControllerBase
+public class FoodController(FastasysDbContext db, ServingOrderOperations orders) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet("types")]
@@ -71,7 +74,7 @@ public class FoodController(FastasysDbContext db) : ControllerBase
         var removed = servings.Where(s => !request.ServingIds.Contains(s.Id)).ToArray();
         if (removed.Length > 0)
         {
-            var dates = removed.Select(s => FoodOrders.OrderDate(s.Date)).ToArray();
+            var dates = removed.Select(s => FoodDates.OrderDate(s.Date)).ToArray();
             if (await db.ParticipantFoods.AnyAsync(o => o.FoodTypeId == id && dates.Contains(o.Date) &&
                 (o.Quantity > 0 || o.Handouts.Any() || o.Offers.Any()), ct))
                 return Conflict(new { code = "servingHasOrders" });
@@ -128,7 +131,7 @@ public class FoodController(FastasysDbContext db) : ControllerBase
     public async Task<ActionResult<FoodServingDto>> CreateServing(FoodServingRequest request, CancellationToken ct)
     {
         if (request.Date is not DateOnly date || request.MealPeriod is not MealPeriod period || !Enum.IsDefined(period) ||
-            request.StartsAt is not TimeOnly starts || request.EndsAt is not TimeOnly ends || ends <= starts)
+            request.StartsAt is not TimeOnly starts || request.EndsAt is not TimeOnly ends || !FoodCatalogRules.ValidWindow(starts, ends))
             return BadRequest(new { code = "invalidServing" });
 
         if (await db.FoodServings.AnyAsync(s => s.Date == date && s.MealPeriod == period, ct))
@@ -151,7 +154,7 @@ public class FoodController(FastasysDbContext db) : ControllerBase
     [Authorize(Policy = "FoodManagement")]
     public async Task<ActionResult<FoodServingDto>> UpdateServing(int id, ServingTimesRequest request, CancellationToken ct)
     {
-        if (request.StartsAt is not TimeOnly starts || request.EndsAt is not TimeOnly ends || ends <= starts)
+        if (request.StartsAt is not TimeOnly starts || request.EndsAt is not TimeOnly ends || !FoodCatalogRules.ValidWindow(starts, ends))
             return BadRequest(new { code = "invalidServing" });
 
         await using var transaction = await FoodOrders.LockServing(db, id, ct);
@@ -203,60 +206,22 @@ public class FoodController(FastasysDbContext db) : ControllerBase
 
     [HttpPut("servings/{id:int}/order")]
     [Authorize(Policy = "FoodOrdering")]
-    public async Task<IActionResult> SetOrder(int id, SetFoodOrderDto request, CancellationToken ct)
-    {
-        await using var transaction = await FoodOrders.LockServing(db, id, ct);
-        var serving = await FoodOrders.GetServing(db, id, ct);
-        if (serving is null) return NotFound(new { code = "servingNotFound" });
-        if (!serving.FoodTypes.Any(type => type.Id == request.FoodTypeId) || request.Quantity is not int quantity || quantity < 0)
-            return BadRequest(new { code = "invalidOrder" });
-        if (!await db.Participants.AnyAsync(p => p.Id == request.ParticipantId && !p.IsAnnulled, ct))
-            return NotFound(new { code = "participantNotFound" });
-
-        var date = FoodOrders.OrderDate(serving.Date);
-        var order = await db.ParticipantFoods.FindAsync([request.ParticipantId, request.FoodTypeId, date], ct);
-        if (order is null)
-        {
-            if (quantity > 0)
-                db.ParticipantFoods.Add(new ParticipantFood { ParticipantId = request.ParticipantId, FoodTypeId = request.FoodTypeId, Date = date, Quantity = quantity });
-        }
-        else
-        {
-            if (quantity < await FoodOrders.AllocatedQuantity(db, order, ct)) return Conflict(new { code = "orderAlreadyAllocated" });
-            order.Quantity = quantity;
-        }
-
-        await db.SaveChangesAsync(ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
-        return NoContent();
-    }
+    public async Task<IActionResult> SetOrder(int id, SetFoodOrderDto request, CancellationToken ct) =>
+        OrderResult(await orders.SetOrder(id, request, ct));
 
     [HttpPost("order")]
     [Authorize(Policy = "FoodOrdering")]
-    public async Task<IActionResult> OrderFood(OrderFoodDto request, CancellationToken ct)
-    {
-        if (request.Quantity <= 0) return BadRequest(new { code = "invalidOrder" });
-        await using var transaction = await FoodOrders.LockTypes(db, [request.FoodTypeId], ct);
-        if (!await db.FoodTypes.AnyAsync(food => food.Id == request.FoodTypeId && food.IsActive, ct))
-            return NotFound(new { code = "typeNotFound" });
-        if (!await db.Participants.AnyAsync(p => p.Id == request.ParticipantId && !p.IsAnnulled, ct))
-            return NotFound(new { code = "participantNotFound" });
+    public async Task<IActionResult> OrderFood(OrderFoodDto request, CancellationToken ct) =>
+        OrderResult(await orders.OrderFood(request, ct));
 
-        var date = FoodOrders.OrderDate(DateOnly.FromDateTime(request.Date));
-        if (await db.ParticipantFoods.AnyAsync(o => o.ParticipantId == request.ParticipantId && o.FoodTypeId == request.FoodTypeId && o.Date == date, ct))
-            return Conflict(new { code = "orderExists" });
-        db.ParticipantFoods.Add(new ParticipantFood { ParticipantId = request.ParticipantId, FoodTypeId = request.FoodTypeId, Date = date, Quantity = request.Quantity });
-        try
-        {
-            await db.SaveChangesAsync(ct);
-            if (transaction is not null) await transaction.CommitAsync(ct);
-        }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            return Conflict(new { code = "orderExists" });
-        }
-        return Ok(new { message = "Food ordered successfully" });
-    }
+    private IActionResult OrderResult(ServingOrderResult result) => result.Outcome switch
+    {
+        ServingOrderOutcome.Created => Ok(new { message = "Food ordered successfully" }),
+        ServingOrderOutcome.NoContent => NoContent(),
+        ServingOrderOutcome.Invalid => BadRequest(new { code = result.Code }),
+        ServingOrderOutcome.Missing => NotFound(new { code = result.Code }),
+        _ => Conflict(new { code = result.Code }),
+    };
 
     private Task<List<FoodServing>> LoadTypeServings(int? typeId, int[] servingIds, CancellationToken ct) =>
         db.FoodServings.Include(s => s.FoodTypes)
@@ -269,16 +234,13 @@ public class FoodController(FastasysDbContext db) : ControllerBase
 
     private static bool ApplyType(FoodType food, FoodTypeRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.NameEnglish) ||
-            request.Price is not decimal price || price < 0 || price != decimal.Round(price, 2) ||
-            request.MealPeriod is not MealPeriod period || !Enum.IsDefined(period) ||
-            request.Diet is not FoodDiet diet || !Enum.IsDefined(diet)) return false;
-
-        food.Name = request.Name.Trim();
-        food.NameEnglish = request.NameEnglish.Trim();
-        food.Price = price;
-        food.MealPeriod = period;
-        food.Diet = diet;
+        var values = FoodCatalogRules.Normalize(request.Name, request.NameEnglish, request.Price, request.MealPeriod, request.Diet);
+        if (values is null) return false;
+        food.Name = values.Name;
+        food.NameEnglish = values.NameEnglish;
+        food.Price = values.Price;
+        food.MealPeriod = values.MealPeriod;
+        food.Diet = values.Diet;
         return true;
     }
 

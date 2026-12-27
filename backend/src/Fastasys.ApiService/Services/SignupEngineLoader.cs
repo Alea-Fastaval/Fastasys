@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +18,7 @@ public static class SignupEngineLoader
     public static async Task<SignupEngine.Context> LoadAsync(
         FastasysDbContext db,
         ITicketCatalog ticketCatalog,
+        IFoodCatalog foodCatalog,
         SignupStatusDto status,
         string language,
         int? participantId,
@@ -49,7 +51,7 @@ public static class SignupEngineLoader
 
         var tickets = await ticketCatalog.ReadOfferedAsync(ct);
 
-        var servings = await db.FoodServings.AsNoTracking().Include(serving => serving.FoodTypes).ToListAsync(ct);
+        var servings = await foodCatalog.ReadSignupServingsAsync(ct);
 
         var wearTypes = await db
             .WearTypes.AsNoTracking()
@@ -119,14 +121,14 @@ public static class SignupEngineLoader
             // The active food types of each serving, as api/signup/food
             Servings = servings.ToDictionary(
                 serving => serving.Id,
-                serving => new SignupEngine.ServingOption(
+                serving => new ServingOption(
                     serving.Id,
                     serving.Date,
                     serving
-                        .FoodTypes.Where(type => type.IsActive)
+                        .Dishes
                         .ToDictionary(
                             type => type.Id,
-                            type => new SignupEngine.FoodOption(type.Id, type.Price, type.MealPeriod)
+                            type => new FoodOption(type.Id, type.Price, type.MealPeriod)
                         )
                 )
             ),

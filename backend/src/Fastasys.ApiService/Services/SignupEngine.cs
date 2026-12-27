@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.Json;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 
 namespace Fastasys.ApiService.Services;
@@ -109,11 +110,6 @@ public static class SignupEngine
         ["afternoon"] = HeroPeriod.Afternoon,
         ["evening"] = HeroPeriod.Evening,
     };
-
-    // A food type on a serving (main's model: a day and meal period with the food types served)
-    public sealed record FoodOption(int FoodTypeId, decimal Price, MealPeriod? MealPeriod);
-
-    public sealed record ServingOption(int Id, DateOnly Date, IReadOnlyDictionary<int, FoodOption> FoodTypes);
 
     public sealed record WearPriceOption(int Id, int Price);
 
@@ -399,7 +395,7 @@ public static class SignupEngine
         private void ReadAhead()
         {
             DateOnly? birthDate = null;
-            var foodOrders = new List<((string Page, string Key) Id, PriceRules.FoodOrder Order)>();
+            var foodOrders = new List<((string Page, string Key) Id, FoodOrder Order)>();
 
             foreach (var (pageKey, key, value) in ReadableItems())
             {
@@ -437,8 +433,8 @@ public static class SignupEngine
                             foodOrders.Add(
                                 (
                                     (pageKey, key),
-                                    new PriceRules.FoodOrder(
-                                        FoodOrders.OrderDate(food.Serving.Date),
+                                    new FoodOrder(
+                                        FoodDates.OrderDate(food.Serving.Date),
                                         food.Type.FoodTypeId,
                                         food.Type.Price,
                                         food.Type.MealPeriod,
@@ -455,7 +451,7 @@ public static class SignupEngine
                 ? ParticipantRules.AgeOn(birth, context.ConventionStart ?? context.Today)
                 : null;
 
-            var (prices, breakfastsLeft, dinnersLeft) = PriceRules.FoodPrices(
+            var (prices, breakfastsLeft, dinnersLeft) = MealPriceRules.FoodPrices(
                 foodOrders.Select(order => order.Order).ToList(),
                 financialSupport
             );
@@ -846,7 +842,7 @@ public static class SignupEngine
             if (financialSupport && financialSupportPage == pageKey)
             {
                 // The previous system: none of the free meals used is an error, and any left over a warning
-                if (freeBreakfastsLeft == PriceRules.FreeBreakfasts && freeDinnersLeft == PriceRules.FreeDinners)
+                if (freeBreakfastsLeft == MealPriceRules.FreeBreakfasts && freeDinnersLeft == MealPriceRules.FreeDinners)
                 {
                     AddError(
                         pageKey,

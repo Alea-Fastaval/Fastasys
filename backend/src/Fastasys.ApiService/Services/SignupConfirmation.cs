@@ -1,5 +1,6 @@
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 
 namespace Fastasys.ApiService.Services;
@@ -15,6 +16,7 @@ public static class SignupConfirmation
     public static void Apply(
         FastasysDbContext db,
         ITicketAssignmentWrites ticketWrites,
+        IFoodSignupWrites foodWrites,
         Participant participant,
         SignupEngine.Outcome outcome,
         SignupEngine.Context context,
@@ -40,7 +42,8 @@ public static class SignupConfirmation
             plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToArray());
         if (plan.ReplacesFoods)
         {
-            ReplaceFoods(db, participant, plan);
+            foodWrites.StageReviewedOrders(participant.Id, participant.Foods.Select(food => new FoodOrderKey(food.FoodTypeId, food.Date)).ToArray(),
+                plan.Foods.Select(food => new FoodOrderKey(food.FoodTypeId, FoodDates.OrderDate(food.Date))).ToArray());
         }
         if (plan.ReplacesWishes)
         {
@@ -53,31 +56,6 @@ public static class SignupConfirmation
         if (plan.ReplacesHeroAvailability)
         {
             ReplaceHeroAvailability(db, participant, plan);
-        }
-    }
-
-    // The previous system removeOrderedFood: the orders of food types that aren't hidden (here: active) are replaced
-    private static void ReplaceFoods(FastasysDbContext db, Participant participant, SignupEngine.Plan plan)
-    {
-        var wanted = plan.Foods.Select(food => (food.FoodTypeId, Date: FoodOrders.OrderDate(food.Date))).ToHashSet();
-        var replaced = participant.Foods.Where(food => food.FoodType?.IsActive != false).ToList();
-        foreach (var food in replaced.Where(food => !wanted.Contains((food.FoodTypeId, food.Date))))
-        {
-            db.ParticipantFoods.Remove(food);
-        }
-
-        var had = participant.Foods.Select(food => (food.FoodTypeId, food.Date)).ToHashSet();
-        foreach (var (foodTypeId, date) in wanted.Where(food => !had.Contains(food)).OrderBy(food => food.Date))
-        {
-            db.ParticipantFoods.Add(
-                new ParticipantFood
-                {
-                    ParticipantId = participant.Id,
-                    FoodTypeId = foodTypeId,
-                    Date = date,
-                    Quantity = 1,
-                }
-            );
         }
     }
 

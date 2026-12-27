@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Participants.Profile;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
@@ -367,13 +368,14 @@ public class ParticipantsController : ControllerBase
     private readonly DeleteParticipant _deleteParticipant;
     private readonly IParticipantTicketFacts _ticketFacts;
     private readonly ITicketLodgingFacts _ticketLodgingFacts;
+    private readonly IParticipantFoodPriceFacts _foodFacts;
 
     public ParticipantsController(
         FastasysDbContext db,
         IAuthorizationService authorization,
         ILogger<ParticipantsController> logger,
         IOptions<ConventionOptions> convention,
-        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IParticipantTicketFacts ticketFacts, ITicketLodgingFacts ticketLodgingFacts)
+        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IParticipantTicketFacts ticketFacts, ITicketLodgingFacts ticketLodgingFacts, IParticipantFoodPriceFacts foodFacts)
     {
         _db = db;
         _authorization = authorization;
@@ -383,6 +385,7 @@ public class ParticipantsController : ControllerBase
         _deleteParticipant = deleteParticipant;
         _ticketFacts = ticketFacts;
         _ticketLodgingFacts = ticketLodgingFacts;
+        _foodFacts = foodFacts;
     }
 
     // The previous system deltager/visalle without a search: every participant in id order
@@ -817,7 +820,7 @@ public class ParticipantsController : ControllerBase
             previousId,
             nextId,
             canEdit,
-            Price: await ParticipantPrices.LoadAsync(_db, p, _ticketFacts),
+            Price: await ParticipantPrices.LoadAsync(_db, p, _ticketFacts, _foodFacts),
             programme,
             details,
             await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == p.Id));
