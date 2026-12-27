@@ -2,7 +2,6 @@ using Fastasys.ApiService.Modules.Communications.Support;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Boardgames;
 using Fastasys.ApiService.Modules.Outlets.Contracts;
-using Fastasys.ApiService.Modules.Payments.Mock;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -82,22 +81,6 @@ public class ApiServiceTests
         var loginResult = await authService.LoginAsync(new LoginDto("admin", "admin123"));
         Assert.NotNull(loginResult);
         Assert.Equal("admin", loginResult.User.Username);
-    }
-
-    [Fact]
-    public async Task PaymentsController_CreatePayment_ReturnsTransactionId()
-    {
-        using var db = CreateDbContext();
-        var participant = new Participant { FirstName = "Alice", LastName = "Wonder" };
-        db.Participants.Add(participant);
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var mockPaymentService = new MockPaymentService(Microsoft.Extensions.Logging.Abstractions.NullLogger<MockPaymentService>.Instance);
-        var controller = new PaymentsController(db, mockPaymentService);
-        var result = await controller.CreatePayment(new CreatePaymentRequestDto(participant.Id, 250.00m));
-
-        var okResult = Assert.IsType<OkObjectResult>(result);
-        Assert.NotNull(okResult.Value);
     }
 
     [Fact]

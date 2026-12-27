@@ -3562,6 +3562,18 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("ProviderAccountReference")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ProviderInvoiceId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ProviderMemberId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -3572,6 +3584,19 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ParticipantId");
+
+                    b.HasIndex("TransactionId")
+                        .IsUnique()
+                        .HasFilter("\"PaymentProvider\" = 'ForeningLet'");
+
+                    b.HasIndex("ParticipantId", "PaymentProvider")
+                        .IsUnique()
+                        .HasFilter("\"PaymentProvider\" = 'ForeningLet' AND \"Status\" = 0");
+
+                    b.HasIndex("PaymentProvider", "ProviderAccountReference", "ProviderInvoiceId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Payments_ProviderAccountInvoice")
+                        .HasFilter("\"ProviderInvoiceId\" IS NOT NULL");
 
                     b.ToTable("Payments");
                 });
