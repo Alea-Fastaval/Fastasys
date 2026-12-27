@@ -21,3 +21,11 @@ Static analysis is one source of evidence, not proof of good architecture or cor
 If a maintainer later approves a free quality-scanner pilot, establish a default-branch baseline, inspect representative frontend/backend PRs and record actionable findings, false positives and turnaround before considering a blocking gate. Avoid AI scans and auto-remediation; do not enable billing. Target new actionable findings, not legacy backlog or an arbitrary line-coverage target.
 
 No tool installation, billing, repository settings, or CI change is part of this agreement's documentation PR.
+
+## Reusing successful CI test results
+
+Test caching is suite-level, not a per-test affected-code guess. For an exact same-repository pull request cache hit, the workflow may reuse coverage and the successful run identifier without executing the same suite again. It reports the source run explicitly; main pushes, manual dispatches and fork PRs run the full suites. Format, lint, build and migrations still run.
+
+The key hashes the tested component's Git tree and shared repository inputs (other component and documentation-only `docs/`, `README.md`, `AGENTS.md` are excluded), runner image/architecture, SDK/runtime versions and UTC date. Backend also includes freshly resolved NuGet assets and the actual PostgreSQL image ID. Frontend uses the committed package lock. Shared build, dependency or workflow changes deliberately invalidate both suites; documentation-only edits do not. Fixtures and dependencies stay inside the component or shared input roots. A test that reads the other component or documentation must include that source in its input key. A cache entry is written only after a successful job with coverage, and a missing/incomplete result causes a real run. No fallback key, cached dependencies or success marker alone bypasses tests. No secrets or participant records in the result cache.
+
+This uses the official [GitHub Actions cache](https://github.com/actions/cache) and its [scope restrictions](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching), not an additional build framework. [Nx task caching](https://nx.dev/docs/features/cache-task-results) is a useful future option when there is a real project/dependency graph; do not claim individual tests are unaffected without such a graph.
