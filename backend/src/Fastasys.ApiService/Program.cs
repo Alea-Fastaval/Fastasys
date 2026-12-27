@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Participants;
 using Fastasys.ApiService.Security;
 using System.Text;

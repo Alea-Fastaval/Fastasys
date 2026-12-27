@@ -40,10 +40,10 @@ import {
 } from './features/organizer-directory/organizer-directory';
 import { ParticipantsComponent } from './features/participants/participants';
 import { ActivitySettingsComponent } from './features/management/activity-settings/activity-settings';
-import { SignupSettingsComponent } from './features/management/signup-settings/signup-settings';
-import { SignupPagesComponent } from './features/management/signup-pages/signup-pages';
-import { SignupSubmissionsComponent } from './features/management/signup-submissions/signup-submissions';
-import { SignupResetComponent } from './features/management/signup-reset/signup-reset';
+import { SignupSettingsComponent } from './features/signup/signup-settings/signup-settings';
+import { SignupPagesComponent } from './features/signup/signup-pages/signup-pages';
+import { SignupSubmissionsComponent } from './features/signup/signup-submissions/signup-submissions';
+import { SignupResetComponent } from './features/signup/signup-reset/signup-reset';
 import { ParticipantDetailComponent } from './features/participants/participant-detail/participant-detail';
 import { ParticipantFormComponent } from './features/participants/participant-form/participant-form';
 import { ParticipantSeatsComponent } from './features/participants/participant-seats/participant-seats';

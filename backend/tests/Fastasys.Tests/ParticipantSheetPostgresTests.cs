@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.Controllers;

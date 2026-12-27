@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Forms;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;

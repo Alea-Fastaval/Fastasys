@@ -1,3 +1,4 @@
+import { ParticipantSignupApi } from '@features/signup/public-api';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -9,7 +10,6 @@ import {
   HeroPeriod,
   HeroTaskCategory,
   ParticipantHeroAvailability,
-  SignupStatus,
   UpdateParticipantHeroAvailabilityDto,
 } from '@shared/types';
 import { Notifications, Button, Card, Select, SelectChoice } from '@shared/components';
@@ -53,6 +53,7 @@ export function addHeroPeriod(rows: HeroAvailability[], row: HeroAvailability): 
 })
 export class ParticipantHeroAvailabilityComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly signupApi = inject(ParticipantSignupApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
@@ -76,7 +77,7 @@ export class ParticipantHeroAvailabilityComponent implements OnInit {
   public chosenPeriod: HeroPeriod | null = null;
 
   public ngOnInit(): void {
-    this.http.get<SignupStatus>('/api/signup/status').subscribe({
+    this.signupApi.status().subscribe({
       next: status => {
         this.conventionStart.set(status.conventionStart);
         this.conventionEnd.set(status.conventionEnd);

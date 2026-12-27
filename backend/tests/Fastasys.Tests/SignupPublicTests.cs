@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -71,15 +74,8 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
         DateTimeOffset now,
         ConventionOptions? convention = null
     ) =>
-        new(
-            db,
-            Options.Create(convention ?? Convention),
-            new TestClock(now),
-            new SignupPasswordGuard(Options.Create(new SignupClientOptions())),
-            NullLogger<SignupController>.Instance,
-            ParticipantModuleTestServices.Resolve<ITicketCatalog>(db),
-            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IFoodCatalog>(db), ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(db), ParticipantModuleTestServices.Resolve<IWearCatalog>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db)
-        );
+        SignupModuleTestServices.Create(db, Options.Create(convention ?? Convention), new TestClock(now),
+            new SignupPasswordGuard(Options.Create(new SignupClientOptions())));
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);

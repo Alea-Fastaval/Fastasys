@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Workflows.Signup;
+using Fastasys.ApiService.Modules.Signup.Administration;
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -83,7 +86,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
     }
 
     private static SignupResetController Controller(FastasysDbContext db, ListLogger logger) =>
-        new(db, logger)
+        new(new ResetSignupYear(db), logger)
         {
             ControllerContext = new ControllerContext
             {

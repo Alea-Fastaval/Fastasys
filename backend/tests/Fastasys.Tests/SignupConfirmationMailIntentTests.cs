@@ -1,3 +1,7 @@
+using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.Modules.Signup.Confirmation;
+using Fastasys.ApiService.Modules.Signup.Evaluation;
+using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Controllers;
@@ -35,16 +39,8 @@ public sealed class SignupConfirmationMailIntentTests
         FastasysDbContext db,
         IOptions<SignupConfirmationMailOptions>? record = null
     ) =>
-        new(
-            db,
-            Options.Create(Convention),
-            new FixedClock(),
-            new SignupPasswordGuard(Options.Create(new SignupClientOptions())),
-            NullLogger<SignupController>.Instance,
-            ParticipantModuleTestServices.Resolve<ITicketCatalog>(db),
-            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IFoodCatalog>(db), ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(db), ParticipantModuleTestServices.Resolve<IWearCatalog>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db),
-            record
-        );
+        SignupModuleTestServices.Create(db, Options.Create(Convention), new FixedClock(),
+            new SignupPasswordGuard(Options.Create(new SignupClientOptions())), record);
 
     private sealed class FixedClock : TimeProvider
     {

@@ -1,0 +1,36 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Services;
+
+namespace Fastasys.ApiService.Modules.Signup.Public;
+
+public sealed record SignupIdentityResult(string? Refusal, SignupOperationStatus Status, int? ParticipantId);
+
+public sealed class SignupIdentity(IParticipantSignupWrites participantWrites, SignupPasswordGuard passwordGuard, ILogger<SignupController> logger)
+{
+    public async Task<SignupIdentityResult> CheckPasswordAsync(SignupInfoDto info, DateTime now, string address, CancellationToken ct)
+    {
+        if (passwordGuard.IsBlocked(address))
+            return new("too_many_attempts", SignupOperationStatus.Throttled, null);
+        var found = await participantWrites.VerifyIdAsync(info.Id, info.Password, now, ct);
+        if (found.ParticipantId.HasValue)
+            return new(null, SignupOperationStatus.Success, found.ParticipantId);
+        if (found.Outcome == ParticipantSignupAuthentication.Locked)
+            return new("password_locked", SignupOperationStatus.Invalid, null);
+        passwordGuard.CountWrong(address);
+        logger.LogInformation("Wrong signup password for participant {ParticipantId}", info.Id);
+        return new("wrong_info", SignupOperationStatus.Invalid, null);
+    }
+
+    public async Task<SignupIdentityResult> CheckLoadPasswordAsync(string id, string password, DateTime now, string address, CancellationToken ct)
+    {
+        if (passwordGuard.IsBlocked(address))
+            return new("too_many_attempts", SignupOperationStatus.Throttled, null);
+        var found = await participantWrites.VerifyIdentifierAsync(id, password, now, ct);
+        if (found.ParticipantId.HasValue)
+            return new(null, SignupOperationStatus.Success, found.ParticipantId);
+        if (found.Outcome == ParticipantSignupAuthentication.Locked)
+            return new("password_locked", SignupOperationStatus.Invalid, null);
+        passwordGuard.CountWrong(address);
+        return new("wrong_info", SignupOperationStatus.Invalid, null);
+    }
+}

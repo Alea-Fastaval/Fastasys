@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
@@ -81,25 +82,9 @@ public class Activity
     public virtual ICollection<Schedule> Schedules { get; set; } = new List<Schedule>();
 }
 
-/// <summary>the previous system aktiviteter.type: rolle, ottoviteter, braet, junior, system.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<ActivityType>))]
-public enum ActivityType
-{
-    Scenario,
-    Quest,
-    BoardGame,
-    Junior,
-    System
-}
 
-/// <summary>the previous system aktiviteter.sprog (dansk, engelsk, dansk+engelsk) and lang_gm (da, en, both).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<ActivityLanguage>))]
-public enum ActivityLanguage
-{
-    Danish,
-    English,
-    DanishAndEnglish
-}
+
+
 
 /// <summary>the previous system aktiviteter.karmatype. The numeric values are the legacy ones used by the karma calculation.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<KarmaType>))]

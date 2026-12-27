@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;

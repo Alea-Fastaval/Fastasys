@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Contracts;
 using System.Globalization;
 using Fastasys.ApiService.Services;
 using Microsoft.Extensions.Configuration;

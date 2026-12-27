@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.Tests.testHelpers;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Controllers;

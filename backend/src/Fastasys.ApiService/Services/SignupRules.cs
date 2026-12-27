@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data.Entities;
 
 namespace Fastasys.ApiService.Services;
@@ -18,7 +19,7 @@ public static class SignupRules
     // (Aktiviteter::needsSpilleder: spilledere_per_hold > 0). The previous system dropped it silently; now it is refused with an
     // error.
     public static bool CanWish(RunSeatRole role, int gameMastersPerTeam) =>
-        role == RunSeatRole.Player || gameMastersPerTeam > 0;
+        ActivitySignupRules.CanWish(role, gameMastersPerTeam);
 
     // A priority the participant page may save: 1-4 for a player. A game master wish keeps the priority it has (0 from
     // the signup, 1 from the participant page).
