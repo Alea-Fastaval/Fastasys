@@ -1,11 +1,17 @@
 using System.Net.Http.Json;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Catalog;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Food.Distribution;
+using Fastasys.ApiService.Modules.Food.Orders;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+
 
 namespace Fastasys.Tests;
 
@@ -92,7 +98,7 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Equal(HttpStatusCode.Conflict, orderedTypeDelete.StatusCode);
         using var dateChange = await staff.PutAsJsonAsync($"/api/food/types/{dish.Id}", lunchDish with { ServingIds = [nextDay.Id] }, Ct);
         Assert.Equal(HttpStatusCode.Conflict, dateChange.StatusCode);
-        var lookup = root + $"/participants/{ParticipantRules.Ean8ForParticipant(seller.Id, date.Year)}";
+        var lookup = root + $"/participants/{ParticipantBadge.Ean8ForParticipant(seller.Id, date.Year)}";
         var sellerOrders = await staff.GetFromJsonAsync<FoodParticipantDto>(lookup, Ct);
         Assert.Equal(2, Assert.Single(sellerOrders!.Orders).Remaining);
         var tomorrow = await staff.GetFromJsonAsync<FoodParticipantDto>($"/api/food/servings/{nextDay.Id}/participants/{seller.Id}", Ct);
@@ -141,7 +147,7 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         var dish = new FoodType { Name = "Morgenmad", NameEnglish = "Breakfast", MealPeriod = MealPeriod.Breakfast, Diet = FoodDiet.Standard };
         db.AddRange(person, dish);
         await db.SaveChangesAsync(Ct);
-        var catalog = new FoodController(db);
+        var catalog = new FoodController(db, ParticipantModuleTestServices.Resolve<ServingOrderOperations>(db));
         var fields = new FoodServingRequest(new DateOnly(2037, 3, 26), MealPeriod.Breakfast, new(8, 0), new(10, 0));
         var created = Assert.IsType<ObjectResult>((await catalog.CreateServing(fields, Ct)).Result);
         var serving = Assert.IsType<FoodServingDto>(created.Value);
@@ -152,7 +158,7 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         async Task<IActionResult> HandOut()
         {
             await using var worker = new FastasysDbContext(database.Options);
-            return await new FoodOperationsController(worker).HandOut(serving.Id, new(Guid.NewGuid(), person.Id, dish.Id), Ct);
+            return await new FoodOperationsController(worker, ParticipantModuleTestServices.Resolve<PortionOperations>(worker), ParticipantModuleTestServices.Resolve<IParticipantEligibility>(worker)).HandOut(serving.Id, new(Guid.NewGuid(), person.Id, dish.Id), Ct);
         }
 
         var results = await Task.WhenAll(HandOut(), HandOut());

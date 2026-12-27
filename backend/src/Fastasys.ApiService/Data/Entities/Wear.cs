@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
@@ -60,19 +61,6 @@ public class WearPrice
 
     // The previous system: pris, whole DKK
     public int Price { get; set; }
-}
-
-/// <summary>
-/// The kinds of wear attributes (the previous system wear_attributes.attribute_type). The previous system let staff add other kinds, but it
-/// only ever showed these four, in this order (Wear::getAttributeOrder); the list was fixed on 2026-11-26.
-/// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<WearAttributeKind>))]
-public enum WearAttributeKind
-{
-    Model,
-    Design,
-    Color,
-    Size,
 }
 
 /// <summary>A value a wear type can come in, e.g. the size "M" or the color "Sort" (the previous system: wear_attributes).</summary>

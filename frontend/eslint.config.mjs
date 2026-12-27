@@ -3,6 +3,20 @@ import angular from 'angular-eslint';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+const sharedUiImport = {
+  group: ['ng-zorro-antd', 'ng-zorro-antd/**'],
+  message: 'Use a Fastasys shared UI component or service.',
+};
+
+// Pilot: activity screens and runs belong to one capability. Cross-feature
+// imports go through a deliberate public-api entry, not private files.
+const featureImport = (features, allowPublicApi = true) => ({
+  regex: `^(?:@features/|(?:\\.\\./)+(?:features/)?)(?:${features})(?:$|/${
+    allowPublicApi ? '(?!public-api(?:\\.ts)?$)' : ''
+  })`,
+  message: 'Use the public feature API or a shared capability.',
+});
+
 export default defineConfig(
   {
     files: ['src/**/*.ts'],
@@ -60,8 +74,183 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
+          patterns: [sharedUiImport],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/hero-force/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
           patterns: [
-            { group: ['ng-zorro-antd', 'ng-zorro-antd/**'], message: 'Use a Fastasys shared UI component or service.' },
+            sharedUiImport,
+            featureImport('activities|runs|resources/rooms|participants|check-in|tickets|resources/food|wear|lodging'),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/activities/**/*.ts', 'src/app/features/runs/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport('hero-force|resources/rooms|participants|check-in|tickets|resources/food|wear|lodging'),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/resources/rooms/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport('activities|runs|hero-force|participants|check-in|tickets|resources/food|wear|lodging'),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/participants/**/*.ts', 'src/app/features/id-cards/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport('activities|runs|hero-force|resources/rooms|check-in|tickets|resources/food|wear|lodging'),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/check-in/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport(
+              'activities|runs|hero-force|resources/rooms|participants|tickets|resources/food|wear|lodging',
+            ),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/**/*.ts'],
+    ignores: [
+      'src/app/features/{activities,runs,hero-force,resources/rooms,resources/food,participants,id-cards,check-in,tickets,wear,lodging}/**',
+      '**/*.spec.ts',
+      '**/*.test.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport('participants|check-in|id-cards|tickets|resources/food|wear|lodging'),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/tickets/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport(
+              'activities|runs|hero-force|resources/rooms|participants|check-in|signup|resources/food|wear|lodging',
+            ),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/resources/food/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport('activities|runs|hero-force|resources/rooms|participants|check-in|tickets|wear|lodging'),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/wear/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport(
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|lodging',
+            ),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/lodging/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            sharedUiImport,
+            featureImport(
+              'activities|runs|hero-force|resources/rooms|resources/food|participants|check-in|tickets|wear',
+            ),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/shared/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            featureImport('activities|runs|hero-force|resources/rooms|tickets|resources/food', false),
+            featureImport('lodging'),
           ],
         },
       ],

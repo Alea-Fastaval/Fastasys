@@ -1,6 +1,8 @@
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Data;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +17,7 @@ public sealed record OutstandingPaymentsReport(IReadOnlyList<OutstandingPaymentR
 [Route("api/accounting-overview/outstanding")]
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class OutstandingPaymentsController(FastasysDbContext db) : ControllerBase
+public sealed class OutstandingPaymentsController(FastasysDbContext db, IWearOrderFacts wearFacts) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<OutstandingPaymentsReport>> Get(CancellationToken ct)
@@ -37,9 +39,7 @@ public sealed class OutstandingPaymentsController(FastasysDbContext db) : Contro
             .Select(g => new { Id = g.Key, Amount = g.Sum(t => (decimal)t.TicketType.Price) }).ToListAsync(ct);
         foreach (var row in tickets) Add(row.Id, row.Amount);
 
-        var wear = await db.ParticipantWearOrders.AsNoTracking().Where(o => !o.Participant.IsAnnulled)
-            .GroupBy(o => o.ParticipantId)
-            .Select(g => new { Id = g.Key, Amount = g.Sum(o => (decimal)o.WearPrice.Price * o.Amount) }).ToListAsync(ct);
+        var wear = await wearFacts.ReadActiveChargesAsync(ct);
         foreach (var row in wear) Add(row.Id, row.Amount);
 
         var activities = await db.ScheduleSignups.AsNoTracking()
@@ -52,11 +52,11 @@ public sealed class OutstandingPaymentsController(FastasysDbContext db) : Contro
             .Select(o => new
             {
                 o.ParticipantId,
-                Food = new PriceRules.FoodOrder(o.Date, o.FoodTypeId, o.FoodType.Price, o.FoodType.MealPeriod, o.Quantity),
+                Food = new FoodOrder(o.Date, o.FoodTypeId, o.FoodType.Price, o.FoodType.MealPeriod, o.Quantity),
             }).ToListAsync(ct);
         var support = participants.Where(p => p.FinancialSupport).Select(p => p.Id).ToHashSet();
         foreach (var group in foodOrders.GroupBy(o => o.ParticipantId))
-            Add(group.Key, PriceRules.Food(group.Select(o => o.Food), support.Contains(group.Key)));
+            Add(group.Key, MealPriceRules.Food(group.Select(o => o.Food), support.Contains(group.Key)));
 
         var rows = participants.Select(p =>
             {

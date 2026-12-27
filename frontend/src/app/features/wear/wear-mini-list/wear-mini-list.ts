@@ -1,5 +1,6 @@
+import { WearApi } from '../wear-api';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpParams } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WearMiniList } from '@shared/types';
 import { Button, Card } from '@shared/components';
@@ -42,7 +43,7 @@ export function miniListParams(attributes: number[] | null, size: number | 'none
   styleUrl: './wear-mini-list.scss',
 })
 export class WearMiniListComponent {
-  private readonly http = inject(HttpClient);
+  private readonly wearApi = inject(WearApi);
   private readonly route = inject(ActivatedRoute);
   private readonly query = inject(QueryParamsService);
   private readonly attributes = this.query.parsed('attributes', parseAttributeIds);
@@ -72,7 +73,7 @@ export class WearMiniListComponent {
 
   private load(params: HttpParams): void {
     this.failed.set(false);
-    this.http.get<WearMiniList>(`/api/wear-orders/by-type/${this.wearTypeId}`, { params }).subscribe({
+    this.wearApi.ordersByType(this.wearTypeId, params).subscribe({
       next: list => this.list.set(list),
       error: () => this.failed.set(true),
     });

@@ -1,5 +1,8 @@
-using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,25 +12,13 @@ namespace Fastasys.ApiService.Controllers;
 // PriceRules
 internal static class ParticipantPrices
 {
-    public static async Task<ParticipantPriceDto> LoadAsync(FastasysDbContext db, Participant p)
+    public static async Task<ParticipantPriceDto> LoadAsync(FastasysDbContext db, Participant p, IParticipantTicketFacts ticketFacts, IParticipantFoodPriceFacts foodFacts, IWearOrderFacts wearFacts)
     {
-        var tickets = await db.ParticipantTickets
-            .AsNoTracking()
-            .Where(t => t.ParticipantId == p.Id)
-            .Select(t => new PriceRules.TicketRow(t.TicketType.Kind, t.TicketType.Price))
-            .ToListAsync();
+        var tickets = await ticketFacts.ReadPricesAsync(p.Id, default);
 
-        var food = await db.ParticipantFoods
-            .AsNoTracking()
-            .Where(o => o.ParticipantId == p.Id)
-            .Select(o => new PriceRules.FoodOrder(o.Date, o.FoodTypeId, o.FoodType.Price, o.FoodType.MealPeriod, o.Quantity))
-            .ToListAsync();
+        var food = await foodFacts.ReadPricesAsync(p.Id, default);
 
-        var wear = await db.ParticipantWearOrders
-            .AsNoTracking()
-            .Where(o => o.ParticipantId == p.Id)
-            .Select(o => new PriceRules.WearOrder(o.WearPrice.Price, o.Amount))
-            .ToListAsync();
+        var wear = await wearFacts.ReadChargeAsync(p.Id);
 
         // The previous system has no cancelled schedules. Wishes and spots on a cancelled schedule cost nothing (the user,
         // 2026-12-05).
@@ -53,12 +44,12 @@ internal static class ParticipantPrices
 
         return new ParticipantPriceDto(
             OriginalPrice: p.OriginalPrice ?? 0,
-            Entry: PriceRules.Entry(tickets),
-            Food: PriceRules.Food(food, p.FinancialSupport),
-            Wear: PriceRules.Wear(wear),
+            Entry: TicketPriceRules.Entry(tickets),
+            Food: MealPriceRules.Food(food, p.FinancialSupport),
+            Wear: wear,
             SignedUpActivities: PriceRules.Activities(signups),
             AssignedActivities: PriceRules.Activities(assigned),
-            Other: PriceRules.Other(tickets),
-            Alea: PriceRules.Alea(tickets));
+            Other: TicketPriceRules.Other(tickets),
+            Alea: TicketPriceRules.Alea(tickets));
     }
 }

@@ -2,16 +2,13 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Modules.Participants.CheckIn;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Fastasys.Tests;
 
@@ -36,20 +33,9 @@ public sealed class CheckInLiveTests(TestWebApplicationFactory factory) : IClass
     [Fact]
     public async Task CheckInAndUndoInvalidateOnlyTheSubscribedStaffProjectionAfterSave()
     {
-        // This scenario changes the effective convention. Do not mutate the shared test
-        // host's database, since other HTTP test classes depend on the default edition.
-        var databaseName = Guid.NewGuid().ToString();
-        await using var host = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<FastasysDbContext>>();
-                services.RemoveAll<IDbContextOptionsConfiguration<FastasysDbContext>>();
-                services.AddDbContext<FastasysDbContext>((provider, options) =>
-                    options.UseInMemoryDatabase(databaseName)
-                        .AddInterceptors(provider.GetRequiredService<AmountPaidLogInterceptor>())
-                );
-            })
-        );
+        // A fresh factory owns its database, including the convention-setting change. The
+        // shared test factory now guarantees independent databases for separate hosts.
+        await using var host = new TestWebApplicationFactory();
         using var viewer = await StaffAsync(host, "participant_view");
         using var revoked = await StaffAsync(host, "participant_view");
         using var desk = await StaffAsync(host, "checkin_edit");

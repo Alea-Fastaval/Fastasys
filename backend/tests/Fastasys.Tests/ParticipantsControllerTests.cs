@@ -1,9 +1,19 @@
+using Fastasys.ApiService.Modules.Lodging.Contracts;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Security.Claims;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Participants.Profile;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Entitlements;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Workflows.Participants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -51,7 +61,10 @@ public class ParticipantsControllerTests
             db,
             new FakeAuthorization(canEdit, mayViewActivities),
             NullLogger<ParticipantsController>.Instance,
-            Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd }));
+            Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd }),
+            new SaveParticipant(db, ParticipantModuleTestServices.Resolve<IActivityGameLookup>(db)),
+            new DeleteParticipant(db, ParticipantModuleTestServices.Resolve<IActivityParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<IHeroParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db)),
+            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd })), ParticipantModuleTestServices.Resolve<IParticipantFoodPriceFacts>(db), ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db));
 
     private static CreateParticipantDto ValidCreate() => new()
     {
@@ -687,7 +700,7 @@ public class ParticipantsControllerTests
         using var db = CreateDbContext();
         await AddAsync(db, 42);
         var year = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Copenhagen").Year;
-        var badge = long.Parse(ParticipantRules.Ean8ForParticipant(42, year));
+        var badge = long.Parse(ParticipantBadge.Ean8ForParticipant(42, year));
 
         var participant = Ok(await CreateController(db).Get(badge));
 

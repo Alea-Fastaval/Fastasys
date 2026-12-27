@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -137,7 +138,7 @@ public record UpdateScheduleCancellationDto(bool? IsCancelled);
 [Route("api/[controller]")]
 [Authorize(Policy = "ActivityView")]
 [AuditChanges]
-public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesController> logger, KarmaService karma)
+public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesController> logger, KarmaService karma, IRoomBookingFacts roomFacts)
     : ControllerBase
 {
     public const int MaxTextLength = 256;
@@ -682,8 +683,7 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
             return (null, null, "briefing_time_and_room_required");
         if (briefingStart.Value.UtcDateTime >= occurrenceStart)
             return (null, null, "briefing_must_precede_occurrence");
-        var bookable = await db.Rooms.Where(room => room.Id == briefingRoomId)
-            .Select(room => (bool?)room.IsBookable).SingleOrDefaultAsync();
+        var bookable = await roomFacts.ReadBookabilityAsync(briefingRoomId.Value);
         if (bookable is null)
             return (null, null, "briefing_room_not_found");
         if (bookable == false && briefingRoomId != current?.BriefingRoomId)
@@ -698,8 +698,7 @@ public class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesContro
         if (roomId == null || roomId == currentRoomId)
             return null;
 
-        var bookable = await db.Rooms.Where(room => room.Id == roomId)
-            .Select(room => (bool?)room.IsBookable).SingleOrDefaultAsync();
+        var bookable = await roomFacts.ReadBookabilityAsync(roomId.Value);
         return bookable switch
         {
             null => "Unknown room",

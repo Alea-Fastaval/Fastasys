@@ -1,7 +1,11 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 
 namespace Fastasys.ApiService.Services;
 
@@ -86,19 +90,6 @@ public static class SignupEngine
         ["skandinavisk"] = ParticipantLanguage.Scandinavian,
     };
 
-    // The previous system deltagere.sleeping_area values (sleeping_area:<value>)
-    private static readonly IReadOnlyDictionary<string, SleepingArea> SleepingAreas = new Dictionary<
-        string,
-        SleepingArea
-    >(StringComparer.Ordinal)
-    {
-        ["regular"] = SleepingArea.Regular,
-        ["sober"] = SleepingArea.Sober,
-        ["youth"] = SleepingArea.Youth,
-        ["organizer"] = SleepingArea.Organizer,
-        ["family"] = SleepingArea.Family,
-    };
-
     // The hero grid's time slots (hero:<date>-<slot>); the previous system stored them as the hours "7-12", "12-17", "17-24"
     private static readonly IReadOnlyDictionary<string, HeroPeriod> HeroPeriods = new Dictionary<string, HeroPeriod>(
         StringComparer.Ordinal
@@ -108,39 +99,6 @@ public static class SignupEngine
         ["afternoon"] = HeroPeriod.Afternoon,
         ["evening"] = HeroPeriod.Evening,
     };
-
-    // A ticket type the signup may pick (IsOfferedInSignup), or one a participant who edits their signup has. The name
-    // is only needed for a staff-given ticket's line in the breakdown.
-    public sealed record TicketOption(
-        int Id,
-        int Price,
-        DateOnly Day,
-        TicketKind Kind,
-        bool IsAllConvention,
-        TicketAgeGroup AgeGroup = TicketAgeGroup.All,
-        bool IsForAleaMembers = false,
-        bool IsForOrganizers = false,
-        bool IsFastaFamily = false,
-        bool IsOfferedInSignup = true,
-        string Name = ""
-    );
-
-    // A food type on a serving (main's model: a day and meal period with the food types served)
-    public sealed record FoodOption(int FoodTypeId, decimal Price, MealPeriod? MealPeriod);
-
-    public sealed record ServingOption(int Id, DateOnly Date, IReadOnlyDictionary<int, FoodOption> FoodTypes);
-
-    public sealed record WearPriceOption(int Id, int Price);
-
-    // A wear type with its price per participant category and its variants. IsRequired: the participant must order it
-    // when it has a price for them.
-    public sealed record WearOption(
-        int Id,
-        int MaxOrder,
-        IReadOnlyDictionary<int, WearPriceOption> PricesByCategory,
-        IReadOnlyList<WearRules.VariantAttribute> Variants,
-        bool IsRequired
-    );
 
     // A schedule the signup offers (not cancelled, of an activity that isn't hidden or a system activity). IsFull: the
     // activity's MaxSignups is reached by other participants' wishes to play. Day: the convention day it is listed under
@@ -230,7 +188,6 @@ public static class SignupEngine
 
     public sealed record PlannedFood(int FoodTypeId, DateOnly Date);
 
-    public sealed record PlannedWearOrder(int WearPriceId, int Amount, IReadOnlyList<int> AttributeIds);
 
     public sealed record PlannedWish(int ScheduleId, RunSeatRole Role, int Priority);
 
@@ -414,7 +371,7 @@ public static class SignupEngine
         private void ReadAhead()
         {
             DateOnly? birthDate = null;
-            var foodOrders = new List<((string Page, string Key) Id, PriceRules.FoodOrder Order)>();
+            var foodOrders = new List<((string Page, string Key) Id, FoodOrder Order)>();
 
             foreach (var (pageKey, key, value) in ReadableItems())
             {
@@ -452,8 +409,8 @@ public static class SignupEngine
                             foodOrders.Add(
                                 (
                                     (pageKey, key),
-                                    new PriceRules.FoodOrder(
-                                        FoodOrders.OrderDate(food.Serving.Date),
+                                    new FoodOrder(
+                                        FoodDates.OrderDate(food.Serving.Date),
                                         food.Type.FoodTypeId,
                                         food.Type.Price,
                                         food.Type.MealPeriod,
@@ -470,7 +427,7 @@ public static class SignupEngine
                 ? ParticipantRules.AgeOn(birth, context.ConventionStart ?? context.Today)
                 : null;
 
-            var (prices, breakfastsLeft, dinnersLeft) = PriceRules.FoodPrices(
+            var (prices, breakfastsLeft, dinnersLeft) = MealPriceRules.FoodPrices(
                 foodOrders.Select(order => order.Order).ToList(),
                 financialSupport
             );
@@ -861,7 +818,7 @@ public static class SignupEngine
             if (financialSupport && financialSupportPage == pageKey)
             {
                 // The previous system: none of the free meals used is an error, and any left over a warning
-                if (freeBreakfastsLeft == PriceRules.FreeBreakfasts && freeDinnersLeft == PriceRules.FreeDinners)
+                if (freeBreakfastsLeft == MealPriceRules.FreeBreakfasts && freeDinnersLeft == MealPriceRules.FreeDinners)
                 {
                     AddError(
                         pageKey,
@@ -995,7 +952,7 @@ public static class SignupEngine
                 case "sleeping_area":
                     if (!IsOn(pageKey, key, text))
                         return 0;
-                    if (!SleepingAreas.TryGetValue(item, out var area))
+                    if (!SleepingAreaValues.TryRead(item, out var area))
                     {
                         AddError(pageKey, new JsonObject { ["type"] = "unknown_sleeping_area", ["id"] = key });
                         return 0;
@@ -1363,14 +1320,7 @@ public static class SignupEngine
         // --- Tickets ---
 
         // The participant's age group for tickets: Child under age_kid, Young under age_young, else Adult
-        private TicketAgeGroup? OwnAgeGroup =>
-            age is int years
-                ? years < ageKid
-                    ? TicketAgeGroup.Child
-                    : years < ageYoung
-                        ? TicketAgeGroup.Young
-                        : TicketAgeGroup.Adult
-                : null;
+        private TicketAgeGroup? OwnAgeGroup => TicketSelection.AgeGroup(age, ageKid, ageYoung);
 
         // The one ticket type that fits. With an age group, a type for the participant's own group wins over one for all
         // ages (agreed 2026-12-06). None or several is an error that tells the staff which type is missing.
@@ -1382,13 +1332,7 @@ public static class SignupEngine
             JsonObject details
         )
         {
-            var candidates = context.Tickets.Where(fits).ToList();
-            if (ownGroup is { } group)
-            {
-                var own = candidates.Where(type => type.AgeGroup == group).ToList();
-                candidates =
-                    own.Count > 0 ? own : candidates.Where(type => type.AgeGroup == TicketAgeGroup.All).ToList();
-            }
+            var candidates = TicketSelection.Matching(context.Tickets, fits, ownGroup);
             if (candidates.Count == 1)
             {
                 return candidates[0];
@@ -1459,12 +1403,7 @@ public static class SignupEngine
                     PickTicket(
                         pageKey,
                         $"{key} {text}",
-                        type =>
-                            type.Kind == TicketKind.Entrance
-                            && type.IsAllConvention
-                            && !type.IsFastaFamily
-                            && type.IsForAleaMembers == (adultEnough && isAlea)
-                            && type.IsForOrganizers == (adultEnough && IsOrganizer),
+                        type => TicketSelection.FitsEntrance(type, true, null, adultEnough && isAlea, adultEnough && IsOrganizer),
                         OwnAgeGroup,
                         details
                     ),
@@ -1478,14 +1417,7 @@ public static class SignupEngine
                 PickTicket(
                     pageKey,
                     $"{key} {text}",
-                    type =>
-                        day != null
-                        && type.Kind == TicketKind.Entrance
-                        && !type.IsAllConvention
-                        && type.Day == day
-                        && !type.IsForAleaMembers
-                        && !type.IsForOrganizers
-                        && !type.IsFastaFamily,
+                    type => TicketSelection.FitsEntrance(type, false, day, false, false),
                     OwnAgeGroup,
                     details
                 ),
@@ -1532,12 +1464,7 @@ public static class SignupEngine
                     PickTicket(
                         pageKey,
                         $"{key} {text}",
-                        type =>
-                            type.Kind == TicketKind.Sleeping
-                            && type.IsAllConvention
-                            && type.IsFastaFamily == family
-                            && !type.IsForAleaMembers
-                            && type.IsForOrganizers == organizer,
+                        type => TicketSelection.FitsSleeping(type, true, null, family, organizer),
                         OwnAgeGroup,
                         details
                     ),
@@ -1550,14 +1477,7 @@ public static class SignupEngine
                 PickTicket(
                     pageKey,
                     $"{key} {text}",
-                    type =>
-                        day != null
-                        && type.Kind == TicketKind.Sleeping
-                        && !type.IsAllConvention
-                        && type.Day == day
-                        && !type.IsFastaFamily
-                        && !type.IsForAleaMembers
-                        && !type.IsForOrganizers,
+                    type => TicketSelection.FitsSleeping(type, false, day, false, false),
                     OwnAgeGroup,
                     details
                 ),
@@ -2538,7 +2458,7 @@ public static class SignupEngine
             // replaced them all on every signup.
             languages.AddRange(KeptTicks("activity_language:", Languages).Where(kept => !languages.Contains(kept)));
             sleepingAreas.AddRange(
-                KeptTicks("sleeping_area:", SleepingAreas).Where(kept => !sleepingAreas.Contains(kept))
+                KeptTicks("sleeping_area:", SleepingAreaValues.Options).Where(kept => !sleepingAreas.Contains(kept))
             );
             participant.ActivityLanguages = [.. languages.Order()];
             participant.SleepingAreas = [.. sleepingAreas];
@@ -2830,7 +2750,7 @@ public static class SignupEngine
     public static string LanguageValue(ParticipantLanguage language) =>
         Languages.Single(entry => entry.Value == language).Key;
 
-    public static string SleepingAreaValue(SleepingArea area) => SleepingAreas.Single(entry => entry.Value == area).Key;
+    public static string SleepingAreaValue(SleepingArea area) => SleepingAreaValues.KeyOf(area);
 
     public static string HeroPeriodValue(HeroPeriod period) => HeroPeriods.Single(entry => entry.Value == period).Key;
 

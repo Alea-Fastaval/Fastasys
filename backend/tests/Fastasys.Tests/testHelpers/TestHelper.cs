@@ -8,6 +8,10 @@ namespace Fastasys.Tests.testHelpers;
 public class TestHelper
 {
 
+    internal const string TestPassword = "test-password";
+    // Generate one default-strength salted hash for the fixed, disposable test-only
+    // password. AuthService still verifies every login and emits a real JWT.
+    internal static readonly string TestPasswordHash = BCrypt.Net.BCrypt.HashPassword(TestPassword);
     private readonly TestWebApplicationFactory _factory;
     public TestHelper(TestWebApplicationFactory factory)
     {
@@ -22,7 +26,7 @@ public class TestHelper
     public async Task<HttpClient> CreateClientWithPrivilegeAsync(string[] privilegeKeys)
     {
         var suffix = Guid.NewGuid().ToString("N");
-        const string password = "test-password";
+        const string password = TestPassword;
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -40,12 +44,11 @@ public class TestHelper
                         Key = privilegeKey
                     }
                 });
-                db.SaveChanges();
             }
             var user = new User
             {
                 Username = $"user-{suffix}",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+                PasswordHash = TestPasswordHash,
                 Email = $"{suffix}@example.invalid",
                 IsActive = true
             };

@@ -1,3 +1,4 @@
+using Fastasys.Tests.testHelpers;
 using System.Data.Common;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
@@ -68,7 +69,8 @@ public class ScheduleCancellationPostgresTests
         var request = new RunsController(
             allocating,
             NullLogger<RunsController>.Instance,
-            new KarmaService(allocating)
+            new KarmaService(allocating),
+            TestRoomFacts.Booking(allocating)
         ).CreateSeat(run.Id, new(waiting.Id, RunSeatRole.Player));
         await signal.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
         Assert.False(request.IsCompleted);
@@ -109,7 +111,8 @@ public class ScheduleCancellationPostgresTests
         var request = new RunsController(
             updating,
             NullLogger<RunsController>.Instance,
-            new KarmaService(updating)
+            new KarmaService(updating),
+            TestRoomFacts.Booking(updating)
         ).Update(run.Id, new(run.RoomId));
         await signal.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
         Assert.False(request.IsCompleted);
@@ -271,7 +274,8 @@ public class ScheduleCancellationPostgresTests
             var action = await new ActivitiesController(
                 context,
                 NullLogger<ActivitiesController>.Instance,
-                new KarmaService(context)
+                new KarmaService(context),
+                TestRoomFacts.Booking(context)
             ).SetCancellation(activityId, scheduleId, new(cancelled));
             return Assert.IsType<ScheduleDto>(Assert.IsType<OkObjectResult>(action.Result).Value);
         }
@@ -321,7 +325,8 @@ public class ScheduleCancellationPostgresTests
                 var controller = new RunsController(
                     allocating,
                     NullLogger<RunsController>.Instance,
-                    new KarmaService(allocating)
+                    new KarmaService(allocating),
+                    TestRoomFacts.Booking(allocating)
                 );
                 return operation == 1
                     ? (await controller.Create(new(scheduleId, run.RoomId))).Result!
@@ -366,7 +371,8 @@ public class ScheduleCancellationPostgresTests
             var restore = new ActivitiesController(
                 restoring,
                 NullLogger<ActivitiesController>.Instance,
-                new KarmaService(restoring)
+                new KarmaService(restoring),
+                TestRoomFacts.Booking(restoring)
             ).SetCancellation(activityId, scheduleId, new(false));
             await signal.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
             Assert.False(restore.IsCompleted);

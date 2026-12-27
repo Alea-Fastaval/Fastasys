@@ -1,5 +1,7 @@
 using System.Data.Common;
-using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Modules.Participants.CheckIn;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
@@ -44,8 +46,12 @@ public sealed class CheckInLivePostgresTests
         });
         var secondPublisher = new CheckInChangeSpy();
         var options = Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) });
-        var firstController = new CheckInController(first, options, TimeProvider.System, NullLogger<CheckInController>.Instance, firstPublisher);
-        var secondController = new CheckInController(second, options, TimeProvider.System, NullLogger<CheckInController>.Instance, secondPublisher);
+        var firstController = new CheckInController(
+            new RecordArrival(first, options, TimeProvider.System, ParticipantModuleTestServices.Resolve<IArrivalFacts>(first), firstPublisher),
+            NullLogger<CheckInController>.Instance);
+        var secondController = new CheckInController(
+            new RecordArrival(second, options, TimeProvider.System, ParticipantModuleTestServices.Resolve<IArrivalFacts>(second), secondPublisher),
+            NullLogger<CheckInController>.Instance);
         Assert.IsType<OkObjectResult>((await firstController.CheckInParticipant(participant.Id, new(), ct)).Result);
         Assert.IsType<ConflictObjectResult>((await secondController.CheckInParticipant(participant.Id, new(), ct)).Result);
         Assert.Equal(1, firstPublisher.Notifications);
@@ -79,8 +85,12 @@ public sealed class CheckInLivePostgresTests
         var firstPublisher = new CheckInChangeSpy();
         var secondPublisher = new CheckInChangeSpy();
         var options = Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) });
-        var firstController = new CheckInController(first, options, new TestClock(firstTime), NullLogger<CheckInController>.Instance, firstPublisher);
-        var secondController = new CheckInController(second, options, new TestClock(secondTime), NullLogger<CheckInController>.Instance, secondPublisher);
+        var firstController = new CheckInController(
+            new RecordArrival(first, options, new TestClock(firstTime), ParticipantModuleTestServices.Resolve<IArrivalFacts>(first), firstPublisher),
+            NullLogger<CheckInController>.Instance);
+        var secondController = new CheckInController(
+            new RecordArrival(second, options, new TestClock(secondTime), ParticipantModuleTestServices.Resolve<IArrivalFacts>(second), secondPublisher),
+            NullLogger<CheckInController>.Instance);
         var results = await Task.WhenAll(firstController.CheckInParticipant(participant.Id, new(), ct), secondController.CheckInParticipant(participant.Id, new(), ct));
 
         // The interceptor forces both requests to read the same unchecked, already paid state before either UPDATE.
@@ -100,9 +110,13 @@ public sealed class CheckInLivePostgresTests
         _ = await oldUndo.Participants.SingleAsync(p => p.Id == participant.Id, ct);
         var thirdTime = secondTime.AddMinutes(1);
         var nextPublisher = new CheckInChangeSpy();
-        var nextController = new CheckInController(db, options, new TestClock(thirdTime), NullLogger<CheckInController>.Instance, nextPublisher);
+        var nextController = new CheckInController(
+            new RecordArrival(db, options, new TestClock(thirdTime), ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), nextPublisher),
+            NullLogger<CheckInController>.Instance);
         var oldPublisher = new CheckInChangeSpy();
-        var oldController = new CheckInController(oldUndo, options, new TestClock(thirdTime), NullLogger<CheckInController>.Instance, oldPublisher);
+        var oldController = new CheckInController(
+            new RecordArrival(oldUndo, options, new TestClock(thirdTime), ParticipantModuleTestServices.Resolve<IArrivalFacts>(oldUndo), oldPublisher),
+            NullLogger<CheckInController>.Instance);
         Assert.IsType<OkObjectResult>((await nextController.Undo(new(participant.Id.ToString()), ct)).Result);
         Assert.IsType<OkObjectResult>((await nextController.CheckInParticipant(participant.Id, new(), ct)).Result);
         var outdatedUndo = Assert.IsType<ConflictObjectResult>((await oldController.Undo(new(participant.Id.ToString()), ct)).Result);

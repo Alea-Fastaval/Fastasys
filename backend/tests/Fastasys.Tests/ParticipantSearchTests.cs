@@ -1,4 +1,6 @@
+using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
 
 namespace Fastasys.Tests;
@@ -58,7 +60,7 @@ public class ParticipantSearchTests
     [Fact]
     public void Quick_ABadgeMatchesItsParticipant()
     {
-        Assert.Equal([12], Quick(ParticipantRules.Ean8ForParticipant(12, Year)));
+        Assert.Equal([12], Quick(ParticipantBadge.Ean8ForParticipant(12, Year)));
     }
 
     [Fact]
@@ -96,7 +98,7 @@ public class ParticipantSearchTests
     [Fact]
     public void DirectId_ReadsABadge()
     {
-        var badge = ParticipantRules.Ean8ForParticipant(3, Year);
+        var badge = ParticipantBadge.Ean8ForParticipant(3, Year);
         Assert.Equal(3, ParticipantSearch.DirectId(badge, new HashSet<int> { 3 }, Year));
     }
 
@@ -172,7 +174,7 @@ public class ParticipantSearchTests
     public void Advanced_IdReadsBadgesAndIntval()
     {
         Assert.Equal([12], Advanced(new ParticipantCriteria { Id = "12" }));
-        Assert.Equal([12], Advanced(new ParticipantCriteria { Id = ParticipantRules.Ean8ForParticipant(12, Year) }));
+        Assert.Equal([12], Advanced(new ParticipantCriteria { Id = ParticipantBadge.Ean8ForParticipant(12, Year) }));
         Assert.Empty(Advanced(new ParticipantCriteria { Id = "x" }));
     }
 

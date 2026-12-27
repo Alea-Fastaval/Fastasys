@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Badge } from './badge';
 
 describe('Badge Component', () => {
-  let component: Badge;
   let fixture: ComponentFixture<Badge>;
 
   beforeEach(async () => {
@@ -12,12 +11,6 @@ describe('Badge Component', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(Badge);
-    component = fixture.componentInstance;
-  });
-
-  it('should create the badge component', () => {
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
   });
 
   it('should default to neutral variant', () => {

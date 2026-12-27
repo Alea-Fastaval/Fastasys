@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Participants.CheckIn;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -53,7 +55,9 @@ public class ParticipantBankPaymentsTests
         Assert.IsType<ForbidResult>(await noAccess.Reverse(person.Id, id, new("Attempt"), ct));
         Assert.IsType<NotFoundResult>(await payments.Reverse(another.Id, id, new("Wrong participant"), ct));
 
-        var checkIn = new CheckInController(db, options, clock, NullLogger<CheckInController>.Instance, new CheckInChangeSpy()) { ControllerContext = Context(volunteer.Id) };
+        var checkIn = new CheckInController(
+            new RecordArrival(db, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), new CheckInChangeSpy()),
+            NullLogger<CheckInController>.Instance) { ControllerContext = Context(volunteer.Id) };
         Assert.IsType<OkObjectResult>((await checkIn.Undo(new(person.Id.ToString()), ct)).Result);
         Assert.Equal(350, person.AmountPaid);
         var reversed = Payload(await payments.Reverse(person.Id, id, new("Wrong participant"), ct));

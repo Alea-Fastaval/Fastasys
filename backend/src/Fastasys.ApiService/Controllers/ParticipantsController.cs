@@ -1,10 +1,17 @@
+using Fastasys.ApiService.Modules.Lodging.Contracts;
+using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Globalization;
 using System.Security.Claims;
-using System.Text.Json;
 using System.Text.Json.Serialization;
-using Fastasys.ApiService.Data;
+using System.Text.Json;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Participants.Profile;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Workflows.Participants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -306,9 +313,7 @@ public record CountryDto(string Code, string NameDanish, string NameEnglish);
 
 public record GameOptionDto(int Id, string Title, string TitleEnglish);
 
-public record LodgingSearchRoomDto(int Id, string Name);
 
-public record LodgingSearchOptionsDto(IReadOnlyList<LodgingSearchRoomDto> Rooms, DateOnly[] Nights);
 
 // The choices of the selects on the participant page and in the forms
 public record ParticipantOptionsDto(
@@ -323,55 +328,6 @@ public record ParticipantOptionsDto(
     IReadOnlyList<GameOptionDto> Activities,
     LodgingSearchOptionsDto? Lodging = null
 );
-
-// The fields of the previous system create form (deltager/opret)
-public abstract record ParticipantFieldsDto
-{
-    public DateOnly? BirthDate { get; init; }
-    public int CategoryId { get; init; }
-    public int AmountPaid { get; init; }
-    public string? FirstName { get; init; }
-    public string? LastName { get; init; }
-    public string? Email { get; init; }
-    public string? AddressLine1 { get; init; }
-    public string? AddressLine2 { get; init; }
-    public string? ZipCode { get; init; }
-    public string? City { get; init; }
-    public string? PhoneNumber { get; init; }
-    public PreferredLanguage PreferredLanguage { get; init; }
-    public bool SuperHero { get; init; }
-    public bool IsAuthorOrDesigner { get; init; }
-    public bool SetupHelpMonday { get; init; }
-    public bool SetupHelpTuesday { get; init; }
-    public int DesiredActivities { get; init; }
-    public int DesiredHeroTasks { get; init; }
-    public bool SuperGameMaster { get; init; }
-    public string? YouthClub { get; init; }
-
-    // The previous system's forms have Land, Arrangørområde, Scenarie and (on create) the activity languages, but ignore them
-    // because the columns were renamed. Fixed on 2026-11-11: they are saved.
-    // Land: null keeps the country (DK on create)
-    public string? CountryCode { get; init; }
-
-    // null is "Intet arrangørområde" / "Intet scenarie/brætspil"
-    public int? OrganizerAreaId { get; init; }
-    public int? GameActivityId { get; init; }
-
-    // Only used when at least one is ticked, as in the previous system edit form; otherwise a new participant gets dansk
-    // (the column default) and an existing one keeps their languages
-    public IReadOnlyList<ParticipantLanguage>? ActivityLanguages { get; init; }
-}
-
-public record CreateParticipantDto : ParticipantFieldsDto;
-
-// The fields of the previous system edit form (deltager/retdeltager): the create fields plus Annulleret
-public record UpdateParticipantDto : ParticipantFieldsDto
-{
-    public bool IsAnnulled { get; init; }
-}
-
-// The previous system deltager/ajax/editable/:id: changes one field from the participant page
-public record UpdateParticipantFieldDto(JsonElement Value);
 
 // One search: the quick search from the page header, or the search box with its logic and how it is combined with
 // the result of the steps before it. The previous system kept the result in the session; here the browser sends the searches
@@ -399,11 +355,6 @@ public record ParticipantSearchResultDto(int? DirectId, IReadOnlyList<Participan
 [AuditChanges]
 public class ParticipantsController : ControllerBase
 {
-    // Column sizes of the previous system deltagere
-    private const int MaxTinyUnsigned = 255;
-    private const int MinTinySigned = -128;
-    private const int MaxTinySigned = 127;
-
     private const string NotFoundMessage = "Participant not found";
 
     // A URL can only hold so many searches; this is far more than anyone combines by hand
@@ -413,17 +364,30 @@ public class ParticipantsController : ControllerBase
     private readonly IAuthorizationService _authorization;
     private readonly ILogger<ParticipantsController> _logger;
     private readonly ConventionOptions _convention;
+    private readonly SaveParticipant _saveParticipant;
+    private readonly DeleteParticipant _deleteParticipant;
+    private readonly IParticipantTicketFacts _ticketFacts;
+    private readonly ILodgingReadFacts _lodgingFacts;
+    private readonly IParticipantFoodPriceFacts _foodFacts;
+    private readonly IWearOrderFacts _wearFacts;
 
     public ParticipantsController(
         FastasysDbContext db,
         IAuthorizationService authorization,
         ILogger<ParticipantsController> logger,
-        IOptions<ConventionOptions> convention)
+        IOptions<ConventionOptions> convention,
+        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IParticipantTicketFacts ticketFacts, ILodgingReadFacts lodgingFacts, IParticipantFoodPriceFacts foodFacts, IWearOrderFacts wearFacts)
     {
         _db = db;
         _authorization = authorization;
         _logger = logger;
         _convention = convention.Value;
+        _saveParticipant = saveParticipant;
+        _deleteParticipant = deleteParticipant;
+        _ticketFacts = ticketFacts;
+        _lodgingFacts = lodgingFacts;
+        _foodFacts = foodFacts;
+        _wearFacts = wearFacts;
     }
 
     // The previous system deltager/visalle without a search: every participant in id order
@@ -554,60 +518,11 @@ public class ParticipantsController : ControllerBase
         return Ok(new ParticipantSearchResultDto(directId, rows));
     }
 
-    private async Task<Dictionary<LodgingSearchCriterion, HashSet<int>>> ReadLodgingMatches(
-        LodgingSearchCriterion[] criteria,
-        CancellationToken ct
-    )
-    {
-        if (criteria.Length == 0)
-            return [];
+    private Task<Dictionary<LodgingSearchCriterion, HashSet<int>>> ReadLodgingMatches(LodgingSearchCriterion[] criteria, CancellationToken ct) =>
+        _lodgingFacts.ReadMatchesAsync(criteria, ct);
 
-        var calendar = await LodgingPlanner.ReadCalendar(_db, _convention, ct);
-        if (calendar.Nights.Length == 0)
-            return [];
-
-        var roomIds = criteria.Select(filter => filter.RoomId).Distinct().ToArray();
-        var assignments = await LodgingPlanner
-            .Assignments(_db, calendar.Nights)
-            .AsNoTracking()
-            .Where(item => item.RoomId.HasValue && roomIds.Contains(item.RoomId.Value))
-            .Select(item => new
-            {
-                item.RoomId,
-                item.Date,
-                item.ParticipantId,
-            })
-            .ToListAsync(ct);
-        var assignmentsByRoom = assignments.ToLookup(item => item.RoomId);
-        return criteria.ToDictionary(
-            filter => filter,
-            filter =>
-                assignmentsByRoom[filter.RoomId]
-                    .Where(item => filter.Night is null || item.Date == filter.Night)
-                    .Select(item => item.ParticipantId)
-                    .ToHashSet()
-        );
-    }
-
-    private async Task<LodgingSearchOptionsDto> ReadLodgingOptions(CancellationToken ct)
-    {
-        var calendar = await LodgingPlanner.ReadCalendar(_db, _convention, ct);
-        if (calendar.Nights.Length == 0)
-            return new LodgingSearchOptionsDto([], []);
-
-        var assignedRoomIds = LodgingPlanner
-            .Assignments(_db, calendar.Nights)
-            .Where(item => item.RoomId.HasValue)
-            .Select(item => item.RoomId);
-        var rooms = await _db
-            .Rooms.AsNoTracking()
-            .Where(room => room.AllowsSleeping || assignedRoomIds.Contains(room.Id))
-            .OrderBy(room => room.Name)
-            .ThenBy(room => room.Id)
-            .Select(room => new LodgingSearchRoomDto(room.Id, room.Name))
-            .ToListAsync(ct);
-        return new LodgingSearchOptionsDto(rooms, calendar.Nights);
-    }
+    private Task<LodgingSearchOptionsDto> ReadLodgingOptions(CancellationToken ct) =>
+        _lodgingFacts.ReadOptionsAsync(ct);
 
     [HttpGet("options")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -640,106 +555,43 @@ public class ParticipantsController : ControllerBase
         return Ok(new ParticipantOptionsDto(categories, areas, countries, games, idCardTemplates, ticketTypes, activities, lodging));
     }
 
-    // The previous system deltager/opret ("Opret deltager")
+    // Identity writes delegate to the participant-owned operation. The HTTP response is a joined read projection.
     [HttpPost]
     [Authorize(Policy = "ParticipantManagement")]
     public async Task<ActionResult<ParticipantDto>> Create([FromBody] CreateParticipantDto dto)
     {
-        var (isValid, error) = await ValidateAsync(dto);
-        if (!isValid) return BadRequest(new { message = error });
-
-        var now = DateTime.UtcNow;
-        var participant = new Participant { CreatedAt = now, UpdatedAt = now, SignedUpAt = now };
-        Apply(participant, dto);
-        Normalize(participant);
-
-        // Two participants created at the same time can get the same lowest free id; the second one tries again
-        const int attempts = 3;
-        for (var attempt = 1; ; attempt++)
-        {
-            var usedIds = await _db.Participants.Select(p => p.Id).ToListAsync();
-            participant.Id = ParticipantRules.LowestFreeId(usedIds);
-            _db.Participants.Add(participant);
-            try
-            {
-                await _db.SaveChangesAsync();
-                break;
-            }
-            catch (DbUpdateException) when (attempt < attempts)
-            {
-                _db.Entry(participant).State = EntityState.Detached;
-            }
-        }
-
-        _logger.LogInformation("Participant {ParticipantId} created by user {UserId}", participant.Id, CurrentUserId());
-
-        var created = await LoadAsync(participant.Id);
-        return CreatedAtAction(nameof(Get), new { id = participant.Id }, await ToDtoAsync(created!));
+        var result = await _saveParticipant.CreateAsync(dto);
+        if (result.Outcome != ProfileWriteOutcome.Saved) return RefusedProfileWrite(result);
+        _logger.LogInformation("Participant {ParticipantId} created by user {UserId}", result.Id, CurrentUserId());
+        return CreatedAtAction(nameof(Get), new { id = result.Id }, await ToDtoAsync((await LoadAsync(result.Id))!));
     }
 
-    // The previous system deltager/update/:id: ("Opdater deltager")
     [HttpPut("{id:int}")]
     [Authorize(Policy = "ParticipantManagement")]
     public async Task<ActionResult<ParticipantDto>> Update(int id, [FromBody] UpdateParticipantDto dto)
     {
-        var participant = await _db.Participants.FindAsync(id);
-        if (participant == null) return NotFound(new { message = NotFoundMessage });
-
-        var (isValid, error) = await ValidateAsync(dto);
-        if (!isValid) return BadRequest(new { message = error });
-
-        var amountPaid = participant.AmountPaid;
-        var hasAuditedPayments = await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == id);
-        Apply(participant, dto);
-        // Existing profile forms still work, but cannot overwrite an audited balance (including stale forms).
-        if (hasAuditedPayments) participant.AmountPaid = amountPaid;
-        participant.IsAnnulled = dto.IsAnnulled;
-        Normalize(participant);
-        participant.UpdatedAt = DateTime.UtcNow;
-        try
-        {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Conflict(new { message = "The participant balance changed. Reload and retry." });
-        }
-
+        var result = await _saveParticipant.UpdateAsync(id, dto);
+        if (result.Outcome != ProfileWriteOutcome.Saved) return RefusedProfileWrite(result);
         _logger.LogInformation("Participant {ParticipantId} updated by user {UserId}", id, CurrentUserId());
-
         return Ok(await ToDtoAsync((await LoadAsync(id))!));
     }
 
-    // The previous system deltager/ajax/editable/:id: (click-to-edit on the participant page) and deltager/updatenote (the
-    // note pages). Only the fields the participant page offers can be changed; the previous system set any column it was sent.
     [HttpPut("{id:int}/fields/{field}")]
     [Authorize(Policy = "ParticipantManagement")]
     public async Task<ActionResult<ParticipantDto>> UpdateField(int id, string field, [FromBody] UpdateParticipantFieldDto dto)
     {
-        var participant = await _db.Participants.FindAsync(id);
-        if (participant == null) return NotFound(new { message = NotFoundMessage });
-
-        if (field == "amountPaid" && await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == id))
-            return Conflict(new { message = "Audited payments must be corrected through Payments." });
-
-        var (isValid, error) = await ApplyFieldAsync(participant, field, dto.Value);
-        if (!isValid) return BadRequest(new { message = error });
-
-        Normalize(participant);
-        participant.UpdatedAt = DateTime.UtcNow;
-        try
-        {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Conflict(new { message = "The participant balance changed. Reload and retry." });
-        }
-
+        var result = await _saveParticipant.UpdateFieldAsync(id, field, dto.Value);
+        if (result.Outcome != ProfileWriteOutcome.Saved) return RefusedProfileWrite(result);
         _logger.LogInformation("Participant {ParticipantId} field {Field} updated by user {UserId}", id, field, CurrentUserId());
-
         return Ok(await ToDtoAsync((await LoadAsync(id))!));
     }
+
+    private ActionResult RefusedProfileWrite(ProfileWriteResult result) => result.Outcome switch
+    {
+        ProfileWriteOutcome.NotFound => NotFound(new { message = result.Message }),
+        ProfileWriteOutcome.Conflict => Conflict(new { message = result.Message }),
+        _ => BadRequest(new { message = result.Message }),
+    };
 
     // The previous system deltager/delete/:id: ("Slet for pokker"). The previous system only offers it for annulled participants; that is
     // now checked here too. Their seats on runs, their signup wishes, their tickets, their meals, their wear and their
@@ -748,35 +600,8 @@ public class ParticipantsController : ControllerBase
     [Authorize(Policy = "ParticipantManagement")]
     public async Task<IActionResult> Delete(int id)
     {
-        var participant = await _db.Participants.FindAsync(id);
-        if (participant == null) return NotFound(new { message = NotFoundMessage });
-
-        if (!participant.IsAnnulled)
-        {
-            return Conflict(new { message = "Only annulled participants can be deleted" });
-        }
-
-        if (await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == id))
-            return Conflict(new { message = "Participant has an audited payment history and cannot be deleted." });
-
-        _db.RunSeats.RemoveRange(_db.RunSeats.Where(s => s.ParticipantId == id));
-        _db.ScheduleSignups.RemoveRange(_db.ScheduleSignups.Where(s => s.ParticipantId == id));
-        _db.ParticipantPhotos.RemoveRange(_db.ParticipantPhotos.Where(s => s.ParticipantId == id));
-        _db.ParticipantTickets.RemoveRange(_db.ParticipantTickets.Where(t => t.ParticipantId == id));
-        // The meals (ParticipantFoods) go with the participant through the database's cascade delete
-        // Deltagere::removeAllWear and removeDiySignup
-        _db.ParticipantWearOrders.RemoveRange(_db.ParticipantWearOrders.Where(o => o.ParticipantId == id));
-        _db.ParticipantHeroAvailability.RemoveRange(_db.ParticipantHeroAvailability.Where(a => a.ParticipantId == id));
-        _db.Participants.Remove(participant);
-        try
-        {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateException)
-        {
-            // Something else still refers to the participant
-            return Conflict(new { message = "Could not delete the participant" });
-        }
+        var result = await _deleteParticipant.ExecuteAsync(id);
+        if (result.Outcome != ProfileWriteOutcome.Saved) return RefusedProfileWrite(result);
 
         _logger.LogInformation("Participant {ParticipantId} deleted by user {UserId}", id, CurrentUserId());
 
@@ -787,7 +612,7 @@ public class ParticipantsController : ControllerBase
     private static int? ToParticipantId(long input)
     {
         var text = input.ToString(CultureInfo.InvariantCulture);
-        var fromBarcode = ParticipantRules.IdFromBarcode(text, CopenhagenNow().Year);
+        var fromBarcode = ParticipantBadge.IdFromBarcode(text, CopenhagenNow().Year);
         var id = fromBarcode ?? input;
         return id is > 0 and <= int.MaxValue ? (int)id : null;
     }
@@ -821,256 +646,6 @@ public class ParticipantsController : ControllerBase
     }
 
     // Returns whether the form fields are valid and, if not, why
-    private async Task<(bool IsValid, string Error)> ValidateAsync(ParticipantFieldsDto dto)
-    {
-        if (!await _db.ParticipantCategories.AnyAsync(c => c.Id == dto.CategoryId)) return (false, "Unknown category");
-        if (!Enum.IsDefined(dto.PreferredLanguage)) return (false, "Unknown preferred language");
-
-        var (textValid, textError) = ValidateLengths(
-            ("First name", dto.FirstName, 128),
-            ("Last name", dto.LastName, 256),
-            ("Email", dto.Email, 512),
-            ("Address", dto.AddressLine1, 128),
-            ("Address line 2", dto.AddressLine2, 128),
-            ("Zip code", dto.ZipCode, 32),
-            ("City", dto.City, 128),
-            ("Phone number", dto.PhoneNumber, 32),
-            ("Youth club", dto.YouthClub, 128));
-        if (!textValid) return (false, textError);
-
-        if (dto.DesiredActivities is < 0 or > MaxTinyUnsigned) return (false, $"Desired activities must be between 0 and {MaxTinyUnsigned}");
-        if (dto.DesiredHeroTasks is < 0 or > MaxTinyUnsigned) return (false, $"Desired hero tasks must be between 0 and {MaxTinyUnsigned}");
-
-        if (dto.CountryCode != null && !await IsKnownCountryAsync(dto.CountryCode)) return (false, "Unknown country");
-        if (dto.OrganizerAreaId != null && !await IsKnownOrganizerAreaAsync(dto.OrganizerAreaId.Value)) return (false, "Unknown organizer area");
-        if (dto.GameActivityId != null && !await IsKnownGameAsync(dto.GameActivityId.Value)) return (false, "Unknown scenario or board game");
-        if (dto.ActivityLanguages != null && dto.ActivityLanguages.Any(l => !Enum.IsDefined(l))) return (false, "Unknown activity language");
-
-        return (true, string.Empty);
-    }
-
-    private Task<bool> IsKnownCountryAsync(string code) => _db.Countries.AnyAsync(c => c.Code == code);
-
-    private Task<bool> IsKnownOrganizerAreaAsync(int id) => _db.OrganizerAreas.AnyAsync(a => a.Id == id && !a.IsArchived);
-
-    // The participant page and the forms only offer scenarios and board games (the previous system ParticipantModel::getGames)
-    private Task<bool> IsKnownGameAsync(int id) =>
-        _db.Activities.AnyAsync(a => a.Id == id && (a.Type == ActivityType.BoardGame || a.Type == ActivityType.Scenario));
-
-    private static (bool IsValid, string Error) ValidateLengths(params (string Name, string? Value, int Max)[] fields)
-    {
-        foreach (var (name, value, max) in fields)
-        {
-            if ((value?.Length ?? 0) > max) return (false, $"{name} can be at most {max} characters");
-        }
-
-        return (true, string.Empty);
-    }
-
-    private static void Apply(Participant participant, ParticipantFieldsDto dto)
-    {
-        participant.BirthDate = dto.BirthDate;
-        participant.CategoryId = dto.CategoryId;
-        participant.AmountPaid = dto.AmountPaid;
-        participant.FirstName = dto.FirstName ?? string.Empty;
-        participant.LastName = dto.LastName ?? string.Empty;
-        participant.Email = dto.Email ?? string.Empty;
-        participant.AddressLine1 = dto.AddressLine1 ?? string.Empty;
-        participant.AddressLine2 = dto.AddressLine2 ?? string.Empty;
-        participant.ZipCode = dto.ZipCode ?? string.Empty;
-        participant.City = dto.City ?? string.Empty;
-        participant.PhoneNumber = dto.PhoneNumber ?? string.Empty;
-        participant.PreferredLanguage = dto.PreferredLanguage;
-        participant.SuperHero = dto.SuperHero;
-        participant.IsAuthorOrDesigner = dto.IsAuthorOrDesigner;
-        participant.SetupHelpMonday = dto.SetupHelpMonday;
-        participant.SetupHelpTuesday = dto.SetupHelpTuesday;
-        participant.DesiredActivities = dto.DesiredActivities;
-        participant.DesiredHeroTasks = dto.DesiredHeroTasks;
-        participant.SuperGameMaster = dto.SuperGameMaster;
-        participant.YouthClub = dto.YouthClub ?? string.Empty;
-        participant.OrganizerAreaId = dto.OrganizerAreaId;
-        // The participant form no longer sends an own-game field. Preserve old links
-        // on a normal edit, while accepting an explicit non-null value from older staff clients.
-        if (dto.GameActivityId.HasValue) participant.GameActivityId = dto.GameActivityId;
-        if (dto.CountryCode != null) participant.CountryCode = dto.CountryCode;
-        if (dto.ActivityLanguages is { Count: > 0 })
-        {
-            participant.ActivityLanguages = dto.ActivityLanguages.Distinct().Order().ToList();
-        }
-    }
-
-    // The previous system Deltagere::insert and ::update normalize the phone number and e-mail on every save
-    private static void Normalize(Participant participant)
-    {
-        participant.PhoneNumber = ParticipantRules.NormalizePhone(participant.PhoneNumber);
-        participant.Email = ParticipantRules.NormalizeEmail(participant.Email);
-    }
-
-    // Sets one field from the participant page. Returns whether the value was valid and, if not, why.
-    private async Task<(bool IsValid, string Error)> ApplyFieldAsync(Participant p, string field, JsonElement value)
-    {
-        switch (field)
-        {
-            // The previous system edits the name and the address as one text each; they are two fields each here, so a name
-            // or address with spaces is no longer split wrongly (bug fixed on 2026-11-11)
-            case "firstName": return SetText(value, 128, v => p.FirstName = v);
-            case "lastName": return SetText(value, 256, v => p.LastName = v);
-            case "addressLine1": return SetText(value, 128, v => p.AddressLine1 = v);
-            case "addressLine2": return SetText(value, 128, v => p.AddressLine2 = v);
-            case "nickname": return SetText(value, 256, v => p.Nickname = v);
-            case "email": return SetText(value, 512, v => p.Email = v);
-            case "phoneNumber": return SetText(value, 32, v => p.PhoneNumber = v);
-            case "zipCode": return SetText(value, 32, v => p.ZipCode = v);
-            case "city": return SetText(value, 128, v => p.City = v);
-            case "youthClub": return SetText(value, 128, v => p.YouthClub = v);
-            case "adminNote": return SetText(value, null, v => p.AdminNote = v);
-            case "messageToParticipant": return SetText(value, null, v => p.MessageToParticipant = v);
-            case "paymentNote": return SetText(value, null, v => p.PaymentNote = v);
-            case "commentNote": return SetText(value, null, v => p.CommentNote = v);
-            case "heroForceNote": return SetText(value, null, v => p.HeroForceNote = v);
-            case "juniorContact": return SetText(value, null, v => p.JuniorContact = v);
-            case "juniorComment": return SetText(value, null, v => p.JuniorComment = v);
-            case "sleepingNote": return SetText(value, null, v => p.SleepingNote = v);
-
-            case "photoConsent": return SetBool(value, v => p.PhotoConsent = v);
-            case "isAuthorOrDesigner": return SetBool(value, v => p.IsAuthorOrDesigner = v);
-            case "superGameMaster": return SetBool(value, v => p.SuperGameMaster = v);
-            case "juniorGameMaster": return SetBool(value, v => p.JuniorGameMaster = v);
-            case "superRulesGuide": return SetBool(value, v => p.SuperRulesGuide = v);
-            case "setupHelpMonday": return SetBool(value, v => p.SetupHelpMonday = v);
-            case "setupHelpTuesday": return SetBool(value, v => p.SetupHelpTuesday = v);
-            case "financialSupport": return SetBool(value, v => p.FinancialSupport = v);
-            case "isAnnulled": return SetBool(value, v => p.IsAnnulled = v);
-            case "isActivityLocked": return SetBool(value, v => p.IsActivityLocked = v);
-
-            case "amountPaid": return SetInt(value, int.MinValue, int.MaxValue, v => p.AmountPaid = v);
-            case "extraVouchers": return SetInt(value, MinTinySigned, MaxTinySigned, v => p.ExtraVouchers = v);
-            case "desiredActivities": return SetInt(value, 0, MaxTinyUnsigned, v => p.DesiredActivities = v);
-            case "desiredHeroTasks": return SetInt(value, 0, MaxTinyUnsigned, v => p.DesiredHeroTasks = v);
-            case "maxGameMasterRuns": return SetOptionalInt(value, 0, MaxTinyUnsigned, v => p.MaxGameMasterRuns = v);
-            case "maxRulesGuideGames": return SetOptionalInt(value, 0, MaxTinyUnsigned, v => p.MaxRulesGuideGames = v);
-
-            // The previous system stored 0000-00-00 when the date couldn't be read; an invalid date is now refused (bug fixed
-            // on 2026-11-11). null means unknown.
-            case "birthDate":
-                if (value.ValueKind == JsonValueKind.Null) { p.BirthDate = null; return (true, string.Empty); }
-                if (value.ValueKind == JsonValueKind.String
-                    && DateOnly.TryParseExact(value.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-                {
-                    p.BirthDate = date;
-                    return (true, string.Empty);
-                }
-                return (false, "Birth date must be a date (yyyy-MM-dd) or null");
-
-            case "pronouns":
-                if (value.ValueKind == JsonValueKind.String && ParticipantRules.IsValidPronouns(value.GetString()))
-                {
-                    p.Pronouns = value.GetString()!;
-                    return (true, string.Empty);
-                }
-                return (false, "Unknown pronouns");
-
-            case "preferredLanguage":
-                if (value.ValueKind == JsonValueKind.String && Enum.TryParse<PreferredLanguage>(value.GetString(), out var language)
-                    && Enum.IsDefined(language) && !int.TryParse(value.GetString(), out _))
-                {
-                    p.PreferredLanguage = language;
-                    return (true, string.Empty);
-                }
-                return (false, "Unknown preferred language");
-
-            case "categoryId":
-                if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var categoryId)
-                    && await _db.ParticipantCategories.AnyAsync(c => c.Id == categoryId))
-                {
-                    p.CategoryId = categoryId;
-                    return (true, string.Empty);
-                }
-                return (false, "Unknown category");
-
-            case "countryCode":
-                if (value.ValueKind == JsonValueKind.String && value.GetString() is { } code
-                    && await IsKnownCountryAsync(code))
-                {
-                    p.CountryCode = code;
-                    return (true, string.Empty);
-                }
-                return (false, "Unknown country");
-
-            // The previous system "Intet arrangørområde" clears it
-            case "organizerAreaId":
-                if (value.ValueKind == JsonValueKind.Null) { p.OrganizerAreaId = null; return (true, string.Empty); }
-                if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var areaId)
-                    && await IsKnownOrganizerAreaAsync(areaId))
-                {
-                    p.OrganizerAreaId = areaId;
-                    return (true, string.Empty);
-                }
-                return (false, "Unknown organizer area");
-
-            // The previous system "Intet scenarie/brætspil" clears it
-            // "Skabelon:" in the IDkort box (the previous system "participant-template", ParticipantModel::updateParticipantIdTemplate):
-            // null or 0 ("Default") removes the participant's own template
-            case "idCardTemplateId":
-                if (value.ValueKind == JsonValueKind.Null || (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var none) && none == 0))
-                {
-                    p.IdCardTemplateId = null;
-                    return (true, string.Empty);
-                }
-                if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var templateId)
-                    && await _db.IdCardTemplates.AnyAsync(t => t.Id == templateId))
-                {
-                    p.IdCardTemplateId = templateId;
-                    return (true, string.Empty);
-                }
-                return (false, "Unknown ID card template");
-
-            case "gameActivityId":
-                if (value.ValueKind == JsonValueKind.Null) { p.GameActivityId = null; return (true, string.Empty); }
-                if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var gameId)
-                    && await IsKnownGameAsync(gameId))
-                {
-                    p.GameActivityId = gameId;
-                    return (true, string.Empty);
-                }
-                return (false, "Unknown scenario or board game");
-
-            default:
-                return (false, "Unknown field");
-        }
-    }
-
-    private static (bool IsValid, string Error) SetText(JsonElement value, int? maxLength, Action<string> set)
-    {
-        if (value.ValueKind != JsonValueKind.String) return (false, "Value must be a text");
-        var text = value.GetString()!;
-        if (maxLength != null && text.Length > maxLength) return (false, $"Value can be at most {maxLength} characters");
-        set(text);
-        return (true, string.Empty);
-    }
-
-    private static (bool IsValid, string Error) SetBool(JsonElement value, Action<bool> set)
-    {
-        if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return (false, "Value must be true or false");
-        set(value.GetBoolean());
-        return (true, string.Empty);
-    }
-
-    private static (bool IsValid, string Error) SetInt(JsonElement value, int min, int max, Action<int> set)
-    {
-        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number)) return (false, "Value must be a whole number");
-        if (number < min || number > max) return (false, $"Value must be between {min} and {max}");
-        set(number);
-        return (true, string.Empty);
-    }
-
-    private static (bool IsValid, string Error) SetOptionalInt(JsonElement value, int min, int max, Action<int?> set)
-    {
-        if (value.ValueKind == JsonValueKind.Null) { set(null); return (true, string.Empty); }
-        return SetInt(value, min, max, v => set(v));
-    }
-
     private async Task<Participant?> LoadAsync(int id) =>
         await _db.Participants
             .AsNoTracking()
@@ -1098,7 +673,7 @@ public class ParticipantsController : ControllerBase
 
     // The Wear box: the participant's orders in id order (see ParticipantWearOrderDto)
     private async Task<IReadOnlyList<ParticipantWearOrderDto>> LoadWearOrdersAsync(int participantId) =>
-        (await WearOrderLoader.LoadAsync(_db.ParticipantWearOrders.Where(o => o.ParticipantId == participantId)))
+        (await _wearFacts.ReadOrdersAsync(participantId))
             .Select(o => new ParticipantWearOrderDto(o.Amount, o.Name, o.Size, o.UnitPrice, o.IsReceived))
             .ToList();
 
@@ -1198,7 +773,7 @@ public class ParticipantsController : ControllerBase
             previousId,
             nextId,
             canEdit,
-            Price: await ParticipantPrices.LoadAsync(_db, p),
+            Price: await ParticipantPrices.LoadAsync(_db, p, _ticketFacts, _foodFacts, _wearFacts),
             programme,
             details,
             await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == p.Id));

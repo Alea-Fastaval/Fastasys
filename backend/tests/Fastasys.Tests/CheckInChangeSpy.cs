@@ -1,4 +1,4 @@
-using Fastasys.ApiService.Modules.CheckIn.Contracts;
+using Fastasys.ApiService.Modules.Participants.CheckIn;
 
 namespace Fastasys.Tests;
 

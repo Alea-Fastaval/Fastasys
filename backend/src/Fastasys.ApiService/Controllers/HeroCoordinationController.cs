@@ -1,8 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using System.Data;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Modules.HeroForce.AssignParticipant;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -29,7 +28,7 @@ public sealed record AssignHeroParticipant(int ParticipantId);
 [Route("api/hero-force/coordination")]
 [Authorize(Policy = "HeroForceManagement")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class HeroCoordinationController(FastasysDbContext db, TimeProvider clock) : ControllerBase
+public sealed class HeroCoordinationController(FastasysDbContext db, AssignParticipant assignParticipant) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Overview(CancellationToken ct)
@@ -180,75 +179,16 @@ public sealed class HeroCoordinationController(FastasysDbContext db, TimeProvide
     [HttpPut("shifts/{shiftId:int}/assignments")]
     public async Task<IActionResult> Assign(int shiftId, AssignHeroParticipant request, CancellationToken ct)
     {
-        await using var tx = db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
-            : null;
-        try
+        var outcome = await assignParticipant.ExecuteAsync(shiftId, request.ParticipantId, ct);
+        return outcome switch
         {
-            var shift = await db.HeroForceShifts.AsNoTracking().SingleOrDefaultAsync(s => s.Id == shiftId, ct);
-            if (shift is null)
-                return NotFound();
-            var participant = await db
-                .Participants.AsNoTracking()
-                .SingleOrDefaultAsync(p => p.Id == request.ParticipantId && !p.IsAnnulled, ct);
-            if (participant is null)
-                return NotFound();
-            var alreadyAssigned = await db.HeroForceShiftParticipants.AnyAsync(
-                a => a.ShiftId == shiftId && a.ParticipantId == participant.Id,
-                ct
-            );
-            if (alreadyAssigned)
-                return NoContent();
-
-            var count = await (
-                from a in db.HeroForceShiftParticipants
-                join p in db.Participants on a.ParticipantId equals p.Id
-                where a.ShiftId == shiftId && !p.IsAnnulled
-                select a
-            ).CountAsync(ct);
-            if (count >= shift.MaxParticipants)
-                return Conflict(new { code = "full" });
-
-            var overlaps = await db.HeroForceShiftParticipants.AnyAsync(
-                a =>
-                    a.ParticipantId == participant.Id
-                    && a.Shift.StartTime < shift.EndTime
-                    && shift.StartTime < a.Shift.EndTime,
-                ct
-            );
-            var spots = await ParticipantSpots.LoadAsync(db, participant);
-            if (
-                overlaps
-                || spots.Any(s =>
-                    !s.IsCancelled && s.IsTimeExclusive && s.Start < shift.EndTime && shift.StartTime < s.End
-                )
-            )
-                return Conflict(new { code = "overlap" });
-
-            db.HeroForceShiftParticipants.Add(
-                new HeroForceShiftParticipant
-                {
-                    ShiftId = shiftId,
-                    ParticipantId = participant.Id,
-                    SignedUpAt = clock.GetUtcNow().UtcDateTime,
-                }
-            );
-            await db.SaveChangesAsync(ct);
-            if (tx is not null)
-                await tx.CommitAsync(ct);
-            return NoContent();
-        }
-        // EF may wrap a failed write in both DbUpdateException and the provider's execution-strategy exception.
-        catch (Exception ex)
-            when (ex.GetBaseException()
-                    is PostgresException
-            {
-                SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation,
-            }
-            )
-        {
-            return Conflict(new { code = "retry" });
-        }
+            AssignmentOutcome.Assigned => NoContent(),
+            AssignmentOutcome.NotFound => NotFound(),
+            AssignmentOutcome.Full => Conflict(new { code = "full" }),
+            AssignmentOutcome.Overlap => Conflict(new { code = "overlap" }),
+            AssignmentOutcome.Retry => Conflict(new { code = "retry" }),
+            _ => throw new InvalidOperationException("Unknown hero assignment outcome."),
+        };
     }
 
     [HttpDelete("shifts/{shiftId:int}/assignments/{participantId:int}")]

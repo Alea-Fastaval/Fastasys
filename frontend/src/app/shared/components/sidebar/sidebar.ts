@@ -1,10 +1,9 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, booleanAttribute, computed, effect, inject, input, output } from '@angular/core';
 import { Router, UrlTree, containsTree } from '@angular/router';
 import { AuthService, TranslationService } from '@shared/services';
 import { LODGING_VIEW } from '@shared/types/module-privileges';
 import { EMPTY, catchError, switchMap, timer } from 'rxjs';
-import { SleepPlanningStatus } from '../../../features/participants/sleep-planning/sleep-planning-status';
+import { LodgingApi, SleepPlanningStatus } from '@features/lodging/public-api';
 import { TranslatePipe } from '@shared/pipes';
 import { Menu, MenuGroup, MenuLink } from '../menu/menu';
 import { NavigationLink, navigation } from './navigation';
@@ -32,7 +31,7 @@ export class Sidebar {
   private readonly auth = inject(AuthService);
   private readonly translation = inject(TranslationService);
 
-  private readonly http = inject(HttpClient);
+  private readonly lodgingApi = inject(LodgingApi);
   private readonly lodging = inject(SleepPlanningStatus);
   private readonly lodgingWarning = computed(() =>
     (this.lodging.conflictCount() ?? 0) > 0 ? this.translation.translate('nav.lodgingConflict') : undefined,
@@ -50,9 +49,7 @@ export class Sidebar {
 
       // Reload after changes and periodically while staff are planning in another browser.
       const checks = timer(0, 60_000)
-        .pipe(
-          switchMap(() => this.http.get<readonly unknown[]>('/api/lodging/conflicts').pipe(catchError(() => EMPTY))),
-        )
+        .pipe(switchMap(() => this.lodgingApi.conflicts().pipe(catchError(() => EMPTY))))
         .subscribe(conflicts => {
           if (this.auth.currentUser()?.id === user.id && this.auth.accessPreview() === session) {
             this.lodging.conflictCount.set(conflicts.length);

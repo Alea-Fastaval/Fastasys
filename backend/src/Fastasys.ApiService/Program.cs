@@ -1,9 +1,8 @@
-using Fastasys.ApiService.Modules.CheckIn.Contracts;
-using Fastasys.ApiService.Modules.CheckIn.LiveUpdates;
-using Microsoft.AspNetCore.Http.Connections;
+using Fastasys.ApiService.Modules.Participants;
 using Fastasys.ApiService.Security;
 using System.Text;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -24,8 +23,6 @@ if (builder.Environment.IsEnvironment("Testing"))
 }
 
 builder.Services.AddHealthChecks();
-builder.Services.AddSignalR();
-builder.Services.AddScoped<ICheckInChangePublisher, CheckInLivePublisher>();
 builder.Services.AddSingleton<RequestDiagnostics>();
 builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, LogAccessHandler>();
 builder.Services.AddHostedService<RequestDiagnosticsWriter>();
@@ -68,6 +65,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<AccessPreview>();
 builder.Services.AddDataProtection();
 builder.Services.AddScoped<KarmaService>();
+builder.Services.AddFastasysModules();
 builder.Services.AddSingleton<IMockPaymentService, MockPaymentService>();
 builder.Services.AddSingleton<IMockNotificationService, MockNotificationService>();
 
@@ -215,14 +213,7 @@ app.UseAuthorization();
 // Map controllers first so endpoint routing metadata is available
 app.MapControllers();
 app.MapHealthChecks("/health");
-// Initially use header-authenticated long polling. Browser WebSockets/SSE put bearer tokens in
-// the URL; enable those only after end-to-end reverse proxy and logging configuration is verified.
-app.MapHub<CheckInLiveHub>("/api/live/check-ins", options =>
-{
-    options.Transports = HttpTransportType.LongPolling;
-    options.LongPolling.PollTimeout = TimeSpan.FromSeconds(25);
-    options.CloseOnAuthenticationExpiration = true;
-});
+app.MapCheckInLiveUpdates();
 
 // Enable Swagger JSON (the OpenAPI document Scalar and Swagger UI read)
 app.UseSwagger();

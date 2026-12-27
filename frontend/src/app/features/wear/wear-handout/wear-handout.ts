@@ -1,3 +1,4 @@
+import { WearApi } from '../wear-api';
 import { Input } from '../../../shared/components/input/input';
 import { ButtonControl } from '../../../shared/components/button/button-control';
 import {
@@ -13,7 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
 import { WearHandoutDecisionDto, WearHandoutReview } from '@shared/types';
@@ -35,8 +36,6 @@ const ERROR_KEYS: Record<string, string> = {
   reviewChanged: 'reviewChanged',
 };
 
-const API = '/api/wear-handout';
-
 @Component({
   selector: 'app-wear-handout',
   imports: [Input, ButtonControl, Button, FormsModule, Card, TranslatePipe],
@@ -44,7 +43,7 @@ const API = '/api/wear-handout';
   styleUrl: './wear-handout.scss',
 })
 export class WearHandoutComponent implements AfterViewInit {
-  private readonly http = inject(HttpClient);
+  private readonly wearApi = inject(WearApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly userIdInput = viewChild<Input>('userIdInput');
@@ -82,8 +81,8 @@ export class WearHandoutComponent implements AfterViewInit {
     }
 
     this.busy.set(true);
-    this.http
-      .post<WearHandoutReview>(API + '/review', { input })
+    this.wearApi
+      .review(input)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: review => {
@@ -120,9 +119,8 @@ export class WearHandoutComponent implements AfterViewInit {
 
     this.busy.set(true);
     this.error.set(null);
-    const suffix = intent === 'confirm' ? '/confirm' : '/confirm/undo';
-    this.http
-      .post<WearHandoutReview>(API + suffix, body)
+    this.wearApi
+      .confirm(body, intent === 'undo')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: participant => {

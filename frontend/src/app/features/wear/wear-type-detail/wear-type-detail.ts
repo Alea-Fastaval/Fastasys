@@ -1,12 +1,12 @@
+import { WearApi } from '../wear-api';
 import { Component, DestroyRef, OnInit, inject, signal, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { WearAttribute, WearTypeDetail } from '@shared/types';
 import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
-import { priceText } from '../../participants/participant-price/participant-price';
+import { priceText } from '@features/participants/public-api';
 import { KindGroup, byKind, kindKey } from '../wear-texts';
 
 // The previous system wear/viswear/:id: (showwear.phtml): "Wear: {navn} - ret/slet", Id, Navn, Engelsk titel, Beskrivelse,
@@ -19,7 +19,7 @@ import { KindGroup, byKind, kindKey } from '../wear-texts';
   styleUrl: './wear-type-detail.scss',
 })
 export class WearTypeDetailComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly wearApi = inject(WearApi);
   private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
 
@@ -33,8 +33,8 @@ export class WearTypeDetailComponent implements OnInit {
 
   public ngOnInit(): void {
     const id = this.inlineId() ?? this.route.snapshot.paramMap.get('id');
-    this.http
-      .get<WearTypeDetail>(`/api/wear-types/${id}`)
+    this.wearApi
+      .type(id)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: wear => this.wear.set(wear),

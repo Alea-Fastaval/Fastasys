@@ -1,8 +1,15 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.Lodging.Groups;
+using Fastasys.ApiService.Modules.Lodging.Assignments;
+using Fastasys.ApiService.Modules.Lodging.Planning;
+using Fastasys.ApiService.Modules.Lodging.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Controllers;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
+using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -38,7 +45,7 @@ public sealed class LodgingPostgresTests
 
         await using var db1 = new FastasysDbContext(database.Options);
         await using var db2 = new FastasysDbContext(database.Options);
-        LodgingController Planner(FastasysDbContext db) => new(db, convention)
+        LodgingController Planner(FastasysDbContext db) => new(ParticipantModuleTestServices.Resolve<LodgingQueries>(db, convention), ParticipantModuleTestServices.Resolve<SaveLodgingAssignments>(db, convention), ParticipantModuleTestServices.Resolve<ApplyDefaultLodging>(db, convention), ParticipantModuleTestServices.Resolve<ChangeLodgingGroup>(db, convention))
         {
             ControllerContext = new()
             {

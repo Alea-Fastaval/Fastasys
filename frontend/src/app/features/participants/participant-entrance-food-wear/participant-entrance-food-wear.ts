@@ -1,5 +1,5 @@
+import { FoodApi } from '@features/resources/food/public-api';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, forkJoin } from 'rxjs';
@@ -24,10 +24,11 @@ import { Notifications, Button, Card, Input, Select, SelectChoice } from '@share
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
 import { Weekday, weekdayOfDate } from '@shared/utils';
-import { ticketOptionText, translatedShortDay } from '../../tickets/ticket-texts';
+import { TicketApi, ticketOptionText, translatedShortDay } from '@features/tickets/public-api';
 import {
   AttributeChoice,
   WearOrderRow,
+  WearApi,
   addOrder,
   allowedOptions,
   attributeChoices,
@@ -37,7 +38,7 @@ import {
   orderRowText,
   priceOptionText,
   sizeName,
-} from '../../wear/wear-texts';
+} from '@features/wear/public-api';
 
 // imwedit.js setupIndgang: "Tilføj" adds the chosen type unless it is already listed
 export function addTicket(tickets: TicketTypeOption[], chosen: TicketTypeOption | undefined): TicketTypeOption[] {
@@ -148,7 +149,9 @@ export function isPortionsValid(row: ParticipantFoodOrder): boolean {
   styleUrl: './participant-entrance-food-wear.scss',
 })
 export class ParticipantEntranceFoodWearComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly wearApi = inject(WearApi);
+  private readonly ticketApi = inject(TicketApi);
+  private readonly foodApi = inject(FoodApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notifications = inject(Notifications);
@@ -186,7 +189,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
 
   public ngOnInit(): void {
     if (this.mayEditTickets) {
-      this.http.get<ParticipantTickets>(`/api/participants/${this.participantId}/tickets`).subscribe({
+      this.ticketApi.participantTickets(this.participantId).subscribe({
         next: page => {
           this.ticketsPage.set(page);
           this.tickets.set(page.tickets);
@@ -196,7 +199,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
       });
     }
     if (this.mayEditFood) {
-      this.http.get<ParticipantFood>(`/api/participants/${this.participantId}/food`).subscribe({
+      this.foodApi.participantOrders(this.participantId).subscribe({
         next: page => {
           this.foodPage.set(page);
           this.foodRows.set(page.orders);
@@ -205,7 +208,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
       });
     }
     if (this.mayEditWear) {
-      this.http.get<ParticipantWear>(`/api/participants/${this.participantId}/wear`).subscribe({
+      this.wearApi.participantOrders(this.participantId).subscribe({
         next: page => {
           this.wearPage.set(page);
           this.wearRows.set(page.orders.map(toWearRow));
@@ -329,18 +332,18 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
     const requests: Observable<unknown>[] = [];
     if (this.ticketsPage()) {
       const dto: UpdateParticipantTicketsDto = { ticketTypeIds: this.tickets().map(t => t.id) };
-      requests.push(this.http.put(`/api/participants/${this.participantId}/tickets`, dto));
+      requests.push(this.ticketApi.updateParticipantTickets(this.participantId, dto));
     }
     if (this.foodPage()) {
       if (!this.isFoodValid()) return;
       const dto: UpdateParticipantFoodDto = {
         orders: this.foodRows().map(row => ({ foodTypeId: row.foodTypeId, date: row.date, quantity: row.quantity })),
       };
-      requests.push(this.http.put(`/api/participants/${this.participantId}/food`, dto));
+      requests.push(this.foodApi.updateParticipantOrders(this.participantId, dto));
     }
     if (this.wearPage()) {
       const dto: UpdateParticipantWearDto = { orders: this.wearRows().map(toWearDto) };
-      requests.push(this.http.put(`/api/participants/${this.participantId}/wear`, dto));
+      requests.push(this.wearApi.updateParticipantOrders(this.participantId, dto));
     }
     if (requests.length === 0) return;
 

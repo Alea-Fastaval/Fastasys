@@ -1,3 +1,4 @@
+using Fastasys.Tests.testHelpers;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
@@ -29,7 +30,7 @@ public class RunsControllerTests
     }
 
     private static RunsController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<RunsController>.Instance, new KarmaService(db)) { ControllerContext = TeamPlacementTestContext.Create() };
+        new(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static Activity NewActivity(string title = "Testscenarie", bool fillsRoom = true) => new()
     {

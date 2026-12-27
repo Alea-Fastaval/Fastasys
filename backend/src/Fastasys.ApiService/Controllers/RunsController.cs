@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -64,7 +65,7 @@ public record CreateRunSeatDto(
 [Route("api/[controller]")]
 [Authorize(Policy = "ActivityView")]
 [AuditChanges]
-public class RunsController(FastasysDbContext db, ILogger<RunsController> logger, KarmaService karma) : ControllerBase
+public class RunsController(FastasysDbContext db, ILogger<RunsController> logger, KarmaService karma, IRoomBookingFacts roomFacts) : ControllerBase
 {
     // The previous system hold/visalle: every run, in id order
     [HttpGet]
@@ -137,7 +138,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             return Ok(Array.Empty<RunRoomDto>());
 
         var bookings = await ScheduleTiming.LoadRoomBookingsAsync(db);
-        var rooms = await db.Rooms.AsNoTracking().Where(r => r.IsBookable).Select(r => new RunRoomDto(r.Id, r.Name, r.Location)).ToListAsync();
+        var rooms = (await roomFacts.ReadBookableRoomsAsync()).Select(r => new RunRoomDto(r.Id, r.Name, r.Location)).ToList();
         return Ok(rooms.Where(room => IsTeamRoomFree(schedule, room.Id, bookings)).ToList());
     }
 
@@ -168,8 +169,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             return Conflict(new { message = "Schedule is cancelled" });
 
         await ScheduleWriteLock.AcquireRoomsAsync(db);
-        var isBookable = await db.Rooms.AsNoTracking().Where(r => r.Id == dto.RoomId)
-            .Select(r => (bool?)r.IsBookable).SingleOrDefaultAsync();
+        var isBookable = await roomFacts.ReadBookabilityAsync(dto.RoomId);
         if (isBookable is null)
             return BadRequest(new { message = "Choose a valid room" });
         if (!isBookable.Value || !await CanUseFixedBlockRoomsAsync(schedule)
@@ -219,7 +219,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             return NotFound(new { message = "Run not found" });
 
         var bookings = await ScheduleTiming.LoadRoomBookingsAsync(db, excludingRunId: id);
-        var rooms = await db.Rooms.AsNoTracking().Where(r => r.IsBookable && r.Id != run.RoomId).OrderBy(r => r.Id).ToListAsync();
+        var rooms = (await roomFacts.ReadBookableRoomsAsync()).Where(r => r.Id != run.RoomId).OrderBy(r => r.Id).ToList();
 
         // Shared continuation rooms do not move when editing the team's regular room.
         var available = rooms.Where(room => CanUseRoom(run, room.Id, bookings))
@@ -576,8 +576,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         if (roomId == run.RoomId)
             return (true, string.Empty);
 
-        var isBookable = await db.Rooms.AsNoTracking().Where(room => room.Id == roomId)
-            .Select(room => (bool?)room.IsBookable).SingleOrDefaultAsync();
+        var isBookable = await roomFacts.ReadBookabilityAsync(roomId);
         if (isBookable is null)
             return (false, "Unknown room");
         if (isBookable == false)

@@ -1,5 +1,5 @@
+import { TicketApi } from '../ticket-api';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { TicketStatsGroup, TicketStatsType } from '@shared/types';
 import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
@@ -17,7 +17,7 @@ import { statsKindKey, statsTypeText, translatedShortDay } from '../ticket-texts
   styleUrl: './ticket-stats.scss',
 })
 export class TicketStatsComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly ticketApi = inject(TicketApi);
   private readonly translation = inject(TranslationService);
   private readonly shortDay = translatedShortDay(this.translation);
 
@@ -25,7 +25,7 @@ export class TicketStatsComponent implements OnInit {
   public readonly failed = signal(false);
 
   public ngOnInit(): void {
-    this.http.get<TicketStatsGroup[]>('/api/ticket-types/stats').subscribe({
+    this.ticketApi.statistics().subscribe({
       next: groups => this.groups.set(groups),
       error: () => this.failed.set(true),
     });
