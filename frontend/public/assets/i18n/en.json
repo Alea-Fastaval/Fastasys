@@ -379,6 +379,10 @@
     "issueFailed": "Codes could not be issued. Check the quantity and deadline. It must fall after the session and no more than 30 days later."
   },
   "heroCoordination": {
+    "capacityBelowAssigned": "Capacity cannot be lower than the number of assigned volunteers.",
+    "editOverlap": "An assigned volunteer already has a task or activity in the new time period.",
+    "editShift": "Edit shift",
+    "cancelEdit": "Cancel edit",
     "noShifts": "No shifts match this view.",
     "noAvailability": "No availability is recorded for this view.",
     "title": "Coordinate Hero Force",

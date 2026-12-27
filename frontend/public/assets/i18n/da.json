@@ -379,6 +379,10 @@
     "issueFailed": "Koderne kunne ikke udstedes. Kontrollér antal og frist. Fristen skal ligge efter afviklingen og højst 30 dage senere."
   },
   "heroCoordination": {
+    "capacityBelowAssigned": "Antallet kan ikke sættes lavere end antallet af tildelte frivillige.",
+    "editOverlap": "En tildelt frivillig har allerede en opgave eller aktivitet i det nye tidsrum.",
+    "editShift": "Rediger vagt",
+    "cancelEdit": "Annuller redigering",
     "noShifts": "Ingen vagter matcher visningen.",
     "noAvailability": "Ingen tilgængelighed er registreret for visningen.",
     "title": "Koordinér Heltestyrken",

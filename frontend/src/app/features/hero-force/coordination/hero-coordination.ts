@@ -1,7 +1,7 @@
 import { Input } from '../../../shared/components/input/input';
 import { Checkbox } from '../../../shared/components/checkbox/checkbox';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router } from '@angular/router';
 import { Table, Button, Card, Select, SelectChoice } from '@shared/components';
@@ -14,7 +14,7 @@ export const HERO_COORDINATION = 'hero_force_management';
 export const heroCoordinationGuard: CanActivateFn = () =>
   inject(AuthService).hasPrivilege(HERO_COORDINATION) || inject(Router).createUrlTree(['/hero-force']);
 
-import { Assignment, HeroForceApi, Overview, Shift } from '../hero-force-api';
+import { Assignment, HeroForceApi, Overview, Shift, ShiftValues } from '../hero-force-api';
 
 @Component({
   selector: 'app-hero-coordination',
@@ -30,6 +30,8 @@ export class HeroCoordinationComponent implements OnInit {
   protected readonly failed = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal('');
+  private readonly shiftForm = viewChild<ElementRef<HTMLFormElement>>('shiftForm');
+  protected readonly editing = signal<Shift | null>(null);
   protected readonly selected = signal<number | null>(null);
   protected readonly vacanciesOnly = signal(false);
   protected readonly day = signal('');
@@ -110,26 +112,64 @@ export class HeroCoordinationComponent implements OnInit {
     );
   }
 
-  protected createShift(): void {
-    const start = conventionLocalToIso(this.starts);
-    const end = conventionLocalToIso(this.ends);
-    if (!start || !end || this.categoryId === null || !this.title.trim()) return;
-    if (end <= start) {
+  protected beginEdit(row: Shift): void {
+    this.editing.set(row);
+    this.title = row.title;
+    this.categoryId = row.availabilityCategoryId;
+    this.starts = this.time(row.startTime);
+    this.ends = this.time(row.endTime);
+    this.capacity = row.maxParticipants;
+    this.error.set('');
+    this.shiftForm()?.nativeElement.scrollIntoView?.({ block: 'start' });
+  }
+
+  protected cancelEdit(): void {
+    this.editing.set(null);
+    this.title = '';
+    this.categoryId = null;
+    this.starts = this.ends = '';
+    this.capacity = 1;
+    this.error.set('');
+  }
+
+  protected saveShift(): void {
+    const editing = this.editing();
+    const start =
+      editing && this.starts === this.time(editing.startTime) ? editing.startTime : conventionLocalToIso(this.starts);
+    const end = editing && this.ends === this.time(editing.endTime) ? editing.endTime : conventionLocalToIso(this.ends);
+    if (
+      !start ||
+      !end ||
+      (this.categoryId === null && (!editing || editing.availabilityCategoryId !== null)) ||
+      !this.title.trim()
+    )
+      return;
+    if (Date.parse(end) <= Date.parse(start)) {
       this.error.set('invalidTime');
       return;
     }
-    this.write(
-      this.api.createShift({
-        categoryId: this.categoryId,
-        title: this.title.trim(),
-        start,
-        end,
-        capacity: this.capacity,
-      }),
-      () => {
+    const values: ShiftValues = {
+      categoryId: this.categoryId,
+      title: this.title.trim(),
+      start,
+      end,
+      capacity: this.capacity,
+    };
+    if (editing) {
+      const expected: ShiftValues = {
+        categoryId: editing.availabilityCategoryId,
+        title: editing.title,
+        start: editing.startTime,
+        end: editing.endTime,
+        capacity: editing.maxParticipants,
+      };
+      this.write(this.api.updateShift(editing.id, expected, values), () => this.cancelEdit());
+    } else {
+      if (values.categoryId === null) return;
+      this.write(this.api.createShift({ ...values, categoryId: values.categoryId }), () => {
         this.title = '';
-      },
-    );
+      });
+    }
   }
 
   protected assign(): void {
@@ -159,7 +199,14 @@ export class HeroCoordinationComponent implements OnInit {
         const payload: unknown = error.error;
         const code = payload && typeof payload === 'object' && 'code' in payload ? payload.code : undefined;
         this.error.set(
-          code === 'full' || code === 'overlap' || code === 'categoryExists' || code === 'retry' ? code : 'writeFailed',
+          code === 'full' ||
+            code === 'overlap' ||
+            code === 'categoryExists' ||
+            code === 'retry' ||
+            code === 'capacityBelowAssigned' ||
+            code === 'editOverlap'
+            ? code
+            : 'writeFailed',
         );
       },
     });

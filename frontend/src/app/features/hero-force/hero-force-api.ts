@@ -8,6 +8,13 @@ interface Category {
   nameDanish: string;
   nameEnglish: string;
 }
+export interface ShiftValues {
+  categoryId: number | null;
+  title: string;
+  start: string;
+  end: string;
+  capacity: number;
+}
 export interface Shift {
   id: number;
   title: string;
@@ -54,8 +61,12 @@ export class HeroForceApi {
     return this.http.post<null>(api + '/categories', input);
   }
 
-  public createShift(input: { categoryId: number; title: string; start: string; end: string; capacity: number }) {
+  public createShift(input: ShiftValues & { categoryId: number }) {
     return this.http.post<null>(api + '/shifts', input);
+  }
+
+  public updateShift(shiftId: number, expected: ShiftValues, shift: ShiftValues) {
+    return this.http.put<null>(api + '/shifts/' + shiftId, { expected, shift });
   }
 
   public assign(shiftId: number, participantId: number) {

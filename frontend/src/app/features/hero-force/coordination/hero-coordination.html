@@ -30,6 +30,7 @@
           <th scope="col">{{ 'heroCoordination.coverage' | translate }}</th>
           <th scope="col">{{ 'heroCoordination.vacancies' | translate }}</th>
           <th scope="col">{{ 'heroCoordination.people' | translate }}</th>
+          <th scope="col">{{ 'heroCoordination.editShift' | translate }}</th>
         </tr>
       </ng-template>
       <ng-template #tableBody>
@@ -45,6 +46,15 @@
               [ariaLabel]="('heroCoordination.people' | translate) + ': ' + row.title"
               (click)="selected.set(row.id); participantId = null"
               >{{ 'heroCoordination.people' | translate }}</app-button
+            >
+          </td>
+          <td>
+            <app-button
+              size="small"
+              [disabled]="saving()"
+              [ariaLabel]="('heroCoordination.editShift' | translate) + ': ' + row.title"
+              (click)="beginEdit(row)"
+              >{{ 'heroCoordination.editShift' | translate }}</app-button
             >
           </td>
         </tr>
@@ -134,12 +144,15 @@
         >
       </form>
     </app-card>
-    <app-card [title]="'heroCoordination.newShift' | translate">
-      <form (ngSubmit)="createShift()">
+    <app-card [title]="(editing() ? 'heroCoordination.editShift' : 'heroCoordination.newShift') | translate">
+      <form #shiftForm (ngSubmit)="saveShift()">
         <label class="field"
           >{{ 'heroCoordination.category' | translate }}
-          <app-select name="category" [(ngModel)]="categoryId" required>
-            <app-select-option [value]="null" [label]="'heroCoordination.choose' | translate" />
+          <app-select name="category" [(ngModel)]="categoryId">
+            <app-select-option
+              [value]="null"
+              [label]="editing()?.availabilityCategoryId === null ? editing()!.categoryName : ('heroCoordination.choose' | translate)"
+            />
             @for (category of overview.categories; track category.id) {
             <app-select-option [value]="category.id" [label]="categoryName(category.id)" />
             }
@@ -178,9 +191,14 @@
         <app-button
           type="submit"
           appearance="primary"
-          [disabled]="saving() || !title.trim() || categoryId === null || !starts || !ends || capacity < 1 || capacity > 200"
+          [disabled]="saving() || !title.trim() || (categoryId === null && (!editing() || editing()?.availabilityCategoryId !== null)) || !starts || !ends || capacity < 1 || capacity > 200"
           >{{ 'heroCoordination.save' | translate }}</app-button
         >
+        @if (editing()) {
+        <app-button [disabled]="saving()" (click)="cancelEdit()"
+          >{{ 'heroCoordination.cancelEdit' | translate }}</app-button
+        >
+        }
       </form>
     </app-card>
   </div>
