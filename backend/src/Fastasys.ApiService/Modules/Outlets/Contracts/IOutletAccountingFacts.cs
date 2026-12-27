@@ -1,4 +1,4 @@
-namespace Fastasys.ApiService.Modules.Finance.Reporting;
+namespace Fastasys.ApiService.Modules.Outlets.Contracts;
 
 public record OutletAccountingFact(string Outlet, string Product, int Quantity, decimal Amount);
 

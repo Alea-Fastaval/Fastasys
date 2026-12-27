@@ -698,7 +698,7 @@
     "suffixes": ["GameMaster", "Player"]
   },
   {
-    "source": "src/app/features/shop/shop.html",
+    "source": "src/app/features/sales-outlets/sales-outlets.html",
     "prefix": "salesOutlets.",
     "suffixes": [
       "duplicateOutlet",

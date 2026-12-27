@@ -1,4 +1,5 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { SalesOutletApi } from './sales-outlet-api';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
@@ -36,8 +37,6 @@ type Panel =
   | { kind: 'member'; outlet: SalesOutlet; member?: OutletMember }
   | { kind: 'removeMember'; outlet: SalesOutlet; member: OutletMember };
 
-const URL = '/api/sales-outlets';
-const outletPath = (outlet: SalesOutlet): string => URL + '/' + outlet.id;
 const validPrice = (value: number | null): boolean =>
   value !== null &&
   Number.isFinite(value) &&
@@ -61,11 +60,11 @@ const validStock = (value: number | null): boolean =>
     RouterLink,
     TranslatePipe,
   ],
-  templateUrl: './shop.html',
-  styleUrl: './shop.scss',
+  templateUrl: './sales-outlets.html',
+  styleUrl: './sales-outlets.scss',
 })
 export class SalesOutletsComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(SalesOutletApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -149,8 +148,8 @@ export class SalesOutletsComponent implements OnInit {
     this.outletsRequest?.unsubscribe();
     this.outletError.set(null);
     this.outletLoading.set(true);
-    this.outletsRequest = this.http
-      .get<SalesOutlet[]>(URL)
+    this.outletsRequest = this.api
+      .outlets()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: outlets => {
@@ -204,11 +203,10 @@ export class SalesOutletsComponent implements OnInit {
       return;
     }
     this.dataLoading.set(true);
-    const path = outletPath(outlet);
     if (this.view() === 'members' && outlet.canManageMembers) {
       this.dataRequest = forkJoin({
-        members: this.http.get<OutletMember[]>(path + '/members'),
-        candidates: this.http.get<OutletUser[]>(path + '/member-candidates'),
+        members: this.api.members(outlet.id),
+        candidates: this.api.candidates(outlet.id),
       })
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
@@ -220,10 +218,8 @@ export class SalesOutletsComponent implements OnInit {
           error: (error: HttpErrorResponse) => this.failLoad(error),
         });
     } else {
-      this.dataRequest = this.http
-        .get<OutletProduct[]>(path + '/products', {
-          params: outlet.canManageProducts && this.showArchived() ? { includeArchived: 'true' } : {},
-        })
+      this.dataRequest = this.api
+        .products(outlet.id, outlet.canManageProducts && this.showArchived())
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: products => {
@@ -334,12 +330,12 @@ export class SalesOutletsComponent implements OnInit {
         const { name, description, isActive } = this.outletDraft();
         if (!this.canCreateOutlet() || !name.trim()) return;
         const request = panel.outlet
-          ? this.http.put<SalesOutlet>(outletPath(panel.outlet), {
+          ? this.api.updateOutlet(panel.outlet.id, {
               name: name.trim(),
               description: description.trim(),
               isActive,
             })
-          : this.http.post<SalesOutlet>(URL, { name: name.trim(), description: description.trim() });
+          : this.api.createOutlet({ name: name.trim(), description: description.trim() });
         this.commit(request, 'outletSaved', saved => {
           this.outlets.update(outlets =>
             [...outlets.filter(outlet => outlet.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name)),
@@ -352,7 +348,6 @@ export class SalesOutletsComponent implements OnInit {
       case 'product': {
         const { name, sku, description, category, price, stock, isActive } = this.productDraft();
         if (!this.canWriteProducts() || !this.productDraftValid() || this.selected()?.id !== panel.outlet.id) return;
-        const base = outletPath(panel.outlet) + '/products';
         const data = {
           name: name.trim(),
           sku: sku.trim() || null,
@@ -361,28 +356,25 @@ export class SalesOutletsComponent implements OnInit {
           price,
         };
         const request = panel.product
-          ? this.http.put<OutletProduct>(base + '/' + panel.product.id, { ...data, isActive })
-          : this.http.post<OutletProduct>(base, { ...data, stock });
+          ? this.api.updateProduct(panel.outlet.id, panel.product.id, { ...data, isActive })
+          : this.api.createProduct(panel.outlet.id, { ...data, stock });
         this.commit(request, 'productSaved');
         break;
       }
       case 'archive':
         if (this.canWriteProducts() && this.selected()?.id === panel.outlet.id) {
-          this.commit(this.http.delete(outletPath(panel.outlet) + '/products/' + panel.product.id), 'productArchived');
+          this.commit(this.api.archiveProduct(panel.outlet.id, panel.product.id), 'productArchived');
         }
         break;
       case 'member': {
         const userId = this.memberUserId();
         if (!userId || !panel.outlet.canManageMembers || this.selected()?.id !== panel.outlet.id) return;
-        this.commit(
-          this.http.put(outletPath(panel.outlet) + '/members/' + userId, { role: this.memberRole() }),
-          'memberSaved',
-        );
+        this.commit(this.api.setMember(panel.outlet.id, userId, this.memberRole()), 'memberSaved');
         break;
       }
       case 'removeMember':
         if (panel.outlet.canManageMembers && this.selected()?.id === panel.outlet.id) {
-          this.commit(this.http.delete(outletPath(panel.outlet) + '/members/' + panel.member.userId), 'memberRemoved');
+          this.commit(this.api.removeMember(panel.outlet.id, panel.member.userId), 'memberRemoved');
         }
         break;
     }

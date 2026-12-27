@@ -286,7 +286,7 @@ export const routes: Routes = [
   { path: 'shop', redirectTo: 'sales-outlets', pathMatch: 'full' },
   {
     path: 'sales-outlets',
-    loadComponent: () => import('./features/shop/shop').then(module => module.SalesOutletsComponent),
+    loadComponent: () => import('./features/sales-outlets/public-api').then(module => module.SalesOutletsComponent),
     canActivate: [requireAnyPrivilege(SALES_OUTLET_VIEW)],
     data: { page: ['salesOutlets.title'] },
   },

@@ -6,7 +6,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { AuthService, TranslationService } from '@shared/services';
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SalesOutletsComponent } from './shop';
+import { SalesOutletsComponent } from './sales-outlets';
 import { OutletProduct, SalesOutlet } from './sales-outlet.types';
 
 const base = '/api/sales-outlets';

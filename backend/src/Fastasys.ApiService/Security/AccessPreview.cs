@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Outlets.Contracts;
 using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -40,7 +41,7 @@ public sealed class AccessPreview(IDataProtectionProvider protection)
 
     internal sealed record Ticket(int Actor, int Target, string Credential);
 
-    internal static async Task<UserInfoDto?> LoadTargetAsync(FastasysDbContext db, int id, CancellationToken ct)
+    internal static async Task<UserInfoDto?> LoadTargetAsync(FastasysDbContext db, IOutletMembershipFacts outlets, int id, CancellationToken ct)
     {
         var user = await db.Users.AsNoTracking()
             .Include(value => value.UserRoles).ThenInclude(assignment => assignment.Role)
@@ -50,7 +51,7 @@ public sealed class AccessPreview(IDataProtectionProvider protection)
         return new UserInfoDto(
             user.Id, user.Username, user.Email, user.FirstName, user.LastName,
             user.UserRoles.Select(assignment => assignment.Role.Name).Distinct(),
-            await EffectivePrivileges.ForUserAsync(db, user, ct)
+            await EffectivePrivileges.ForUserAsync(outlets, user, ct)
         );
     }
 
@@ -72,7 +73,7 @@ public sealed class AccessPreview(IDataProtectionProvider protection)
 
 public sealed class AccessPreviewMiddleware(RequestDelegate next, ILogger<AccessPreviewMiddleware> logger)
 {
-    public async Task InvokeAsync(HttpContext http, AccessPreview preview, FastasysDbContext db)
+    public async Task InvokeAsync(HttpContext http, AccessPreview preview, FastasysDbContext db, IOutletMembershipFacts outlets)
     {
         if (!http.Request.Headers.TryGetValue(AccessPreview.Header, out var ticket))
         {
@@ -99,7 +100,7 @@ public sealed class AccessPreviewMiddleware(RequestDelegate next, ILogger<Access
             return;
         }
 
-        var target = await AccessPreview.LoadTargetAsync(db, grant.Target, http.RequestAborted);
+        var target = await AccessPreview.LoadTargetAsync(db, outlets, grant.Target, http.RequestAborted);
         if (target is null)
         {
             http.Response.StatusCode = StatusCodes.Status403Forbidden;

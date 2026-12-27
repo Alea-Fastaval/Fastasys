@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Modules.Payments.Mock;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
@@ -38,7 +39,7 @@ public class ApiServiceTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
-        var authService = new AuthService(db, config);
+        var authService = new AuthService(db, config, ParticipantModuleTestServices.Resolve<IOutletMembershipFacts>(db));
 
         var result = await authService.LoginAsync(new LoginDto("testuser", "password123"));
 
@@ -73,7 +74,7 @@ public class ApiServiceTests
         Assert.True(admin.IsActive);
 
         var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
-        var authService = new AuthService(db, config);
+        var authService = new AuthService(db, config, ParticipantModuleTestServices.Resolve<IOutletMembershipFacts>(db));
 
         var loginResult = await authService.LoginAsync(new LoginDto("admin", "admin123"));
         Assert.NotNull(loginResult);
@@ -119,7 +120,7 @@ public class ApiServiceTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
-        var authService = new AuthService(db, config);
+        var authService = new AuthService(db, config, ParticipantModuleTestServices.Resolve<IOutletMembershipFacts>(db));
 
         var response = await authService.LoginAsync(new LoginDto("legacyuser", "legacy123"));
 
