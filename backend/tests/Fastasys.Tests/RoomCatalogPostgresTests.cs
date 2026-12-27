@@ -1,6 +1,6 @@
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Modules.Rooms;
+using Fastasys.ApiService.Modules;
 using Fastasys.ApiService.Modules.Rooms.Catalog;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
@@ -30,7 +30,7 @@ public sealed class RoomCatalogPostgresTests
 
         await using var db = new FastasysDbContext(database.Options);
         using var services = new ServiceCollection().AddSingleton(db).AddSingleton(convention)
-            .AddRoomsModule().BuildServiceProvider();
+            .AddFastasysModules().BuildServiceProvider();
         var save = services.GetRequiredService<SaveRoom>();
         var draft = new RoomFieldsDto("Changed", "School", 21, "New description", AllowsSleeping: false);
         var preview = await save.ReadImpactAsync(room.Id, 0, ct);
