@@ -1,41 +1,15 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 
-export const calendarCategories = ['deadline', 'signup', 'festival', 'planning'] as const;
-export type CalendarCategory = (typeof calendarCategories)[number];
-export interface CalendarEntry {
-  id: number;
-  titleDa: string;
-  titleEn: string | null;
-  descriptionDa: string | null;
-  descriptionEn: string | null;
-  category: CalendarCategory;
-  startDate: string;
-  endDate: string | null;
-  startTime: string | null;
-}
-export interface CalendarData<T extends CalendarEntry> {
-  year: number | null;
-  entries: T[];
-}
-
-function pinDate(date: string): Date {
-  // A festival date is a calendar day in Denmark, not the viewer’s timezone.
-  return new Date(date + 'T12:00:00Z');
-}
-
-export function calendarDate(entry: CalendarEntry, lang: string): string {
-  const format = new Intl.DateTimeFormat(lang === 'da' ? 'da-DK' : 'en-GB', {
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  });
-  const start = pinDate(entry.startDate);
-  const end = entry.endDate && entry.endDate !== entry.startDate ? pinDate(entry.endDate) : null;
-  return end ? format.formatRange(start, end) : format.format(start);
-}
+import {
+  AnnualCalendarApi,
+  CalendarCategory,
+  CalendarData,
+  CalendarEntry,
+  calendarCategories,
+} from './annual-calendar-api';
+import { calendarDate, pinDate } from './calendar-date';
 
 @Component({
   selector: 'app-annual-calendar',
@@ -44,7 +18,7 @@ export function calendarDate(entry: CalendarEntry, lang: string): string {
   styleUrl: './annual-calendar.scss',
 })
 export class AnnualCalendarComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(AnnualCalendarApi);
   protected readonly i18n = inject(TranslationService);
   protected readonly data = signal<(CalendarData<CalendarEntry> & { today: string }) | null>(null);
   protected readonly busy = signal(false);
@@ -74,7 +48,7 @@ export class AnnualCalendarComponent implements OnInit {
   protected load(): void {
     this.busy.set(true);
     this.failed.set(false);
-    this.http.get<CalendarData<CalendarEntry> & { today: string }>('/api/public/annual-calendar').subscribe({
+    this.api.published().subscribe({
       next: data => {
         this.data.set(data);
         this.busy.set(false);

@@ -1,3 +1,4 @@
+import { loadPublicCalendar, loadAdminCalendar } from './features/annual-calendar/public-api';
 import {
   FestivalEconomyComponent,
   FestivalReceiptsComponent,
@@ -103,8 +104,7 @@ export const routes: Routes = [
   },
   {
     path: 'aarshjul',
-    loadComponent: () =>
-      import('./features/annual-calendar/annual-calendar').then(module => module.AnnualCalendarComponent),
+    loadComponent: loadPublicCalendar,
     data: { page: ['annualCalendar.title'], standalonePage: true },
   },
   { path: 'login', component: LoginComponent, data: { page: ['nav.login'], standalonePage: true } },
@@ -491,8 +491,7 @@ export const routes: Routes = [
   },
   {
     path: 'user-management/aarshjul',
-    loadComponent: () =>
-      import('./features/annual-calendar/annual-calendar-admin').then(module => module.AnnualCalendarAdminComponent),
+    loadComponent: loadAdminCalendar,
     canActivate: [requireAnyPrivilege(ANNUAL_CALENDAR_EDIT)],
     data: { page: ['nav.admin', 'annualCalendar.title'] },
   },

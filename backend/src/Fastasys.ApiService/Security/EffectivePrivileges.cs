@@ -37,6 +37,23 @@ internal static class EffectivePrivileges
         return assigned.ToList();
     }
 
+    internal sealed record CalendarEditorAccess(bool IsAdmin, bool CanEdit);
+
+    // Check the current role and account, not only the claimed privilege, for calendar changes.
+    internal static async Task<CalendarEditorAccess?> ReadCalendarEditorAccessAsync(FastasysDbContext db, ClaimsPrincipal principal, CancellationToken ct)
+    {
+        if (!int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return null;
+        var access = await db.Users.AsNoTracking().Where(user => user.Id == userId && user.IsActive)
+            .Select(user => new CalendarEditorAccess(
+                user.UserRoles.Any(link => link.Role.Name == RequireActiveAdminFilter.Role),
+                user.UserRoles.SelectMany(link => link.Role.RolePrivileges)
+                    .Any(grant => grant.Privilege.Key == AnnualCalendarEdit)
+            )).SingleOrDefaultAsync(ct);
+        if (access is null) return null;
+        var isAdmin = access.IsAdmin && principal.IsInRole(RequireActiveAdminFilter.Role);
+        return isAdmin || access.CanEdit ? access with { IsAdmin = isAdmin } : null;
+    }
+
     private static async Task AddOutletMembershipsAsync(IOutletMembershipFacts outlets, int userId, HashSet<string> assigned, CancellationToken ct)
     {
         // Existing membership implies access to the module, not to outlets the user was not assigned to.
