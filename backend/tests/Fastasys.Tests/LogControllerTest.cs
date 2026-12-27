@@ -156,7 +156,7 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
                 FirstName = "Synthetic",
                 LastName = "Auditor",
                 Email = "synthetic-auditor@example.invalid",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("test-password"),
+                PasswordHash = TestHelper.TestPasswordHash,
             };
             user.UserRoles.Add(new UserRole { Role = role });
             db.Users.Add(user);

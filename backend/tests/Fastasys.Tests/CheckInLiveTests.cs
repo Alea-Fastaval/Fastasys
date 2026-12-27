@@ -9,6 +9,7 @@ using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -150,7 +151,7 @@ public sealed class CheckInLiveTests(TestWebApplicationFactory factory) : IClass
         using var scope = host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
         var username = $"live-{Guid.NewGuid():N}";
-        var user = new User { Username = username, PasswordHash = BCrypt.Net.BCrypt.HashPassword("password"), IsActive = true };
+        var user = new User { Username = username, PasswordHash = TestHelper.GetSeedPasswordHash("password"), IsActive = true };
         var role = new Role { Name = username };
         var existing = await db.Privileges.FirstOrDefaultAsync(p => p.Key == privilege, Ct);
         role.RolePrivileges.Add(new RolePrivilege { Privilege = existing ?? new Privilege { Key = privilege, Name = privilege } });

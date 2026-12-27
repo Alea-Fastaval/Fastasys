@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Fastasys.ApiService.Modules.Communications.Templates;
 using Fastasys.ApiService.Modules.Communications.Notifications;
@@ -6,6 +5,7 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -222,32 +222,6 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
         Assert.Equal("en", saved.Language);
     }
 
-    private async Task<HttpClient> ClientAsync(string privilege)
-    {
-        var username = $"email-template-{Guid.NewGuid():N}";
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        var role = new Role { Name = username };
-        role.RolePrivileges.Add(
-            new RolePrivilege
-            {
-                Privilege = new Privilege { Key = privilege, Name = privilege },
-            }
-        );
-        var user = new User
-        {
-            Username = username,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("test-only-password", workFactor: 4),
-            IsActive = true,
-        };
-        user.UserRoles.Add(new UserRole { Role = role });
-        db.Users.Add(user);
-        await db.SaveChangesAsync(Ct);
-        var auth = await scope
-            .ServiceProvider.GetRequiredService<IAuthService>()
-            .LoginAsync(new(username, "test-only-password"));
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
-        return client;
-    }
+    private Task<HttpClient> ClientAsync(string privilege) =>
+        new TestHelper(factory).CreateClientAsync(privilege, password: "test-only-password");
 }

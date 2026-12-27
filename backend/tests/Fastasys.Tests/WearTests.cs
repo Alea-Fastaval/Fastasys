@@ -3,18 +3,18 @@ using Fastasys.ApiService.Modules.Wear.Distribution;
 using Fastasys.ApiService.Modules.Wear.Orders;
 using Fastasys.ApiService.Modules.Wear.Catalog;
 using Fastasys.ApiService.Modules.Wear.Contracts;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Participants.Contracts;
-using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
@@ -1149,34 +1149,8 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
 
     // ---- Authorization ----
 
-    private async Task<HttpClient> ClientAsync(string? privilege)
-    {
-        if (privilege == null)
-            return factory.CreateClient();
-        var username = $"wear-{Guid.NewGuid():N}";
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        var role = new Role { Name = username };
-        role.RolePrivileges.Add(
-            new RolePrivilege
-            {
-                Privilege = new Privilege { Key = privilege, Name = privilege },
-            }
-        );
-        var user = new User
-        {
-            Username = username,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("password"),
-            IsActive = true,
-        };
-        user.UserRoles.Add(new UserRole { Role = role });
-        db.Users.Add(user);
-        await db.SaveChangesAsync(Ct);
-        var auth = await scope.ServiceProvider.GetRequiredService<IAuthService>().LoginAsync(new(username, "password"));
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
-        return client;
-    }
+    private Task<HttpClient> ClientAsync(string? privilege) =>
+        new TestHelper(factory).CreateClientAsync(privilege);
 
     [Theory]
     [InlineData(

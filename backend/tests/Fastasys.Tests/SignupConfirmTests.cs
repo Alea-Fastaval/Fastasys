@@ -241,7 +241,7 @@ public class SignupConfirmTests
             Email = $"p{id}@example.invalid",
             BirthDate = new DateOnly(1990, 5, 1),
             Pronouns = "ask",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+            PasswordHash = TestHelper.GetSeedPasswordHash(password),
             AmountPaid = 100,
         };
         db.Participants.Add(participant);
