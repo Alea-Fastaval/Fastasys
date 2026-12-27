@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Rooms.Attachments;
 
 public sealed record RoomAttachmentDto(Guid Id, string FileName, string ContentType, int Size, DateTimeOffset UpdatedAt);
 

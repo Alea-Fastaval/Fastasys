@@ -7,7 +7,7 @@ import { Run, RunRoom, UpdateRunDto } from '@shared/types';
 import { Notifications, Card, Button, Select } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-import { bookingRoomOptions, shownRoom } from '../../resources/rooms/booking-room-options';
+import { bookingRoomOptions, shownRoom } from '@features/resources/rooms/public-api';
 
 // The previous system shows a room as trim("beskrivelse, omraade, skole", ' ,'); Fastasys rooms have a name and a location
 export function roomLabel(room: Pick<RunRoom, 'name' | 'location'>): string {

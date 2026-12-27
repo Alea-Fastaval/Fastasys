@@ -83,21 +83,34 @@ export default defineConfig(
     files: ['src/app/features/hero-force/**/*.ts'],
     ignores: ['**/*.spec.ts', '**/*.test.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [sharedUiImport, featureImport('activities|runs')] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [sharedUiImport, featureImport('activities|runs|resources/rooms')] },
+      ],
     },
   },
   {
     files: ['src/app/features/activities/**/*.ts', 'src/app/features/runs/**/*.ts'],
     ignores: ['**/*.spec.ts', '**/*.test.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [sharedUiImport, featureImport('hero-force')] }],
+      'no-restricted-imports': ['error', { patterns: [sharedUiImport, featureImport('hero-force|resources/rooms')] }],
+    },
+  },
+  {
+    files: ['src/app/features/resources/rooms/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [sharedUiImport, featureImport('activities|runs|hero-force')] }],
     },
   },
   {
     files: ['src/app/shared/**/*.ts'],
     ignores: ['**/*.spec.ts', '**/*.test.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [featureImport('activities|runs|hero-force', false)] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [featureImport('activities|runs|hero-force|resources/rooms', false)] },
+      ],
     },
   },
   {

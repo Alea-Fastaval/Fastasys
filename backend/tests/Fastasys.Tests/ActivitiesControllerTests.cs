@@ -1,3 +1,4 @@
+using Fastasys.Tests.testHelpers;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
@@ -22,7 +23,7 @@ public class ActivitiesControllerTests
     }
 
     private static ActivitiesController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db)) { ControllerContext = TeamPlacementTestContext.Create() };
+        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static T ValidDto<T>() where T : ActivityFieldsDto, new() => new T
     {

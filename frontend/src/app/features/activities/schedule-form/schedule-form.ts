@@ -9,7 +9,7 @@ import { TranslationService } from '@shared/services';
 import { TranslatePipe } from '@shared/pipes';
 import { conventionLocalToIso, toConventionLocalInput } from '@shared/utils';
 import type { ScheduleForm } from '../activity-detail/activity-detail';
-import { bookingRoomOptions, shownRoom } from '../../resources/rooms/booking-room-options';
+import { bookingRoomOptions, shownRoom } from '@features/resources/rooms/public-api';
 import { activityErrorKey } from '../activity-errors';
 
 // The message after a failed delete. The API refuses a schedule with runs or signups with 409; "signups" says which.

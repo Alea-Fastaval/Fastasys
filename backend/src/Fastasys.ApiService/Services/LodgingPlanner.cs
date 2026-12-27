@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Services;
@@ -51,11 +52,9 @@ internal static class LodgingPlanner
         return new Calendar(fullStay, keepLastNight ? allDates : fullStay, lastDay, statisticsNights);
     }
 
-    public static int Capacity(Room room) => room.AllowsSleeping ? room.SleepingCapacity ?? 0 : 0;
-
     // Capacity is bound to the actual room and each individual night's occupancy, not a season total or a hall type.
     public static async Task<LodgingConflict[]> FindConflicts(
-        FastasysDbContext db, DateOnly[] nights, CancellationToken ct, int? roomId = null, int? proposedCapacity = null)
+        FastasysDbContext db, IRoomLodgingFacts roomFacts, DateOnly[] nights, CancellationToken ct, int? roomId = null, int? proposedCapacity = null)
     {
         if (nights.Length == 0)
             return [];
@@ -71,10 +70,9 @@ internal static class LodgingPlanner
         var ids = rows.Select(row => row.RoomId).Distinct().ToArray();
         if (ids.Length == 0)
             return [];
-        var capacity = proposedCapacity is int requested && roomId.HasValue
+        IReadOnlyDictionary<int, int> capacity = proposedCapacity is int requested && roomId.HasValue
             ? new Dictionary<int, int> { [roomId.Value] = requested }
-            : (await db.Rooms.AsNoTracking().Where(room => ids.Contains(room.Id)).ToListAsync(ct))
-                .ToDictionary(room => room.Id, Capacity);
+            : await roomFacts.ReadCapacitiesAsync(ids, ct);
 
         return rows.Where(row => row.Assigned > capacity.GetValueOrDefault(row.RoomId))
             .OrderBy(row => row.Date).ThenBy(row => row.RoomId)
@@ -94,16 +92,14 @@ internal static class LodgingPlanner
             string.Create(CultureInfo.InvariantCulture, $"{roomId}|{oldCapacity}|{newCapacity}|{summary}"))));
     }
 
-    public static async Task<LodgingSnapshot> Snapshot(FastasysDbContext db, Calendar calendar, CancellationToken ct)
+    public static async Task<LodgingSnapshot> Snapshot(FastasysDbContext db, IRoomLodgingFacts roomFacts, Calendar calendar, CancellationToken ct)
     {
         var nights = calendar.Nights;
         var assigned = nights.Length == 0 ? [] : await Assignments(db, nights).AsNoTracking()
             .OrderBy(item => item.ParticipantId).ThenBy(item => item.Date).ToArrayAsync(ct);
         var assignedRoomIds = assigned.Where(item => item.RoomId.HasValue).Select(item => item.RoomId!.Value).Distinct().ToArray();
-        var rooms = (await db.Rooms.AsNoTracking()
-            .Where(room => room.AllowsSleeping || assignedRoomIds.Contains(room.Id))
-            .OrderBy(room => room.Name).ThenBy(room => room.Id).ToArrayAsync(ct))
-            .Select(room => new LodgingRoom(room.Id, room.Name, room.Location, Capacity(room), room.LodgingRoomType, room.IsDefaultLodgingRoom))
+        var rooms = (await roomFacts.ReadPlanningRoomsAsync(assignedRoomIds, ct))
+            .Select(room => new LodgingRoom(room.Id, room.Name, room.Location, room.Capacity, room.RoomType, room.IsDefault))
             .ToArray();
 
         if (nights.Length == 0)
