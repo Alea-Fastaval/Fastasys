@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Security.Claims;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
@@ -26,7 +27,7 @@ public class FestivalEconomyOverviewTests
         db.AddRange(manager, ordinary);
         await db.SaveChangesAsync(ct);
         var options = Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) });
-        var dashboard = new FestivalEconomyOverviewController(db, options) { ControllerContext = Principal(ordinary.Id) };
+        var dashboard = new FestivalEconomyOverviewController(db, options, ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db)) { ControllerContext = Principal(ordinary.Id) };
         Assert.IsType<ForbidResult>(await dashboard.Get(ct));
         dashboard.ControllerContext = Principal(manager.Id);
         var editor = new FestivalBudgetController(db, options) { ControllerContext = Principal(manager.Id) };

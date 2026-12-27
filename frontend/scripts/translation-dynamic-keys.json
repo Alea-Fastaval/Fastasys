@@ -497,7 +497,7 @@
     "suffixes": ["directoryChanged", "reportingCycle", "saveFailed", "unknownOrganizer"]
   },
   {
-    "source": "src/app/features/participants/participant-payments/participant-payments.html",
+    "source": "src/app/features/payments/participant-payments/participant-payments.html",
     "prefix": "participantPayments.",
     "suffixes": ["history"]
   },

@@ -1,4 +1,4 @@
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Payments.Mock;
 
 public record PaymentTransactionRequest(
     int ParticipantId,

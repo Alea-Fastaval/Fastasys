@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Payments.Mock;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;

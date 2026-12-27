@@ -36,5 +36,6 @@ internal static class ActivitiesModule
         services.AddScoped<IActivityBusyPeriods, ActivityBusyPeriods>()
             .AddScoped<IActivityGameLookup, ActivityGameLookup>()
             .AddScoped<IActivityParticipantRemoval, ActivityParticipantRemoval>()
-            .AddScoped<IActivitySignupFacts, ActivitySignupFacts>();
+            .AddScoped<IActivitySignupFacts, ActivitySignupFacts>()
+            .AddScoped<IActivityPriceFacts, ActivityPriceFacts>();
 }

@@ -1,7 +1,7 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Participants.Contracts;
-using Fastasys.ApiService.Modules.Participants.Domain;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -16,6 +16,7 @@ public sealed class RecordArrival(
     IOptions<ConventionOptions> convention,
     TimeProvider clock,
     IArrivalFacts facts,
+    IParticipantPaymentWrites payments,
     ICheckInChangePublisher changes
 )
 {
@@ -40,13 +41,8 @@ public sealed class RecordArrival(
 
         // The existing undo restores exactly the settled difference. A zero balance remains zero.
         var previousCheckIn = participant.CheckedInAt;
-        var changed = previousCheckIn is not null;
-        if (participant.CheckInBalance is int balance && balance != 0)
-        {
-            changed = true;
-            participant.AmountPaid -= balance;
-            participant.CheckInBalance = null;
-        }
+        var settled = await payments.StageUndoCheckInAsync(participant.Id, ct);
+        var changed = previousCheckIn is not null || settled;
         participant.CheckedInAt = null;
         participant.UpdatedAt = clock.GetUtcNow().UtcDateTime;
         try { await db.SaveChangesAsync(ct); }
@@ -69,11 +65,7 @@ public sealed class RecordArrival(
         participant.CheckedInAt = now;
         participant.UpdatedAt = now;
         var checkInTotal = await facts.CheckInTotalAsync(participant.Id, ct);
-        var (total, balance) = ArrivalSettlement.Settle(participant.AmountPaid, checkInTotal);
-        participant.CheckInBalance = balance;
-        participant.AmountPaid = total;
-        if (addPaymentNote && balance != 0)
-            participant.PaymentNote += "\n" + ArrivalSettlement.PaymentNoteLine(balance, ParticipantRules.DanishDate(now));
+        var balance = await payments.StageCheckInAsync(participant.Id, checkInTotal, ParticipantRules.DanishDate(now), addPaymentNote, ct);
 
         var sleepsOnPremises = await facts.SleepsOnPremisesAsync(participant.Id, ct);
         var dates = await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct);

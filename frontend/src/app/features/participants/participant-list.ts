@@ -8,7 +8,7 @@ import {
   SEARCH_COMBINATIONS,
   SEARCH_LOGICS,
 } from '@shared/types';
-import { formatConventionDateTime } from './participant-format';
+import { formatConventionDateTime } from '@shared/utils';
 
 // The columns that can be added to the previous system participant list ("Tilføj/fjern kolonne"), as the API names them
 export const LIST_COLUMNS = [

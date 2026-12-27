@@ -6,7 +6,7 @@ import {
   WearHandoutItem,
   WearPriceOption,
 } from '@shared/types';
-import { priceText } from '@features/participants/public-api';
+import { priceText } from '@features/payments/public-api';
 
 // The translation key of an attribute kind's heading (the previous system shows the kind as it is stored: "model", "size", ...)
 export function kindKey(kind: WearAttributeKind): string {

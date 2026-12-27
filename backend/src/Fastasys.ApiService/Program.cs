@@ -67,7 +67,6 @@ builder.Services.AddSingleton<AccessPreview>();
 builder.Services.AddDataProtection();
 builder.Services.AddScoped<KarmaService>();
 builder.Services.AddFastasysModules();
-builder.Services.AddSingleton<IMockPaymentService, MockPaymentService>();
 builder.Services.AddSingleton<IMockNotificationService, MockNotificationService>();
 
 // JWT Authentication Setup

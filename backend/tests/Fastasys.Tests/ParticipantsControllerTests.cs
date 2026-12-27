@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Security.Claims;
@@ -62,9 +63,9 @@ public class ParticipantsControllerTests
             new FakeAuthorization(canEdit, mayViewActivities),
             NullLogger<ParticipantsController>.Instance,
             Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd }),
-            new SaveParticipant(db, ParticipantModuleTestServices.Resolve<IActivityGameLookup>(db)),
-            new DeleteParticipant(db, ParticipantModuleTestServices.Resolve<IActivityParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<IHeroParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db)),
-            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd })), ParticipantModuleTestServices.Resolve<IParticipantFoodPriceFacts>(db), ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db));
+            new SaveParticipant(db, ParticipantModuleTestServices.Resolve<IActivityGameLookup>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db)),
+            new DeleteParticipant(db, ParticipantModuleTestServices.Resolve<IActivityParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<IHeroParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db)),
+            ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db), ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd })), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db), ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db));
 
     private static CreateParticipantDto ValidCreate() => new()
     {

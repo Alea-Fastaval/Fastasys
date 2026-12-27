@@ -1,4 +1,4 @@
-namespace Fastasys.ApiService.Modules.Participants.Domain;
+namespace Fastasys.ApiService.Modules.Payments.Domain;
 
 public static class ArrivalSettlement
 {

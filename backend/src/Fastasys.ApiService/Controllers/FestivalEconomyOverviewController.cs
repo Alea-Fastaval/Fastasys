@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Data;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
@@ -13,7 +14,7 @@ namespace Fastasys.ApiService.Controllers;
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/economy/overview")]
-public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
+public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOptions<ConventionOptions> convention, IPaymentLedgerFacts payments) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
@@ -36,9 +37,7 @@ public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOpt
         var expenses = await db.FestivalReceipts.AsNoTracking().Where(row => row.PostedAtUtc.HasValue && !row.VoidedAtUtc.HasValue)
             .GroupBy(row => row.Year).Select(group => new { Year = group.Key, Count = group.Count() }).ToDictionaryAsync(row => row.Year, ct);
 
-        var manualBank = await db.ParticipantBankPayments.AsNoTracking().Where(row => row.ReversedAt == null)
-            .GroupBy(row => row.FestivalYear).Select(group => new { Year = group.Key, Amount = group.Sum(item => (decimal)item.Amount) })
-            .ToDictionaryAsync(row => row.Year, row => row.Amount, ct);
+        var manualBank = await payments.ReadBankReceiptsByYearAsync(ct);
         var results = budgets.Select(row => row.Year).Concat(allocations.Select(row => row.Year))
             .Concat(manualBank.Keys).Concat(active.HasValue ? [active.Value] : Array.Empty<int>()).Distinct().OrderDescending().Select(year =>
         {

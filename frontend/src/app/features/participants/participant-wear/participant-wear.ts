@@ -2,7 +2,7 @@ import { Component, input } from '@angular/core';
 import { ParticipantWearOrder } from '@shared/types';
 import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { priceText } from '../participant-price/participant-price';
+import { priceText } from '@features/payments/public-api';
 
 // What the previous system shows for one order, without its "Udleveret"/"Ikke udleveret":
 // "2 stk. T-shirt-Sort, str. L — 300 DKK (150 DKK)". The previous system wrote the amounts as "300,- (150,-)" (changed on

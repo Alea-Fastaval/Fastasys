@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Controllers;
+namespace Fastasys.ApiService.Modules.Payments.Mock;
 
 public record CreatePaymentRequestDto(int ParticipantId, decimal Amount, string Currency = "DKK");
 

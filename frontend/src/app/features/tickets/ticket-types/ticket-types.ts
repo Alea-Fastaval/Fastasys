@@ -19,7 +19,7 @@ import { ENTRANCE_KINDS, TICKET_KINDS, TicketCategory, TicketKind, TicketType } 
 import { Notifications, Table, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-import { priceText } from '@features/participants/public-api';
+import { priceText } from '@features/payments/public-api';
 import { dayWithDate, hasAudience, hasOwnDay, translatedShortDay } from '../ticket-texts';
 import { TicketCategoriesComponent } from '../ticket-categories/ticket-categories';
 import { TicketTypeFormComponent } from '../ticket-type-form/ticket-type-form';

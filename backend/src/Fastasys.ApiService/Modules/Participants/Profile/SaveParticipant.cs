@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Globalization;
 using System.Text.Json;
 using Fastasys.ApiService.Data.Entities;
@@ -11,7 +12,7 @@ namespace Fastasys.ApiService.Modules.Participants.Profile;
 public enum ProfileWriteOutcome { Saved, NotFound, Invalid, Conflict }
 public record ProfileWriteResult(ProfileWriteOutcome Outcome, int Id, string? Message = null);
 
-public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup games)
+public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup games, IParticipantPaymentWrites payments)
 {
     private const int MaxTinyUnsigned = 255;
     private const int MinTinySigned = -128;
@@ -23,7 +24,7 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
         if (!isValid) return new(ProfileWriteOutcome.Invalid, 0, error);
 
         var now = DateTime.UtcNow;
-        var participant = new Participant { CreatedAt = now, UpdatedAt = now, SignedUpAt = now };
+        var participant = new Participant { CreatedAt = now, UpdatedAt = now, SignedUpAt = now, AmountPaid = dto.AmountPaid };
         Apply(participant, dto);
         Normalize(participant);
 
@@ -56,11 +57,9 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
         var (isValid, error) = await ValidateAsync(dto);
         if (!isValid) return new(ProfileWriteOutcome.Invalid, id, error);
 
-        var amountPaid = participant.AmountPaid;
-        var hasAuditedPayments = await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == id);
-        Apply(participant, dto);
         // Existing profile forms still work, but cannot overwrite an audited balance (including stale forms).
-        if (hasAuditedPayments) participant.AmountPaid = amountPaid;
+        Apply(participant, dto);
+        await payments.TryStageLegacyAmountAsync(id, dto.AmountPaid);
         participant.IsAnnulled = dto.IsAnnulled;
         Normalize(participant);
         participant.UpdatedAt = DateTime.UtcNow;
@@ -81,11 +80,18 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
         var participant = await _db.Participants.FindAsync(id);
         if (participant == null) return new(ProfileWriteOutcome.NotFound, id, "Participant not found");
 
-        if (field == "amountPaid" && await _db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == id))
-            return new(ProfileWriteOutcome.Conflict, id, "Audited payments must be corrected through Payments.");
-
-        var (isValid, error) = await ApplyFieldAsync(participant, field, value);
-        if (!isValid) return new(ProfileWriteOutcome.Invalid, id, error);
+        if (field == "amountPaid")
+        {
+            int? amount = value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var paid) ? paid : null;
+            if (!await payments.TryStageLegacyAmountAsync(id, amount))
+                return new(ProfileWriteOutcome.Conflict, id, "Audited payments must be corrected through Payments.");
+            if (!amount.HasValue) return new(ProfileWriteOutcome.Invalid, id, "Value must be a whole number");
+        }
+        else
+        {
+            var (isValid, error) = await ApplyFieldAsync(participant, field, value);
+            if (!isValid) return new(ProfileWriteOutcome.Invalid, id, error);
+        }
 
         Normalize(participant);
         participant.UpdatedAt = DateTime.UtcNow;
@@ -151,7 +157,6 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
     {
         participant.BirthDate = dto.BirthDate;
         participant.CategoryId = dto.CategoryId;
-        participant.AmountPaid = dto.AmountPaid;
         participant.FirstName = dto.FirstName ?? string.Empty;
         participant.LastName = dto.LastName ?? string.Empty;
         participant.Email = dto.Email ?? string.Empty;
@@ -224,7 +229,6 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
             case "isAnnulled": return SetBool(value, v => p.IsAnnulled = v);
             case "isActivityLocked": return SetBool(value, v => p.IsActivityLocked = v);
 
-            case "amountPaid": return SetInt(value, int.MinValue, int.MaxValue, v => p.AmountPaid = v);
             case "extraVouchers": return SetInt(value, MinTinySigned, MaxTinySigned, v => p.ExtraVouchers = v);
             case "desiredActivities": return SetInt(value, 0, MaxTinyUnsigned, v => p.DesiredActivities = v);
             case "desiredHeroTasks": return SetInt(value, 0, MaxTinyUnsigned, v => p.DesiredHeroTasks = v);

@@ -15,6 +15,14 @@ internal sealed class FoodCatalog(FastasysDbContext db) : IFoodCatalog, IPartici
                 .Select(t => new FoodDishFact(t.Id, t.Name, t.NameEnglish, t.Price, t.MealPeriod, t.Diet)).ToList())).ToList();
     }
 
+    public async Task<IReadOnlyDictionary<int, decimal>> ReadActiveChargesAsync(IReadOnlySet<int> financialSupport, CancellationToken ct)
+    {
+        var rows = await db.ParticipantFoods.AsNoTracking().Where(o => !o.Participant.IsAnnulled)
+            .Select(o => new { o.ParticipantId, Food = new FoodOrder(o.Date, o.FoodTypeId, o.FoodType.Price, o.FoodType.MealPeriod, o.Quantity) }).ToListAsync(ct);
+        return rows.GroupBy(o => o.ParticipantId)
+            .ToDictionary(g => g.Key, g => MealPriceRules.Food(g.Select(o => o.Food), financialSupport.Contains(g.Key)));
+    }
+
     public async Task<IReadOnlyList<FoodOrder>> ReadPricesAsync(int participantId, CancellationToken ct) =>
         await db.ParticipantFoods.AsNoTracking().Where(o => o.ParticipantId == participantId)
             .Select(o => new FoodOrder(o.Date, o.FoodTypeId, o.FoodType.Price, o.FoodType.MealPeriod, o.Quantity)).ToListAsync(ct);

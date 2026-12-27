@@ -1,23 +1,10 @@
-import { Input } from '../../shared/components/input/input';
-import { HttpClient } from '@angular/common/http';
+import { OutstandingReport, PaymentsApi } from '../payments-api';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Table, Button, Card } from '@shared/components';
+import { Table, Input, Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-
-interface OutstandingRow {
-  id: number;
-  name: string;
-  signupPrice: number;
-  amountPaid: number;
-  difference: number;
-}
-interface OutstandingReport {
-  rows: OutstandingRow[];
-  totalDifference: number;
-}
 
 @Component({
   selector: 'app-outstanding-payments',
@@ -26,7 +13,7 @@ interface OutstandingReport {
   styleUrl: './outstanding-payments.scss',
 })
 export class OutstandingPaymentsComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(PaymentsApi);
   private readonly i18n = inject(TranslationService);
   protected readonly mayViewParticipant = inject(AuthService).hasPrivilege('participant_view', 'participant_edit');
   protected readonly report = signal<OutstandingReport | null>(null);
@@ -60,7 +47,7 @@ export class OutstandingPaymentsComponent implements OnInit {
     if (this.loading()) return;
     this.loading.set(true);
     this.failed.set(false);
-    this.http.get<OutstandingReport>('/api/accounting-overview/outstanding').subscribe({
+    this.api.outstanding().subscribe({
       next: report => {
         this.report.set(report);
         this.loading.set(false);

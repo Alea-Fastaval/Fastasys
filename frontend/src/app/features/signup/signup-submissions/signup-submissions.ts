@@ -6,7 +6,7 @@ import { NotificationOutlet, Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { UnconfirmedSignupSubmission } from '@shared/types';
-import { formatConventionDateTime } from '@features/participants/public-api';
+import { formatConventionDateTime } from '@shared/utils';
 
 type Message = 'deleted' | 'allDeleted';
 type Failure = 'forbidden' | 'loadFailed' | 'deleteFailed' | 'notFound';

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using System.Data;
@@ -25,7 +26,7 @@ public sealed record AccountingOverview(
 [Route("api/accounting-overview")]
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AccountingOverviewController(FastasysDbContext db, IWearOrderFacts wearFacts) : ControllerBase
+public sealed class AccountingOverviewController(FastasysDbContext db, IWearOrderFacts wearFacts, IPaymentLedgerFacts payments) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<AccountingOverview>> Get(CancellationToken ct)
@@ -102,8 +103,7 @@ public sealed class AccountingOverviewController(FastasysDbContext db, IWearOrde
         }
 
         // AmountPaid already includes any check-in settlement. Mock provider transactions are not receipts.
-        var bookedPayments = await db.Participants
-            .SumAsync(p => (decimal)p.AmountPaid, ct);
+        var bookedPayments = await payments.ReadBookedPaymentsAsync(ct);
 
         // Outlet sales use the amount recorded on the sale, not today's product price. Do not mix with participant
         // collection: there is no ledger allocating receipts to booking items or reconciling the two sources.

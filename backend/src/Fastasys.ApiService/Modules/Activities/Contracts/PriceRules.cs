@@ -1,4 +1,4 @@
-namespace Fastasys.ApiService.Services;
+namespace Fastasys.ApiService.Modules.Activities.Contracts;
 
 /// <summary>
 /// What a participant pays for each part of the convention: the lines of the previous system Pris breakdown box
