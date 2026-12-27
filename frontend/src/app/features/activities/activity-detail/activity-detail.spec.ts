@@ -85,11 +85,11 @@ describe('ActivityDetailComponent', () => {
   let schedulerOnly: boolean;
   let useRealPrivileges: boolean;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     mayPlace = true;
     schedulerOnly = false;
     useRealPrivileges = false;
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [ActivityDetailComponent],
       providers: [
         provideHttpClient(),
@@ -97,7 +97,7 @@ describe('ActivityDetailComponent', () => {
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '5' }) } } },
       ],
-    }).compileComponents();
+    });
 
     httpMock = TestBed.inject(HttpTestingController);
   });

@@ -3,7 +3,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { fastasysIcons } from '@shared/components/icons';
 import { selectLabel } from '@shared/components/select/select.testing';
 import { AuthService, TranslationService } from '@shared/services';
 import { describe, expect, it } from 'vitest';
@@ -25,7 +24,6 @@ async function setup(privileges: readonly string[] = []) {
       provideHttpClient(),
       provideHttpClientTesting(),
       provideRouter([]),
-      fastasysIcons,
       {
         provide: AuthService,
         useValue: { hasPrivilege: (...keys: string[]) => keys.some(key => privileges.includes(key)) },
