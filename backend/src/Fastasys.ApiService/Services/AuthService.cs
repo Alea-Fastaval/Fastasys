@@ -75,12 +75,13 @@ public class AuthService(FastasysDbContext db, IConfiguration configuration, IOu
             return null;
 
         var username = principal.Identity?.Name;
+        if (!int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return null;
         var user = await db
             .Users.Include(u => u.UserRoles)
                 .ThenInclude(ur => ur.Role)
                     .ThenInclude(r => r.RolePrivileges)
                         .ThenInclude(rp => rp.Privilege)
-            .FirstOrDefaultAsync(u => u.Username == username && u.IsActive);
+            .FirstOrDefaultAsync(u => u.Id == id && u.Username == username && u.IsActive);
 
         if (user == null || user.TemporaryPasswordExpiresAt is not null)
             return null;

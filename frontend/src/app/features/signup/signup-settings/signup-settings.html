@@ -47,5 +47,7 @@
   </app-card>
   }
   <!-- The previous system's "Indstillinger": the signup's texts and settings -->
+  @if (error() !== 'forbidden') {
   <app-signup-config />
+  }
 </div>

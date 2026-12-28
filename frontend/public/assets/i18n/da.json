@@ -774,10 +774,15 @@
     "password": "Adgangskode",
     "passwordPlaceholder": "Adgangskode (efterlad blank for uændret)",
     "assignedRoles": "Tildelte roller:",
-    "activeAccount": "Aktiv konto",
+    "activeAccount": "Aktiv",
     "searchPlaceholder": "Søg brugere på navn, e-mail eller brugernavn...",
-    "deactivateUser": "Deaktiver bruger",
-    "activateUser": "Aktiver bruger"
+    "deleteUser": "Slet bruger",
+    "deleteConfirm": "Vil du slette denne brugerkonto permanent? Kontoadgangen fjernes. Supporthistorik beskyttes; hvis brugeren har tilknyttede supporthenvendelser eller beskeder, skal kontoen i stedet deaktiveres.",
+    "deleteSucceeded": "Brugeren er slettet.",
+    "deleteFailed": "Brugeren kunne ikke slettes. Prøv igen.",
+    "cannotDisableOwnAccount": "Du kan ikke slette, deaktivere eller fjerne administratoradgangen fra din egen konto.",
+    "lastActiveAdmin": "Den sidste aktive administrator kan ikke slettes eller deaktiveres.",
+    "userHasReferences": "Brugeren har tilknyttet historik, som ikke må slettes. Deaktivér kontoen i stedet."
   },
   "roles": {
     "title": "Roller",

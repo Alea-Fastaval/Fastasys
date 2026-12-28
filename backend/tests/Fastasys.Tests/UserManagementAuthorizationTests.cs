@@ -24,6 +24,7 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
         (HttpMethod.Get, "/api/users/1234"),
         (HttpMethod.Post, "/api/users"),
         (HttpMethod.Put, "/api/users/1234"),
+        (HttpMethod.Delete, "/api/users/1234"),
         (HttpMethod.Post, "/api/users/1234/toggle-active"),
         (HttpMethod.Get, "/api/users/privileges"),
         (HttpMethod.Get, "/api/users/roles"),
@@ -290,6 +291,43 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
             Assert.Equal(3, grants.Length);
             Assert.Contains(grants, item => item.Action == "delete" && item.TargetId == $"{role.Id}/{privileges[0].Id}");
             Assert.Contains(grants, item => item.Action == "create" && item.TargetId == $"{role.Id}/{privileges[1].Id}");
+        }
+    }
+
+
+    [Fact]
+    public async Task DeletedAccountsLoseExistingSessionAndCannotRefreshAsReplacementWithSameUsername()
+    {
+        var (admin, actorId) = await AdminClientAsync();
+        using (admin)
+        {
+            var username = $"deleted-{Guid.NewGuid():N}";
+            const string password = TestHelper.TestPassword;
+            using var created = await admin.PostAsJsonAsync("/api/users",
+                new CreateUserRequestDto(username, password, "", "Synthetic", "Person", true, []), Ct);
+            created.EnsureSuccessStatusCode();
+            var target = await created.Content.ReadFromJsonAsync<UserDto>(Ct);
+            Assert.NotNull(target);
+            using var loginClient = factory.CreateClient();
+            using var login = await loginClient.PostAsJsonAsync("/api/auth/login", new LoginDto(username, password), Ct);
+            login.EnsureSuccessStatusCode();
+            var auth = Assert.IsType<AuthResponseDto>(await login.Content.ReadFromJsonAsync<AuthResponseDto>(Ct));
+            loginClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.Token);
+            Assert.Equal(HttpStatusCode.OK, (await loginClient.GetAsync("/api/auth/me", Ct)).StatusCode);
+
+            Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/users/{actorId}", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/users/{target.Id}", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/users/{target.Id}", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await loginClient.GetAsync("/api/auth/me", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await loginClient.GetAsync("/api/dashboard", Ct)).StatusCode);
+            using var replacement = await admin.PostAsJsonAsync("/api/users",
+                new CreateUserRequestDto(username, password, "", "Replacement", "Person", true, []), Ct);
+            replacement.EnsureSuccessStatusCode();
+            var replacementUser = await replacement.Content.ReadFromJsonAsync<UserDto>(Ct);
+            Assert.NotNull(replacementUser);
+            Assert.NotEqual(target.Id, replacementUser.Id);
+            using var refresh = await loginClient.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenDto(auth.Token, auth.RefreshToken), Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, refresh.StatusCode);
         }
     }
 

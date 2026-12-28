@@ -16,6 +16,11 @@ internal sealed class CommunicationsDbContext(DbContextOptions<CommunicationsDbC
         modelBuilder.Entity<Newsletter>().ToTable("Newsletters");
         modelBuilder.Entity<Ticket>().ToTable("Tickets");
         modelBuilder.Entity<TicketMessage>().ToTable("TicketMessages");
+        // Account deletion must never cascade into existing support conversations.
+        modelBuilder.Entity<Ticket>().HasOne(t => t.CreatedBy).WithMany().HasForeignKey(t => t.CreatedById)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<TicketMessage>().HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<SmsLog>().ToTable("SmsLogs");
         modelBuilder.Entity<SupportUser>().ToTable("users", table => table.ExcludeFromMigrations());
         modelBuilder.Entity<EmailTemplateOverride>(template =>
