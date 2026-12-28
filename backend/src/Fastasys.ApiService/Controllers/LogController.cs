@@ -159,6 +159,7 @@ public sealed class LogController(FastasysDbContext db) : ControllerBase
             entry.TargetType,
             entry.TargetId,
             entry.Action,
+            entry.ChangedFields,
         });
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -211,7 +212,8 @@ public sealed class LogController(FastasysDbContext db) : ControllerBase
                 row.ActorFullName,
                 row.TargetType,
                 row.TargetId,
-                row.Action
+                row.Action,
+                row.ChangedFields
             ))
             .ToListAsync(ct);
         return new(items, total);
@@ -268,5 +270,6 @@ public sealed record AuditLogRow(
     string? ActorFullName,
     string TargetType,
     string TargetId,
-    string Action
+    string Action,
+    string[]? ChangedFields
 );

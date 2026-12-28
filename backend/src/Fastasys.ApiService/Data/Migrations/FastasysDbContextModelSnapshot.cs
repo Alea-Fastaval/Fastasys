@@ -279,6 +279,9 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Property<int>("ActorUserId")
                         .HasColumnType("integer");
 
+                    b.PrimitiveCollection<string[]>("ChangedFields")
+                        .HasColumnType("text[]");
+
                     b.Property<DateTime>("OccurredAtUtc")
                         .HasColumnType("timestamp with time zone");
 

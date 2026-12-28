@@ -30,6 +30,7 @@ interface AuditEntry {
   targetType: string;
   targetId: string;
   action: string;
+  changedFields?: string[] | null;
 }
 
 interface LogPage<T> {
@@ -106,7 +107,7 @@ export class LogOverviewComponent implements OnInit {
     })),
   );
   protected readonly auditColumns = computed<TableColumn<AuditEntry>[]>(() =>
-    ['timestamp', 'actor', 'auditAction', 'auditTarget'].map(key => ({
+    ['timestamp', 'actor', 'auditAction', 'auditTarget', 'auditChange'].map(key => ({
       key,
       title: this.i18n.translate('log.' + key),
       width: key === 'timestamp' ? '1%' : undefined,

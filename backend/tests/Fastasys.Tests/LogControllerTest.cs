@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
+using Fastasys.ApiService.Modules.Participants.Profile;
 using Fastasys.ApiService.Modules.Rooms.Catalog;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -253,6 +254,78 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         Assert.NotNull(hiddenMatch);
         Assert.Empty(hiddenMatch.Items);
         Assert.Equal(0, hiddenMatch.Total);
+
+        var updatedRoom = new RoomFieldsDto(privateMarker, "Gymnasiet", 12, privateMarker + "-updated");
+        (await client.PutAsJsonAsync($"/api/rooms/{room.Id}", updatedRoom, Ct)).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/rooms/{room.Id}", updatedRoom, Ct)).EnsureSuccessStatusCode();
+        var updatedHistory = await client.GetFromJsonAsync<LogPage<AuditLogRow>>($"/api/log/audit?actor={actorId}", Ct);
+        Assert.NotNull(updatedHistory);
+        Assert.Equal(2, updatedHistory.Total);
+        Assert.Equal(new[] { "capacity", "description" }, updatedHistory.Items[0].ChangedFields);
+        Assert.Null(updatedHistory.Items[1].ChangedFields);
+        Assert.DoesNotContain(privateMarker, await client.GetStringAsync("/api/log/audit", Ct));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/log/audit", Ct)).StatusCode);
+
+        int participantId;
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var participant = new Participant { FirstName = "Synthetic birth date test", BirthDate = new DateOnly(1996, 11, 12) };
+            db.Participants.Add(participant);
+            await db.SaveChangesAsync(Ct);
+            participantId = participant.Id;
+        }
+        var birthdayUrl = $"/api/participants/{participantId}/fields/birthDate";
+        (await administrator.PutAsJsonAsync(birthdayUrl, new { value = "1996-11-13" }, Ct)).EnsureSuccessStatusCode();
+        (await administrator.PutAsJsonAsync(birthdayUrl, new { value = "1996-11-13" }, Ct)).EnsureSuccessStatusCode();
+        (await administrator.PutAsJsonAsync($"/api/participants/{participantId}/fields/adminNote", new { value = privateMarker }, Ct)).EnsureSuccessStatusCode();
+        var participantHistory = await client.GetFromJsonAsync<LogPage<AuditLogRow>>($"/api/log/audit?actor={administratorId}", Ct);
+        Assert.NotNull(participantHistory);
+        // The participant endpoint always writes UpdatedAt, so the existing coarse audit events still exist.
+        // Neither the timestamp touch nor the unrelated private note may be displayed as a changed field.
+        Assert.Equal(3, participantHistory.Total);
+        Assert.Single(participantHistory.Items, item => item.ChangedFields?.SequenceEqual(["birthDate"]) == true);
+        Assert.Equal(2, participantHistory.Items.Count(item => item.ChangedFields is null));
+        var rawParticipantHistory = await client.GetStringAsync($"/api/log/audit?actor={administratorId}", Ct);
+        Assert.DoesNotContain("1996-11-12", rawParticipantHistory);
+        Assert.DoesNotContain("1996-11-13", rawParticipantHistory);
+        Assert.DoesNotContain(privateMarker, rawParticipantHistory);
+        var lastAuditId = participantHistory.Items.Max(item => item.Id);
+        var combinedEdit = new UpdateParticipantDto
+        {
+            CategoryId = ParticipantCategory.ParticipantId,
+            FirstName = "Synthetic birth date test",
+            BirthDate = new DateOnly(1996, 11, 14),
+            PreferredLanguage = PreferredLanguage.Danish,
+            AmountPaid = 321,
+        };
+        (await administrator.PutAsJsonAsync($"/api/participants/{participantId}", combinedEdit, Ct)).EnsureSuccessStatusCode();
+        var combinedHistory = await client.GetFromJsonAsync<LogPage<AuditLogRow>>($"/api/log/audit?actor={administratorId}", Ct);
+        Assert.NotNull(combinedHistory);
+        var newRows = combinedHistory.Items.Where(item => item.Id > lastAuditId).ToArray();
+        Assert.Equal(2, newRows.Length);
+        Assert.Equal(new[] { "birthDate" }, Assert.Single(newRows, item => item.TargetType == "participant").ChangedFields);
+        Assert.Equal(new[] { "amountPaid" }, Assert.Single(newRows, item => item.TargetType == "participantPayment").ChangedFields);
+        var rawCombinedHistory = await client.GetStringAsync($"/api/log/audit?actor={administratorId}", Ct);
+        Assert.DoesNotContain("1996-11-14", rawCombinedHistory);
+        using (var scope = host.Services.CreateScope())
+        {
+            var persisted = await scope.ServiceProvider.GetRequiredService<FastasysDbContext>().Participants
+                .AsNoTracking().SingleAsync(item => item.Id == participantId, Ct);
+            Assert.Equal(new DateOnly(1996, 11, 14), persisted.BirthDate);
+            Assert.Equal(321, persisted.AmountPaid);
+        }
+
+        lastAuditId = newRows.Max(item => item.Id);
+        (await administrator.PutAsJsonAsync($"/api/participants/{participantId}",
+            combinedEdit with { IsAnnulled = true, BirthDate = new DateOnly(1996, 11, 15), AmountPaid = 322 }, Ct)).EnsureSuccessStatusCode();
+        var statusHistory = await client.GetFromJsonAsync<LogPage<AuditLogRow>>($"/api/log/audit?actor={administratorId}", Ct);
+        Assert.NotNull(statusHistory);
+        var statusRows = statusHistory.Items.Where(item => item.Id > lastAuditId).ToArray();
+        Assert.Equal(2, statusRows.Length);
+        Assert.Equal("signupState", Assert.Single(statusRows, item => item.TargetType == "participant").Action);
+        Assert.Equal(new[] { "birthDate" }, Assert.Single(statusRows, item => item.TargetType == "participant").ChangedFields);
+        Assert.Equal(new[] { "amountPaid" }, Assert.Single(statusRows, item => item.TargetType == "participantPayment").ChangedFields);
 
         LogPage<DiagnosticLogRow>? diagnostics = null;
         for (var attempt = 0; attempt < 50; attempt++)

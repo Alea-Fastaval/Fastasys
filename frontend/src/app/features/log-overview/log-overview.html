@@ -89,6 +89,10 @@
       </td>
       <td>{{ 'log.action.' + row.action | translate }}</td>
       <td>{{ 'log.target.' + row.targetType | translate }} #{{ row.targetId }}</td>
+      <td>
+        @for (field of row.changedFields ?? []; track field; let last = $last) { {{ 'log.changedField.' + field |
+        translate }}@if (!last) {, } } @empty { <span class="log-detail">—</span> }
+      </td>
     </tr>
     }
   </ng-template>
