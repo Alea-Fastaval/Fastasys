@@ -257,12 +257,6 @@ public static class DbSeeder
 
             db.HeroForceShifts.Add(shift1);
 
-            // Demo Rooms
-            db.Rooms.AddRange(
-                new Room { Name = "Lokale A1", Location = "Bygning A, 1. sal", Capacity = 10, Description = "Quiet RPG room with 1 table and 8 chairs." },
-                new Room { Name = "Brætspilshallen", Location = "Hovedbygningen", Capacity = 100, Description = "Large open hall for board games." }
-            );
-
             db.SaveChanges();
         }
         return seedDemo ? adminUser.Id : null;

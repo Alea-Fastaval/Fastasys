@@ -179,6 +179,13 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
             .HasForeignKey<VenueRoomMapImage>(image => image.MapId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        modelBuilder.Entity<Room>().ToTable("Rooms", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<RoomAttachment>().ToTable("room_attachments", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<RoomAttributeDefinition>().ToTable("RoomAttributeDefinitions", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<RoomAttributeValue>().ToTable("RoomAttributeValues", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<VenueRoomMap>().ToTable("venue_room_maps", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<VenueRoomMapImage>().ToTable("venue_room_map_images", table => table.ExcludeFromMigrations());
+
         // A read-only reference used by the schedule deletion guard; Voting owns the table and FK.
         modelBuilder.Entity<ScenarioBallotReference>(ballot =>
         {

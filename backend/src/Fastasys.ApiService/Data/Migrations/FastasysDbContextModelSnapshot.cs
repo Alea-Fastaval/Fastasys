@@ -3328,6 +3328,8 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.ToTable("Rooms", null, t =>
                         {
+                            t.ExcludeFromMigrations();
+
                             t.HasCheckConstraint("CK_Rooms_LodgingType", "(\"LodgingRoomType\" IS NULL OR \"LodgingRoomType\" IN ('regular', 'sober', 'youth', 'organizer', 'family'))\nAND (NOT \"IsDefaultLodgingRoom\" OR (\"AllowsSleeping\" AND \"SleepingCapacity\" > 0\n    AND \"LodgingRoomType\" IS NOT NULL AND \"LodgingRoomType\" = 'regular'))");
 
                             t.HasCheckConstraint("CK_Rooms_SleepingCapacity", "(\"AllowsSleeping\" AND \"SleepingCapacity\" IS NOT NULL AND \"SleepingCapacity\" >= 0) OR (NOT \"AllowsSleeping\" AND \"SleepingCapacity\" IS NULL)");
@@ -3367,7 +3369,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("RoomId");
 
-                    b.ToTable("room_attachments", (string)null);
+                    b.ToTable("room_attachments", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.RoomAttributeDefinition", b =>
@@ -3403,6 +3408,8 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.ToTable("RoomAttributeDefinitions", null, t =>
                         {
+                            t.ExcludeFromMigrations();
+
                             t.HasCheckConstraint("CK_RoomAttributeDefinitions_Type", " \"Type\" IN ('boolean', 'integer', 'text', 'longText', 'dropdown') ");
                         });
                 });
@@ -3431,6 +3438,8 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.ToTable("RoomAttributeValues", null, t =>
                         {
+                            t.ExcludeFromMigrations();
+
                             t.HasCheckConstraint("CK_RoomAttributeValues_OneValue", "num_nonnulls(\"BooleanValue\", \"IntegerValue\", \"TextValue\") = 1 AND (\"IntegerValue\" IS NULL OR \"IntegerValue\" >= 0)");
                         });
                 });
@@ -3909,7 +3918,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("venue_room_maps");
+                    b.ToTable("venue_room_maps", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.VenueRoomMapImage", b =>
@@ -3929,7 +3941,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("MapId");
 
-                    b.ToTable("venue_room_map_images");
+                    b.ToTable("venue_room_map_images", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearAttribute", b =>

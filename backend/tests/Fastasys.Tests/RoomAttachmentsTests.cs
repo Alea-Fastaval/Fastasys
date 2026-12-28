@@ -8,13 +8,15 @@ using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
-public sealed class RoomAttachmentsTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
+public sealed class RoomAttachmentsTests(PostgresHttpFixture fixture) : IClassFixture<PostgresHttpFixture>
 {
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory => fixture.Factory;
+
     private static readonly byte[] Png = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
     );
 
-    [Fact]
+    [PostgresFact]
     public async Task AttachmentsArePrivateToRoomViewersAndWritesRequireRoomEdit()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -49,7 +51,7 @@ public sealed class RoomAttachmentsTests(TestWebApplicationFactory factory) : IC
         Assert.True(list.Headers.CacheControl?.Private);
         Assert.True(list.Headers.CacheControl?.NoStore);
         Assert.DoesNotContain("bytes", await list.Content.ReadAsStringAsync(ct), StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(attachment, Assert.Single((await list.Content.ReadFromJsonAsync<RoomAttachmentDto[]>(ct))!));
+        AssertAttachmentEqual(attachment, Assert.Single((await list.Content.ReadFromJsonAsync<RoomAttachmentDto[]>(ct))!));
 
         using var downloaded = await viewer.GetAsync(contentPath, ct);
         Assert.Equal(HttpStatusCode.OK, downloaded.StatusCode);
@@ -74,7 +76,7 @@ public sealed class RoomAttachmentsTests(TestWebApplicationFactory factory) : IC
         Assert.Empty((await viewer.GetFromJsonAsync<RoomAttachmentDto[]>(path, ct))!);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task RejectedReplacementRetainsOriginalAndAcceptedReplacementKeepsId()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -92,7 +94,7 @@ public sealed class RoomAttachmentsTests(TestWebApplicationFactory factory) : IC
             "<svg xmlns='http://www.w3.org/2000/svg'/>"u8.ToArray(), ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await SendFile(editor, HttpMethod.Put, itemPath, "for-stor.png",
             new byte[8 * 1024 * 1024 + 1], ct)).StatusCode);
-        Assert.Equal(original, Assert.Single((await editor.GetFromJsonAsync<RoomAttachmentDto[]>(path, ct))!));
+        AssertAttachmentEqual(original, Assert.Single((await editor.GetFromJsonAsync<RoomAttachmentDto[]>(path, ct))!));
         Assert.Equal(Png, await editor.GetByteArrayAsync(contentPath, ct));
 
         var note = "Praktiske oplysninger: hæv skærmen."u8.ToArray();
@@ -110,7 +112,7 @@ public sealed class RoomAttachmentsTests(TestWebApplicationFactory factory) : IC
         Assert.Equal(note, await downloaded.Content.ReadAsByteArrayAsync(ct));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task DocumentsRequireAcceptedFileExtensionsAndContent()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -156,5 +158,11 @@ public sealed class RoomAttachmentsTests(TestWebApplicationFactory factory) : IC
         form.Add(content, "file", name);
         request.Content = form;
         return await client.SendAsync(request, ct);
+    }
+    private static void AssertAttachmentEqual(RoomAttachmentDto expected, RoomAttachmentDto actual)
+    {
+        // PostgreSQL timestamps are represented to microsecond precision, unlike DateTimeOffset ticks.
+        Assert.InRange(Math.Abs((expected.UpdatedAt - actual.UpdatedAt).Ticks), 0, 9);
+        Assert.Equal(expected with { UpdatedAt = actual.UpdatedAt }, actual);
     }
 }

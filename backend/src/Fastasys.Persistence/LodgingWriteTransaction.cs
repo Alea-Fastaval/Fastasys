@@ -1,14 +1,13 @@
-using Fastasys.ApiService.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Fastasys.ApiService.Workflows.RoomLodging;
 
-internal static class LodgingWriteTransaction
+public static class LodgingWriteTransaction
 {
     // Serializes planner saves and capacity changes (also room-attribute edits through the same room write path)
     // across app instances. Use READ COMMITTED: the statements after acquiring the lock see the preceding commit.
-    public static async Task<IDbContextTransaction?> Begin(FastasysDbContext db, CancellationToken ct)
+    public static async Task<IDbContextTransaction?> Begin(DbContext db, CancellationToken ct)
     {
         if (!db.Database.IsRelational())
             return null;

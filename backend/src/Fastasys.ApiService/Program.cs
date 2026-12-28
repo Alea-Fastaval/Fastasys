@@ -1,3 +1,4 @@
+using Fastasys.Modules.Rooms;
 using Fastasys.Modules.Wear;
 using Fastasys.Modules.Food;
 using Fastasys.ApiService.Modules.Activities.Authorization;
@@ -35,6 +36,7 @@ builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHand
 builder.Services.AddHostedService<RequestDiagnosticsWriter>();
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IAuditRequest, HttpAuditRequest>();
 builder.Services.AddSingleton<AmountPaidLogInterceptor>();
 
 builder.Services.AddDbContext<FastasysDbContext>((services, options) =>
@@ -261,6 +263,7 @@ if (app.Environment.IsDevelopment())
     {
         await scope.ServiceProvider.SeedDemoBoardgamesAsync();
         await scope.ServiceProvider.SeedDemoFoodAsync();
+        await scope.ServiceProvider.SeedDemoRoomsAsync();
         await scope.ServiceProvider.SeedDemoWearAsync(Fastasys.ApiService.Data.Entities.ParticipantCategory.ParticipantId, Fastasys.ApiService.Data.Entities.ParticipantCategory.OrganizerId);
         await scope.ServiceProvider.SeedDemoCommunicationsAsync(adminId);
     }

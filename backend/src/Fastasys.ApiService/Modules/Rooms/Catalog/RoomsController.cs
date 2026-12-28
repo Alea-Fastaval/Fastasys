@@ -1,12 +1,7 @@
-using Fastasys.ApiService.Workflows.RoomLodging;
 using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Fastasys.ApiService.Modules.Rooms.Catalog;
 
@@ -15,36 +10,28 @@ public record BookingRoomOptionDto(int Id, string Name, string Location);
 [ApiController]
 [Route("api/[controller]")]
 [AuditChanges]
-public class RoomsController(FastasysDbContext db, IRoomBookingFacts bookingFacts, SaveRoom saveRoom, IRoomActivityProjection activityProjection) : ControllerBase
+public class RoomsController(IRoomOperations rooms, IRoomBookingFacts bookingFacts, SaveRoom saveRoom, IRoomActivityProjection activityProjection) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = "RoomView")]
     public async Task<ActionResult<IReadOnlyList<RoomDto>>> GetRooms(CancellationToken ct)
     {
-        var rooms = await db.Rooms.AsNoTracking().Include(room => room.Attributes).OrderBy(room => room.Id).ToListAsync(ct);
-        var photoCounts = await RoomCatalogProjection.Photos(db).GroupBy(item => item.RoomId)
-            .Select(group => new { RoomId = group.Key, Count = group.Count() })
-            .ToDictionaryAsync(group => group.RoomId, group => group.Count, ct);
-
-        return Ok(rooms.Select(room => RoomCatalogProjection.ToDto(room, photoCounts.GetValueOrDefault(room.Id))));
+        return Ok(await rooms.ListAsync(ct));
     }
 
     [HttpGet("{id:int}")]
     [Authorize(Policy = "RoomView")]
     public async Task<ActionResult<RoomDto>> GetRoom(int id, CancellationToken ct)
     {
-        var room = await db.Rooms.AsNoTracking().Include(item => item.Attributes).SingleOrDefaultAsync(item => item.Id == id, ct);
-        if (room is null)
-            return NotFound();
-
-        return Ok(RoomCatalogProjection.ToDto(room, await RoomCatalogProjection.Photos(db).CountAsync(item => item.RoomId == id, ct)));
+        var room = await rooms.GetAsync(id, ct);
+        return room is null ? NotFound() : Ok(room);
     }
 
     [HttpGet("{id:int}/activities")]
     [Authorize(Policy = "RoomView")]
     public async Task<ActionResult<IReadOnlyList<RoomActivityDto>>> GetRoomActivities(int id, CancellationToken ct)
     {
-        if (!await db.Rooms.AnyAsync(room => room.Id == id, ct))
+        if (!await rooms.ExistsAsync(id, ct))
             return NotFound();
 
         return Ok(await activityProjection.ReadAsync(id, ct));
@@ -104,34 +91,12 @@ public class RoomsController(FastasysDbContext db, IRoomBookingFacts bookingFact
     [Authorize(Policy = "RoomEdit")]
     public async Task<IActionResult> DeleteRoom(int id, CancellationToken ct)
     {
-        await using var transaction = await LodgingWriteTransaction.Begin(db, ct);
-        var room = await db.Rooms.Include(item => item.Attributes).SingleOrDefaultAsync(item => item.Id == id, ct);
-        if (room is null)
-            return NotFound();
-
-        // Both actual bookings and meeting-room assignments must survive an attempted deletion.
-        if (await activityProjection.IsReferencedAsync(id, ct))
-            return RoomInUse();
-
-        db.Rooms.Remove(room);
-        try
+        return (await rooms.DeleteAsync(id, ct)) switch
         {
-            await db.SaveChangesAsync(ct);
-            if (transaction is not null)
-                await transaction.CommitAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return NotFound();
-        }
-        catch (DbUpdateException e)
-            when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation or "23001" })
-        {
-            // The database also protects bookings added between the check and the write.
-            return RoomInUse();
-        }
-
-        return NoContent();
+            RoomDeleteStatus.Deleted => NoContent(),
+            RoomDeleteStatus.NotFound => NotFound(),
+            _ => RoomInUse(),
+        };
     }
 
     private IActionResult RoomInUse() => Conflict(new { reason = "roomInUse" });

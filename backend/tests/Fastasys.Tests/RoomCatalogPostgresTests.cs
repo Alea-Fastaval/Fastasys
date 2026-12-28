@@ -28,7 +28,8 @@ public sealed class RoomCatalogPostgresTests
         }
 
         await using var db = new FastasysDbContext(database.Options);
-        using var services = new ServiceCollection().AddSingleton(db).AddSingleton(convention)
+        await using var roomContext = new Fastasys.Modules.Rooms.Persistence.RoomsDbContext(database.RoomsOptions);
+        using var services = new ServiceCollection().AddSingleton(db).AddSingleton(roomContext).AddSingleton(convention)
             .AddFastasysModules().BuildServiceProvider();
         var save = services.GetRequiredService<SaveRoom>();
         var draft = new RoomFieldsDto("Changed", "School", 21, "New description", AllowsSleeping: false);

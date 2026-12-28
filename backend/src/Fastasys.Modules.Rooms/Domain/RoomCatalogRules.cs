@@ -1,10 +1,10 @@
 namespace Fastasys.ApiService.Modules.Rooms.Domain;
 
-internal static class RoomCatalogRules
+public static class RoomCatalogRules
 {
     internal const int MaxCapacity = 9999;
 
-    internal static int EffectiveSleepingCapacity(bool allowsSleeping, int? sleepingCapacity) =>
+    public static int EffectiveSleepingCapacity(bool allowsSleeping, int? sleepingCapacity) =>
         allowsSleeping ? sleepingCapacity ?? 0 : 0;
 
     internal static bool TryReadFields(string? name, string? location, int? capacity, string? description,

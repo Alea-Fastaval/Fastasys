@@ -17,12 +17,14 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Fastasys.Tests;
 
-public sealed class RoomBookingTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
+public sealed class RoomBookingTests(PostgresHttpFixture fixture) : IClassFixture<PostgresHttpFixture>
 {
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory => fixture.Factory;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly RoomFieldsDto Fields = new("Booking test", "Fastaval", 12, null);
 
-    [Fact]
+    [PostgresFact]
     public async Task BookabilityIsOptionalAndFalseSurvivesLegacyUpdates()
     {
         using var editor = await new TestHelper(factory).CreateClientWithPrivilegeAsync("room_edit");
@@ -49,7 +51,7 @@ public sealed class RoomBookingTests(TestWebApplicationFactory factory) : IClass
         Assert.Contains(updatedChoices!, option => option.Id == disabled.Id);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task RoomActivitiesShowOnlyVisibleCurrentConventionRunsAndNoSeats()
     {
         using var reader = await new TestHelper(factory).CreateClientWithPrivilegeAsync("room_view");
@@ -131,7 +133,7 @@ public sealed class RoomBookingTests(TestWebApplicationFactory factory) : IClass
         Assert.IsType<ConflictObjectResult>((await runs.Create(new CreateRunDto(newSchedule.Id, available.Id))).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task PhotoCountIncludesImagesOnlyAndAgreesBetweenListAndDetail()
     {
         using var editor = await new TestHelper(factory).CreateClientWithPrivilegeAsync("room_edit");

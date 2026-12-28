@@ -1,7 +1,5 @@
-using Fastasys.ApiService.Workflows.RoomLodging;
+using Fastasys.Modules.Rooms.Persistence;
 using System.Text.Json;
-using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Rooms.Attributes;
 using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Fastasys.ApiService.Modules.Rooms.Domain;
@@ -27,7 +25,13 @@ public enum SaveRoomStatus
 public sealed record SaveRoomResult(SaveRoomStatus Status, RoomDto? Room = null,
     RoomCapacityConflict[]? Conflicts = null, string? ImpactToken = null);
 
-public sealed class SaveRoom(FastasysDbContext db, IRoomLodgingImpact lodgingImpact)
+public interface SaveRoom
+{
+    Task<SaveRoomResult> ReadImpactAsync(int id, int? sleepingCapacity, CancellationToken ct);
+    Task<SaveRoomResult> ExecuteAsync(int? id, RoomFieldsDto dto, CancellationToken ct);
+}
+
+internal sealed class SaveRoomOperations(RoomsDbContext db, IRoomWriteScope writeScope, RoomContextScope contexts, IRoomLodgingImpact lodgingImpact) : SaveRoom
 {
     public async Task<SaveRoomResult> ReadImpactAsync(int id, int? sleepingCapacity, CancellationToken ct)
     {
@@ -50,7 +54,9 @@ public sealed class SaveRoom(FastasysDbContext db, IRoomLodgingImpact lodgingImp
         if (!RoomCatalogRules.TryReadFields(dto.Name, dto.Location, dto.Capacity, dto.Description, out var fields))
             return new(SaveRoomStatus.InvalidRoom);
 
-        await using var transaction = await LodgingWriteTransaction.Begin(db, ct);
+        await using var transaction = await writeScope.BeginAsync(ct);
+        await using var shared = await contexts.EnlistAsync(transaction, ct);
+        var db = shared;
         try
         {
             var room = id.HasValue
@@ -89,7 +95,7 @@ public sealed class SaveRoom(FastasysDbContext db, IRoomLodgingImpact lodgingImp
                 }
             }
 
-            if (dto.Attributes is not null && !await TryApplyAttributes(room, dto.Attributes, ct))
+            if (dto.Attributes is not null && !await TryApplyAttributes(db, room, dto.Attributes, ct))
                 return new(SaveRoomStatus.InvalidAttributes);
 
             var photoCount = id is int roomId ? await RoomCatalogProjection.Photos(db).CountAsync(item => item.RoomId == roomId, ct) : 0;
@@ -122,7 +128,7 @@ public sealed class SaveRoom(FastasysDbContext db, IRoomLodgingImpact lodgingImp
         }
     }
 
-    private async Task<bool> TryApplyAttributes(Room room, IReadOnlyList<RoomAttributeAssignmentDto?> attributes, CancellationToken ct)
+    private static async Task<bool> TryApplyAttributes(RoomsDbContext db, Room room, IReadOnlyList<RoomAttributeAssignmentDto?> attributes, CancellationToken ct)
     {
         if (attributes.Count > 64 || attributes.Any(item => item is null || item.DefinitionId < 1))
             return false;

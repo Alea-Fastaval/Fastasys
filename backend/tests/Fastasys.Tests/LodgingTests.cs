@@ -12,18 +12,21 @@ using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
-public sealed class LodgingTests : IAsyncDisposable
+public sealed class LodgingTests : IAsyncLifetime
 {
     // Each scenario owns its entire database, including audit entries and generated IDs.
-    private readonly TestWebApplicationFactory factory = new();
+    private readonly PostgresHttpFixture fixture = new();
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory => fixture.Factory;
 
-    public ValueTask DisposeAsync() => factory.DisposeAsync();
+    public ValueTask InitializeAsync() => fixture.InitializeAsync();
+
+    public ValueTask DisposeAsync() => fixture.DisposeAsync();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly DateOnly Wednesday = new(2027, 3, 24);
     private static readonly DateOnly Friday = new(2027, 3, 26);
 
-    [Fact]
+    [PostgresFact]
     public async Task AssignmentsArePerNightAndBatchDoesNotSaveWhenAnyRoomIsFull()
     {
         var seed = await SeedAsync();
@@ -60,7 +63,7 @@ public sealed class LodgingTests : IAsyncDisposable
             item.RoomId == null && item.State == "notStaying");
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task NightlyAssignmentHistoryCanBeFilteredAndIgnoresNoOpsAndRejections()
     {
         var seed = await SeedAsync();
@@ -100,7 +103,7 @@ public sealed class LodgingTests : IAsyncDisposable
         Assert.Equal("create", Assert.Single(filtered.Items).Action);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CapacityReductionIsConfirmedAndRepairsDoNotRemoveOtherAssignedPeople()
     {
         var seed = await SeedAsync();
@@ -134,7 +137,7 @@ public sealed class LodgingTests : IAsyncDisposable
         Assert.Empty((await ReadAsync(editor)).Conflicts);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task ZeroCapacityLeavesExistingAssignmentsAndAllowsIncrementalRepairs()
     {
         var seed = await SeedAsync(beds: 3);
@@ -166,7 +169,7 @@ public sealed class LodgingTests : IAsyncDisposable
         }
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task GroupsMergeOnlyWithConfirmationAndRemainIndependentFromAllocations()
     {
         var seed = await SeedAsync();
@@ -188,7 +191,7 @@ public sealed class LodgingTests : IAsyncDisposable
         Assert.Null(Assert.Single((await ReadAsync(editor)).Participants, item => item.Id == seed.People[0]).GroupId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task DefaultsDoNotAssignSpecialRequestsOrMakePartialAllocations()
     {
         var seed = await SeedAsync(isDefault: true);
@@ -201,7 +204,7 @@ public sealed class LodgingTests : IAsyncDisposable
             row => Assert.Equal(Assign(seed.People[0], Friday, seed.Room.Id), row));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task StaffMayManuallyAssignOrdinaryHallWithoutChangingWishesButNotForUnder15s()
     {
         var seed = await SeedAsync(beds: 2);
