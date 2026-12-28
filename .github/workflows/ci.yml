@@ -153,7 +153,7 @@ jobs:
             --configuration Release --no-build --no-restore \
             --results-directory "${{ github.workspace }}/backend/coverage" \
             --coverlet --coverlet-output-format cobertura \
-            --coverlet-include '[Fastasys.ApiService]*' --coverlet-include '[Fastasys.Modules.AnnualCalendar]*' \
+            --coverlet-include '[Fastasys.ApiService]*' --coverlet-include '[Fastasys.Modules.AnnualCalendar]*' --coverlet-include '[Fastasys.Persistence]*' \
             --coverlet-exclude-by-file '**/Migrations/*.Designer.cs' \
             --coverlet-exclude-by-file '**/Migrations/*ModelSnapshot.cs'
 

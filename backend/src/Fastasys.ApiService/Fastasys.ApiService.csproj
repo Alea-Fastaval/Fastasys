@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Fastasys.Persistence/Fastasys.Persistence.csproj" />
+    <Using Include="Fastasys.Persistence" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar.csproj" />
   </ItemGroup>
 

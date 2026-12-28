@@ -1,4 +1,6 @@
 using Fastasys.ApiService.Modules.Outlets;
+using Fastasys.ApiService.Data;
+using Microsoft.EntityFrameworkCore;
 using Fastasys.Modules.AnnualCalendar;
 using Fastasys.ApiService.Modules.Communications;
 using Fastasys.ApiService.Modules.Finance;
@@ -37,4 +39,11 @@ public static class FastasysModules
             .AddCommunicationsModule()
             .AddAnnualCalendarModule()
             .AddScoped<ProgrammeConflicts>();
+
+    // The deployed migration job and development startup share this explicit order.
+    public static async Task MigrateDatabaseAsync(this IServiceProvider services, CancellationToken ct = default)
+    {
+        await services.GetRequiredService<FastasysDbContext>().Database.MigrateAsync(ct);
+        await services.MigrateAnnualCalendarAsync(ct);
+    }
 }
