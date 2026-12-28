@@ -22,7 +22,7 @@ public static class SignupConfirmation
     // participant: tracked and in the database, loaded with SignupPrefill.WithSignup (a new one has empty collections)
     public static async Task ApplyAsync(
         IParticipantSignupWrites participantWrites,
-        IActivitySignupFacts activityFacts,
+        IActivityWishWrites activityWishes,
         IHeroSignupWrites heroWrites,
         ITicketAssignmentWrites ticketWrites,
         IFoodSignupWrites foodWrites,
@@ -46,10 +46,10 @@ public static class SignupConfirmation
         }
         if (plan.ReplacesWishes)
         {
-            activityFacts.StageReviewedWishes(participant.Id,
+            await activityWishes.ReplaceReviewedAsync(participant.Id,
                 participant.Signups.Select(wish => new ReviewedActivityWish(wish.ScheduleId, wish.Role)).ToArray(),
                 context.Runs.Values.Where(run => run.CanSignUp).Select(run => run.Id).ToHashSet(),
-                plan.Wishes.Select(wish => new ActivitySignupWish(wish.ScheduleId, wish.Role, wish.Priority)).ToArray());
+                plan.Wishes.Select(wish => new ActivitySignupWish(wish.ScheduleId, wish.Role, wish.Priority)).ToArray(), transaction, ct);
         }
         if (plan.ReplacesWearOrders)
         {

@@ -14,6 +14,7 @@ internal static class ParticipantModuleTestServices
     public static T Resolve<T>(FastasysDbContext db, IOptions<ConventionOptions>? convention = null, FinanceDbContext? finance = null) where T : notnull
     {
         var services = new ServiceCollection().AddSingleton(db).AddSingleton(convention ?? Options.Create(new ConventionOptions())).AddFastasysModules();
+        ActivityWishTestServices.Register(services);
         if (!db.Database.IsRelational())
         {
             InMemoryTicketAssignmentWrites.Register(services);

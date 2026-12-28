@@ -221,6 +221,25 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                     b.ToTable("activity_artwork", (string)null);
                 });
 
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ActivityParticipantReference", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsAnnulled")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("participants", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ActivityRoomReference", b =>
                 {
                     b.Property<int>("Id")
@@ -329,6 +348,27 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ScheduleSignup", b =>
+                {
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Role")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ParticipantId", "ScheduleId", "Role");
+
+                    b.HasIndex("ScheduleId");
+
+                    b.ToTable("schedule_signups");
+                });
+
             modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ActivityArtwork", b =>
                 {
                     b.HasOne("Fastasys.Modules.Activities.Persistence.Activity", "Activity")
@@ -382,6 +422,25 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                     b.Navigation("Schedule");
                 });
 
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ScheduleSignup", b =>
+                {
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.ActivityParticipantReference", "Participant")
+                        .WithMany()
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.Schedule", "Schedule")
+                        .WithMany("Signups")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Participant");
+
+                    b.Navigation("Schedule");
+                });
+
             modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Activity", b =>
                 {
                     b.Navigation("Schedules");
@@ -390,6 +449,8 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
             modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Schedule", b =>
                 {
                     b.Navigation("AdditionalBlocks");
+
+                    b.Navigation("Signups");
                 });
 #pragma warning restore 612, 618
         }

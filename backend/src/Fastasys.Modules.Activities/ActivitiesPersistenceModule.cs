@@ -1,4 +1,6 @@
 using Fastasys.ApiService.Modules.Activities.Catalog;
+using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.Modules.Activities.Wishes;
 using Fastasys.ApiService.Modules.Activities.Artwork;
 using Fastasys.ApiService.Modules.Activities.Settings;
 using Fastasys.Modules.Activities.Persistence;
@@ -14,5 +16,6 @@ public static class ActivitiesPersistenceModule
             .AddScoped<IActivityArtworkOperations, ActivityArtworkOperations>()
             .AddScoped<IActivitySettingsOperations, ActivitySettingsOperations>()
             .AddScoped<IActivityCatalogOperations, ActivityCatalogOperations>()
-            .AddScoped<IActivityScheduleWrites, ActivityScheduleOperations>();
+            .AddScoped<IActivityScheduleWrites, ActivityScheduleOperations>()
+            .AddScoped<IActivityWishWrites, ActivityWishWrites>();
 }

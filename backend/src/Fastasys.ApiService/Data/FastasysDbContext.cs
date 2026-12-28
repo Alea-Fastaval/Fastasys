@@ -373,6 +373,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         // participant removes their wishes (the previous system's code does that), and a schedule with wishes can't be deleted.
         modelBuilder.Entity<ScheduleSignup>(signup =>
         {
+            signup.ToTable("schedule_signups", table => table.ExcludeFromMigrations());
             signup.HasKey(s => new { s.ParticipantId, s.ScheduleId, s.Role });
             signup.HasOne(s => s.Participant)
                 .WithMany(p => p.Signups)

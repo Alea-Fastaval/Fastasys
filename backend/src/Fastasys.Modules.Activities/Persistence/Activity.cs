@@ -115,6 +115,7 @@ internal class Schedule
     public virtual ActivityRoomReference? BriefingRoom { get; set; }
 
     public virtual ICollection<ScheduleBlock> AdditionalBlocks { get; set; } = new List<ScheduleBlock>();
+    public ICollection<ScheduleSignup> Signups { get; set; } = new List<ScheduleSignup>();
 
 }
 

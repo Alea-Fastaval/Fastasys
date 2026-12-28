@@ -16,6 +16,4 @@ public interface IActivitySignupFacts
     Task<IReadOnlyList<ActivitySignupOffer>> ReadOffersAsync(CancellationToken ct);
     Task<IReadOnlyList<ActivitySignupRunFact>> ReadRunsAsync(int? excludedParticipantId, CancellationToken ct);
     Task LockRunsAsync(IEnumerable<int> scheduleIds, CancellationToken ct);
-    void StageReviewedWishes(int participantId, IReadOnlyCollection<ReviewedActivityWish> reviewed,
-        IReadOnlySet<int> offeredScheduleIds, IReadOnlyList<ActivitySignupWish> wanted);
 }

@@ -13,6 +13,7 @@ internal sealed class ActivitiesDbContext(DbContextOptions<ActivitiesDbContext> 
     internal DbSet<Activity> Activities => Set<Activity>();
     internal DbSet<Schedule> Schedules => Set<Schedule>();
     internal DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
+    internal DbSet<ScheduleSignup> ScheduleSignups => Set<ScheduleSignup>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -48,6 +49,14 @@ internal sealed class ActivitiesDbContext(DbContextOptions<ActivitiesDbContext> 
             .WithMany()
             .HasForeignKey(schedule => schedule.BriefingRoomId)
             .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ActivityParticipantReference>().ToTable("participants", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<ScheduleSignup>(signup =>
+        {
+            signup.HasKey(s => new { s.ParticipantId, s.ScheduleId, s.Role });
+            signup.HasOne(s => s.Participant).WithMany().HasForeignKey(s => s.ParticipantId).OnDelete(DeleteBehavior.Cascade);
+            signup.HasOne(s => s.Schedule).WithMany(s => s.Signups).HasForeignKey(s => s.ScheduleId).OnDelete(DeleteBehavior.Restrict);
+            signup.Property(s => s.Role).HasConversion<string>();
+        });
         modelBuilder.ApplyConfiguration(new ActivityArtworkConfiguration());
         modelBuilder.Entity<ActivitySettings>(settings =>
         {

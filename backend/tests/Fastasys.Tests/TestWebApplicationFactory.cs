@@ -26,6 +26,7 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
             services.AddScoped<IFoodSignupWrites, InMemoryFoodSignupWrites>();
             InMemoryWearWrites.Register(services);
             InMemoryHeroWrites.Register(services);
+            ActivityWishTestServices.Register(services);
         });
     }
 }
