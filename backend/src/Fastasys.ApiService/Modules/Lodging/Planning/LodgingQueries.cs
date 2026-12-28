@@ -10,10 +10,10 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Modules.Lodging.Planning;
 
-public sealed class LodgingQueries(FastasysDbContext db, IOptions<ConventionOptions> convention, IRoomLodgingFacts roomFacts, ITicketLodgingFacts ticketFacts, IParticipantLodgingFacts participantFacts) : ILodgingReadFacts
+public sealed class LodgingQueries(FastasysDbContext db, IOptions<ConventionOptions> convention, IRoomLodgingFacts roomFacts, ITicketLodgingFacts ticketFacts, IParticipantLodgingFacts participantFacts) : ILodgingReadFacts, ILodgingPlanningFacts
 {
-    internal Task<LodgingCalendar> CalendarAsync(CancellationToken ct) => LodgingPlanner.ReadCalendar(db, ticketFacts, convention.Value, ct);
-    internal Task<LodgingSnapshot> SnapshotAsync(LodgingCalendar calendar, CancellationToken ct) => LodgingPlanner.Snapshot(db, roomFacts, ticketFacts, participantFacts, calendar, ct);
+    public Task<LodgingCalendar> CalendarAsync(CancellationToken ct) => LodgingPlanner.ReadCalendar(db, ticketFacts, convention.Value, ct);
+    public Task<LodgingSnapshot> SnapshotAsync(LodgingCalendar calendar, CancellationToken ct) => LodgingPlanner.Snapshot(db, roomFacts, ticketFacts, participantFacts, calendar, ct);
     public async Task<LodgingSnapshot> ReadPlannerAsync(CancellationToken ct) => await SnapshotAsync(await CalendarAsync(ct), ct);
     public async Task<LodgingConflict[]> ReadConflictsAsync(CancellationToken ct) => await LodgingPlanner.FindConflicts(db, roomFacts, (await CalendarAsync(ct)).Nights, ct);
     public async Task<LodgingConflict[]> ReadCapacityImpactAsync(int roomId, int proposedCapacity, CancellationToken ct) =>

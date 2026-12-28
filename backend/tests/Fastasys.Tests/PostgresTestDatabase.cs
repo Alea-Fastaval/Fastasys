@@ -1,3 +1,4 @@
+using Fastasys.Modules.Lodging.Persistence;
 using Fastasys.Modules.Rooms.Persistence;
 using Fastasys.Modules.Wear.Persistence;
 using Fastasys.Modules.Food.Persistence;
@@ -81,6 +82,8 @@ internal sealed class PostgresTestDatabase(string connectionString, string name)
     internal DbContextOptions<WearDbContext> WearOptions => ModuleOptions<WearDbContext>(WearDbContext.HistoryTable);
 
     internal DbContextOptions<RoomsDbContext> RoomsOptions => ModuleOptions<RoomsDbContext>(RoomsDbContext.HistoryTable);
+
+    internal DbContextOptions<LodgingDbContext> LodgingOptions => ModuleOptions<LodgingDbContext>(LodgingDbContext.HistoryTable);
 
     private DbContextOptions<T> ModuleOptions<T>(string historyTable) where T : DbContext
     {

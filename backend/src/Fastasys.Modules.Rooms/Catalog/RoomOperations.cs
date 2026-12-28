@@ -1,3 +1,4 @@
+using Fastasys.Persistence;
 using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Fastasys.Modules.Rooms.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,7 @@ public interface IRoomOperations
     Task<RoomDeleteStatus> DeleteAsync(int id, CancellationToken ct);
 }
 
-internal sealed class RoomOperations(RoomsDbContext db, IRoomWriteScope writeScope, RoomContextScope contexts, IRoomActivityProjection activityProjection) : IRoomOperations
+internal sealed class RoomOperations(RoomsDbContext db, IRoomLodgingWriteScope writeScope, RoomContextScope contexts, IRoomActivityProjection activityProjection) : IRoomOperations
 {
     public async Task<IReadOnlyList<RoomDto>> ListAsync(CancellationToken ct)
     {

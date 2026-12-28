@@ -52,7 +52,6 @@ internal static class CommittedAudit
                 Activity => "activity",
                 ActivityArtwork => "activityArtwork",
                 Schedule => "schedule",
-                LodgingAssignment => LodgingAssignmentType,
                 Run => "team",
                 RunSeat => "teamSeat",
                 User
@@ -139,10 +138,6 @@ internal static class CommittedAudit
             [
                 (nameof(RunSeat.Role), "role"),
                 (nameof(RunSeat.ParticipantId), "participant"),
-            ],
-            LodgingAssignment =>
-            [
-                (nameof(LodgingAssignment.RoomId), "room"),
             ],
             User =>
             [

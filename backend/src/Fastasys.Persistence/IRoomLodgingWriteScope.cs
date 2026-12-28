@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore.Storage;
 
-namespace Fastasys.ApiService.Modules.Rooms.Catalog;
+namespace Fastasys.Persistence;
 
-public interface IRoomWriteScope
+public interface IRoomLodgingWriteScope
 {
     Task<IDbContextTransaction?> BeginAsync(CancellationToken ct);
 }
