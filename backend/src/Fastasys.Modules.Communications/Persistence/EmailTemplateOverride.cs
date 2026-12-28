@@ -1,6 +1,6 @@
-namespace Fastasys.ApiService.Data.Entities;
+namespace Fastasys.Modules.Communications.Persistence;
 
-public sealed class EmailTemplateOverride
+internal sealed class EmailTemplateOverride
 {
     public required string Key { get; set; }
     public required string Language { get; set; }

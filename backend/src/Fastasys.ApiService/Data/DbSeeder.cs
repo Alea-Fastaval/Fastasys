@@ -6,7 +6,7 @@ namespace Fastasys.ApiService.Data;
 
 public static class DbSeeder
 {
-    public static bool Seed(FastasysDbContext db)
+    public static int? Seed(FastasysDbContext db)
     {
         // Roles & Privileges
         var adminRole = db.Roles.FirstOrDefault(r => r.Name == "Admin");
@@ -298,28 +298,9 @@ public static class DbSeeder
                 new Room { Name = "Brætspilshallen", Location = "Hovedbygningen", Capacity = 100, Description = "Large open hall for board games." }
             );
 
-            // Demo Communication: Newsletters & Tickets
-            db.Newsletters.Add(new Newsletter
-            {
-                Subject = "Velkommen til Fastaval 2026!",
-                Body = "Information om program, spilafvikling og Hero Force / Heltestyrken vagter.",
-                CreatedAt = DateTime.UtcNow.AddDays(-5),
-                SentAt = DateTime.UtcNow.AddDays(-5),
-                RecipientCount = 2
-            });
-
-            db.Tickets.Add(new Ticket
-            {
-                Title = "Glemt kodeord til tilmelding",
-                Description = "Kan ikke nulstille min adgangskode via email.",
-                Status = TicketStatus.Open,
-                CreatedById = adminUser.Id,
-                CreatedAt = DateTime.UtcNow.AddHours(-6)
-            });
-
             db.SaveChanges();
         }
-        return seedDemo;
+        return seedDemo ? adminUser.Id : null;
     }
 
     // If there is already a role named `roleName` then do nothing.

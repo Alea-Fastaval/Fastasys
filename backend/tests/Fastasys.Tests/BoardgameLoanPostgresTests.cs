@@ -18,7 +18,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Fastasys.Tests;
@@ -49,7 +48,7 @@ public sealed class BoardgameLoanPostgresTests
 
         await Assert.ThrowsAsync<Npgsql.PostgresException>(() => module.Database.MigrateAsync(ct));
         Assert.Empty(await module.Database.GetAppliedMigrationsAsync(ct));
-        await legacy.Database.MigrateAsync(ct);
+        await legacy.GetService<IMigrator>().MigrateAsync(transfer, ct);
         await module.Database.MigrateAsync(ct);
         Assert.Single(await module.Database.GetAppliedMigrationsAsync(ct));
         Assert.False(legacy.Database.HasPendingModelChanges());
@@ -59,14 +58,16 @@ public sealed class BoardgameLoanPostgresTests
         Assert.Empty(migration.UpOperations);
         Assert.Empty(migration.DownOperations);
         var target = legacy.GetService<IModelRuntimeInitializer>().Initialize(migration.TargetModel, designTime: true);
-        Assert.False(legacy.GetService<IMigrationsModelDiffer>().HasDifferences(
-            target.GetRelationalModel(), legacy.GetService<IDesignTimeModel>().Model.GetRelationalModel()));
+        Assert.Null(target.FindEntityType("Fastasys.ApiService.Data.Entities.Boardgame"));
+        Assert.Null(target.FindEntityType("Fastasys.ApiService.Data.Entities.BoardgameLoan"));
+        Assert.Null(target.FindEntityType("Fastasys.ApiService.Data.Entities.LoanItem"));
+        Assert.NotNull(target.FindEntityType("Fastasys.ApiService.Data.Entities.Newsletter"));
         await AssertPreserved();
 
         await module.GetService<IMigrator>().MigrateAsync("0", ct);
         await legacy.GetService<IMigrator>().MigrateAsync(previous, ct);
         await AssertPreserved();
-        await legacy.Database.MigrateAsync(ct);
+        await legacy.GetService<IMigrator>().MigrateAsync(transfer, ct);
         await module.Database.MigrateAsync(ct);
         await module.Database.MigrateAsync(ct);
         await AssertPreserved();

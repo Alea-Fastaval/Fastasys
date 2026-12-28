@@ -81,11 +81,6 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
     public DbSet<Sale> Sales => Set<Sale>();
 
 
-    public DbSet<EmailTemplateOverride> EmailTemplateOverrides => Set<EmailTemplateOverride>();
-    public DbSet<Newsletter> Newsletters => Set<Newsletter>();
-    public DbSet<Ticket> Tickets => Set<Ticket>();
-    public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
-    public DbSet<SmsLog> SmsLogs => Set<SmsLog>();
 
     public DbSet<SignupFormPage> SignupFormPages => Set<SignupFormPage>();
     public DbSet<SignupConfigModule> SignupConfigModules => Set<SignupConfigModule>();
@@ -218,17 +213,6 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
             settings.Property(s => s.SignupStartLocal).HasColumnType("timestamp without time zone");
             settings.Property(s => s.JuniorSignupStart).HasColumnType("timestamp without time zone");
             settings.HasData(new SignupSettings());
-        });
-
-        modelBuilder.Entity<EmailTemplateOverride>(template =>
-        {
-            template.ToTable("email_template_overrides");
-            template.HasKey(t => new { t.Key, t.Language });
-            template.Property(t => t.Key).HasMaxLength(100);
-            template.Property(t => t.Language).HasMaxLength(2);
-            template.Property(t => t.Subject).HasMaxLength(200);
-            template.Property(t => t.Body).HasMaxLength(20000);
-            template.Property(t => t.Revision).IsConcurrencyToken();
         });
 
         // Composite Keys & Junction Tables (Provider agnostic)

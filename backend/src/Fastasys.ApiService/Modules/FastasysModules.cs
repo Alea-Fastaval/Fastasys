@@ -3,7 +3,7 @@ using Fastasys.ApiService.Data;
 using Microsoft.EntityFrameworkCore;
 using Fastasys.Modules.AnnualCalendar;
 using Fastasys.Modules.Boardgames;
-using Fastasys.ApiService.Modules.Communications;
+using Fastasys.Modules.Communications;
 using Fastasys.ApiService.Modules.Finance;
 using Fastasys.ApiService.Modules.OrganizerAreas;
 using Fastasys.ApiService.Modules.Payments;
@@ -48,5 +48,6 @@ public static class FastasysModules
         await services.GetRequiredService<FastasysDbContext>().Database.MigrateAsync(ct);
         await services.MigrateAnnualCalendarAsync(ct);
         await services.MigrateBoardgamesAsync(ct);
+        await services.MigrateCommunicationsAsync(ct);
     }
 }

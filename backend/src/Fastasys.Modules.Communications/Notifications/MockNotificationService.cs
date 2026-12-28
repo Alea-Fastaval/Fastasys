@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+
 namespace Fastasys.ApiService.Modules.Communications.Notifications;
 
 // Simulated events retain status only, never the submitted address, phone, subject or content.

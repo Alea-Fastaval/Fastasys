@@ -1,3 +1,4 @@
+using Fastasys.Modules.Communications.Persistence;
 using Fastasys.Modules.Boardgames.Persistence;
 using System.Runtime.CompilerServices;
 using Fastasys.ApiService.Data;
@@ -42,6 +43,17 @@ internal sealed class PostgresTestDatabase(string connectionString, string name)
         {
             var options = new DbContextOptionsBuilder<BoardgamesDbContext>();
             BoardgamesDbContext.ConfigurePostgres(options,
+                new NpgsqlConnectionStringBuilder(connectionString) { Database = name, Pooling = false }.ConnectionString);
+            return options.Options;
+        }
+    }
+
+    internal DbContextOptions<CommunicationsDbContext> CommunicationsOptions
+    {
+        get
+        {
+            var options = new DbContextOptionsBuilder<CommunicationsDbContext>();
+            CommunicationsDbContext.ConfigurePostgres(options,
                 new NpgsqlConnectionStringBuilder(connectionString) { Database = name, Pooling = false }.ConnectionString);
             return options.Options;
         }
@@ -120,6 +132,8 @@ public sealed class PostgresTemplateFixture : IAsyncDisposable
                 await calendar.Database.MigrateAsync(CancellationToken.None);
             await using (var boardgames = new BoardgamesDbContext(database.BoardgamesOptions))
                 await boardgames.Database.MigrateAsync(CancellationToken.None);
+            await using (var communications = new CommunicationsDbContext(database.CommunicationsOptions))
+                await communications.Database.MigrateAsync(CancellationToken.None);
             await database.PreventConnectionsAsync();
             return database;
         }
