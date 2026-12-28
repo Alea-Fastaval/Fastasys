@@ -27,6 +27,7 @@ import { catchError, forkJoin, map, of, switchMap, throwError, type Observable }
 import {
   ParticipantSignupApi,
   type SignupActivity,
+  type SignupFoodServing,
   type SignupIssue,
   type SignupLanguage,
   type SignupRun,
@@ -36,6 +37,8 @@ import {
   checked,
   childLodgingPolicy,
   conventionDays,
+  configuredModule,
+  dayLabel,
   display,
   draftFrom,
   flag,
@@ -64,6 +67,8 @@ interface PreviewConfig {
   activities: SignupActivity[];
   runs: SignupRun[];
   hero: JsonObject;
+  food: SignupFoodServing[];
+  activityConfig: JsonObject;
   main: JsonObject;
 }
 
@@ -84,6 +89,8 @@ export class SignupPreviewComponent {
   protected readonly session = inject(ParticipantSignupSession);
   protected readonly lang = signal<SignupLanguage>('da');
   protected readonly draft = signal<PreviewDraft>({});
+  protected readonly activityDay = signal('');
+  protected readonly loadedFoodUnavailable = signal(false);
   protected readonly prior = signal<JsonObject>({});
   protected readonly fetched = signal<PreviewConfig | null>(null);
   protected readonly failed = signal(false);
@@ -99,7 +106,7 @@ export class SignupPreviewComponent {
     if (!data) return [];
     const dates = conventionDays(data.status.conventionStart, data.status.conventionEnd);
     return data.pages.map(page =>
-      makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang(), data.main),
+      makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang(), data.main, data),
     );
   });
   protected readonly activePages = computed(() => this.pages().filter(page => reachable(this.visibility(page.data))));
@@ -117,12 +124,18 @@ export class SignupPreviewComponent {
     () =>
       this.activePages().filter(page => page.key !== this.currentPage()?.key && this.visited().has(page.key)).length,
   );
+  protected readonly foodReplacementUnsafe = computed(
+    () =>
+      this.loadedFoodUnavailable() &&
+      this.pages().some(page => page.key === 'food' && this.visibility(page.data) === 'normal'),
+  );
   protected readonly canWrite = computed(
     () =>
       !this.staffPreview &&
       this.fetched()?.status.isSignupOpen === true &&
       this.activePages().length > 0 &&
-      !this.hasUnsupported(),
+      !this.hasUnsupported() &&
+      !this.foodReplacementUnsafe(),
   );
   protected readonly hasUnsupported = computed(() =>
     this.pages().some(
@@ -170,6 +183,23 @@ export class SignupPreviewComponent {
       if (current.kind === 'confirmed') this.focusAfterRender('signup-confirmed');
       if (current.kind === 'loaded') {
         untracked(() => {
+          const foodFields = this.pages().flatMap(page => page.sections.flatMap(section => section.fields));
+          this.loadedFoodUnavailable.set(
+            current.prefill.warnings.some(warning => warning.type === 'unknown_food') ||
+              Object.entries(current.prefill.signup).some(
+                ([key, value]) =>
+                  key.startsWith('food:') &&
+                  !foodFields.some(
+                    field =>
+                      field.id === key &&
+                      field.options.some(
+                        option =>
+                          option.value ===
+                          (typeof value === 'string' || typeof value === 'number' ? String(value) : ''),
+                      ),
+                  ),
+              ),
+          );
           this.prior.set(current.prefill.signup);
           this.draft.set(draftFrom(this.pages(), current.prefill.signup));
           this.editId.set(current.prefill.id);
@@ -209,19 +239,23 @@ export class SignupPreviewComponent {
             pages: of(definitions),
             activities: this.api.activities(),
             hero: this.optionalConfig('hero'),
+            food: configuredModule(definitions, 'food') ? this.api.food() : of([]),
+            activityConfig: configuredModule(definitions, 'activities') ? this.api.config('activities') : of({}),
             main: this.optionalConfig('main'),
           }),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: ({ status, pages, activities, hero, main }) => {
+        next: ({ status, pages, activities, hero, main, food, activityConfig }) => {
           this.fetched.set({
             status,
             pages,
             activities: activities.activities,
             runs: activities.runs,
             hero,
+            food,
+            activityConfig,
             main: this.staffPreview ? { ...main, junior_signup_open: true } : main,
           });
           this.draft.set(draftFrom(this.pages()));
@@ -233,6 +267,7 @@ export class SignupPreviewComponent {
   protected loadFrom(event: Event, id: Input, code: Input): void {
     event.preventDefault();
     if (this.staffPreview || this.busy() || this.finished()) return;
+    this.loadedFoodUnavailable.set(false);
     this.prior.set({});
     this.draft.set(draftFrom(this.pages()));
     this.editId.set(null);
@@ -244,6 +279,7 @@ export class SignupPreviewComponent {
 
   protected reset(): void {
     this.session.startNew();
+    this.loadedFoodUnavailable.set(false);
     this.prior.set({});
     this.draft.set(draftFrom(this.pages()));
     this.editId.set(null);
@@ -273,8 +309,21 @@ export class SignupPreviewComponent {
     if (leaving?.key !== key) this.rememberStep(leaving);
     if (this.state().kind === 'reviewed') this.session.invalidateReview();
     this.selectedKey.set(key);
+    if (leaving?.key !== key || issueId) this.activityDay.set('');
     this.element.nativeElement.querySelector('details.step-menu')?.removeAttribute('open');
     this.focusAfterRender(issueId ? (this.controlId(key, issueId) ?? 'signup-step-title') : 'signup-step-title');
+  }
+
+  protected daysForActivities(fields: PreviewField[]): string[] {
+    return [...new Set(fields.flatMap(field => (field.activityDay ? [field.activityDay] : [])))].sort();
+  }
+
+  protected activityDayLabel(day: string): string {
+    return dayLabel(day, this.lang());
+  }
+
+  protected showsActivity(field: PreviewField): boolean {
+    return !field.activityDay || !this.activityDay() || field.activityDay === this.activityDay();
   }
 
   protected hasStep(key: string): boolean {
@@ -443,6 +492,32 @@ export class SignupPreviewComponent {
       local && typeof local === 'object' && !Array.isArray(local) ? this.label(local[issue.type]) : '';
     if (explanation) return [this.label(field?.text), explanation].filter(Boolean).join(': ');
     const messages: Record<string, [string, string]> = {
+      exclusive_overlap: [
+        'Du har valgt to tidseksklusive aktiviteter med førsteprioritet, som overlapper. Vælg en anden prioritet for den ene.',
+        'Two time-exclusive first-priority activities overlap. Choose another priority for one of them.',
+      ],
+      unknown_food: [
+        'Et allerede bestilt måltid kan ikke vises i formularen.',
+        'An existing meal order cannot be represented in the form.',
+      ],
+      no_food: ['Det valgte måltid findes ikke længere.', 'The selected meal is no longer available.'],
+      full_run: [
+        'Der er ikke flere spillerpladser til denne afvikling.',
+        'This occurrence has no remaining player places.',
+      ],
+      no_game_masters: [
+        'Denne aktivitet tilbyder ikke spilleder- eller regelformidlerpladser.',
+        'This activity does not offer facilitator or game master places.',
+      ],
+      game_master_language: [
+        'Vælg et sprog, som passer med spillederens sprogkrav.',
+        'Choose a language meeting the game master language requirement.',
+      ],
+      game_master_age: [
+        'Du opfylder ikke alderskravet til spilledere.',
+        'You do not meet the age requirement for game masters.',
+      ],
+      age_min: ['Du opfylder ikke aktivitetens alderskrav.', 'You do not meet the activity age requirement.'],
       family_sleeping_required: [
         'Vælg FastaFamily med en ledsagende voksen for at købe overnatning til en deltager under 15 år. FastaFamily kræver overnatning alle dage.',
         'Choose FastaFamily with an accompanying adult to purchase accommodation for someone under 15. FastaFamily requires an all-nights accommodation ticket.',

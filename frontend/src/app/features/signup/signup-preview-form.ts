@@ -1,5 +1,5 @@
 import type { JsonObject, JsonValue } from '@shared/types/signup.types';
-import type { SignupLanguage, SignupActivity, SignupRun } from './participant-signup-api';
+import type { SignupLanguage, SignupActivity, SignupRun, SignupFoodServing } from './participant-signup-api';
 
 export interface PreviewField {
   id: string;
@@ -8,6 +8,7 @@ export interface PreviewField {
   data: JsonObject;
   options: { value: string; text: JsonValue; data: JsonObject }[];
   detail?: string;
+  activityDay?: string;
 }
 export interface PreviewSection {
   data: JsonObject;
@@ -53,7 +54,7 @@ export function lodgingCards(page: string, section: PreviewSection): LodgingCard
 export type PreviewDraft = Record<string, Record<string, string>>;
 
 const inputs = new Set(['text_input', 'text_area', 'checkbox', 'date', 'telephone', 'email', 'radio', 'select']);
-const providedModules = new Set(['hero', 'activities', 'pronouns', 'submit']);
+const providedModules = new Set(['hero', 'activities', 'food', 'pronouns', 'submit']);
 const asObject = (value: JsonValue | undefined): JsonObject | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
 const list = (value: JsonValue | undefined): JsonObject[] =>
@@ -88,6 +89,57 @@ function field(data: JsonObject): PreviewField {
   };
 }
 
+interface PreviewCatalogues {
+  food?: SignupFoodServing[];
+  activityConfig?: JsonObject;
+}
+
+export function configuredModule(pages: { data: JsonObject }[], module: string): boolean {
+  return pages.some(page => list(page.data['sections']).some(section => section['module'] === module));
+}
+
+function activityOptions(activity: SignupActivity, lang: SignupLanguage, config: JsonObject | undefined): JsonObject[] {
+  const choices = asObject(config?.['choices']);
+  const priorityLabels = asObject(choices?.['prio'])?.[lang];
+  // The number and numbering come from the server configuration, not a local fixed count.
+  const priorities = Array.isArray(priorityLabels)
+    ? priorityLabels.map((_, index) => ({
+        value: String(index + 1),
+        text: { da: index + 1 + '. prioritet', en: 'Priority ' + (index + 1) },
+      }))
+    : [];
+  if (!activity.hasGameMasters || priorities.length === 0) return priorities;
+
+  const boardGame = activity.type === 'BoardGame';
+  const role = boardGame ? { da: 'Regelformidler', en: 'Rules facilitator' } : { da: 'Spilleder', en: 'Game master' };
+  return [
+    ...priorities,
+    { value: String(priorities.length + 1), text: role },
+    {
+      value: String(priorities.length + 2),
+      text: { da: role.da + ' og 1. prioritet', en: role.en + ' and priority 1' },
+    },
+  ];
+}
+
+const mealNames = {
+  Breakfast: { da: 'Morgenmad', en: 'Breakfast' },
+  Lunch: { da: 'Frokost', en: 'Lunch' },
+  Dinner: { da: 'Aftensmad', en: 'Dinner' },
+};
+
+export function dayLabel(day: string, lang: SignupLanguage): string {
+  const date = new Date(day + 'T12:00:00Z');
+  return isNaN(date.valueOf())
+    ? day
+    : new Intl.DateTimeFormat(lang === 'da' ? 'da-DK' : 'en-GB', {
+        timeZone: 'Europe/Copenhagen',
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      }).format(date);
+}
+
 // A limited preview, not a replacement for the production signup module implementations.
 export function makePage(
   key: string,
@@ -98,6 +150,7 @@ export function makePage(
   dates: readonly string[],
   lang: SignupLanguage,
   config: JsonObject = {},
+  catalogues: PreviewCatalogues = {},
 ): PreviewPage {
   const formatter = new Intl.DateTimeFormat(lang === 'da' ? 'da-DK' : 'en-GB', {
     timeZone: 'Europe/Copenhagen',
@@ -158,9 +211,30 @@ export function makePage(
               no_submit_empty: true,
               type: 'select',
               text: { ...activity.title },
-              options: [1, 2, 3].map(n => ({ value: String(n), text: { da: n + '. prioritet', en: 'Priority ' + n } })),
+              options: activityOptions(activity, lang, catalogues.activityConfig),
             }),
             detail: times.join(' · '),
+            activityDay: run.day,
+          });
+        }
+      } else if (module === 'food') {
+        for (const serving of catalogues.food ?? []) {
+          const label = mealNames[serving.mealPeriod];
+          const start = new Date(serving.startsAt);
+          const end = new Date(serving.endsAt);
+          const validTimes = !isNaN(start.valueOf()) && !isNaN(end.valueOf());
+          fields.push({
+            ...field({
+              infosys_id: 'food:' + serving.id,
+              type: 'select',
+              no_submit_empty: true,
+              text: {
+                da: dayLabel(serving.date, 'da') + ' – ' + label.da,
+                en: dayLabel(serving.date, 'en') + ' – ' + label.en,
+              },
+              options: serving.foodTypes.map(food => ({ value: String(food.id), text: { ...food.name } })),
+            }),
+            detail: validTimes ? formatter.formatRange(start, end) : undefined,
           });
         }
       } else if (module === 'hero') {
