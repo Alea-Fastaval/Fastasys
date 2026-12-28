@@ -13,9 +13,6 @@ public static class BoardgamesModule
         services.AddModuleDbContext<BoardgamesDbContext>(BoardgamesDbContext.HistoryTable, "BoardgamesFallback")
             .AddScoped<IBoardgames, BoardgameOperations>();
 
-    public static Task MigrateBoardgamesAsync(this IServiceProvider services, CancellationToken ct = default) =>
-        services.GetRequiredService<BoardgamesDbContext>().Database.MigrateAsync(ct);
-
     // Called only by the existing development-demo seed path.
     public static async Task SeedDemoBoardgamesAsync(this IServiceProvider services)
     {

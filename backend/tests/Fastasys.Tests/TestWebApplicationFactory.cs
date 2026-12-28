@@ -1,7 +1,5 @@
-using Fastasys.Modules.Communications.Persistence;
-using Fastasys.Modules.Boardgames.Persistence;
+using Microsoft.Extensions.Configuration;
 using Fastasys.ApiService.Data;
-using Fastasys.Modules.AnnualCalendar.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -16,13 +14,12 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Testing:DatabaseName"] = databaseName }));
         // Change only the test database name; keep the API's actual DbContext configuration
         // (including interceptors) and let explicit PostgreSQL hosts override it as before.
         builder.ConfigureTestServices(services =>
             services.AddDbContext<FastasysDbContext>(options => options.UseInMemoryDatabase(databaseName))
-                .AddDbContext<AnnualCalendarDbContext>(options => options.UseInMemoryDatabase(databaseName + "_Calendar"))
-                .AddDbContext<BoardgamesDbContext>(options => options.UseInMemoryDatabase(databaseName + "_Boardgames"))
-                .AddDbContext<CommunicationsDbContext>(options => options.UseInMemoryDatabase(databaseName + "_Communications"))
         );
     }
 }

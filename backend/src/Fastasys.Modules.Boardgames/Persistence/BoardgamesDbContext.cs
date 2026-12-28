@@ -1,4 +1,3 @@
-using Fastasys.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.Modules.Boardgames.Persistence;
@@ -23,7 +22,4 @@ internal sealed class BoardgamesDbContext(DbContextOptions<BoardgamesDbContext> 
             entity.Property(row => row.Nickname).HasMaxLength(256);
         });
     }
-
-    internal static void ConfigurePostgres(DbContextOptionsBuilder options, string connectionString) =>
-        ModuleDbContexts.ConfigurePostgres(options, connectionString, HistoryTable);
 }

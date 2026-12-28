@@ -1,4 +1,3 @@
-using Fastasys.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.Modules.Communications.Persistence;
@@ -30,7 +29,4 @@ internal sealed class CommunicationsDbContext(DbContextOptions<CommunicationsDbC
             template.Property(t => t.Revision).IsConcurrencyToken();
         });
     }
-
-    internal static void ConfigurePostgres(DbContextOptionsBuilder options, string connectionString) =>
-        ModuleDbContexts.ConfigurePostgres(options, connectionString, HistoryTable);
 }

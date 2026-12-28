@@ -1,3 +1,4 @@
+using Fastasys.Persistence;
 using Fastasys.Modules.Boardgames.Contracts;
 using Fastasys.Modules.Boardgames.Loans;
 using Fastasys.Modules.Boardgames.Persistence;
@@ -182,7 +183,7 @@ public sealed class BoardgameLoanPostgresTests
             services.RemoveAll<IDbContextOptionsConfiguration<BoardgamesDbContext>>();
             services.AddDbContext<BoardgamesDbContext>(options =>
             {
-                BoardgamesDbContext.ConfigurePostgres(options, database.Options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString!);
+                ModuleDbContexts.ConfigurePostgres(options, database.ConnectionString, BoardgamesDbContext.HistoryTable);
                 options.AddInterceptors(historyQuery);
             });
         }));
