@@ -1,5 +1,6 @@
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.ReadProjections.OrganizerAreas;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +26,7 @@ internal sealed class OrganizerAreaFacts(FastasysDbContext db) : IOrganizerAreaF
         Facts(db.OrganizerAreas.AsNoTracking().Where(area => area.Id == areaId)).SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<AreaMembership>> ReadMembershipsAsync(int userId, int year, CancellationToken ct) =>
-        await db.Set<OrganizerAreaAssignment>().AsNoTracking()
+        await db.Set<AreaMembershipReference>().AsNoTracking()
             .Where(row => row.Year == year && row.UserId == userId && !row.IsHagContact)
             .Select(row => new AreaMembership(row.AreaId, row.IsOrganizer)).Distinct().ToListAsync(ct);
 

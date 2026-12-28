@@ -1,9 +1,9 @@
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Fastasys.ApiService.Data.Entities;
+namespace Fastasys.Modules.OrganizerAreas.Persistence;
 
 [Table("organizer_area_years")]
-public class OrganizerAreaYear
+internal sealed class OrganizerAreaYear
 {
     public int AreaId { get; set; }
     public OrganizerArea Area { get; set; } = null!;
@@ -14,7 +14,7 @@ public class OrganizerAreaYear
 }
 
 [Table("organizer_area_assignments")]
-public class OrganizerAreaAssignment
+internal sealed class OrganizerAreaAssignment
 {
     public int Id { get; set; }
     public int AreaId { get; set; }
@@ -23,4 +23,20 @@ public class OrganizerAreaAssignment
     public bool IsOrganizer { get; set; }
     public int? UserId { get; set; }
     public string Name { get; set; } = string.Empty;
+}
+
+[Table("organizer_areas")]
+internal sealed class OrganizerArea
+{
+    public int Id { get; set; }
+    public string NameDanish { get; set; } = string.Empty;
+    public string? NameEnglish { get; set; }
+    public string? Subcategory { get; set; }
+    public string? AreaEmail { get; set; }
+    public bool IsArchived { get; set; }
+}
+
+internal sealed class AreaUser
+{
+    public int Id { get; set; }
 }

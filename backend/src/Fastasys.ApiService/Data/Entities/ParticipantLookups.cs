@@ -38,8 +38,7 @@ public class ParticipantCategory
 }
 
 /// <summary>
-/// An organizer area (the previous system: organizer_categories, the participant's work_area). The list was given by the user
-/// on 2026-11-11 without English names.
+/// Read-only organizer area projection for legacy participant and finance navigation. OrganizerAreas owns writes.
 /// </summary>
 [Table("organizer_areas")]
 public class OrganizerArea
