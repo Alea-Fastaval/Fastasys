@@ -22,6 +22,120 @@ namespace Fastasys.Modules.HeroForce.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroForceCategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AvailabilityCategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ColorHex")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AvailabilityCategoryId")
+                        .IsUnique();
+
+                    b.ToTable("HeroForceCategories");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroForceShift", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("EndTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MaxParticipants")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MeetingPlace")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int?>("StaffingRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("UsesTaskStart")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("StaffingRequestId");
+
+                    b.ToTable("HeroForceShifts");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroForceShiftParticipant", b =>
+                {
+                    b.Property<int>("ShiftId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("SignedUpAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ShiftId", "ParticipantId");
+
+                    b.ToTable("HeroForceShiftParticipants");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroOrganizerAreaReference", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.HasKey("Id");
+
+                    b.ToTable("organizer_areas", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroParticipantReference", b =>
                 {
                     b.Property<int>("Id")
@@ -36,6 +150,52 @@ namespace Fastasys.Modules.HeroForce.Persistence.Migrations
                         {
                             t.ExcludeFromMigrations();
                         });
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroStaffingRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("EndTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MeetingPlace")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int>("OrganizerAreaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequestedParticipants")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizerAreaId");
+
+                    b.ToTable("HeroStaffingRequests");
                 });
 
             modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroTaskCategory", b =>
@@ -95,6 +255,54 @@ namespace Fastasys.Modules.HeroForce.Persistence.Migrations
                     b.ToTable("participant_hero_availability");
                 });
 
+            modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroForceCategory", b =>
+                {
+                    b.HasOne("Fastasys.Modules.HeroForce.Persistence.HeroTaskCategory", "AvailabilityCategory")
+                        .WithMany()
+                        .HasForeignKey("AvailabilityCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AvailabilityCategory");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroForceShift", b =>
+                {
+                    b.HasOne("Fastasys.Modules.HeroForce.Persistence.HeroForceCategory", "Category")
+                        .WithMany("Shifts")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.Modules.HeroForce.Persistence.HeroStaffingRequest", "StaffingRequest")
+                        .WithMany()
+                        .HasForeignKey("StaffingRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Category");
+
+                    b.Navigation("StaffingRequest");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroForceShiftParticipant", b =>
+                {
+                    b.HasOne("Fastasys.Modules.HeroForce.Persistence.HeroForceShift", "Shift")
+                        .WithMany("Participants")
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Shift");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroStaffingRequest", b =>
+                {
+                    b.HasOne("Fastasys.Modules.HeroForce.Persistence.HeroOrganizerAreaReference", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizerAreaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.ParticipantHeroAvailability", b =>
                 {
                     b.HasOne("Fastasys.Modules.HeroForce.Persistence.HeroTaskCategory", "Category")
@@ -111,6 +319,16 @@ namespace Fastasys.Modules.HeroForce.Persistence.Migrations
                     b.Navigation("Category");
 
                     b.Navigation("Participant");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroForceCategory", b =>
+                {
+                    b.Navigation("Shifts");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.HeroForce.Persistence.HeroForceShift", b =>
+                {
+                    b.Navigation("Participants");
                 });
 #pragma warning restore 612, 618
         }

@@ -11,8 +11,7 @@ internal static class HeroForceModule
 {
     public static IServiceCollection AddHeroForceModule(this IServiceCollection services) =>
         services.AddHeroPersistence()
-            .AddScoped<AssignmentOperation>()
-            .AddScoped<UpdateHeroShift>()
+            .AddScoped<IHeroProgrammeFacts, HeroProgrammeFacts>()
             .AddScoped<HeroShiftAttendance>()
             .AddScoped<IHeroAssignmentPeriods, HeroShiftFacts>()
             .AddScoped<IHeroShiftFacts, HeroShiftFacts>()

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.HeroForce.Shifts;
 using Fastasys.ApiService.Modules.HeroForce.Availability;
 using System.ComponentModel.DataAnnotations;
 using Fastasys.ApiService.Data;
@@ -19,22 +20,13 @@ public sealed record CreateHeroCategory(
     [StringLength(64)] string? NameEnglish
 );
 
-public sealed record CreateCoordinatedHeroShift(
-    int CategoryId,
-    [Required, StringLength(120)] string Title,
-    DateTimeOffset Start,
-    DateTimeOffset End,
-    [Range(1, 200)] int Capacity,
-    [StringLength(120)] string? MeetingPlace = null
-);
-
 public sealed record AssignHeroParticipant(int ParticipantId);
 
 [ApiController]
 [Route("api/hero-force/coordination")]
 [Authorize(Policy = "HeroForceManagement")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentOperation assignParticipant, UpdateHeroShift updateShift, IOrganizerAreaFacts areas, HeroShiftAttendance attendance, IParticipantEligibility participants, IHeroAvailabilityEditor availability) : ControllerBase
+public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentOperation assignParticipant, UpdateHeroShift updateShift, IOrganizerAreaFacts areas, HeroShiftAttendance attendance, IParticipantEligibility participants, IHeroAvailabilityEditor availability, IHeroShiftOperations shifts) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Overview(CancellationToken ct)
@@ -154,49 +146,14 @@ public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentO
     [HttpPost("shifts")]
     public async Task<IActionResult> CreateShift(CreateCoordinatedHeroShift request, CancellationToken ct)
     {
-        var title = request.Title.Trim();
-        if (!HeroShiftTiming.IsValid(request.Start.UtcDateTime, request.End.UtcDateTime) || request.Capacity is < 1 or > 200 || title.Length is < 1 or > 120)
-            return BadRequest();
-        var taskCategory = await db.HeroTaskCategories.FindAsync([request.CategoryId], ct);
-        if (taskCategory is null)
-            return NotFound();
-
-        var category = await db.HeroForceCategories.SingleOrDefaultAsync(
-            c => c.AvailabilityCategoryId == request.CategoryId,
-            ct
-        );
-        if (category is null)
+        var result = await shifts.CreateCoordinatedAsync(request, ct);
+        return result.Status switch
         {
-            category = new HeroForceCategory
-            {
-                Name = taskCategory.NameDanish,
-                AvailabilityCategory = taskCategory,
-                ColorHex = "#3f51b5",
-            };
-        }
-
-        db.HeroForceShifts.Add(
-            new HeroForceShift
-            {
-                Category = category,
-                Title = title,
-                StartTime = request.Start.UtcDateTime,
-                EndTime = request.End.UtcDateTime,
-                MaxParticipants = request.Capacity,
-                UsesTaskStart = true,
-                MeetingPlace = request.MeetingPlace?.Trim() ?? string.Empty,
-            }
-        );
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException ex)
-            when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            return Conflict(new { code = "retry" });
-        }
-        return NoContent();
+            HeroShiftWriteStatus.Saved => NoContent(),
+            HeroShiftWriteStatus.NotFound => NotFound(),
+            HeroShiftWriteStatus.Conflict => Conflict(new { code = result.Error }),
+            _ => BadRequest(),
+        };
     }
 
     [HttpPut("shifts/{shiftId:int}")]
@@ -245,11 +202,7 @@ public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentO
     [HttpDelete("shifts/{shiftId:int}/assignments/{participantId:int}")]
     public async Task<IActionResult> Unassign(int shiftId, int participantId, CancellationToken ct)
     {
-        var assignment = await db.HeroForceShiftParticipants.FindAsync([shiftId, participantId], ct);
-        if (assignment is null)
-            return NoContent();
-        db.HeroForceShiftParticipants.Remove(assignment);
-        await db.SaveChangesAsync(ct);
+        await shifts.UnassignAsync(shiftId, participantId, ct);
         return NoContent();
     }
 }

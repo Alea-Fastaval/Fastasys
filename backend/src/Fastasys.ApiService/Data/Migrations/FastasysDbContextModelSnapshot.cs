@@ -1920,7 +1920,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("AvailabilityCategoryId")
                         .IsUnique();
 
-                    b.ToTable("HeroForceCategories");
+                    b.ToTable("HeroForceCategories", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroForceShift", b =>
@@ -1968,7 +1971,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("StaffingRequestId");
 
-                    b.ToTable("HeroForceShifts");
+                    b.ToTable("HeroForceShifts", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroForceShiftParticipant", b =>
@@ -1987,7 +1993,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("ShiftId", "ParticipantId");
 
-                    b.ToTable("HeroForceShiftParticipants");
+                    b.ToTable("HeroForceShiftParticipants", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroStaffingRequest", b =>
@@ -2033,7 +2042,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("OrganizerAreaId");
 
-                    b.ToTable("HeroStaffingRequests");
+                    b.ToTable("HeroStaffingRequests", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroTaskCategory", b =>
