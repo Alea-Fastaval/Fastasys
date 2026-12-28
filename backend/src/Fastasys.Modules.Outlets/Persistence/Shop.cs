@@ -1,6 +1,6 @@
-namespace Fastasys.ApiService.Data.Entities;
+namespace Fastasys.Modules.Outlets.Persistence;
 
-public class SalesOutlet
+internal sealed class SalesOutlet
 {
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
@@ -10,22 +10,22 @@ public class SalesOutlet
     public ICollection<SalesOutletMember> Members { get; set; } = new List<SalesOutletMember>();
 }
 
-public enum SalesOutletRole
+internal enum SalesOutletRole
 {
     Viewer,
     Manager,
 }
 
-public class SalesOutletMember
+internal sealed class SalesOutletMember
 {
     public int OutletId { get; set; }
     public SalesOutlet Outlet { get; set; } = null!;
     public int UserId { get; set; }
-    public User User { get; set; } = null!;
+    public OutletUser User { get; set; } = null!;
     public SalesOutletRole Role { get; set; }
 }
 
-public class Product
+internal sealed class Product
 {
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
@@ -39,17 +39,28 @@ public class Product
     public SalesOutlet Outlet { get; set; } = null!;
     public string? Sku { get; set; }
 
-    public virtual ICollection<Sale> Sales { get; set; } = new List<Sale>();
+    public ICollection<Sale> Sales { get; set; } = new List<Sale>();
 }
 
-public class Sale
+internal sealed class Sale
 {
     public int Id { get; set; }
     public int ProductId { get; set; }
-    public virtual Product Product { get; set; } = null!;
+    public Product Product { get; set; } = null!;
     public int? ParticipantId { get; set; }
-    public virtual Participant? Participant { get; set; }
+    public OutletParticipant? Participant { get; set; }
     public int Quantity { get; set; } = 1;
     public decimal TotalAmount { get; set; }
     public DateTime SaleDate { get; set; } = DateTime.UtcNow;
+}
+
+// Principal keys are read-only and excluded from module migrations.
+internal sealed class OutletUser
+{
+    public int Id { get; set; }
+}
+
+internal sealed class OutletParticipant
+{
+    public int Id { get; set; }
 }

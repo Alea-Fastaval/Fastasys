@@ -9,6 +9,7 @@ COPY backend/src/Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar
 COPY backend/src/Fastasys.Persistence/Fastasys.Persistence.csproj backend/src/Fastasys.Persistence/
 COPY backend/src/Fastasys.Modules.Boardgames/Fastasys.Modules.Boardgames.csproj backend/src/Fastasys.Modules.Boardgames/
 COPY backend/src/Fastasys.Modules.Communications/Fastasys.Modules.Communications.csproj backend/src/Fastasys.Modules.Communications/
+COPY backend/src/Fastasys.Modules.Outlets/Fastasys.Modules.Outlets.csproj backend/src/Fastasys.Modules.Outlets/
 COPY backend/tests/Fastasys.Tests/Fastasys.Tests.csproj backend/tests/Fastasys.Tests/
 RUN dotnet restore backend/tests/Fastasys.Tests/Fastasys.Tests.csproj && dotnet tool restore
 
@@ -18,6 +19,7 @@ COPY backend/src/Fastasys.Modules.AnnualCalendar/ backend/src/Fastasys.Modules.A
 COPY backend/src/Fastasys.Persistence/ backend/src/Fastasys.Persistence/
 COPY backend/src/Fastasys.Modules.Boardgames/ backend/src/Fastasys.Modules.Boardgames/
 COPY backend/src/Fastasys.Modules.Communications/ backend/src/Fastasys.Modules.Communications/
+COPY backend/src/Fastasys.Modules.Outlets/ backend/src/Fastasys.Modules.Outlets/
 COPY backend/tests/Fastasys.Tests/ backend/tests/Fastasys.Tests/
 RUN dotnet build backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --no-restore -c Release
 

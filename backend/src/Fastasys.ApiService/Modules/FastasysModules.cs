@@ -1,5 +1,7 @@
 using Fastasys.Persistence;
-using Fastasys.ApiService.Modules.Outlets;
+using Fastasys.Modules.Outlets;
+using Fastasys.ApiService.Modules.Outlets.Access;
+using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Data;
 using Microsoft.EntityFrameworkCore;
 using Fastasys.Modules.AnnualCalendar;
@@ -37,10 +39,11 @@ public static class FastasysModules
             .AddPaymentsModule()
             .AddOrganizerAreasModule()
             .AddFinanceModule()
-            .AddOutletsModule()
+            .AddScoped<IOutletUsers, OutletUsers>()
             .AddAnnualCalendarModule()
             .AddBoardgamesModule()
             .AddCommunicationsModule()
+            .AddOutletsModule()
             .AddScoped<ProgrammeConflicts>();
 
     // The deployed migration job and development startup share this explicit order.

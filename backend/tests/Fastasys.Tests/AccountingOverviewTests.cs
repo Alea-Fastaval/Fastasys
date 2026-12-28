@@ -1,3 +1,5 @@
+using Fastasys.Modules.Outlets.Persistence;
+using Fastasys.ApiService.Modules.Outlets.History;
 using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Modules.Finance.Reporting;
 using Fastasys.ApiService.Modules.Payments.Contracts;
@@ -22,10 +24,10 @@ public class AccountingOverviewTests
     private static FastasysDbContext MemoryDb() => new(new DbContextOptionsBuilder<FastasysDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
-    private static AccountingOverviewController Controller(FastasysDbContext db, string privilege)
+    private static AccountingOverviewController Controller(FastasysDbContext db, OutletsDbContext outlets, string privilege)
     {
         var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("privilege", privilege)], "test"));
-        return new AccountingOverviewController(db, ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantFoodPriceFacts>(db), ParticipantModuleTestServices.Resolve<IActivityPriceFacts>(db), ParticipantModuleTestServices.Resolve<IOutletAccountingFacts>(db))
+        return new AccountingOverviewController(db, ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantFoodPriceFacts>(db), ParticipantModuleTestServices.Resolve<IActivityPriceFacts>(db), new OutletSalesHistory(outlets))
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = user } },
         };
@@ -35,7 +37,8 @@ public class AccountingOverviewTests
     public async Task GeneralParticipantAccessDoesNotRevealTheAccountingReport()
     {
         await using var db = MemoryDb();
-        Assert.IsType<ForbidResult>((await Controller(db, "participant_view").Get(Ct)).Result);
+        await using var outlets = new OutletsDbContext(new DbContextOptionsBuilder<OutletsDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        Assert.IsType<ForbidResult>((await Controller(db, outlets, "participant_view").Get(Ct)).Result);
     }
 
     [Fact]
@@ -43,7 +46,8 @@ public class AccountingOverviewTests
     {
         await using var db = MemoryDb();
         await db.Database.EnsureCreatedAsync(Ct);
-        await VerifyFixture(db);
+        await using var outlets = new OutletsDbContext(new DbContextOptionsBuilder<OutletsDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        await VerifyFixture(db, outlets);
     }
 
     [PostgresFact]
@@ -51,10 +55,11 @@ public class AccountingOverviewTests
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        await VerifyFixture(db);
+        await using var outlets = new OutletsDbContext(database.OutletsOptions);
+        await VerifyFixture(db, outlets);
     }
 
-    private static async Task VerifyFixture(FastasysDbContext db)
+    private static async Task VerifyFixture(FastasysDbContext db, OutletsDbContext outlets)
     {
         var person = new Participant { FirstName = "Test", FinancialSupport = true, AmountPaid = 200, CheckInBalance = 25 };
         var annulled = new Participant { FirstName = "Annulled", IsAnnulled = true, AmountPaid = 50 };
@@ -76,12 +81,13 @@ public class AccountingOverviewTests
             new RunSeat { Participant = person, Run = new Run { Room = room, Number = 1, Schedule = schedule }, SeatNumber = 1, Role = RunSeatRole.Player },
             new RunSeat { Participant = person, Run = new Run { Room = room, Number = 1, Schedule = cancelled }, SeatNumber = 1, Role = RunSeatRole.Player },
             new ScheduleSignup { Participant = person, Schedule = schedule, Role = RunSeatRole.Player },
-            new Payment { Participant = person, Amount = 9999m, Status = PaymentStatus.Completed, TransactionId = "fixture-payment" },
-            new Sale { Product = new Product { Name = "Cake", Price = 99, Outlet = outlet }, Quantity = 2, TotalAmount = 49.75m }
+            new Payment { Participant = person, Amount = 9999m, Status = PaymentStatus.Completed, TransactionId = "fixture-payment" }
         );
         await db.SaveChangesAsync(Ct);
+        outlets.Sales.Add(new Sale { Product = new Product { Name = "Cake", Price = 99, Outlet = outlet }, Quantity = 2, TotalAmount = 49.75m });
+        await outlets.SaveChangesAsync(Ct);
 
-        var report = (await Controller(db, "accounting_view").Get(Ct)).Value;
+        var report = (await Controller(db, outlets, "accounting_view").Get(Ct)).Value;
         Assert.NotNull(report);
         Assert.Equal(787.50m, report.ChargeTotal);
         Assert.Equal(250m, report.RecordedParticipantPayments);
