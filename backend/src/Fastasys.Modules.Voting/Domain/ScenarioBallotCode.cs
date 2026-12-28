@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Fastasys.ApiService.Modules.Voting.Domain;
 
-public static class ScenarioBallotCode
+internal static class ScenarioBallotCode
 {
     private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private const int Length = 16;

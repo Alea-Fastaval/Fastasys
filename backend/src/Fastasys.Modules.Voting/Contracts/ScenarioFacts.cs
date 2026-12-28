@@ -1,6 +1,6 @@
 namespace Fastasys.Modules.Voting.Contracts;
 
-public sealed record ScenarioCandidateFact
+internal sealed record ScenarioCandidateFact
 {
     public int Id { get; init; }
     public required string Title { get; init; }
