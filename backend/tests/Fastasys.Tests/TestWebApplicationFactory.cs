@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Microsoft.Extensions.Configuration;
 using Fastasys.ApiService.Data;
 using Microsoft.AspNetCore.Hosting;
@@ -22,6 +23,7 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         {
             services.AddDbContext<FastasysDbContext>(options => options.UseInMemoryDatabase(databaseName));
             InMemoryTicketAssignmentWrites.Register(services);
+            services.AddScoped<IFoodSignupWrites, InMemoryFoodSignupWrites>();
         });
     }
 }

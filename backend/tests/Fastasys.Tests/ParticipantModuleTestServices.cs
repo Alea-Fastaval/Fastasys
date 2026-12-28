@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Fastasys.Modules.Finance.Persistence;
 using Microsoft.Extensions.Options;
@@ -13,7 +14,11 @@ internal static class ParticipantModuleTestServices
     public static T Resolve<T>(FastasysDbContext db, IOptions<ConventionOptions>? convention = null, FinanceDbContext? finance = null) where T : notnull
     {
         var services = new ServiceCollection().AddSingleton(db).AddSingleton(convention ?? Options.Create(new ConventionOptions())).AddFastasysModules();
-        if (!db.Database.IsRelational()) InMemoryTicketAssignmentWrites.Register(services);
+        if (!db.Database.IsRelational())
+        {
+            InMemoryTicketAssignmentWrites.Register(services);
+            services.AddScoped<IFoodSignupWrites, InMemoryFoodSignupWrites>();
+        }
         if (finance is not null) services.AddSingleton(finance);
         // Module providers hold only the externally owned test DbContext. Return the actual
         // registered provider rather than a stub; it is not itself disposable.

@@ -457,6 +457,13 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
             category.HasData(HeroSeed.Categories);
         });
 
+        modelBuilder.Entity<FoodType>().ToTable("FoodTypes", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<FoodServing>().ToTable("FoodServings", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<ParticipantFood>().ToTable("ParticipantFoods", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<ParticipantFood>().HasOne(order => order.Participant).WithMany(person => person.Foods)
+            .HasForeignKey(order => order.ParticipantId).OnDelete(DeleteBehavior.ClientNoAction);
+        modelBuilder.Entity<FoodHandout>().ToTable("FoodHandouts", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<FoodOffer>().ToTable("FoodOffers", table => table.ExcludeFromMigrations());
         modelBuilder
             .Entity<ParticipantFood>()
             .HasKey(pf => new
@@ -470,7 +477,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         modelBuilder.Entity<FoodType>().Property(food => food.Diet).HasConversion<string>();
         modelBuilder.Entity<FoodServing>().Property(serving => serving.MealPeriod).HasConversion<string>();
         modelBuilder.Entity<FoodServing>().HasIndex(serving => new { serving.Date, serving.MealPeriod }).IsUnique();
-        modelBuilder.Entity<FoodServing>().HasMany(serving => serving.FoodTypes).WithMany().UsingEntity("FoodServingTypes");
+        modelBuilder.Entity<FoodServing>().HasMany(serving => serving.FoodTypes).WithMany().UsingEntity("FoodServingTypes", join => join.ToTable("FoodServingTypes", table => table.ExcludeFromMigrations()));
         modelBuilder.Entity<FoodHandout>().HasOne(handout => handout.Order).WithMany(order => order.Handouts)
             .HasForeignKey(handout => new { handout.ParticipantId, handout.FoodTypeId, handout.OrderDate });
         modelBuilder.Entity<FoodOffer>().HasOne(offer => offer.Order).WithMany(order => order.Offers)

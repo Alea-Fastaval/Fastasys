@@ -9,5 +9,6 @@
   <Project Path="backend/src/Fastasys.Modules.OrganizerAreas/Fastasys.Modules.OrganizerAreas.csproj" />
   <Project Path="backend/src/Fastasys.Modules.Finance/Fastasys.Modules.Finance.csproj" />
   <Project Path="backend/src/Fastasys.Modules.Tickets/Fastasys.Modules.Tickets.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Food/Fastasys.Modules.Food.csproj" />
   <Project Path="backend/tests/Fastasys.Tests/Fastasys.Tests.csproj" />
 </Solution>

@@ -1,9 +1,7 @@
-using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Data;
+using Fastasys.Modules.Food.Persistence;
 using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Food.Domain;
 using Fastasys.ApiService.Modules.Food.Persistence;
-using Fastasys.ApiService.Modules.Participants.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Food.Orders;
@@ -11,11 +9,11 @@ namespace Fastasys.ApiService.Modules.Food.Orders;
 public enum ParticipantOrderOutcome { Saved, Missing, Invalid, Allocated, Conflict }
 public record ParticipantOrderResult(ParticipantOrderOutcome Outcome, string? Message = null);
 
-public sealed class ReplaceParticipantOrders(FastasysDbContext db, IParticipantEligibility participants)
+internal sealed class ReplaceParticipantOrders(FoodDbContext db) : IReplaceParticipantOrders
 {
     public async Task<ParticipantOrderResult> ExecuteAsync(int participantId, IReadOnlyList<ParticipantFoodOrderFieldsDto>? posted, CancellationToken ct)
     {
-        if (!await participants.ExistsAsync(participantId, ct))
+        if (!await db.Participants.AnyAsync(person => person.Id == participantId, ct))
             return new(ParticipantOrderOutcome.Missing, "Participant not found");
 
         posted ??= [];

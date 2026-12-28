@@ -1,3 +1,4 @@
+using Fastasys.Modules.Food.Persistence;
 using Fastasys.Modules.Tickets.Persistence;
 using Fastasys.Modules.Finance.Persistence;
 using Fastasys.Modules.OrganizerAreas.Persistence;
@@ -29,6 +30,16 @@ public sealed class PostgresFactAttribute : FactAttribute
     }
 }
 
+public sealed class PostgresTheoryAttribute : TheoryAttribute
+{
+    public PostgresTheoryAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = 0)
+        : base(sourceFilePath, sourceLineNumber)
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FASTASYS_TEST_POSTGRES")))
+            Skip = "Set FASTASYS_TEST_POSTGRES to run PostgreSQL integration tests";
+    }
+}
+
 /// <summary>Creates and drops only a generated database, never the database in FASTASYS_TEST_POSTGRES.</summary>
 internal sealed class PostgresTestDatabase(string connectionString, string name) : IAsyncDisposable
 {
@@ -50,6 +61,8 @@ internal sealed class PostgresTestDatabase(string connectionString, string name)
     internal DbContextOptions<FinanceDbContext> FinanceOptions => ModuleOptions<FinanceDbContext>(FinanceDbContext.HistoryTable);
 
     internal DbContextOptions<TicketsDbContext> TicketsOptions => ModuleOptions<TicketsDbContext>(TicketsDbContext.HistoryTable);
+
+    internal DbContextOptions<FoodDbContext> FoodOptions => ModuleOptions<FoodDbContext>(FoodDbContext.HistoryTable);
 
     private DbContextOptions<T> ModuleOptions<T>(string historyTable) where T : DbContext
     {

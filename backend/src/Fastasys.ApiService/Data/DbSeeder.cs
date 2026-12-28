@@ -1,6 +1,5 @@
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Modules.Food.Contracts;
 
 namespace Fastasys.ApiService.Data;
 
@@ -257,13 +256,6 @@ public static class DbSeeder
             };
 
             db.HeroForceShifts.Add(shift1);
-
-            // Demo Food Types
-            db.FoodTypes.AddRange(
-                new FoodType { Name = "Morgenmad", NameEnglish = "Breakfast", Price = 45.00m, IsActive = true, MealPeriod = MealPeriod.Breakfast, Diet = FoodDiet.Standard },
-                new FoodType { Name = "Aftensmad (Kød)", NameEnglish = "Dinner (Meat)", Price = 85.00m, IsActive = true, MealPeriod = MealPeriod.Dinner, Diet = FoodDiet.Standard },
-                new FoodType { Name = "Aftensmad (Vegansk)", NameEnglish = "Dinner (Vegan)", Price = 85.00m, IsActive = true, MealPeriod = MealPeriod.Dinner, Diet = FoodDiet.Vegan }
-            );
 
             // Demo Wear Types: a hoodie in the seeded sizes S-XL (attributes 12-15) and a cap without variants
             var hoodie = new WearType

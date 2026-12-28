@@ -1779,7 +1779,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("ParticipantId", "FoodTypeId", "OrderDate");
 
-                    b.ToTable("FoodHandouts");
+                    b.ToTable("FoodHandouts", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodOffer", b =>
@@ -1815,7 +1818,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("ParticipantId", "FoodTypeId", "OrderDate");
 
-                    b.ToTable("FoodOffers");
+                    b.ToTable("FoodOffers", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodServing", b =>
@@ -1844,7 +1850,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("Date", "MealPeriod")
                         .IsUnique();
 
-                    b.ToTable("FoodServings");
+                    b.ToTable("FoodServings", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodType", b =>
@@ -1877,7 +1886,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("FoodTypes");
+                    b.ToTable("FoodTypes", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroForceCategory", b =>
@@ -3002,7 +3014,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("FoodTypeId");
 
-                    b.ToTable("ParticipantFoods");
+                    b.ToTable("ParticipantFoods", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantHeroAvailability", b =>
@@ -4296,7 +4311,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("FoodTypesId");
 
-                    b.ToTable("FoodServingTypes");
+                    b.ToTable("FoodServingTypes", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ActivityArtwork", b =>
@@ -4517,7 +4535,7 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
                         .WithMany("Foods")
                         .HasForeignKey("ParticipantId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.ClientNoAction)
                         .IsRequired();
 
                     b.Navigation("FoodType");

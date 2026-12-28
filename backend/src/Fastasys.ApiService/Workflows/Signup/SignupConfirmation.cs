@@ -41,8 +41,8 @@ public static class SignupConfirmation
             plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToArray(), transaction, ct);
         if (plan.ReplacesFoods)
         {
-            foodWrites.StageReviewedOrders(participant.Id, participant.Foods.Select(food => new FoodOrderKey(food.FoodTypeId, food.Date)).ToArray(),
-                plan.Foods.Select(food => new FoodOrderKey(food.FoodTypeId, FoodDates.OrderDate(food.Date))).ToArray());
+            await foodWrites.WriteReviewedOrdersAsync(participant.Id, participant.Foods.Select(food => new FoodOrderKey(food.FoodTypeId, food.Date)).ToArray(),
+                plan.Foods.Select(food => new FoodOrderKey(food.FoodTypeId, FoodDates.OrderDate(food.Date))).ToArray(), transaction, ct);
         }
         if (plan.ReplacesWishes)
         {

@@ -1,9 +1,7 @@
-using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Data;
+using Fastasys.Modules.Food.Persistence;
 using Fastasys.ApiService.Modules.Food.Catalog;
 using Fastasys.ApiService.Modules.Food.Contracts;
 using Fastasys.ApiService.Modules.Food.Persistence;
-using Fastasys.ApiService.Modules.Participants.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -12,7 +10,7 @@ namespace Fastasys.ApiService.Modules.Food.Orders;
 public enum ServingOrderOutcome { Created, NoContent, Invalid, Missing, Conflict }
 public record ServingOrderResult(ServingOrderOutcome Outcome, string? Code = null);
 
-public sealed class ServingOrderOperations(FastasysDbContext db, IParticipantEligibility participants)
+internal sealed class ServingOrderOperations(FoodDbContext db) : IServingOrderOperations
 {
     public async Task<ServingOrderResult> SetOrder(int id, SetFoodOrderDto request, CancellationToken ct)
     {
@@ -21,7 +19,7 @@ public sealed class ServingOrderOperations(FastasysDbContext db, IParticipantEli
         if (serving is null) return new(ServingOrderOutcome.Missing, "servingNotFound");
         if (!serving.FoodTypes.Any(type => type.Id == request.FoodTypeId) || request.Quantity is not int quantity || quantity < 0)
             return new(ServingOrderOutcome.Invalid, "invalidOrder");
-        if (!await participants.IsActiveAsync(request.ParticipantId, ct))
+        if (!await db.Participants.AnyAsync(person => person.Id == request.ParticipantId && !person.IsAnnulled, ct))
             return new(ServingOrderOutcome.Missing, "participantNotFound");
 
         var date = FoodDates.OrderDate(serving.Date);
@@ -48,7 +46,7 @@ public sealed class ServingOrderOperations(FastasysDbContext db, IParticipantEli
         await using var transaction = await FoodOrders.LockTypes(db, [request.FoodTypeId], ct);
         if (!await db.FoodTypes.AnyAsync(food => food.Id == request.FoodTypeId && food.IsActive, ct))
             return new(ServingOrderOutcome.Missing, "typeNotFound");
-        if (!await participants.IsActiveAsync(request.ParticipantId, ct))
+        if (!await db.Participants.AnyAsync(person => person.Id == request.ParticipantId && !person.IsAnnulled, ct))
             return new(ServingOrderOutcome.Missing, "participantNotFound");
 
         var date = FoodDates.OrderDate(DateOnly.FromDateTime(request.Date));

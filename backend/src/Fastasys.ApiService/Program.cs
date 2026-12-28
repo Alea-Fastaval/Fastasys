@@ -1,3 +1,4 @@
+using Fastasys.Modules.Food;
 using Fastasys.ApiService.Modules.Activities.Authorization;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Participants;
@@ -258,6 +259,7 @@ if (app.Environment.IsDevelopment())
     if (DbSeeder.Seed(db) is { } adminId)
     {
         await scope.ServiceProvider.SeedDemoBoardgamesAsync();
+        await scope.ServiceProvider.SeedDemoFoodAsync();
         await scope.ServiceProvider.SeedDemoCommunicationsAsync(adminId);
     }
 }

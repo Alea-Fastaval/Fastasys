@@ -1,7 +1,5 @@
-using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Data;
+using Fastasys.Modules.Food.Persistence;
 using Fastasys.ApiService.Modules.Food.Persistence;
-using Fastasys.ApiService.Modules.Participants.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Food.Distribution;
@@ -9,8 +7,19 @@ namespace Fastasys.ApiService.Modules.Food.Distribution;
 public enum PortionOutcome { Ok, NoContent, Invalid, Missing, Conflict }
 public record PortionResult(PortionOutcome Outcome, string? Code = null, Guid? Id = null);
 
-public sealed class PortionOperations(FastasysDbContext db, IParticipantEligibility participants)
+internal sealed class PortionOperations(FoodDbContext db) : IPortionOperations
 {
+    public async Task<IReadOnlyList<FoodParticipantOrder>?> ReadParticipantOrdersAsync(int servingId, int participantId, CancellationToken ct)
+    {
+        var serving = await FoodOrders.GetServing(db, servingId, ct);
+        if (serving is null) return null;
+        return await FoodOrders.ForServing(db, serving).Where(item => item.ParticipantId == participantId && item.Quantity > 0)
+            .OrderBy(item => item.FoodTypeId)
+            .Select(item => new FoodParticipantOrder(item.FoodTypeId, item.Quantity,
+                item.Handouts.Count(h => h.UndoneAt == null), item.Offers.Count(o => o.ClosedAt == null)))
+            .ToListAsync(ct);
+    }
+
     public async Task<PortionResult> HandOut(int servingId, FoodPortionRequest request, CancellationToken ct)
     {
         if (request.RequestId == Guid.Empty) return new(PortionOutcome.Invalid, "invalidOrder");
@@ -79,7 +88,7 @@ public sealed class PortionOperations(FastasysDbContext db, IParticipantEligibil
         if (offer.ClosedAt is not null) return offer.BuyerId == request.BuyerId ? new(PortionOutcome.NoContent) : new(PortionOutcome.Conflict, "offerClosed");
         if (offer.ParticipantId == request.BuyerId) return new(PortionOutcome.Invalid, "sameParticipant");
         if (offer.Order.Participant.IsAnnulled || offer.Order.Quantity <= 0) return new(PortionOutcome.Conflict, "portionUnavailable");
-        if (!await participants.IsActiveAsync(request.BuyerId, ct))
+        if (!await db.Participants.AnyAsync(person => person.Id == request.BuyerId && !person.IsAnnulled, ct))
             return new(PortionOutcome.Missing, "participantNotFound");
 
         var order = await db.ParticipantFoods.FindAsync([request.BuyerId, offer.FoodTypeId, offer.OrderDate], ct);
