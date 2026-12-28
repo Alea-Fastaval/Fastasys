@@ -103,6 +103,8 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
             .HasForeignKey(schedule => schedule.BriefingRoomId)
             .OnDelete(DeleteBehavior.Restrict);
         modelBuilder.ApplyConfiguration(new ActivityArtworkConfiguration());
+        modelBuilder.Entity<ActivityArtwork>().ToTable("activity_artwork", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<ActivitySettings>().ToTable("activity_settings", table => table.ExcludeFromMigrations());
 
         modelBuilder.Entity<Room>().ToTable("Rooms", table => table.HasCheckConstraint(
             "CK_Rooms_SleepingCapacity",

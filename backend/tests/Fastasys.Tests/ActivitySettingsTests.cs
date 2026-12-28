@@ -9,15 +9,17 @@ using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
-public class ActivitySettingsTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
+public class ActivitySettingsTests(PostgresHttpFixture fixture) : IClassFixture<PostgresHttpFixture>
 {
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory => fixture.Factory;
+
     private const string Url = "/api/management/activity-settings";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private Task<HttpClient> ClientAsync(string? privilege, bool admin = false) =>
         new TestHelper(factory).CreateClientAsync(privilege, admin);
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(null, false, HttpStatusCode.Unauthorized)]
     [InlineData("activity_view", false, HttpStatusCode.Forbidden)]
     [InlineData("participant_view", false, HttpStatusCode.Forbidden)]
@@ -40,7 +42,7 @@ public class ActivitySettingsTests(TestWebApplicationFactory factory) : IClassFi
         }
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData("activity_view", HttpStatusCode.Forbidden)]
     [InlineData("activity_edit", HttpStatusCode.Forbidden)]
     [InlineData("team_assignment_edit", HttpStatusCode.OK)]
@@ -53,7 +55,7 @@ public class ActivitySettingsTests(TestWebApplicationFactory factory) : IClassFi
         Assert.Equal(expected, response.StatusCode);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task SettingsPersist_RejectInvalidValues_AndImmediatelyAffectPlanningScores()
     {
         using var client = await ClientAsync("activity_settings_edit");

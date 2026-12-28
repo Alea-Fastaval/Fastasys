@@ -1,0 +1,15 @@
+using Fastasys.ApiService.Modules.Activities.Artwork;
+using Fastasys.ApiService.Modules.Activities.Settings;
+using Fastasys.Modules.Activities.Persistence;
+using Fastasys.Persistence;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Fastasys.Modules.Activities;
+
+public static class ActivitiesPersistenceModule
+{
+    public static IServiceCollection AddActivitiesPersistence(this IServiceCollection services) =>
+        services.AddModuleDbContext<ActivitiesDbContext>(ActivitiesDbContext.HistoryTable, "ActivitiesFallback")
+            .AddScoped<IActivityArtworkOperations, ActivityArtworkOperations>()
+            .AddScoped<IActivitySettingsOperations, ActivitySettingsOperations>();
+}
