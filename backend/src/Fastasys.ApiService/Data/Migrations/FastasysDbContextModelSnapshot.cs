@@ -246,76 +246,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("audit_entries");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Boardgame", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Author")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Barcode")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<bool>("IsPresent")
-                        .HasColumnType("boolean");
-
-                    b.Property<int?>("MaxPlayers")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("MinPlayers")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("PlayingTimeMinutes")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Publisher")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Boardgames");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.BoardgameLoan", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("BoardgameId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("LoanedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("ParticipantId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("ReturnedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("BoardgameId");
-
-                    b.HasIndex("ParticipantId");
-
-                    b.ToTable("BoardgameLoans");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Country", b =>
                 {
                     b.Property<string>("Code")
@@ -1819,35 +1749,6 @@ namespace Fastasys.ApiService.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.EmailTemplateOverride", b =>
-                {
-                    b.Property<string>("Key")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<string>("Language")
-                        .HasMaxLength(2)
-                        .HasColumnType("character varying(2)");
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .HasMaxLength(20000)
-                        .HasColumnType("character varying(20000)");
-
-                    b.Property<int>("Revision")
-                        .IsConcurrencyToken()
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Subject")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.HasKey("Key", "Language");
-
-                    b.ToTable("email_template_overrides", (string)null);
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
                 {
                     b.Property<int>("Year")
@@ -2463,33 +2364,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("id_card_template_items");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LoanItem", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("AvailableQuantity")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("TotalQuantity")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("LoanItems");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LodgingAssignment", b =>
                 {
                     b.Property<int>("ParticipantId")
@@ -2574,36 +2448,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("logEntries");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Newsletter", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("RecipientCount")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("SentAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Subject")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Newsletters");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerArea", b =>
                 {
                     b.Property<int>("Id")
@@ -2630,7 +2474,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("organizer_areas");
+                    b.ToTable("organizer_areas", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new
@@ -2969,62 +2816,6 @@ namespace Fastasys.ApiService.Data.Migrations
                             IsArchived = false,
                             NameDanish = "Grafik"
                         });
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaAssignment", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("AreaId")
-                        .HasColumnType("integer");
-
-                    b.Property<bool>("IsHagContact")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("IsOrganizer")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
-
-                    b.Property<int?>("UserId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Year")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("AreaId", "Year");
-
-                    b.ToTable("organizer_area_assignments");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
-                {
-                    b.Property<int>("AreaId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Year")
-                        .HasColumnType("integer");
-
-                    b.Property<bool>("BudgetSubmitted")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Notes")
-                        .HasColumnType("text");
-
-                    b.HasKey("AreaId", "Year");
-
-                    b.ToTable("organizer_area_years");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>
@@ -3629,49 +3420,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("privileges");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Product", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("OutletId")
-                        .HasColumnType("integer");
-
-                    b.Property<decimal>("Price")
-                        .HasColumnType("numeric");
-
-                    b.Property<string>("Sku")
-                        .HasColumnType("text");
-
-                    b.Property<int?>("Stock")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OutletId", "Sku")
-                        .IsUnique();
-
-                    b.ToTable("Products");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Role", b =>
                 {
                     b.Property<int>("Id")
@@ -3914,113 +3662,6 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("run_seats");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Sale", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int?>("ParticipantId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("ProductId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Quantity")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("SaleDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<decimal>("TotalAmount")
-                        .HasColumnType("numeric");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ParticipantId");
-
-                    b.HasIndex("ProductId");
-
-                    b.ToTable("Sales");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SalesOutlet", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("NormalizedName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("NormalizedName")
-                        .IsUnique();
-
-                    b.ToTable("SalesOutlets");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SalesOutletMember", b =>
-                {
-                    b.Property<int>("OutletId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Role")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("OutletId", "UserId");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("SalesOutletMembers");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ScenarioBallot", b =>
-                {
-                    b.Property<string>("CodeHash")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<DateTimeOffset?>("CastAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool?>("Choice")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("ScheduleId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("CodeHash");
-
-                    b.HasIndex("ScheduleId");
-
-                    b.ToTable("scenario_ballots");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Schedule", b =>
@@ -4282,71 +3923,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("signup_submissions");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SmsLog", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ErrorMessage")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Message")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("PhoneNumber")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("SentAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("Success")
-                        .HasColumnType("boolean");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("SmsLogs");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Ticket", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("CreatedById")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("ResolvedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedById");
-
-                    b.ToTable("Tickets");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketCategory", b =>
                 {
                     b.Property<int>("Id")
@@ -4371,36 +3947,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("ticket_categories");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketMessage", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Content")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("TicketId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TicketId");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("TicketMessages");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketType", b =>
@@ -4888,6 +4434,48 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.ToTable("wear_variant_attributes");
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.ReadProjections.Activities.ScenarioBallotReference", b =>
+                {
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("integer");
+
+                    b.ToTable("scenario_ballots", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Fastasys.ApiService.ReadProjections.OrganizerAreas.AreaMembershipReference", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AreaId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsHagContact")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsOrganizer")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("organizer_area_assignments", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("FoodServingTypes", b =>
                 {
                     b.Property<int>("FoodServingId")
@@ -4912,25 +4500,6 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Activity");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.BoardgameLoan", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.Boardgame", "Boardgame")
-                        .WithMany("Loans")
-                        .HasForeignKey("BoardgameId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
-                        .WithMany()
-                        .HasForeignKey("ParticipantId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Boardgame");
-
-                    b.Navigation("Participant");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
@@ -5098,31 +4667,6 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Group");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaAssignment", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", null)
-                        .WithMany("Contacts")
-                        .HasForeignKey("AreaId", "Year")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerArea", "Area")
-                        .WithMany()
-                        .HasForeignKey("AreaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Area");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>
@@ -5307,17 +4851,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Participant");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Product", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.SalesOutlet", "Outlet")
-                        .WithMany()
-                        .HasForeignKey("OutletId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Outlet");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.RolePrivilege", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.Privilege", "Privilege")
@@ -5401,53 +4934,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Run");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Sale", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
-                        .WithMany()
-                        .HasForeignKey("ParticipantId");
-
-                    b.HasOne("Fastasys.ApiService.Data.Entities.Product", "Product")
-                        .WithMany("Sales")
-                        .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Participant");
-
-                    b.Navigation("Product");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SalesOutletMember", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.SalesOutlet", "Outlet")
-                        .WithMany("Members")
-                        .HasForeignKey("OutletId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Fastasys.ApiService.Data.Entities.User", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Outlet");
-
-                    b.Navigation("User");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ScenarioBallot", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.Schedule", "Schedule")
-                        .WithMany()
-                        .HasForeignKey("ScheduleId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Schedule");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Schedule", b =>
                 {
                     b.HasOne("Fastasys.ApiService.Data.Entities.Activity", "Activity")
@@ -5528,36 +5014,6 @@ namespace Fastasys.ApiService.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Participant");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Ticket", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.User", "CreatedBy")
-                        .WithMany()
-                        .HasForeignKey("CreatedById")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("CreatedBy");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketMessage", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.Ticket", "Ticket")
-                        .WithMany("Messages")
-                        .HasForeignKey("TicketId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Fastasys.ApiService.Data.Entities.User", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Ticket");
-
-                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketType", b =>
@@ -5682,11 +5138,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Schedules");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Boardgame", b =>
-                {
-                    b.Navigation("Loans");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
                 {
                     b.Navigation("Revisions");
@@ -5715,11 +5166,6 @@ namespace Fastasys.ApiService.Data.Migrations
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.IdCardTemplate", b =>
                 {
                     b.Navigation("Items");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
-                {
-                    b.Navigation("Contacts");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>
@@ -5754,11 +5200,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("RolePrivileges");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Product", b =>
-                {
-                    b.Navigation("Sales");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Role", b =>
                 {
                     b.Navigation("RolePrivileges");
@@ -5778,11 +5219,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Seats");
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SalesOutlet", b =>
-                {
-                    b.Navigation("Members");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Schedule", b =>
                 {
                     b.Navigation("AdditionalBlocks");
@@ -5790,11 +5226,6 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.Navigation("Runs");
 
                     b.Navigation("Signups");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Ticket", b =>
-                {
-                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.User", b =>

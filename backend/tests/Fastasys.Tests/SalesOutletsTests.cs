@@ -1,3 +1,6 @@
+using Fastasys.ApiService.Modules.Outlets.Contracts;
+using Fastasys.Modules.Outlets;
+using Fastasys.Modules.Outlets.Persistence;
 using Fastasys.ApiService.Modules.Outlets;
 using System.Net;
 using System.Net.Http.Headers;
@@ -159,9 +162,10 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
 
             using var scope = factory.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var outlets = scope.ServiceProvider.GetRequiredService<OutletsDbContext>();
             var sale = new Sale { ProductId = product.Id, Quantity = 1, TotalAmount = 29m };
-            db.Sales.Add(sale);
-            await db.SaveChangesAsync(Ct);
+            outlets.Sales.Add(sale);
+            await outlets.SaveChangesAsync(Ct);
 
             using var edited = await admin.PutAsJsonAsync($"{Url}/{outlet.Id}/products/{product.Id}",
                 new { name = "New name", description = "New details", price = 19, stock = 400, sku = "l001" }, Ct);
@@ -182,7 +186,7 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
             }
             using var retiredOrder = await admin.PostAsJsonAsync("/api/shop/orders", new { productId = product.Id, quantity = 1 }, Ct);
             Assert.Equal(HttpStatusCode.Gone, retiredOrder.StatusCode);
-            var originalSale = Assert.Single(await db.Sales.AsNoTracking().Where(s => s.ProductId == product.Id).ToListAsync(Ct));
+            var originalSale = Assert.Single(await outlets.Sales.AsNoTracking().Where(s => s.ProductId == product.Id).ToListAsync(Ct));
             Assert.Equal(29, originalSale.TotalAmount);
             Assert.Equal(1, originalSale.Quantity);
             Assert.Null(originalSale.ParticipantId);
@@ -194,11 +198,13 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
     {
         await using var self = await PostgresTestDatabase.CreateAsync(Ct);
         await using var db = new FastasysDbContext(self.Options);
+        await using var outlets = new OutletsDbContext(self.OutletsOptions);
         await db.Database.MigrateAsync(Ct);
-        Assert.False(await db.SalesOutlets.AnyAsync(Ct));
-        Assert.False(await db.SalesOutletMembers.AnyAsync(Ct));
-        Assert.False(await db.Products.AnyAsync(Ct));
-        Assert.False(await db.Sales.AnyAsync(Ct));
+        await outlets.Database.MigrateAsync(Ct);
+        Assert.False(await outlets.SalesOutlets.AnyAsync(Ct));
+        Assert.False(await outlets.SalesOutletMembers.AnyAsync(Ct));
+        Assert.False(await outlets.Products.AnyAsync(Ct));
+        Assert.False(await outlets.Sales.AnyAsync(Ct));
     }
 
     [PostgresFact]
@@ -206,6 +212,7 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
     {
         await using var self = await PostgresTestDatabase.CreateAsync(Ct);
         await using var db = new FastasysDbContext(self.Options);
+        await using var outlets = new OutletsDbContext(self.OutletsOptions);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(PreviousMigration, Ct);
         await db.Database.ExecuteSqlRawAsync(
@@ -220,11 +227,12 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
             Ct
         );
         await db.Database.MigrateAsync(Ct);
+        await outlets.Database.MigrateAsync(Ct);
 
-        var outlet = await db.SalesOutlets.AsNoTracking().SingleAsync(Ct);
+        var outlet = await outlets.SalesOutlets.AsNoTracking().SingleAsync(Ct);
         Assert.Equal("Kiosk", outlet.Name);
-        var legacy = await db.Products.AsNoTracking().SingleAsync(Ct);
-        var oldSale = await db.Sales.AsNoTracking().SingleAsync(Ct);
+        var legacy = await outlets.Products.AsNoTracking().SingleAsync(Ct);
+        var oldSale = await outlets.Sales.AsNoTracking().SingleAsync(Ct);
         Assert.Equal(outlet.Id, legacy.OutletId);
         Assert.Equal(legacy.Id, oldSale.ProductId);
         Assert.Equal("Old shelf", legacy.Description);
@@ -237,29 +245,33 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
         Assert.Equal(2, oldSale.Quantity);
         Assert.Equal(new DateTime(2026, 3, 30, 20, 0, 0, DateTimeKind.Utc), oldSale.SaleDate);
         Assert.Null(oldSale.ParticipantId);
-        Assert.False(await db.SalesOutletMembers.AnyAsync(Ct));
+        Assert.False(await outlets.SalesOutletMembers.AnyAsync(Ct));
 
         // Rollback is safe while the outlet has no added configuration.
+        await outlets.GetService<IMigrator>().MigrateAsync("0", Ct);
         await migrator.MigrateAsync(PreviousMigration, Ct);
         await db.Database.MigrateAsync(Ct);
-        Assert.Equal(legacy.Id, (await db.Products.AsNoTracking().SingleAsync(Ct)).Id);
-        Assert.Equal(oldSale.Id, (await db.Sales.AsNoTracking().SingleAsync(Ct)).Id);
+        await outlets.Database.MigrateAsync(Ct);
+        Assert.Equal(legacy.Id, (await outlets.Products.AsNoTracking().SingleAsync(Ct)).Id);
+        Assert.Equal(oldSale.Id, (await outlets.Sales.AsNoTracking().SingleAsync(Ct)).Id);
 
-        var updatedOutlet = await db.SalesOutlets.SingleAsync(Ct);
+        var updatedOutlet = await outlets.SalesOutlets.SingleAsync(Ct);
         var newOutlet = new SalesOutlet { Name = "Bar", NormalizedName = "BAR" };
-        db.Products.AddRange(
+        outlets.Products.AddRange(
             new Product { Name = "New kiosk item", Outlet = updatedOutlet, Sku = "SHARED", Stock = 0 },
             new Product { Name = "New bar item", Outlet = newOutlet, Sku = "SHARED", Stock = null });
-        await db.SaveChangesAsync(Ct);
-        Assert.Equal(2, await db.Products.CountAsync(item => item.Sku == "SHARED", Ct));
-        var newBarItem = await db.Products.AsNoTracking().SingleAsync(item => item.OutletId == newOutlet.Id, Ct);
+        await outlets.SaveChangesAsync(Ct);
+        Assert.Equal(2, await outlets.Products.CountAsync(item => item.Sku == "SHARED", Ct));
+        var newBarItem = await outlets.Products.AsNoTracking().SingleAsync(item => item.OutletId == newOutlet.Id, Ct);
         Assert.Null(newBarItem.Stock);
         var manager = new User { Username = "pg-sales-test-manager", IsActive = true };
-        db.SalesOutletMembers.Add(new SalesOutletMember { User = manager, Outlet = newOutlet, Role = SalesOutletRole.Manager });
+        db.Users.Add(manager);
         await db.SaveChangesAsync(Ct);
+        outlets.SalesOutletMembers.Add(new SalesOutletMember { UserId = manager.Id, Outlet = newOutlet, Role = SalesOutletRole.Manager });
+        await outlets.SaveChangesAsync(Ct);
         var actor = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, manager.Id.ToString())], "Synthetic test"));
-        var controller = new SalesOutletsController(db, NullLogger<SalesOutletsController>.Instance)
+        var controller = new SalesOutletsController(db, new OutletOperations(outlets, ParticipantModuleTestServices.Resolve<IOutletUsers>(db), NullLogger<OutletOperations>.Instance))
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = actor } },
         };
@@ -275,6 +287,57 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
         var duplicate = await controller.CreateProduct(newOutlet.Id,
             new CreateSalesOutletProduct("Duplicate", null, 2m, null, Sku: "shared"), Ct);
         Assert.IsType<ConflictObjectResult>(duplicate.Result);
+    }
+
+    [PostgresFact]
+    public async Task AdoptionAndRollbackPreserveTableAndForeignKeys()
+    {
+        const string previous = "20261228140043_TransferCommunicationsOwnership";
+        await using var self = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var db = new FastasysDbContext(self.Options);
+        await using var outlets = new OutletsDbContext(self.OutletsOptions);
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(previous, Ct);
+
+        var user = new User { Username = "owner" };
+        var participant = new Participant { FirstName = "Buyer" };
+        db.AddRange(user, participant);
+        await db.SaveChangesAsync(Ct);
+        var shop = new SalesOutlet { Name = "Bar", NormalizedName = "BAR" };
+        outlets.SalesOutletMembers.Add(new SalesOutletMember { Outlet = shop, UserId = user.Id, Role = SalesOutletRole.Manager });
+        var sale = new Sale { Product = new Product { Name = "Tea", Outlet = shop }, ParticipantId = participant.Id, TotalAmount = 25m };
+        outlets.Sales.Add(sale);
+        await outlets.SaveChangesAsync(Ct);
+        var table = await SaleTableId();
+
+        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => outlets.Database.MigrateAsync(Ct));
+        await db.Database.MigrateAsync(Ct);
+        await outlets.Database.MigrateAsync(Ct);
+        await AssertPreserved();
+        await outlets.GetService<IMigrator>().MigrateAsync("0", Ct);
+        await migrator.MigrateAsync(previous, Ct);
+        await AssertPreserved();
+        await db.Database.MigrateAsync(Ct);
+        await outlets.Database.MigrateAsync(Ct);
+        await AssertPreserved();
+
+        // The user-owned principal remains protected by the original cascading PostgreSQL FK.
+        db.Users.Remove(user);
+        await db.SaveChangesAsync(Ct);
+        Assert.Empty(await outlets.SalesOutletMembers.AsNoTracking().ToListAsync(Ct));
+
+        async Task<long> SaleTableId() => await db.Database.SqlQueryRaw<long>(
+            """SELECT '"Sales"'::regclass::oid::bigint AS "Value" """).SingleAsync(Ct);
+
+        async Task AssertPreserved()
+        {
+            Assert.Equal(table, await SaleTableId());
+            var retained = await outlets.Sales.AsNoTracking().SingleAsync(Ct);
+            Assert.Equal(sale.Id, retained.Id);
+            Assert.Equal(participant.Id, retained.ParticipantId);
+            Assert.Equal(25m, retained.TotalAmount);
+            Assert.Equal(user.Id, (await outlets.SalesOutletMembers.AsNoTracking().SingleAsync(Ct)).UserId);
+        }
     }
 
     private static async Task<string[]> Privileges(HttpClient client)

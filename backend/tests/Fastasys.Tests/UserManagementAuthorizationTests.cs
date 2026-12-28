@@ -1,3 +1,4 @@
+using Fastasys.Modules.OrganizerAreas.Persistence;
 using Fastasys.ApiService.Controllers;
 using System.Net;
 using System.Net.Http.Headers;
@@ -161,6 +162,9 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
         var (client, userId) = await AdminClientAsync();
         using (client)
         {
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<OrganizerAreasDbContext>();
+            await db.Database.EnsureCreatedAsync(Ct);
             using var created = await client.PostAsJsonAsync("/api/organizer-areas", new
             {
                 nameDanish = "Testområde",
@@ -192,8 +196,6 @@ public class UserManagementAuthorizationTests(TestWebApplicationFactory factory)
                 new { confirmation = "Tomt område", year = 2027 }, Ct);
             Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
 
-            using var scope = factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             Assert.True((await db.OrganizerAreas.SingleAsync(a => a.Id == emptyId, Ct)).IsArchived);
             var assignment = await db.OrganizerAreaYears.Include(a => a.Contacts).SingleAsync(a => a.AreaId == id && a.Year == 2027, Ct);
             Assert.Equal(2, assignment.Contacts.Count(contact => contact.IsHagContact));

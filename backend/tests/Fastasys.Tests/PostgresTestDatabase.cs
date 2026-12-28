@@ -1,3 +1,12 @@
+using Fastasys.Modules.OrganizerAreas.Persistence;
+using Fastasys.Modules.Voting.Persistence;
+using Fastasys.Modules.Outlets.Persistence;
+using Fastasys.ApiService.Modules;
+using Fastasys.Persistence;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Fastasys.Modules.Communications.Persistence;
+using Fastasys.Modules.Boardgames.Persistence;
 using System.Runtime.CompilerServices;
 using Fastasys.ApiService.Data;
 using Fastasys.Modules.AnnualCalendar.Persistence;
@@ -21,18 +30,26 @@ public sealed class PostgresFactAttribute : FactAttribute
 /// <summary>Creates and drops only a generated database, never the database in FASTASYS_TEST_POSTGRES.</summary>
 internal sealed class PostgresTestDatabase(string connectionString, string name) : IAsyncDisposable
 {
-    public DbContextOptions<FastasysDbContext> Options { get; } = new DbContextOptionsBuilder<FastasysDbContext>()
-        .UseNpgsql(new NpgsqlConnectionStringBuilder(connectionString) { Database = name, Pooling = false }.ConnectionString).Options;
+    internal string ConnectionString => new NpgsqlConnectionStringBuilder(connectionString) { Database = name, Pooling = false }.ConnectionString;
 
-    internal DbContextOptions<AnnualCalendarDbContext> CalendarOptions
+    public DbContextOptions<FastasysDbContext> Options => new DbContextOptionsBuilder<FastasysDbContext>()
+        .UseNpgsql(ConnectionString).Options;
+
+    internal DbContextOptions<AnnualCalendarDbContext> CalendarOptions => ModuleOptions<AnnualCalendarDbContext>(AnnualCalendarDbContext.HistoryTable);
+    internal DbContextOptions<BoardgamesDbContext> BoardgamesOptions => ModuleOptions<BoardgamesDbContext>(BoardgamesDbContext.HistoryTable);
+    internal DbContextOptions<CommunicationsDbContext> CommunicationsOptions => ModuleOptions<CommunicationsDbContext>(CommunicationsDbContext.HistoryTable);
+
+    internal DbContextOptions<OutletsDbContext> OutletsOptions => ModuleOptions<OutletsDbContext>(OutletsDbContext.HistoryTable);
+
+    internal DbContextOptions<VotingDbContext> VotingOptions => ModuleOptions<VotingDbContext>(VotingDbContext.HistoryTable);
+
+    internal DbContextOptions<OrganizerAreasDbContext> OrganizerAreasOptions => ModuleOptions<OrganizerAreasDbContext>(OrganizerAreasDbContext.HistoryTable);
+
+    private DbContextOptions<T> ModuleOptions<T>(string historyTable) where T : DbContext
     {
-        get
-        {
-            var options = new DbContextOptionsBuilder<AnnualCalendarDbContext>();
-            AnnualCalendarDbContext.ConfigurePostgres(options,
-                new NpgsqlConnectionStringBuilder(connectionString) { Database = name, Pooling = false }.ConnectionString);
-            return options.Options;
-        }
+        var options = new DbContextOptionsBuilder<T>();
+        ModuleDbContexts.ConfigurePostgres(options, ConnectionString, historyTable);
+        return options.Options;
     }
 
     internal string Name => name;
@@ -102,10 +119,23 @@ public sealed class PostgresTemplateFixture : IAsyncDisposable
         var database = await PostgresTestDatabase.CreateAsync(CancellationToken.None);
         try
         {
-            await using (var db = new FastasysDbContext(database.Options))
-                await db.Database.MigrateAsync(CancellationToken.None);
-            await using (var calendar = new AnnualCalendarDbContext(database.CalendarOptions))
-                await calendar.Database.MigrateAsync(CancellationToken.None);
+            // Run the same ordered migration path as deployment; no HTTP host or seed is started.
+            var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+            {
+                DisableDefaults = true,
+                EnvironmentName = Environments.Production,
+            });
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:DefaultConnection"] = database.ConnectionString,
+            });
+            builder.Services.AddDbContext<FastasysDbContext>(options => options.UseNpgsql(database.ConnectionString));
+            builder.Services.AddFastasysModules();
+            using (var host = builder.Build())
+            {
+                await using var scope = host.Services.CreateAsyncScope();
+                await scope.ServiceProvider.MigrateDatabaseAsync(CancellationToken.None);
+            }
             await database.PreventConnectionsAsync();
             return database;
         }

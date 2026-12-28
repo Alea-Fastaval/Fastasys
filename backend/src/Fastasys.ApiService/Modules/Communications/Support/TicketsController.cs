@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
+using Fastasys.Modules.Communications.Contracts;
 using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,26 +17,13 @@ public record AddTicketMessageDto(string Content, int? UserId = null);
 [Route("api/[controller]")]
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class TicketsController(FastasysDbContext db) : ControllerBase
+public class TicketsController(FastasysDbContext db, ICommunicationsHistory history) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetTickets(CancellationToken ct)
     {
         if (await CurrentActorAsync(ct) is not { } actor) return Forbid();
-        var tickets = await db
-            .Tickets.AsNoTracking()
-            .Where(t => actor.IsAdmin || t.CreatedById == actor.Id)
-            .Select(t => new
-            {
-                t.Id,
-                t.Title,
-                t.Description,
-                Status = t.Status.ToString(),
-                CreatedBy = t.CreatedBy.Username,
-                t.CreatedAt,
-            })
-            .ToListAsync(ct);
-        return Ok(tickets);
+        return Ok(await history.TicketsAsync(actor, ct));
     }
 
     [HttpPost]
@@ -44,30 +31,7 @@ public class TicketsController(FastasysDbContext db) : ControllerBase
     {
         if (await CurrentActorAsync(ct) is not { } actor || (dto.UserId.HasValue && dto.UserId != actor.Id))
             return Forbid();
-
-        var ticket = new Ticket
-        {
-            Title = dto.Title,
-            Description = dto.Description,
-            CreatedById = actor.Id,
-            Status = TicketStatus.Open,
-            CreatedAt = DateTime.UtcNow,
-        };
-
-        db.Tickets.Add(ticket);
-        await db.SaveChangesAsync(ct);
-
-        return Ok(
-            new
-            {
-                ticket.Id,
-                ticket.Title,
-                ticket.Description,
-                Status = ticket.Status.ToString(),
-                CreatedBy = actor.Username,
-                ticket.CreatedAt,
-            }
-        );
+        return Ok(await history.CreateTicketAsync(actor, dto.Title, dto.Description, ct));
     }
 
     [HttpPost("{id:int}/messages")]
@@ -75,33 +39,18 @@ public class TicketsController(FastasysDbContext db) : ControllerBase
     {
         if (await CurrentActorAsync(ct) is not { } actor || (dto.UserId.HasValue && dto.UserId != actor.Id))
             return Forbid();
-
-        if (!await db.Tickets.AnyAsync(t => t.Id == id && (actor.IsAdmin || t.CreatedById == actor.Id), ct))
+        if (!await history.AddMessageAsync(actor, id, dto.Content, ct))
             return NotFound(new { message = "Ticket not found" });
-
-        var msg = new TicketMessage
-        {
-            TicketId = id,
-            UserId = actor.Id,
-            Content = dto.Content,
-            CreatedAt = DateTime.UtcNow,
-        };
-
-        db.TicketMessages.Add(msg);
-        await db.SaveChangesAsync(ct);
-
         return Ok(new { message = "Message added to ticket" });
     }
 
-    private sealed record TicketActor(int Id, string Username, bool IsAdmin);
-
-    private async Task<TicketActor?> CurrentActorAsync(CancellationToken ct)
+    private async Task<SupportActor?> CurrentActorAsync(CancellationToken ct)
     {
         if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return null;
         var signedAdmin = User.IsInRole(RequireActiveAdminFilter.Role);
         return await db.Users.AsNoTracking()
             .Where(user => user.Id == id && user.IsActive)
-            .Select(user => new TicketActor(
+            .Select(user => new SupportActor(
                 user.Id,
                 user.Username,
                 signedAdmin && user.UserRoles.Any(assignment => assignment.Role.Name == RequireActiveAdminFilter.Role)

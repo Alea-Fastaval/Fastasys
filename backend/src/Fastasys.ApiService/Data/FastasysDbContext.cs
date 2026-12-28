@@ -1,3 +1,5 @@
+using Fastasys.ApiService.ReadProjections.Activities;
+using Fastasys.ApiService.ReadProjections.OrganizerAreas;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data.Seed;
@@ -22,7 +24,6 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
     public DbSet<FestivalReceipt> FestivalReceipts => Set<FestivalReceipt>();
     public DbSet<FestivalReceiptAllocation> FestivalReceiptAllocations => Set<FestivalReceiptAllocation>();
     public DbSet<FestivalReceiptAttachment> FestivalReceiptAttachments => Set<FestivalReceiptAttachment>();
-    public DbSet<OrganizerAreaYear> OrganizerAreaYears => Set<OrganizerAreaYear>();
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<ActivityArtwork> ActivityArtworks => Set<ActivityArtwork>();
@@ -30,7 +31,6 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
     public DbSet<SignupSettings> SignupSettings => Set<SignupSettings>();
     public DbSet<Schedule> Schedules => Set<Schedule>();
     public DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
-    public DbSet<ScenarioBallot> ScenarioBallots => Set<ScenarioBallot>();
     public DbSet<ScheduleSignup> ScheduleSignups => Set<ScheduleSignup>();
     public DbSet<Run> Runs => Set<Run>();
     public DbSet<RunSeat> RunSeats => Set<RunSeat>();
@@ -75,20 +75,8 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
     public DbSet<TicketCategory> TicketCategories => Set<TicketCategory>();
     public DbSet<ParticipantTicket> ParticipantTickets => Set<ParticipantTicket>();
 
-    public DbSet<SalesOutlet> SalesOutlets => Set<SalesOutlet>();
-    public DbSet<SalesOutletMember> SalesOutletMembers => Set<SalesOutletMember>();
-    public DbSet<Product> Products => Set<Product>();
-    public DbSet<Sale> Sales => Set<Sale>();
 
-    public DbSet<Boardgame> Boardgames => Set<Boardgame>();
-    public DbSet<BoardgameLoan> BoardgameLoans => Set<BoardgameLoan>();
-    public DbSet<LoanItem> LoanItems => Set<LoanItem>();
 
-    public DbSet<EmailTemplateOverride> EmailTemplateOverrides => Set<EmailTemplateOverride>();
-    public DbSet<Newsletter> Newsletters => Set<Newsletter>();
-    public DbSet<Ticket> Tickets => Set<Ticket>();
-    public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
-    public DbSet<SmsLog> SmsLogs => Set<SmsLog>();
 
     public DbSet<SignupFormPage> SignupFormPages => Set<SignupFormPage>();
     public DbSet<SignupConfigModule> SignupConfigModules => Set<SignupConfigModule>();
@@ -195,13 +183,11 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
             .HasForeignKey<VenueRoomMapImage>(image => image.MapId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        modelBuilder.Entity<ScenarioBallot>(ballot =>
+        // A read-only reference used by the schedule deletion guard; Voting owns the table and FK.
+        modelBuilder.Entity<ScenarioBallotReference>(ballot =>
         {
-            ballot.HasKey(b => b.CodeHash);
-            ballot.HasOne(b => b.Schedule)
-                .WithMany()
-                .HasForeignKey(b => b.ScheduleId)
-                .OnDelete(DeleteBehavior.Restrict);
+            ballot.HasNoKey();
+            ballot.ToTable("scenario_ballots", table => table.ExcludeFromMigrations());
         });
 
 
@@ -221,17 +207,6 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
             settings.Property(s => s.SignupStartLocal).HasColumnType("timestamp without time zone");
             settings.Property(s => s.JuniorSignupStart).HasColumnType("timestamp without time zone");
             settings.HasData(new SignupSettings());
-        });
-
-        modelBuilder.Entity<EmailTemplateOverride>(template =>
-        {
-            template.ToTable("email_template_overrides");
-            template.HasKey(t => new { t.Key, t.Language });
-            template.Property(t => t.Key).HasMaxLength(100);
-            template.Property(t => t.Language).HasMaxLength(2);
-            template.Property(t => t.Subject).HasMaxLength(200);
-            template.Property(t => t.Body).HasMaxLength(20000);
-            template.Property(t => t.Revision).IsConcurrencyToken();
         });
 
         // Composite Keys & Junction Tables (Provider agnostic)
@@ -298,22 +273,6 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
                 .WithMany()
                 .HasForeignKey(p => p.GameActivityId)
                 .OnDelete(DeleteBehavior.Restrict);
-            modelBuilder.Entity<SalesOutlet>().HasIndex(outlet => outlet.NormalizedName).IsUnique();
-            modelBuilder.Entity<SalesOutletMember>(member =>
-            {
-                member.HasKey(link => new { link.OutletId, link.UserId });
-                member.HasOne(link => link.Outlet).WithMany(outlet => outlet.Members)
-                    .HasForeignKey(link => link.OutletId).OnDelete(DeleteBehavior.Restrict);
-                member.HasOne(link => link.User).WithMany()
-                    .HasForeignKey(link => link.UserId).OnDelete(DeleteBehavior.Cascade);
-                member.Property(link => link.Role).HasConversion<string>();
-            });
-            modelBuilder.Entity<Product>(product =>
-            {
-                product.HasOne(item => item.Outlet).WithMany()
-                    .HasForeignKey(item => item.OutletId).OnDelete(DeleteBehavior.Restrict);
-                product.HasIndex(item => new { item.OutletId, item.Sku }).IsUnique();
-            });
 
             // The previous system participantidtemplates cascades on template delete: the participant gets the category's template
             participant.HasOne(p => p.IdCardTemplate)
@@ -348,19 +307,9 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
             .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<ParticipantCategory>().HasData(ParticipantLookupSeed.Categories);
-        modelBuilder.Entity<OrganizerArea>().HasData(ParticipantLookupSeed.OrganizerAreas);
-        modelBuilder.Entity<OrganizerAreaYear>(year =>
-        {
-            year.HasKey(row => new { row.AreaId, row.Year });
-            year.HasOne(row => row.Area).WithMany().HasForeignKey(row => row.AreaId).OnDelete(DeleteBehavior.Restrict);
-        });
-        modelBuilder.Entity<OrganizerAreaAssignment>(assignment =>
-        {
-            assignment.Property(row => row.Name).HasMaxLength(150);
-            assignment.HasOne<User>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.SetNull);
-            assignment.HasOne<OrganizerAreaYear>().WithMany(row => row.Contacts)
-                .HasForeignKey(row => new { row.AreaId, row.Year }).OnDelete(DeleteBehavior.Cascade);
-        });
+        modelBuilder.Entity<OrganizerArea>().ToTable("organizer_areas", table => table.ExcludeFromMigrations())
+            .HasData(ParticipantLookupSeed.OrganizerAreas);
+        modelBuilder.Entity<AreaMembershipReference>().ToTable("organizer_area_assignments", table => table.ExcludeFromMigrations());
         modelBuilder.Entity<FestivalBudget>(budget =>
         {
             budget.HasKey(row => new { row.Year, row.ScopeId });

@@ -41,7 +41,6 @@ internal static class ActivitiesModule
             .AddScoped<IActivitySignupFacts, ActivitySignupFacts>()
             .AddScoped<IActivityPriceFacts, ActivityPriceFacts>()
             .AddScoped<IActivityProgrammeFacts, ActivityProgrammeFacts>()
-            .AddScoped<IScenarioVotingFacts, ScenarioVotingFacts>()
             .AddScoped<KarmaService>()
             .AddScoped<IActivityScheduleReferences, ActivityScheduleReferences>();
 }

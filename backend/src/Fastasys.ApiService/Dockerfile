@@ -6,20 +6,33 @@ COPY Fastasys.slnx Directory.Build.props .editorconfig ./
 COPY .config/dotnet-tools.json .config/dotnet-tools.json
 COPY backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj backend/src/Fastasys.ApiService/
 COPY backend/src/Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar.csproj backend/src/Fastasys.Modules.AnnualCalendar/
+COPY backend/src/Fastasys.Persistence/Fastasys.Persistence.csproj backend/src/Fastasys.Persistence/
+COPY backend/src/Fastasys.Modules.Boardgames/Fastasys.Modules.Boardgames.csproj backend/src/Fastasys.Modules.Boardgames/
+COPY backend/src/Fastasys.Modules.Communications/Fastasys.Modules.Communications.csproj backend/src/Fastasys.Modules.Communications/
+COPY backend/src/Fastasys.Modules.Outlets/Fastasys.Modules.Outlets.csproj backend/src/Fastasys.Modules.Outlets/
+COPY backend/src/Fastasys.Modules.Voting/Fastasys.Modules.Voting.csproj backend/src/Fastasys.Modules.Voting/
+COPY backend/src/Fastasys.Modules.OrganizerAreas/Fastasys.Modules.OrganizerAreas.csproj backend/src/Fastasys.Modules.OrganizerAreas/
 COPY backend/tests/Fastasys.Tests/Fastasys.Tests.csproj backend/tests/Fastasys.Tests/
 RUN dotnet restore backend/tests/Fastasys.Tests/Fastasys.Tests.csproj && dotnet tool restore
 
 FROM restore AS build
 COPY backend/src/Fastasys.ApiService/ backend/src/Fastasys.ApiService/
 COPY backend/src/Fastasys.Modules.AnnualCalendar/ backend/src/Fastasys.Modules.AnnualCalendar/
+COPY backend/src/Fastasys.Persistence/ backend/src/Fastasys.Persistence/
+COPY backend/src/Fastasys.Modules.Boardgames/ backend/src/Fastasys.Modules.Boardgames/
+COPY backend/src/Fastasys.Modules.Communications/ backend/src/Fastasys.Modules.Communications/
+COPY backend/src/Fastasys.Modules.Outlets/ backend/src/Fastasys.Modules.Outlets/
+COPY backend/src/Fastasys.Modules.Voting/ backend/src/Fastasys.Modules.Voting/
+COPY backend/src/Fastasys.Modules.OrganizerAreas/ backend/src/Fastasys.Modules.OrganizerAreas/
 COPY backend/tests/Fastasys.Tests/ backend/tests/Fastasys.Tests/
 RUN dotnet build backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --no-restore -c Release
 
 FROM build AS publish
 RUN dotnet publish backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --no-build --no-restore -c Release -o /app/publish
 
-FROM build AS migrations
-ENTRYPOINT ["/bin/sh", "-ec", "dotnet tool run dotnet-ef database update --context FastasysDbContext --project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --configuration Release --no-build && dotnet tool run dotnet-ef database update --context AnnualCalendarDbContext --project backend/src/Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --configuration Release --no-build"]
+FROM publish AS migrations
+WORKDIR /app/publish
+ENTRYPOINT ["dotnet", "Fastasys.ApiService.dll", "--migrate-database"]
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app

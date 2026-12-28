@@ -1,3 +1,5 @@
+using Fastasys.Modules.Outlets.Persistence;
+using Fastasys.Persistence;
 using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.Hosting;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
@@ -93,6 +95,13 @@ public sealed class ForeningLetPaymentTests
             {
                 if (connectionString is null) options.UseInMemoryDatabase(dbName);
                 else options.UseNpgsql(connectionString);
+            });
+            services.RemoveAll<DbContextOptions<OutletsDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<OutletsDbContext>>();
+            services.AddDbContext<OutletsDbContext>(options =>
+            {
+                if (connectionString is null) options.UseInMemoryDatabase(dbName + "_outlets");
+                else ModuleDbContexts.ConfigurePostgres(options, connectionString, OutletsDbContext.HistoryTable);
             });
             services.RemoveAll<IHostedPaymentProvider>();
             services.AddSingleton<IHostedPaymentProvider>(Provider(handler, configured));

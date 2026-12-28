@@ -1,3 +1,5 @@
+using Fastasys.Modules.OrganizerAreas.Persistence;
+using OrganizerArea = Fastasys.ApiService.Data.Entities.OrganizerArea;
 using Fastasys.ApiService.Modules.Finance.Domain;
 using Fastasys.ApiService.Modules.Finance.Budgets;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
@@ -44,7 +46,8 @@ public class FestivalBudgetTests
                    ({area.Id}, 2027, {unauthorized.Id}, 'Contact only', FALSE)
             """, ct);
         await db.Database.MigrateAsync(ct);
-        Assert.True(await db.OrganizerAreaYears.AnyAsync(row => row.AreaId == area.Id && row.Year == 2027, ct));
+        await using var areaDb = new OrganizerAreasDbContext(database.OrganizerAreasOptions);
+        Assert.True(await areaDb.OrganizerAreaYears.AnyAsync(row => row.AreaId == area.Id && row.Year == 2027, ct));
 
         var bar = area.Id;
         var id = Guid.NewGuid();
@@ -65,7 +68,7 @@ public class FestivalBudgetTests
         var resubmitted = await Act(lead, Stamp(returned), "submit", [line]);
         var approved = await Act(reviewer, Stamp(resubmitted), "approve");
         Assert.Equal(8400m, approved.GetProperty("approved").GetProperty("expense").GetDecimal());
-        var catalog = new OrganizerAreasController(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }), ParticipantModuleTestServices.Resolve<IAreaUsageFacts>(db));
+        var catalog = new OrganizerAreasController(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }), new OrganizerAreaCatalog(areaDb, ParticipantModuleTestServices.Resolve<IAreaUsageFacts>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaPeople>(db)));
         Assert.IsType<ConflictResult>(await catalog.Remove(bar, new("Bar", 2027), ct));
         Assert.False(area.IsArchived);
 

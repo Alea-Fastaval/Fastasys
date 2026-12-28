@@ -153,7 +153,7 @@ jobs:
             --configuration Release --no-build --no-restore \
             --results-directory "${{ github.workspace }}/backend/coverage" \
             --coverlet --coverlet-output-format cobertura \
-            --coverlet-include '[Fastasys.ApiService]*' --coverlet-include '[Fastasys.Modules.AnnualCalendar]*' \
+            --coverlet-include '[Fastasys.ApiService]*' --coverlet-include '[Fastasys.Modules.*]*' --coverlet-include '[Fastasys.Persistence]*' \
             --coverlet-exclude-by-file '**/Migrations/*.Designer.cs' \
             --coverlet-exclude-by-file '**/Migrations/*ModelSnapshot.cs'
 
@@ -182,12 +182,14 @@ jobs:
         if: matrix.check == 'Migrations' && steps.backend-reuse.outputs.reuse != 'true'
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/ef-tools/dotnet-ef" migrations has-pending-model-changes \
-            --context FastasysDbContext --project "$API_PROJECT" --startup-project "$API_PROJECT" \
-            --configuration Release --no-build
-          "$RUNNER_TEMP/ef-tools/dotnet-ef" migrations has-pending-model-changes \
-            --context AnnualCalendarDbContext --project backend/src/Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar.csproj \
-            --startup-project "$API_PROJECT" --configuration Release --no-build
+          ef="$RUNNER_TEMP/ef-tools/dotnet-ef"
+          contexts="$("$ef" dbcontext list --project "$API_PROJECT" --startup-project "$API_PROJECT" --configuration Release --no-build --json)"
+          # Fail closed if discovery fails or there is no legacy context.
+          discovered="$(jq -er 'if any(.[]; .name == "FastasysDbContext") then .[].fullName else error("Legacy context missing") end' <<< "$contexts")"
+          while IFS= read -r context; do
+            "$ef" migrations has-pending-model-changes --context "$context" --project "$API_PROJECT" \
+              --startup-project "$API_PROJECT" --configuration Release --no-build
+          done <<< "$discovered"
 
       - name: Record verified backend result
         if: steps.backend-reuse.outputs.reuse != 'true'

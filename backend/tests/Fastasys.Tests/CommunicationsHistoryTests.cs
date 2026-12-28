@@ -1,3 +1,4 @@
+using Fastasys.Modules.Communications.Persistence;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Fastasys.ApiService.Data;
@@ -50,7 +51,8 @@ public sealed class CommunicationsHistoryTests(TestWebApplicationFactory factory
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        Assert.False(await db.Newsletters.AnyAsync(Ct));
+        var communications = scope.ServiceProvider.GetRequiredService<CommunicationsDbContext>();
+        Assert.False(await communications.Newsletters.AnyAsync(Ct));
 
         using var sentEmail = await admin.PostAsJsonAsync(email, emailInput, Ct);
         using var sentSms = await admin.PostAsJsonAsync(sms, smsInput, Ct);
@@ -78,7 +80,7 @@ public sealed class CommunicationsHistoryTests(TestWebApplicationFactory factory
         var stored = (await newsletter.Content.ReadFromJsonAsync<Newsletter>(Ct))!;
         Assert.Equal(expectedCount, stored.RecipientCount);
         Assert.Null(stored.SentAt);
-        Assert.Equal(stored.Id, (await db.Newsletters.SingleAsync(Ct)).Id);
+        Assert.Equal(stored.Id, (await communications.Newsletters.SingleAsync(Ct)).Id);
         Assert.Single(mock.GetSentEmails());
         Assert.Single(mock.GetSentSms());
 
@@ -104,6 +106,15 @@ public sealed class CommunicationsHistoryTests(TestWebApplicationFactory factory
         var ownerId = await ActorId(owner);
         var otherId = await ActorId(other);
         var adminId = await ActorId(admin);
+        // InMemory has no shared relational principal table; supply the test-only projection.
+        using (var setup = factory.Services.CreateScope())
+        {
+            var users = setup.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var projection = setup.ServiceProvider.GetRequiredService<CommunicationsDbContext>();
+            foreach (var user in await users.Users.AsNoTracking().ToArrayAsync(Ct))
+                projection.Set<SupportUser>().Add(new SupportUser { Id = user.Id, Username = user.Username });
+            await projection.SaveChangesAsync(Ct);
+        }
         var mine = new CreateTicketDto("Mine", "Synthetic own support request");
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await guest.GetAsync(url, Ct)).StatusCode);
@@ -129,13 +140,14 @@ public sealed class CommunicationsHistoryTests(TestWebApplicationFactory factory
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        var tickets = await db.Tickets.AsNoTracking().ToArrayAsync(Ct);
+        var communications = scope.ServiceProvider.GetRequiredService<CommunicationsDbContext>();
+        var tickets = await communications.Tickets.AsNoTracking().ToArrayAsync(Ct);
         Assert.Equal(2, tickets.Length);
         var persistedTicket = Assert.Single(tickets, t => t.Id == ticketId);
         Assert.Equal(ownerId, persistedTicket.CreatedById);
         Assert.Equal(TicketStatus.Open, persistedTicket.Status);
         Assert.Equal(otherId, Assert.Single(tickets, t => t.Id == otherTicketId).CreatedById);
-        var messages = await db.TicketMessages.AsNoTracking().Where(m => m.TicketId == ticketId).ToArrayAsync(Ct);
+        var messages = await communications.TicketMessages.AsNoTracking().Where(m => m.TicketId == ticketId).ToArrayAsync(Ct);
         Assert.Equal(2, messages.Length);
         Assert.Equal(ownerId, Assert.Single(messages, m => m.Content == "Owner message").UserId);
         Assert.Equal(adminId, Assert.Single(messages, m => m.Content == "Admin reply").UserId);
@@ -149,7 +161,7 @@ public sealed class CommunicationsHistoryTests(TestWebApplicationFactory factory
         Assert.Empty(await TicketIds(admin));
         Assert.Equal(HttpStatusCode.NotFound,
             (await admin.PostAsJsonAsync(messageUrl, new AddTicketMessageDto("Former admin"), Ct)).StatusCode);
-        Assert.Equal(2, await db.TicketMessages.CountAsync(Ct));
+        Assert.Equal(2, await communications.TicketMessages.CountAsync(Ct));
 
         async Task<int> CreateTicket(HttpClient client, CreateTicketDto dto)
         {

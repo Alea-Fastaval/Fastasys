@@ -1,6 +1,13 @@
-using Fastasys.ApiService.Modules.Outlets;
+using Fastasys.Persistence;
+using Fastasys.Modules.Outlets;
+using Fastasys.Modules.Voting;
+using Fastasys.ApiService.Modules.Outlets.Access;
+using Fastasys.ApiService.Modules.Outlets.Contracts;
+using Fastasys.ApiService.Data;
+using Microsoft.EntityFrameworkCore;
 using Fastasys.Modules.AnnualCalendar;
-using Fastasys.ApiService.Modules.Communications;
+using Fastasys.Modules.Boardgames;
+using Fastasys.Modules.Communications;
 using Fastasys.ApiService.Modules.Finance;
 using Fastasys.ApiService.Modules.OrganizerAreas;
 using Fastasys.ApiService.Modules.Payments;
@@ -33,8 +40,18 @@ public static class FastasysModules
             .AddPaymentsModule()
             .AddOrganizerAreasModule()
             .AddFinanceModule()
-            .AddOutletsModule()
-            .AddCommunicationsModule()
+            .AddScoped<IOutletUsers, OutletUsers>()
             .AddAnnualCalendarModule()
+            .AddBoardgamesModule()
+            .AddCommunicationsModule()
+            .AddOutletsModule()
+            .AddVotingModule()
             .AddScoped<ProgrammeConflicts>();
+
+    // The deployed migration job and development startup share this explicit order.
+    public static async Task MigrateDatabaseAsync(this IServiceProvider services, CancellationToken ct = default)
+    {
+        await services.GetRequiredService<FastasysDbContext>().Database.MigrateAsync(ct);
+        await services.MigrateModulesAsync(ct);
+    }
 }

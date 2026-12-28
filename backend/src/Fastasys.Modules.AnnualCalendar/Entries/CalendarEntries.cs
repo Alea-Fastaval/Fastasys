@@ -2,6 +2,7 @@ using Fastasys.Modules.AnnualCalendar.Contracts;
 using Fastasys.Modules.AnnualCalendar.Domain;
 using Fastasys.Modules.AnnualCalendar.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Fastasys.Persistence;
 
 namespace Fastasys.Modules.AnnualCalendar.Entries;
 
@@ -43,7 +44,7 @@ internal sealed class CalendarEntries(AnnualCalendarDbContext db) : IAnnualCalen
         if (canPublish) entry.IsPublic = input.IsPublic;
         entry.Stamp = Guid.NewGuid();
         if (!id.HasValue) db.AnnualCalendarEntries.Add(entry);
-        if (!await TrySave(ct)) return new(CalendarWriteStatus.Conflict);
+        if (!await db.TrySaveOptimisticAsync(ct)) return new(CalendarWriteStatus.Conflict);
         return new(CalendarWriteStatus.Saved, new AnnualCalendarEntryDto(entry.Id, entry.Year, entry.TitleDa, entry.TitleEn,
             entry.DescriptionDa, entry.DescriptionEn, entry.Category, entry.StartDate, entry.EndDate, entry.StartTime,
             entry.IsPublic, entry.Stamp));
@@ -55,13 +56,7 @@ internal sealed class CalendarEntries(AnnualCalendarDbContext db) : IAnnualCalen
         if (entry is null) return new(CalendarWriteStatus.NotFound);
         if (stamp != entry.Stamp) return new(CalendarWriteStatus.Conflict);
         db.AnnualCalendarEntries.Remove(entry);
-        return new(await TrySave(ct) ? CalendarWriteStatus.Deleted : CalendarWriteStatus.Conflict);
-    }
-
-    private async Task<bool> TrySave(CancellationToken ct)
-    {
-        try { await db.SaveChangesAsync(ct); return true; }
-        catch (DbUpdateConcurrencyException) { return false; }
+        return new(await db.TrySaveOptimisticAsync(ct) ? CalendarWriteStatus.Deleted : CalendarWriteStatus.Conflict);
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

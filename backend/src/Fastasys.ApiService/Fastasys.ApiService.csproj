@@ -6,6 +6,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Fastasys.Persistence/Fastasys.Persistence.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Boardgames/Fastasys.Modules.Boardgames.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Communications/Fastasys.Modules.Communications.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Outlets/Fastasys.Modules.Outlets.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Voting/Fastasys.Modules.Voting.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.OrganizerAreas/Fastasys.Modules.OrganizerAreas.csproj" />
+    <Using Include="Fastasys.Persistence" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar.csproj" />
   </ItemGroup>
 
@@ -29,7 +38,5 @@
     <!-- The signup form's seed (SignupFormSeed), built into the assembly instead of published as files -->
     <Content Remove="Data\Seed\Signup\**\*.json" />
     <EmbeddedResource Include="Data\Seed\Signup\**\*.json" />
-    <Content Remove="Data\Seed\EmailTemplates\catalog.json" />
-    <EmbeddedResource Include="Data\Seed\EmailTemplates\catalog.json" />
   </ItemGroup>
 </Project>

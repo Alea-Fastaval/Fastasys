@@ -5,7 +5,8 @@ using Fastasys.ApiService.Security;
 using System.Text;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules;
-using Fastasys.Modules.AnnualCalendar;
+using Fastasys.Modules.Boardgames;
+using Fastasys.Modules.Communications;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,8 @@ using Scalar.AspNetCore;
 // Only the explicit one-shot command initializes the form outside Development.
 var addMissingSignupDefinitions = args is ["--provision-signup-form", "--add-missing"];
 var provisionSignupForm = addMissingSignupDefinitions || args is ["--provision-signup-form"];
-var builder = WebApplication.CreateBuilder(provisionSignupForm ? [] : args);
+var migrateDatabase = args is ["--migrate-database"];
+var builder = WebApplication.CreateBuilder(provisionSignupForm || migrateDatabase ? [] : args);
 
 if (builder.Environment.IsEnvironment("Testing"))
 {
@@ -186,6 +188,14 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+if (migrateDatabase)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.MigrateDatabaseAsync();
+    app.Logger.LogInformation("Fastasys database migrations completed.");
+    return;
+}
+
 if (provisionSignupForm)
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -244,9 +254,12 @@ if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-    await db.Database.MigrateAsync();
-    await scope.ServiceProvider.MigrateAnnualCalendarAsync();
-    DbSeeder.Seed(db);
+    await scope.ServiceProvider.MigrateDatabaseAsync();
+    if (DbSeeder.Seed(db) is { } adminId)
+    {
+        await scope.ServiceProvider.SeedDemoBoardgamesAsync();
+        await scope.ServiceProvider.SeedDemoCommunicationsAsync(adminId);
+    }
 }
 
 app.Run();

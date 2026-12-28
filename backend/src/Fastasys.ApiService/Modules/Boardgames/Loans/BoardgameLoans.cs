@@ -1,9 +1,7 @@
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.Modules.Boardgames.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Fastasys.ApiService.Modules.Boardgames;
 
@@ -13,24 +11,19 @@ public partial class BoardgamesController
 {
     [HttpGet("loans")]
     [Authorize(Policy = "BoardgameDistribution")]
-    public async Task<IActionResult> GetLoans()
+    public async Task<IActionResult> GetLoans(CancellationToken ct = default)
     {
-        var loans = await db
-            .BoardgameLoans.AsNoTracking()
-            .OrderByDescending(l => l.LoanedAt)
-            .Select(l => new
-            {
-                l.Id,
-                l.BoardgameId,
-                BoardgameTitle = l.Boardgame.Title,
-                l.ParticipantId,
-                ParticipantName = Participant.DisplayName(l.Participant.FirstName, l.Participant.LastName, l.Participant.Nickname),
-                l.LoanedAt,
-                l.ReturnedAt,
-            })
-            .ToListAsync();
-
-        return Ok(loans);
+        var loans = await games.HistoryAsync(ct);
+        return Ok(loans.Select(loan => new
+        {
+            loan.Id,
+            loan.BoardgameId,
+            loan.BoardgameTitle,
+            loan.ParticipantId,
+            ParticipantName = Participant.DisplayName(loan.FirstName, loan.LastName, loan.Nickname),
+            loan.LoanedAt,
+            loan.ReturnedAt,
+        }).ToArray());
     }
 
     [HttpGet("borrowers")]
@@ -40,7 +33,6 @@ public partial class BoardgamesController
         var term = search?.Trim() ?? string.Empty;
         if (term.Length > 100)
             return BadRequest(new { message = "Search must not exceed 100 characters" });
-
         return Ok(await participants.SearchIdentityAsync(term, ct));
     }
 
@@ -48,59 +40,24 @@ public partial class BoardgamesController
     [Authorize(Policy = "BoardgameDistribution")]
     public async Task<IActionResult> Checkout(int id, [FromBody] CheckoutBoardgameDto dto, CancellationToken ct = default)
     {
-        await using var transaction = await LockGameAsync(id, ct);
-        var game = await db.Boardgames.FindAsync([id], ct);
-        if (game == null)
-            return NotFound(new { message = "Boardgame not found" });
-
-        if (!game.IsPresent)
-            return BadRequest(new { message = "Boardgame is currently on loan" });
-
-        if (!await participants.ExistsAsync(dto.ParticipantId, ct))
-            return NotFound(new { message = "Participant not found" });
-
-        game.IsPresent = false;
-        var loan = new BoardgameLoan
+        var result = await games.CheckoutAsync(id, dto.ParticipantId, ct);
+        return result.Status switch
         {
-            BoardgameId = id,
-            ParticipantId = dto.ParticipantId,
-            LoanedAt = DateTime.UtcNow,
+            BoardgameWriteStatus.GameNotFound => NotFound(new { message = "Boardgame not found" }),
+            BoardgameWriteStatus.AlreadyOnLoan => BadRequest(new { message = "Boardgame is currently on loan" }),
+            BoardgameWriteStatus.BorrowerNotFound => NotFound(new { message = "Participant not found" }),
+            BoardgameWriteStatus.Success => Ok(new { message = "Boardgame checked out successfully", loanId = result.LoanId }),
+            _ => throw new InvalidOperationException("Unknown boardgame checkout outcome."),
         };
-
-        db.BoardgameLoans.Add(loan);
-        await db.SaveChangesAsync(ct);
-        if (transaction is not null)
-            await transaction.CommitAsync(ct);
-
-        return Ok(new { message = "Boardgame checked out successfully", loanId = loan.Id });
     }
 
     [HttpPost("{id:int}/return")]
     [Authorize(Policy = "BoardgameDistribution")]
     public async Task<IActionResult> Return(int id, CancellationToken ct = default)
     {
-        await using var transaction = await LockGameAsync(id, ct);
-        var game = await db.Boardgames.FindAsync([id], ct);
-        if (game == null)
-            return NotFound(new { message = "Boardgame not found" });
-
-        var activeLoan = await db
-            .BoardgameLoans.Where(l => l.BoardgameId == id && l.ReturnedAt == null)
-            .FirstOrDefaultAsync(ct);
-
-        game.IsPresent = true;
-        if (activeLoan != null)
-        {
-            activeLoan.ReturnedAt = DateTime.UtcNow;
-        }
-
-        await db.SaveChangesAsync(ct);
-        if (transaction is not null)
-            await transaction.CommitAsync(ct);
-        return Ok(new { message = "Boardgame returned successfully" });
+        var result = await games.ReturnAsync(id, ct);
+        return result.Status == BoardgameWriteStatus.GameNotFound
+            ? NotFound(new { message = "Boardgame not found" })
+            : Ok(new { message = "Boardgame returned successfully" });
     }
-
-    // Checkout and return serialize on the same row. Availability and the history write commit together.
-    private Task<IDbContextTransaction?> LockGameAsync(int id, CancellationToken ct) =>
-        PostgresWriteLock.AcquireAsync(db, $"""SELECT 1 FROM "Boardgames" WHERE "Id" = {id} FOR UPDATE""", ct);
 }

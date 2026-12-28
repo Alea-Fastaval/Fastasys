@@ -1,3 +1,5 @@
+using Fastasys.Modules.Voting.Persistence;
+using Fastasys.Modules.Voting.Scenario;
 using Fastasys.ApiService.Modules.Voting.Domain;
 using Fastasys.ApiService.Modules.Voting.Scenario;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -28,6 +30,13 @@ public class ScenarioVotingTests
         EndTime = Now.UtcDateTime.AddHours(isFuture ? 1 : -1),
     };
 
+    private static VotingSchedule VotingSession(ActivityType type = ActivityType.Scenario, bool isFuture = false) => new()
+    {
+        Activity = new VotingActivity { Type = type.ToString(), Title = "Skyggen", TitleEnglish = "The Shadow" },
+        StartTime = Now.UtcDateTime.AddHours(-2),
+        EndTime = Now.UtcDateTime.AddHours(isFuture ? 1 : -1),
+    };
+
     [Fact]
     public void NormalizesCodesAndDoesNotAcceptMalformedOnes()
     {
@@ -42,11 +51,11 @@ public class ScenarioVotingTests
     [Fact]
     public async Task OnlyScenarioCodesCanBeIssuedAndAPlayableCodeIsNotStoredInPlaintext()
     {
-        await using var db = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>()
+        await using var db = new VotingDbContext(new DbContextOptionsBuilder<VotingDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-        var scenario = Session();
-        var boardgame = Session(ActivityType.BoardGame);
-        var upcoming = Session(isFuture: true);
+        var scenario = VotingSession();
+        var boardgame = VotingSession(ActivityType.BoardGame);
+        var upcoming = VotingSession(isFuture: true);
         db.AddRange(scenario, boardgame, upcoming);
         await db.SaveChangesAsync(Ct);
         var controller = Controller(db);
@@ -65,10 +74,10 @@ public class ScenarioVotingTests
     [Fact]
     public async Task OnlyTheJuryCanSeeResultsWithZeroBallotsAndNegativeVotesSeparate()
     {
-        await using var db = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>()
+        await using var db = new VotingDbContext(new DbContextOptionsBuilder<VotingDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-        var scenario = Session();
-        db.AddRange(scenario, new Activity { Type = ActivityType.Scenario, Title = "Zero ballots" });
+        var scenario = VotingSession();
+        db.AddRange(scenario, new VotingActivity { Type = ActivityType.Scenario.ToString(), Title = "Zero ballots" });
         db.ScenarioBallots.AddRange(
             new ScenarioBallot { CodeHash = "yes", Schedule = scenario, Choice = true, CastAt = Now },
             new ScenarioBallot { CodeHash = "no", Schedule = scenario, Choice = false, CastAt = Now },
@@ -97,35 +106,38 @@ public class ScenarioVotingTests
         await using var db = new FastasysDbContext(database.Options);
         var scenario = Session();
         scenario.AdditionalBlocks.Add(new ScheduleBlock { StartTime = Now.UtcDateTime.AddMinutes(-30), EndTime = Now.UtcDateTime.AddHours(1) });
+        db.Schedules.Add(scenario);
+        await db.SaveChangesAsync(Ct);
+        await using var voting = new VotingDbContext(database.VotingOptions);
         var code = ScenarioBallotCode.Generate();
-        db.ScenarioBallots.Add(new ScenarioBallot
+        voting.ScenarioBallots.Add(new ScenarioBallot
         {
-            Schedule = scenario,
+            ScheduleId = scenario.Id,
             CodeHash = ScenarioBallotCode.Hash(code)!,
             ExpiresAt = Now.AddDays(1),
         });
-        await db.SaveChangesAsync(Ct);
+        await voting.SaveChangesAsync(Ct);
         // The primary block ended, but the additional play block still prevents inspection and redemption.
-        var early = Controller(db);
+        var early = Controller(voting);
         Assert.IsType<NotFoundResult>(await early.Inspect(new(code), Ct));
         Assert.IsType<NotFoundResult>(await early.Cast(new(code, true), Ct));
         Assert.IsType<BadRequestResult>(await early.Cast(new("bad-code", true), Ct));
-        Assert.Null((await db.ScenarioBallots.AsNoTracking().SingleAsync(Ct)).CastAt);
-        await using var first = new FastasysDbContext(database.Options);
-        await using var second = new FastasysDbContext(database.Options);
+        Assert.Null((await voting.ScenarioBallots.AsNoTracking().SingleAsync(Ct)).CastAt);
+        await using var first = new VotingDbContext(database.VotingOptions);
+        await using var second = new VotingDbContext(database.VotingOptions);
         var results = await Task.WhenAll(
             Controller(first, Now.AddHours(2)).Cast(new(code, true), Ct),
             Controller(second, Now.AddHours(2)).Cast(new(code, false), Ct)
         );
         Assert.Single(results.OfType<NoContentResult>());
         Assert.Single(results.OfType<NotFoundResult>());
-        var recorded = await db.ScenarioBallots.AsNoTracking().SingleAsync(Ct);
+        var recorded = await voting.ScenarioBallots.AsNoTracking().SingleAsync(Ct);
         Assert.Equal(Now.AddHours(2), recorded.CastAt);
 
         // Cancelled schedules remain part of the jury's recorded result.
         scenario.CancelledAt = Now.AddHours(3);
         await db.SaveChangesAsync(Ct);
-        var jury = Controller(db, Now.AddHours(3));
+        var jury = Controller(voting, Now.AddHours(3));
         jury.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext
@@ -141,6 +153,6 @@ public class ScenarioVotingTests
         Assert.Equal(recorded.Choice == false ? 1 : 0, row.GetProperty("No").GetInt32());
     }
 
-    private static ScenarioVotingController Controller(FastasysDbContext db, DateTimeOffset? now = null) =>
-        new(db, new Clock(now ?? Now), ParticipantModuleTestServices.Resolve<IScenarioVotingFacts>(db));
+    private static ScenarioVotingController Controller(VotingDbContext db, DateTimeOffset? now = null) =>
+        new(new ScenarioVotingOperations(db, new Clock(now ?? Now), new ScenarioVotingFacts(db)));
 }

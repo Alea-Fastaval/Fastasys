@@ -90,7 +90,7 @@ dotnet tool run dotnet-ef migrations add DescriptiveChangeName --context Fastasy
 dotnet tool run dotnet-ef migrations add DescriptiveChangeName --context AnnualCalendarDbContext --project backend/src/Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --output-dir Migrations
 ```
 
-The single Compose migrations job applies the legacy context first and then AnnualCalendar. Do not run only the module history on a fresh database; the historical API migration creates the original calendar table. For an actual deployment pipeline, generate a reviewed idempotent SQL artifact or a migration bundle and run it as a dedicated job with a schema-deployment identity; do not grant the runtime API schema-changing permissions.
+The single Compose migrations job runs the published API with `--migrate-database` and applies the legacy context first and then AnnualCalendar. Development startup uses the same explicit order. Do not run only the module history on a fresh database; the historical API migration creates the original calendar table. For an actual deployment pipeline, generate a reviewed idempotent SQL artifact or a migration bundle and run it as a dedicated job with a schema-deployment identity; do not grant the runtime API schema-changing permissions.
 
 ## Staging environment
 
