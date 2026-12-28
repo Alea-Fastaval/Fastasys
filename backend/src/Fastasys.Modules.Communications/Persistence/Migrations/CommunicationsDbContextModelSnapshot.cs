@@ -201,7 +201,7 @@ namespace Fastasys.Modules.Communications.Persistence.Migrations
                     b.HasOne("Fastasys.Modules.Communications.Persistence.SupportUser", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedById")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("CreatedBy");
@@ -218,7 +218,7 @@ namespace Fastasys.Modules.Communications.Persistence.Migrations
                     b.HasOne("Fastasys.Modules.Communications.Persistence.SupportUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Ticket");

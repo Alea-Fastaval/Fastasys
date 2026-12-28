@@ -51,8 +51,27 @@
   display: flex;
   gap: 1rem;
 
-  .form-field {
-    flex: 1;
+  .form-field,
+  .account-switch {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+}
+
+.identity-row {
+  align-items: flex-start;
+}
+
+.account-switch {
+  display: flex;
+  justify-content: flex-end;
+  align-self: flex-end;
+}
+
+@media (max-width: 420px) {
+  .form-row:not(.identity-row) {
+    flex-direction: column;
+    gap: 0;
   }
 }
 .form-section {

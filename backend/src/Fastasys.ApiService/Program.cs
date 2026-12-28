@@ -234,6 +234,7 @@ app.UseCors();
 app.UseRateLimiter();
 
 app.UseAuthentication();
+app.UseMiddleware<ActiveStaffAccountMiddleware>();
 app.UseMiddleware<AccessPreviewMiddleware>();
 app.UseAuthorization();
 
