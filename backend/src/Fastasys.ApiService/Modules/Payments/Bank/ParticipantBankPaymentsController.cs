@@ -7,6 +7,7 @@ using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
@@ -26,7 +27,7 @@ public record ReverseBankPayment([Required, StringLength(1000)] string Reason);
 [Authorize]
 [Route("api/participants/{participantId:int}/bank-payments")]
 [AuditChanges]
-public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock) : ControllerBase
+public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock, IBankPaymentLedger ledger) : ControllerBase
 {
     public const string Manage = "finance_participant_payment_manage";
 
@@ -37,15 +38,14 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
         var participant = await db.Participants.AsNoTracking().SingleOrDefaultAsync(p => p.Id == participantId, ct);
         if (participant is null) return NotFound();
 
-        var rows = await db.ParticipantBankPayments.AsNoTracking().Where(row => row.ParticipantId == participantId)
-            .OrderByDescending(row => row.BookingDate).ThenByDescending(row => row.Id).ToListAsync(ct);
+        var rows = await ledger.ListAsync(participantId, ct);
         var year = await FestivalYear(ct);
         return Ok(new
         {
             participant.AmountPaid,
             festivalYear = year,
             canRecord = year.HasValue && !participant.IsAnnulled,
-            entries = rows.Select(Entry),
+            entries = rows,
         });
     }
 
@@ -69,29 +69,13 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
         if ((long)participant.AmountPaid + input.Amount > int.MaxValue) return Conflict(new { reason = "balanceRange" });
 
         var bankReference = input.BankReference.Trim();
-        var normalized = bankReference.ToUpperInvariant();
-        if (await db.ParticipantBankPayments.AnyAsync(row => row.FestivalYear == year.Value &&
-            row.NormalizedReference == normalized && row.ReversedAt == null, ct))
+        if (await ledger.HasReferenceAsync(year.Value, bankReference, ct))
             return Conflict(new { reason = "duplicateBankReference" });
 
-        var payment = new ParticipantBankPayment
-        {
-            ParticipantId = participantId,
-            FestivalYear = year.Value,
-            BookingDate = input.BookingDate,
-            BankReference = bankReference,
-            NormalizedReference = normalized,
-            Amount = input.Amount,
-            BankFee = input.BankFee,
-            Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim(),
-            RecordedBy = actor.Value,
-            RecordedAt = now.UtcDateTime,
-        };
-        db.ParticipantBankPayments.Add(payment);
-        participant.AmountPaid += payment.Amount;
-        participant.UpdatedAt = now.UtcDateTime;
-        var error = await Save(ct);
-        return error ?? Ok(new { participant.AmountPaid, entry = Entry(payment) });
+        var draft = new BankPaymentDraft(year.Value, input.BookingDate, bankReference, input.Amount, input.BankFee,
+            string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim(), actor.Value, now.UtcDateTime);
+        return await Save(participant, input.Amount, now.UtcDateTime,
+            transaction => ledger.RecordAsync(participantId, draft, transaction, ct), ct);
     }
 
     [HttpPost("{paymentId:int}/reverse")]
@@ -100,8 +84,7 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
         var actor = await Actor(ct);
         if (actor is null) return Forbid();
         if (string.IsNullOrWhiteSpace(input.Reason)) return BadRequest(new { reason = "reversalReasonRequired" });
-        var payment = await db.ParticipantBankPayments.SingleOrDefaultAsync(
-            row => row.ParticipantId == participantId && row.Id == paymentId, ct);
+        var payment = await ledger.FindAsync(participantId, paymentId, ct);
         if (payment is null) return NotFound();
         if (payment.ReversedAt.HasValue) return Conflict(new { reason = "alreadyReversed" });
         if (payment.FestivalYear != await FestivalYear(ct)) return Conflict(new { reason = "closedFestivalYear" });
@@ -109,13 +92,8 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
         var participant = await db.Participants.SingleAsync(row => row.Id == participantId, ct);
         if ((long)participant.AmountPaid - payment.Amount < int.MinValue) return Conflict(new { reason = "balanceRange" });
         var now = clock.GetUtcNow().UtcDateTime;
-        payment.ReversedAt = now;
-        payment.ReversedBy = actor;
-        payment.ReversalReason = input.Reason.Trim();
-        participant.AmountPaid -= payment.Amount;
-        participant.UpdatedAt = now;
-        var error = await Save(ct);
-        return error ?? Ok(new { participant.AmountPaid, entry = Entry(payment) });
+        return await Save(participant, -payment.Amount, now,
+            transaction => ledger.ReverseAsync(participantId, paymentId, actor.Value, input.Reason.Trim(), now, transaction, ct), ct);
     }
 
     private async Task<int?> Actor(CancellationToken ct)
@@ -131,13 +109,19 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
         return config.Start?.Year;
     }
 
-    private async Task<IActionResult?> Save(CancellationToken ct)
+    private async Task<IActionResult> Save(Participant participant, int delta, DateTime now,
+        Func<System.Data.Common.DbTransaction, Task<BankPaymentEntry>> write, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {
-            // Audit record and canonical balance are saved in one transaction. AmountPaidLogInterceptor also sees it.
+            // The owned bank record, canonical participant balance and committed audit use one actual PostgreSQL transaction.
+            var entry = await write(transaction.GetDbTransaction());
+            participant.AmountPaid += delta;
+            participant.UpdatedAt = now;
             await db.SaveChangesAsync(ct);
-            return null;
+            await transaction.CommitAsync(ct);
+            return Ok(new { participant.AmountPaid, entry });
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -148,20 +132,4 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
             return Conflict(new { reason = "duplicateBankReference" });
         }
     }
-
-    private static object Entry(ParticipantBankPayment row) => new
-    {
-        row.Id,
-        row.FestivalYear,
-        row.BookingDate,
-        row.BankReference,
-        row.Amount,
-        row.BankFee,
-        row.Note,
-        row.RecordedBy,
-        row.RecordedAt,
-        row.ReversedBy,
-        row.ReversedAt,
-        row.ReversalReason,
-    };
 }

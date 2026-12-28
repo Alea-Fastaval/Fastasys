@@ -2964,7 +2964,10 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsUnique()
                         .HasFilter("\"ReversedAt\" IS NULL");
 
-                    b.ToTable("participant_bank_payments");
+                    b.ToTable("participant_bank_payments", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantCategory", b =>

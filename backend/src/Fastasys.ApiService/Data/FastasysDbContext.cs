@@ -241,6 +241,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
 
         modelBuilder.Entity<ParticipantBankPayment>(payment =>
         {
+            payment.ToTable("participant_bank_payments", table => table.ExcludeFromMigrations());
             payment.HasOne<Participant>().WithMany().HasForeignKey(row => row.ParticipantId).OnDelete(DeleteBehavior.Restrict);
             payment.HasIndex(row => new { row.FestivalYear, row.NormalizedReference }).IsUnique().HasFilter("\"ReversedAt\" IS NULL");
             payment.Property(row => row.ReversedAt).IsConcurrencyToken();

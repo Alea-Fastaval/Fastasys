@@ -11,7 +11,8 @@ internal static class PaymentAudit
         var changes = new List<AuditChange>();
         foreach (var entry in tracker.Entries())
         {
-            if (entry.Entity is not Payment) continue;
+            var target = entry.Entity switch { Payment => "payment", ParticipantBankPayment => "bankPayment", _ => null };
+            if (target is null) continue;
             var action = entry.State switch
             {
                 EntityState.Added => "create",
@@ -20,7 +21,7 @@ internal static class PaymentAudit
                 _ => null,
             };
             if (action is not null)
-                changes.Add(new("payment", entry, action, action == "create" ? "" : AuditChange.Key(entry), null));
+                changes.Add(new(target, entry, action, action == "create" ? "" : AuditChange.Key(entry), null));
         }
         return [.. changes];
     }
