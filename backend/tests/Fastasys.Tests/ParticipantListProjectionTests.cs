@@ -9,6 +9,7 @@ using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Security;
+using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -30,7 +31,7 @@ public sealed class ParticipantListProjectionTests
         var role = new Role { Name = "Synthetic list viewer" };
         role.RolePrivileges.Add(new RolePrivilege { Privilege = privilege });
         const string password = "disposable-list-viewer";
-        var user = new User { Username = "synthetic-list-viewer", PasswordHash = BCrypt.Net.BCrypt.HashPassword(password) };
+        var user = new User { Username = "synthetic-list-viewer", PasswordHash = TestHelper.GetSeedPasswordHash(password) };
         user.UserRoles.Add(new UserRole { Role = role });
         var adminRole = await db.Roles.FirstOrDefaultAsync(r => r.Name == "Admin", Ct) ?? new Role { Name = "Admin" };
         var admin = new User { Username = "synthetic-list-admin", PasswordHash = user.PasswordHash };

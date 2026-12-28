@@ -16,17 +16,15 @@ public partial class BoardgamesController
     public async Task<IActionResult> GetLoans()
     {
         var loans = await db
-            .BoardgameLoans.Include(l => l.Boardgame)
-            .Include(l => l.Participant)
+            .BoardgameLoans.AsNoTracking()
             .OrderByDescending(l => l.LoanedAt)
-            .AsNoTracking()
             .Select(l => new
             {
                 l.Id,
                 l.BoardgameId,
                 BoardgameTitle = l.Boardgame.Title,
                 l.ParticipantId,
-                ParticipantName = l.Participant.DisplayName(),
+                ParticipantName = Participant.DisplayName(l.Participant.FirstName, l.Participant.LastName, l.Participant.Nickname),
                 l.LoanedAt,
                 l.ReturnedAt,
             })
