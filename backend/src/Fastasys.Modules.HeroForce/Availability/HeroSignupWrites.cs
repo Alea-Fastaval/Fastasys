@@ -17,7 +17,7 @@ internal sealed record ReviewedHeroChanges(HeroAvailabilityKey[] Remove, HeroAva
     }
 }
 
-internal sealed class HeroSignupWrites : IHeroSignupWrites, IHeroParticipantRemoval
+internal sealed class HeroSignupWrites : IHeroSignupWrites, IHeroParticipantRemoval, IHeroYearResetWrites
 {
     public async Task WriteReviewedAvailabilityAsync(int participantId, IReadOnlyCollection<HeroAvailabilityKey> reviewed,
         IReadOnlyCollection<HeroAvailabilityKey> wanted, DbTransaction? transaction, CancellationToken ct)
@@ -38,5 +38,11 @@ internal sealed class HeroSignupWrites : IHeroSignupWrites, IHeroParticipantRemo
         if (transaction is null) throw new InvalidOperationException("Hero availability removal requires the shared participant deletion transaction.");
         await using var shared = await ModuleDbContexts.EnlistPostgresAsync<HeroDbContext>(transaction, options => new(options), ct);
         await shared.ParticipantHeroAvailability.Where(row => row.ParticipantId == participantId).ExecuteDeleteAsync(ct);
+    }
+    public async Task ClearAssignmentsAsync(DbTransaction? transaction, CancellationToken ct)
+    {
+        if (transaction is null) throw new InvalidOperationException("Hero shift cleanup requires the shared year-reset transaction.");
+        await using var shared = await ModuleDbContexts.EnlistPostgresAsync<HeroDbContext>(transaction, options => new(options), ct);
+        await shared.HeroForceShiftParticipants.ExecuteDeleteAsync(ct);
     }
 }

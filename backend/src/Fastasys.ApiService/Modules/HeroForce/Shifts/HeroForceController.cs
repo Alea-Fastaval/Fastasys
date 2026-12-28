@@ -7,34 +7,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.HeroForce.Shifts;
 
-public record HeroForceCategoryDto(int Id, string Name, string Description, string ColorHex);
-
-public record HeroForceShiftDto(
-    int Id,
-    int CategoryId,
-    string CategoryName,
-    string Title,
-    string Description,
-    DateTime StartTime,
-    DateTime EndTime,
-    int MaxParticipants,
-    int CurrentParticipants
-);
-
-public record CreateHeroForceShiftDto(
-    int CategoryId,
-    string Title,
-    string Description,
-    DateTime StartTime,
-    DateTime EndTime,
-    int MaxParticipants,
-    string? MeetingPlace = null
-);
-
 [ApiController]
 [Route("api/hero-force")]
 [Authorize(Policy = "HeroForceView")]
-public class HeroForceController(FastasysDbContext db) : ControllerBase
+public class HeroForceController(FastasysDbContext db, IHeroShiftOperations shifts) : ControllerBase
 {
     [HttpGet("categories")]
     public async Task<ActionResult<IEnumerable<HeroForceCategoryDto>>> GetCategories()
@@ -82,39 +58,8 @@ public class HeroForceController(FastasysDbContext db) : ControllerBase
     [Authorize(Policy = "HeroForceEdit")]
     public async Task<ActionResult<HeroForceShiftDto>> CreateShift([FromBody] CreateHeroForceShiftDto dto)
     {
-        if (!HeroShiftTiming.IsValid(dto.StartTime, dto.EndTime) || dto.MaxParticipants is < 1 or > 200 || dto.MeetingPlace?.Length > 120)
-            return BadRequest();
-        var category = await db.HeroForceCategories.FindAsync(dto.CategoryId);
-        if (category == null)
-            return BadRequest("Invalid category ID");
-
-        var shift = new HeroForceShift
-        {
-            CategoryId = dto.CategoryId,
-            Title = dto.Title,
-            Description = dto.Description,
-            StartTime = dto.StartTime,
-            EndTime = dto.EndTime,
-            MaxParticipants = dto.MaxParticipants,
-            UsesTaskStart = true,
-            MeetingPlace = dto.MeetingPlace?.Trim() ?? string.Empty,
-        };
-
-        db.HeroForceShifts.Add(shift);
-        await db.SaveChangesAsync();
-
-        return Ok(
-            new HeroForceShiftDto(
-                shift.Id,
-                shift.CategoryId,
-                category.Name,
-                shift.Title,
-                shift.Description,
-                shift.StartTime,
-                shift.EndTime,
-                shift.MaxParticipants,
-                0
-            )
-        );
+        var result = await shifts.CreateLegacyAsync(dto);
+        return result.Status == HeroShiftWriteStatus.Saved ? Ok(result.Value)
+            : result.Error is null ? BadRequest() : BadRequest(result.Error);
     }
 }

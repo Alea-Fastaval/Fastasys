@@ -437,6 +437,11 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<HeroStaffingRequest>().ToTable("HeroStaffingRequests", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<HeroForceShift>().ToTable("HeroForceShifts", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<HeroForceShiftParticipant>().ToTable("HeroForceShiftParticipants", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<HeroForceCategory>().ToTable("HeroForceCategories", table => table.ExcludeFromMigrations());
+
         modelBuilder.Entity<HeroStaffingRequest>(staffing =>
         {
             staffing.HasOne<OrganizerArea>().WithMany().HasForeignKey(row => row.OrganizerAreaId).OnDelete(DeleteBehavior.Restrict);

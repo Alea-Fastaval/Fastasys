@@ -1,3 +1,4 @@
+using Fastasys.Modules.HeroForce;
 using Fastasys.Modules.Rooms;
 using Fastasys.Modules.Wear;
 using Fastasys.Modules.Food;
@@ -264,6 +265,7 @@ if (app.Environment.IsDevelopment())
         await scope.ServiceProvider.SeedDemoBoardgamesAsync();
         await scope.ServiceProvider.SeedDemoFoodAsync();
         await scope.ServiceProvider.SeedDemoRoomsAsync();
+        await scope.ServiceProvider.SeedDemoHeroShiftsAsync();
         await scope.ServiceProvider.SeedDemoWearAsync(Fastasys.ApiService.Data.Entities.ParticipantCategory.ParticipantId, Fastasys.ApiService.Data.Entities.ParticipantCategory.OrganizerId);
         await scope.ServiceProvider.SeedDemoCommunicationsAsync(adminId);
     }

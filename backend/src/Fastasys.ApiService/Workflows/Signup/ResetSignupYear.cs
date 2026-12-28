@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Signup.Administration;
@@ -8,7 +9,7 @@ namespace Fastasys.ApiService.Workflows.Signup;
 
 // Existing explicitly authorized Admin-only edition cleanup. The caller confirms before invoking.
 // One database transaction preserves cascades and retention of non-participant sales.
-public sealed class ResetSignupYear(FastasysDbContext db, IOutletSalesHistory sales)
+public sealed class ResetSignupYear(FastasysDbContext db, IOutletSalesHistory sales, IHeroYearResetWrites heroes)
 {
     public async Task<ResetSignupResultDto> ExecuteAsync(CancellationToken ct)
     {
@@ -17,7 +18,7 @@ public sealed class ResetSignupYear(FastasysDbContext db, IOutletSalesHistory sa
         // (no foreign key), the signups that never became a participant, and the shop's sales, which are kept without
         // the participant. The previous system deleted the seats, the shifts and the signups too; it didn't touch the sales.
         db.RunSeats.RemoveRange(await db.RunSeats.ToListAsync(ct));
-        db.HeroForceShiftParticipants.RemoveRange(await db.HeroForceShiftParticipants.ToListAsync(ct));
+        await heroes.ClearAssignmentsAsync(transaction?.GetDbTransaction(), ct);
         var submissions = await db.SignupSubmissions.ToListAsync(ct);
         db.SignupSubmissions.RemoveRange(submissions);
         await sales.DetachParticipantLinksAsync(transaction?.GetDbTransaction(), ct);

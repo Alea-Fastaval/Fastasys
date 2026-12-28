@@ -8,12 +8,13 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Fastasys.Tests;
 
 // Existing fast, synthetic workflow fixture. The PostgreSQL cases execute the real owned persistence.
-internal sealed class InMemoryHeroWrites(FastasysDbContext db) : IHeroSignupWrites, IHeroParticipantRemoval
+internal sealed class InMemoryHeroWrites(FastasysDbContext db) : IHeroSignupWrites, IHeroParticipantRemoval, IHeroYearResetWrites
 {
     internal static void Register(IServiceCollection services)
     {
         services.AddScoped<IHeroSignupWrites, InMemoryHeroWrites>();
         services.AddScoped<IHeroParticipantRemoval, InMemoryHeroWrites>();
+        services.AddScoped<IHeroYearResetWrites, InMemoryHeroWrites>();
     }
 
     public Task WriteReviewedAvailabilityAsync(int participantId, IReadOnlyCollection<HeroAvailabilityKey> reviewed,
@@ -31,6 +32,11 @@ internal sealed class InMemoryHeroWrites(FastasysDbContext db) : IHeroSignupWrit
     public Task RemoveAsync(int participantId, DbTransaction? transaction, CancellationToken ct)
     {
         db.ParticipantHeroAvailability.RemoveRange(db.ParticipantHeroAvailability.Where(row => row.ParticipantId == participantId));
+        return Task.CompletedTask;
+    }
+    public Task ClearAssignmentsAsync(DbTransaction? transaction, CancellationToken ct)
+    {
+        db.HeroForceShiftParticipants.RemoveRange(db.HeroForceShiftParticipants);
         return Task.CompletedTask;
     }
 }

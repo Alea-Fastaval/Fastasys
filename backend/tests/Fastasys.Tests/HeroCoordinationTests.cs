@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.HeroForce.Shifts;
 using Fastasys.ApiService.Workflows.Programme;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Coordination;
@@ -29,22 +30,21 @@ public class HeroCoordinationTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly DateTimeOffset Start = new(2027, 3, 25, 9, 0, 0, TimeSpan.Zero);
 
-    private static FastasysDbContext MemoryDb() =>
-        new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-
-    private static ServiceProvider AssignmentServices(FastasysDbContext db) =>
-        new ServiceCollection()
+    private static ServiceProvider AssignmentServices(FastasysDbContext db, params IInterceptor[] interceptors)
+    {
+        var services = new ServiceCollection()
             .AddSingleton(db)
             .AddSingleton(TimeProvider.System)
             .AddSingleton(Microsoft.Extensions.Options.Options.Create(new Fastasys.ApiService.Services.ConventionOptions { Start = new(2027, 3, 24), End = new(2027, 3, 29) }))
             .AddFastasysModules()
-            .AddScoped<HeroDbContext>(_ => new HeroDbContext(db.Database.IsRelational()
-                ? new DbContextOptionsBuilder<HeroDbContext>().UseNpgsql(db.Database.GetConnectionString()).Options
-                : new DbContextOptionsBuilder<HeroDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options))
-            .BuildServiceProvider();
+            .AddScoped<HeroDbContext>(_ => new HeroDbContext(new DbContextOptionsBuilder<HeroDbContext>()
+                .UseNpgsql(db.Database.GetConnectionString()).AddInterceptors(interceptors).Options));
+        foreach (var interceptor in interceptors) services.AddSingleton<IInterceptor>(interceptor);
+        return services.BuildServiceProvider();
+    }
 
     private static HeroCoordinationController Controller(FastasysDbContext db, IServiceProvider services) =>
-        new(db, services.GetRequiredService<AssignParticipant>(), services.GetRequiredService<UpdateHeroShift>(), services.GetRequiredService<IOrganizerAreaFacts>(), services.GetRequiredService<HeroShiftAttendance>(), services.GetRequiredService<Fastasys.ApiService.Modules.Participants.Contracts.IParticipantEligibility>(), services.GetRequiredService<IHeroAvailabilityEditor>());
+        new(db, services.GetRequiredService<AssignParticipant>(), services.GetRequiredService<UpdateHeroShift>(), services.GetRequiredService<IOrganizerAreaFacts>(), services.GetRequiredService<HeroShiftAttendance>(), services.GetRequiredService<Fastasys.ApiService.Modules.Participants.Contracts.IParticipantEligibility>(), services.GetRequiredService<IHeroAvailabilityEditor>(), services.GetRequiredService<IHeroShiftOperations>());
 
     [PostgresFact]
     public async Task RealSignupCategoryAndShiftAreLinkedWithoutRewritingLegacyRows()
@@ -91,11 +91,11 @@ public class HeroCoordinationTests
         Assert.Equal(category.Id, json.GetProperty("Shifts")[0].GetProperty("AvailabilityCategoryId").GetInt32());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task StaffingRejectsOverlapsAndOverfillingButAllowsBackToBackTasks()
     {
-        await using var db = MemoryDb();
-        await db.Database.EnsureCreatedAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var (first, overlap, next, volunteer, other) = await SeedShifts(db);
         using var services = AssignmentServices(db);
         var controller = Controller(db, services);
@@ -108,20 +108,16 @@ public class HeroCoordinationTests
         Assert.IsType<NoContentResult>(await controller.Assign(first.Id, new(other.Id), Ct));
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(PostgresErrorCodes.SerializationFailure, true)]
     [InlineData(PostgresErrorCodes.ForeignKeyViolation, false)]
     public async Task AssignmentOnlyTranslatesExpectedWrappedDatabaseConflicts(string sqlState, bool expectedConflict)
     {
         var failure = new AssignmentSaveFailure(sqlState);
-        var options = new DbContextOptionsBuilder<FastasysDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .AddInterceptors(failure)
-            .Options;
-        await using var db = new FastasysDbContext(options);
-        await db.Database.EnsureCreatedAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var (shift, _, _, volunteer, _) = await SeedShifts(db);
-        using var services = AssignmentServices(db);
+        using var services = AssignmentServices(db, failure);
         var controller = Controller(db, services);
 
         failure.Armed = true;
@@ -315,10 +311,11 @@ public class HeroCoordinationTests
         Assert.Equal(shift.MaxParticipants, await verify.HeroForceShiftParticipants.CountAsync(a => a.ShiftId == first.Id, Ct));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task AssignmentRouteUsesRegisteredModuleServicesAndExistingAuthorization()
     {
-        await using var factory = new TestWebApplicationFactory();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var factory = new PostgresWebApplicationFactory(database.ConnectionString);
         int shiftId;
         int participantId;
         using (var scope = factory.Services.CreateScope())
@@ -353,10 +350,11 @@ public class HeroCoordinationTests
         Assert.Equal(participantId, assignment.ParticipantId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task StaffingRequestsUseManagerRouteAndKeepRequestedAndPlannedNumbersIndependent()
     {
-        await using var factory = new TestWebApplicationFactory();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var factory = new PostgresWebApplicationFactory(database.ConnectionString);
         int areaId, categoryId, sundayId, saturdayId;
         using (var scope = factory.Services.CreateScope())
         {

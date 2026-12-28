@@ -1,10 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Fastasys.ApiService.Modules.HeroForce.Domain;
-using Fastasys.ApiService.Workflows.Programme;
-using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Modules.Activities.Contracts;
-using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.Modules.HeroForce.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -23,7 +19,12 @@ public sealed record UpdateHeroShiftRequest([Required] HeroShiftValues Expected,
 
 public enum ShiftUpdateOutcome { Updated, NotFound, Invalid, Full, Overlap, NotAttending, Retry }
 
-public sealed class UpdateHeroShift(FastasysDbContext db, IActivityBusyPeriods busyPeriods, IParticipantEligibility participants, HeroShiftAttendance attendance, ProgrammeConflicts conflicts)
+public interface UpdateHeroShift
+{
+    Task<ShiftUpdateOutcome> ExecuteAsync(int shiftId, UpdateHeroShiftRequest request, CancellationToken ct);
+}
+
+internal sealed class UpdateHeroShiftOperations(IHeroProgrammeFacts facts, HeroShiftContextScope contexts) : UpdateHeroShift
 {
     public async Task<ShiftUpdateOutcome> ExecuteAsync(int shiftId, UpdateHeroShiftRequest request, CancellationToken ct)
     {
@@ -32,7 +33,8 @@ public sealed class UpdateHeroShift(FastasysDbContext db, IActivityBusyPeriods b
         if (input.End <= input.Start || input.Capacity is < 1 or > 200 || title.Length is < 1 or > 120)
             return ShiftUpdateOutcome.Invalid;
 
-        await using var tx = await ProgrammeWriteLock.AcquireAsync(db, ct);
+        await using var tx = await facts.BeginAsync(ct);
+        await using var db = await contexts.EnlistAsync(tx, ct);
         try
         {
             var shift = await db.HeroForceShifts.Include(s => s.Category).SingleOrDefaultAsync(s => s.Id == shiftId, ct);
@@ -49,7 +51,7 @@ public sealed class UpdateHeroShift(FastasysDbContext db, IActivityBusyPeriods b
 
             var assignedIds = await db.HeroForceShiftParticipants.Where(a => a.ShiftId == shiftId)
                 .Select(a => a.ParticipantId).ToArrayAsync(ct);
-            if (await participants.CountActiveAsync(assignedIds, ct) > input.Capacity)
+            if (await facts.CountActiveAsync(assignedIds, ct) > input.Capacity)
                 return ShiftUpdateOutcome.Full;
 
             var start = input.Start.UtcDateTime;
@@ -61,14 +63,14 @@ public sealed class UpdateHeroShift(FastasysDbContext db, IActivityBusyPeriods b
                 return ShiftUpdateOutcome.Invalid;
             if (timingChanged)
             {
-                var attending = (await attendance.ReadAsync(start, ct)).ToHashSet();
+                var attending = (await facts.ReadAttendingAsync(start, ct)).ToHashSet();
                 foreach (var id in assignedIds)
                 {
-                    if (!await participants.IsActiveAsync(id, ct))
+                    if (!await facts.IsActiveAsync(id, ct))
                         continue;
                     if (!attending.Contains(id))
                         return ShiftUpdateOutcome.NotAttending;
-                    if (await HeroShiftConflicts.HasOverlapAsync(conflicts, busyPeriods, id, shiftId,
+                    if (await facts.HasOverlapAsync(id, shiftId,
                         HeroShiftTiming.Arrival(start), end, ct))
                         return ShiftUpdateOutcome.Overlap;
                 }
@@ -77,11 +79,9 @@ public sealed class UpdateHeroShift(FastasysDbContext db, IActivityBusyPeriods b
             // Preserve a legacy category without an availability link unless the manager explicitly changes it.
             if (input.CategoryId is { } categoryId && categoryId != current.CategoryId)
             {
-                var taskCategory = await db.HeroTaskCategories.FindAsync([categoryId], ct);
-                if (taskCategory is null)
-                    return ShiftUpdateOutcome.NotFound;
-                shift.Category = await db.HeroForceCategories.SingleOrDefaultAsync(c => c.AvailabilityCategoryId == categoryId, ct)
-                    ?? new HeroForceCategory { Name = taskCategory.NameDanish, AvailabilityCategory = taskCategory, ColorHex = "#3f51b5" };
+                var category = await HeroShiftCategory.FindOrCreateAsync(db, categoryId, ct);
+                if (category is null) return ShiftUpdateOutcome.NotFound;
+                shift.Category = category;
             }
 
             shift.Title = title;

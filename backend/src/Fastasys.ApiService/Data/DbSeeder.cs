@@ -235,28 +235,6 @@ public static class DbSeeder
 
             db.Activities.AddRange(act1, act2);
 
-            // Demo Hero Force Shifts
-            var heroForceCategory = new HeroForceCategory
-            {
-                Name = "Info Desk",
-                Description = "Information desk and check-in shifts",
-                ColorHex = "#3f51b5"
-            };
-            db.HeroForceCategories.Add(heroForceCategory);
-            db.SaveChanges();
-
-            var shift1 = new HeroForceShift
-            {
-                CategoryId = heroForceCategory.Id,
-                Title = "Info Desk Morning Shift",
-                Description = "Help participants check in and answer questions.",
-                StartTime = DateTime.UtcNow.AddDays(1).AddHours(8),
-                EndTime = DateTime.UtcNow.AddDays(1).AddHours(12),
-                MaxParticipants = 2
-            };
-
-            db.HeroForceShifts.Add(shift1);
-
             db.SaveChanges();
         }
         return seedDemo ? adminUser.Id : null;
