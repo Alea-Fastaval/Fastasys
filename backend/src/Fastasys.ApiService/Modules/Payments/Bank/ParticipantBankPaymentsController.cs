@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,7 +28,7 @@ public record ReverseBankPayment([Required, StringLength(1000)] string Reason);
 [Authorize]
 [Route("api/participants/{participantId:int}/bank-payments")]
 [AuditChanges]
-public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock, IBankPaymentLedger ledger) : ControllerBase
+public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock, IBankPaymentLedger ledger, IParticipantCoreWrites participants) : ControllerBase
 {
     public const string Manage = "finance_participant_payment_manage";
 
@@ -63,7 +64,7 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
             string.IsNullOrWhiteSpace(input.BankReference))
             return BadRequest(new { reason = "invalidPayment" });
 
-        var participant = await db.Participants.SingleOrDefaultAsync(p => p.Id == participantId, ct);
+        var participant = await db.Participants.AsNoTracking().SingleOrDefaultAsync(p => p.Id == participantId, ct);
         if (participant is null) return NotFound();
         if (participant.IsAnnulled) return Conflict(new { reason = "participantAnnulled" });
         if ((long)participant.AmountPaid + input.Amount > int.MaxValue) return Conflict(new { reason = "balanceRange" });
@@ -89,7 +90,7 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
         if (payment.ReversedAt.HasValue) return Conflict(new { reason = "alreadyReversed" });
         if (payment.FestivalYear != await FestivalYear(ct)) return Conflict(new { reason = "closedFestivalYear" });
 
-        var participant = await db.Participants.SingleAsync(row => row.Id == participantId, ct);
+        var participant = await db.Participants.AsNoTracking().SingleAsync(row => row.Id == participantId, ct);
         if ((long)participant.AmountPaid - payment.Amount < int.MinValue) return Conflict(new { reason = "balanceRange" });
         var now = clock.GetUtcNow().UtcDateTime;
         return await Save(participant, -payment.Amount, now,
@@ -117,11 +118,11 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
         {
             // The owned bank record, canonical participant balance and committed audit use one actual PostgreSQL transaction.
             var entry = await write(transaction.GetDbTransaction());
-            participant.AmountPaid += delta;
-            participant.UpdatedAt = now;
-            await db.SaveChangesAsync(ct);
+            await participants.ApplyBankBalanceAsync(participant.Id, participant.AmountPaid, participant.CheckedInAt, delta, now, transaction.GetDbTransaction(), ct);
+            // Keep the response from the committed value, not a stale tracked projection.
+            var amountPaid = checked(participant.AmountPaid + delta);
             await transaction.CommitAsync(ct);
-            return Ok(new { participant.AmountPaid, entry });
+            return Ok(new { amountPaid, entry });
         }
         catch (DbUpdateConcurrencyException)
         {

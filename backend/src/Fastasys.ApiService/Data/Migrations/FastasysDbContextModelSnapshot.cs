@@ -2907,7 +2907,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("ReportsToOrganizerId");
 
-                    b.ToTable("participants");
+                    b.ToTable("participants", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantBankPayment", b =>

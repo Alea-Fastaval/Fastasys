@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
-using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 
 namespace Fastasys.ApiService.Services;
 
@@ -24,7 +24,7 @@ public static class ParticipantPasswords
         RandomNumberGenerator.GetInt32(Lowest, Highest + 1).ToString(CultureInfo.InvariantCulture);
 
     // Gives the participant a new password and returns it; an earlier lock is lifted
-    public static string Renew(Participant participant)
+    public static string Renew(ParticipantProfileData participant)
     {
         var password = Generate();
         participant.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password);
@@ -46,11 +46,11 @@ public static class ParticipantPasswords
     /// whose password isn't locked gets a wrong try. Locked: every candidate's password is locked, so none was checked.
     /// A participant without a password has no right one.
     /// </summary>
-    public static (Check Check, Participant? Participant) Verify(
-        IReadOnlyList<Participant> candidates,
+    public static (Check Check, T? Participant) Verify<T>(
+        IReadOnlyList<T> candidates,
         string? password,
         DateTime nowUtc
-    )
+    ) where T : ParticipantProfileData
     {
         var open = candidates.Where(candidate => !IsLocked(candidate, nowUtc)).ToList();
         if (candidates.Count > 0 && open.Count == 0)
@@ -78,10 +78,10 @@ public static class ParticipantPasswords
         return (Check.Wrong, null);
     }
 
-    public static bool IsLocked(Participant participant, DateTime nowUtc) =>
+    public static bool IsLocked(ParticipantProfileData participant, DateTime nowUtc) =>
         participant.PasswordLockedUntil is { } until && until > nowUtc;
 
-    private static bool Matches(Participant participant, string? password) =>
+    private static bool Matches(ParticipantProfileData participant, string? password) =>
         participant.PasswordHash != null
         && !string.IsNullOrEmpty(password)
         && BCrypt.Net.BCrypt.Verify(password, participant.PasswordHash);

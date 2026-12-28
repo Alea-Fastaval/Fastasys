@@ -15,13 +15,12 @@ internal static class ParticipantsModule
     public static IServiceCollection AddParticipantsModule(this IServiceCollection services)
     {
         services.AddSignalR();
-        return services.AddParticipantsPersistence().AddScoped<SaveParticipant>()
+        return services.AddParticipantsPersistence().AddScoped<IProfileValidationFacts, ProfileValidationFacts>()
             .AddScoped<RecordArrival>()
             .AddScoped<ICheckInChangePublisher, CheckInLivePublisher>()
             .AddScoped<IParticipantEligibility, ParticipantEligibility>()
             .AddScoped<IBoardgameBorrowers, ParticipantEligibility>()
             .AddScoped<IParticipantLodgingFacts, ParticipantEligibility>()
-            .AddScoped<IParticipantSignupWrites, ParticipantSignupWrites>()
             .AddScoped<DeleteParticipant>()
             .AddScoped<IArrivalFacts, ArrivalFacts>();
     }

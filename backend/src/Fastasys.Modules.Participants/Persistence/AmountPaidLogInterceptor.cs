@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
-using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -86,7 +88,7 @@ public class AmountPaidLogInterceptor : SaveChangesInterceptor
         if (context == null) return;
 
         var changes = new List<AmountPaidChange>();
-        foreach (var entry in context.ChangeTracker.Entries<Participant>())
+        foreach (var entry in context.ChangeTracker.Entries<ParticipantProfileData>())
         {
             var amount = entry.Property(p => p.AmountPaid);
             if (entry.State == EntityState.Added && amount.CurrentValue != 0)
@@ -132,5 +134,5 @@ public class AmountPaidLogInterceptor : SaveChangesInterceptor
     }
 
     // OldAmount is null for a new participant
-    private sealed record AmountPaidChange(EntityEntry<Participant> Entry, int? OldAmount, int NewAmount);
+    private sealed record AmountPaidChange(EntityEntry<ParticipantProfileData> Entry, int? OldAmount, int NewAmount);
 }

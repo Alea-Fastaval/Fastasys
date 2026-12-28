@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Modules.Participants.Profile;
+using ParticipantsDbContext = Fastasys.Modules.Participants.Persistence.ParticipantsDbContext;
 using PaymentsDbContext = Fastasys.Modules.Payments.Persistence.PaymentsDbContext;
 using Fastasys.ApiService.Modules.Payments.Bank;
 using Fastasys.ApiService.Modules.Payments.Contracts;
@@ -40,8 +41,8 @@ public class ParticipantBankPaymentsTests
         await db.SaveChangesAsync(ct);
         await using var owner = new PaymentsDbContext(database.PaymentsOptions);
         var ledger = new BankPaymentLedger(owner);
-        var payments = new ParticipantBankPaymentsController(db, options, clock, ledger) { ControllerContext = Context(finance.Id) };
-        var noAccess = new ParticipantBankPaymentsController(db, options, clock, ledger) { ControllerContext = Context(volunteer.Id) };
+        var payments = new ParticipantBankPaymentsController(db, options, clock, ledger, new ParticipantCoreTestServices(db)) { ControllerContext = Context(finance.Id) };
+        var noAccess = new ParticipantBankPaymentsController(db, options, clock, ledger, new ParticipantCoreTestServices(db)) { ControllerContext = Context(volunteer.Id) };
         var input = new RecordBankPayment(day, " BANK-775 ", 250, 1.25m, "Test note");
 
         Assert.IsType<ForbidResult>(await noAccess.List(person.Id, ct));
@@ -59,9 +60,11 @@ public class ParticipantBankPaymentsTests
         Assert.IsType<ConflictObjectResult>(await payments.Record(another.Id, input with { BankReference = "bank-775" }, ct));
 
         // The legacy participant profile cannot overwrite a recorded bank payment.
-        var profile = ParticipantModuleTestServices.Resolve<SaveParticipant>(db);
+        await using var participantOwner = new ParticipantsDbContext(database.ParticipantsOptions);
+        var profile = new SaveParticipant(new ProfileStore(participantOwner), ParticipantModuleTestServices.Resolve<IProfileValidationFacts>(db));
         var edit = await profile.UpdateFieldAsync(person.Id, "amountPaid", JsonSerializer.SerializeToElement(5));
         Assert.Equal(ProfileWriteOutcome.Conflict, edit.Outcome);
+        await db.Entry(person).ReloadAsync(ct);
         Assert.Equal(450, person.AmountPaid);
         Assert.Equal(ProfileWriteOutcome.Saved,
             (await profile.UpdateFieldAsync(person.Id, "firstName", JsonSerializer.SerializeToElement("Updated"))).Outcome);
@@ -70,7 +73,7 @@ public class ParticipantBankPaymentsTests
         Assert.IsType<NotFoundResult>(await payments.Reverse(another.Id, id, new("Wrong participant"), ct));
 
         var checkIn = new CheckInController(
-            new RecordArrival(db, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db), new CheckInChangeSpy()),
+            new RecordArrival(db, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), new ParticipantCoreTestServices(db), new CheckInChangeSpy()),
             NullLogger<CheckInController>.Instance)
         { ControllerContext = Context(volunteer.Id) };
         Assert.IsType<OkObjectResult>((await checkIn.Undo(new(person.Id.ToString()), ct)).Result);

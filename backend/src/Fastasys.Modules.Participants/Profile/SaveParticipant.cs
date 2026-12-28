@@ -1,10 +1,7 @@
-using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
-using Fastasys.ApiService.Modules.Payments.Contracts;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using System.Globalization;
 using System.Text.Json;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +10,7 @@ namespace Fastasys.ApiService.Modules.Participants.Profile;
 public enum ProfileWriteOutcome { Saved, NotFound, Invalid, Conflict }
 public record ProfileWriteResult(ProfileWriteOutcome Outcome, int Id, string? Message = null);
 
-public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup games, IParticipantPaymentWrites payments, IOrganizerAreaFacts areaFacts)
+public sealed class SaveParticipant(IProfileStore store, IProfileValidationFacts facts)
 {
     private const int MaxTinyUnsigned = 255;
     private const int MinTinySigned = -128;
@@ -25,7 +22,9 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
         if (!isValid) return new(ProfileWriteOutcome.Invalid, 0, error);
 
         var now = DateTime.UtcNow;
-        var participant = new Participant { CreatedAt = now, UpdatedAt = now, SignedUpAt = now, AmountPaid = dto.AmountPaid };
+        var participant = store.New();
+        participant.CreatedAt = participant.UpdatedAt = participant.SignedUpAt = now;
+        participant.AmountPaid = dto.AmountPaid;
         Apply(participant, dto);
         Normalize(participant);
 
@@ -33,17 +32,17 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
         const int attempts = 3;
         for (var attempt = 1; ; attempt++)
         {
-            var usedIds = await _db.Participants.Select(p => p.Id).ToListAsync();
+            var usedIds = await store.UsedIdsAsync();
             participant.Id = ParticipantRules.LowestFreeId(usedIds);
-            _db.Participants.Add(participant);
+            store.Add(participant);
             try
             {
-                await _db.SaveChangesAsync();
+                await store.SaveAsync();
                 break;
             }
             catch (DbUpdateException) when (attempt < attempts)
             {
-                _db.Entry(participant).State = EntityState.Detached;
+                store.Detach(participant);
             }
         }
 
@@ -52,7 +51,7 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
 
     public async Task<ProfileWriteResult> UpdateAsync(int id, UpdateParticipantDto dto)
     {
-        var participant = await _db.Participants.FindAsync(id);
+        var participant = await store.FindAsync(id);
         if (participant == null) return new(ProfileWriteOutcome.NotFound, id, "Participant not found");
 
         var (isValid, error) = await ValidateAsync(dto);
@@ -60,22 +59,23 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
 
         // Existing profile forms still work, but cannot overwrite an audited balance (including stale forms).
         Apply(participant, dto);
-        await payments.TryStageLegacyAmountAsync(id, dto.AmountPaid);
+        if (!await facts.HasAuditedPaymentsAsync(id)) participant.AmountPaid = dto.AmountPaid;
         participant.IsAnnulled = dto.IsAnnulled;
         return await StoreUpdatedProfileAsync(participant, id);
     }
 
     public async Task<ProfileWriteResult> UpdateFieldAsync(int id, string field, JsonElement value)
     {
-        var participant = await _db.Participants.FindAsync(id);
+        var participant = await store.FindAsync(id);
         if (participant == null) return new(ProfileWriteOutcome.NotFound, id, "Participant not found");
 
         if (field == "amountPaid")
         {
             int? amount = value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var paid) ? paid : null;
-            if (!await payments.TryStageLegacyAmountAsync(id, amount))
+            if (await facts.HasAuditedPaymentsAsync(id))
                 return new(ProfileWriteOutcome.Conflict, id, "Audited payments must be corrected through Payments.");
             if (!amount.HasValue) return new(ProfileWriteOutcome.Invalid, id, "Value must be a whole number");
+            participant.AmountPaid = amount.Value;
         }
         else
         {
@@ -86,11 +86,11 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
         return await StoreUpdatedProfileAsync(participant, id);
     }
 
-    private async Task<ProfileWriteResult> StoreUpdatedProfileAsync(Participant participant, int id)
+    private async Task<ProfileWriteResult> StoreUpdatedProfileAsync(ParticipantProfileData participant, int id)
     {
         Normalize(participant);
         participant.UpdatedAt = DateTime.UtcNow;
-        if (!await _db.TrySaveOptimisticAsync(default))
+        if (!await store.TrySaveAsync())
             return new(ProfileWriteOutcome.Conflict, id, "The participant balance changed. Reload and retry.");
 
         return new(ProfileWriteOutcome.Saved, id);
@@ -98,7 +98,7 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
 
     private async Task<(bool IsValid, string Error)> ValidateAsync(ParticipantFieldsDto dto)
     {
-        if (!await _db.ParticipantCategories.AnyAsync(c => c.Id == dto.CategoryId)) return (false, "Unknown category");
+        if (!await store.CategoryExistsAsync(dto.CategoryId)) return (false, "Unknown category");
         if (!Enum.IsDefined(dto.PreferredLanguage)) return (false, "Unknown preferred language");
 
         var (textValid, textError) = ValidateLengths(
@@ -124,13 +124,13 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
         return (true, string.Empty);
     }
 
-    private Task<bool> IsKnownCountryAsync(string code) => _db.Countries.AnyAsync(c => c.Code == code);
+    private Task<bool> IsKnownCountryAsync(string code) => store.CountryExistsAsync(code);
 
-    private Task<bool> IsKnownOrganizerAreaAsync(int id) => areaFacts.IsActiveAsync(id);
+    private Task<bool> IsKnownOrganizerAreaAsync(int id) => facts.IsActiveOrganizerAreaAsync(id);
 
     // The participant page and the forms only offer scenarios and board games (the previous system ParticipantModel::getGames)
     private Task<bool> IsKnownGameAsync(int id) =>
-        games.IsScenarioOrBoardGameAsync(id);
+        facts.IsKnownGameAsync(id);
 
     private static (bool IsValid, string Error) ValidateLengths(params (string Name, string? Value, int Max)[] fields)
     {
@@ -142,7 +142,7 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
         return (true, string.Empty);
     }
 
-    private static void Apply(Participant participant, ParticipantFieldsDto dto)
+    private static void Apply(ParticipantProfileData participant, ParticipantFieldsDto dto)
     {
         participant.BirthDate = dto.BirthDate;
         participant.CategoryId = dto.CategoryId;
@@ -175,14 +175,14 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
     }
 
     // The previous system Deltagere::insert and ::update normalize the phone number and e-mail on every save
-    private static void Normalize(Participant participant)
+    private static void Normalize(ParticipantProfileData participant)
     {
         participant.PhoneNumber = ParticipantRules.NormalizePhone(participant.PhoneNumber);
         participant.Email = ParticipantRules.NormalizeEmail(participant.Email);
     }
 
     // Sets one field from the participant page. Returns whether the value was valid and, if not, why.
-    private async Task<(bool IsValid, string Error)> ApplyFieldAsync(Participant p, string field, JsonElement value)
+    private async Task<(bool IsValid, string Error)> ApplyFieldAsync(ParticipantProfileData p, string field, JsonElement value)
     {
         switch (field)
         {
@@ -255,7 +255,7 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
 
             case "categoryId":
                 if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var categoryId)
-                    && await _db.ParticipantCategories.AnyAsync(c => c.Id == categoryId))
+                    && await store.CategoryExistsAsync(categoryId))
                 {
                     p.CategoryId = categoryId;
                     return (true, string.Empty);
@@ -292,7 +292,7 @@ public sealed class SaveParticipant(FastasysDbContext _db, IActivityGameLookup g
                     return (true, string.Empty);
                 }
                 if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var templateId)
-                    && await _db.IdCardTemplates.AnyAsync(t => t.Id == templateId))
+                    && await store.TemplateExistsAsync(templateId))
                 {
                     p.IdCardTemplateId = templateId;
                     return (true, string.Empty);

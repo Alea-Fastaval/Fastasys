@@ -1,4 +1,5 @@
 using Fastasys.Persistence;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using System.Security.Claims;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Security;
@@ -30,9 +31,10 @@ internal static class CommittedAudit
 
     public static AuditChange[] Capture(ChangeTracker tracker)
     {
-        var result = new List<AuditChange>();
+        var result = ParticipantAudit.Capture(tracker).ToList();
         foreach (var entry in tracker.Entries())
         {
+            if (entry.Entity is ParticipantProfileData) continue;
             var action = entry.State switch
             {
                 EntityState.Added => Create,
@@ -44,11 +46,6 @@ internal static class CommittedAudit
                 continue;
             var target = entry.Entity switch
             {
-                Participant
-                    when entry.State == EntityState.Modified
-                        && action == Update
-                        && entry.Property(nameof(Participant.AmountPaid)).IsModified => "participantPayment",
-                Participant => "participant",
                 User
                     when entry.State == EntityState.Modified
                         && entry
@@ -62,17 +59,6 @@ internal static class CommittedAudit
             };
             if (target is not null)
                 result.Add(new AuditChange(target, entry, action, action == Create ? "" : Key(entry), CaptureFields(entry, target)));
-            // Legacy profile edits can stage the payment and profile together. Keep the existing payment event,
-            // and record a separate participant change only for genuine allowlisted profile changes.
-            if (target == "participantPayment" && CaptureFields(entry, "participant") is { } profileFields)
-                result.Add(new AuditChange("participant", entry, Update, Key(entry), profileFields));
-            if (
-                entry.Entity is Participant
-                && entry.State == EntityState.Modified
-                && action != Update
-                && entry.Property(nameof(Participant.AmountPaid)).IsModified
-            )
-                result.Add(new AuditChange("participantPayment", entry, Update, Key(entry), CaptureFields(entry, "participantPayment")));
         }
         return [.. result];
     }
@@ -86,20 +72,6 @@ internal static class CommittedAudit
 
         (string Property, string Label)[] allowed = entry.Entity switch
         {
-            Participant when target == "participantPayment" => [(nameof(Participant.AmountPaid), "amountPaid")],
-            Participant =>
-            [
-                (nameof(Participant.FirstName), "firstName"),
-                (nameof(Participant.LastName), "lastName"),
-                (nameof(Participant.Nickname), "nickname"),
-                (nameof(Participant.BirthDate), "birthDate"),
-                (nameof(Participant.Email), "email"),
-                (nameof(Participant.PhoneNumber), "phone"),
-                (nameof(Participant.CategoryId), "category"),
-                (nameof(Participant.OrganizerAreaId), "organizerArea"),
-                (nameof(Participant.PreferredLanguage), "preferredLanguage"),
-                (nameof(Participant.PhotoConsent), "photoConsent"),
-            ],
             User =>
             [
                 (nameof(User.Username), "username"),
@@ -121,9 +93,6 @@ internal static class CommittedAudit
     private static string UpdateAction(EntityEntry entry) =>
         entry.Entity switch
         {
-            Participant when entry.Property(nameof(Participant.CheckedInAt)).IsModified => "checkInChanged",
-            Participant when entry.Property(nameof(Participant.IsAnnulled)).IsModified => "signupState",
-            Participant when entry.Property(nameof(Participant.PasswordHash)).IsModified => "passwordChanged",
             User when entry.Property(nameof(User.IsActive)).IsModified => "accountStatus",
             User when entry.Property(nameof(User.PasswordHash)).IsModified => "passwordChanged",
             _ => Update,

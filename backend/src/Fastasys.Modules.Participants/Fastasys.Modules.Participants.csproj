@@ -7,5 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="../Fastasys.Persistence/Fastasys.Persistence.csproj" />
     <InternalsVisibleTo Include="Fastasys.Tests" />
+    <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
   </ItemGroup>
 </Project>

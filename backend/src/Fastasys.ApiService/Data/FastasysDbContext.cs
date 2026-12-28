@@ -256,6 +256,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         // work_area has ON UPDATE CASCADE only
         modelBuilder.Entity<Participant>(participant =>
         {
+            participant.ToTable("participants", table => table.ExcludeFromMigrations());
             // Both the legacy check-in and audited bank records update the same whole-DKK balance.
             participant.Property(p => p.AmountPaid).IsConcurrencyToken();
             // A fully prepaid participant may check in without changing AmountPaid. Only one

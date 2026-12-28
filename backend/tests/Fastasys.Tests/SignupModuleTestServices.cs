@@ -26,6 +26,7 @@ internal static class SignupModuleTestServices
             .AddFastasysModules();
         ActivityWishTestServices.Register(services);
         ActivityRunTestServices.Register(services);
+        ParticipantCoreTestServices.Register(services);
         if (!db.Database.IsRelational())
         {
             InMemoryTicketAssignmentWrites.Register(services);

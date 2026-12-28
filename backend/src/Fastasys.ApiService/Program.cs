@@ -1,3 +1,4 @@
+using Fastasys.Modules.Participants;
 using Fastasys.Modules.Activities;
 using Fastasys.Modules.HeroForce;
 using Fastasys.Modules.Rooms;
@@ -263,6 +264,7 @@ if (app.Environment.IsDevelopment())
     await scope.ServiceProvider.MigrateDatabaseAsync();
     if (DbSeeder.Seed(db) is { } adminId)
     {
+        await scope.ServiceProvider.SeedDemoParticipantsAsync();
         await scope.ServiceProvider.SeedDemoActivitiesAsync();
         await scope.ServiceProvider.SeedDemoBoardgamesAsync();
         await scope.ServiceProvider.SeedDemoFoodAsync();

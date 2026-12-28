@@ -1,13 +1,12 @@
 using System.Globalization;
-using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
+using Fastasys.Modules.Participants.Persistence;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Participants.Profile;
 
-internal sealed class ParticipantSignupWrites(FastasysDbContext db) : IParticipantSignupWrites
+internal sealed class ParticipantSignupWrites(ParticipantsDbContext db) : IParticipantSignupWrites
 {
     public async Task<ParticipantSignupIdentity> VerifyIdAsync(int? id, string? password, DateTime now, CancellationToken ct)
     {
@@ -34,15 +33,5 @@ internal sealed class ParticipantSignupWrites(FastasysDbContext db) : IParticipa
         await db.SaveChangesAsync(ct);
         return found != null ? new(ParticipantSignupAuthentication.Verified, found.Id)
             : new(check == ParticipantPasswords.Check.Locked ? ParticipantSignupAuthentication.Locked : ParticipantSignupAuthentication.Wrong);
-    }
-
-    public void StageConfirmedMetadata(int participantId, DateTime nowUtc, decimal originalPrice, bool gdprAccepted, int? knowsFastavalFrom)
-    {
-        var participant = db.Participants.Local.Single(p => p.Id == participantId);
-        participant.SignedUpAt = nowUtc;
-        participant.UpdatedAt = nowUtc;
-        participant.OriginalPrice = originalPrice;
-        if (gdprAccepted) participant.GdprAcceptedAt = nowUtc;
-        if (knowsFastavalFrom is int source) participant.KnowsFastavalFrom = source;
     }
 }

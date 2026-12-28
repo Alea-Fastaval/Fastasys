@@ -16,9 +16,11 @@ internal static class ParticipantModuleTestServices
         var services = new ServiceCollection().AddSingleton(db).AddSingleton(convention ?? Options.Create(new ConventionOptions())).AddFastasysModules();
         ActivityWishTestServices.Register(services);
         ActivityRunTestServices.Register(services);
+        ParticipantCoreTestServices.Register(services);
         ParticipantDocumentTestServices.Register(services);
         if (!db.Database.IsRelational())
         {
+            InMemoryProfileStore.Register(services);
             InMemoryTicketAssignmentWrites.Register(services);
             services.AddScoped<IFoodSignupWrites, InMemoryFoodSignupWrites>();
             InMemoryWearWrites.Register(services);

@@ -6,6 +6,7 @@ using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Participants.Profile;
 using Fastasys.ApiService.Modules.Participants.Photo;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,11 +14,11 @@ namespace Fastasys.ApiService.Workflows.Participants;
 
 // Composition of the existing participant lifecycle cleanup. Providers share this scoped DbContext
 // and stage their own removals; only the coordinator commits.
-public sealed class DeleteParticipant(FastasysDbContext db, IActivityRunWrites activities, IActivityWishWrites wishes, IParticipantPhotoOperations photos, IHeroParticipantRemoval heroes, ITicketAssignmentWrites tickets, IWearSignupWrites wear, IPaymentLedgerFacts payments)
+public sealed class DeleteParticipant(FastasysDbContext db, IActivityRunWrites activities, IActivityWishWrites wishes, IParticipantPhotoOperations photos, IParticipantCoreWrites participantWrites, IHeroParticipantRemoval heroes, ITicketAssignmentWrites tickets, IWearSignupWrites wear, IPaymentLedgerFacts payments)
 {
     public async Task<ProfileWriteResult> ExecuteAsync(int id)
     {
-        var participant = await db.Participants.FindAsync(id);
+        var participant = await db.Participants.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id);
         if (participant == null) return new(ProfileWriteOutcome.NotFound, id, "Participant not found");
         if (!participant.IsAnnulled) return new(ProfileWriteOutcome.Conflict, id, "Only annulled participants can be deleted");
         if (await payments.HasAuditedPaymentsAsync(id))
@@ -33,7 +34,7 @@ public sealed class DeleteParticipant(FastasysDbContext db, IActivityRunWrites a
             await heroes.RemoveAsync(id, transaction?.GetDbTransaction(), default);
             await tickets.RemoveAsync(id, transaction?.GetDbTransaction(), default);
             await wear.RemoveAsync(id, transaction?.GetDbTransaction(), default);
-            db.Participants.Remove(participant);
+            await participantWrites.RemoveAsync(id, transaction?.GetDbTransaction(), default);
             await db.SaveChangesAsync();
             if (transaction is not null) await transaction.CommitAsync();
         }
