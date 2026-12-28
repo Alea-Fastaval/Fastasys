@@ -31,6 +31,7 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
             ActivityWishTestServices.Register(services);
             ActivityRunTestServices.Register(services);
             ParticipantCoreTestServices.Register(services);
+            SignupSubmissionTestServices.Register(services);
             ParticipantDocumentTestServices.Register(services);
             InMemoryProfileStore.Register(services);
         });

@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Contracts;
+using Fastasys.ApiService.Modules.Signup.Contracts;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
@@ -14,7 +16,7 @@ using Fastasys.ApiService.Modules.Signup.Public;
 
 namespace Fastasys.ApiService.Modules.Signup.Review;
 
-public sealed class ReviewSignup(FastasysDbContext db, SignupStatusReader statusReader, TimeProvider clock,
+public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatusReader statusReader, TimeProvider clock,
     SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
     ILogger<SignupController> logger, SignupQuoteAccess? quoteAccess = null)
 {
@@ -108,9 +110,9 @@ public sealed class ReviewSignup(FastasysDbContext db, SignupStatusReader status
             return new(SignupOperationStatus.Invalid, new SignupSubmitResponseDto(result, null));
         }
 
-        var submission = new SignupSubmission
+        var submission = new SignupSubmissionData
         {
-            Token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SignupSubmission.TokenLength / 2)),
+            Token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SignupSubmissionData.TokenLength / 2)),
             Data = request.Signup.ToJsonString(SignupFormJson.Storage),
             ReviewedTotal = result.Total,
             ReviewedPaid = result.Paid,
@@ -118,8 +120,7 @@ public sealed class ReviewSignup(FastasysDbContext db, SignupStatusReader status
             ParticipantId = participant?.Id,
             CreatedAt = now,
         };
-        db.SignupSubmissions.Add(submission);
-        await db.SaveChangesAsync(ct);
+        submission.Id = await submissions.CreateAsync(submission, ct);
         logger.LogInformation(
             "Signup submission {SubmissionId} stored for participant {ParticipantId}",
             submission.Id,

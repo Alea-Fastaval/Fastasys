@@ -3716,7 +3716,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("SignupSubmissionId");
 
-                    b.ToTable("signup_confirmation_mail_intents", (string)null);
+                    b.ToTable("signup_confirmation_mail_intents", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupFormPage", b =>
@@ -3835,7 +3838,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("Token")
                         .IsUnique();
 
-                    b.ToTable("signup_submissions");
+                    b.ToTable("signup_submissions", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketCategory", b =>

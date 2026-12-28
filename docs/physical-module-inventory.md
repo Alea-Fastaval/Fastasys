@@ -1,8 +1,8 @@
 # Physical backend module inventory (#378)
 
-This is the dependency inventory and extraction order for [the agreed modular monolith](architecture.md), not a claim that physical module extraction is complete. It covers main at [`b1ee29c`](https://github.com/Alea-Fastaval/Fastasys/commit/b1ee29c433aa55f34abfd6985806faa49acd9ce7) and, separately, the review-only stack ending in [#389](https://github.com/Alea-Fastaval/Fastasys/pull/389) at `4595199d2ab1ebe414c5abd39924e67cac2fbd36` (tree `4706e6eed2cd5f22127a98bec99c9d7ebfaf0d2c`). The latter is not assumed to be deployed or merged.
+This is the historical dependency inventory and extraction order for [the agreed modular monolith](architecture.md), not a claim that physical module extraction is complete. It covers main at [`b1ee29c`](https://github.com/Alea-Fastaval/Fastasys/commit/b1ee29c433aa55f34abfd6985806faa49acd9ce7) and, separately, the review-only stack ending in [#389](https://github.com/Alea-Fastaval/Fastasys/pull/389) at `4595199d2ab1ebe414c5abd39924e67cac2fbd36` (tree `4706e6eed2cd5f22127a98bec99c9d7ebfaf0d2c`). The latter is not assumed to be deployed or merged.
 
-## What the compiler sees today
+## Historical pre-extraction snapshot: what the compiler saw
 
 [`Fastasys.slnx`](../Fastasys.slnx) contains the API and test projects. The API project has **no internal project reference**: all 17 logical backend owners compile into that one assembly; `FastasysModules.AddFastasysModules()` is the composition entry for registered modules. The existing [semantic dependency test](../backend/tests/Fastasys.Tests/Architecture/ModuleDependencyTests.cs) protects declared logical ownership and cycles. It is not a physical project dependency check.
 
@@ -96,3 +96,12 @@ The subsequent entitlement transfer gives Tickets ownership of the participant t
 ## Food follow-up
 
 Food owns types, servings, serving/type links, participant food orders, handouts and marketplace offers in its internal context. Existing dish/serving row locks, active-order and allocation validation, and idempotent handout/offer behavior stay with the owner. The host resolves current Copenhagen time, access, barcode and participant display names; read-only legacy projections remain while consuming modules are extracted. Signup applies only reviewed food orders using a short-lived internal context enlisted in the same actual PostgreSQL transaction, retains archived dishes and quantities on kept orders, and never independently commits. Demo seeding moves to the Food owner. The original FK/cascade, table identities and order/handout history survive adoption and rollback.
+
+
+## Final ownership boundary
+
+The stacked implementation adds 17 separate physical domain projects (AnnualCalendar, Boardgames, Communications, Outlets, Voting, OrganizerAreas, Finance, Tickets, Food, Wear, Rooms, Lodging, HeroForce, Activities, Payments, Participants and Signup), each with an internal context and its own migration history. After the stack is merged, all listed domain tables are owned by these contexts; the API keeps its authentication/authorization infrastructure and its explicitly excluded cross-domain read projections. The API remains the single deployable monolith, not a database-per-module architecture.
+
+Signup owns the form pages/configuration, convention signup dates, submissions and held confirmation intents. The confirmation and year-reset workflows retain the same real PostgreSQL transaction spanning all module writes: locking a token, re-evaluating the quote, saving participant changes, applying assignments, and recording the held intent either all commit or all roll back. Pending-submission deletion checks the unconfirmed predicate atomically. The mail intent remains non-sendable; actual checkout and confirmation dispatch are a separate feature.
+
+The centralized historical migration chain is unchanged. Ownership transfers are metadata-only markers and guarded module adoptions; the physical tables, data, foreign keys, locks and one-database deployment remain intact. Central read projections still require deliberate cleanup as consumers move to stable contracts. Do not characterize this as removal of every legacy navigation or all host-side orchestration.

@@ -27,6 +27,7 @@ internal static class SignupModuleTestServices
         ActivityWishTestServices.Register(services);
         ActivityRunTestServices.Register(services);
         ParticipantCoreTestServices.Register(services);
+        SignupSubmissionTestServices.Register(services);
         if (!db.Database.IsRelational())
         {
             InMemoryTicketAssignmentWrites.Register(services);

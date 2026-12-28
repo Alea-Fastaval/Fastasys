@@ -417,6 +417,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         // participant when it is deleted: they hold the same personal data.
         modelBuilder.Entity<SignupSubmission>(submission =>
         {
+            submission.ToTable("signup_submissions", table => table.ExcludeFromMigrations());
             submission.HasIndex(s => s.Token).IsUnique();
             submission.HasOne(s => s.Participant)
                 .WithMany()
@@ -426,7 +427,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
 
         modelBuilder.Entity<SignupConfirmationMailIntent>(intent =>
         {
-            intent.ToTable("signup_confirmation_mail_intents");
+            intent.ToTable("signup_confirmation_mail_intents", table => table.ExcludeFromMigrations());
             intent.HasKey(mail => mail.SignupSubmissionId);
             intent.Property(mail => mail.SignupSubmissionId).ValueGeneratedNever();
             intent.Property(mail => mail.TemplateKey).HasMaxLength(100);
