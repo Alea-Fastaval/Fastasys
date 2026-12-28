@@ -10,7 +10,6 @@ using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
@@ -29,24 +28,6 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
 
     private static readonly string[] SeededConfigModules =
         ["activities", "food", "hero", "main", "payment", "storage", "submit", "wear"];
-
-    private sealed class ListLogger : ILogger<SignupFormController>
-    {
-        public List<string> Messages { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter
-        ) => Messages.Add(formatter(state, exception));
-    }
 
     // ---- Seed ----
 
@@ -443,26 +424,29 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         Assert.Equal(new SignupTexts { English = "Welcome", Danish = "Velkommen" }, pages[0].Slug);
     }
 
-    [Fact]
-    public async Task UpdatePage_StoresACheckedPage_AndRaisesTheRevision()
+    [Theory]
+    [InlineData("practical")]
+    [InlineData("legacy\r\nsynthetic-forged")]
+    public async Task UpdatePage_StoresACheckedPage_AndRaisesTheRevision(string key)
     {
         using var db = NewDb();
-        db.SignupFormPages.Add(new SignupFormPage { Key = "practical", Definition = PageJson() });
+        db.SignupFormPages.Add(new SignupFormPage { Key = key, Definition = PageJson() });
         await db.SaveChangesAsync(Ct);
-        var logger = new ListLogger();
+        var logger = new RecordingLogger<SignupFormController>();
         var controller = Controller(db, logger);
 
         var changed = PageJson(items: Item("text_input", extra: """, "required": "true", "maxlength": 20"""));
-        var page = Value(await controller.UpdatePage("practical", Update(0, changed), Ct));
+        var page = Value(await controller.UpdatePage(key, Update(0, changed), Ct));
 
         Assert.Equal(1, page.Revision);
         Assert.Equal(JsonValueKind.True, page.Definition.GetProperty("sections")[0].GetProperty("items")[0].GetProperty("required").ValueKind);
         Assert.Equal(1, db.SignupFormPages.AsNoTracking().Single().Revision);
-        Assert.Equal(SignupFormSeed.PageFromSeed("practical", changed), db.SignupFormPages.AsNoTracking().Single().Definition);
-        Assert.Equal("Signup page practical updated to revision 1 by user 42", Assert.Single(logger.Messages));
+        Assert.Equal(SignupFormSeed.PageFromSeed(key, changed), db.SignupFormPages.AsNoTracking().Single().Definition);
+        Assert.Equal("Signup page updated to revision 1 by user 42", Assert.Single(logger.Messages));
+        Assert.DoesNotContain(key, logger.StructuredValues);
 
         // A change made from the older revision is refused
-        var stale = await controller.UpdatePage("practical", Update(0, PageJson()), Ct);
+        var stale = await controller.UpdatePage(key, Update(0, PageJson()), Ct);
         Assert.Equal(StatusCodes.Status409Conflict, Assert.IsType<ConflictObjectResult>(stale.Result).StatusCode);
         Assert.Equal(1, db.SignupFormPages.AsNoTracking().Single().Revision);
     }
@@ -499,25 +483,28 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         Assert.Equal(0, db.SignupFormPages.AsNoTracking().Single().Revision);
     }
 
-    [Fact]
-    public async Task UpdateConfigValue_ChangesOneValue_AndRaisesTheRevision()
+    [Theory]
+    [InlineData("main")]
+    [InlineData("legacy\r\nsynthetic-forged")]
+    public async Task UpdateConfigValue_ChangesOneValue_AndRaisesTheRevision(string key)
     {
         using var db = NewDb();
-        db.SignupConfigModules.Add(new SignupConfigModule { Key = "main", Definition = SignupFormSeed.ConfigFromSeed(Config) });
+        db.SignupConfigModules.Add(new SignupConfigModule { Key = key, Definition = SignupFormSeed.ConfigFromSeed(Config) });
         await db.SaveChangesAsync(Ct);
-        var logger = new ListLogger();
+        var logger = new RecordingLogger<SignupFormController>();
         var controller = Controller(db, logger);
 
         var module = Value(
-            await controller.UpdateConfigValue("main", ConfigUpdate(["pages", "0"], "\"junior\""), Ct)
+            await controller.UpdateConfigValue(key, ConfigUpdate(["pages", "0"], "\"junior\""), Ct)
         );
 
         Assert.Equal(1, module.Revision);
         Assert.Equal("junior", module.Definition.GetProperty("pages")[0].GetString());
         Assert.Contains("\"pages\":[\"junior\",\"food\"]", db.SignupConfigModules.AsNoTracking().Single().Definition);
-        Assert.Equal("Signup config main updated to revision 1 by user 42", Assert.Single(logger.Messages));
+        Assert.Equal("Signup config updated to revision 1 by user 42", Assert.Single(logger.Messages));
+        Assert.DoesNotContain(key, logger.StructuredValues);
 
-        var wrongKind = await controller.UpdateConfigValue("main", ConfigUpdate(["age_young"], "\"21\""), Ct);
+        var wrongKind = await controller.UpdateConfigValue(key, ConfigUpdate(["age_young"], "\"21\""), Ct);
         Assert.Equal("The value must be a number", Message(Assert.IsType<BadRequestObjectResult>(wrongKind.Result)));
         Assert.IsType<NotFoundResult>((await controller.UpdateConfigValue("missing", ConfigUpdate(["a"], "1"), Ct)).Result);
         Assert.Equal(1, db.SignupConfigModules.AsNoTracking().Single().Revision);
@@ -708,8 +695,8 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
     private static FastasysDbContext NewDb() =>
         new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
-    private static SignupFormController Controller(FastasysDbContext db, ListLogger? logger = null) =>
-        new(db, logger ?? new ListLogger())
+    private static SignupFormController Controller(FastasysDbContext db, RecordingLogger<SignupFormController>? logger = null) =>
+        new(db, logger ?? new RecordingLogger<SignupFormController>())
         {
             ControllerContext = new ControllerContext
             {
