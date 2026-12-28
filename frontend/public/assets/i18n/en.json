@@ -2854,6 +2854,12 @@
     "save": "Save",
     "notANumber": "Must be a number.",
     "refused": "The change wasn't saved: {{message}}",
+    "repair": "Restore missing settings",
+    "repairHint": "Adds only missing default modules, mandatory pronouns and participant type, and default Junior/organizer page rules. Keeps saved fields and rules. Review the defaults for this year’s Fastaval; signup will not be opened.",
+    "repairConfirm": "Add missing settings",
+    "repairCancel": "Cancel",
+    "repairResult": "{{pages}} pages updated and {{modules}} configuration modules added.",
+    "repairReview": "Review the configuration, especially age limits, capacity and ticket rules, before opening signup.",
     "empty": "(empty)",
     "languageNames": {
       "en": "English",

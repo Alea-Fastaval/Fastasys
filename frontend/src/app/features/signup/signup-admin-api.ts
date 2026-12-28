@@ -18,6 +18,11 @@ import {
 const form = '/api/management/signup-form';
 const submissions = '/api/management/signup-submissions';
 
+export interface SignupFormRepairResult {
+  pagesRepaired: number;
+  configModulesAdded: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SignupAdminApi {
   private readonly http = inject(HttpClient);
@@ -42,6 +47,9 @@ export class SignupAdminApi {
   }
   public updatePage(key: string, values: UpdateSignupFormPage) {
     return this.http.put<SignupFormPage>(form + '/pages/' + encodeURIComponent(key), values);
+  }
+  public repairForm() {
+    return this.http.post<SignupFormRepairResult>(form + '/repair', { confirmed: true });
   }
   public configs() {
     return this.http.get<SignupConfigModule[]>(form + '/config');

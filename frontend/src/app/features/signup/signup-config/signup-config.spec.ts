@@ -81,6 +81,33 @@ describe('SignupConfigComponent', () => {
   const key = (element: HTMLElement, key: string, init: KeyboardEventInit = {}) =>
     element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
 
+  it('repairs a missing configuration only after the operator confirms and reloads the defaults', () => {
+    const fixture = TestBed.createComponent(SignupConfigComponent);
+    fixture.detectChanges();
+    http.match('/assets/i18n/en.json').forEach(request => request.flush({}));
+    http.expectOne(url).flush([]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const open = host.querySelector<HTMLButtonElement>('.repair-control button');
+    if (!open) throw new Error('Missing repair action');
+    open.click();
+    fixture.detectChanges();
+    http.expectNone('/api/management/signup-form/repair');
+    const confirm = host.querySelector<HTMLButtonElement>('.repair-actions button');
+    if (!confirm) throw new Error('Missing repair confirmation');
+    confirm.click();
+    const request = http.expectOne('/api/management/signup-form/repair');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ confirmed: true });
+    request.flush({ pagesRepaired: 1, configModulesAdded: 8 });
+    http.expectOne(url).flush(modules());
+    fixture.detectChanges();
+    expect(host.querySelector('.repair-actions')).toBeNull();
+    expect(fixture.componentInstance.moduleKey()).toBe('main');
+    expect(host.querySelector('.repair-control [role="status"]')?.textContent).toContain('signupConfig.repairResult');
+    expect(field(fixture, 'age_young').value).toBe('21');
+  });
+
   it("shows the chosen module's settings, numbers as numbers", () => {
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;

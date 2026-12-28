@@ -2854,6 +2854,12 @@
     "save": "Gem",
     "notANumber": "Skal være et tal.",
     "refused": "Ændringen blev ikke gemt: {{message}}",
+    "repair": "Gendan manglende indstillinger",
+    "repairHint": "Tilføjer kun manglende standardmoduler, obligatoriske pronomener og deltagertype samt standardregler for Junior- og arrangørsider. Beholder gemte felter og regler. Standardværdierne skal gennemgås for årets Fastaval; tilmeldingen åbnes ikke.",
+    "repairConfirm": "Tilføj manglende indstillinger",
+    "repairCancel": "Annuller",
+    "repairResult": "{{pages}} sider opdateret og {{modules}} konfigurationsmoduler tilføjet.",
+    "repairReview": "Gennemgå konfigurationen, især aldersgrænser, kapacitet og billetregler, før tilmeldingen åbnes.",
     "empty": "(tom)",
     "languageNames": {
       "en": "Engelsk",

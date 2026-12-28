@@ -725,6 +725,29 @@ public class SignupEngineTests
     }
 
     [Fact]
+    public void ADayTicketAndNightUseTheSpecificFieldAndConventionDate()
+    {
+        var signup = Valid("entry", new JsonObject { ["entry:1"] = "on", ["sleeping:1"] = "on" });
+        var (valid, _) = Apply(signup);
+        Assert.False(valid.HasErrors, valid.Errors.ToJsonString());
+        Assert.Contains(6, valid.Plan.TicketTypeIds);
+        Assert.Contains(11, valid.Plan.TicketTypeIds);
+
+        var (missing, _) = Apply(signup, BaseContext with { Tickets = [] });
+        var errors = missing.Errors["entry"]!.AsArray().Where(e => (string?)e?["type"] == "no_entry");
+        Assert.Equal(["entry:1", "sleeping:1"], errors.Select(e => (string?)e?["id"]));
+    }
+
+    [Fact]
+    public void AbsentMainConfigurationCannotCalculateOrAcceptARegistration()
+    {
+        var (result, _) = Apply(SeededSignup(), SeededContext() with { HasMainConfig = false });
+        Assert.Equal(["signup_config_missing"], ErrorTypes(result, "practical"));
+        Assert.Empty(result.Plan.TicketTypeIds);
+        Assert.Equal(0, result.Total);
+    }
+
+    [Fact]
     public void TheTicks_MustMatchExactly()
     {
         // B5: an Alea member who is an organizer needs a type ticked for both; the previous system took the first that had one
@@ -733,7 +756,7 @@ public class SignupEngineTests
         var (outcome, _) = Apply(signup);
 
         AssertJson(
-            """[{"age":36,"alea":true,"organizer":true,"type":"no_entry","info":"entry:partout on"}]""",
+            """[{"age":36,"alea":true,"organizer":true,"type":"no_entry","info":"entry:partout on","id":"entry:partout"}]""",
             outcome.Errors["entry"]
         );
         Assert.Equal([17], outcome.Plan.TicketTypeIds);

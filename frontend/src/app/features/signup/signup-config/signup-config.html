@@ -5,7 +5,37 @@
   <p class="error load-error" role="alert">{{ 'signupConfig.' + error | translate }}</p>
   @if (error !== 'forbidden') {
   <app-button class="retry" appearance="quiet" (click)="load()">{{ 'signupConfig.retry' | translate }}</app-button>
-  } } @if (modules().length) {
+  } } @if (!loading() && !loadError()) {
+  <div class="repair-control">
+    <app-button
+      appearance="secondary"
+      [disabled]="!canRepair()"
+      [expanded]="repairOpen()"
+      (click)="repairOpen.set(!repairOpen())"
+    >
+      {{ 'signupConfig.repair' | translate }}
+    </app-button>
+    @if (repairOpen()) {
+    <p>{{ 'signupConfig.repairHint' | translate }}</p>
+    <div class="repair-actions">
+      <app-button appearance="primary" [disabled]="!canRepair()" (click)="repair()">
+        {{ 'signupConfig.repairConfirm' | translate }}
+      </app-button>
+      <app-button [disabled]="busy()" (click)="repairOpen.set(false)"
+        >{{ 'signupConfig.repairCancel' | translate }}</app-button
+      >
+    </div>
+    } @if (repairError(); as message) {
+    <p role="alert" class="error">{{ 'signupConfig.refused' | translate: { message } }}</p>
+    } @if (repairResult(); as result) {
+    <p role="status">
+      {{ 'signupConfig.repairResult' | translate: { pages: result.pagesRepaired.toString(), modules:
+      result.configModulesAdded.toString() } }}
+    </p>
+    <p class="hint">{{ 'signupConfig.repairReview' | translate }}</p>
+    }
+  </div>
+  } @if (modules().length) {
   <div class="form-field module-select">
     <label for="signup-config-module">{{ 'signupConfig.module' | translate }}</label>
     <app-select

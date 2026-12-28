@@ -65,3 +65,13 @@ legend {
     grid-template-columns: 1fr;
   }
 }
+
+.repair-control {
+  margin-bottom: var(--fs-space-3);
+}
+
+.repair-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+}

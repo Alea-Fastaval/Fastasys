@@ -4,6 +4,8 @@ using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Fastasys.Tests;
 
@@ -33,6 +35,71 @@ public class SignupFormProvisioningPostgresTests
         Assert.Equal(usersBefore, await host.Users.CountAsync(Ct));
         Assert.Equal(participantsBefore, await host.Participants.CountAsync(Ct));
         Assert.False((await db.SignupSettings.AsNoTracking().SingleAsync(Ct)).IsOpen);
+    }
+
+    [PostgresFact]
+    public async Task ExistingEventPagesWithNoConfigurationCanBeProvisionedWithoutReplacingAnything()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new SignupDbContext(database.SignupOptions);
+        const string currentDefinition = """{"order":2,"sections":[{"items":[{"type":"text_input","infosys_id":"country","required":true,"autocomplete":{"list":"countries","mode":"exhaustive","value":"code"}}]}]}""";
+        var pages = SignupFormSeed.ReadResources("pages");
+        db.SignupFormPages.AddRange(pages.Select(page => new Fastasys.ApiService.Data.Entities.SignupFormPage
+        {
+            Key = page.Key,
+            Definition = page.Key == "practical" ? currentDefinition : SignupFormSeed.PageFromSeed(page.Key, page.Json),
+            Revision = 7,
+        }));
+        await db.SaveChangesAsync(Ct);
+        var original = await db.SignupFormPages.AsNoTracking().ToDictionaryAsync(page => page.Key, Ct);
+
+        Assert.Equal((0, 8), await SignupFormSeed.ProvisionAsync(new SignupFormData(db), Ct));
+        var after = await db.SignupFormPages.AsNoTracking().ToDictionaryAsync(page => page.Key, Ct);
+        foreach (var (key, page) in original)
+            Assert.Equal((page.Definition, page.Revision), (after[key].Definition, after[key].Revision));
+        Assert.Equal(8, await db.SignupConfigModules.CountAsync(Ct));
+        Assert.Equal((0, 0), await SignupFormSeed.ProvisionAsync(new SignupFormData(db), Ct));
+    }
+
+    [PostgresFact]
+    public async Task CoreRepairAddsMissingControlsAndRulesOnlyAndKeepsExistingEdits()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new SignupDbContext(database.SignupOptions);
+        const string practical = """{"slug":{"da":"Praktisk","en":"Practical"},"title":{"da":"Praktisk information","en":"Practical information"},"order":2,"sections":[{"items":[{"type":"paragraph","text":{"da":"Behold denne tekst","en":"Keep this text"}},{"type":"text_input","text":{"da":"Land","en":"Country"},"infosys_id":"country","required":true,"autocomplete":{"list":"countries","mode":"exhaustive","value":"code"}}]}]}""";
+        const string junior = """{"slug":{"da":"Junior","en":"Junior"},"title":{"da":"Fastaval Junior","en":"Fastaval Junior"},"order":3,"sections":[{"items":[{"type":"text_input","infosys_id":"junior:contact_name","text":{"da":"Voksen kontaktperson","en":"Adult contact"},"required":true}]}]}""";
+        const string organizer = """{"slug":{"da":"Arrangør","en":"Organizer"},"title":{"da":"Arrangør","en":"Organizer"},"order":4,"display_logic":[{"type":"default","status":"disabled"},{"type":"field_compare","status":"normal","input":"participant","compare":"equals","value":"Arrangør"}],"sections":[{"items":[{"type":"text_input","infosys_id":"work_area","text":{"da":"Arrangørområde","en":"Organizer area"},"required":true,"autocomplete":{"list":"organizer_categories","mode":"exhaustive","value":"id"}}]}]}""";
+        db.SignupFormPages.AddRange(
+            new() { Key = "practical", Definition = practical, Revision = 2 },
+            new() { Key = "junior", Definition = junior, Revision = 4 },
+            new() { Key = "organizer", Definition = organizer, Revision = 5 }
+        );
+        const string existingMain = """{"age_kid":15,"age_young":21,"operatorEdit":"Keep"}""";
+        db.SignupConfigModules.Add(new() { Key = "main", Definition = existingMain, Revision = 6 });
+        await db.SaveChangesAsync(Ct);
+
+        var controller = new SignupFormController(new SignupFormData(db), NullLogger<SignupFormController>.Instance);
+        var response = await controller.Repair(new RepairSignupFormDto(true), Ct);
+        Assert.Equal(new SignupFormRepairResultDto(2, 7), Assert.IsType<SignupFormRepairResultDto>(
+            Assert.IsType<OkObjectResult>(response.Result).Value));
+        var repaired = await db.SignupFormPages.AsNoTracking().ToDictionaryAsync(page => page.Key, Ct);
+        var practicalPage = SignupFormJson.ParsePage(repaired["practical"].Definition);
+        Assert.Equal(3, repaired["practical"].Revision);
+        Assert.Single(practicalPage.Sections!, section => section.Module == "pronouns");
+        Assert.Single(practicalPage.Sections!.SelectMany(section => section.Items ?? []), item => item.FieldKey == "participant");
+        Assert.Contains("Behold denne tekst", repaired["practical"].Definition);
+        Assert.Contains("countries", repaired["practical"].Definition);
+        Assert.Equal(5, repaired["junior"].Revision);
+        Assert.Contains("Juniordeltager", repaired["junior"].Definition);
+        Assert.Equal((organizer, 5), (repaired["organizer"].Definition, repaired["organizer"].Revision));
+        var main = await db.SignupConfigModules.AsNoTracking().SingleAsync(module => module.Key == "main", Ct);
+        Assert.Equal((existingMain, 6), (main.Definition, main.Revision));
+        Assert.False((await db.SignupSettings.AsNoTracking().SingleAsync(Ct)).IsOpen);
+
+        Assert.Equal((0, 0), await SignupFormSeed.RepairMissingCoreAsync(new SignupFormData(db), Ct));
+        var after = await db.SignupFormPages.AsNoTracking().ToDictionaryAsync(page => page.Key, Ct);
+        foreach (var (key, page) in repaired)
+            Assert.Equal((page.Definition, page.Revision), (after[key].Definition, after[key].Revision));
     }
 
     [PostgresFact]

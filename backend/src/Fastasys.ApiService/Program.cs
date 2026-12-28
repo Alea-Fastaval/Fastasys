@@ -26,8 +26,9 @@ using Scalar.AspNetCore;
 // Only the explicit one-shot command initializes the form outside Development.
 var addMissingSignupDefinitions = args is ["--provision-signup-form", "--add-missing"];
 var provisionSignupForm = addMissingSignupDefinitions || args is ["--provision-signup-form"];
+var repairSignupForm = args is ["--repair-signup-form"];
 var migrateDatabase = args is ["--migrate-database"];
-var builder = WebApplication.CreateBuilder(provisionSignupForm || migrateDatabase ? [] : args);
+var builder = WebApplication.CreateBuilder(provisionSignupForm || repairSignupForm || migrateDatabase ? [] : args);
 
 if (builder.Environment.IsEnvironment("Testing"))
 {
@@ -220,6 +221,16 @@ if (provisionSignupForm)
     var (pagesAdded, configModulesAdded) = await SignupFormSeed.ProvisionAsync(form, addMissing: addMissingSignupDefinitions);
     app.Logger.LogInformation("Signup form provisioning complete: {PageCount} pages and {ModuleCount} configuration modules added.",
         pagesAdded, configModulesAdded);
+    return;
+}
+
+if (repairSignupForm)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var form = scope.ServiceProvider.GetRequiredService<Fastasys.Modules.Signup.SignupFormData>();
+    var (pagesRepaired, configModulesAdded) = await SignupFormSeed.RepairMissingCoreAsync(form);
+    app.Logger.LogInformation("Signup form repair complete: {PageCount} pages repaired and {ModuleCount} configuration modules added.",
+        pagesRepaired, configModulesAdded);
     return;
 }
 

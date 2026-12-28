@@ -267,6 +267,7 @@ describe('internal participant signup preview', () => {
     fill('#preview-practical-0-2', '1990-05-01');
     fill('#preview-practical-0-3', 'test@example.invalid');
     click('#preview-practical-0-4');
+    fill('#preview-practical-1-0', 'ask');
     next();
     click('#preview-entry-0-0');
     next();
@@ -307,6 +308,7 @@ describe('internal participant signup preview', () => {
     fill('#preview-practical-0-2', '1990-05-01');
     fill('#preview-practical-0-3', 'test@example.invalid');
     click('#preview-practical-0-4');
+    fill('#preview-practical-1-0', 'ask');
     goTo(1);
     click('#preview-entry-0-0');
     goTo(4);
@@ -395,6 +397,21 @@ describe('internal participant signup preview', () => {
     }
   });
 
+  it('explains a missing main configuration instead of showing an unusable staff form', () => {
+    routeData.staffPreview = true;
+    fixture = TestBed.createComponent(SignupPreviewComponent);
+    host = fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/management/signup-form/preview').flush([{ key: 'practical', data: { sections: [] } }]);
+    http.expectOne('/api/signup/status').flush(status);
+    http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });
+    http.expectOne('/api/signup/config/hero').flush({});
+    http.expectOne('/api/signup/config/main').flush({}, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('hovedkonfiguration (main) mangler');
+    expect(host.querySelector('form')).toBeNull();
+    http.expectNone('/api/management/signup-form/preview/review');
+  });
+
   it('reviews a closed production staff signup including real wear choices and confirms only a fictional receipt', () => {
     routeData.staffPreview = true;
     fixture = TestBed.createComponent(SignupPreviewComponent);
@@ -475,6 +492,7 @@ describe('internal participant signup preview', () => {
     fill('#preview-practical-0-1', 'Fiktiv');
     fill('#preview-practical-0-2', '1990-05-01');
     click('#preview-practical-0-4');
+    fill('#preview-practical-1-0', 'ask');
     next();
     click('#preview-entry-0-0');
     expect(host.querySelector('.dorm-grid')).toBeNull();
@@ -507,6 +525,7 @@ describe('internal participant signup preview', () => {
     fill('#preview-practical-0-2', '1990-05-01');
     click('#preview-practical-0-0 input[value="Arrangør"]');
     click('#preview-practical-0-4');
+    fill('#preview-practical-1-0', 'ask');
     next();
     click('#preview-entry-1-1');
     const organizer = '.dorm[data-area="organizer"] input';
@@ -520,6 +539,7 @@ describe('internal participant signup preview', () => {
     fill('#preview-practical-0-1', 'Fiktiv');
     fill('#preview-practical-0-2', '2013-04-15');
     click('#preview-practical-0-4');
+    fill('#preview-practical-1-0', 'ask');
     next();
     click('#preview-entry-1-1');
     expect(query<HTMLInputElement>('.dorm[data-area="family"] input').disabled).toBe(true);
@@ -665,6 +685,7 @@ describe('internal participant signup preview', () => {
     fill('#preview-practical-0-1', 'Test');
     click('#preview-practical-0-4');
     click('input[value="Juniordeltager"]');
+    fill('#preview-practical-1-0', 'ask');
     expect(query('.step-kicker').textContent).toContain('Trin 1 af 5');
     next();
     expect(query('#signup-step-title').textContent).toBe('Junior');
