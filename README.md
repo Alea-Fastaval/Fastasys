@@ -90,6 +90,10 @@ dotnet tool run dotnet-ef migrations add DescriptiveChangeName --project backend
 
 Compose applies migrations for local development. For an actual deployment pipeline, generate a reviewed idempotent SQL artifact or a migration bundle and run it as a dedicated job with a schema-deployment identity; do not grant the runtime API schema-changing permissions.
 
+## Staging environment
+
+Use the [staging deployment and verification runbook](docs/staging-environment.md) to create a private training installation pinned to the same release as production, with its own database and secrets.
+
 ## Initialize signup definitions in staging or production
 
 The signup editor needs its form pages and configuration modules even while public registration is closed. Review the
