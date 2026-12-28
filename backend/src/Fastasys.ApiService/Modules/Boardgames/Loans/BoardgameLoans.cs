@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -102,21 +103,6 @@ public partial class BoardgamesController
     }
 
     // Checkout and return serialize on the same row. Availability and the history write commit together.
-    private async Task<IDbContextTransaction?> LockGameAsync(int id, CancellationToken ct)
-    {
-        if (!db.Database.IsNpgsql())
-            return null;
-
-        var transaction = await db.Database.BeginTransactionAsync(ct);
-        try
-        {
-            await db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM "Boardgames" WHERE "Id" = {id} FOR UPDATE""", ct);
-            return transaction;
-        }
-        catch
-        {
-            await transaction.DisposeAsync();
-            throw;
-        }
-    }
+    private Task<IDbContextTransaction?> LockGameAsync(int id, CancellationToken ct) =>
+        PostgresWriteLock.AcquireAsync(db, $"""SELECT 1 FROM "Boardgames" WHERE "Id" = {id} FOR UPDATE""", ct);
 }

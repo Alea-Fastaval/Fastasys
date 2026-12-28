@@ -102,6 +102,21 @@ describe('Boardgames access', () => {
     checkout.flush({}, { status: 400, statusText: 'Bad Request' });
     fixture.detectChanges();
     expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('boardgameCheckout.failed');
+    expect(ok.disabled).toBe(false);
+
+    ok.click();
+    const retry = http.expectOne('/api/boardgames/1/checkout');
+    expect(retry.request.body).toEqual({ participantId: 42 });
+    retry.flush({ message: 'Saved', loanId: 15 });
+    http.expectOne('/api/boardgames').flush([{ id: 1, title: 'Test game', isPresent: false }]);
+    http
+      .expectOne('/api/boardgames/loans')
+      .flush([{ id: 15, boardgameTitle: 'Test game', participantName: 'Borrower Example', participantId: 42 }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(page.querySelector('.status-chip')?.textContent).toContain('On Loan');
+    expect(page.querySelector('.loans-list')?.textContent).toContain('Borrower Example');
+    expect(page.querySelector('.action-bar button')?.textContent).toContain('Return');
     http.verify();
   });
 });
