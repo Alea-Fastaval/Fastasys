@@ -301,7 +301,8 @@ public class SalesOutletsTests(TestWebApplicationFactory factory) : IClassFixtur
 
         var user = new User { Username = "owner" };
         var participant = new Participant { FirstName = "Buyer" };
-        db.AddRange(user, participant);
+        user.Id = await PostgresTestDatabase.InsertLegacyUserAsync(db, user, Ct);
+        db.Participants.Add(participant);
         await db.SaveChangesAsync(Ct);
         var shop = new SalesOutlet { Name = "Bar", NormalizedName = "BAR" };
         outlets.SalesOutletMembers.Add(new SalesOutletMember { Outlet = shop, UserId = user.Id, Role = SalesOutletRole.Manager });

@@ -29,8 +29,8 @@ describe('Sidebar', () => {
           { path: 'sales-outlets', children: [] },
           { path: 'wear/types/:id', children: [] },
           { path: 'resources/rooms', children: [] },
+          { path: 'user-management/users', children: [] },
           { path: 'user-management/roles', children: [] },
-          { path: 'user-management/rights', children: [] },
           { path: 'user-management/components', children: [] },
         ]),
       ],
@@ -108,12 +108,10 @@ describe('Sidebar', () => {
     expect(selected()).toBe('/');
   });
 
-  it('opens Roles and Rights as different Admin destinations with the matching active item', async () => {
+  it('shows one Admin destination for users and roles with the matching active item', async () => {
     await click('button[data-menu-key="nav.admin"]');
     for (const [path, icon] of [
-      ['users', 'user'],
-      ['roles', 'team'],
-      ['rights', 'key'],
+      ['users', 'team'],
       ['aarshjul', 'calendar'],
       ['organizer-areas', 'profile'],
       ['components', 'appstore'],
@@ -122,13 +120,22 @@ describe('Sidebar', () => {
       expect(link?.querySelector(`[aria-hidden="true"] svg[data-icon="${icon}"]`)).not.toBeNull();
       expect(link?.textContent?.trim()).toBeTruthy();
     }
-    await click('a[href="/user-management/roles"]');
-    expect(router.url).toBe('/user-management/roles');
-    expect(sidebar.querySelector('a[href="/user-management/roles"][aria-current="page"]')).not.toBeNull();
-    await click('a[href="/user-management/rights"]');
-    expect(router.url).toBe('/user-management/rights');
-    expect(sidebar.querySelector('a[href="/user-management/rights"][aria-current="page"]')).not.toBeNull();
-    expect(sidebar.querySelector('a[href="/user-management/roles"][aria-current="page"]')).toBeNull();
+    const account = 'a[href="/user-management/users"]';
+    expect(sidebar.querySelector(account)?.textContent?.trim()).toBe('nav.usersAndRoles');
+    expect(sidebar.querySelector('a[href="/user-management/roles"], a[href="/user-management/rights"]')).toBeNull();
+
+    await click(account);
+    expect(router.url).toBe('/user-management/users');
+    expect(sidebar.querySelector(account + '[aria-current="page"]')).not.toBeNull();
+
+    await router.navigateByUrl('/user-management/roles');
+    await fixture.whenStable();
+    expect(sidebar.querySelector(account + '[aria-current="page"]')).not.toBeNull();
+
+    TestBed.inject(AuthService).currentUser.update(user => user && { ...user, roles: [], privileges: ['role_edit'] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(sidebar.querySelector(account)).toBeNull();
   });
 
   it('gates the operations log and audit history independently', async () => {
