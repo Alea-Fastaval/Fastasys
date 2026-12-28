@@ -1,3 +1,9 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Fastasys.ApiService.Modules.Communications.Notifications;
+using Fastasys.ApiService.Modules.Communications.Templates;
+using Fastasys.Modules.Communications.Persistence;
+using Microsoft.Extensions.Configuration;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using SignupDbContext = Fastasys.Modules.Signup.Persistence.SignupDbContext;
 using Fastasys.Modules.Signup.Submissions;
@@ -335,6 +341,103 @@ public class SignupConfirmTests
     }
 
     [PostgresTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StaffPreviewTestMailUsesCurrentTemplateAndOwnAddressWithoutPersistingSignup(bool delivered)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var staff = new User { Username = "synthetic-staff", Email = "staff@example.invalid", IsActive = true };
+        db.Users.Add(staff);
+        await db.SaveChangesAsync(Ct);
+
+        await using var communications = new CommunicationsDbContext(database.CommunicationsOptions);
+        var editor = new EmailTemplateEditor(communications);
+        var existing = (await editor.GetAsync("signup-confirmation", "da", Ct)).Value!;
+        Assert.Equal(EmailTemplateStatus.Success, (await editor.UpdateAsync("signup-confirmation", "da",
+            new("Fiktiv skabelon", existing.Body, existing.Revision), Ct)).Status);
+        var transport = new PreviewTransport(delivered);
+        var sender = new TemplateMailSender(transport, editor, NullLogger<TemplateMailSender>.Instance);
+        using var attempts = new StaffPreviewMailAttempts();
+        var dates = Options.Create(Convention);
+        var reader = new SignupStatusReader(db, dates, clock);
+        var evaluation = ParticipantModuleTestServices.Resolve<SignupEvaluation>(db, dates);
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["TemplateMail:LoginUrl"] = "https://fastasys.example.invalid/login",
+            ["TemplateMail:From"] = "sender@example.invalid",
+        }).Build();
+        // Real signup dispatch is disabled. Preview mail is a separate, explicit staff-only action.
+        var controller = new StaffSignupPreviewMailController(db, evaluation, reader, new SignupRegistrationSummary(db),
+            sender, attempts, Options.Create(new SignupConfirmationMailOptions()), config, clock)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, staff.Id.ToString())], "test")),
+                },
+            },
+        };
+
+        var draft = NewSignup();
+        var attempt = new StaffSignupPreviewMailRequest(draft, "da", 430, Guid.NewGuid());
+        var changed = Assert.IsType<ConflictObjectResult>(await controller.Send(attempt with { ReviewedTotal = 1 }, Ct));
+        Assert.Equal("reviewChanged", JsonSerializer.SerializeToElement(changed.Value).GetProperty("reason").GetString());
+        Assert.Equal(0, transport.Calls);
+
+        var response = Assert.IsType<OkObjectResult>(await controller.Send(attempt, Ct));
+        Assert.Equal(delivered ? "sent" : "uncertain", JsonSerializer.SerializeToElement(response.Value).GetProperty("status").GetString());
+        Assert.Equal(1, transport.Calls);
+        Assert.Equal("staff@example.invalid", transport.Recipient);
+        Assert.Equal("[TEST] Fiktiv skabelon", transport.Subject);
+        Assert.Contains("TESTMAIL", transport.Body);
+        Assert.Contains("Indgang - Partout", transport.Body);
+        Assert.Contains("Scenarie", transport.Body);
+        Assert.Contains("430,00 DKK", transport.Body);
+        Assert.Contains("https://fastasys.example.invalid/management/signup-preview", transport.Body);
+        Assert.DoesNotContain("test@example.invalid", transport.Body);
+        Assert.DoesNotContain("#token=", transport.Body);
+
+        // No retries (including a fresh request while cooldown applies), even when SMTP was uncertain.
+        Assert.Equal(429, Assert.IsType<ObjectResult>(await controller.Send(attempt, Ct)).StatusCode);
+        Assert.Equal(429, Assert.IsType<ObjectResult>(await controller.Send(attempt with { AttemptId = Guid.NewGuid() }, Ct)).StatusCode);
+        Assert.Equal(1, transport.Calls);
+        Assert.Empty(await db.Participants.AsNoTracking().ToListAsync(Ct));
+        Assert.Empty(await db.SignupSubmissions.AsNoTracking().ToListAsync(Ct));
+        Assert.Empty(await db.SignupConfirmationMailIntents.AsNoTracking().ToListAsync(Ct));
+        Assert.Empty(await db.Payments.AsNoTracking().ToListAsync(Ct));
+        await using var owner = new PaymentsDbContext(database.PaymentsOptions);
+        Assert.Empty(await owner.CheckoutJobs.AsNoTracking().ToListAsync(Ct));
+
+        staff.Email = "invalid";
+        await db.SaveChangesAsync(Ct);
+        var invalidAddress = Assert.IsType<BadRequestObjectResult>(await controller.Send(attempt with { AttemptId = Guid.NewGuid() }, Ct));
+        Assert.Equal("invalidStaffEmail", JsonSerializer.SerializeToElement(invalidAddress.Value).GetProperty("reason").GetString());
+        staff.IsActive = false;
+        await db.SaveChangesAsync(Ct);
+        Assert.IsType<ForbidResult>(await controller.Send(attempt with { AttemptId = Guid.NewGuid() }, Ct));
+        Assert.Equal(1, transport.Calls);
+    }
+
+    private sealed class PreviewTransport(bool delivered) : IImmediateMailTransport
+    {
+        public bool IsConfigured => true;
+        public int Calls { get; private set; }
+        public string Recipient { get; private set; } = "";
+        public string Subject { get; private set; } = "";
+        public string Body { get; private set; } = "";
+        public Task<bool> SendAsync(string recipient, string subject, string body, CancellationToken ct)
+        {
+            Calls++;
+            Recipient = recipient;
+            Subject = subject;
+            Body = body;
+            return Task.FromResult(delivered);
+        }
+    }
+
+    [PostgresTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task HostedCheckoutJobCommitsWithConfirmationOrRollsBackTogether(bool rejectQueue)
@@ -465,7 +568,7 @@ public class SignupConfirmTests
         public int Calls { get; private set; }
         public string? Recipient { get; private set; }
         public IReadOnlyDictionary<string, string>? Values { get; private set; }
-        public Task<bool> SendAsync(string key, string language, string recipient, IReadOnlyDictionary<string, string> values, CancellationToken ct)
+        public Task<bool> SendAsync(string key, string language, string recipient, IReadOnlyDictionary<string, string> values, CancellationToken ct, bool isTest = false)
         {
             Assert.Equal("signup-confirmation", key);
             Assert.Equal("da", language);

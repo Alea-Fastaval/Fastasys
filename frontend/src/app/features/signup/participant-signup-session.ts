@@ -1,4 +1,5 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { type Subscription, switchMap, timer } from 'rxjs';
 import {
@@ -9,6 +10,7 @@ import {
   type SignupPrefill,
   type SignupReceipt,
   type SignupResult,
+  type StaffTestEmailStatus,
 } from './participant-signup-api';
 
 export const signupQuoteDebounceMs = 650;
@@ -46,7 +48,7 @@ export class ParticipantSignupSession {
 
   private credentials?: SignupCredentials;
   private token?: string;
-  private isStaffReview = false;
+  private staffReview?: { signup: SignupDraft; language: SignupLanguage };
   private quoteAccess?: string;
   private quoteRequest?: Subscription;
   private revision = 0;
@@ -123,7 +125,7 @@ export class ParticipantSignupSession {
   }
 
   public review(signup: SignupDraft, language: SignupLanguage): void {
-    this.isStaffReview = false;
+    this.staffReview = undefined;
     if (this.busy() || this.isTerminal() || this.failedIdentityChange()) return;
     this.token = undefined;
     this.clearQuote();
@@ -151,18 +153,19 @@ export class ParticipantSignupSession {
   public reviewStaff(signup: SignupDraft, language: SignupLanguage): void {
     if (this.busy() || this.isTerminal()) return;
     this.token = undefined;
-    this.isStaffReview = false;
+    this.staffReview = undefined;
     this.clearQuote();
     const revision = ++this.revision;
+    const draft = structuredClone(signup);
     this.stateSignal.set({ kind: 'reviewing' });
     this.api
-      .staffReview(structuredClone(signup), language)
+      .staffReview(draft, language)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
           if (revision !== this.revision) return;
           if (Object.keys(result.errors).length === 0) {
-            this.isStaffReview = true;
+            this.staffReview = { signup: draft, language };
             this.stateSignal.set({ kind: 'reviewed', result });
           } else {
             this.stateSignal.set({ kind: 'review-rejected', result });
@@ -174,12 +177,47 @@ export class ParticipantSignupSession {
       });
   }
 
-  public confirmStaff(): void {
+  public confirmStaff(sendTestEmail = false): void {
     const current = this.state();
-    if (current.kind !== 'reviewed' || !this.isStaffReview || this.token) return;
-    // The production staff preview has no real submission token and never calls confirm.
-    this.isStaffReview = false;
-    this.stateSignal.set({ kind: 'confirmed', receipt: { result: current.result, info: null } });
+    const reviewed = this.staffReview;
+    if (current.kind !== 'reviewed' || !reviewed || this.token) return;
+    this.staffReview = undefined;
+    const finish = (testEmailStatus?: StaffTestEmailStatus): void =>
+      this.stateSignal.set({ kind: 'confirmed', receipt: { result: current.result, info: null, testEmailStatus } });
+    // Staff never use the public submission or payment confirmation endpoint.
+    if (!sendTestEmail) {
+      finish();
+      return;
+    }
+
+    this.stateSignal.set({ kind: 'confirming' });
+    this.api
+      .staffConfirmationEmail(reviewed.signup, reviewed.language, current.result.total, crypto.randomUUID())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => finish(result.status === 'sent' ? 'sent' : 'uncertain'),
+        error: (error: unknown) => {
+          if (!(error instanceof HttpErrorResponse) || error.status === 0 || error.status >= 500) {
+            finish(
+              error instanceof HttpErrorResponse && error.error?.reason === 'testDeliveryUnavailable'
+                ? 'testDeliveryUnavailable'
+                : 'uncertain',
+            );
+            return;
+          }
+          const reason: unknown = error.error?.reason;
+          switch (reason) {
+            case 'invalidStaffEmail':
+            case 'reviewChanged':
+            case 'standardTemplateOnly':
+            case 'testAlreadyAttempted':
+              finish(reason);
+              break;
+            default:
+              finish(error.status === 429 ? 'testAlreadyAttempted' : 'failed');
+          }
+        },
+      });
   }
 
   public invalidateReview(): void {
@@ -192,7 +230,7 @@ export class ParticipantSignupSession {
       return;
     this.clearQuote();
     this.token = undefined;
-    this.isStaffReview = false;
+    this.staffReview = undefined;
     this.revision++;
     this.stateSignal.set({ kind: 'draft' });
   }
@@ -231,7 +269,7 @@ export class ParticipantSignupSession {
     this.quoteAccess = undefined;
     this.clearQuote();
     this.token = undefined;
-    this.isStaffReview = false;
+    this.staffReview = undefined;
     this.revision++;
     this.stateSignal.set({ kind: 'draft' });
   }

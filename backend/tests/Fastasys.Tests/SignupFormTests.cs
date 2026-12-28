@@ -622,6 +622,19 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
     [InlineData("participant_view", false, 403)]
     [InlineData("signup_form_edit", false, 400)]
     [InlineData("participant_view", true, 400)]
+    public async Task StaffPreviewMailRequiresSignupManagementAndRejectsClientRecipient(string? privilege, bool admin, int status)
+    {
+        using var client = await ClientAsync(privilege, admin);
+        using var response = await client.PostAsJsonAsync($"{Url}/preview/confirmation-email",
+            new { signup = new { }, lang = "da", reviewedTotal = 0, attemptId = Guid.NewGuid(), recipient = "not-allowed@example.invalid" }, Ct);
+        Assert.Equal(status, (int)response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null, false, 401)]
+    [InlineData("participant_view", false, 403)]
+    [InlineData("signup_form_edit", false, 400)]
+    [InlineData("participant_view", true, 400)]
     public async Task CoreRepairRequiresSignupManagementAndExplicitConfirmation(string? privilege, bool admin, int status)
     {
         using var client = await ClientAsync(privilege, admin);
