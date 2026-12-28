@@ -1,5 +1,5 @@
 import type { JsonObject, JsonValue } from '@shared/types/signup.types';
-import { PRONOUN_CODES, PRONOUN_FIRST_CHOICES, pronounText } from '@features/participants/public-api';
+import { pronounValue, toPronounChoice } from '@features/participants/public-api';
 import type {
   SignupLanguage,
   SignupActivity,
@@ -61,7 +61,17 @@ export function lodgingCards(page: string, section: PreviewSection): LodgingCard
 
 export type PreviewDraft = Record<string, Record<string, string>>;
 
-const inputs = new Set(['text_input', 'text_area', 'checkbox', 'date', 'telephone', 'email', 'radio', 'select']);
+const inputs = new Set([
+  'text_input',
+  'text_area',
+  'checkbox',
+  'date',
+  'telephone',
+  'email',
+  'radio',
+  'select',
+  'pronouns',
+]);
 const providedModules = new Set(['hero', 'activities', 'food', 'wear', 'pronouns', 'submit']);
 const asObject = (value: JsonValue | undefined): JsonObject | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
@@ -207,18 +217,9 @@ export function makePage(
         fields.push(
           field({
             infosys_id: 'pronouns',
-            type: 'select',
+            type: 'pronouns',
             required: true,
             text: { da: 'Pronomener', en: 'Pronouns' },
-            options: PRONOUN_FIRST_CHOICES.flatMap(first =>
-              (first === 'ask'
-                ? [first]
-                : [first, ...PRONOUN_CODES.filter(second => second !== first).map(second => first + second)]
-              ).map(value => ({
-                value,
-                text: { da: pronounText(value, 'Danish'), en: pronounText(value, 'English') },
-              })),
-            ),
           }),
         );
       } else if (module === 'activities') {
@@ -530,6 +531,7 @@ export function payload(pages: PreviewPage[], context: PreviewRuleContext): Sign
                   })
                 )
                   return [];
+                if (item.type === 'pronouns' && value && pronounValue(toPronounChoice(value)) !== value) return [];
                 if (flag(item.data['no_submit_empty']) && (!value || value === '0')) return [];
                 return [[item.id, item.type === 'checkbox' ? (checked(value) ? 'on' : 'off') : value]];
               }),

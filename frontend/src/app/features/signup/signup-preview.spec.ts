@@ -412,6 +412,67 @@ describe('internal participant signup preview', () => {
     http.expectNone('/api/management/signup-form/preview/review');
   });
 
+  it('uses two explicit pronoun choices in staff preview, reviews a canonical value and preserves it when editing', () => {
+    routeData.staffPreview = true;
+    fixture = TestBed.createComponent(SignupPreviewComponent);
+    host = fixture.nativeElement as HTMLElement;
+    http
+      .expectOne('/api/management/signup-form/preview')
+      .flush([
+        { key: 'practical', data: { title: labels('Praktisk', 'Practical'), sections: [{ module: 'pronouns' }] } },
+      ]);
+    http.expectOne('/api/signup/status').flush({ ...status, isSignupOpen: false });
+    http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });
+    http.expectOne('/api/signup/config/hero').flush({});
+    http.expectOne('/api/signup/config/main').flush({});
+    fixture.detectChanges();
+
+    const first = '#preview-practical-0-0';
+    const second = first + '-second';
+    const secondOptions = () => [...query<HTMLSelectElement>(second).options].map(option => option.value);
+    expect(query<HTMLSelectElement>(first).value).toBe('');
+    expect(query<HTMLSelectElement>(first).required).toBe(true);
+    expect(query<HTMLSelectElement>(second).required).toBe(false);
+    expect(query<HTMLSelectElement>(second).disabled).toBe(true);
+    expect(query('label[for="preview-practical-0-0"]').textContent).toContain('Første pronomen');
+    expect(query('label[for="preview-practical-0-0-second"]').textContent).toContain('valgfrit');
+    fill(first, 'ms');
+    expect(query<HTMLSelectElement>(second).disabled).toBe(false);
+    expect(query<HTMLSelectElement>(second).value).toBe('');
+    expect(secondOptions()).not.toContain('ms');
+    expect(secondOptions()).not.toContain('ask');
+    fill(second, 'fo');
+    fill(first, 'fo');
+    expect(query<HTMLSelectElement>(second).value).toBe('');
+    fill(second, 'ms');
+    fill(first, 'ask');
+    expect(query<HTMLSelectElement>(second).disabled).toBe(true);
+    expect(query<HTMLSelectElement>(second).value).toBe('');
+    fill(first, 'fs');
+    fill(second, 'ms');
+    fill(first, '');
+    expect(query<HTMLSelectElement>(second).disabled).toBe(true);
+    expect(query<HTMLSelectElement>(second).value).toBe('');
+    fill(first, 'ms');
+    fill(second, 'fo');
+    fill('#preview-language', 'en');
+    expect(query('label[for="preview-practical-0-0"]').textContent).toContain('First pronoun');
+    expect(query<HTMLSelectElement>(first).selectedOptions[0].textContent).toContain('He');
+    expect(query<HTMLSelectElement>(second).selectedOptions[0].textContent).toContain('Her');
+
+    click('.step-actions .primary');
+    const review = http.expectOne('/api/management/signup-form/preview/review');
+    expect(review.request.body).toEqual({ signup: { practical: { pronouns: 'msfo' } }, lang: 'en' });
+    review.flush(result);
+    fixture.detectChanges();
+    expect(query('.review-answers dd').textContent).toBe('He/Her');
+    click('.review-step .back');
+    expect(query<HTMLSelectElement>(first).value).toBe('ms');
+    expect(query<HTMLSelectElement>(second).value).toBe('fo');
+    http.expectNone('/api/signup/submit');
+    http.expectNone('/api/signup/confirm');
+  });
+
   it('reviews a closed production staff signup including real wear choices and confirms only a fictional receipt', () => {
     routeData.staffPreview = true;
     fixture = TestBed.createComponent(SignupPreviewComponent);
@@ -619,7 +680,7 @@ describe('internal participant signup preview', () => {
     expect(host.querySelector<HTMLInputElement>('#preview-code')?.value).toBe('');
     load.flush({
       id: 99,
-      signup: { fornavn: 'Test', 'activity:10': '1', gdpr_accept: 'on' },
+      signup: { fornavn: 'Test', 'activity:10': '1', gdpr_accept: 'on', pronouns: 'foms' },
       warnings: [],
       errors: [],
     });
@@ -629,6 +690,8 @@ describe('internal participant signup preview', () => {
     expect(host.textContent).toContain('Editing participant');
     expect(host.querySelector<HTMLInputElement>('#preview-practical-0-1')?.value).toBe('Test');
     expect(host.querySelector<HTMLInputElement>('#preview-practical-0-4')?.checked).toBe(false);
+    expect(query<HTMLSelectElement>('#preview-practical-1-0').value).toBe('fo');
+    expect(query<HTMLSelectElement>('#preview-practical-1-0-second').value).toBe('ms');
   });
 
   it.each([

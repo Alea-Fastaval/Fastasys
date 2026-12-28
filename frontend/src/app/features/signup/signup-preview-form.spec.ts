@@ -131,12 +131,21 @@ describe('admission and sleeping choices in the internal signup', () => {
     expect(country.type).toBe('select');
     expect(country.options[0]).toMatchObject({ value: 'DK', text: { da: 'Danmark', en: 'Denmark' } });
     expect(english.sections[0].fields[0].options[0].value).toBe('DK');
-    expect(pronouns.options).toContainEqual(
-      expect.objectContaining({ value: 'nsno', text: { da: 'De/Dem', en: 'They/Them' } }),
-    );
+    expect(pronouns.type).toBe('pronouns');
+    expect(pronouns.options).toEqual([]);
     expect(draftFrom([page])['practical']['pronouns']).toBe('');
     const context = { draft: { practical: { country: 'DK', pronouns: 'nsno' } }, previous: {}, config, start: null };
     expect(payload([page], context)['practical']).toEqual({ country: 'DK', pronouns: 'nsno' });
+    for (const value of ['ask', 'ms', 'foms']) {
+      expect(
+        payload([page], { ...context, draft: { practical: { country: 'DK', pronouns: value } } })['practical'],
+      ).toEqual({ country: 'DK', pronouns: value });
+    }
+    for (const value of ['askns', 'nsns', 'none']) {
+      expect(
+        payload([page], { ...context, draft: { practical: { country: 'DK', pronouns: value } } })['practical'],
+      ).not.toHaveProperty('pronouns');
+    }
     expect(
       payload([page], { ...context, draft: { practical: { country: 'Danmark', pronouns: 'nsno' } } })['practical'],
     ).not.toHaveProperty('country');
