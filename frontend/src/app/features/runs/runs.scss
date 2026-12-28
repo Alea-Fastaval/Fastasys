@@ -32,6 +32,9 @@
   min-inline-size: 0;
   gap: var(--fs-space-1);
 }
+.filters .activity-filter {
+  flex: 1 1 20rem;
+}
 .type-filter {
   flex-wrap: wrap;
   margin-bottom: var(--fs-space-3);

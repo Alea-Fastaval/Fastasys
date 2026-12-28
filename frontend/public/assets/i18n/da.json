@@ -15,6 +15,8 @@
     "currentRoom": "Nuværende lokale: {{room}} (kan ikke bookes på ny).",
     "teamDescription": "Find hold og deres spillelokaler for hver afvikling.",
     "searchActivities": "Søg efter aktivitet",
+    "selectedActivityWithoutRuns": "Valgt aktivitet (ingen hold)",
+    "viewActivityRuns": "Se hold for {{title}}",
     "loadActivitiesFailed": "Kunne ikke hente aktiviteterne.",
     "loadTeamsFailed": "Kunne ikke hente holdene.",
     "retry": "Prøv igen",
