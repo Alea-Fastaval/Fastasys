@@ -50,7 +50,6 @@ internal static class CommittedAudit
                         && entry.Property(nameof(Participant.AmountPaid)).IsModified => "participantPayment",
                 Participant => "participant",
                 Activity => "activity",
-                ActivityArtwork => "activityArtwork",
                 Schedule => "schedule",
                 Run => "team",
                 RunSeat => "teamSeat",

@@ -1,3 +1,4 @@
+using Fastasys.Modules.Activities;
 using Fastasys.ApiService.Modules.Activities.Programme;
 using Fastasys.ApiService.Modules.Activities.Karma;
 using Fastasys.ApiService.ReadProjections.Activities;
@@ -35,7 +36,8 @@ internal sealed class ActivityGameLookup(FastasysDbContext db) : IActivityGameLo
 internal static class ActivitiesModule
 {
     public static IServiceCollection AddActivitiesModule(this IServiceCollection services) =>
-        services.AddScoped<IActivityBusyPeriods, ActivityBusyPeriods>()
+        services.AddActivitiesPersistence()
+            .AddScoped<IActivityBusyPeriods, ActivityBusyPeriods>()
             .AddScoped<IActivityGameLookup, ActivityGameLookup>()
             .AddScoped<IActivityParticipantRemoval, ActivityParticipantRemoval>()
             .AddScoped<IActivitySignupFacts, ActivitySignupFacts>()

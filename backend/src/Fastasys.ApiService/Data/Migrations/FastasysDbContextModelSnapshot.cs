@@ -176,7 +176,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("ActivityId");
 
-                    b.ToTable("activity_artwork", (string)null);
+                    b.ToTable("activity_artwork", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ActivitySettings", b =>
@@ -195,7 +198,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("activity_settings");
+                    b.ToTable("activity_settings", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new
