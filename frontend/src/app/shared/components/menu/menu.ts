@@ -45,6 +45,7 @@ export interface MenuGroup extends MenuEntry {
 export class Menu implements OnChanges {
   readonly items = input.required<readonly (MenuLink | MenuGroup)[]>();
   readonly collapsed = input(false, { transform: booleanAttribute });
+  readonly bottomAlignedKey = input<string>();
   readonly navigated = output();
 
   readonly openGroup = signal<string | null>(null);

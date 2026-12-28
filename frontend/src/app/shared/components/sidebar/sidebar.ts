@@ -11,9 +11,15 @@ import { NavigationLink, navigation } from './navigation';
 @Component({
   selector: 'app-sidebar',
   imports: [Menu, TranslatePipe],
+  host: { '[class.sidebar-fill]': 'anchorAdmin()' },
   template: `
     <nav [attr.aria-label]="'nav.menu' | translate">
-      <app-menu [items]="items()" [collapsed]="collapsed()" (navigated)="navigated.emit()" />
+      <app-menu
+        [items]="items()"
+        [collapsed]="collapsed()"
+        [bottomAlignedKey]="anchorAdmin() ? 'nav.admin' : undefined"
+        (navigated)="navigated.emit()"
+      />
     </nav>
   `,
   styles: `
@@ -22,10 +28,26 @@ import { NavigationLink, navigation } from './navigation';
       max-height: calc(100dvh - var(--fs-toolbar-offset, var(--fs-header-height)));
       overflow-y: auto;
     }
+
+    :host(.sidebar-fill) {
+      height: calc(100dvh - var(--fs-toolbar-offset, var(--fs-header-height)));
+    }
+
+    :host(.sidebar-fill) nav,
+    :host(.sidebar-fill) app-menu {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    :host(.sidebar-fill) nav {
+      min-height: 100%;
+    }
   `,
 })
 export class Sidebar {
   readonly collapsed = input(false, { transform: booleanAttribute });
+  readonly anchorAdmin = input(false, { transform: booleanAttribute });
   readonly navigated = output();
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);

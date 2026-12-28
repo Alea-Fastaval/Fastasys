@@ -60,6 +60,34 @@ describe('Sidebar', () => {
     await fixture.whenStable();
   }
 
+  it('keeps Signup directly before Admin, anchoring only the desktop Admin group', async () => {
+    const menu = sidebar.querySelector('.fs-menu');
+    const signup = sidebar.querySelector('button[data-menu-key="nav.signup"]')?.closest('li');
+    const admin = sidebar.querySelector('button[data-menu-key="nav.admin"]')?.closest('li');
+    expect(signup?.nextElementSibling).toBe(admin);
+    expect(menu?.lastElementChild).toBe(admin);
+    expect(menu?.classList.contains('fs-menu-fill')).toBe(false);
+    expect(admin?.classList.contains('fs-menu-bottom-aligned')).toBe(false);
+
+    fixture.componentRef.setInput('anchorAdmin', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(menu?.classList.contains('fs-menu-fill')).toBe(true);
+    expect(admin?.classList.contains('fs-menu-bottom-aligned')).toBe(true);
+    expect(signup?.classList.contains('fs-menu-bottom-aligned')).toBe(false);
+    await click('button[data-menu-key="nav.admin"]');
+    expect(admin?.querySelector('a[href="/user-management/users"]')).not.toBeNull();
+    expect(admin?.querySelector('a[href="/user-management/components"]')).not.toBeNull();
+
+    TestBed.inject(AuthService).currentUser.update(
+      user => user && { ...user, roles: [], privileges: ['signup_form_edit'] },
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(menu?.lastElementChild).toBe(signup);
+    expect(menu?.querySelector('.fs-menu-bottom-aligned')).toBeNull();
+  });
+
   it('does not expose the retired Tasks page to administrators', () => {
     expect(sidebar.querySelector('a[href="/communications"]')).toBeNull();
     expect(sidebar.textContent).not.toContain('nav.tasks');
