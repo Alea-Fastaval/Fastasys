@@ -19,7 +19,10 @@ using Fastasys.ApiService.Workflows.Participants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.AspNetCore.Http;
+using Fastasys.Tests.testHelpers;
 using Microsoft.Extensions.Options;
 
 namespace Fastasys.Tests;
@@ -58,11 +61,12 @@ public class ParticipantsControllerTests
         bool canEdit = true,
         bool mayViewActivities = false,
         DateOnly? conventionStart = null,
-        DateOnly? signupEnd = null) =>
+        DateOnly? signupEnd = null,
+        ILogger<ParticipantsController>? logger = null) =>
         new(
             db,
             new FakeAuthorization(canEdit, mayViewActivities),
-            NullLogger<ParticipantsController>.Instance,
+            logger ?? NullLogger<ParticipantsController>.Instance,
             Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd }),
             new SaveParticipant(db, ParticipantModuleTestServices.Resolve<IActivityGameLookup>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)),
             new DeleteParticipant(db, ParticipantModuleTestServices.Resolve<IActivityParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<IHeroParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db)),
@@ -767,7 +771,15 @@ public class ParticipantsControllerTests
         // The previous system edited "Navn" as one text and split it at the last space (fixed)
         using var db = CreateDbContext();
         await AddAsync(db, 1);
-        var controller = CreateController(db);
+        var logger = new RecordingLogger<ParticipantsController>();
+        var controller = CreateController(db, logger: logger);
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "42")])),
+            },
+        };
 
         await controller.UpdateField(1, "firstName", new UpdateParticipantFieldDto(Json("Anna")));
         db.ChangeTracker.Clear();
@@ -776,6 +788,15 @@ public class ParticipantsControllerTests
         var stored = await db.Participants.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal("Anna", stored.FirstName);
         Assert.Equal("van der Berg", stored.LastName);
+        var rejected = await controller.UpdateField(1, "firstName\r\nsynthetic-forged", new UpdateParticipantFieldDto(Json("Ignored")));
+        Assert.IsType<BadRequestObjectResult>(rejected.Result);
+        Assert.Equal(
+            ["Participant 1 field updated by user 42", "Participant 1 field updated by user 42"],
+            logger.Messages
+        );
+        Assert.DoesNotContain("firstName", logger.StructuredValues);
+        Assert.DoesNotContain("lastName", logger.StructuredValues);
+        Assert.Equal("Anna", (await db.Participants.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken)).FirstName);
     }
 
     [Fact]

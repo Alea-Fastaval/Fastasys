@@ -537,7 +537,8 @@ public class ParticipantsController : ControllerBase
     {
         var result = await _saveParticipant.UpdateFieldAsync(id, field, dto.Value);
         if (result.Outcome != ProfileWriteOutcome.Saved) return RefusedProfileWrite(result);
-        _logger.LogInformation("Participant {ParticipantId} field {Field} updated by user {UserId}", id, field, CurrentUserId());
+        // The audit history already records approved field labels; never copy the raw route field into technical logs.
+        _logger.LogInformation("Participant {ParticipantId} field updated by user {UserId}", id, CurrentUserId());
         return Ok(await ToDtoAsync((await LoadAsync(id))!));
     }
 
