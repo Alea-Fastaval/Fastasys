@@ -187,6 +187,36 @@ describe('public payment', () => {
     http.expectNone(req => req.url.startsWith('/api/public/payments/'));
   });
 
+  it('polls a pending checkout without creating another invoice and stops on review', () => {
+    vi.useFakeTimers();
+    try {
+      show();
+      http.expectOne('/api/public/payments/preview').flush({
+        status: 'pending',
+        amount: 350,
+        currency: 'DKK',
+        canPay: false,
+      });
+      fixture.detectChanges();
+      expect(page().textContent).toContain('Preparing your payment window');
+      expect(pay()?.disabled).toBe(true);
+      vi.advanceTimersByTime(1000);
+      const status = http.expectOne('/api/public/payments/status');
+      expect(status.request.body).toEqual({ token: 'fictional-only' });
+      status.flush({ status: 'pending', amount: 350 });
+      vi.advanceTimersByTime(2000);
+      http.expectOne('/api/public/payments/status').flush({ status: 'reviewRequired', amount: 350 });
+      fixture.detectChanges();
+      expect(page().textContent).toContain('Payment needs review');
+      vi.advanceTimersByTime(10000);
+      http.expectNone('/api/public/payments/status');
+      http.expectNone('/api/public/payments/start');
+      fixture.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('only accepts the internal payment link and approved HTTPS provider host', () => {
     expect(readPaymentToken('token=abc-_')).toBe('abc-_');
     expect(internalPaymentLink('/payment#token=abc-_')).toBe('/payment#token=abc-_');

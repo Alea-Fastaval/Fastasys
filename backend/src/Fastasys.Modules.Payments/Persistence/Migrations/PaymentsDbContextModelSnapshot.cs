@@ -64,6 +64,22 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Fastasys.Modules.Payments.Persistence.CheckoutSubmissionReference", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.HasKey("Id");
+
+                    b.ToTable("signup_submissions", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Fastasys.Modules.Payments.Persistence.ParticipantBankPayment", b =>
                 {
                     b.Property<int>("Id")
@@ -128,6 +144,49 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                         .HasFilter("\"ReversedAt\" IS NULL");
 
                     b.ToTable("participant_bank_payments");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.Payments.Persistence.ParticipantCheckoutJobRow", b =>
+                {
+                    b.Property<int>("SubmissionId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Amount")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LeaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("State")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TransactionId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("SubmissionId");
+
+                    b.HasIndex("ParticipantId");
+
+                    b.HasIndex("State", "LeaseUntil", "CreatedAt");
+
+                    b.ToTable("payment_checkout_jobs", (string)null);
                 });
 
             modelBuilder.Entity("Fastasys.Modules.Payments.Persistence.Payment", b =>
@@ -233,6 +292,21 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ParticipantId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.Payments.Persistence.ParticipantCheckoutJobRow", b =>
+                {
+                    b.HasOne("Fastasys.Modules.Payments.Persistence.PaymentParticipantReference", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.Modules.Payments.Persistence.CheckoutSubmissionReference", null)
+                        .WithMany()
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

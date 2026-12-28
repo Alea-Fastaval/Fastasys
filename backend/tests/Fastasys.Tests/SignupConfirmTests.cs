@@ -1,3 +1,7 @@
+using Fastasys.ApiService.Modules.Payments.Hosted;
+using Fastasys.Modules.Payments.Hosted;
+using PaymentsDbContext = Fastasys.Modules.Payments.Persistence.PaymentsDbContext;
+using Fastasys.ApiService.ReadProjections.Payments;
 using Fastasys.ApiService.Modules.Activities.Schedules;
 using Fastasys.ApiService.Modules.Signup.Settings;
 using Fastasys.ApiService.Modules.Signup.Public;
@@ -284,9 +288,9 @@ public class SignupConfirmTests
         Assert.NotNull(capability);
         Assert.Equal(response.Info!.Id, capability.ParticipantId);
 
-        var preview = await new PublicPaymentsController(db, links,
+        var preview = await new PublicPaymentsController(new ParticipantCheckoutFacts(db,
             ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db),
-            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db)).Preview(
+            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), clock), links).Preview(
             new PublicPaymentRequest(response.PaymentLink["/payment#token=".Length..]), Ct);
         var payment = Assert.IsType<PublicPaymentPreview>(Assert.IsType<OkObjectResult>(preview.Result).Value);
         Assert.Equal(430, payment.Amount);
@@ -296,6 +300,69 @@ public class SignupConfirmTests
         var rejected = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = token }, Ct));
         Assert.Equal(409, rejected.Status);
         Assert.Null(rejected.Value.PaymentLink);
+    }
+
+    [PostgresTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HostedCheckoutJobCommitsWithConfirmationOrRollsBackTogether(bool rejectQueue)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var token = await SubmitAsync(db, NewSignup());
+        await using var owner = new PaymentsDbContext(database.PaymentsOptions);
+        var queue = new ParticipantCheckoutQueue(owner, clock, new EnabledCheckoutStub());
+        var links = new PublicPaymentLinks(new EphemeralDataProtectionProvider(), clock,
+            Options.Create(new PublicPaymentLinkOptions { EnableHostedParticipantLinks = true, IsolatedTestDatabaseConfirmed = true }),
+            new PaymentPreviewEnvironment());
+        var controller = SignupModuleTestServices.Create(db, Options.Create(Convention), clock, guard,
+            paymentLinks: links, checkoutQueue: queue);
+
+        if (rejectQueue)
+        {
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE payment_checkout_jobs ADD CONSTRAINT force_queue_failure CHECK (false)", Ct);
+            await Assert.ThrowsAsync<Npgsql.PostgresException>(() => controller.Confirm(new() { Token = token }, Ct));
+        }
+        else
+        {
+            var (status, response) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = token }, Ct));
+            Assert.Equal(200, status);
+            Assert.NotNull(response.PaymentLink);
+            Assert.True(links.Read(response.PaymentLink["/payment#token=".Length..])!.Hosted);
+        }
+
+        await using var verify = new FastasysDbContext(database.Options);
+        var submission = await verify.SignupSubmissions.AsNoTracking().SingleAsync(Ct);
+        if (rejectQueue)
+        {
+            Assert.Null(submission.ConfirmedAt);
+            Assert.Empty(await verify.Participants.AsNoTracking().ToListAsync(Ct));
+            Assert.Empty(await owner.CheckoutJobs.AsNoTracking().ToListAsync(Ct));
+        }
+        else
+        {
+            Assert.NotNull(submission.ConfirmedAt);
+            var job = await owner.CheckoutJobs.AsNoTracking().SingleAsync(Ct);
+            Assert.Equal(submission.Id, job.SubmissionId);
+            Assert.Equal(submission.ParticipantId, job.ParticipantId);
+            Assert.Equal(ParticipantCheckoutState.Queued, job.State);
+            Assert.Empty(await verify.Payments.AsNoTracking().ToListAsync(Ct));
+        }
+    }
+
+    private sealed class EnabledCheckoutStub : IHostedPaymentOperations
+    {
+        public int TestParticipantId => 0;
+        public bool PilotEnabled() => false;
+        public bool ParticipantCheckoutEnabled() => true;
+        public Task<HostedPaymentOutcome> CreateAsync(int participantId, decimal amount, PaymentContact? contact, CancellationToken ct) =>
+            throw new InvalidOperationException("Signup must not call the provider.");
+        public Task<HostedPaymentOutcome> PrepareParticipantAsync(int participantId, decimal amount, PaymentContact contact, CancellationToken ct) =>
+            throw new InvalidOperationException("Signup must not call the provider.");
+        public Task<HostedPaymentOutcome> GetStatusAsync(string transactionId, CancellationToken ct) =>
+            throw new InvalidOperationException("Signup must not call the provider.");
+        public Task<HostedPaymentResponse?> ReadPreparedAsync(int participantId, string transactionId, decimal amount, CancellationToken ct) =>
+            throw new InvalidOperationException("Signup must not call the provider.");
     }
 
     [Fact]

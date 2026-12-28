@@ -29,7 +29,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
     SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
     IActivitySignupFacts activityFacts, IActivityWishWrites activityWishes, IHeroSignupWrites heroWrites,
     ITicketAssignmentWrites ticketWrites, IFoodSignupWrites foodWrites, IWearSignupWrites wearWrites,
-    IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null, IPublicPaymentLinkIssuer? paymentLinks = null)
+    IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null, IPublicPaymentLinkIssuer? paymentLinks = null, IParticipantCheckoutQueue? checkoutQueue = null)
 {
     /// <summary>
     /// The previous system api/signup/confirm: applies a submitted signup, to a new participant or (with info) the participant who
@@ -122,6 +122,9 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         }
 
         var plan = outcome.Plan;
+        var preparedTicketIds = plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToHashSet();
+        var hasJuniorTicket = context.Tickets.Concat(context.OwnTickets).Any(ticket =>
+            preparedTicketIds.Contains(ticket.Id) && ticket.Kind is TicketKind.Junior or TicketKind.JuniorReserve);
         participant.SignedUpAt = now;
         participant.UpdatedAt = now;
         participant.OriginalPrice = plan.OriginalPrice;
@@ -150,6 +153,12 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             isEdit
         );
         await submissions.ConfirmAsync(submission, intent, transaction?.GetDbTransaction(), ct);
+        // Durable queue insertion commits with the confirmed signup, never with an external provider call.
+        var hostedQueued = checkoutQueue?.Enabled == true && paymentLinks?.IsHostedEnabled == true
+            && result.Total > result.Paid && !participant.IsAnnulled && participant.CheckedInAt is null
+            && !hasJuniorTicket && participant.CategoryId != ParticipantCategory.JuniorId;
+        if (hostedQueued)
+            await checkoutQueue!.EnqueueAsync(participant.Id, submission.Id, transaction?.GetDbTransaction(), ct);
         await db.SaveChangesAsync(ct);
         if (transaction != null)
         {
@@ -164,10 +173,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         );
 
         // Payment capability is issued only after the successful confirmation commit.
-        var preparedTicketIds = outcome.Plan.TicketTypeIds.Concat(outcome.Plan.KeptTicketTypeIds).ToHashSet();
-        var hasJuniorTicket = context.Tickets.Concat(context.OwnTickets).Any(ticket =>
-            preparedTicketIds.Contains(ticket.Id) && ticket.Kind is TicketKind.Junior or TicketKind.JuniorReserve);
-        var paymentLink = result.Total > result.Paid ? paymentLinks?.Issue(new PaymentLinkSubject(
+        var paymentLink = result.Total > result.Paid && (paymentLinks?.IsHostedEnabled != true || hostedQueued) ? paymentLinks?.Issue(new PaymentLinkSubject(
             participant.Id, submission.Id, submission.ParticipantId, participant.PasswordHash,
             submission.ConfirmedAt != null, participant.IsAnnulled, participant.CheckedInAt != null,
             hasJuniorTicket || participant.CategoryId == ParticipantCategory.JuniorId)) : null;

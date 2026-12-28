@@ -9,6 +9,7 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
 {
     internal const string HistoryTable = "__EFMigrationsHistory_Payments";
     internal DbSet<Payment> Payments => Set<Payment>();
+    internal DbSet<ParticipantCheckoutJobRow> CheckoutJobs => Set<ParticipantCheckoutJobRow>();
     internal DbSet<ParticipantBankPayment> BankPayments => Set<ParticipantBankPayment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -16,6 +17,18 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
         modelBuilder.Entity<AuditEntry>().ToTable("audit_entries", table => table.ExcludeFromMigrations());
         modelBuilder.Entity<AuditEntry>().HasIndex(entry => new { entry.OccurredAtUtc, entry.Id });
         modelBuilder.Entity<PaymentParticipantReference>().ToTable("participants", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<CheckoutSubmissionReference>().ToTable("signup_submissions", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<ParticipantCheckoutJobRow>(job =>
+        {
+            job.ToTable("payment_checkout_jobs");
+            job.HasKey(j => j.SubmissionId);
+            job.Property(j => j.SubmissionId).ValueGeneratedNever();
+            job.HasOne<CheckoutSubmissionReference>().WithMany().HasForeignKey(j => j.SubmissionId).OnDelete(DeleteBehavior.Cascade);
+            job.HasOne<PaymentParticipantReference>().WithMany().HasForeignKey(j => j.ParticipantId).OnDelete(DeleteBehavior.Cascade);
+            job.HasIndex(j => new { j.State, j.LeaseUntil, j.CreatedAt });
+            job.Property(j => j.TransactionId).HasMaxLength(128);
+            job.Property(j => j.Reason).HasMaxLength(100);
+        });
         modelBuilder.Entity<Payment>(payment =>
         {
             payment.ToTable("Payments");

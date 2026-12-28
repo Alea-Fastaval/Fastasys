@@ -19,7 +19,7 @@ internal static class SignupModuleTestServices
     // Use real registered scoped operations and the same externally owned DbContext, clock and password guard.
     // The test can deliberately omit the quote capability or held-mail option, just like before.
     internal static SignupController Create(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock,
-        SignupPasswordGuard guard, IOptions<SignupConfirmationMailOptions>? record = null, SignupQuoteAccess? quoteAccess = null, IPublicPaymentLinkIssuer? paymentLinks = null)
+        SignupPasswordGuard guard, IOptions<SignupConfirmationMailOptions>? record = null, SignupQuoteAccess? quoteAccess = null, IPublicPaymentLinkIssuer? paymentLinks = null, IParticipantCheckoutQueue? checkoutQueue = null)
     {
         var services = new ServiceCollection().AddSingleton(db).AddSingleton(convention).AddSingleton(clock)
             .AddSingleton(guard).AddSingleton<ILogger<SignupController>>(NullLogger<SignupController>.Instance)
@@ -35,6 +35,8 @@ internal static class SignupModuleTestServices
             InMemoryWearWrites.Register(services);
             InMemoryHeroWrites.Register(services);
         }
+        services.RemoveAll<IParticipantCheckoutQueue>();
+        if (checkoutQueue != null) services.AddSingleton(checkoutQueue);
         services.RemoveAll<IPublicPaymentLinkIssuer>();
         if (paymentLinks != null) services.AddSingleton(paymentLinks);
         if (record != null) services.AddSingleton(record);

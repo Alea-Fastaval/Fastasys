@@ -35,6 +35,10 @@ export class PublicPaymentApi {
     return this.http.post<PaymentPreview>('/api/public/payments/preview', { token }, { cache: 'no-store' });
   }
 
+  public status(token: string): Observable<PaymentStart> {
+    return this.http.post<PaymentStart>('/api/public/payments/status', { token }, { cache: 'no-store' });
+  }
+
   public start(token: string): Observable<PaymentStart> {
     return this.http.post<PaymentStart>('/api/public/payments/start', { token }, { cache: 'no-store' });
   }
@@ -59,7 +63,9 @@ export function approvedCheckoutUrl(value: string | null): string | null {
       !url.username &&
       !url.password &&
       !url.hash &&
-      url.pathname.startsWith('/main/apiredirectcreditcardwindow/')
+      !url.search &&
+      url.pathname.startsWith('/main/apiredirectcreditcardwindow/') &&
+      url.pathname.length > '/main/apiredirectcreditcardwindow/'.length
       ? url.href
       : null;
   } catch {

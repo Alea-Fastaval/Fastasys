@@ -1,3 +1,4 @@
+using Fastasys.ApiService.ReadProjections.Payments;
 using System.Net.Http.Json;
 using Fastasys.ApiService.Modules.Payments.Public;
 using Fastasys.ApiService.Modules.Payments.Contracts;
@@ -83,9 +84,9 @@ public sealed class PublicPaymentLinksTests(TestWebApplicationFactory factory)
             participant.PasswordHash, submission.ConfirmedAt != null, participant.IsAnnulled,
             participant.CheckedInAt != null, participant.CategoryId == ParticipantCategory.JuniorId));
 
-    private static PublicPaymentsController Controller(FastasysDbContext db, PublicPaymentLinks links) => new(db, links,
+    private static PublicPaymentsController Controller(FastasysDbContext db, PublicPaymentLinks links) => new(new ParticipantCheckoutFacts(db,
         ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db),
-        ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db));
+        ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), new Clock()), links);
 
     private static string Token(PublicPaymentLinks links, Participant participant, SignupSubmission submission)
     {

@@ -49,6 +49,10 @@ services:
       OnlinePaymentPilot__ForeningLet__ApiPassword: ${FORENINGLET_API_PASSWORD:-}
       OnlinePaymentPilot__ForeningLet__AccountReference: ${FORENINGLET_ACCOUNT_REFERENCE:-}
       OnlinePaymentPilot__ForeningLet__ActivityId: ${FORENINGLET_ACTIVITY_ID:-0}
+      ParticipantCheckout__Enabled: ${PARTICIPANT_CHECKOUT_ENABLED:-false}
+      ParticipantCheckout__ActiveProvider: ${PARTICIPANT_CHECKOUT_ACTIVE_PROVIDER:-ForeningLet}
+      ParticipantCheckout__IsolatedTestDatabaseConfirmed: ${PARTICIPANT_CHECKOUT_ISOLATED_TEST_DATABASE_CONFIRMED:-false}
+      ParticipantCheckout__IsolatedTestAccountConfirmed: ${PARTICIPANT_CHECKOUT_ISOLATED_TEST_ACCOUNT_CONFIRMED:-false}
       OnlinePaymentPilot__Enabled: ${ONLINE_PAYMENT_PILOT_ENABLED:-false}
       OnlinePaymentPilot__IsolatedTestAccountConfirmed: ${ONLINE_PAYMENT_PILOT_ISOLATED_TEST_ACCOUNT_CONFIRMED:-false}
       OnlinePaymentPilot__TestParticipantId: ${ONLINE_PAYMENT_PILOT_TEST_PARTICIPANT_ID:-0}

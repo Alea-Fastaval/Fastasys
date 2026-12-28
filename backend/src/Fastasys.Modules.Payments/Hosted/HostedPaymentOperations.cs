@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
@@ -15,18 +16,21 @@ public record CreatePaymentRequestDto(int ParticipantId);
 public record HostedPaymentResponse(string TransactionId, string Status, decimal Amount, string CheckoutUrl);
 public record PaymentStatusResponse(string TransactionId, string Status, decimal Amount, string Evidence, bool PostedToBalance);
 
-public sealed record HostedPaymentOutcome(int StatusCode, object? Body = null);
+public sealed record HostedPaymentOutcome(int StatusCode, object? Body = null, string? Reason = null);
 
 public interface IHostedPaymentOperations
 {
     bool PilotEnabled();
     int TestParticipantId { get; }
+    bool ParticipantCheckoutEnabled();
+    Task<HostedPaymentOutcome> PrepareParticipantAsync(int participantId, decimal amount, PaymentContact contact, CancellationToken ct);
+    Task<HostedPaymentResponse?> ReadPreparedAsync(int participantId, string transactionId, decimal amount, CancellationToken ct);
     Task<HostedPaymentOutcome> CreateAsync(int participantId, decimal amount, PaymentContact? contact, CancellationToken ct);
     Task<HostedPaymentOutcome> GetStatusAsync(string transactionId, CancellationToken ct);
 }
 
 internal sealed class HostedPaymentOperations(PaymentsDbContext db, IHostedPaymentProvider provider,
-    IOptions<OnlinePaymentPilotOptions> settings, IHostEnvironment environment, TimeProvider clock, IDataProtectionProvider protection, ILogger<HostedPaymentOperations> logger) : IHostedPaymentOperations
+    IOptions<OnlinePaymentPilotOptions> settings, IOptions<ParticipantCheckoutOptions> participantSettings, IHostEnvironment environment, TimeProvider clock, IDataProtectionProvider protection, ILogger<HostedPaymentOperations> logger) : IHostedPaymentOperations
 {
     public int TestParticipantId => settings.Value.TestParticipantId;
 
@@ -35,21 +39,50 @@ internal sealed class HostedPaymentOperations(PaymentsDbContext db, IHostedPayme
         if (!PilotEnabled()) return Unavailable();
         if (participantId != TestParticipantId) return new(404);
         if (amount <= 0 || amount > 10000000 || decimal.Truncate(amount) != amount)
-            return new(409, new { reason = "unsupportedBalance" });
+            return new(409, new { reason = "unsupportedBalance" }, "unsupportedBalance");
         // The default pilot still exports no participant data. The contact flag requires an isolated account.
         contact = settings.Value.UseParticipantContact ? contact?.Validated() : null;
         if (settings.Value.UseParticipantContact && contact is null)
-            return new(409, new { reason = "invalidPaymentContact" });
+            return new(409, new { reason = "invalidPaymentContact" }, "invalidPaymentContact");
 
-        var started = Stopwatch.GetTimestamp();
+        return await TimedPrepare(participantId, amount, contact, ct);
+    }
+
+    public bool ParticipantCheckoutEnabled() => participantSettings.Value.Allows(environment)
+        && participantSettings.Value.ActiveProvider == provider.Key && provider.IsConfigured;
+
+    public async Task<HostedPaymentOutcome> PrepareParticipantAsync(int participantId, decimal amount, PaymentContact contact, CancellationToken ct)
+    {
+        if (!ParticipantCheckoutEnabled()) return new(503, new { reason = "participantCheckoutUnavailable" }, "participantCheckoutUnavailable");
+        if (amount <= 0 || amount > 10000000 || decimal.Truncate(amount) != amount)
+            return new(409, new { reason = "unsupportedBalance" }, "unsupportedBalance");
+        if (contact.Validated() is not { } validated)
+            return new(409, new { reason = "invalidPaymentContact" }, "invalidPaymentContact");
+        return await TimedPrepare(participantId, amount, validated, ct);
+    }
+
+    public async Task<HostedPaymentResponse?> ReadPreparedAsync(int participantId, string transactionId, decimal amount, CancellationToken ct)
+    {
+        if (!ParticipantCheckoutEnabled()) return null;
+        var payment = await db.Payments.AsNoTracking().SingleOrDefaultAsync(p => p.TransactionId == transactionId
+            && p.ParticipantId == participantId && p.Amount == amount && p.Status == PaymentStatus.Pending
+            && p.PaymentProvider == provider.Key && p.ProviderAccountReference == provider.AccountReference, ct);
+        if (payment?.CheckoutStage != CheckoutPreparationStage.InvoiceKnown || payment.ProviderInvoiceId is null
+            || payment.ProtectedCheckoutUrl is null || payment.CheckoutVerifiedAt is not DateTime verified
+            || verified < clock.GetUtcNow().UtcDateTime.AddMinutes(-5)) return null;
         try
         {
-            return await Prepare(participantId, amount, contact, ct);
+            var url = CheckoutProtector(payment).Unprotect(payment.ProtectedCheckoutUrl);
+            return provider.IsAllowedCheckoutUrl(url) ? new(payment.TransactionId, payment.Status.ToString(), amount, url) : null;
         }
-        finally
-        {
-            logger.LogInformation("Hosted checkout preparation took {ElapsedMs} ms", Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-        }
+        catch (CryptographicException) { return null; }
+    }
+
+    private async Task<HostedPaymentOutcome> TimedPrepare(int participantId, decimal amount, PaymentContact? contact, CancellationToken ct)
+    {
+        var started = Stopwatch.GetTimestamp();
+        try { return await Prepare(participantId, amount, contact, ct); }
+        finally { logger.LogInformation("Hosted checkout preparation took {ElapsedMs} ms", Stopwatch.GetElapsedTime(started).TotalMilliseconds); }
     }
 
     private async Task<HostedPaymentOutcome> Prepare(int participantId, decimal amount, PaymentContact? contact, CancellationToken ct)
@@ -85,7 +118,7 @@ internal sealed class HostedPaymentOperations(PaymentsDbContext db, IHostedPayme
             var members = await db.Payments.Where(p => p.ParticipantId == participantId && p.PaymentProvider == provider.Key
                     && p.ProviderAccountReference == provider.AccountReference && p.ProviderMemberId != null)
                 .Select(p => p.ProviderMemberId!).Distinct().Take(2).ToListAsync(ct);
-            if (members.Count > 1) return new(409, new { reason = "providerMemberReviewRequired" });
+            if (members.Count > 1) return new(409, new { reason = "providerMemberReviewRequired" }, "providerMemberReviewRequired");
             payment = new Payment
             {
                 ParticipantId = participantId,
@@ -103,7 +136,7 @@ internal sealed class HostedPaymentOperations(PaymentsDbContext db, IHostedPayme
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
-                return new(409, new { reason = "paymentAlreadyPending" });
+                return new(409, new { reason = "paymentAlreadyPending" }, "paymentAlreadyPending");
             }
         }
 
@@ -189,9 +222,7 @@ internal sealed class HostedPaymentOperations(PaymentsDbContext db, IHostedPayme
         }
 
         // Persist only protected URL data; no secret is included in audit, logs or host read projections.
-        var protector = protection.CreateProtector("Fastasys.HostedCheckout.v1", payment.PaymentProvider,
-            payment.ProviderAccountReference!, payment.TransactionId);
-        payment.ProtectedCheckoutUrl = protector.Protect(url);
+        payment.ProtectedCheckoutUrl = CheckoutProtector(payment).Protect(url);
         payment.CheckoutVerifiedAt = clock.GetUtcNow().UtcDateTime;
         payment.CheckoutStage = CheckoutPreparationStage.InvoiceKnown;
         try { await db.SaveChangesAsync(ct); }
@@ -199,11 +230,14 @@ internal sealed class HostedPaymentOperations(PaymentsDbContext db, IHostedPayme
         return new(200, new HostedPaymentResponse(payment.TransactionId, payment.Status.ToString(), payment.Amount, url));
     }
 
+    private IDataProtector CheckoutProtector(Payment payment) =>
+        protection.CreateProtector("Fastasys.HostedCheckout.v1", payment.PaymentProvider, payment.ProviderAccountReference!, payment.TransactionId);
+
     private Task<PaymentEvidence> Evidence(Payment payment, CancellationToken ct) =>
         payment.ProviderMemberId is not null && payment.ProviderInvoiceId is not null
             ? provider.ReadEvidenceAsync(payment.ProviderMemberId, payment.ProviderInvoiceId, payment.Amount, payment.CreatedAt, ct)
             : Task.FromResult(PaymentEvidence.ManualReviewRequired);
 
     private HostedPaymentOutcome Review(Payment payment, string reason) =>
-        new(409, new { reason, transactionId = payment.TransactionId, status = payment.Status.ToString() });
+        new(409, new { reason, transactionId = payment.TransactionId, status = payment.Status.ToString() }, reason);
 }

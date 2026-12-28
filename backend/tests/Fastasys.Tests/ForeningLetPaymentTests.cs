@@ -1,3 +1,7 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
+using Fastasys.ApiService.Modules.Payments.Public;
+using Fastasys.ApiService.Workflows.Payments;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.AspNetCore.DataProtection;
 using PaymentsDbContext = Fastasys.Modules.Payments.Persistence.PaymentsDbContext;
 using Fastasys.Modules.Outlets.Persistence;
@@ -82,7 +86,7 @@ public sealed class ForeningLetPaymentTests
 
     private static WebApplicationFactory<Program> Host(
         TestWebApplicationFactory factory, ScriptedHandler handler, bool enabled = true, bool isolated = true, bool configured = true,
-        string? connectionString = null, string environment = "Testing", bool useContact = false, string activeProvider = "ForeningLet"
+        string? connectionString = null, string environment = "Testing", bool useContact = false, string activeProvider = "ForeningLet", bool participantCheckout = false, bool productionApproved = false
     )
     {
         var dbName = Guid.NewGuid().ToString();
@@ -116,6 +120,15 @@ public sealed class ForeningLetPaymentTests
             services.AddSingleton<IHostedPaymentProvider>(Provider(handler, configured));
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(new TestClock());
+            if (participantCheckout)
+            {
+                services.RemoveAll<IHostedService>();
+                services.PostConfigure<ParticipantCheckoutOptions>(options =>
+                {
+                    options.Enabled = true;
+                    options.ProductionApproved = productionApproved;
+                });
+            }
             services.PostConfigure<OnlinePaymentPilotOptions>(options =>
             {
                 options.Enabled = enabled;
@@ -694,6 +707,106 @@ public sealed class ForeningLetPaymentTests
         using var noRetry = await client.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct);
         Assert.Equal(HttpStatusCode.Conflict, noRetry.StatusCode);
         Assert.Equal(1, handler.Calls);
+    }
+
+    [PostgresFact]
+    public async Task ApprovedProductionHostedFlowQueuesAndReturnsOnlyVerifiedCheckoutAfterBackgroundProcessing()
+    {
+        var handler = new ScriptedHandler();
+        handler.Steps.Enqueue(async (request, ct) =>
+        {
+            Assert.Equal("/api/member?version=1", request.RequestUri!.PathAndQuery);
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            var member = json.RootElement.GetProperty("member");
+            Assert.Equal("Testname", member.GetProperty("first_name").GetString());
+            Assert.Equal("Notexported", member.GetProperty("last_name").GetString());
+            return Json(HttpStatusCode.Created, """{"member":{"id":987}}""");
+        });
+        handler.Steps.Enqueue(async (request, ct) =>
+        {
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            var description = json.RootElement.GetProperty("invoice").GetProperty("description").GetString();
+            Assert.Equal(600m, json.RootElement.GetProperty("invoice").GetProperty("amount").GetDecimal());
+            return Json(HttpStatusCode.Created, JsonSerializer.Serialize(new
+            {
+                invoice = new { id = 321, text = description, total_amount = 600, credit_card_payment_url = CheckoutUrl }
+            }));
+        });
+
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var factory = new TestWebApplicationFactory();
+        // Production environment is real app wiring with a strictly scripted provider, never a service account.
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString,
+            environment: "Production", participantCheckout: true, productionApproved: true);
+        using var client = host.CreateClient();
+        await Seed(host);
+        string token;
+        int submissionId;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var participant = await db.Participants.SingleAsync(Ct);
+            participant.PasswordHash = "fixture-hash";
+            var submission = new SignupSubmission
+            {
+                Token = new string('a', SignupSubmission.TokenLength),
+                ParticipantId = participant.Id,
+                Language = "da",
+                CreatedAt = Now.UtcDateTime,
+                ConfirmedAt = Now.UtcDateTime
+            };
+            db.SignupSubmissions.Add(submission);
+            await db.SaveChangesAsync(Ct);
+            submissionId = submission.Id;
+            var links = scope.ServiceProvider.GetRequiredService<PublicPaymentLinks>();
+            var link = links.Issue(new PaymentLinkSubject(participant.Id, submission.Id, submission.ParticipantId, participant.PasswordHash, true, false, false, false));
+            Assert.NotNull(link);
+            token = link["/payment#token=".Length..];
+
+            // The queue is enlisted in the registration transaction: rollback cannot leave a checkout job.
+            var queue = scope.ServiceProvider.GetRequiredService<IParticipantCheckoutQueue>();
+            Assert.True(queue.Enabled);
+            await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+            await queue.EnqueueAsync(participant.Id, submissionId, transaction.GetDbTransaction(), Ct);
+            await transaction.RollbackAsync(Ct);
+            Assert.Null(await queue.ReadAsync(participant.Id, submissionId, Ct));
+        }
+        var start = await client.PostAsJsonAsync("/api/public/payments/start", new { token }, Ct);
+        Assert.Equal("pending", (await start.Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.Status);
+        Assert.Equal(0, handler.Calls);
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var processor = scope.ServiceProvider.GetRequiredService<ParticipantCheckoutProcessor>();
+            Assert.True(await processor.ProcessOneAsync(Ct));
+        }
+        Assert.Equal(2, handler.Calls);
+        var status = await client.PostAsJsonAsync("/api/public/payments/status", new { token }, Ct);
+        var ready = await status.Content.ReadFromJsonAsync<PublicPaymentStart>(Ct);
+        Assert.Equal("ready", ready!.Status);
+        Assert.Equal(CheckoutUrl, ready.CheckoutUrl);
+        Assert.Equal(600m, ready.Amount);
+        var wrong = await client.PostAsJsonAsync("/api/public/payments/status", new { token = token + "wrong" }, Ct);
+        Assert.Null((await wrong.Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.CheckoutUrl);
+        await using var verify = new FastasysDbContext(database.Options);
+        Assert.Equal(50, (await verify.Participants.AsNoTracking().SingleAsync(Ct)).AmountPaid);
+        Assert.Single(await verify.Payments.AsNoTracking().ToListAsync(Ct));
+    }
+
+    [PostgresFact]
+    public async Task UnapprovedProductionDoesNotIssueHostedLinksOrStartWorker()
+    {
+        var handler = new ScriptedHandler();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var factory = new TestWebApplicationFactory();
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString,
+            environment: "Production", participantCheckout: true, productionApproved: false);
+        using var client = host.CreateClient();
+        await using var scope = host.Services.CreateAsyncScope();
+        var links = scope.ServiceProvider.GetRequiredService<PublicPaymentLinks>();
+        Assert.False(links.IsHostedEnabled);
+        Assert.False(await scope.ServiceProvider.GetRequiredService<ParticipantCheckoutProcessor>().ProcessOneAsync(Ct));
+        Assert.Equal(0, handler.Calls);
     }
 
     [PostgresFact]

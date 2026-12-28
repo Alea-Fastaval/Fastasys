@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Payments.Contracts;
+using Fastasys.Modules.Payments.Hosted;
 using Fastasys.ApiService.Modules.Payments.Hosted;
 using Fastasys.ApiService.Modules.Payments.Bank;
 using Fastasys.Modules.Payments.Persistence;
@@ -10,6 +12,7 @@ public static class PaymentsPersistenceModule
 {
     public static IServiceCollection AddPaymentsPersistence(this IServiceCollection services)
     {
+        services.AddOptions<ParticipantCheckoutOptions>().BindConfiguration(ParticipantCheckoutOptions.Section);
         services.AddOptions<OnlinePaymentPilotOptions>().BindConfiguration(OnlinePaymentPilotOptions.Section);
         services.AddOptions<ForeningLetPaymentOptions>().BindConfiguration(ForeningLetPaymentOptions.Section);
         services.AddHttpClient<IHostedPaymentProvider, ForeningLetPaymentProvider>(client =>
@@ -20,6 +23,7 @@ public static class PaymentsPersistenceModule
 
         return services.AddModuleDbContext<PaymentsDbContext>(PaymentsDbContext.HistoryTable, "PaymentsFallback")
             .AddScoped<IHostedPaymentOperations, HostedPaymentOperations>()
+            .AddScoped<IParticipantCheckoutQueue, ParticipantCheckoutQueue>()
             .AddScoped<IBankPaymentLedger, BankPaymentLedger>();
     }
 }

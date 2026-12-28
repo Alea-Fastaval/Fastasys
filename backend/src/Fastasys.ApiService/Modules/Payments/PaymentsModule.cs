@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Workflows.Payments;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.Modules.Payments;
 using Fastasys.ApiService.Modules.Payments.Public;
@@ -14,6 +15,9 @@ internal static class PaymentsModule
         return services.AddPaymentsPersistence().AddScoped<ParticipantPaymentWrites>()
             .AddScoped<IPaymentLedgerFacts>(sp => sp.GetRequiredService<ParticipantPaymentWrites>())
             .AddScoped<IPaymentPriceFacts, ParticipantPrices>()
+            .AddScoped<ParticipantCheckoutFacts>()
+            .AddScoped<ParticipantCheckoutProcessor>()
+            .AddHostedService<ParticipantCheckoutWorker>()
             .AddSingleton<PublicPaymentLinks>()
             .AddSingleton<IPublicPaymentLinkIssuer>(sp => sp.GetRequiredService<PublicPaymentLinks>());
     }

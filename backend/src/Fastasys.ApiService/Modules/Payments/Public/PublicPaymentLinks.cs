@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Payments.Hosted;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -36,7 +37,7 @@ public sealed class PublicPaymentLinks(
     IDataProtectionProvider provider,
     TimeProvider clock,
     IOptions<PublicPaymentLinkOptions> options,
-    IHostEnvironment environment
+    IHostEnvironment environment, IOptions<ParticipantCheckoutOptions>? participantOptions = null
 ) : IPublicPaymentLinkIssuer
 {
     private static readonly TimeSpan PreviewLifetime = TimeSpan.FromDays(7);
@@ -54,8 +55,9 @@ public sealed class PublicPaymentLinks(
 
     private bool IsPreviewEnabled => environment.IsDevelopment() && options.Value.EnableDevelopmentPreview;
 
-    public bool IsHostedEnabled => !environment.IsProduction() && options.Value.EnableHostedParticipantLinks
-        && options.Value.IsolatedTestDatabaseConfirmed && options.Value.HostedLinkLifetimeDays is >= 1 and <= 730;
+    public bool IsHostedEnabled => options.Value.HostedLinkLifetimeDays is >= 1 and <= 730
+        && (participantOptions?.Value.Allows(environment) == true
+            || (!environment.IsProduction() && options.Value.EnableHostedParticipantLinks && options.Value.IsolatedTestDatabaseConfirmed));
 
     public bool IsEnabled => IsPreviewEnabled || IsHostedEnabled;
 
