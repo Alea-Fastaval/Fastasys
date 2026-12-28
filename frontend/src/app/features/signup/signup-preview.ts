@@ -31,6 +31,7 @@ import {
   type SignupIssue,
   type SignupLanguage,
   type SignupRun,
+  type SignupWearItem,
 } from './participant-signup-api';
 import { ParticipantSignupSession } from './participant-signup-session';
 import {
@@ -48,6 +49,7 @@ import {
   makePage,
   optionStatus,
   payload,
+  prefillWearOrders,
   required,
   translated,
   unsupported,
@@ -57,6 +59,7 @@ import {
   type PreviewDraft,
   type PreviewField,
   type PreviewPage,
+  type WearOrderDraft,
 } from './signup-preview-form';
 
 const reachable = (status: JsonValue): boolean => status !== 'hidden' && status !== 'disabled';
@@ -68,6 +71,7 @@ interface PreviewConfig {
   runs: SignupRun[];
   hero: JsonObject;
   food: SignupFoodServing[];
+  wear: SignupWearItem[];
   activityConfig: JsonObject;
   main: JsonObject;
 }
@@ -91,6 +95,9 @@ export class SignupPreviewComponent {
   protected readonly draft = signal<PreviewDraft>({});
   protected readonly activityDay = signal('');
   protected readonly loadedFoodUnavailable = signal(false);
+  protected readonly loadedWearUnavailable = signal(false);
+  protected readonly wearOrders = signal<WearOrderDraft[]>([]);
+  private wearSequence = 0;
   protected readonly prior = signal<JsonObject>({});
   protected readonly fetched = signal<PreviewConfig | null>(null);
   protected readonly failed = signal(false);
@@ -100,6 +107,7 @@ export class SignupPreviewComponent {
     previous: this.prior(),
     config: this.fetched()?.main ?? {},
     start: this.fetched()?.status.conventionStart ?? null,
+    wearOrders: this.wearOrders(),
   }));
   protected readonly pages = computed(() => {
     const data = this.fetched();
@@ -129,13 +137,23 @@ export class SignupPreviewComponent {
       this.loadedFoodUnavailable() &&
       this.pages().some(page => page.key === 'food' && this.visibility(page.data) === 'normal'),
   );
+  protected readonly wearReplacementUnsafe = computed(
+    () =>
+      this.loadedWearUnavailable() &&
+      this.pages().some(
+        page =>
+          this.visibility(page.data) === 'normal' &&
+          page.sections.some(section => section.module === 'wear' && this.visibility(section.data) === 'normal'),
+      ),
+  );
   protected readonly canWrite = computed(
     () =>
       !this.staffPreview &&
       this.fetched()?.status.isSignupOpen === true &&
       this.activePages().length > 0 &&
       !this.hasUnsupported() &&
-      !this.foodReplacementUnsafe(),
+      !this.foodReplacementUnsafe() &&
+      !this.wearReplacementUnsafe(),
   );
   protected readonly hasUnsupported = computed(() =>
     this.pages().some(
@@ -200,6 +218,10 @@ export class SignupPreviewComponent {
                   ),
               ),
           );
+          const wear = prefillWearOrders(current.prefill.signup['wear_orders'], this.fetched()?.wear ?? []);
+          this.wearOrders.set(wear.orders);
+          this.wearSequence = Math.max(0, ...wear.orders.map(order => order.key));
+          this.loadedWearUnavailable.set(wear.unavailable);
           this.prior.set(current.prefill.signup);
           this.draft.set(draftFrom(this.pages(), current.prefill.signup));
           this.editId.set(current.prefill.id);
@@ -240,6 +262,7 @@ export class SignupPreviewComponent {
             activities: this.api.activities(),
             hero: this.optionalConfig('hero'),
             food: configuredModule(definitions, 'food') ? this.api.food() : of([]),
+            wear: configuredModule(definitions, 'wear') ? this.api.wear() : of([]),
             activityConfig: configuredModule(definitions, 'activities') ? this.api.config('activities') : of({}),
             main: this.optionalConfig('main'),
           }),
@@ -247,7 +270,7 @@ export class SignupPreviewComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: ({ status, pages, activities, hero, main, food, activityConfig }) => {
+        next: ({ status, pages, activities, hero, main, food, wear, activityConfig }) => {
           this.fetched.set({
             status,
             pages,
@@ -255,9 +278,12 @@ export class SignupPreviewComponent {
             runs: activities.runs,
             hero,
             food,
+            wear,
             activityConfig,
             main: this.staffPreview ? { ...main, junior_signup_open: true } : main,
           });
+          this.wearOrders.set([]);
+          this.loadedWearUnavailable.set(false);
           this.draft.set(draftFrom(this.pages()));
         },
         error: () => this.failed.set(true),
@@ -268,6 +294,8 @@ export class SignupPreviewComponent {
     event.preventDefault();
     if (this.staffPreview || this.busy() || this.finished()) return;
     this.loadedFoodUnavailable.set(false);
+    this.loadedWearUnavailable.set(false);
+    this.wearOrders.set([]);
     this.prior.set({});
     this.draft.set(draftFrom(this.pages()));
     this.editId.set(null);
@@ -280,6 +308,8 @@ export class SignupPreviewComponent {
   protected reset(): void {
     this.session.startNew();
     this.loadedFoodUnavailable.set(false);
+    this.loadedWearUnavailable.set(false);
+    this.wearOrders.set([]);
     this.prior.set({});
     this.draft.set(draftFrom(this.pages()));
     this.editId.set(null);
@@ -297,6 +327,10 @@ export class SignupPreviewComponent {
     const next = this.nextPage();
     if (next) {
       this.goToStep(next.key);
+      return;
+    }
+    if (this.staffPreview) {
+      this.session.reviewStaff(payload(this.pages(), this.context()), this.lang());
       return;
     }
     if (!this.canWrite() || this.identityFailed()) return;
@@ -355,10 +389,10 @@ export class SignupPreviewComponent {
 
   protected answersForReview(page: PreviewPage): { title: string; value: string }[] {
     const submitted = payload([page], this.context())[page.key] ?? {};
-    return page.sections.flatMap(section =>
+    const answers = page.sections.flatMap(section =>
       section.fields.flatMap(field => {
         const value = submitted[field.id];
-        if (!value || (field.type === 'checkbox' && !checked(value))) return [];
+        if (typeof value !== 'string' || !value || (field.type === 'checkbox' && !checked(value))) return [];
         const choice = field.options.find(option => option.value === value);
         return [
           {
@@ -368,6 +402,95 @@ export class SignupPreviewComponent {
         ];
       }),
     );
+    if (Array.isArray(submitted['wear_orders'])) {
+      for (const order of this.wearOrders()) {
+        const item = this.wearItem(order.wearId);
+        if (!item) continue;
+        const variant = this.wearVariant(order);
+        const attributes = (variant?.kinds ?? []).map(kind =>
+          this.wearLabel(kind.attributes.find(a => a.id === order.attributes[kind.kind.toLowerCase()])?.name),
+        );
+        answers.push({
+          title: this.wearLabel(item.name),
+          value: [String(order.amount) + ' ×', ...attributes.filter(Boolean)].join(' '),
+        });
+      }
+    }
+    return answers;
+  }
+
+  protected remainingFor(total: number, paid: number): number {
+    return Math.max(0, total - paid);
+  }
+
+  protected wearLabel(value: { da?: string | null; en?: string | null } | undefined): string {
+    return value?.[this.lang()] || value?.[this.lang() === 'da' ? 'en' : 'da'] || '';
+  }
+
+  protected wearKind(kind: string): string {
+    return (
+      (
+        {
+          Model: this.copy('Model', 'Model'),
+          Design: this.copy('Design', 'Design'),
+          Color: this.copy('Farve', 'Color'),
+          Size: this.copy('Størrelse', 'Size'),
+        } as Record<string, string>
+      )[kind] || kind
+    );
+  }
+
+  protected wearItem(id: number): SignupWearItem | undefined {
+    return this.fetched()?.wear.find(item => item.id === id);
+  }
+
+  protected wearVariant(order: WearOrderDraft) {
+    return this.wearItem(order.wearId)?.variants.find(v => v.variant === order.variant);
+  }
+
+  protected addWear(item: SignupWearItem): void {
+    this.session.invalidateReview();
+    this.wearOrders.update(rows => [
+      ...rows,
+      {
+        key: ++this.wearSequence,
+        wearId: item.id,
+        variant: item.variants[0]?.variant ?? null,
+        amount: 1,
+        attributes: {},
+      },
+    ]);
+  }
+
+  protected changeWearVariant(order: WearOrderDraft, value: string): void {
+    this.session.invalidateReview();
+    this.wearOrders.update(rows =>
+      rows.map(row => (row.key === order.key ? { ...row, variant: Number(value), attributes: {} } : row)),
+    );
+  }
+
+  protected changeWearAttribute(order: WearOrderDraft, kind: string, value: string): void {
+    this.session.invalidateReview();
+    this.wearOrders.update(rows =>
+      rows.map(row =>
+        row.key === order.key
+          ? {
+              ...row,
+              attributes: { ...row.attributes, [kind.toLowerCase()]: value ? Number(value) : 0 },
+            }
+          : row,
+      ),
+    );
+  }
+
+  protected changeWearAmount(order: WearOrderDraft, value: string): void {
+    this.session.invalidateReview();
+    this.wearOrders.update(rows => rows.map(row => (row.key === order.key ? { ...row, amount: Number(value) } : row)));
+  }
+
+  protected removeWear(order: WearOrderDraft): void {
+    this.session.invalidateReview();
+    this.wearOrders.update(rows => rows.filter(row => row.key !== order.key));
   }
 
   protected readonly lodgingCards = lodgingCards;
@@ -433,7 +556,8 @@ export class SignupPreviewComponent {
   }
 
   protected confirm(): void {
-    if (this.canWrite()) this.session.confirm();
+    if (this.staffPreview) this.session.confirmStaff();
+    else if (this.canWrite()) this.session.confirm();
   }
 
   protected changeLanguage(lang: SignupLanguage): void {
@@ -563,6 +687,10 @@ export class SignupPreviewComponent {
   }
 
   protected priceLabel(group: string, line: JsonObject): string {
+    if (line['special_module'] === 'wear') {
+      const item = this.wearItem(Number(line['wear_id']));
+      if (item) return this.wearLabel(item.name) + (typeof line['amount'] === 'number' ? ' × ' + line['amount'] : '');
+    }
     const page = this.pages().find(item => item.key === group);
     const field = page?.sections.flatMap(section => section.fields).find(item => item.id === line['key']);
     return this.label(field?.text) || this.label(line['value']) || this.label(page?.data['title']) || group;

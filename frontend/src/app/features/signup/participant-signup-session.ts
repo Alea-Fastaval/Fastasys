@@ -46,6 +46,7 @@ export class ParticipantSignupSession {
 
   private credentials?: SignupCredentials;
   private token?: string;
+  private isStaffReview = false;
   private quoteAccess?: string;
   private quoteRequest?: Subscription;
   private revision = 0;
@@ -122,6 +123,7 @@ export class ParticipantSignupSession {
   }
 
   public review(signup: SignupDraft, language: SignupLanguage): void {
+    this.isStaffReview = false;
     if (this.busy() || this.isTerminal() || this.failedIdentityChange()) return;
     this.token = undefined;
     this.clearQuote();
@@ -146,6 +148,40 @@ export class ParticipantSignupSession {
       });
   }
 
+  public reviewStaff(signup: SignupDraft, language: SignupLanguage): void {
+    if (this.busy() || this.isTerminal()) return;
+    this.token = undefined;
+    this.isStaffReview = false;
+    this.clearQuote();
+    const revision = ++this.revision;
+    this.stateSignal.set({ kind: 'reviewing' });
+    this.api
+      .staffReview(structuredClone(signup), language)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          if (revision !== this.revision) return;
+          if (Object.keys(result.errors).length === 0) {
+            this.isStaffReview = true;
+            this.stateSignal.set({ kind: 'reviewed', result });
+          } else {
+            this.stateSignal.set({ kind: 'review-rejected', result });
+          }
+        },
+        error: () => {
+          if (revision === this.revision) this.stateSignal.set({ kind: 'request-failed', operation: 'submit' });
+        },
+      });
+  }
+
+  public confirmStaff(): void {
+    const current = this.state();
+    if (current.kind !== 'reviewed' || !this.isStaffReview || this.token) return;
+    // The production staff preview has no real submission token and never calls confirm.
+    this.isStaffReview = false;
+    this.stateSignal.set({ kind: 'confirmed', receipt: { result: current.result, info: null } });
+  }
+
   public invalidateReview(): void {
     if (
       this.state().kind === 'confirming' ||
@@ -156,6 +192,7 @@ export class ParticipantSignupSession {
       return;
     this.clearQuote();
     this.token = undefined;
+    this.isStaffReview = false;
     this.revision++;
     this.stateSignal.set({ kind: 'draft' });
   }
@@ -194,6 +231,7 @@ export class ParticipantSignupSession {
     this.quoteAccess = undefined;
     this.clearQuote();
     this.token = undefined;
+    this.isStaffReview = false;
     this.revision++;
     this.stateSignal.set({ kind: 'draft' });
   }

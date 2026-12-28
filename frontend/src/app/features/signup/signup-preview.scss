@@ -580,3 +580,27 @@ button:disabled {
 .dorm-body summary {
   cursor: pointer;
 }
+
+.wear-catalog {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.wear-item,
+.wear-order {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.wear-order {
+  margin-block: 0.75rem;
+  input,
+  select {
+    max-width: 100%;
+    padding: 0.5rem;
+  }
+}

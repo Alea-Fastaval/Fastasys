@@ -135,6 +135,16 @@ export class ParticipantSignupApi {
     });
   }
 
+  public staffReview(signup: SignupDraft, lang: SignupLanguage): Observable<SignupResult> {
+    return this.http.post<SignupResult>(
+      '/api/management/signup-form/preview/review',
+      { signup, lang },
+      {
+        cache: 'no-store',
+      },
+    );
+  }
+
   public configKeys(): Observable<string[]> {
     return this.http.get<string[]>(`${endpoint}/config`);
   }

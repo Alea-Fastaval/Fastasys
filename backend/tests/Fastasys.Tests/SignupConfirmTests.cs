@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Signup.Evaluation;
+using Fastasys.ApiService.Modules.Signup.Review;
 using Fastasys.ApiService.Modules.Payments.Hosted;
 using Fastasys.Modules.Payments.Hosted;
 using PaymentsDbContext = Fastasys.Modules.Payments.Persistence.PaymentsDbContext;
@@ -300,6 +302,31 @@ public class SignupConfirmTests
         var rejected = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = token }, Ct));
         Assert.Equal(409, rejected.Status);
         Assert.Null(rejected.Value.PaymentLink);
+    }
+
+    [PostgresFact]
+    public async Task StaffPreviewUsesServerPriceWhileClosedAndCreatesNoParticipantSubmissionMailOrPayment()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var settings = await db.SignupSettings.SingleAsync(Ct);
+        settings.IsOpen = false;
+        await db.SaveChangesAsync(Ct);
+        var dates = Options.Create(Convention);
+        var status = new SignupStatusReader(db, dates, clock);
+        Assert.False((await status.ReadAsync(Ct)).IsSignupOpen);
+        var evaluation = ParticipantModuleTestServices.Resolve<SignupEvaluation>(db, dates);
+        var controller = new StaffSignupReviewController(evaluation, status, clock);
+        var response = await controller.Review(new(NewSignup(), "da"), Ct);
+        var result = Assert.IsType<SignupSubmitResultDto>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Empty(result.Errors);
+        Assert.Equal(430, result.Total);
+        Assert.Empty(await db.Participants.AsNoTracking().ToListAsync(Ct));
+        Assert.Empty(await db.SignupSubmissions.AsNoTracking().ToListAsync(Ct));
+        Assert.Empty(await db.SignupConfirmationMailIntents.AsNoTracking().ToListAsync(Ct));
+        Assert.Empty(await db.Payments.AsNoTracking().ToListAsync(Ct));
+        await using var owner = new PaymentsDbContext(database.PaymentsOptions);
+        Assert.Empty(await owner.CheckoutJobs.AsNoTracking().ToListAsync(Ct));
     }
 
     [PostgresTheory]

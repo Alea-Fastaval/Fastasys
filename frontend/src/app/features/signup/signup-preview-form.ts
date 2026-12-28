@@ -1,5 +1,12 @@
 import type { JsonObject, JsonValue } from '@shared/types/signup.types';
-import type { SignupLanguage, SignupActivity, SignupRun, SignupFoodServing } from './participant-signup-api';
+import type {
+  SignupLanguage,
+  SignupActivity,
+  SignupRun,
+  SignupFoodServing,
+  SignupWearItem,
+  SignupDraft,
+} from './participant-signup-api';
 
 export interface PreviewField {
   id: string;
@@ -54,7 +61,7 @@ export function lodgingCards(page: string, section: PreviewSection): LodgingCard
 export type PreviewDraft = Record<string, Record<string, string>>;
 
 const inputs = new Set(['text_input', 'text_area', 'checkbox', 'date', 'telephone', 'email', 'radio', 'select']);
-const providedModules = new Set(['hero', 'activities', 'food', 'pronouns', 'submit']);
+const providedModules = new Set(['hero', 'activities', 'food', 'wear', 'pronouns', 'submit']);
 const asObject = (value: JsonValue | undefined): JsonObject | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
 const list = (value: JsonValue | undefined): JsonObject[] =>
@@ -317,11 +324,56 @@ export function updateDraft(
   return next;
 }
 
+export interface WearOrderDraft {
+  key: number;
+  wearId: number;
+  variant: number | null;
+  amount: number;
+  attributes: Record<string, number>;
+}
+
+export function prefillWearOrders(
+  value: JsonValue | undefined,
+  items: SignupWearItem[],
+): {
+  orders: WearOrderDraft[];
+  unavailable: boolean;
+} {
+  if (value === undefined || value === null) return { orders: [], unavailable: false };
+  if (!Array.isArray(value)) return { orders: [], unavailable: true };
+  const orders: WearOrderDraft[] = [];
+  let unavailable = false;
+  value.forEach((entry, index) => {
+    const row = asObject(entry);
+    const item = items.find(item => item.id === Number(row?.['wear_id']));
+    const amount = Number(row?.['amount']);
+    const attributes = Object.fromEntries(
+      Object.entries(asObject(row?.['attributes']) ?? {}).map(([kind, id]) => [kind.toLowerCase(), Number(id)]),
+    );
+    if (!item || !Number.isInteger(amount) || amount < 1) {
+      unavailable = true;
+      return;
+    }
+    const variant = item.variants.find(
+      v =>
+        v.kinds.length === Object.keys(attributes).length &&
+        v.kinds.every(k => k.attributes.some(a => a.id === attributes[k.kind.toLowerCase()])),
+    );
+    if (item.variants.length ? !variant : Object.keys(attributes).length !== 0) {
+      unavailable = true;
+      return;
+    }
+    orders.push({ key: index + 1, wearId: item.id, variant: variant?.variant ?? null, amount, attributes });
+  });
+  return { orders, unavailable };
+}
+
 export interface PreviewRuleContext {
   draft: PreviewDraft;
   previous: JsonObject;
   config: JsonObject;
   start: string | null;
+  wearOrders?: WearOrderDraft[];
 }
 
 export function childLodgingPolicy(context: PreviewRuleContext): boolean {
@@ -435,8 +487,8 @@ export function optionStatus(
     : status;
 }
 
-export function payload(pages: PreviewPage[], context: PreviewRuleContext): PreviewDraft {
-  return Object.fromEntries(
+export function payload(pages: PreviewPage[], context: PreviewRuleContext): SignupDraft {
+  const result: SignupDraft = Object.fromEntries(
     pages
       .filter(page => display(page.data, context) === 'normal')
       .map(page => [
@@ -467,4 +519,17 @@ export function payload(pages: PreviewPage[], context: PreviewRuleContext): Prev
         ),
       ]),
   );
+  for (const page of pages) {
+    if (
+      result[page.key] &&
+      page.sections.some(section => section.module === 'wear' && display(section.data, context) === 'normal')
+    ) {
+      result[page.key]['wear_orders'] = (context.wearOrders ?? []).map(order => ({
+        wear_id: order.wearId,
+        amount: order.amount,
+        attributes: { ...order.attributes },
+      }));
+    }
+  }
+  return result;
 }

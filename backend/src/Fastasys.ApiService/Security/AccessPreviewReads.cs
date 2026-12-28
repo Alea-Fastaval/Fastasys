@@ -135,6 +135,7 @@ internal static class AccessPreviewReads
         "EmailTemplatesController.Preview",
         "ParticipantsController.Search",
         "SignupController.Quote",
+        "StaffSignupReviewController.Review",
     ];
 
     public static bool Allows(HttpContext http)
