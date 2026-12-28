@@ -6,7 +6,11 @@
 <div class="participant-actions">
   @for (action of actions(); track action) { @if (isPorted(action)) {
   <span class="action ported" [attr.data-action]="action">
-    <app-button appearance="primary" [disabled]="busy() || outstanding() !== null" (click)="run(action)">
+    <app-button
+      appearance="primary"
+      [disabled]="busy() || outstanding() !== null || resendStatus() !== null"
+      (click)="run(action)"
+    >
       {{ 'participants.actions.' + action | translate }}
     </app-button>
   </span>
@@ -29,6 +33,21 @@
     <app-button appearance="danger" class="cancel" (click)="cancelCheckIn()">
       {{ 'participants.checkIn.cancel' | translate }}
     </app-button>
+  </div>
+</div>
+} @if (resendStatus(); as status) {
+<div class="check-in-prompt" role="alertdialog" aria-labelledby="signup-resend-title">
+  <h2 id="signup-resend-title">{{ 'participants.signupEmail.confirm' | translate }}</h2>
+  @if (status === 'ReviewRequired') {
+  <p>{{ 'participants.signupEmail.uncertain' | translate }}</p>
+  }
+  <div class="prompt-buttons">
+    <app-button appearance="primary" (click)="confirmResend()"
+      >{{ 'participants.signupEmail.send' | translate }}</app-button
+    >
+    <app-button appearance="secondary" (click)="cancelResend()"
+      >{{ 'participants.checkIn.cancel' | translate }}</app-button
+    >
   </div>
 </div>
 }

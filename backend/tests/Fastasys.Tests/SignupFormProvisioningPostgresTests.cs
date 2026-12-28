@@ -1,3 +1,5 @@
+using Fastasys.Modules.Signup;
+using Fastasys.Modules.Signup.Persistence;
 using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Services;
@@ -13,22 +15,23 @@ public class SignupFormProvisioningPostgresTests
     public async Task ProvisioningSeedsOnlySignupDefinitionsAndIsSafeToRerunConcurrently()
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
-        await using var db = new FastasysDbContext(database.Options);
-        var usersBefore = await db.Users.CountAsync(Ct);
-        var participantsBefore = await db.Participants.CountAsync(Ct);
+        await using var db = new SignupDbContext(database.SignupOptions);
+        await using var host = new FastasysDbContext(database.Options);
+        var usersBefore = await host.Users.CountAsync(Ct);
+        var participantsBefore = await host.Participants.CountAsync(Ct);
         Assert.False((await db.SignupSettings.AsNoTracking().SingleAsync(Ct)).IsOpen);
         Assert.Empty(await db.SignupFormPages.ToListAsync(Ct));
         Assert.Empty(await db.SignupConfigModules.ToListAsync(Ct));
 
-        await using var otherDb = new FastasysDbContext(database.Options);
-        var runs = await Task.WhenAll(SignupFormSeed.ProvisionAsync(db, Ct), SignupFormSeed.ProvisionAsync(otherDb, Ct));
+        await using var otherDb = new SignupDbContext(database.SignupOptions);
+        var runs = await Task.WhenAll(SignupFormSeed.ProvisionAsync(new SignupFormData(db), Ct), SignupFormSeed.ProvisionAsync(new SignupFormData(otherDb), Ct));
 
         Assert.Contains((11, 8), runs);
         Assert.Contains((0, 0), runs);
         Assert.Equal(11, await db.SignupFormPages.CountAsync(Ct));
         Assert.Equal(8, await db.SignupConfigModules.CountAsync(Ct));
-        Assert.Equal(usersBefore, await db.Users.CountAsync(Ct));
-        Assert.Equal(participantsBefore, await db.Participants.CountAsync(Ct));
+        Assert.Equal(usersBefore, await host.Users.CountAsync(Ct));
+        Assert.Equal(participantsBefore, await host.Participants.CountAsync(Ct));
         Assert.False((await db.SignupSettings.AsNoTracking().SingleAsync(Ct)).IsOpen);
     }
 
@@ -36,7 +39,7 @@ public class SignupFormProvisioningPostgresTests
     public async Task PartialCatalogRequiresOptInAndPreservesCustomPagesAndEdits()
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
-        await using var db = new FastasysDbContext(database.Options);
+        await using var db = new SignupDbContext(database.SignupOptions);
         var seedPages = SignupFormSeed.ReadResources("pages");
         var welcome = seedPages.Single(page => page.Key == "welcome");
         var edited = SignupFormJson.ParsePage(SignupFormSeed.PageFromSeed(welcome.Key, welcome.Json));
@@ -52,12 +55,12 @@ public class SignupFormProvisioningPostgresTests
 
         var originalPages = await db.SignupFormPages.AsNoTracking().ToDictionaryAsync(page => page.Key, Ct);
 
-        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => SignupFormSeed.ProvisionAsync(db, Ct));
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => SignupFormSeed.ProvisionAsync(new SignupFormData(db), Ct));
         Assert.Contains("No changes made", refusal.Message);
         Assert.Equal(2, await db.SignupFormPages.CountAsync(Ct));
         Assert.Equal(1, await db.SignupConfigModules.CountAsync(Ct));
 
-        Assert.Equal((10, 7), await SignupFormSeed.ProvisionAsync(db, Ct, addMissing: true));
+        Assert.Equal((10, 7), await SignupFormSeed.ProvisionAsync(new SignupFormData(db), Ct, addMissing: true));
         var pages = await db.SignupFormPages.AsNoTracking().ToListAsync(Ct);
         var savedWelcome = pages.Single(page => page.Key == "welcome");
         var savedCustom = pages.Single(page => page.Key == "organizer-page");
@@ -74,7 +77,7 @@ public class SignupFormProvisioningPostgresTests
             .Select(page => page.Key);
         Assert.Equal(expectedOrder, added.Select(page => page.Key));
         Assert.All(added, page => Assert.True(SignupFormJson.ParsePage(page.Definition).Order > 23));
-        Assert.Equal((0, 0), await SignupFormSeed.ProvisionAsync(db, Ct, addMissing: true));
+        Assert.Equal((0, 0), await SignupFormSeed.ProvisionAsync(new SignupFormData(db), Ct, addMissing: true));
         Assert.False((await db.SignupSettings.AsNoTracking().SingleAsync(Ct)).IsOpen);
     }
 }

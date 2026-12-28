@@ -16,18 +16,8 @@ namespace Fastasys.Tests;
 // Pins the previous system behaviour of aktivitet/visalle, aktivitet/vis, aktivitet/opret, aktivitet/edit and aktivitet/slet.
 public class ActivitiesControllerTests
 {
-    private static FastasysDbContext CreateDbContext()
-    {
-        var options = new DbContextOptionsBuilder<FastasysDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-        var context = new FastasysDbContext(options);
-        context.Database.EnsureCreated();
-        return context;
-    }
-
     private static ActivitiesController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db)) { ControllerContext = TeamPlacementTestContext.Create() };
+        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db), ActivityModuleTestServices.Catalog(db), ActivityModuleTestServices.Schedules(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static T ValidDto<T>() where T : ActivityFieldsDto, new() => new T
     {
@@ -61,10 +51,11 @@ public class ActivitiesControllerTests
 
     private static UpdateActivityDto ValidUpdate() => ValidDto<UpdateActivityDto>();
 
-    [Fact]
+    [PostgresFact]
     public async Task ContentWarningsUsePlainTextAndAreOnlyClearedWhenExplicitlySubmitted()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var controller = CreateController(db);
         var created = await controller.Create(ValidCreate() with
         {
@@ -86,10 +77,11 @@ public class ActivitiesControllerTests
         Assert.Equal("Darkness", cleared.ContentWarningsEnglish);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task RejectsContentWarningsExceedingTheLimit()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var result = await CreateController(db).Create(ValidCreate() with
         {
             ContentWarningsEnglish = new string('x', Activity.ContentWarningsLimit + 1),
@@ -97,10 +89,11 @@ public class ActivitiesControllerTests
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task GetAll_ReturnsHiddenActivitiesToo()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         db.Activities.AddRange(
             new Activity { Title = "Synlig" },
             new Activity { Title = "Skjult", IsHidden = true, CanSignUp = false });
@@ -113,12 +106,13 @@ public class ActivitiesControllerTests
         Assert.Equal(2, list.Count());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task GetAll_SortsTitlesLikePhpStrcmp()
     {
         // strcmp compares bytes: uppercase before lowercase, and Å/Æ/Ø after z in code point order (Å, Æ, Ø),
         // not in Danish alphabetical order (Æ, Ø, Å).
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         foreach (var title in new[] { "Ørneredet", "beta", "Åen", "alpha", "Æblerov", "Beta" })
         {
             db.Activities.Add(new Activity { Title = title });
@@ -132,27 +126,29 @@ public class ActivitiesControllerTests
         Assert.Equal(new[] { "Beta", "alpha", "beta", "Åen", "Æblerov", "Ørneredet" }, titles);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_UnknownId_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
 
         var result = await CreateController(db).Get(999);
 
         Assert.IsType<NotFoundObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_StoresEveryFormField()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var dto = ValidCreate();
 
         var result = await CreateController(db).Create(dto);
 
         var created = Assert.IsType<CreatedAtActionResult>(result.Result);
         var returned = Assert.IsType<ActivityDto>(created.Value);
-        var stored = await db.Activities.SingleAsync(TestContext.Current.CancellationToken);
+        var stored = await db.Activities.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(stored.Id, returned.Id);
         Assert.Equal("Testscenarie", stored.Title);
@@ -181,32 +177,34 @@ public class ActivitiesControllerTests
         Assert.Equal(1234, stored.WordPressId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_SetsUpdatedAt()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var before = DateTimeOffset.UtcNow;
 
         await CreateController(db).Create(ValidCreate());
 
-        var stored = await db.Activities.SingleAsync(TestContext.Current.CancellationToken);
+        var stored = await db.Activities.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
         Assert.InRange(stored.UpdatedAt, before, DateTimeOffset.UtcNow);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_LeavesTeasersEmpty()
     {
         // Teasers are not on the previous system form; opretAktivitet sets them to ''.
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
 
         await CreateController(db).Create(ValidCreate());
 
-        var stored = await db.Activities.SingleAsync(TestContext.Current.CancellationToken);
+        var stored = await db.Activities.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(string.Empty, stored.TeaserDanish);
         Assert.Equal(string.Empty, stored.TeaserEnglish);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(null, null)]
     [InlineData(0, null)]
     [InlineData(1, 1)]
@@ -214,21 +212,23 @@ public class ActivitiesControllerTests
     public async Task Create_AgeZeroOrEmptyMeansNoRequirement(int? posted, int? expected)
     {
         // The previous system: empty($post->min_age) removes the requirement, and empty("0") is true.
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
 
         await CreateController(db).Create(ValidCreate() with { MinAge = posted });
 
-        var stored = await db.Activities.SingleAsync(TestContext.Current.CancellationToken);
+        var stored = await db.Activities.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(expected, stored.MinAge);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(-1)]
     [InlineData(201)]
     public async Task Create_RejectsAgeOutsideFormLimits(int age)
     {
         // The previous system form uses <input type="number" min="0" max="200"> for the age.
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
 
         var result = await CreateController(db).Create(ValidCreate() with { MinAge = age });
 
@@ -236,51 +236,55 @@ public class ActivitiesControllerTests
         Assert.Empty(db.Activities);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(0)]
     [InlineData(1000)]
     public async Task Create_AcceptsMaxSignupsWithinFormLimits(int maxSignups)
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
 
         var result = await CreateController(db).Create(ValidCreate() with { MaxSignups = maxSignups });
 
         Assert.IsType<CreatedAtActionResult>(result.Result);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(-1)]
     [InlineData(1001)]
     public async Task Create_RejectsMaxSignupsOutsideFormLimits(int maxSignups)
     {
         // The previous system form uses <input type="number" min="0" max="1000"> for max tilmeldinger.
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
 
         var result = await CreateController(db).Create(ValidCreate() with { MaxSignups = maxSignups });
 
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_AllowsEmptyTextFields()
     {
         // The previous system has no required fields on the activity form.
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var dto = ValidCreate() with { Title = null, TitleEnglish = "", Author = null, DescriptionDanish = null, DescriptionEnglish = null, Note = null };
 
         var result = await CreateController(db).Create(dto);
 
         Assert.IsType<CreatedAtActionResult>(result.Result);
-        var stored = await db.Activities.SingleAsync(TestContext.Current.CancellationToken);
+        var stored = await db.Activities.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(string.Empty, stored.Title);
         Assert.Equal(string.Empty, stored.Note);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_RejectsTitleLongerThanColumn()
     {
         // aktiviteter.navn / title_en / author are varchar(256)
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var controller = CreateController(db);
         var tooLong = new string('x', 257);
 
@@ -290,10 +294,11 @@ public class ActivitiesControllerTests
         Assert.IsType<CreatedAtActionResult>((await controller.Create(ValidCreate() with { Title = new string('x', 256) })).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_RejectsUndefinedEnumValues()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var controller = CreateController(db);
 
         Assert.IsType<BadRequestObjectResult>((await controller.Create(ValidCreate() with { Type = (ActivityType)99 })).Result);
@@ -302,10 +307,11 @@ public class ActivitiesControllerTests
         Assert.IsType<BadRequestObjectResult>((await controller.Create(ValidCreate() with { AutoSignupCategory = (AutoSignupCategory)9 })).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_ReplacesFormFields_KeepsTeasers_RefreshesUpdatedAt()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var old = DateTimeOffset.UtcNow.AddDays(-3);
         var activity = new Activity
         {
@@ -328,34 +334,37 @@ public class ActivitiesControllerTests
         Assert.True(returned.UpdatedAt > old);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_EmptyAgeRemovesExistingRequirement()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = new Activity { Title = "Med alder", MinAge = 15 };
         db.Activities.Add(activity);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         await CreateController(db).Update(activity.Id, ValidUpdate() with { MinAge = 0 });
 
-        var stored = await db.Activities.SingleAsync(TestContext.Current.CancellationToken);
+        var stored = await db.Activities.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
         Assert.Null(stored.MinAge);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_UnknownId_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
 
         var result = await CreateController(db).Update(999, ValidUpdate());
 
         Assert.IsType<NotFoundObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_InvalidInput_ReturnsBadRequest_AndChangesNothing()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = new Activity { Title = "Uændret", MaxSignups = 5 };
         db.Activities.Add(activity);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -367,10 +376,11 @@ public class ActivitiesControllerTests
         Assert.Equal("Uændret", stored.Title);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Delete_ActivityWithoutSchedules_IsRemoved()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = new Activity { Title = "Slet mig" };
         db.Activities.Add(activity);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -381,11 +391,12 @@ public class ActivitiesControllerTests
         Assert.Empty(db.Activities);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Delete_ActivityWithSchedules_IsRefused()
     {
         // The previous system: afviklinger.aktivitet_id has no ON DELETE CASCADE, so the delete fails and the activity stays.
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = new Activity { Title = "Har afviklinger" };
         db.Activities.Add(activity);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -404,17 +415,18 @@ public class ActivitiesControllerTests
         Assert.Single(db.Schedules);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Delete_UnknownId_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
 
         var result = await CreateController(db).Delete(999);
 
         Assert.IsType<NotFoundObjectResult>(result);
     }
 
-    [Fact]
+    [PostgresFact]
     public void KarmaType_KeepsLegacyNumericValues()
     {
         // KARMATYPE_BIG = 1, KARMATYPE_MEDIUM = 2, KARMATYPE_SMALL = 3, 0 = none; used by the karma calculation.

@@ -77,7 +77,7 @@ public class ScheduleCancellationPostgresTests
             allocating,
             NullLogger<RunsController>.Instance,
             new KarmaService(allocating),
-            TestRoomFacts.Booking(allocating), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(allocating)).CreateSeat(run.Id, new(waiting.Id, RunSeatRole.Player));
+            TestRoomFacts.Booking(allocating), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(allocating), new ActivityRunTestServices(allocating)).CreateSeat(run.Id, new(waiting.Id, RunSeatRole.Player));
         await signal.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
         Assert.False(request.IsCompleted);
         await reservation!.CommitAsync(Ct);
@@ -117,7 +117,7 @@ public class ScheduleCancellationPostgresTests
             updating,
             NullLogger<RunsController>.Instance,
             new KarmaService(updating),
-            TestRoomFacts.Booking(updating), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(updating)).Update(run.Id, new(run.RoomId));
+            TestRoomFacts.Booking(updating), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(updating), new ActivityRunTestServices(updating)).Update(run.Id, new(run.RoomId));
         await signal.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
         Assert.False(request.IsCompleted);
         db.Remove(run);
@@ -279,7 +279,7 @@ public class ScheduleCancellationPostgresTests
                 context,
                 NullLogger<ActivitiesController>.Instance,
                 new KarmaService(context),
-                TestRoomFacts.Booking(context), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(context), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(context)).SetCancellation(activityId, scheduleId, new(cancelled));
+                TestRoomFacts.Booking(context), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(context), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(context), ActivityModuleTestServices.Catalog(context), ActivityModuleTestServices.Schedules(context)).SetCancellation(activityId, scheduleId, new(cancelled));
             return Assert.IsType<ScheduleDto>(Assert.IsType<OkObjectResult>(action.Result).Value);
         }
 
@@ -316,20 +316,20 @@ public class ScheduleCancellationPostgresTests
                 if (operation == 0)
                     return await new ParticipantSignupsController(
                         allocating,
-                        NullLogger<ParticipantSignupsController>.Instance
+                        NullLogger<ParticipantSignupsController>.Instance, new ActivityWishTestServices(allocating)
                     ).Update(other.Id, new([new(scheduleId, RunSeatRole.Player, 1)]));
                 if (operation == 3)
                     return (
                         await new ParticipantSeatsController(
                             allocating,
-                            NullLogger<ParticipantSeatsController>.Instance, ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(allocating)
+                            NullLogger<ParticipantSeatsController>.Instance, ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(allocating), new ActivityRunTestServices(allocating)
                         ).Update(other.Id, new([new(run.Id, RunSeatRole.Player)]))
                     ).Result!;
                 var controller = new RunsController(
                     allocating,
                     NullLogger<RunsController>.Instance,
                     new KarmaService(allocating),
-                    TestRoomFacts.Booking(allocating), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(allocating));
+                    TestRoomFacts.Booking(allocating), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(allocating), new ActivityRunTestServices(allocating));
                 return operation == 1
                     ? (await controller.Create(new(scheduleId, run.RoomId))).Result!
                     : (await controller.CreateSeat(run.Id, new(other.Id, RunSeatRole.Player))).Result!;
@@ -374,7 +374,7 @@ public class ScheduleCancellationPostgresTests
                 restoring,
                 NullLogger<ActivitiesController>.Instance,
                 new KarmaService(restoring),
-                TestRoomFacts.Booking(restoring), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(restoring), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(restoring)).SetCancellation(activityId, scheduleId, new(false));
+                TestRoomFacts.Booking(restoring), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(restoring), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(restoring), ActivityModuleTestServices.Catalog(restoring), ActivityModuleTestServices.Schedules(restoring)).SetCancellation(activityId, scheduleId, new(false));
             await signal.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
             Assert.False(restore.IsCompleted);
             await reservation.CommitAsync(Ct);

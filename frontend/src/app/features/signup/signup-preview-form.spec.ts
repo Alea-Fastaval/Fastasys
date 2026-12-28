@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonObject } from '@shared/types/signup.types';
-import { display, draftFrom, makePage, optionStatus, payload, required, updateDraft } from './signup-preview-form';
+import {
+  display,
+  draftFrom,
+  makePage,
+  optionStatus,
+  payload,
+  prefillWearOrders,
+  required,
+  updateDraft,
+} from './signup-preview-form';
 
 const choice = (infosys_id: string, ...excludes: string[]) => ({ infosys_id, type: 'checkbox', excludes });
 const entry: JsonObject = {
@@ -158,5 +167,35 @@ describe('admission and sleeping choices in the internal signup', () => {
     expect(payload([page], { ...context, previous: { participant: 'Junior' } })['practical']).toEqual({
       participant: 'Junior',
     });
+  });
+});
+
+describe('wear orders in the reviewed signup', () => {
+  const item = {
+    id: 5,
+    name: { da: 'Trøje', en: 'Shirt' },
+    description: { da: '', en: '' },
+    position: 0,
+    prices: [{ participantCategoryId: 1, price: 70 }],
+    maxOrder: 3,
+    isRequired: false,
+    variants: [
+      {
+        variant: 1,
+        kinds: [{ kind: 'Size' as const, attributes: [{ id: 9, name: { da: 'M', en: 'M' }, position: 0 }] }],
+      },
+    ],
+    images: [],
+  };
+  it('rehydrates exact variants and includes an array only for a visible wear module', () => {
+    const prefill = prefillWearOrders([{ wear_id: 5, amount: 2, attributes: { size: 9 } }], [item]);
+    expect(prefill.unavailable).toBe(false);
+    const page = makePage('wear', { sections: [{ module: 'wear' }] }, [], [], {}, [], 'da');
+    const context = { draft: {}, previous: {}, config: {}, start: null, wearOrders: prefill.orders };
+    expect(payload([page], context)['wear']['wear_orders']).toEqual([
+      { wear_id: 5, amount: 2, attributes: { size: 9 } },
+    ]);
+    expect(payload([{ ...page, data: { disabled: true } }], context)['wear']).toBeUndefined();
+    expect(prefillWearOrders([{ wear_id: 5, amount: 1, attributes: { size: 123 } }], [item]).unavailable).toBe(true);
   });
 });

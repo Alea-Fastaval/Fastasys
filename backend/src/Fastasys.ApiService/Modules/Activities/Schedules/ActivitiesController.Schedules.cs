@@ -8,6 +8,7 @@ using Fastasys.ApiService.Modules.Activities.Schedules;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Fastasys.ApiService.Modules.Activities.Catalog;
 
@@ -100,7 +101,7 @@ public partial class ActivitiesController
             return BadRequest(new { message = "IsCancelled is required" });
         await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId, lockProgramme: true);
         var schedule = await db
-            .Schedules.Include(s => s.Activity).Include(s => s.AdditionalBlocks)
+            .Schedules.AsNoTracking().Include(s => s.Activity).Include(s => s.AdditionalBlocks)
             .SingleOrDefaultAsync(s => s.Id == scheduleId && s.ActivityId == id);
         if (schedule == null)
             return NotFound(new { message = "Schedule not found" });
@@ -126,9 +127,7 @@ public partial class ActivitiesController
                         block.RoomId.HasValue && block.StartTime == booking.Start)));
                 }
             }
-            schedule.CancelledAt = dto.IsCancelled.Value ? DateTimeOffset.UtcNow : null;
-            schedule.Activity.UpdatedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync();
+            await scheduleWrites.SetCancellationAsync(scheduleId, dto.IsCancelled.Value, transaction?.GetDbTransaction());
             logger.LogInformation(
                 "Schedule {ScheduleId} cancellation set to {IsCancelled} by user {UserId}",
                 scheduleId,
@@ -155,7 +154,7 @@ public partial class ActivitiesController
     {
         await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId, lockProgramme: true);
         var schedule = await db
-            .Schedules.Include(s => s.Activity)
+            .Schedules.AsNoTracking().Include(s => s.Activity)
             .Include(s => s.AdditionalBlocks)
             .Include(s => s.Runs)
             .AsSplitQuery()
@@ -270,32 +269,9 @@ public partial class ActivitiesController
             }
         }
 
-        // Old clients that omit the new fields must not clear existing blocks.
-        if (dto.AdditionalBlocks is not null)
-        {
-            // Keep rows with the same start so replacements cannot temporarily violate the unique index.
-            foreach (var old in previousBlocks)
-            {
-                var replacement = blocks.FirstOrDefault(b => b.StartTime == old.StartTime);
-                if (replacement is null)
-                    db.ScheduleBlocks.Remove(old);
-                else
-                {
-                    old.EndTime = replacement.EndTime;
-                    old.RoomId = replacement.RoomId;
-                }
-            }
-            foreach (var block in blocks.Where(b => previousBlocks.All(old => old.StartTime != b.StartTime)))
-                schedule.AdditionalBlocks.Add(block);
-        }
-
-        schedule.StartTime = start;
-        schedule.EndTime = end;
-        schedule.RoomId = roomId;
-        schedule.BriefingStartTime = briefing.StartTime;
-        schedule.BriefingRoomId = briefing.RoomId;
-        schedule.Activity.UpdatedAt = DateTimeOffset.UtcNow;
-        await db.SaveChangesAsync();
+        await scheduleWrites.UpdateAsync(scheduleId, new(start, end, roomId, briefing.StartTime, briefing.RoomId),
+            dto.AdditionalBlocks is null ? null : blocks.Select(b => new ScheduleBlockDraft(b.StartTime, b.EndTime, b.RoomId)).ToArray(),
+            transaction?.GetDbTransaction());
         if (transaction is not null)
             await transaction.CommitAsync();
 
@@ -338,10 +314,9 @@ public partial class ActivitiesController
             return Conflict(new { message = "Schedule has scenario ballots and cannot be deleted", reason = "ballots" });
         }
 
-        db.Schedules.Remove(schedule);
         try
         {
-            await db.SaveChangesAsync();
+            await scheduleWrites.DeleteAsync(scheduleId);
         }
         catch (DbUpdateException)
         {
@@ -364,8 +339,7 @@ public partial class ActivitiesController
     [Authorize(Policy = "ActivityManagement")]
     public async Task<ActionResult<ScheduleDto>> CreateSchedule(int id, [FromBody] CreateScheduleDto dto)
     {
-        var activity = await db.Activities.FindAsync(id);
-        if (activity == null)
+        if (!await db.Activities.AnyAsync(a => a.Id == id))
             return NotFound(new { message = "Activity not found" });
 
         var (isValid, error) = ValidateSchedule(dto.StartTime, dto.EndTime);
@@ -389,23 +363,11 @@ public partial class ActivitiesController
             return Conflict(new { message = "The activity already has a schedule with that start and end" });
         }
 
-        var schedule = new Schedule
-        {
-            ActivityId = id,
-            StartTime = start,
-            EndTime = end,
-            RoomId = roomId,
-            BriefingStartTime = briefing.StartTime,
-            BriefingRoomId = briefing.RoomId,
-        };
-
-        db.Schedules.Add(schedule);
-        activity.UpdatedAt = DateTimeOffset.UtcNow;
-        await db.SaveChangesAsync();
+        var scheduleId = await scheduleWrites.CreateAsync(id, new(start, end, roomId, briefing.StartTime, briefing.RoomId));
 
         logger.LogInformation(
             "Schedule {ScheduleId} for activity {ActivityId} created by user {UserId}",
-            schedule.Id,
+            scheduleId,
             id,
             CurrentUserId()
         );
@@ -415,7 +377,7 @@ public partial class ActivitiesController
             .Include(s => s.Activity)
             .Include(s => s.Room)
             .Include(s => s.BriefingRoom)
-            .FirstAsync(s => s.Id == schedule.Id);
+            .FirstAsync(s => s.Id == scheduleId);
 
         return CreatedAtAction(nameof(GetSchedules), new { id }, await ToDtoAsync(created));
     }

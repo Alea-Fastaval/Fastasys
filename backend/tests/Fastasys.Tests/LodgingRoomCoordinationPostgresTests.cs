@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Lodging.Assignments;
@@ -37,7 +38,10 @@ public sealed class LodgingRoomCoordinationPostgresTests
 
         await using var roomDb = new FastasysDbContext(database.Options);
         await using var lodgingDb = new FastasysDbContext(database.Options);
-        var save = ParticipantModuleTestServices.Resolve<SaveRoom>(roomDb, convention);
+        await using var ownedRoom = new Fastasys.Modules.Rooms.Persistence.RoomsDbContext(database.RoomsOptions);
+        using var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddSingleton(roomDb).AddSingleton(ownedRoom).AddSingleton(convention)
+            .AddFastasysModules().BuildServiceProvider();
+        var save = services.GetRequiredService<SaveRoom>();
         var assign = ParticipantModuleTestServices.Resolve<SaveLodgingAssignments>(lodgingDb, convention);
         var preview = await save.ReadImpactAsync(room.Id, 0, ct);
         Assert.Equal(1, Assert.Single(preview.Conflicts!).Assigned);

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Workflows.RoomLodging;
 using Fastasys.Persistence;
 using Fastasys.Modules.Outlets;
 using Fastasys.Modules.Voting;
@@ -28,7 +29,8 @@ public static class FastasysModules
 {
     // One composition surface for the API, with module-owned registrations.
     public static IServiceCollection AddFastasysModules(this IServiceCollection services) =>
-        services.AddActivitiesModule()
+        services.AddScoped<IRoomLodgingWriteScope, RoomLodgingWriteScope>()
+            .AddActivitiesModule()
             .AddHeroForceModule()
             .AddRoomsModule()
             .AddParticipantsModule()

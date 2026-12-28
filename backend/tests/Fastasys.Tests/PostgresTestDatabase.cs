@@ -1,3 +1,14 @@
+using Fastasys.Modules.Signup.Persistence;
+using Fastasys.Modules.Activities.Persistence;
+using Fastasys.Modules.Payments.Persistence;
+using Fastasys.Modules.Participants.Persistence;
+using Fastasys.Modules.HeroForce.Persistence;
+using Fastasys.Modules.Lodging.Persistence;
+using Fastasys.Modules.Rooms.Persistence;
+using Fastasys.Modules.Wear.Persistence;
+using Fastasys.Modules.Food.Persistence;
+using Fastasys.Modules.Tickets.Persistence;
+using Fastasys.Modules.Finance.Persistence;
 using Fastasys.Modules.OrganizerAreas.Persistence;
 using Fastasys.Modules.Voting.Persistence;
 using Fastasys.Modules.Outlets.Persistence;
@@ -24,6 +35,16 @@ public sealed class PostgresFactAttribute : FactAttribute
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FASTASYS_TEST_POSTGRES")))
             Skip = "Set FASTASYS_TEST_POSTGRES to run PostgreSQL migration, constraint, and concurrency tests";
+    }
+}
+
+public sealed class PostgresTheoryAttribute : TheoryAttribute
+{
+    public PostgresTheoryAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = 0)
+        : base(sourceFilePath, sourceLineNumber)
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FASTASYS_TEST_POSTGRES")))
+            Skip = "Set FASTASYS_TEST_POSTGRES to run PostgreSQL integration tests";
     }
 }
 
@@ -56,6 +77,25 @@ internal sealed class PostgresTestDatabase(string connectionString, string name)
     internal DbContextOptions<VotingDbContext> VotingOptions => ModuleOptions<VotingDbContext>(VotingDbContext.HistoryTable);
 
     internal DbContextOptions<OrganizerAreasDbContext> OrganizerAreasOptions => ModuleOptions<OrganizerAreasDbContext>(OrganizerAreasDbContext.HistoryTable);
+
+    internal DbContextOptions<FinanceDbContext> FinanceOptions => ModuleOptions<FinanceDbContext>(FinanceDbContext.HistoryTable);
+
+    internal DbContextOptions<TicketsDbContext> TicketsOptions => ModuleOptions<TicketsDbContext>(TicketsDbContext.HistoryTable);
+
+    internal DbContextOptions<FoodDbContext> FoodOptions => ModuleOptions<FoodDbContext>(FoodDbContext.HistoryTable);
+
+    internal DbContextOptions<WearDbContext> WearOptions => ModuleOptions<WearDbContext>(WearDbContext.HistoryTable);
+
+    internal DbContextOptions<RoomsDbContext> RoomsOptions => ModuleOptions<RoomsDbContext>(RoomsDbContext.HistoryTable);
+
+    internal DbContextOptions<LodgingDbContext> LodgingOptions => ModuleOptions<LodgingDbContext>(LodgingDbContext.HistoryTable);
+
+    internal DbContextOptions<HeroDbContext> HeroOptions => ModuleOptions<HeroDbContext>(HeroDbContext.HistoryTable);
+
+    internal DbContextOptions<ActivitiesDbContext> ActivitiesOptions => ModuleOptions<ActivitiesDbContext>(ActivitiesDbContext.HistoryTable);
+    internal DbContextOptions<PaymentsDbContext> PaymentsOptions => ModuleOptions<PaymentsDbContext>(PaymentsDbContext.HistoryTable);
+    internal DbContextOptions<SignupDbContext> SignupOptions => ModuleOptions<SignupDbContext>(SignupDbContext.HistoryTable);
+    internal DbContextOptions<ParticipantsDbContext> ParticipantsOptions => ModuleOptions<ParticipantsDbContext>(ParticipantsDbContext.HistoryTable);
 
     private DbContextOptions<T> ModuleOptions<T>(string historyTable) where T : DbContext
     {

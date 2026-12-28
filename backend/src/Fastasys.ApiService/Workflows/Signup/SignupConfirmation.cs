@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.ReadProjections.Signup;
@@ -19,9 +20,8 @@ namespace Fastasys.ApiService.Workflows.Signup;
 public static class SignupConfirmation
 {
     // participant: tracked and in the database, loaded with SignupPrefill.WithSignup (a new one has empty collections)
-    public static void Apply(
-        IParticipantSignupWrites participantWrites,
-        IActivitySignupFacts activityFacts,
+    public static async Task ApplyAsync(
+        IActivityWishWrites activityWishes,
         IHeroSignupWrites heroWrites,
         ITicketAssignmentWrites ticketWrites,
         IFoodSignupWrites foodWrites,
@@ -29,36 +29,34 @@ public static class SignupConfirmation
         Participant participant,
         SignupEngine.Outcome outcome,
         SignupEngine.Context context,
-        DateTime nowUtc
+        DbTransaction? transaction, CancellationToken ct
     )
     {
         var plan = outcome.Plan;
 
-        participantWrites.StageConfirmedMetadata(participant.Id, nowUtc, plan.OriginalPrice, plan.GdprAccepted, plan.KnowsFastavalFrom);
-
-        ticketWrites.StageReviewedReplacement(participant.Id, participant.Tickets.Select(t => t.TicketTypeId).ToArray(),
-            plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToArray());
+        await ticketWrites.ReplaceReviewedAsync(participant.Id, participant.Tickets.Select(t => t.TicketTypeId).ToArray(),
+            plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToArray(), transaction, ct);
         if (plan.ReplacesFoods)
         {
-            foodWrites.StageReviewedOrders(participant.Id, participant.Foods.Select(food => new FoodOrderKey(food.FoodTypeId, food.Date)).ToArray(),
-                plan.Foods.Select(food => new FoodOrderKey(food.FoodTypeId, FoodDates.OrderDate(food.Date))).ToArray());
+            await foodWrites.WriteReviewedOrdersAsync(participant.Id, participant.Foods.Select(food => new FoodOrderKey(food.FoodTypeId, food.Date)).ToArray(),
+                plan.Foods.Select(food => new FoodOrderKey(food.FoodTypeId, FoodDates.OrderDate(food.Date))).ToArray(), transaction, ct);
         }
         if (plan.ReplacesWishes)
         {
-            activityFacts.StageReviewedWishes(participant.Id,
+            await activityWishes.ReplaceReviewedAsync(participant.Id,
                 participant.Signups.Select(wish => new ReviewedActivityWish(wish.ScheduleId, wish.Role)).ToArray(),
                 context.Runs.Values.Where(run => run.CanSignUp).Select(run => run.Id).ToHashSet(),
-                plan.Wishes.Select(wish => new ActivitySignupWish(wish.ScheduleId, wish.Role, wish.Priority)).ToArray());
+                plan.Wishes.Select(wish => new ActivitySignupWish(wish.ScheduleId, wish.Role, wish.Priority)).ToArray(), transaction, ct);
         }
         if (plan.ReplacesWearOrders)
         {
-            wearWrites.StageReviewedOrders(participant.Id, participant.WearOrders.Select(order => order.Id).ToArray(), plan.WearOrders);
+            await wearWrites.WriteReviewedOrdersAsync(participant.Id, participant.WearOrders.Select(order => order.Id).ToArray(), plan.WearOrders, transaction, ct);
         }
         if (plan.ReplacesHeroAvailability)
         {
-            heroWrites.StageReviewedAvailability(participant.Id,
+            await heroWrites.WriteReviewedAvailabilityAsync(participant.Id,
                 participant.HeroAvailability.Where(hero => hero.CategoryId == null).Select(hero => new HeroAvailabilityKey(hero.Date, hero.Period)).ToArray(),
-                plan.HeroAvailability.Select(hero => new HeroAvailabilityKey(hero.Date, hero.Period)).ToArray());
+                plan.HeroAvailability.Select(hero => new HeroAvailabilityKey(hero.Date, hero.Period)).ToArray(), transaction, ct);
         }
     }
 

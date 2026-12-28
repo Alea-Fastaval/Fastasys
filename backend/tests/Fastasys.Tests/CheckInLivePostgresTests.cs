@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Workflows.Participants;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Data.Common;
 using Fastasys.ApiService.Modules.Participants.CheckIn;
@@ -51,10 +52,10 @@ public sealed class CheckInLivePostgresTests
         var secondPublisher = new CheckInChangeSpy();
         var options = Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) });
         var firstController = new CheckInController(
-            new RecordArrival(first, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(first), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(first), firstPublisher),
+            new RecordArrival(first, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(first), new ParticipantCoreTestServices(first), firstPublisher),
             NullLogger<CheckInController>.Instance);
         var secondController = new CheckInController(
-            new RecordArrival(second, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(second), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(second), secondPublisher),
+            new RecordArrival(second, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(second), new ParticipantCoreTestServices(second), secondPublisher),
             NullLogger<CheckInController>.Instance);
         var accepted = Assert.IsType<CheckInResultDto>(Assert.IsType<OkObjectResult>(
             (await firstController.CheckInParticipant(participant.Id, new() { AddPaymentNote = true }, ct)).Result).Value);
@@ -68,7 +69,7 @@ public sealed class CheckInLivePostgresTests
         await using (var fresh = new FastasysDbContext(database.Options))
         {
             var duplicate = new CheckInController(
-                new RecordArrival(fresh, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(fresh), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(fresh), duplicatePublisher),
+                new RecordArrival(fresh, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(fresh), new ParticipantCoreTestServices(fresh), duplicatePublisher),
                 NullLogger<CheckInController>.Instance);
             Assert.IsType<ConflictObjectResult>((await duplicate.CheckInParticipant(participant.Id, new() { AddPaymentNote = true }, ct)).Result);
             Assert.Equal(0, duplicatePublisher.Notifications);
@@ -84,7 +85,7 @@ public sealed class CheckInLivePostgresTests
         await using (var undo = new FastasysDbContext(database.Options))
         {
             var controller = new CheckInController(
-                new RecordArrival(undo, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(undo), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(undo), undoPublisher),
+                new RecordArrival(undo, options, clock, ParticipantModuleTestServices.Resolve<IArrivalFacts>(undo), new ParticipantCoreTestServices(undo), undoPublisher),
                 NullLogger<CheckInController>.Instance);
             var undone = Assert.IsType<CheckInUndoResultDto>(Assert.IsType<OkObjectResult>(
                 (await controller.Undo(new(participant.Id.ToString()), ct)).Result).Value);
@@ -123,10 +124,10 @@ public sealed class CheckInLivePostgresTests
         var secondPublisher = new CheckInChangeSpy();
         var options = Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) });
         var firstController = new CheckInController(
-            new RecordArrival(first, options, new TestClock(firstTime), ParticipantModuleTestServices.Resolve<IArrivalFacts>(first), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(first), firstPublisher),
+            new RecordArrival(first, options, new TestClock(firstTime), ParticipantModuleTestServices.Resolve<IArrivalFacts>(first), new ParticipantCoreTestServices(first), firstPublisher),
             NullLogger<CheckInController>.Instance);
         var secondController = new CheckInController(
-            new RecordArrival(second, options, new TestClock(secondTime), ParticipantModuleTestServices.Resolve<IArrivalFacts>(second), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(second), secondPublisher),
+            new RecordArrival(second, options, new TestClock(secondTime), ParticipantModuleTestServices.Resolve<IArrivalFacts>(second), new ParticipantCoreTestServices(second), secondPublisher),
             NullLogger<CheckInController>.Instance);
         var results = await Task.WhenAll(firstController.CheckInParticipant(participant.Id, new(), ct), secondController.CheckInParticipant(participant.Id, new(), ct));
 
@@ -148,11 +149,11 @@ public sealed class CheckInLivePostgresTests
         var thirdTime = secondTime.AddMinutes(1);
         var nextPublisher = new CheckInChangeSpy();
         var nextController = new CheckInController(
-            new RecordArrival(db, options, new TestClock(thirdTime), ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db), nextPublisher),
+            new RecordArrival(db, options, new TestClock(thirdTime), ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), new ParticipantCoreTestServices(db), nextPublisher),
             NullLogger<CheckInController>.Instance);
         var oldPublisher = new CheckInChangeSpy();
         var oldController = new CheckInController(
-            new RecordArrival(oldUndo, options, new TestClock(thirdTime), ParticipantModuleTestServices.Resolve<IArrivalFacts>(oldUndo), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(oldUndo), oldPublisher),
+            new RecordArrival(oldUndo, options, new TestClock(thirdTime), ParticipantModuleTestServices.Resolve<IArrivalFacts>(oldUndo), new ParticipantCoreTestServices(oldUndo), oldPublisher),
             NullLogger<CheckInController>.Instance);
         Assert.IsType<OkObjectResult>((await nextController.Undo(new(participant.Id.ToString()), ct)).Result);
         Assert.IsType<OkObjectResult>((await nextController.CheckInParticipant(participant.Id, new(), ct)).Result);

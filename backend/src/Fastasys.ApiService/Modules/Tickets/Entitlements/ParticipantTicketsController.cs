@@ -24,7 +24,7 @@ public record UpdateParticipantTicketsDto(IReadOnlyList<int>? TicketTypeIds);
 [ApiController]
 [Route("api/participants/{participantId:int}/tickets")]
 [Authorize(Policy = "ParticipantTicketManagement")]
-public class ParticipantTicketsController(FastasysDbContext db, ITicketAssignmentWrites writes, ILogger<ParticipantTicketsController> logger)
+public class ParticipantTicketsController(FastasysDbContext db, ITicketAssignmentEditor writes, ILogger<ParticipantTicketsController> logger)
     : ControllerBase
 {
     private const string NotFoundMessage = "Participant not found";
@@ -68,11 +68,9 @@ public class ParticipantTicketsController(FastasysDbContext db, ITicketAssignmen
 
         var requested = (dto.TicketTypeIds ?? []).Distinct().ToList();
         var wanted = await db.TicketTypes.Where(t => requested.Contains(t.Id)).Select(t => t.Id).ToListAsync();
-        await writes.StageReplaceAsync(participantId, wanted, HttpContext?.RequestAborted ?? default);
-
         try
         {
-            await db.SaveChangesAsync();
+            await writes.ReplaceAsync(participantId, wanted, HttpContext?.RequestAborted ?? default);
         }
         catch (DbUpdateException)
         {

@@ -14,9 +14,10 @@ namespace Fastasys.Tests;
 // placing participants also needs the role Activity-admin, Infonaut or admin. Creating, editing and deleting an
 // afvikling needs a role that grants those Activity controller methods.
 // Fastasys maps that onto the activity_view / activity_edit privileges.
-public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
+public class RunsAuthorizationTests(PostgresHttpFixture fixture) : IClassFixture<PostgresHttpFixture>
 {
-    private readonly TestHelper _testHelper = new(factory);
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory => fixture.Factory;
+    private TestHelper _testHelper => new(factory);
 
     private async Task<T> AddAsync<T>(T entity)
         where T : class
@@ -28,7 +29,7 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
         return entity;
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Anonymous_CannotListRuns()
     {
         var client = factory.CreateClient();
@@ -48,7 +49,7 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
         );
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UserWithoutActivityPrivilege_IsForbidden()
     {
         var client = await _testHelper.CreateClientWithPrivilegeAsync("participant_view");
@@ -60,7 +61,7 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/activities/1/schedules/1", ct)).StatusCode);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task ViewPrivilege_CanRead_ButNotWrite()
     {
         var client = await _testHelper.CreateClientWithPrivilegeAsync("activity_view");
@@ -118,7 +119,7 @@ public class RunsAuthorizationTests(TestWebApplicationFactory factory) : IClassF
         Assert.Equal(HttpStatusCode.Forbidden, promoteSeat.StatusCode);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task TeamSchedulerCanAllocateTeamsWhileActivityEditorCanManageScheduleAndRooms()
     {
         using var client = await _testHelper.CreateClientWithPrivilegeAsync("activity_edit");

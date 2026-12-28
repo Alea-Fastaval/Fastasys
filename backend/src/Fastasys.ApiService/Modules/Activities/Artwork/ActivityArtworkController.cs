@@ -1,44 +1,35 @@
-using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.ComponentModel.DataAnnotations;
 using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Fastasys.ApiService.Modules.Activities.Artwork;
-
-public sealed record ActivityArtworkDto(
-    string AltText, bool IsPublic, Guid Version, string ContentType, int Width, int Height
-);
 
 [ApiController]
 [Route("api/activities/{id:int}/artwork")]
 [Authorize(Policy = "ActivityView")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [AuditChanges]
-public sealed class ActivityArtworkController(FastasysDbContext db) : ControllerBase
+public sealed class ActivityArtworkController(IActivityArtworkOperations artwork) : ControllerBase
 {
     private const int MaxFile = 8 * 1024 * 1024;
     private const int MaxRequest = MaxFile + 65536;
 
     [HttpGet]
     public Task<ActionResult<ActivityArtworkDto>> Get(int id, CancellationToken ct) =>
-        ActivityArtworkRead.Metadata(db.ActivityArtworks.Where(row => row.ActivityId == id), ct);
+        ActivityArtworkRead.Metadata(artwork, id, false, ct);
 
     [HttpGet("content")]
     public Task<IActionResult> Content(int id, CancellationToken ct) =>
-        ActivityArtworkRead.Content(this, db.ActivityArtworks.Where(row => row.ActivityId == id), ct);
+        ActivityArtworkRead.Content(this, artwork, id, false, ct);
 
     [HttpPut]
     [Authorize(Policy = "ActivityManagement")]
     [RequestSizeLimit(MaxRequest)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxRequest, ValueLengthLimit = 1024)]
-    public async Task<ActionResult<ActivityArtworkDto>> Replace(
-        int id, [Required] IFormFile file, [FromForm] string? altText, [FromForm] bool isPublic, CancellationToken ct
-    )
+    public async Task<ActionResult<ActivityArtworkDto>> Replace(int id, [Required] IFormFile file,
+        [FromForm] string? altText, [FromForm] bool isPublic, CancellationToken ct)
     {
         var description = (altText ?? "").Trim();
         if (description.Length > 250 || description.Any(char.IsControl) || (isPublic && description.Length == 0))
@@ -46,62 +37,29 @@ public sealed class ActivityArtworkController(FastasysDbContext db) : Controller
         if (file.Length is <= 0 or > MaxFile)
             return BadRequest(new { code = "invalid_activity_artwork" });
 
-        var activity = await db.Activities.Where(row => row.Id == id)
-            .Select(row => new { row.IsHidden, row.Type }).SingleOrDefaultAsync(ct);
-        if (activity is null)
-            return NotFound();
-        if (isPublic && (activity.IsHidden || activity.Type == ActivityType.System))
-            return Conflict(new { code = "activity_artwork_not_public" });
-
-        var bytes = new byte[(int)file.Length];
-        await using var stream = file.OpenReadStream();
-        await stream.ReadExactlyAsync(bytes, ct);
-        var image = ImageFiles.Inspect(bytes);
-        if (image is null || image.Width > 8000 || image.Height > 8000 ||
-            image.Width * image.Height > 32_000_000 || !IsRasterImage(bytes, image.ContentType))
-            return BadRequest(new { code = "invalid_activity_artwork" });
-
-        // Load and replace the old record only after the new upload has passed validation.
-        var artwork = await db.ActivityArtworks.SingleOrDefaultAsync(row => row.ActivityId == id, ct);
-        if (artwork is null)
+        var result = await artwork.Replace(id, description, isPublic, async () =>
         {
-            artwork = new ActivityArtwork { ActivityId = id };
-            db.ActivityArtworks.Add(artwork);
-        }
-
-        artwork.AltText = description;
-        artwork.IsPublic = isPublic;
-        artwork.Version = Guid.NewGuid();
-        artwork.ContentType = image.ContentType;
-        artwork.Width = image.Width;
-        artwork.Height = image.Height;
-        artwork.Bytes = bytes;
-        try
+            var bytes = new byte[(int)file.Length];
+            await using var stream = file.OpenReadStream();
+            await stream.ReadExactlyAsync(bytes, ct);
+            var image = ImageFiles.Inspect(bytes);
+            if (image is null || image.Width > 8000 || image.Height > 8000 ||
+                image.Width * image.Height > 32_000_000 || !IsRasterImage(bytes, image.ContentType)) return null;
+            return new ActivityArtworkImage(image.ContentType, image.Width, image.Height, bytes);
+        }, ct);
+        return result.Status switch
         {
-            if (!await db.TrySaveOptimisticAsync(ct, uniqueViolationIsConflict: true))
-                return Conflict(new { code = "activity_artwork_changed" });
-        }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
-        {
-            return NotFound();
-        }
-
-        return Ok(ActivityArtworkRead.ToDto(artwork));
+            ActivityArtworkStatus.Saved => Ok(result.Value),
+            ActivityArtworkStatus.NotFound => NotFound(),
+            ActivityArtworkStatus.Conflict => Conflict(new { code = result.Error }),
+            _ => BadRequest(new { code = result.Error }),
+        };
     }
 
     [HttpDelete]
     [Authorize(Policy = "ActivityManagement")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
-    {
-        var artwork = await db.ActivityArtworks.SingleOrDefaultAsync(row => row.ActivityId == id, ct);
-        if (artwork is null)
-            return NoContent();
-        db.ActivityArtworks.Remove(artwork);
-        if (!await db.TrySaveOptimisticAsync(ct))
-            return Conflict(new { code = "activity_artwork_changed" });
-
-        return NoContent();
-    }
+    public async Task<IActionResult> Delete(int id, CancellationToken ct) =>
+        await artwork.Delete(id, ct) ? NoContent() : Conflict(new { code = "activity_artwork_changed" });
 
     private static bool IsRasterImage(ReadOnlySpan<byte> bytes, string contentType) =>
         contentType switch
@@ -118,40 +76,26 @@ public sealed class ActivityArtworkController(FastasysDbContext db) : Controller
 [Route("api/public/activities/{id:int}/artwork")]
 [AllowAnonymous]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PublicActivityArtworkController(FastasysDbContext db) : ControllerBase
+public sealed class PublicActivityArtworkController(IActivityArtworkOperations artwork) : ControllerBase
 {
     [HttpGet]
     public Task<ActionResult<ActivityArtworkDto>> Get(int id, CancellationToken ct) =>
-        ActivityArtworkRead.Metadata(PublicArtwork(id), ct);
+        ActivityArtworkRead.Metadata(artwork, id, true, ct);
 
     [HttpGet("content")]
     public Task<IActionResult> Content(int id, CancellationToken ct) =>
-        ActivityArtworkRead.Content(this, PublicArtwork(id), ct);
-
-    // Mirror signup's public activity visibility, and re-check it on every request.
-    private IQueryable<ActivityArtwork> PublicArtwork(int id) => db.ActivityArtworks.Where(row =>
-        row.ActivityId == id && row.IsPublic && !row.Activity.IsHidden && row.Activity.Type != ActivityType.System
-    );
+        ActivityArtworkRead.Content(this, artwork, id, true, ct);
 }
 
 internal static class ActivityArtworkRead
 {
-    public static ActivityArtworkDto ToDto(ActivityArtwork row) =>
-        new(row.AltText, row.IsPublic, row.Version, row.ContentType, row.Width, row.Height);
+    internal static async Task<ActionResult<ActivityArtworkDto>> Metadata(IActivityArtworkOperations artwork, int id, bool publicOnly, CancellationToken ct) =>
+        await artwork.Metadata(id, publicOnly, ct) is { } result ? new OkObjectResult(result) : new NotFoundResult();
 
-    public static async Task<ActionResult<ActivityArtworkDto>> Metadata(IQueryable<ActivityArtwork> query, CancellationToken ct) =>
-        await query.AsNoTracking().Select(row =>
-            new ActivityArtworkDto(row.AltText, row.IsPublic, row.Version, row.ContentType, row.Width, row.Height)
-        ).SingleOrDefaultAsync(ct) is { } result ? new OkObjectResult(result) : new NotFoundResult();
-
-    public static async Task<IActionResult> Content(
-        ControllerBase controller, IQueryable<ActivityArtwork> query, CancellationToken ct
-    )
+    internal static async Task<IActionResult> Content(ControllerBase controller, IActivityArtworkOperations artwork, int id, bool publicOnly, CancellationToken ct)
     {
-        var file = await query.AsNoTracking().Select(row => new { row.ContentType, row.Bytes }).SingleOrDefaultAsync(ct);
-        if (file is null)
-            return controller.NotFound();
-
+        var file = await artwork.Content(id, publicOnly, ct);
+        if (file is null) return controller.NotFound();
         controller.Response.Headers.XContentTypeOptions = "nosniff";
         controller.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
         return controller.File(file.Bytes, file.ContentType);

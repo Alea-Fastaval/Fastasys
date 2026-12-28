@@ -38,6 +38,7 @@ export interface SignupReceipt {
   result: SignupResult;
   paymentLink?: string;
   paymentSimulation?: boolean;
+  confirmationQueued?: boolean;
   info: { id: number; password: string | null } | null;
 }
 
@@ -133,6 +134,16 @@ export class ParticipantSignupApi {
     return this.http.get<{ key: string; data: JsonObject }[]>('/api/management/signup-form/preview', {
       cache: 'no-store',
     });
+  }
+
+  public staffReview(signup: SignupDraft, lang: SignupLanguage): Observable<SignupResult> {
+    return this.http.post<SignupResult>(
+      '/api/management/signup-form/preview/review',
+      { signup, lang },
+      {
+        cache: 'no-store',
+      },
+    );
   }
 
   public configKeys(): Observable<string[]> {

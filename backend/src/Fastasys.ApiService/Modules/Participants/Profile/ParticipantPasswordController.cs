@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,21 +18,14 @@ public record ParticipantPasswordDto(string Password);
 [Route("api/participants/{participantId:int}/password")]
 [Authorize(Policy = "ParticipantManagement")]
 [AuditChanges]
-public class ParticipantPasswordController(FastasysDbContext db, ILogger<ParticipantPasswordController> logger)
+public class ParticipantPasswordController(IParticipantCoreWrites writes, ILogger<ParticipantPasswordController> logger)
     : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<ParticipantPasswordDto>> Create(int participantId, CancellationToken ct)
     {
-        var participant = await db.Participants.FindAsync([participantId], ct);
-        if (participant == null)
-        {
-            return NotFound(new { message = "Participant not found" });
-        }
-
-        var password = ParticipantPasswords.Renew(participant);
-        participant.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        var password = await writes.RenewPasswordAsync(participantId, ct);
+        if (password is null) return NotFound(new { message = "Participant not found" });
         logger.LogInformation(
             "Participant {ParticipantId} got a new password from user {UserId}",
             participantId,

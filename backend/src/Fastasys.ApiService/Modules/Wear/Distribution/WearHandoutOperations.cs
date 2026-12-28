@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using Fastasys.ApiService.Conventions;
 using System.Data;
 using System.Security.Cryptography;
@@ -14,7 +15,7 @@ public enum HandoutRefusalKind { Invalid, Missing, Blocked }
 public sealed record HandoutRefusalFact(HandoutRefusalKind Kind, string Message, string Reason, int? ParticipantId);
 public sealed record HandoutOutcome<T>(T? Result, HandoutRefusalFact? Refusal);
 
-public sealed class WearHandoutOperations(FastasysDbContext db, ILogger<WearHandoutController> logger, IParticipantEligibility eligibility)
+public sealed class WearHandoutOperations(FastasysDbContext db, ILogger<WearHandoutController> logger, IParticipantEligibility eligibility, IWearHandoutWrites writes)
 {
     public Task<HandoutOutcome<WearHandoutResultDto>> ChangeAsync(string? input, bool received, string? userId) =>
         ChangeAsync(input, received, null, ResultAsync, userId);
@@ -66,25 +67,13 @@ public sealed class WearHandoutOperations(FastasysDbContext db, ILogger<WearHand
                 !string.Equals((await ReviewAsync(participant)).Revision, expectedRevision, StringComparison.Ordinal))
                 return new(default, Changed(participantId));
 
-            var orders = await db.ParticipantWearOrders
-                .Where(o => o.ParticipantId == participant.Id)
-                .OrderBy(o => o.Id)
-                .ToListAsync();
-            if (orders.Count == 0)
-                return new(default, Refused("noWear", "The participant hasn't ordered wear", participant.Id));
-
-            // Preserve the all-or-nothing handoff. A partly handed out order needs separate resolution, not
-            // an accidental second handout or a rollback of goods distributed by another volunteer.
-            if (received && orders.Any(o => o.IsReceived))
-                return new(default, Refused("alreadyReceived", "Some of the participant's wear is already handed out", participant.Id));
-            if (!received && orders.Any(o => !o.IsReceived))
-                return new(default, Refused("notReceived", "Not all of the participant's wear is handed out", participant.Id));
-
-            foreach (var order in orders)
+            var updated = await writes.ChangeAsync(participant.Id, received, tx?.GetDbTransaction());
+            switch (updated.Status)
             {
-                order.IsReceived = received;
+                case WearDeliveryStatus.Empty: return new(default, Refused("noWear", "The participant hasn't ordered wear", participant.Id));
+                case WearDeliveryStatus.AlreadyReceived: return new(default, Refused("alreadyReceived", "Some of the participant's wear is already handed out", participant.Id));
+                case WearDeliveryStatus.NotReceived: return new(default, Refused("notReceived", "Not all of the participant's wear is handed out", participant.Id));
             }
-            await db.SaveChangesAsync();
 
             var response = await result(participant);
             if (tx != null)
@@ -92,7 +81,7 @@ public sealed class WearHandoutOperations(FastasysDbContext db, ILogger<WearHand
 
             logger.LogInformation(
                 "Wear items {WearOrderIds} of participant {ParticipantId} marked {State} by user {UserId}",
-                string.Join(',', orders.Select(o => o.Id)),
+                string.Join(',', updated.OrderIds),
                 participant.Id,
                 received ? "handed out" : "not handed out",
                 userId

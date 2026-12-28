@@ -1,6 +1,7 @@
 import { DOCUMENT, Location } from '@angular/common';
 import { Component, DestroyRef, computed, inject, isDevMode, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { exhaustMap, type Subscription, take, timer } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { Button, Card, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
@@ -36,6 +37,8 @@ export class PublicPaymentComponent {
   protected readonly lang = this.translation.currentLang;
   protected readonly payment = signal<PaymentPreview | null>(null);
   protected readonly starts = signal(false);
+  protected readonly polling = signal(false);
+  private pollRequest?: Subscription;
   protected readonly startUnknown = signal(false);
   protected readonly failed = signal(false);
   protected readonly canRetry = this.token !== null;
@@ -56,6 +59,7 @@ export class PublicPaymentComponent {
     return (
       !this.designPreview &&
       !this.starts() &&
+      !this.polling() &&
       !this.startUnknown() &&
       this.token !== null &&
       payment?.status === 'ready' &&
@@ -94,6 +98,7 @@ export class PublicPaymentComponent {
 
   protected load(): void {
     if (this.designPreview || this.starts()) return;
+    this.stopPolling();
     this.simulation.set(null);
     this.simulationResult.set('checkout');
     this.failed.set(false);
@@ -117,6 +122,7 @@ export class PublicPaymentComponent {
             return;
           }
           this.payment.set(result);
+          if (result.status === 'pending' && result.simulation !== true) this.pollCheckout();
         },
         error: () => {
           this.failed.set(true);
@@ -160,8 +166,16 @@ export class PublicPaymentComponent {
             }
             return;
           }
-          const checkout =
-            result.status === 'ready' || result.status === 'pending' ? approvedCheckoutUrl(result.checkoutUrl) : null;
+          if (result.status === 'pending') {
+            this.setCheckoutStatus(result);
+            this.pollCheckout();
+            return;
+          }
+          if (result.status === 'settled' || result.status === 'reviewRequired') {
+            this.setCheckoutStatus(result);
+            return;
+          }
+          const checkout = result.status === 'ready' ? approvedCheckoutUrl(result.checkoutUrl) : null;
           if (checkout) {
             this.document.location.assign(checkout);
             return;
@@ -173,6 +187,68 @@ export class PublicPaymentComponent {
           this.starts.set(false);
           this.startUnknown.set(true);
         },
+      });
+  }
+
+  private setCheckoutStatus(result: {
+    status: PaymentPreview['status'];
+    amount?: number | null;
+    summary?: PaymentSummary | null;
+  }): void {
+    const previous = this.payment();
+    const amount =
+      typeof result.amount === 'number' && Number.isFinite(result.amount) && result.amount >= 0
+        ? result.amount
+        : (previous?.amount ?? null);
+    this.payment.set({
+      status: result.status,
+      amount,
+      currency: 'DKK',
+      canPay: false,
+      summary: result.summary ?? previous?.summary,
+    });
+  }
+
+  private stopPolling(): void {
+    this.pollRequest?.unsubscribe();
+    this.pollRequest = undefined;
+    this.polling.set(false);
+  }
+
+  private pollCheckout(): void {
+    const token = this.token;
+    if (!token || this.designPreview || this.polling()) return;
+    this.polling.set(true);
+    // Status requests use the stable capability, not the provider URL or a second checkout POST.
+    // Wait up to three minutes; after that the user can refresh without creating a duplicate invoice.
+    this.pollRequest = timer(1000, 2000)
+      .pipe(
+        exhaustMap(() => this.api.status(token)),
+        take(90),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: result => {
+          if (result.status === 'pending') {
+            this.setCheckoutStatus(result);
+            return;
+          }
+          this.stopPolling();
+          this.setCheckoutStatus(result);
+          if (result.status === 'ready') {
+            const checkout = approvedCheckoutUrl(result.checkoutUrl);
+            if (checkout && typeof result.amount === 'number' && Number.isFinite(result.amount) && result.amount > 0) {
+              this.document.location.assign(checkout);
+              return;
+            }
+            this.startUnknown.set(true);
+          }
+        },
+        error: () => {
+          this.stopPolling();
+          this.startUnknown.set(true);
+        },
+        complete: () => this.polling.set(false),
       });
   }
 }

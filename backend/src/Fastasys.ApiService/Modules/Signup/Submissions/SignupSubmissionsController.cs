@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Contracts;
+using Fastasys.ApiService.Modules.Signup.Contracts;
 using Fastasys.ApiService.Modules.Signup.Evaluation;
 using System.Security.Claims;
 using System.Text.Json.Nodes;
@@ -32,34 +34,22 @@ public record DeletedSignupSubmissionsDto(int Deleted);
 [ApiController]
 [Route("api/management/signup-submissions")]
 [Authorize(Policy = "SignupManagement")]
-public class SignupSubmissionsController(FastasysDbContext db, ILogger<SignupSubmissionsController> logger)
+public class SignupSubmissionsController(ISignupSubmissionStore submissions, ILogger<SignupSubmissionsController> logger)
     : ControllerBase
 {
     // Newest first
     [HttpGet]
     public async Task<ActionResult<List<SignupSubmissionDto>>> GetAll(CancellationToken ct)
     {
-        var submissions = await db
-            .SignupSubmissions.AsNoTracking()
-            .Where(submission => submission.ConfirmedAt == null)
-            .OrderByDescending(submission => submission.CreatedAt)
-            .ThenByDescending(submission => submission.Id)
-            .ToListAsync(ct);
-        return Ok(submissions.Select(ToDto).ToList());
+        var pending = await submissions.ListPendingAsync(ct);
+        return Ok(pending.Select(ToDto).ToList());
     }
 
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var submission = await db.SignupSubmissions.SingleOrDefaultAsync(
-            submission => submission.Id == id && submission.ConfirmedAt == null,
-            ct
-        );
-        if (submission == null)
+        if (await submissions.DeletePendingAsync(id, ct) == 0)
             return NotFound();
-
-        db.SignupSubmissions.Remove(submission);
-        await db.SaveChangesAsync(ct);
 
         logger.LogInformation(
             "Unconfirmed signup submission {SubmissionId} deleted by user {UserId}",
@@ -73,21 +63,17 @@ public class SignupSubmissionsController(FastasysDbContext db, ILogger<SignupSub
     [HttpDelete]
     public async Task<ActionResult<DeletedSignupSubmissionsDto>> DeleteAll(CancellationToken ct)
     {
-        var submissions = await db
-            .SignupSubmissions.Where(submission => submission.ConfirmedAt == null)
-            .ToListAsync(ct);
-        db.SignupSubmissions.RemoveRange(submissions);
-        await db.SaveChangesAsync(ct);
+        var deleted = await submissions.DeletePendingAsync(null, ct);
 
         logger.LogInformation(
             "{Count} unconfirmed signup submissions deleted by user {UserId}",
-            submissions.Count,
+            deleted,
             User.FindFirstValue(ClaimTypes.NameIdentifier)
         );
-        return Ok(new DeletedSignupSubmissionsDto(submissions.Count));
+        return Ok(new DeletedSignupSubmissionsDto(deleted));
     }
 
-    public static SignupSubmissionDto ToDto(SignupSubmission submission)
+    public static SignupSubmissionDto ToDto(SignupSubmissionData submission)
     {
         var fields = Fields(submission.Data);
         string Field(string key) => fields.GetValueOrDefault(key, string.Empty);

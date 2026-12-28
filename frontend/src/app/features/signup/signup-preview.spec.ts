@@ -369,6 +369,7 @@ describe('internal participant signup preview', () => {
     http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });
     http.expectOne('/api/signup/config/hero').flush({});
     http.expectOne('/api/signup/config/main').flush({});
+    http.expectOne('/api/signup/wear').flush([]);
     fixture.detectChanges();
 
     expect(host.querySelector('h1')?.textContent).toContain('Forhåndsvisning af tilmelding');
@@ -383,7 +384,7 @@ describe('internal participant signup preview', () => {
       query<HTMLFormElement>('form').dispatchEvent(event);
       expect(event.defaultPrevented).toBe(true);
       fixture.detectChanges();
-      expect(host.textContent).toContain('Dette modul kan endnu ikke forhåndsvises');
+      expect(host.textContent).toContain('Ingen wear-produkter er tilgængelige');
       expect(host.querySelector('button[type="submit"]')).toBeNull();
       click('.step-actions .back');
       expect(query<HTMLInputElement>('#preview-welcome-0-0').value).toBe('Synthetic text');
@@ -392,6 +393,81 @@ describe('internal participant signup preview', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('reviews a closed production staff signup including real wear choices and confirms only a fictional receipt', () => {
+    routeData.staffPreview = true;
+    fixture = TestBed.createComponent(SignupPreviewComponent);
+    host = fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/management/signup-form/preview').flush([
+      {
+        key: 'welcome',
+        data: {
+          title: labels('Dine oplysninger', 'Your details'),
+          sections: [{ items: [{ infosys_id: 'fornavn', type: 'text_input', text: labels('Fornavn', 'First name') }] }],
+        },
+      },
+      { key: 'wear', data: { title: labels('Wear', 'Wear'), sections: [{ module: 'wear' }] } },
+    ]);
+    http.expectOne('/api/signup/status').flush({ ...status, isSignupOpen: false });
+    http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });
+    http.expectOne('/api/signup/config/hero').flush({});
+    http.expectOne('/api/signup/config/main').flush({});
+    http.expectOne('/api/signup/wear').flush([
+      {
+        id: 5,
+        name: labels('Festivaltrøje', 'Festival shirt'),
+        description: labels('Fiktivt wear', 'Fictional wear'),
+        prices: [{ participantCategoryId: 1, price: 70 }],
+        maxOrder: 3,
+        isRequired: false,
+        variants: [
+          {
+            variant: 1,
+            kinds: [
+              { kind: 'Color', attributes: [{ id: 8, name: labels('Grøn', 'Green'), position: 0 }] },
+              { kind: 'Size', attributes: [{ id: 9, name: labels('M', 'M'), position: 0 }] },
+            ],
+          },
+        ],
+        images: [],
+      },
+    ]);
+    fixture.detectChanges();
+    fill('#preview-welcome-0-0', 'Fiktiv');
+    click('.step-actions .advance');
+    click('.wear-item button');
+    for (const [selector, value] of [
+      ['#wear-attribute-1-Color', '8'],
+      ['#wear-attribute-1-Size', '9'],
+    ]) {
+      const field = query<HTMLSelectElement>(selector);
+      field.value = value;
+      field.dispatchEvent(new Event('change'));
+    }
+    fixture.detectChanges();
+    const review = [...host.querySelectorAll<HTMLButtonElement>('.step-actions button')].find(b =>
+      b.textContent?.includes('Gennemgå tilmeldingen'),
+    );
+    expect(review).toBeTruthy();
+    review?.click();
+    const request = http.expectOne('/api/management/signup-form/preview/review');
+    expect(request.request.body.signup.welcome.fornavn).toBe('Fiktiv');
+    expect(request.request.body.signup.wear.wear_orders).toEqual([
+      { wear_id: 5, amount: 1, attributes: { color: 8, size: 9 } },
+    ]);
+    request.flush({ ...result, total: 500 });
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Fiktiv');
+    expect(host.textContent).toContain('Festivaltrøje');
+    expect(host.textContent).toContain('Grøn');
+    expect(host.textContent).toContain('Restbeløb');
+    click('.price-summary button.primary');
+    expect(host.textContent).toContain('Testbekræftelse');
+    expect(host.textContent).toContain('Ingen deltager er oprettet');
+    http.expectNone('/api/signup/submit');
+    http.expectNone('/api/signup/confirm');
+    http.expectNone(req => req.url.startsWith('/api/public/payments/'));
   });
 
   it('keeps independent nights, equal dorm preferences and a note while blocking non-organizer selection', () => {

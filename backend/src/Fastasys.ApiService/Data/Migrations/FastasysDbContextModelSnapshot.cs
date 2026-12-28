@@ -139,7 +139,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("activities");
+                    b.ToTable("activities", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ActivityArtwork", b =>
@@ -176,7 +179,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("ActivityId");
 
-                    b.ToTable("activity_artwork", (string)null);
+                    b.ToTable("activity_artwork", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ActivitySettings", b =>
@@ -195,7 +201,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("activity_settings");
+                    b.ToTable("activity_settings", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new
@@ -262,7 +271,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Code");
 
-                    b.ToTable("countries");
+                    b.ToTable("countries", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new
@@ -1749,207 +1761,6 @@ namespace Fastasys.ApiService.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
-                {
-                    b.Property<int>("Year")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("ScopeId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("ApprovedRevision")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("AreaId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Stage")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
-
-                    b.Property<Guid>("Stamp")
-                        .IsConcurrencyToken()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("WorkingLines")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Year", "ScopeId");
-
-                    b.HasIndex("AreaId");
-
-                    b.ToTable("festival_budgets", t =>
-                        {
-                            t.HasCheckConstraint("CK_festival_budgets_scope", "(\"ScopeId\" = 0 AND \"AreaId\" IS NULL) OR (\"ScopeId\" > 0 AND \"AreaId\" IS NOT NULL AND \"ScopeId\" = \"AreaId\")");
-                        });
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudgetRevision", b =>
-                {
-                    b.Property<int>("Year")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("ScopeId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Number")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Action")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<int>("ActorId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("AtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Lines")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
-
-                    b.Property<int>("Version")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Year", "ScopeId", "Number");
-
-                    b.ToTable("festival_budget_revisions");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceipt", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("CreatedBy")
-                        .HasColumnType("integer");
-
-                    b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<bool>("IsPersonalExpense")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
-
-                    b.Property<DateTime?>("PostedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int?>("PostedBy")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Purchaser")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
-
-                    b.Property<DateOnly?>("ReimbursedOn")
-                        .HasColumnType("date");
-
-                    b.Property<int?>("ReimbursementRecordedBy")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("Stamp")
-                        .IsConcurrencyToken()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("VoidReason")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
-
-                    b.Property<DateTime?>("VoidedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int?>("VoidedBy")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Year")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Year", "Date");
-
-                    b.ToTable("festival_receipts");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceiptAllocation", b =>
-                {
-                    b.Property<int>("ReceiptId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("ScopeId")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("BudgetLineId")
-                        .HasColumnType("uuid");
-
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)");
-
-                    b.Property<int>("BudgetVersion")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("LineTitle")
-                        .IsRequired()
-                        .HasMaxLength(160)
-                        .HasColumnType("character varying(160)");
-
-                    b.Property<string>("Post")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
-                    b.HasKey("ReceiptId", "ScopeId", "BudgetLineId");
-
-                    b.ToTable("festival_receipt_allocations");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceiptAttachment", b =>
-                {
-                    b.Property<int>("ReceiptId")
-                        .HasColumnType("integer");
-
-                    b.Property<byte[]>("Bytes")
-                        .IsRequired()
-                        .HasColumnType("bytea");
-
-                    b.Property<string>("Extension")
-                        .IsRequired()
-                        .HasMaxLength(5)
-                        .HasColumnType("character varying(5)");
-
-                    b.HasKey("ReceiptId");
-
-                    b.ToTable("festival_receipt_attachments");
-                });
-
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodHandout", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1980,7 +1791,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("ParticipantId", "FoodTypeId", "OrderDate");
 
-                    b.ToTable("FoodHandouts");
+                    b.ToTable("FoodHandouts", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodOffer", b =>
@@ -2016,7 +1830,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("ParticipantId", "FoodTypeId", "OrderDate");
 
-                    b.ToTable("FoodOffers");
+                    b.ToTable("FoodOffers", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodServing", b =>
@@ -2045,7 +1862,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("Date", "MealPeriod")
                         .IsUnique();
 
-                    b.ToTable("FoodServings");
+                    b.ToTable("FoodServings", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodType", b =>
@@ -2078,7 +1898,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("FoodTypes");
+                    b.ToTable("FoodTypes", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroForceCategory", b =>
@@ -2109,7 +1932,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("AvailabilityCategoryId")
                         .IsUnique();
 
-                    b.ToTable("HeroForceCategories");
+                    b.ToTable("HeroForceCategories", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroForceShift", b =>
@@ -2157,7 +1983,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("StaffingRequestId");
 
-                    b.ToTable("HeroForceShifts");
+                    b.ToTable("HeroForceShifts", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroForceShiftParticipant", b =>
@@ -2176,7 +2005,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("ShiftId", "ParticipantId");
 
-                    b.ToTable("HeroForceShiftParticipants");
+                    b.ToTable("HeroForceShiftParticipants", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroStaffingRequest", b =>
@@ -2222,7 +2054,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("OrganizerAreaId");
 
-                    b.ToTable("HeroStaffingRequests");
+                    b.ToTable("HeroStaffingRequests", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.HeroTaskCategory", b =>
@@ -2246,7 +2081,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("hero_force_categories");
+                    b.ToTable("hero_force_categories", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new
@@ -2321,7 +2159,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("id_card_templates");
+                    b.ToTable("id_card_templates", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.IdCardTemplateItem", b =>
@@ -2361,7 +2202,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("TemplateId");
 
-                    b.ToTable("id_card_template_items");
+                    b.ToTable("id_card_template_items", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LodgingAssignment", b =>
@@ -2379,7 +2223,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("RoomId", "Date");
 
-                    b.ToTable("lodging_assignments", (string)null);
+                    b.ToTable("lodging_assignments", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LodgingGroup", b =>
@@ -2395,7 +2242,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("lodging_groups", (string)null);
+                    b.ToTable("lodging_groups", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LodgingGroupMember", b =>
@@ -2415,7 +2265,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("ParticipantId");
 
-                    b.ToTable("lodging_group_members", (string)null);
+                    b.ToTable("lodging_group_members", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LogEntry", b =>
@@ -3054,7 +2907,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("ReportsToOrganizerId");
 
-                    b.ToTable("participants");
+                    b.ToTable("participants", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantBankPayment", b =>
@@ -3120,7 +2976,10 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsUnique()
                         .HasFilter("\"ReversedAt\" IS NULL");
 
-                    b.ToTable("participant_bank_payments");
+                    b.ToTable("participant_bank_payments", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantCategory", b =>
@@ -3150,7 +3009,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("IdCardTemplateId");
 
-                    b.ToTable("participant_categories");
+                    b.ToTable("participant_categories", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new
@@ -3203,7 +3065,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("FoodTypeId");
 
-                    b.ToTable("ParticipantFoods");
+                    b.ToTable("ParticipantFoods", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantHeroAvailability", b =>
@@ -3236,7 +3101,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ParticipantId", "Date", "Period", "CategoryId"), false);
 
-                    b.ToTable("participant_hero_availability");
+                    b.ToTable("participant_hero_availability", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantPhoto", b =>
@@ -3267,7 +3135,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("ParticipantId");
 
-                    b.ToTable("participant_photos");
+                    b.ToTable("participant_photos", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantTicket", b =>
@@ -3282,7 +3153,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("TicketTypeId");
 
-                    b.ToTable("participant_tickets");
+                    b.ToTable("participant_tickets", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantWearOrder", b =>
@@ -3311,7 +3185,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("WearPriceId");
 
-                    b.ToTable("participant_wear_orders");
+                    b.ToTable("participant_wear_orders", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantWearOrderAttribute", b =>
@@ -3326,7 +3203,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("AttributeId");
 
-                    b.ToTable("participant_wear_order_attributes");
+                    b.ToTable("participant_wear_order_attributes", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Payment", b =>
@@ -3396,7 +3276,10 @@ namespace Fastasys.ApiService.Data.Migrations
                         .HasDatabaseName("IX_Payments_ProviderAccountInvoice")
                         .HasFilter("\"ProviderInvoiceId\" IS NOT NULL");
 
-                    b.ToTable("Payments");
+                    b.ToTable("Payments", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Privilege", b =>
@@ -3505,6 +3388,8 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.ToTable("Rooms", null, t =>
                         {
+                            t.ExcludeFromMigrations();
+
                             t.HasCheckConstraint("CK_Rooms_LodgingType", "(\"LodgingRoomType\" IS NULL OR \"LodgingRoomType\" IN ('regular', 'sober', 'youth', 'organizer', 'family'))\nAND (NOT \"IsDefaultLodgingRoom\" OR (\"AllowsSleeping\" AND \"SleepingCapacity\" > 0\n    AND \"LodgingRoomType\" IS NOT NULL AND \"LodgingRoomType\" = 'regular'))");
 
                             t.HasCheckConstraint("CK_Rooms_SleepingCapacity", "(\"AllowsSleeping\" AND \"SleepingCapacity\" IS NOT NULL AND \"SleepingCapacity\" >= 0) OR (NOT \"AllowsSleeping\" AND \"SleepingCapacity\" IS NULL)");
@@ -3544,7 +3429,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("RoomId");
 
-                    b.ToTable("room_attachments", (string)null);
+                    b.ToTable("room_attachments", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.RoomAttributeDefinition", b =>
@@ -3580,6 +3468,8 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.ToTable("RoomAttributeDefinitions", null, t =>
                         {
+                            t.ExcludeFromMigrations();
+
                             t.HasCheckConstraint("CK_RoomAttributeDefinitions_Type", " \"Type\" IN ('boolean', 'integer', 'text', 'longText', 'dropdown') ");
                         });
                 });
@@ -3608,6 +3498,8 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.ToTable("RoomAttributeValues", null, t =>
                         {
+                            t.ExcludeFromMigrations();
+
                             t.HasCheckConstraint("CK_RoomAttributeValues_OneValue", "num_nonnulls(\"BooleanValue\", \"IntegerValue\", \"TextValue\") = 1 AND (\"IntegerValue\" IS NULL OR \"IntegerValue\" >= 0)");
                         });
                 });
@@ -3636,7 +3528,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("ScheduleId", "Number")
                         .IsUnique();
 
-                    b.ToTable("runs");
+                    b.ToTable("runs", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.RunSeat", b =>
@@ -3661,7 +3556,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("RunId", "ParticipantId")
                         .IsUnique();
 
-                    b.ToTable("run_seats");
+                    b.ToTable("run_seats", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Schedule", b =>
@@ -3701,7 +3599,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("RoomId");
 
-                    b.ToTable("schedule");
+                    b.ToTable("schedule", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ScheduleBlock", b =>
@@ -3731,8 +3632,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("ScheduleId", "StartTime")
                         .IsUnique();
 
-                    b.ToTable("schedule_blocks", t =>
+                    b.ToTable("schedule_blocks", null, t =>
                         {
+                            t.ExcludeFromMigrations();
+
                             t.HasCheckConstraint("CK_schedule_blocks_time_order", "\"EndTime\" > \"StartTime\"");
                         });
                 });
@@ -3755,7 +3658,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("ScheduleId");
 
-                    b.ToTable("schedule_signups");
+                    b.ToTable("schedule_signups", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupConfigModule", b =>
@@ -3774,7 +3680,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Key");
 
-                    b.ToTable("signup_config_modules");
+                    b.ToTable("signup_config_modules", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupConfirmationMailIntent", b =>
@@ -3807,7 +3716,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("SignupSubmissionId");
 
-                    b.ToTable("signup_confirmation_mail_intents", (string)null);
+                    b.ToTable("signup_confirmation_mail_intents", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupFormPage", b =>
@@ -3826,7 +3738,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Key");
 
-                    b.ToTable("signup_form_pages");
+                    b.ToTable("signup_form_pages", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupSettings", b =>
@@ -3865,7 +3780,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("signup_settings");
+                    b.ToTable("signup_settings", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new
@@ -3920,7 +3838,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("Token")
                         .IsUnique();
 
-                    b.ToTable("signup_submissions");
+                    b.ToTable("signup_submissions", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketCategory", b =>
@@ -3946,7 +3867,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ticket_categories");
+                    b.ToTable("ticket_categories", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketType", b =>
@@ -4002,7 +3926,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("TicketCategoryId");
 
-                    b.ToTable("ticket_types");
+                    b.ToTable("ticket_types", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.User", b =>
@@ -4084,7 +4011,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("venue_room_maps");
+                    b.ToTable("venue_room_maps", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.VenueRoomMapImage", b =>
@@ -4104,7 +4034,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("MapId");
 
-                    b.ToTable("venue_room_map_images");
+                    b.ToTable("venue_room_map_images", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearAttribute", b =>
@@ -4135,7 +4068,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("wear_attributes");
+                    b.ToTable("wear_attributes", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new
@@ -4319,7 +4255,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("FileName")
                         .IsUnique();
 
-                    b.ToTable("wear_images");
+                    b.ToTable("wear_images", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearImageLink", b =>
@@ -4350,7 +4289,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("WearImageId", "WearTypeId", "AttributeId"), false);
 
-                    b.ToTable("wear_image_links");
+                    b.ToTable("wear_image_links", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearPrice", b =>
@@ -4377,7 +4319,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("WearTypeId", "ParticipantCategoryId")
                         .IsUnique();
 
-                    b.ToTable("wear_prices");
+                    b.ToTable("wear_prices", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearType", b =>
@@ -4417,7 +4362,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("wear_types");
+                    b.ToTable("wear_types", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearVariantAttribute", b =>
@@ -4435,7 +4383,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("AttributeId");
 
-                    b.ToTable("wear_variant_attributes");
+                    b.ToTable("wear_variant_attributes", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.ReadProjections.Activities.ScenarioBallotReference", b =>
@@ -4492,7 +4443,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("FoodTypesId");
 
-                    b.ToTable("FoodServingTypes");
+                    b.ToTable("FoodServingTypes", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ActivityArtwork", b =>
@@ -4504,43 +4458,6 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Activity");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerArea", null)
-                        .WithMany()
-                        .HasForeignKey("AreaId")
-                        .OnDelete(DeleteBehavior.Restrict);
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudgetRevision", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.FestivalBudget", null)
-                        .WithMany("Revisions")
-                        .HasForeignKey("Year", "ScopeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceiptAllocation", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.FestivalReceipt", "Receipt")
-                        .WithMany("Allocations")
-                        .HasForeignKey("ReceiptId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Receipt");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceiptAttachment", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.FestivalReceipt", null)
-                        .WithOne()
-                        .HasForeignKey("Fastasys.ApiService.Data.Entities.FestivalReceiptAttachment", "ReceiptId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodHandout", b =>
@@ -4750,7 +4667,7 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
                         .WithMany("Foods")
                         .HasForeignKey("ParticipantId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.ClientNoAction)
                         .IsRequired();
 
                     b.Navigation("FoodType");
@@ -4768,7 +4685,7 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
                         .WithMany("HeroAvailability")
                         .HasForeignKey("ParticipantId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.ClientNoAction)
                         .IsRequired();
 
                     b.Navigation("Category");
@@ -4792,7 +4709,7 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
                         .WithMany("Tickets")
                         .HasForeignKey("ParticipantId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.ClientNoAction)
                         .IsRequired();
 
                     b.HasOne("Fastasys.ApiService.Data.Entities.TicketType", "TicketType")
@@ -4811,7 +4728,7 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
                         .WithMany("WearOrders")
                         .HasForeignKey("ParticipantId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.ClientNoAction)
                         .IsRequired();
 
                     b.HasOne("Fastasys.ApiService.Data.Entities.WearPrice", "WearPrice")
@@ -5140,16 +5057,6 @@ namespace Fastasys.ApiService.Data.Migrations
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Activity", b =>
                 {
                     b.Navigation("Schedules");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalBudget", b =>
-                {
-                    b.Navigation("Revisions");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FestivalReceipt", b =>
-                {
-                    b.Navigation("Allocations");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.FoodType", b =>

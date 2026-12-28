@@ -1,3 +1,4 @@
+using Fastasys.Modules.Wear;
 using Fastasys.ApiService.Modules.Wear.Distribution;
 using Fastasys.ApiService.Modules.Wear.Catalog;
 using Fastasys.ApiService.Modules.Wear.Contracts;
@@ -8,9 +9,8 @@ namespace Fastasys.ApiService.Modules.Wear;
 internal static class WearModule
 {
     internal static IServiceCollection AddWearModule(this IServiceCollection services) => services
+        .AddWearPersistence()
         .AddScoped<IWearCatalog, WearCatalog>()
-        .AddScoped<IWearSignupWrites, WearSignupWrites>()
         .AddScoped<IWearOrderFacts, WearOrderFacts>()
-        .AddScoped<ReplaceWearOrders>()
         .AddScoped<WearHandoutOperations>();
 }

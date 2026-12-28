@@ -23,18 +23,8 @@ public class RunsControllerTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static FastasysDbContext CreateDbContext()
-    {
-        var options = new DbContextOptionsBuilder<FastasysDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-        var context = new FastasysDbContext(options);
-        context.Database.EnsureCreated();
-        return context;
-    }
-
     private static RunsController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db)) { ControllerContext = TeamPlacementTestContext.Create() };
+        new(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db), new ActivityRunTestServices(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static Activity NewActivity(string title = "Testscenarie", bool fillsRoom = true) => new()
     {
@@ -109,10 +99,11 @@ public class RunsControllerTests
 
     // ---- Create (hold/ajaxcreategroup) ----
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_FirstRun_GetsNumberOne_AndUsesSelectedRoom()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var schedule = await AddScheduleAsync(db);
         var rooms = await AddRoomsAsync(db, 3);
 
@@ -126,11 +117,12 @@ public class RunsControllerTests
         Assert.Empty(run.Seats);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_NumberIsHighestPlusOne_GapsAreNotReused()
     {
         // The previous system Hold::getNextHoldnummer uses MAX(holdnummer) + 1
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = NewActivity(fillsRoom: false);
         var schedule = await AddScheduleAsync(db, activity);
         var room = (await AddRoomsAsync(db, 1))[0];
@@ -142,10 +134,11 @@ public class RunsControllerTests
         Assert.Equal(4, run.Number);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_NumbersAreCountedPerSchedule()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = NewActivity();
         var first = await AddScheduleAsync(db, activity);
         var second = await AddScheduleAsync(db, activity, Start.AddDays(1), End.AddDays(1));
@@ -158,10 +151,11 @@ public class RunsControllerTests
         Assert.Equal(1, run.Number);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_UsesExplicitAvailableRoomDespiteOtherRoomBeingBooked()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var rooms = await AddRoomsAsync(db, 2);
         var other = await AddScheduleAsync(db, NewActivity("Andet scenarie"), Start.AddHours(2), End.AddHours(2));
         await AddRunAsync(db, other, rooms[0]);
@@ -172,10 +166,11 @@ public class RunsControllerTests
         Assert.Equal(rooms[1].Id, run.RoomId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_UsesRoomBookedOutsideTheSchedule()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var rooms = await AddRoomsAsync(db, 2);
         var earlier = await AddScheduleAsync(db, NewActivity("Formiddag"), Start.AddHours(-4), Start);
         await AddRunAsync(db, earlier, rooms[0]);
@@ -186,11 +181,12 @@ public class RunsControllerTests
         Assert.Equal(rooms[0].Id, run.RoomId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_SharesRoomWhenNeitherActivityFillsIt()
     {
         // The previous system: lokale_eksklusiv = nej on both activities lets them use the same room at the same time
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var rooms = await AddRoomsAsync(db, 2);
         var other = await AddScheduleAsync(db, NewActivity("Brætspil", fillsRoom: false));
         await AddRunAsync(db, other, rooms[0]);
@@ -201,10 +197,11 @@ public class RunsControllerTests
         Assert.Equal(rooms[0].Id, run.RoomId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_SelectedRoomBookedAfterListing_ReturnsConflictWithoutFallingBack()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var rooms = await AddRoomsAsync(db, 2);
         var schedule = await AddScheduleAsync(db);
         var controller = CreateController(db);
@@ -218,12 +215,13 @@ public class RunsControllerTests
         Assert.Single(db.Runs);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Create_ValidatesTeamAndSharedContinuationRooms(bool useSharedRoom)
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var rooms = await AddRoomsAsync(db, 3);
         var schedule = await AddScheduleAsync(db);
         var continuationStart = End.AddHours(2);
@@ -261,10 +259,11 @@ public class RunsControllerTests
             Assert.IsType<CreatedAtActionResult>((await controller.Create(new CreateRunDto(schedule.Id, rooms[1].Id))).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_WithoutAValidRoom_ReturnsBadRequest()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var schedule = await AddScheduleAsync(db);
 
         var result = await CreateController(db).Create(new CreateRunDto(schedule.Id, 0));
@@ -272,10 +271,11 @@ public class RunsControllerTests
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_UnknownSchedule_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         await AddRoomsAsync(db, 1);
 
         var result = await CreateController(db).Create(new CreateRunDto(999, 1));
@@ -286,10 +286,11 @@ public class RunsControllerTests
 
     // ---- Get (hold/vis) and GetAll (hold/visalle) ----
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_ShowsActivityTimeRoomAndSeatsBySeatNumber()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = NewActivity("Visningstest");
         var schedule = await AddScheduleAsync(db, activity);
         var room = (await AddRoomsAsync(db, 1))[0];
@@ -325,10 +326,11 @@ public class RunsControllerTests
             });
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_KarmaIsZeroWithoutContributingInputs()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 1, gameMasters: 0);
 
         var dto = Value(await CreateController(db).Get(run.Id));
@@ -336,7 +338,7 @@ public class RunsControllerTests
         Assert.Equal(0, Assert.Single(dto.Seats).Karma);
     }
 
-    [Theory]
+    [PostgresTheory]
     // Activity: min 3, max 5 players, 1 game master
     [InlineData(0, 0, true, true, true)]
     [InlineData(2, 1, true, false, true)]
@@ -345,7 +347,8 @@ public class RunsControllerTests
     [InlineData(5, 1, false, false, false)]
     public async Task Get_MissingFlagsAreComputedFromSeats(int players, int gameMasters, bool needsPlayers, bool needsGameMasters, bool canUsePlayers)
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players, gameMasters);
 
         var dto = Value(await CreateController(db).Get(run.Id));
@@ -355,10 +358,11 @@ public class RunsControllerTests
         Assert.Equal(canUsePlayers, dto.CanUsePlayers);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_ActivityWithoutGameMasters_NeverMissesGameMasters()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = NewActivity();
         activity.GameMastersPerTeam = 0;
         var run = await AddRunWithSeatsAsync(db, players: 0, gameMasters: 0, activity);
@@ -368,20 +372,22 @@ public class RunsControllerTests
         Assert.False(dto.NeedsGameMasters);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_UnknownId_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
 
         var result = await CreateController(db).Get(999);
 
         Assert.IsType<NotFoundObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task GetAll_ListsEveryRunInIdOrder_WithMissingFlags()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var full = await AddRunWithSeatsAsync(db, players: 3, gameMasters: 1, NewActivity("Fyldt"));
         var empty = await AddRunWithSeatsAsync(db, players: 0, gameMasters: 0, NewActivity("Tomt"));
 
@@ -404,10 +410,11 @@ public class RunsControllerTests
         Assert.Equal("Lokale 1", runs[1].RoomName);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task GetAll_IncludesTheActivityType_SoTheListCanBeFiltered()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var scenario = NewActivity("Scenarie");
         scenario.Type = ActivityType.Scenario;
         var boardGame = NewActivity("Brætspil");
@@ -424,10 +431,11 @@ public class RunsControllerTests
 
     // ---- Seats (groups/scheduleparticipant) ----
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSeat_AddsParticipant_InFirstFreeSeatNumber()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 0, gameMasters: 0);
         var first = await AddParticipantAsync(db, "Første", "Deltager");
         var third = await AddParticipantAsync(db, "Tredje", "Deltager");
@@ -443,10 +451,11 @@ public class RunsControllerTests
         Assert.Equal(3, db.RunSeats.Count());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSeat_UpdatesMissingFlags()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 3, gameMasters: 0);
         var gameMaster = await AddParticipantAsync(db);
 
@@ -456,10 +465,11 @@ public class RunsControllerTests
         Assert.False(dto.NeedsPlayers);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSeat_PlayerAboveMinimum_IsAllowedUpToMaximum()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 4, gameMasters: 1);
         var player = await AddParticipantAsync(db);
 
@@ -469,10 +479,11 @@ public class RunsControllerTests
         Assert.Equal(6, db.RunSeats.Count());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSeat_PlayerOnFullRun_IsRefused()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 5, gameMasters: 0);
         var player = await AddParticipantAsync(db);
 
@@ -482,10 +493,11 @@ public class RunsControllerTests
         Assert.Equal(5, db.RunSeats.Count());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSeat_GameMasterWhenEnoughGameMasters_IsRefused()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 0, gameMasters: 1);
         var gameMaster = await AddParticipantAsync(db);
 
@@ -494,10 +506,11 @@ public class RunsControllerTests
         Assert.IsType<ConflictObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSeat_GameMasterOnActivityWithoutGameMasters_IsRefused()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = NewActivity();
         activity.GameMastersPerTeam = 0;
         var run = await AddRunWithSeatsAsync(db, players: 0, gameMasters: 0, activity);
@@ -508,11 +521,12 @@ public class RunsControllerTests
         Assert.IsType<ConflictObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSeat_ParticipantAlreadyOnRun_IsRefused()
     {
         // The previous system pladser has a unique key on (hold_id, deltager_id), also across roles
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 0, gameMasters: 0);
         var participant = await AddParticipantAsync(db);
         await AddSeatAsync(db, run, participant, RunSeatRole.Player, 1);
@@ -523,11 +537,12 @@ public class RunsControllerTests
         Assert.Single(db.RunSeats);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSeat_ParticipantOnAnotherRunOfTheSameSchedule_IsAllowed()
     {
         // The previous system doesn't check this on the server; the drag-and-drop page moves participants between teams
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var schedule = await AddScheduleAsync(db, NewActivity(fillsRoom: false));
         var room = (await AddRoomsAsync(db, 1))[0];
         var firstRun = await AddRunAsync(db, schedule, room, number: 1);
@@ -541,7 +556,7 @@ public class RunsControllerTests
         Assert.Equal(2, db.RunSeats.Count(s => s.ParticipantId == participant.Id));
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData("valid", true)]
     [InlineData("no wish", false)]
     [InlineData("wrong role", false)]
@@ -553,7 +568,8 @@ public class RunsControllerTests
     [InlineData("cancelled schedule", false)]
     public async Task AssignFromWishlist_RequiresAStillEligibleSignup(string mode, bool canAssign)
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = NewActivity();
         activity.IsTimeExclusive = true;
         var schedule = await AddScheduleAsync(db, activity);
@@ -602,10 +618,11 @@ public class RunsControllerTests
         Assert.Equal(canAssign, await db.RunSeats.AnyAsync(s => s.RunId == run.Id, Ct));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSeat_UnknownParticipant_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 0, gameMasters: 0);
 
         var result = await CreateController(db).CreateSeat(run.Id, new CreateRunSeatDto(999, RunSeatRole.Player));
@@ -613,10 +630,11 @@ public class RunsControllerTests
         Assert.IsType<NotFoundObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSeat_UnknownRun_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var participant = await AddParticipantAsync(db);
 
         var result = await CreateController(db).CreateSeat(999, new CreateRunSeatDto(participant.Id, RunSeatRole.Player));
@@ -624,10 +642,11 @@ public class RunsControllerTests
         Assert.IsType<NotFoundObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSeat_UndefinedRole_ReturnsBadRequest()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 0, gameMasters: 0);
         var participant = await AddParticipantAsync(db);
 
@@ -637,12 +656,13 @@ public class RunsControllerTests
         Assert.Empty(db.RunSeats);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(RunSeatRole.Player, RunSeatRole.GameMaster)]
     [InlineData(RunSeatRole.GameMaster, RunSeatRole.Player)]
     public async Task PickerCanAssignADifferentRoleWithoutChangingTheSignup(RunSeatRole signupRole, RunSeatRole role)
     {
-        await using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, 0, 0);
         var participant = await AddParticipantAsync(db);
         db.ScheduleSignups.Add(
@@ -668,10 +688,11 @@ public class RunsControllerTests
         Assert.Equal(signupRole, (await db.ScheduleSignups.SingleAsync(Ct)).Role);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task PromoteToGameMaster_ChangesTheExistingSeatInPlace_AndPreservesSignup()
     {
-        await using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, 1, 0);
         var oldSeat = await db.RunSeats.AsNoTracking().SingleAsync(Ct);
         db.ScheduleSignups.Add(
@@ -698,12 +719,13 @@ public class RunsControllerTests
         Assert.Equal(seat, Assert.Single(repeated.Seats));
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(true, false)]
     [InlineData(false, true)]
     public async Task PromoteToGameMaster_RefusesFullOrCancelledTeam(bool hasGameMaster, bool cancelled)
     {
-        await using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, 1, hasGameMaster ? 1 : 0);
         if (cancelled)
         {
@@ -717,10 +739,11 @@ public class RunsControllerTests
         Assert.Equal(RunSeatRole.Player, player.Role);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task PromoteToGameMaster_CanSwapWithAnExplicitIncumbentWithoutChangingSeatsOrWishes()
     {
-        await using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = NewActivity();
         activity.GameMastersPerTeam = 2;
         var run = await AddRunWithSeatsAsync(db, 1, 2, activity);
@@ -746,7 +769,7 @@ public class RunsControllerTests
         Assert.All(before, seat => Assert.Equal(seat.Role, after[seat.ParticipantId]));
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData("other team")]
     [InlineData("same person")]
     [InlineData("already promoted")]
@@ -754,7 +777,8 @@ public class RunsControllerTests
     [InlineData("vacancy")]
     public async Task PromoteToGameMaster_RefusesStaleOrOutOfScopeSwaps(string mode)
     {
-        await using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = NewActivity();
         var run = await AddRunWithSeatsAsync(db, 1, 1, activity);
         var membership = await db.RunSeats.OrderBy(seat => seat.SeatNumber).ToListAsync(Ct);
@@ -779,10 +803,11 @@ public class RunsControllerTests
         Assert.Equal(new[] { RunSeatRole.GameMaster, RunSeatRole.Player }, membership.Select(seat => seat.Role));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task DeleteSeat_RemovesParticipant_AndUpdatesMissingFlags()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 3, gameMasters: 0);
         var leaving = db.RunSeats.First(s => s.RunId == run.Id).ParticipantId;
 
@@ -793,10 +818,11 @@ public class RunsControllerTests
         Assert.Equal(2, db.RunSeats.Count());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task DeleteSeat_ParticipantNotOnRun_IsNotAnError()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 1, gameMasters: 0);
         var outsider = await AddParticipantAsync(db);
 
@@ -806,10 +832,11 @@ public class RunsControllerTests
         Assert.Single(db.RunSeats);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task DeleteSeat_UnknownParticipant_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 1, gameMasters: 0);
 
         var result = await CreateController(db).DeleteSeat(run.Id, 999);
@@ -820,10 +847,11 @@ public class RunsControllerTests
 
     // ---- Update (hold/edit) ----
 
-    [Fact]
+    [PostgresFact]
     public async Task GetAvailableRooms_ListsCurrentRoomFirst_ThenFreeRoomsInIdOrder()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var rooms = await AddRoomsAsync(db, 4);
         var other = await AddScheduleAsync(db, NewActivity("Optager lokale 2"));
         await AddRunAsync(db, other, rooms[1]);
@@ -837,10 +865,11 @@ public class RunsControllerTests
         Assert.Equal(new[] { rooms[2].Id, rooms[0].Id, rooms[3].Id }, ids);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task GetAvailableRooms_ListsCurrentRoomOnce_WhenActivityDoesNotFillIt()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var rooms = await AddRoomsAsync(db, 2);
         var schedule = await AddScheduleAsync(db, NewActivity(fillsRoom: false));
         var run = await AddRunAsync(db, schedule, rooms[0]);
@@ -852,10 +881,11 @@ public class RunsControllerTests
         Assert.Equal(new[] { rooms[0].Id, rooms[1].Id }, ids);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_MovesRunToFreeRoom()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var rooms = await AddRoomsAsync(db, 2);
         var schedule = await AddScheduleAsync(db);
         var run = await AddRunAsync(db, schedule, rooms[0]);
@@ -866,10 +896,11 @@ public class RunsControllerTests
         Assert.Equal(rooms[1].Id, (await db.Runs.AsNoTracking().SingleAsync(Ct)).RoomId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_KeepingTheCurrentRoom_IsAllowed()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var room = (await AddRoomsAsync(db, 1))[0];
         var schedule = await AddScheduleAsync(db);
         var run = await AddRunAsync(db, schedule, room);
@@ -879,11 +910,12 @@ public class RunsControllerTests
         Assert.IsType<OkObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_OccupiedRoom_IsRefused()
     {
         // The previous system only offers free rooms in the form; Fastasys also checks it on the server
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var rooms = await AddRoomsAsync(db, 2);
         var other = await AddScheduleAsync(db, NewActivity("Optager lokale 2"));
         await AddRunAsync(db, other, rooms[1]);
@@ -896,10 +928,11 @@ public class RunsControllerTests
         Assert.Equal(rooms[0].Id, (await db.Runs.AsNoTracking().SingleAsync(r => r.Id == run.Id, Ct)).RoomId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_UnknownRoom_IsRefused()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var room = (await AddRoomsAsync(db, 1))[0];
         var schedule = await AddScheduleAsync(db);
         var run = await AddRunAsync(db, schedule, room);
@@ -909,10 +942,11 @@ public class RunsControllerTests
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_UnknownRun_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var room = (await AddRoomsAsync(db, 1))[0];
 
         var result = await CreateController(db).Update(999, new UpdateRunDto(room.Id));
@@ -922,10 +956,11 @@ public class RunsControllerTests
 
     // ---- Delete (hold/slet, hold/ajaxdeletegroup) ----
 
-    [Fact]
+    [PostgresFact]
     public async Task Delete_EmptyRun_IsRemoved()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 0, gameMasters: 0);
 
         var result = await CreateController(db).Delete(run.Id);
@@ -934,11 +969,12 @@ public class RunsControllerTests
         Assert.Empty(db.Runs);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Delete_RunWithParticipants_WithoutRemovingThem_IsRefused()
     {
         // The previous system: without "override" the seats' foreign key makes the delete fail
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 2, gameMasters: 1);
 
         var result = await CreateController(db).Delete(run.Id);
@@ -948,10 +984,11 @@ public class RunsControllerTests
         Assert.Equal(3, db.RunSeats.Count());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Delete_RunWithParticipants_RemovingThem_DeletesSeatsAndRun()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var run = await AddRunWithSeatsAsync(db, players: 2, gameMasters: 1);
         var participants = db.Participants.Count();
 
@@ -963,10 +1000,11 @@ public class RunsControllerTests
         Assert.Equal(participants, db.Participants.Count());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Delete_UnknownId_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
 
         var result = await CreateController(db).Delete(999);
 

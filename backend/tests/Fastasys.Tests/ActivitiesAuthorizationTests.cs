@@ -10,9 +10,10 @@ namespace Fastasys.Tests;
 
 // The previous system: every activity admin page requires a logged-in user whose role grants the Activity controller method.
 // Fastasys maps that onto the activity_view / activity_edit privileges.
-public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
+public class ActivitiesAuthorizationTests(PostgresHttpFixture fixture) : IClassFixture<PostgresHttpFixture>
 {
-    private readonly TestHelper _testHelper = new(factory);
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory => fixture.Factory;
+    private TestHelper _testHelper => new(factory);
 
     private static T NewActivity<T>(string title)
         where T : ActivityFieldsDto, new() =>
@@ -34,7 +35,7 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
             AutoSignupCategory = AutoSignupCategory.None,
         };
 
-    [Fact]
+    [PostgresFact]
     public async Task Anonymous_CannotListActivities()
     {
         var client = factory.CreateClient();
@@ -44,7 +45,7 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UserWithoutActivityPrivilege_IsForbidden()
     {
         var client = await _testHelper.CreateClientWithPrivilegeAsync("participant_view");
@@ -54,7 +55,7 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task ViewPrivilege_CanRead_ButNotWrite()
     {
         var client = await _testHelper.CreateClientWithPrivilegeAsync("activity_view");
@@ -71,7 +72,7 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
         Assert.Equal(HttpStatusCode.Forbidden, delete.StatusCode);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task EditPrivilege_CanCreateReadUpdateAndDelete()
     {
         var client = await _testHelper.CreateClientWithPrivilegeAsync("activity_edit");
@@ -95,7 +96,7 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
         Assert.Equal(HttpStatusCode.OK, delete.StatusCode);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Activity_EnumsAreSerializedAsNames()
     {
         var client = await _testHelper.CreateClientWithPrivilegeAsync(["activity_edit", "team_assignment_edit"]);
@@ -121,7 +122,7 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
         Assert.Equal("None", json.RootElement.GetProperty("autoSignupCategory").GetString());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task ActivityEditorCannotReadOrOverwriteKarmaWithoutTeamPlacement()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -156,7 +157,7 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
         Assert.Equal("Ny titel", (await scheduler.GetFromJsonAsync<ActivityDto>(url, ct))!.Title);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Activity_HasNoMaximumAge()
     {
         // Agreed deviation: the previous system had a maximum age (activityageranges 'max'); Fastasys only keeps the minimum.
@@ -182,7 +183,7 @@ public class ActivitiesAuthorizationTests(TestWebApplicationFactory factory) : I
     }
 
     // The previous system shows the activity page's signup tables to everyone who may see the activity page
-    [Fact]
+    [PostgresFact]
     public async Task SignupTables_AreOpenToTheActivityViewRight()
     {
         var ct = TestContext.Current.CancellationToken;

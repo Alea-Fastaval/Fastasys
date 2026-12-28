@@ -68,8 +68,8 @@ public class ParticipantsControllerTests
             new FakeAuthorization(canEdit, mayViewActivities),
             logger ?? NullLogger<ParticipantsController>.Instance,
             Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd }),
-            new SaveParticipant(db, ParticipantModuleTestServices.Resolve<IActivityGameLookup>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)),
-            new DeleteParticipant(db, ParticipantModuleTestServices.Resolve<IActivityParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<IHeroParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db)),
+            new SaveParticipant(new InMemoryProfileStore(db), ParticipantModuleTestServices.Resolve<IProfileValidationFacts>(db)),
+            new DeleteParticipant(db, ParticipantModuleTestServices.Resolve<IActivityRunWrites>(db), ParticipantModuleTestServices.Resolve<IActivityWishWrites>(db), new ParticipantDocumentTestServices(db), new ParticipantCoreTestServices(db), ParticipantModuleTestServices.Resolve<IHeroParticipantRemoval>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db)),
             ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db), ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions { Start = conventionStart, SignupEnd = signupEnd })), ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db), ParticipantModuleTestServices.Resolve<IWearOrderFacts>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db), ParticipantModuleTestServices.Resolve<IHeroAvailabilityFacts>(db), ParticipantModuleTestServices.Resolve<IActivityProgrammeFacts>(db), ParticipantModuleTestServices.Resolve<IHeroShiftFacts>(db));
 
     private static CreateParticipantDto ValidCreate() => new()
@@ -1414,6 +1414,30 @@ public class ParticipantsControllerTests
         Assert.IsType<OkObjectResult>(await CreateController(db).Delete(1));
 
         Assert.Equal([2], db.ParticipantWearOrders.Select(o => o.ParticipantId));
+    }
+
+
+    [PostgresFact]
+    public async Task Delete_DoesNotLeaveAnUnresolvedHostedInvoiceWithoutItsParticipant()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await AddAsync(db, 1, p => p.IsAnnulled = true);
+        db.Payments.Add(new Payment
+        {
+            ParticipantId = 1,
+            TransactionId = "FS-pending",
+            PaymentProvider = "ForeningLet",
+            ProviderAccountReference = "fixture",
+            ProviderInvoiceId = "123",
+            Amount = 600
+        });
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        Assert.IsType<ConflictObjectResult>(await CreateController(db).Delete(1));
+        Assert.Single(await db.Participants.AsNoTracking().ToListAsync(ct));
+        Assert.Single(await db.Payments.AsNoTracking().ToListAsync(ct));
     }
 
     [Fact]

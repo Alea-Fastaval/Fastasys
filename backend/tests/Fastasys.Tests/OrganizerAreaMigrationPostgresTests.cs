@@ -1,3 +1,4 @@
+using Fastasys.Modules.Finance.Persistence;
 using Fastasys.Modules.OrganizerAreas.Persistence;
 using OrganizerArea = Fastasys.Modules.OrganizerAreas.Persistence.OrganizerArea;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
@@ -46,8 +47,9 @@ public class OrganizerAreaMigrationPostgresTests
         await migrator.MigrateAsync(cancellationToken: ct);
         Assert.Empty(await db.Database.GetPendingMigrationsAsync(ct));
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Empty(await db.FestivalBudgets.ToArrayAsync(ct));
-        Assert.Empty(await db.FestivalReceipts.ToArrayAsync(ct));
+        await using var financeDb = new FinanceDbContext(database.FinanceOptions);
+        Assert.Empty(await financeDb.FestivalBudgets.ToArrayAsync(ct));
+        Assert.Empty(await financeDb.FestivalReceipts.ToArrayAsync(ct));
 
         await calendarDb.Database.MigrateAsync(ct);
         Assert.Empty(await calendarDb.Database.GetPendingMigrationsAsync(ct));

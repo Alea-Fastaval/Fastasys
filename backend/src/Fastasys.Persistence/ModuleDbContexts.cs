@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +36,24 @@ public static class ModuleDbContexts
     }
 
     private sealed record ModuleMigration(Func<IServiceProvider, CancellationToken, Task> Apply);
+
+    public static async Task<TContext> EnlistPostgresAsync<TContext>(DbTransaction transaction,
+        Func<DbContextOptions<TContext>, TContext> create, CancellationToken ct) where TContext : DbContext
+    {
+        if (transaction.Connection is not { } connection)
+            throw new InvalidOperationException("The shared PostgreSQL transaction must be active.");
+        var context = create(new DbContextOptionsBuilder<TContext>().UseNpgsql(connection).Options);
+        try
+        {
+            await context.Database.UseTransactionAsync(transaction, ct);
+            return context;
+        }
+        catch
+        {
+            await context.DisposeAsync();
+            throw;
+        }
+    }
 
     public static void ConfigurePostgres(DbContextOptionsBuilder options, string connectionString, string historyTable) =>
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable(historyTable));

@@ -60,7 +60,8 @@ public record SignupConfirmResponseDto(
     SignupSubmitResultDto Result,
     SignupInfoDto? Info,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentLink = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PaymentSimulation = false
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PaymentSimulation = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ConfirmationQueued = false
 );
 
 // api/signup/load's request (the previous system: id and pass): the participant's number or e-mail address, and their password

@@ -80,7 +80,7 @@ Development startup applies pending migrations and seeds development data. Produ
 
 ## Database migrations
 
-EF Core migrations are committed with their owning context. The legacy stream lives in `backend/src/Fastasys.ApiService/Data/Migrations/`; AnnualCalendar owns its subsequent migrations in `backend/src/Fastasys.Modules.AnnualCalendar/Migrations/` with a separate history table. Both use the same PostgreSQL database and existing schema.
+EF Core migrations are committed with their owning context. The legacy stream lives in `backend/src/Fastasys.ApiService/Data/Migrations/`; each of the 17 extracted domain projects owns subsequent migrations in its module directory and a separate history table. All contexts use the same PostgreSQL database and existing schema. The original API migration history is preserved for fresh installs and upgrades. Host read projections of module-owned tables are excluded from central migrations; new writes and schema changes belong to the owning module.
 
 After changing the EF model, create and inspect a migration inside the Dev Container:
 
@@ -90,7 +90,7 @@ dotnet tool run dotnet-ef migrations add DescriptiveChangeName --context Fastasy
 dotnet tool run dotnet-ef migrations add DescriptiveChangeName --context AnnualCalendarDbContext --project backend/src/Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --output-dir Migrations
 ```
 
-The single Compose migrations job runs the published API with `--migrate-database` and applies the legacy context first and then AnnualCalendar. Development startup uses the same explicit order. Do not run only the module history on a fresh database; the historical API migration creates the original calendar table. For an actual deployment pipeline, generate a reviewed idempotent SQL artifact or a migration bundle and run it as a dedicated job with a schema-deployment identity; do not grant the runtime API schema-changing permissions.
+The single Compose migrations job runs the published API with `--migrate-database` and applies the legacy context first, followed by every registered module context in dependency order. Development startup and PostgreSQL test provisioning use the same registration order. Do not run only a module history on a fresh database; historical API migrations create its original tables. For an actual deployment pipeline, generate a reviewed idempotent SQL artifact or a migration bundle and run it as a dedicated job with a schema-deployment identity; do not grant the runtime API schema-changing permissions.
 
 ## Staging environment
 
@@ -99,7 +99,7 @@ Use the [staging deployment and verification runbook](docs/staging-environment.m
 ## Initialize signup definitions in staging or production
 
 The signup editor needs its form pages and configuration modules even while public registration is closed. Review the
-versioned JSON under `backend/src/Fastasys.ApiService/Data/Seed/Signup/` for the target event before publishing it:
+versioned JSON under `backend/src/Fastasys.Modules.Signup/Data/Seed/Signup/` for the target event before publishing it:
 the existing public signup API can read these definitions even while it refuses registration submissions.
 
 After applying the database migrations, run the following one-time command using the matching API image, in the

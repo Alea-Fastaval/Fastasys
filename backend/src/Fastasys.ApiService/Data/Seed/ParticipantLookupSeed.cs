@@ -7,14 +7,8 @@ namespace Fastasys.ApiService.Data.Seed;
 public static class ParticipantLookupSeed
 {
     // Only Arrangør is an organizer category, as in the previous system after migration 1035
-    public static readonly ParticipantCategory[] Categories =
-    [
-        new() { Id = ParticipantCategory.ParticipantId, Name = "Deltager" },
-        new() { Id = ParticipantCategory.OrganizerId, Name = "Arrangør", IsOrganizer = true },
-        new() { Id = ParticipantCategory.JuniorId, Name = "Junior" },
-        new() { Id = ParticipantCategory.ParentId, Name = "Forældre" },
-        new() { Id = 5, Name = "Freeloader" },
-    ];
+    public static readonly ParticipantCategory[] Categories = ParticipantCategorySeed.Rows
+        .Select(row => new ParticipantCategory { Id = row.Id, Name = row.Name, IsOrganizer = row.IsOrganizer }).ToArray();
 
     public static readonly OrganizerArea[] OrganizerAreas = OrganizerAreaSeed.Rows
         .Select(row => new OrganizerArea { Id = row.Id, NameDanish = row.NameDanish }).ToArray();

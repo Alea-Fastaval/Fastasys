@@ -1,3 +1,4 @@
+using Fastasys.Modules.Rooms;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Rooms.Catalog;
 using Fastasys.ApiService.Modules.Rooms.Contracts;
@@ -44,9 +45,9 @@ internal sealed class RoomCatalog(FastasysDbContext db) : IRoomBookingFacts, IRo
 public static class RoomsModule
 {
     public static IServiceCollection AddRoomsModule(this IServiceCollection services) =>
-        services.AddScoped<IRoomBookingFacts, RoomCatalog>()
+        services.AddRoomsPersistence()
+            .AddScoped<IRoomBookingFacts, RoomCatalog>()
             .AddScoped<IRoomLodgingFacts, RoomCatalog>()
             .AddScoped<IRoomActivityProjection, RoomActivityProjection>()
-            .AddScoped<IRoomLodgingImpact, RoomLodgingImpact>()
-            .AddScoped<SaveRoom>();
+            .AddScoped<IRoomLodgingImpact, RoomLodgingImpact>();
 }

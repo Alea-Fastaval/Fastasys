@@ -1,10 +1,10 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { CheckInApi } from '@features/check-in/public-api';
 import { Button } from '@shared/components';
 import { Component, inject, signal, input, output } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Participant, ParticipantCheckInDto } from '@shared/types';
 import { TranslatePipe } from '@shared/pipes';
-import { TranslationService } from '@shared/services';
+import { AuthService, TranslationService } from '@shared/services';
 import { priceText } from '@features/payments/public-api';
 
 // One of the buttons at the top of the previous system participant page
@@ -98,6 +98,8 @@ export function participantActions(p: Participant): ParticipantAction[] {
 export class ParticipantActionsComponent {
   private readonly api = inject(CheckInApi);
   private readonly translation = inject(TranslationService);
+  private readonly auth = inject(AuthService);
+  private readonly http = inject(HttpClient);
 
   public readonly participant = input.required<Participant>();
   // After a check-in, so the page loads the participant again
@@ -108,17 +110,66 @@ export class ParticipantActionsComponent {
   // back)
   public readonly outstanding = signal<number | null>(null);
   public readonly message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
+  public readonly resendStatus = signal<'Sent' | 'ReviewRequired' | null>(null);
 
   public actions(): ParticipantAction[] {
     return participantActions(this.participant());
   }
 
   public isPorted(action: ParticipantAction): boolean {
+    if (action === 'sendSignupEmail')
+      return (
+        this.auth.hasPrivilege('signup_form_edit', 'send_participant_email_edit') &&
+        this.participant().details?.isAnnulled === false
+      );
     return PORTED_ACTIONS.includes(action);
   }
 
   public run(action: ParticipantAction): void {
     if (action === 'checkIn') this.startCheckIn();
+    if (action === 'sendSignupEmail' && this.isPorted(action)) this.startResend();
+  }
+
+  private startResend(): void {
+    if (this.busy() || this.resendStatus()) return;
+    this.busy.set(true);
+    this.message.set(null);
+    this.http.get<{ state: string }>(`/api/management/signup-confirmations/${this.participant().id}/status`).subscribe({
+      next: result => {
+        this.busy.set(false);
+        if (result.state === 'Sent' || result.state === 'ReviewRequired') this.resendStatus.set(result.state);
+        else this.message.set({ type: 'error', text: this.translation.translate('participants.signupEmail.notReady') });
+      },
+      error: () => {
+        this.busy.set(false);
+        this.message.set({ type: 'error', text: this.translation.translate('participants.signupEmail.notReady') });
+      },
+    });
+  }
+
+  public cancelResend(): void {
+    this.resendStatus.set(null);
+  }
+
+  public confirmResend(): void {
+    const status = this.resendStatus();
+    if (!status || this.busy()) return;
+    this.resendStatus.set(null);
+    this.busy.set(true);
+    this.http
+      .post(`/api/management/signup-confirmations/${this.participant().id}/resend`, {
+        acknowledgeUncertainDelivery: status === 'ReviewRequired',
+      })
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.message.set({ type: 'success', text: this.translation.translate('participants.signupEmail.queued') });
+        },
+        error: () => {
+          this.busy.set(false);
+          this.message.set({ type: 'error', text: this.translation.translate('participants.signupEmail.failed') });
+        },
+      });
   }
 
   // "Deltageren skal betale 150 DKK ekstra" / "Deltageren skal have 150 DKK tilbage"

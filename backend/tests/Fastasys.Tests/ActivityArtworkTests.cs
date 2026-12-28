@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Fastasys.ApiService.Modules.Activities.Artwork;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Net.Http.Json;
@@ -8,13 +9,15 @@ using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
-public sealed class ActivityArtworkTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
+public sealed class ActivityArtworkTests(PostgresHttpFixture fixture) : IClassFixture<PostgresHttpFixture>
 {
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory => fixture.Factory;
+
     private static readonly byte[] Png = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
     );
 
-    [Fact]
+    [PostgresFact]
     public async Task PrivateCoverCanOnlyBeReadByActivityViewersAndChangedByEditors()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -51,9 +54,17 @@ public sealed class ActivityArtworkTests(TestWebApplicationFactory factory) : IC
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.DeleteAsync(path, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await editor.DeleteAsync(path, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await viewer.GetAsync(path + "/content", ct)).StatusCode);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+        var target = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var audit = await db.AuditEntries.Where(row => row.TargetType == "activityArtwork" && row.TargetId == target)
+            .OrderBy(row => row.Id).ToArrayAsync(ct);
+        Assert.Equal(new[] { "create", "delete" }, audit.Select(row => row.Action));
+        Assert.All(audit, row => Assert.Null(row.ChangedFields));
+
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task PublicCoverIsExplicitlyOptedInAndImmediatelyPrivateWhenActivityBecomesHidden()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -89,7 +100,7 @@ public sealed class ActivityArtworkTests(TestWebApplicationFactory factory) : IC
         Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync(Public(id) + "/content", ct)).StatusCode);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task InvalidReplacementDoesNotOverwritePriorArtwork()
     {
         var ct = TestContext.Current.CancellationToken;

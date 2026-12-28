@@ -1,6 +1,5 @@
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Modules.Food.Contracts;
 
 namespace Fastasys.ApiService.Data;
 
@@ -133,8 +132,6 @@ public static class DbSeeder
         SeedRole(db, "Full Read-only", "All reading privileges", [.. requiredPrivileges.Select(x => x.Item2).Where(x => x.EndsWith("_view") && x is not ("sales_outlet_view" or "budget_area_view" or "email_template_view" or "syslog_view" or "audit_log_view"))]);
         SeedRole(db, "Accounting", "Accounting and budget", []);
 
-        SignupFormSeed.Seed(db);
-
         // Default Admin User with the special admin role
         var adminUser = db.Users.FirstOrDefault(u => u.Username == "admin");
         if (adminUser == null)
@@ -164,142 +161,6 @@ public static class DbSeeder
 
         // Demo Data Seeding
         var seedDemo = !db.Participants.Any();
-        if (seedDemo)
-        {
-            var p1 = new Participant
-            {
-                FirstName = "Mads",
-                LastName = "Hansen",
-                Email = "mads@example.invalid",
-                PhoneNumber = "12345678",
-                BirthDate = new DateOnly(1995, 5, 12),
-                AddressLine1 = "Vestergade 12",
-                ZipCode = "8000",
-                City = "Aarhus",
-                CheckedInAt = DateTime.UtcNow.AddHours(-2)
-            };
-
-            var p2 = new Participant
-            {
-                FirstName = "Sofie",
-                LastName = "Nielsen",
-                Email = "sofie@example.invalid",
-                PhoneNumber = "87654321",
-                BirthDate = new DateOnly(1998, 9, 24),
-                AddressLine1 = "Nørrebrogade 45",
-                ZipCode = "2200",
-                City = "København N",
-                CategoryId = ParticipantCategory.OrganizerId
-            };
-
-            db.Participants.AddRange(p1, p2);
-
-            // Demo Activities
-            var act1 = new Activity
-            {
-                Title = "Skygger over Fastaval",
-                TitleEnglish = "Shadows Over Fastaval",
-                DescriptionDanish = "Et stemningsfuldt rædselsscenarie i 1920'ernes Arkham.",
-                DescriptionEnglish = "An immersive horror scenario set in 1920s Arkham.",
-                Author = "Lars Jensen",
-                Type = ActivityType.Scenario,
-                DurationHours = 4,
-                MinPlayersPerTeam = 3,
-                MaxPlayersPerTeam = 5,
-                GameMastersPerTeam = 1,
-                Price = 30,
-                MinAge = 15,
-                KarmaType = KarmaType.Big,
-                PlayerLanguage = ActivityLanguage.Danish,
-                GameMasterLanguage = ActivityLanguage.DanishAndEnglish
-            };
-
-            var act2 = new Activity
-            {
-                Title = "Fastaval Brætspilsmesterskab",
-                TitleEnglish = "Fastaval Board Game Championship",
-                DescriptionDanish = "Turnering i klassiske strategispil.",
-                DescriptionEnglish = "Competitive board gaming tournament featuring strategy classics.",
-                Author = "Fastaval Board Game Team",
-                Type = ActivityType.BoardGame,
-                DurationHours = 3,
-                MinPlayersPerTeam = 4,
-                MaxPlayersPerTeam = 16,
-                GameMastersPerTeam = 1,
-                Price = 20,
-                MaxSignups = 64,
-                IsReplayable = true,
-                KarmaType = KarmaType.Small,
-                PlayerLanguage = ActivityLanguage.DanishAndEnglish,
-                GameMasterLanguage = ActivityLanguage.DanishAndEnglish
-            };
-
-            db.Activities.AddRange(act1, act2);
-
-            // Demo Hero Force Shifts
-            var heroForceCategory = new HeroForceCategory
-            {
-                Name = "Info Desk",
-                Description = "Information desk and check-in shifts",
-                ColorHex = "#3f51b5"
-            };
-            db.HeroForceCategories.Add(heroForceCategory);
-            db.SaveChanges();
-
-            var shift1 = new HeroForceShift
-            {
-                CategoryId = heroForceCategory.Id,
-                Title = "Info Desk Morning Shift",
-                Description = "Help participants check in and answer questions.",
-                StartTime = DateTime.UtcNow.AddDays(1).AddHours(8),
-                EndTime = DateTime.UtcNow.AddDays(1).AddHours(12),
-                MaxParticipants = 2
-            };
-
-            db.HeroForceShifts.Add(shift1);
-
-            // Demo Food Types
-            db.FoodTypes.AddRange(
-                new FoodType { Name = "Morgenmad", NameEnglish = "Breakfast", Price = 45.00m, IsActive = true, MealPeriod = MealPeriod.Breakfast, Diet = FoodDiet.Standard },
-                new FoodType { Name = "Aftensmad (Kød)", NameEnglish = "Dinner (Meat)", Price = 85.00m, IsActive = true, MealPeriod = MealPeriod.Dinner, Diet = FoodDiet.Standard },
-                new FoodType { Name = "Aftensmad (Vegansk)", NameEnglish = "Dinner (Vegan)", Price = 85.00m, IsActive = true, MealPeriod = MealPeriod.Dinner, Diet = FoodDiet.Vegan }
-            );
-
-            // Demo Wear Types: a hoodie in the seeded sizes S-XL (attributes 12-15) and a cap without variants
-            var hoodie = new WearType
-            {
-                NameDanish = "Fastaval Hoodie",
-                NameEnglish = "Fastaval Hoodie",
-                DescriptionDanish = "Varm hoodie med broderet logo",
-                DescriptionEnglish = "Warm hoodie with embroidered logo",
-                Position = 1
-            };
-            hoodie.Prices.Add(new WearPrice { ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 350 });
-            hoodie.Prices.Add(new WearPrice { ParticipantCategoryId = ParticipantCategory.OrganizerId, Price = 300 });
-            foreach (var sizeId in new[] { 12, 13, 14, 15 })
-            {
-                hoodie.VariantAttributes.Add(new WearVariantAttribute { Variant = 0, AttributeId = sizeId });
-            }
-
-            var cap = new WearType
-            {
-                NameDanish = "Fastaval Kasket",
-                NameEnglish = "Fastaval Cap",
-                DescriptionDanish = "Justerbar kasket",
-                DescriptionEnglish = "Adjustable snapback cap",
-                Position = 2
-            };
-            cap.Prices.Add(new WearPrice { ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 120 });
-            db.WearTypes.AddRange(hoodie, cap);
-
-            // Demo Rooms
-            db.Rooms.AddRange(
-                new Room { Name = "Lokale A1", Location = "Bygning A, 1. sal", Capacity = 10, Description = "Quiet RPG room with 1 table and 8 chairs." },
-                new Room { Name = "Brætspilshallen", Location = "Hovedbygningen", Capacity = 100, Description = "Large open hall for board games." }
-            );
-
-            db.SaveChanges();
-        }
         return seedDemo ? adminUser.Id : null;
     }
 

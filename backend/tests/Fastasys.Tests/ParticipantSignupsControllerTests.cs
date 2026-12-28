@@ -14,23 +14,13 @@ namespace Fastasys.Tests;
 // agreed on 2026-11-13.
 public class ParticipantSignupsControllerTests
 {
-    private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // Wednesday 24 March 2027 at the given UTC hour
     private static DateTime Wednesday(int hour) => new(2027, 3, 24, hour, 0, 0, DateTimeKind.Utc);
 
-    private static FastasysDbContext CreateDbContext()
-    {
-        var options = new DbContextOptionsBuilder<FastasysDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-        var context = new FastasysDbContext(options);
-        context.Database.EnsureCreated();
-        return context;
-    }
-
     private static ParticipantSignupsController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<ParticipantSignupsController>.Instance);
+        new(db, NullLogger<ParticipantSignupsController>.Instance, new ActivityWishTestServices(db));
 
     private static T Ok<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
@@ -47,9 +37,9 @@ public class ParticipantSignupsControllerTests
     private static ScheduleSignup Wish(int scheduleId, RunSeatRole role, int priority, int participantId = 1) =>
         new() { ParticipantId = participantId, ScheduleId = scheduleId, Role = role, Priority = priority };
 
-    private static async Task<FastasysDbContext> SeedAsync(Action<FastasysDbContext> setup, bool locked = false)
+    private static async Task<FastasysDbContext> SeedAsync(PostgresTestDatabase database, Action<FastasysDbContext> setup, bool locked = false)
     {
-        var db = CreateDbContext();
+        var db = new FastasysDbContext(database.Options);
         db.Participants.Add(new Participant { Id = 1, FirstName = "Testa", LastName = "Testesen", IsActivityLocked = locked });
         db.Participants.Add(new Participant { Id = 2, FirstName = "Anden", LastName = "Deltager" });
         setup(db);
@@ -66,10 +56,11 @@ public class ParticipantSignupsControllerTests
 
     // --- The edit page's data ---
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_ListsTheWishesByStartAndTheActivitiesThatCanBeSignedUpFor()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 2, "Sent", Wednesday(18));
             AddGame(d, 1, "Tidligt", Wednesday(8));
@@ -98,10 +89,11 @@ public class ParticipantSignupsControllerTests
         Assert.Equal(new SignupScheduleOptionDto(10, Wednesday(8), Wednesday(12)), Assert.Single(page.Activities[0].Schedules));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_RefusesAnUnknownOrActivityLockedParticipant()
     {
-        using var locked = await SeedAsync(_ => { }, locked: true);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var locked = await SeedAsync(database, _ => { }, locked: true);
 
         var unknown = (await CreateController(locked).Get(99)).Result;
         var refused = (await CreateController(locked).Get(1)).Result;
@@ -113,11 +105,12 @@ public class ParticipantSignupsControllerTests
 
     // --- The edit page's "Opdater" ---
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_ReplacesTheWishesAndSavesNewPrioritiesForKeptOnes()
     {
         // Fixed: the previous system kept a kept wish's old priority
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Beholdes", Wednesday(8));
             AddGame(d, 2, "Fjernes", Wednesday(12));
@@ -137,11 +130,12 @@ public class ParticipantSignupsControllerTests
         Assert.Equal([(30, RunSeatRole.Player, 1)], await WishesAsync(db, participantId: 2));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_RefusesTheSameScheduleAndRoleTwice()
     {
         // Fixed: the previous system's page could add the same schedule twice
-        using var db = await SeedAsync(d => AddGame(d, 1, "Spil", Wednesday(8)));
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d => AddGame(d, 1, "Spil", Wednesday(8)));
 
         var result = await CreateController(db).Update(1, new UpdateParticipantSignupsDto(
             [new ParticipantSignupChoiceDto(10, RunSeatRole.Player, 1), new ParticipantSignupChoiceDto(10, RunSeatRole.Player, 2)]));
@@ -150,11 +144,12 @@ public class ParticipantSignupsControllerTests
         Assert.Empty(await WishesAsync(db));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_RefusesANewGameMasterWishForAnActivityWithoutGameMasters()
     {
         // Fixed: the previous system's DeltagereTilmeldinger::setTilmelding dropped it silently
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Uden spilledere", Wednesday(8), gameMasters: 0);
             AddGame(d, 2, "Ændret siden", Wednesday(12), gameMasters: 0);
@@ -171,30 +166,33 @@ public class ParticipantSignupsControllerTests
         Assert.Equal([(20, RunSeatRole.GameMaster, 0)], await WishesAsync(db));
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(RunSeatRole.Player, 0)]
     [InlineData(RunSeatRole.Player, 5)]
     [InlineData((RunSeatRole)7, 1)]
     public async Task Update_RefusesInvalidPrioritiesAndRoles(RunSeatRole role, int priority)
     {
-        using var db = await SeedAsync(d => AddGame(d, 1, "Spil", Wednesday(8)));
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d => AddGame(d, 1, "Spil", Wednesday(8)));
 
         var result = await CreateController(db).Update(1, new UpdateParticipantSignupsDto([new ParticipantSignupChoiceDto(10, role, priority)]));
 
         Assert.IsType<BadRequestObjectResult>(result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_RefusesAnActivityLockedParticipantAndAnUnknownSchedule()
     {
-        using var lockedDb = await SeedAsync(
+        await using var lockedDatabase = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var lockedDb = await SeedAsync(lockedDatabase,
             d =>
             {
                 AddGame(d, 1, "Spil", Wednesday(8));
                 d.ScheduleSignups.Add(Wish(10, RunSeatRole.Player, 1));
             },
             locked: true);
-        using var openDb = await SeedAsync(d => AddGame(d, 1, "Spil", Wednesday(8)));
+        await using var openDatabase = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var openDb = await SeedAsync(openDatabase, d => AddGame(d, 1, "Spil", Wednesday(8)));
 
         // Fixed: the previous system only hid the link; the page itself didn't check the lock
         var locked = await CreateController(lockedDb).Update(1, new UpdateParticipantSignupsDto([]));
@@ -205,10 +203,11 @@ public class ParticipantSignupsControllerTests
         Assert.IsType<BadRequestObjectResult>(unknown);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_WithAnEmptyListRemovesEveryWish()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.ScheduleSignups.AddRange(Wish(10, RunSeatRole.Player, 1), Wish(10, RunSeatRole.GameMaster, 0));
@@ -221,10 +220,11 @@ public class ParticipantSignupsControllerTests
 
     // --- The row dialog ---
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateOne_ChangesThePriorityAndReportsNoConflict()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.ScheduleSignups.Add(Wish(10, RunSeatRole.Player, 1));
@@ -236,10 +236,11 @@ public class ParticipantSignupsControllerTests
         Assert.Equal([(10, RunSeatRole.Player, 3)], await WishesAsync(db));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateOne_GivesAGameMasterWishPriorityOne()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.ScheduleSignups.Add(Wish(10, RunSeatRole.Player, 3));
@@ -250,10 +251,11 @@ public class ParticipantSignupsControllerTests
         Assert.Equal([(10, RunSeatRole.GameMaster, 1)], await WishesAsync(db));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateOne_MovesTheWishToAnotherSchedule()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.Schedules.Add(new Schedule { Id = 11, ActivityId = 1, StartTime = Wednesday(18), EndTime = Wednesday(22) });
@@ -265,11 +267,12 @@ public class ParticipantSignupsControllerTests
         Assert.Equal([(11, RunSeatRole.Player, 2)], await WishesAsync(db));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateOne_RefusesToMoveOntoAWishTheParticipantAlreadyHas()
     {
         // The previous system: "Kan ikke flytte afvikling - deltageren er allerede tilmeldt afviklingen der flyttes til"
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.Schedules.Add(new Schedule { Id = 11, ActivityId = 1, StartTime = Wednesday(18), EndTime = Wednesday(22) });
@@ -282,11 +285,12 @@ public class ParticipantSignupsControllerTests
         Assert.Equal([(10, RunSeatRole.Player, 1), (11, RunSeatRole.Player, 2)], await WishesAsync(db));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateOne_ChangesOnlyTheWishWithThatRole()
     {
         // Fixed: with a game master and a player wish on the same schedule, the previous system's UPDATE hit both
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.ScheduleSignups.AddRange(Wish(10, RunSeatRole.GameMaster, 0), Wish(10, RunSeatRole.Player, 1));
@@ -297,10 +301,11 @@ public class ParticipantSignupsControllerTests
         Assert.Equal([(10, RunSeatRole.Player, 2), (10, RunSeatRole.GameMaster, 0)], await WishesAsync(db));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateOne_RefusesAMissingWishAndAnActivityLockedParticipant()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.ScheduleSignups.Add(Wish(10, RunSeatRole.GameMaster, 1, participantId: 2));
@@ -322,10 +327,11 @@ public class ParticipantSignupsControllerTests
         Assert.Equal("locked", Reason(locked));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateOne_ReportsAConflictWhenTwoPlayerWishesAtTheSameTimeShareAPriority()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Ændres", Wednesday(8));
             AddGame(d, 2, "Samtidig", Wednesday(10));
@@ -340,11 +346,12 @@ public class ParticipantSignupsControllerTests
         Assert.Equal([10, 20], result.Conflicts.Select(c => c.ScheduleId).Order());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateOne_LeavesTouchingSchedulesGameMasterWishesAndPriorityFourOutOfTheConflictCheck()
     {
         // Fixed: the previous system used BETWEEN, so schedules that only touch counted, and it counted game master wishes too
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Ændres", Wednesday(8));
             AddGame(d, 2, "Lige efter", Wednesday(12));
@@ -365,10 +372,11 @@ public class ParticipantSignupsControllerTests
         Assert.Equal("fine", fourth.Status);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdatePriorities_GivesThePlayerWishesOneTwoThreeAndThenFour()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             for (var id = 1; id <= 5; id++) AddGame(d, id, $"Spil {id}", Wednesday(8));
             d.ScheduleSignups.AddRange(
@@ -388,10 +396,11 @@ public class ParticipantSignupsControllerTests
             await WishesAsync(db));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdatePriorities_RefusesAnEmptyListAndSchedulesWithoutAPlayerWish()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.ScheduleSignups.Add(Wish(10, RunSeatRole.GameMaster, 0));
@@ -402,11 +411,12 @@ public class ParticipantSignupsControllerTests
         Assert.IsType<NotFoundObjectResult>(await controller.UpdatePriorities(1, new SignupPrioritiesDto([10])));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Delete_RemovesOnlyTheWishWithThatRole()
     {
         // Fixed: the previous system removed "the first" wish it found on the schedule
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.ScheduleSignups.AddRange(Wish(10, RunSeatRole.GameMaster, 0), Wish(10, RunSeatRole.Player, 1));
@@ -421,10 +431,11 @@ public class ParticipantSignupsControllerTests
         Assert.Equal([(10, RunSeatRole.Player, 1)], await WishesAsync(db));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Delete_RefusesAnActivityLockedParticipant()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.ScheduleSignups.Add(Wish(10, RunSeatRole.Player, 1));

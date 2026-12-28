@@ -6,7 +6,7 @@ This is an isolated, staff-only payment integration while the GoMember API is be
 
 [Official ForeningLet API v1 documentation](https://docs.foreninglet.dk/documentation/danish/api.html) describes HTTPS Basic authentication, creating members and invoices, the one-time card payment window and recorded payments/refunds by posting-date interval.
 
-The pilot creates a synthetic debtor using `POST /api/member?version=1` with a synthetic label and the configured activity ID. It creates a single invoice with the local Fastasys transaction reference in its description, the debtor's internal ID and the outstanding signup amount in DKK units (`POST /api/invoice?version=1`). The invoice response must identify the invoice, echo its description and exact amount and provide an HTTPS checkout link on the documented ForeningLet host/path. No participant name, contact details, dietary information, password or card data is sent to ForeningLet by Fastasys.
+By default the pilot creates a synthetic debtor using `POST /api/member?version=1` with a synthetic label and the configured activity ID. It creates a single invoice with the local Fastasys transaction reference in its description, the debtor's internal ID and the outstanding signup amount in DKK units (`POST /api/invoice?version=1`). The invoice response must identify the invoice, echo its description and exact amount and provide an HTTPS checkout link on the documented ForeningLet host/path. No participant name or contact details are sent by default. For the isolated test account only, `OnlinePaymentPilot__UseParticipantContact=true` opts into the validated first name, last name, email and mobile fields of the explicitly selected test participant. Never enable this for real attendee data without the approved production privacy/payment configuration. Dietary information, participant credentials, card data and unrelated profile fields are never sent.
 
 The database reserves a pending attempt before communicating with the provider; the debtor and invoice IDs are stored separately from the local reference. Repeat requests can retrieve the existing unpaid invoice via `GET /api/invoice/id/{id}?version=1` if its amount remains valid and payment history shows no matching entries. Ambiguous writes are not retried. The stored account reference prevents accidentally reusing an existing invoice when an operator changes account configuration. One outstanding attempt is allowed per participant for the pilot.
 
@@ -21,6 +21,8 @@ The active-Admin status endpoint reads `GET /api/payments/startdate/{from}/endda
    - `OnlinePaymentPilot__Enabled=true`
    - `OnlinePaymentPilot__IsolatedTestAccountConfirmed=true`
    - `OnlinePaymentPilot__TestParticipantId`: the synthetic participant's database ID.
+   - Optional `OnlinePaymentPilot__UseParticipantContact=true`: use only synthetic contact details in the confirmed isolated account.
+   - `OnlinePaymentPilot__ActiveProvider=ForeningLet`: unsupported providers fail closed.
    - `OnlinePaymentPilot__ForeningLet__AccountReference`: a unique non-secret label for the isolated association.
    - `OnlinePaymentPilot__ForeningLet__ActivityId`: the internal test activity ID.
    - `OnlinePaymentPilot__ForeningLet__ApiUsername` and `OnlinePaymentPilot__ForeningLet__ApiPassword`: privately supplied API credentials.
@@ -50,3 +52,26 @@ For a separate local Compose test installation, copy `.env.example` to `.env` an
 - Test cancellation, an unavailable provider, and an exact test payment. Verify the provider's amount, invoice reference, currency semantics and debtor. Reconcile a test refund/fee/payout with the same invoice and confirm the provider's durable transaction IDs and settlement semantics with ForeningLet and finance.
 
 Before production opening: confirm account/currency and provider status semantics, implement independently verified idempotent financial posting against the canonical balance with finance's approval, cover concurrent signup edits/manual payments, refunds and reconciliation, add participant authentication and the public payment link/return UX. The existing public signup is deliberately closed and remains unchanged. This pilot does not close #152 or #239. Local and CI tests use a controlled HTTP handler; they do not prove external payment support or production readiness.
+
+
+### Durable checkout preparation
+
+The owner reserves one hosted attempt across provider and account before performing external writes. It commits explicit member/invoice preparation stages before sending each non-idempotent POST; an interrupted or ambiguous POST requires review and cannot silently create another member or invoice. A previously verified debtor in the same provider account may be reused; contact updates deliberately omit activity IDs to avoid replacing membership assignments. Known invoice IDs survive missing checkout URLs and are looked up rather than replaced. A validated URL is stored using ASP.NET Core Data Protection, with a verification timestamp, and is not included in host projections or logs. If a link is stale or no longer available, the provider's recorded evidence governs review; the row is never automatically cancelled or superseded. The pending lookup also refuses legacy pending attempts in other providers. No payment is posted based on checkout creation or a browser redirect.
+
+Deployment must preserve Data Protection keys for durable bearer capability and protected URLs. Production activation and provider cancellation/settlement semantics remain separate release gates.
+
+### Participant link key persistence and provider/account selection
+
+Compose mounts an API-only persistent Data Protection key directory. Back up these keys securely alongside the database, restrict access to the API's identity, and use a separate key volume for each installation (including staging). Replacing existing ephemeral container keys causes old transient previews to expire; the new persistent ring is required before issuing hosted links. Do not copy staging keys to production. The hosted link purpose is separate from seven-day development-preview tokens; a capability is tied to the latest confirmed signup and current participant password version, not a provider URL. Its default 365-day lifetime is bounded, and expired/revoked links need authenticated reissue by the signup or staff flow. Provider switching does not invalidate a still-valid capability.
+
+For controlled setup, find the actual activity with the read-only `GET /api/activities?version=1` endpoint before using its ID. Use `include_past_settlement=true` only when inspecting historical events. The activity ID is passed at member creation, not the invoice POST; confirm the accounting destination in controlled acceptance. The account reference is a stable non-secret label per provider account, independent of the festival year; never reuse it with credentials for a different account.
+
+### Production participant checkout
+
+The original staff-only pilot remains disabled in production. The separate participant checkout worker is production-capable but fail-closed by default. After integrating the complete implementation and reviewing the account/data-processing configuration, set the API runtime variables in Coolify:
+
+- `FORENINGLET_API_USERNAME`, `FORENINGLET_API_PASSWORD`, `FORENINGLET_ACCOUNT_REFERENCE`, `FORENINGLET_ACTIVITY_ID` for the intended live account and festival activity.
+- `PARTICIPANT_CHECKOUT_ENABLED=true` and `PARTICIPANT_CHECKOUT_PRODUCTION_APPROVED=true` (explicit release gate; never set on a staging installation with live credentials).
+- `PARTICIPANT_CHECKOUT_ACTIVE_PROVIDER=ForeningLet`. Unimplemented providers fail closed.
+
+Registration confirmation queues checkout preparation within the same PostgreSQL transaction, then returns without waiting for any external request. The worker claims a durable lease, reads the current confirmed signup and canonical outstanding balance, calls the provider using only relevant contact fields, and rechecks the signup and amount before exposing a verified URL. The public endpoints authorize the Fastasys capability and poll this local state, not the provider. A changed signup/balance, an ambiguous external write or a still-pending old provider attempt is held for review. A provider URL is not settlement evidence. This change does not itself enable production, dispatch email or post payments.

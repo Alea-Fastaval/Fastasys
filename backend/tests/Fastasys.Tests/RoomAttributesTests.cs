@@ -11,14 +11,16 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace Fastasys.Tests;
 
-public class RoomAttributesTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
+public class RoomAttributesTests(PostgresHttpFixture fixture) : IClassFixture<PostgresHttpFixture>
 {
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory => fixture.Factory;
+
     private const string DefinitionsUrl = "/api/room-attributes";
     private const string RoomsUrl = "/api/rooms";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly RoomFieldsDto Fields = new("A26", "Skolen", 16, "Rum til aktiviteter");
 
-    [Fact]
+    [PostgresFact]
     public async Task SharedCatalogAndRoomAssignmentsRequireRoomPermissions()
     {
         using var anonymous = factory.CreateClient();
@@ -40,7 +42,7 @@ public class RoomAttributesTests(TestWebApplicationFactory factory) : IClassFixt
         }
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CatalogValidatesNamesTypesAndPreventsChangingOrDeletingUsedDefinitions()
     {
         using var editor = await new TestHelper(factory).CreateClientWithPrivilegeAsync("room_edit");
@@ -68,7 +70,7 @@ public class RoomAttributesTests(TestWebApplicationFactory factory) : IClassFixt
         Assert.Equal(HttpStatusCode.NoContent, nowDelete.StatusCode);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task TypedValuesPersistAndUnknownDuplicateOrIncorrectValuesCannotPartiallySave()
     {
         using var editor = await new TestHelper(factory).CreateClientWithPrivilegeAsync("room_edit");
@@ -125,7 +127,7 @@ public class RoomAttributesTests(TestWebApplicationFactory factory) : IClassFixt
         }
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task DropdownOptionsKeepIdentityThroughRenamesAndCannotRemoveUsedOptions()
     {
         using var editor = await new TestHelper(factory).CreateClientWithPrivilegeAsync("room_edit");
@@ -157,7 +159,7 @@ public class RoomAttributesTests(TestWebApplicationFactory factory) : IClassFixt
         Assert.Equal(first.Id, Assert.Single(Assert.Single(rooms!, candidate => candidate.Id == room.Id).Attributes).Value.GetGuid());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task LongTextAndSleepingCapacityAreValidatedAndOldUpdatesPreserveThem()
     {
         using var editor = await new TestHelper(factory).CreateClientWithPrivilegeAsync("room_edit");

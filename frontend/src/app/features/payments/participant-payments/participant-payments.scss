@@ -41,3 +41,25 @@ small {
   display: block;
   color: var(--fs-muted);
 }
+
+.hosted-attempts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--fs-space-2);
+}
+.hosted-attempts li {
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-radius);
+  padding: var(--fs-space-2);
+  display: grid;
+  gap: var(--fs-space-1);
+  overflow-wrap: anywhere;
+}
+.hosted-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--fs-space-1);
+}

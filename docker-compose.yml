@@ -37,6 +37,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=fastasys;Username=fastasys;Password=${POSTGRES_PASSWORD:-fastasys-dev-password}
+      DataProtection__KeyDirectory: /var/lib/fastasys/dpkeys
       TemplateMail__Enabled: ${TEMPLATE_MAIL_ENABLED:-false}
       TemplateMail__Host: ${TEMPLATE_MAIL_HOST:-}
       TemplateMail__Port: ${TEMPLATE_MAIL_PORT:-587}
@@ -44,13 +45,27 @@ services:
       TemplateMail__Password: ${TEMPLATE_MAIL_PASSWORD:-}
       TemplateMail__From: ${TEMPLATE_MAIL_FROM:-}
       TemplateMail__LoginUrl: ${TEMPLATE_MAIL_LOGIN_URL:-}
+      SignupConfirmationMail__DispatchEnabled: ${SIGNUP_CONFIRMATION_DISPATCH_ENABLED:-false}
+      SignupConfirmationMail__PublicBaseUrl: ${SIGNUP_CONFIRMATION_PUBLIC_BASE_URL:-}
+      SignupConfirmationMail__RegistrationUrl: ${SIGNUP_CONFIRMATION_REGISTRATION_URL:-}
+      SignupConfirmationMail__ContactEmail: ${SIGNUP_CONFIRMATION_CONTACT_EMAIL:-}
+      SignupConfirmationMail__IsolatedTestDeliveryConfirmed: ${SIGNUP_CONFIRMATION_ISOLATED_TEST_DELIVERY_CONFIRMED:-false}
       OnlinePaymentPilot__ForeningLet__ApiUsername: ${FORENINGLET_API_USERNAME:-}
       OnlinePaymentPilot__ForeningLet__ApiPassword: ${FORENINGLET_API_PASSWORD:-}
       OnlinePaymentPilot__ForeningLet__AccountReference: ${FORENINGLET_ACCOUNT_REFERENCE:-}
       OnlinePaymentPilot__ForeningLet__ActivityId: ${FORENINGLET_ACTIVITY_ID:-0}
+      ParticipantCheckout__EnableVerifiedReconciliation: ${PARTICIPANT_CHECKOUT_VERIFIED_RECONCILIATION:-false}
+      ParticipantCheckout__Enabled: ${PARTICIPANT_CHECKOUT_ENABLED:-false}
+      ParticipantCheckout__ActiveProvider: ${PARTICIPANT_CHECKOUT_ACTIVE_PROVIDER:-ForeningLet}
+      ParticipantCheckout__IsolatedTestDatabaseConfirmed: ${PARTICIPANT_CHECKOUT_ISOLATED_TEST_DATABASE_CONFIRMED:-false}
+      ParticipantCheckout__IsolatedTestAccountConfirmed: ${PARTICIPANT_CHECKOUT_ISOLATED_TEST_ACCOUNT_CONFIRMED:-false}
       OnlinePaymentPilot__Enabled: ${ONLINE_PAYMENT_PILOT_ENABLED:-false}
       OnlinePaymentPilot__IsolatedTestAccountConfirmed: ${ONLINE_PAYMENT_PILOT_ISOLATED_TEST_ACCOUNT_CONFIRMED:-false}
       OnlinePaymentPilot__TestParticipantId: ${ONLINE_PAYMENT_PILOT_TEST_PARTICIPANT_ID:-0}
+      OnlinePaymentPilot__UseParticipantContact: ${ONLINE_PAYMENT_PILOT_USE_PARTICIPANT_CONTACT:-false}
+      OnlinePaymentPilot__ActiveProvider: ${ONLINE_PAYMENT_PILOT_ACTIVE_PROVIDER:-ForeningLet}
+    volumes:
+      - api-data-protection:/var/lib/fastasys/dpkeys
     depends_on:
       migrations:
         condition: service_completed_successfully
@@ -70,3 +85,4 @@ services:
 
 volumes:
   postgres-data:
+  api-data-protection:

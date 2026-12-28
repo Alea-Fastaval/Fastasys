@@ -15,6 +15,7 @@ using Fastasys.ApiService.Workflows.Programme;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Fastasys.ApiService.Modules.Activities.Runs;
 
@@ -73,7 +74,7 @@ public record CreateRunSeatDto(
 [Route("api/[controller]")]
 [Authorize(Policy = "ActivityView")]
 [AuditChanges]
-public class RunsController(FastasysDbContext db, ILogger<RunsController> logger, KarmaService karma, IRoomBookingFacts roomFacts, ProgrammeConflicts programmeConflicts) : ControllerBase
+public class RunsController(FastasysDbContext db, ILogger<RunsController> logger, KarmaService karma, IRoomBookingFacts roomFacts, ProgrammeConflicts programmeConflicts, IActivityRunWrites writes) : ControllerBase
 {
     // The previous system hold/visalle: every run, in id order
     [HttpGet]
@@ -170,7 +171,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
     public async Task<ActionResult<RunDto>> Create([FromBody] CreateRunDto dto)
     {
         await using var transaction = await ScheduleWriteLock.AcquireAsync(db, dto.ScheduleId);
-        var schedule = await db.Schedules.Include(s => s.Activity).Include(s => s.AdditionalBlocks).FirstOrDefaultAsync(s => s.Id == dto.ScheduleId);
+        var schedule = await db.Schedules.AsNoTracking().Include(s => s.Activity).Include(s => s.AdditionalBlocks).FirstOrDefaultAsync(s => s.Id == dto.ScheduleId);
         if (schedule == null)
             return NotFound(new { message = "Could not find schedule" });
         if (schedule.CancelledAt != null)
@@ -184,18 +185,10 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             || !IsTeamRoomFree(schedule, dto.RoomId, await ScheduleTiming.LoadRoomBookingsAsync(db)))
             return Conflict(new { code = "run_room_unavailable", message = "Room is no longer available" });
 
-        var numbers = await db.Runs.Where(r => r.ScheduleId == schedule.Id).Select(r => r.Number).ToListAsync();
-        var run = new Run
-        {
-            ScheduleId = schedule.Id,
-            Number = RunRules.NextRunNumber(numbers),
-            RoomId = dto.RoomId,
-        };
-
-        db.Runs.Add(run);
+        int runId;
         try
         {
-            await db.SaveChangesAsync();
+            runId = await writes.CreateAsync(schedule.Id, dto.RoomId, transaction?.GetDbTransaction());
         }
         catch (DbUpdateException)
         {
@@ -203,12 +196,12 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             return Conflict(new { message = "Failed to create group" });
         }
 
-        logger.LogInformation("Run {RunId} created by user {UserId}", run.Id, CurrentUserId());
+        logger.LogInformation("Run {RunId} created by user {UserId}", runId, CurrentUserId());
         if (transaction != null)
             await transaction.CommitAsync();
 
-        var created = await LoadRunAsync(run.Id);
-        return CreatedAtAction(nameof(Get), new { id = run.Id }, await ToDtoAsync(created!));
+        var created = await LoadRunAsync(runId);
+        return CreatedAtAction(nameof(Get), new { id = runId }, await ToDtoAsync(created!));
     }
 
     // The previous system hold/edit/:id: offers the run's current room first, then every room free during the schedule
@@ -250,7 +243,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId.Value);
         await ScheduleWriteLock.AcquireRoomsAsync(db);
         var run = await db
-            .Runs.Include(r => r.Schedule)
+            .Runs.AsNoTracking().Include(r => r.Schedule)
                 .ThenInclude(s => s.Activity)
             .Include(r => r.Schedule).ThenInclude(schedule => schedule.AdditionalBlocks)
             .FirstOrDefaultAsync(r => r.Id == id);
@@ -261,8 +254,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         if (!isValid)
             return BadRequest(new { message = error });
 
-        run.RoomId = dto.RoomId;
-        await db.SaveChangesAsync();
+        await writes.UpdateRoomAsync(id, dto.RoomId, transaction?.GetDbTransaction());
 
         logger.LogInformation("Run {RunId} updated by user {UserId}", run.Id, CurrentUserId());
         if (transaction != null)
@@ -278,19 +270,14 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
     [Authorize(Policy = TeamPlacementAccess.Policy)]
     public async Task<IActionResult> Delete(int id, [FromQuery] bool removeParticipants = false)
     {
-        var run = await db.Runs.Include(r => r.Seats).FirstOrDefaultAsync(r => r.Id == id);
+        var run = await db.Runs.AsNoTracking().Include(r => r.Seats).FirstOrDefaultAsync(r => r.Id == id);
         if (run == null)
             return NotFound(new { message = "Run not found" });
 
-        if (run.Seats.Count > 0)
-        {
-            if (!removeParticipants)
-                return Conflict(new { message = "Run has participants and cannot be deleted" });
-            db.RunSeats.RemoveRange(run.Seats);
-        }
+        if (run.Seats.Count > 0 && !removeParticipants)
+            return Conflict(new { message = "Run has participants and cannot be deleted" });
 
-        db.Runs.Remove(run);
-        await db.SaveChangesAsync();
+        await writes.DeleteRunAsync(id, removeParticipants);
 
         logger.LogInformation("Run {RunId} deleted by user {UserId}", id, CurrentUserId());
 
@@ -311,7 +298,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
         await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId.Value, lockProgramme: true);
         var run = await db
-            .Runs.Include(r => r.Schedule)
+            .Runs.AsNoTracking().Include(r => r.Schedule)
                 .ThenInclude(s => s.Activity)
             .Include(r => r.Schedule).ThenInclude(schedule => schedule.AdditionalBlocks)
             .Include(r => r.Seats)
@@ -353,19 +340,9 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         if (!isValid)
             return Conflict(new { message = error });
 
-        db.RunSeats.Add(
-            new RunSeat
-            {
-                RunId = run.Id,
-                SeatNumber = RunRules.NextSeatNumber(run.Seats.Select(s => s.SeatNumber)),
-                Role = dto.Role,
-                ParticipantId = dto.ParticipantId,
-            }
-        );
-
         try
         {
-            await db.SaveChangesAsync();
+            await writes.ApplySeatsAsync([], [], [new RunSeatDraft(run.Id, RunRules.NextSeatNumber(run.Seats.Select(s => s.SeatNumber)), dto.ParticipantId, dto.Role)], transaction?.GetDbTransaction());
         }
         catch (DbUpdateException)
         {
@@ -396,7 +373,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
         await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId.Value);
         var run = await db
-            .Runs.Include(r => r.Schedule)
+            .Runs.AsNoTracking().Include(r => r.Schedule)
                 .ThenInclude(s => s.Activity)
             .Include(r => r.Seats)
             .FirstOrDefaultAsync(r => r.Id == id);
@@ -416,6 +393,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             gameMasterCapacity
         );
 
+        var changes = new List<RunSeatRoleChange>();
         if (replaceGameMasterId is { } incumbentId)
         {
             var incumbent = run.Seats.SingleOrDefault(s => s.ParticipantId == incumbentId);
@@ -423,20 +401,20 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
                 || incumbent?.Role != RunSeatRole.GameMaster)
                 return Conflict(new { message = "The selected game master or team has changed" });
 
-            incumbent.Role = RunSeatRole.Player;
-            seat.Role = RunSeatRole.GameMaster;
+            changes.Add(new(run.Id, incumbent.SeatNumber, incumbent.ParticipantId, RunSeatRole.Player));
+            changes.Add(new(run.Id, seat.SeatNumber, seat.ParticipantId, RunSeatRole.GameMaster));
         }
         else if (seat.Role == RunSeatRole.Player)
         {
             if (!hasOpenGameMasterSeat)
                 return Conflict(new { message = "The run needs no more game masters" });
 
-            seat.Role = RunSeatRole.GameMaster;
+            changes.Add(new(run.Id, seat.SeatNumber, seat.ParticipantId, RunSeatRole.GameMaster));
         }
 
         try
         {
-            await db.SaveChangesAsync();
+            await writes.ApplySeatsAsync([], changes, [], transaction?.GetDbTransaction());
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -464,11 +442,8 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             return NotFound(new { message = "Participant not found" });
         }
 
-        var seat = await db.RunSeats.FirstOrDefaultAsync(s => s.RunId == id && s.ParticipantId == participantId);
-        if (seat != null)
+        if (await writes.RemoveSeatAsync(id, participantId))
         {
-            db.RunSeats.Remove(seat);
-            await db.SaveChangesAsync();
             logger.LogInformation(
                 "Participant {ParticipantId} removed from run {RunId} by user {UserId}",
                 participantId,

@@ -95,7 +95,13 @@
       } @if (detail.status === 'settled') {
       <h2>{{ 'publicPayment.settledTitle' | translate }}</h2>
       <p>{{ 'publicPayment.settled' | translate }}</p>
-      } @else if (startUnknown() || detail.status === 'reviewRequired' || detail.status === 'pending') {
+      } @else if (polling()) {
+      <h2>{{ 'publicPayment.preparingTitle' | translate }}</h2>
+      <p role="status">{{ 'publicPayment.preparing' | translate }}</p>
+      } @else if (detail.status === 'reviewRequired') {
+      <h2>{{ 'publicPayment.reviewRequiredTitle' | translate }}</h2>
+      <p>{{ 'publicPayment.reviewRequired' | translate }}</p>
+      } @else if (startUnknown() || detail.status === 'pending') {
       <h2>{{ 'publicPayment.pendingTitle' | translate }}</h2>
       <p>{{ 'publicPayment.pending' | translate }}</p>
       } @else if (failed()) {

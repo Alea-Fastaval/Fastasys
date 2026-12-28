@@ -1,3 +1,10 @@
+using Microsoft.AspNetCore.DataProtection;
+using Fastasys.Modules.Participants;
+using Fastasys.Modules.Activities;
+using Fastasys.Modules.HeroForce;
+using Fastasys.Modules.Rooms;
+using Fastasys.Modules.Wear;
+using Fastasys.Modules.Food;
 using Fastasys.ApiService.Modules.Activities.Authorization;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Participants;
@@ -33,6 +40,7 @@ builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHand
 builder.Services.AddHostedService<RequestDiagnosticsWriter>();
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IAuditRequest, HttpAuditRequest>();
 builder.Services.AddSingleton<AmountPaidLogInterceptor>();
 
 builder.Services.AddDbContext<FastasysDbContext>((services, options) =>
@@ -68,7 +76,14 @@ builder.Services.AddSignupClientAccess(builder.Configuration);
 // Register custom services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<AccessPreview>();
-builder.Services.AddDataProtection();
+var protection = builder.Services.AddDataProtection();
+// A durable payment link and encrypted checkout outlive a container restart. Isolate keys
+// per deployment (including staging) and store them on the API-only protected volume.
+if (builder.Configuration["DataProtection:KeyDirectory"] is { Length: > 0 } keyDirectory)
+{
+    protection.PersistKeysToFileSystem(new DirectoryInfo(keyDirectory))
+        .SetApplicationName($"Fastasys.{builder.Environment.EnvironmentName}");
+}
 builder.Services.AddFastasysModules();
 
 // JWT Authentication Setup
@@ -116,6 +131,7 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("RoomMapEdit", "room_map_edit")
     // Opening the signup; later also editing the signup form (agreed 2026-11-24)
     .AddPolicy("SignupManagement", "signup_form_edit")
+    .AddPolicy("SignupConfirmationSend", "signup_form_edit", "send_participant_email_edit")
     .AddPolicy("LogView", policy => policy.RequireAuthenticatedUser().AddRequirements(new LogAccess("syslog_view")))
     .AddPolicy("AuditLogView", policy => policy.RequireAuthenticatedUser().AddRequirements(new LogAccess("audit_log_view")))
     .AddPolicy("EmailTemplateView", "email_template_view", "email_template_edit")
@@ -153,6 +169,7 @@ builder.Services.AddAuthorizationBuilder()
 
 // Add Controllers, EndpointsApiExplorer & SwaggerGen documentation metadata
 builder.Services.AddControllers()
+    .AddApplicationPart(typeof(Fastasys.ApiService.Modules.Signup.Forms.SignupFormController).Assembly)
     .AddApplicationPart(typeof(Fastasys.ApiService.Controllers.ParticipantsController).Assembly);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddProblemDetails();
@@ -199,8 +216,8 @@ if (migrateDatabase)
 if (provisionSignupForm)
 {
     await using var scope = app.Services.CreateAsyncScope();
-    var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-    var (pagesAdded, configModulesAdded) = await SignupFormSeed.ProvisionAsync(db, addMissing: addMissingSignupDefinitions);
+    var form = scope.ServiceProvider.GetRequiredService<Fastasys.Modules.Signup.SignupFormData>();
+    var (pagesAdded, configModulesAdded) = await SignupFormSeed.ProvisionAsync(form, addMissing: addMissingSignupDefinitions);
     app.Logger.LogInformation("Signup form provisioning complete: {PageCount} pages and {ModuleCount} configuration modules added.",
         pagesAdded, configModulesAdded);
     return;
@@ -255,9 +272,16 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
     await scope.ServiceProvider.MigrateDatabaseAsync();
+    SignupFormSeed.Seed(scope.ServiceProvider.GetRequiredService<Fastasys.Modules.Signup.SignupFormData>());
     if (DbSeeder.Seed(db) is { } adminId)
     {
+        await scope.ServiceProvider.SeedDemoParticipantsAsync();
+        await scope.ServiceProvider.SeedDemoActivitiesAsync();
         await scope.ServiceProvider.SeedDemoBoardgamesAsync();
+        await scope.ServiceProvider.SeedDemoFoodAsync();
+        await scope.ServiceProvider.SeedDemoRoomsAsync();
+        await scope.ServiceProvider.SeedDemoHeroShiftsAsync();
+        await scope.ServiceProvider.SeedDemoWearAsync(Fastasys.ApiService.Data.Entities.ParticipantCategory.ParticipantId, Fastasys.ApiService.Data.Entities.ParticipantCategory.OrganizerId);
         await scope.ServiceProvider.SeedDemoCommunicationsAsync(adminId);
     }
 }

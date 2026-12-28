@@ -1,3 +1,6 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore.Storage;
+using Fastasys.Modules.Finance.Persistence;
 using Fastasys.ApiService.Modules.Finance.Reporting;
 using Fastasys.ApiService.Modules.Finance.Domain;
 using Fastasys.ApiService.Modules.Finance.Budgets;
@@ -24,16 +27,17 @@ public class FestivalEconomyOverviewTests
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
+        await using var financeDb = new FinanceDbContext(database.FinanceOptions);
         var manager = new User { Username = "overview-hag", Email = "overview-hag@example.test" };
         manager.UserRoles.Add(new UserRole { Role = new Role { Name = "Admin" } });
         var ordinary = new User { Username = "overview-denied", Email = "overview-denied@example.test" };
         db.AddRange(manager, ordinary);
         await db.SaveChangesAsync(ct);
         var options = Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) });
-        var dashboard = new FestivalEconomyOverviewController(db, options, ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Principal(ordinary.Id) };
+        var dashboard = new FestivalEconomyOverviewController(db, options, ParticipantModuleTestServices.Resolve<IPaymentLedgerFacts>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db), new FinanceReportingFacts(financeDb)) { ControllerContext = Principal(ordinary.Id) };
         Assert.IsType<ForbidResult>(await dashboard.Get(ct));
         dashboard.ControllerContext = Principal(manager.Id);
-        var editor = new FestivalBudgetController(db, options, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Principal(manager.Id) };
+        var editor = new FestivalBudgetController(db, options, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db), new FinanceBudgets(financeDb)) { ControllerContext = Principal(manager.Id) };
         var line = new BudgetLine(Guid.NewGuid(), "Drikkevarer", "Juice", "expense", 10, 90m, "required", null);
         var income = line with { Id = Guid.NewGuid(), Post = "Indgang", Title = "Billet", Kind = "income", Quantity = 10, UnitPrice = 120m };
         await Approve(2026, [line with { Id = Guid.NewGuid(), Post = "Barindkøb", Quantity = 3 }]);
@@ -42,8 +46,9 @@ public class FestivalEconomyOverviewTests
         await editor.Change(2027, 0, new(draft.GetProperty("stamp").GetGuid(), "save", [line with { UnitPrice = 1000m }], null), ct);
 
         var date = new DateOnly(2027, 3, 24);
-        db.FestivalReceipts.AddRange(
+        financeDb.FestivalReceipts.AddRange(
             Receipt(date, 300m, true, false), Receipt(date, 50m, true, true), Receipt(date, 25m, false, false));
+        await financeDb.SaveChangesAsync(ct);
         var payer = new Participant { Id = 9873, FirstName = "private example", AmountPaid = 99999 };
         db.Participants.Add(payer);
         await db.SaveChangesAsync(ct);
@@ -103,6 +108,21 @@ public class FestivalEconomyOverviewTests
         Assert.Equal(90m, newest.GetProperty("scenarioLines").EnumerateArray().Single(row => row.GetProperty("title").GetString() == "Juice").GetProperty("unitPrice").GetDecimal());
         Assert.DoesNotContain("private example", result.GetRawText());
 
+        // The API starts the snapshot before module reads. A committed receipt on a different
+        // connection must not leak into that same report while payment/area reads see old data.
+        await using (var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
+        {
+            await db.Users.CountAsync(ct); // Establish the PostgreSQL snapshot on the host connection.
+            financeDb.FestivalReceipts.Add(Receipt(date, 20m, true, false));
+            await financeDb.SaveChangesAsync(ct);
+            var facts = await new FinanceReportingFacts(financeDb).ReadAsync(snapshot.GetDbTransaction(), null, true, ct);
+            Assert.Equal(1, facts.ReceiptCounts[2027]);
+            Assert.Equal(300m, facts.Allocations.Where(item => item.Year == 2027).Sum(item => item.Amount));
+            await snapshot.CommitAsync(ct);
+        }
+        var refreshed = Payload(await dashboard.Get(ct)).GetProperty("years").EnumerateArray().First();
+        Assert.Equal(2, refreshed.GetProperty("receiptCount").GetInt32());
+
         FestivalReceipt Receipt(DateOnly when, decimal amount, bool posted, bool reversed) => new()
         {
             Year = when.Year,
@@ -117,7 +137,7 @@ public class FestivalEconomyOverviewTests
 
         async Task<Guid> Approve(int year, BudgetLine[] lines)
         {
-            var atThatFestival = new FestivalBudgetController(db, Options.Create(new ConventionOptions { Start = new DateOnly(year, 3, 24) }), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db))
+            var atThatFestival = new FestivalBudgetController(db, Options.Create(new ConventionOptions { Start = new DateOnly(year, 3, 24) }), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db), new FinanceBudgets(financeDb))
             { ControllerContext = Principal(manager.Id) };
             var proposal = Payload(await atThatFestival.Change(year, 0, new(null, "submit", lines, null), ct));
             var approved = Payload(await atThatFestival.Change(year, 0, new(proposal.GetProperty("stamp").GetGuid(), "approve", null, null), ct));
