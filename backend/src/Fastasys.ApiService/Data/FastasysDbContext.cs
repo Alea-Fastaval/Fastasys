@@ -321,6 +321,10 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         modelBuilder.Entity<AreaMembershipReference>().ToTable("organizer_area_assignments", table => table.ExcludeFromMigrations());
         modelBuilder.Entity<Country>().HasData(CountrySeed.All);
 
+        modelBuilder.Entity<Activity>().ToTable("activities", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<Schedule>().ToTable("schedule", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<ScheduleBlock>().ToTable("schedule_blocks", table => table.ExcludeFromMigrations());
+
         modelBuilder.Entity<Activity>(activity =>
         {
             activity.Property(a => a.Type).HasConversion<string>();

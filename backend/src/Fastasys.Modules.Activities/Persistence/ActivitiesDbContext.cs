@@ -10,14 +10,44 @@ internal sealed class ActivitiesDbContext(DbContextOptions<ActivitiesDbContext> 
     internal const string HistoryTable = "__EFMigrationsHistory_Activities";
     internal DbSet<ActivityArtwork> ActivityArtworks => Set<ActivityArtwork>();
     internal DbSet<ActivitySettings> ActivitySettings => Set<ActivitySettings>();
-    internal DbSet<ActivityReference> Activities => Set<ActivityReference>();
+    internal DbSet<Activity> Activities => Set<Activity>();
+    internal DbSet<Schedule> Schedules => Set<Schedule>();
+    internal DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AuditEntry>().ToTable("audit_entries", table => table.ExcludeFromMigrations());
         modelBuilder.Entity<AuditEntry>().HasIndex(entry => new { entry.OccurredAtUtc, entry.Id });
-        modelBuilder.Entity<ActivityReference>().ToTable("activities", table => table.ExcludeFromMigrations());
-        modelBuilder.Entity<ActivityReference>().Property(row => row.Type).HasConversion<string>();
+        modelBuilder.Entity<ActivityRoomReference>().ToTable("Rooms", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<Activity>(activity =>
+        {
+            activity.Property(a => a.Type).HasConversion<string>();
+            activity.Property(a => a.PlayerLanguage).HasConversion<string>();
+            activity.Property(a => a.GameMasterLanguage).HasConversion<string>();
+            activity.Property(a => a.AutoSignupCategory).HasConversion<string>();
+        });
+
+        // The previous system refuses to delete an activity that still has runs (afviklinger FK without cascade)
+        modelBuilder
+            .Entity<Schedule>()
+            .HasOne(s => s.Activity)
+            .WithMany(a => a.Schedules)
+            .HasForeignKey(s => s.ActivityId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ScheduleBlock>(block =>
+        {
+            block.HasOne(b => b.Schedule).WithMany(s => s.AdditionalBlocks).HasForeignKey(b => b.ScheduleId);
+            block.HasOne(b => b.Room).WithMany().HasForeignKey(b => b.RoomId).OnDelete(DeleteBehavior.Restrict);
+            block.HasIndex(b => new { b.ScheduleId, b.StartTime }).IsUnique();
+            block.ToTable(table => table.HasCheckConstraint("CK_schedule_blocks_time_order", "\"EndTime\" > \"StartTime\""));
+        });
+
+        modelBuilder.Entity<Schedule>()
+            .HasOne(schedule => schedule.BriefingRoom)
+            .WithMany()
+            .HasForeignKey(schedule => schedule.BriefingRoomId)
+            .OnDelete(DeleteBehavior.Restrict);
         modelBuilder.ApplyConfiguration(new ActivityArtworkConfiguration());
         modelBuilder.Entity<ActivitySettings>(settings =>
         {
@@ -29,13 +59,7 @@ internal sealed class ActivitiesDbContext(DbContextOptions<ActivitiesDbContext> 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         if (auditRequest?.Actor is not int actor) return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
-        var changes = ChangeTracker.Entries<ActivityArtwork>()
-            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
-            .Select(entry =>
-            {
-                var action = entry.State == EntityState.Added ? "create" : entry.State == EntityState.Modified ? "update" : "delete";
-                return new AuditChange("activityArtwork", entry, action, action == "create" ? "" : AuditChange.Key(entry), null);
-            }).ToArray();
+        var changes = ActivityAudit.Capture(ChangeTracker);
         return changes.Length == 0 ? base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken)
             : AuditedSave.ExecuteAsync(this, base.SaveChangesAsync, acceptAllChangesOnSuccess, actor, changes, cancellationToken);
     }

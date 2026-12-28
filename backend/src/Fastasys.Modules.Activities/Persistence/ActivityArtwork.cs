@@ -6,7 +6,7 @@ namespace Fastasys.Modules.Activities.Persistence;
 internal sealed class ActivityArtwork
 {
     public int ActivityId { get; set; }
-    public ActivityReference Activity { get; set; } = null!;
+    public Activity Activity { get; set; } = null!;
     public string AltText { get; set; } = "";
     public bool IsPublic { get; set; }
     public Guid Version { get; set; }
