@@ -5,5 +5,5 @@ public interface ITemplateMailSender
 {
     bool IsConfigured { get; }
     Task<bool> SendAsync(
-        string key, string language, string recipient, IReadOnlyDictionary<string, string> values, CancellationToken ct);
+        string key, string language, string recipient, IReadOnlyDictionary<string, string> values, CancellationToken ct, bool isTest = false);
 }

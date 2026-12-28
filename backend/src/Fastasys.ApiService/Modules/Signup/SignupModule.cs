@@ -23,6 +23,7 @@ internal static class SignupModule
         .AddScoped<SignupParticipantSnapshot>()
         .AddScoped<SignupIdentity>()
         .AddScoped<SignupEvaluation>()
+        .AddSingleton<StaffPreviewMailAttempts>()
         .AddScoped<ReviewSignup>()
         .AddScoped<ConfirmSignup>()
         .AddScoped<LoadSignup>()

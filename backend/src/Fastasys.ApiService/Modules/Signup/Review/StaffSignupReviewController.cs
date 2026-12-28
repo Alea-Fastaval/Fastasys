@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Contracts;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Fastasys.ApiService.Modules.Signup.Evaluation;
@@ -27,15 +28,17 @@ public sealed class StaffSignupReviewController(SignupEvaluation evaluation, Sig
     public async Task<ActionResult<SignupSubmitResultDto>> Review(StaffSignupReviewRequest request, CancellationToken ct)
     {
         if (request.Signup is null || request.Lang is not ("da" or "en")) return BadRequest();
-        var status = (await statusReader.ReadAsync(ct)) with
-        {
-            IsSignupOpen = true,
-            IsLateSignup = false,
-            IsJuniorSignupOpen = true,
-            IsSignupFinished = false,
-        };
+        var status = ForPreview(await statusReader.ReadAsync(ct));
         var (result, _) = await evaluation.EvaluateAsync(request.Signup, request.Lang, status, null,
             clock.GetUtcNow().UtcDateTime, ct);
         return Ok(result);
     }
+
+    internal static SignupStatusDto ForPreview(SignupStatusDto status) => status with
+    {
+        IsSignupOpen = true,
+        IsLateSignup = false,
+        IsJuniorSignupOpen = true,
+        IsSignupFinished = false,
+    };
 }

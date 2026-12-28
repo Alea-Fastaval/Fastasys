@@ -16,7 +16,7 @@ internal sealed class TemplateMailSender(
     public bool IsConfigured => transport.IsConfigured;
 
     public async Task<bool> SendAsync(
-        string key, string language, string recipient, IReadOnlyDictionary<string, string> values, CancellationToken ct)
+        string key, string language, string recipient, IReadOnlyDictionary<string, string> values, CancellationToken ct, bool isTest = false)
     {
         if (!IsConfigured || !MailAddress.TryCreate(recipient, out _))
             return false;
@@ -36,6 +36,13 @@ internal sealed class TemplateMailSender(
             if (key == "signup-confirmation" && !template.Body.Contains("{{paymentDetails}}", StringComparison.Ordinal)
                 && values.TryGetValue("paymentDetails", out var details) && !string.IsNullOrWhiteSpace(details))
                 rendered = rendered with { Body = rendered.Body + "\n\n" + details };
+            if (isTest)
+            {
+                var notice = language == "da"
+                    ? "TESTMAIL – dette er en fiktiv tilmelding. Ingen deltager, tilmelding eller betaling er oprettet."
+                    : "TEST EMAIL – this is a fictional signup. No participant, registration or payment has been created.";
+                rendered = rendered with { Subject = "[TEST] " + rendered.Subject, Body = notice + "\n\n" + rendered.Body };
+            }
             return await transport.SendAsync(recipient, rendered.Subject, rendered.Body, ct);
         }
         catch (Exception)

@@ -34,11 +34,22 @@ export interface SignupSubmit {
   token: string | null;
 }
 
+export type StaffTestEmailStatus =
+  | 'sent'
+  | 'uncertain'
+  | 'invalidStaffEmail'
+  | 'testDeliveryUnavailable'
+  | 'reviewChanged'
+  | 'standardTemplateOnly'
+  | 'testAlreadyAttempted'
+  | 'failed';
+
 export interface SignupReceipt {
   result: SignupResult;
   paymentLink?: string;
   paymentSimulation?: boolean;
   confirmationQueued?: boolean;
+  testEmailStatus?: StaffTestEmailStatus;
   info: { id: number; password: string | null } | null;
 }
 
@@ -143,6 +154,19 @@ export class ParticipantSignupApi {
       {
         cache: 'no-store',
       },
+    );
+  }
+
+  public staffConfirmationEmail(
+    signup: SignupDraft,
+    lang: SignupLanguage,
+    reviewedTotal: number,
+    attemptId: string,
+  ): Observable<{ status: 'sent' | 'uncertain' }> {
+    return this.http.post<{ status: 'sent' | 'uncertain' }>(
+      '/api/management/signup-form/preview/confirmation-email',
+      { signup, lang, reviewedTotal, attemptId },
+      { cache: 'no-store' },
     );
   }
 

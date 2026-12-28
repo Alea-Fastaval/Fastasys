@@ -92,6 +92,7 @@ export class SignupPreviewComponent {
   protected readonly staffPreview = inject(ActivatedRoute, { optional: true })?.snapshot.data['staffPreview'] === true;
   protected readonly session = inject(ParticipantSignupSession);
   protected readonly lang = signal<SignupLanguage>('da');
+  protected readonly sendTestEmail = signal(false);
   protected readonly draft = signal<PreviewDraft>({});
   protected readonly activityDay = signal('');
   protected readonly loadedFoodUnavailable = signal(false);
@@ -314,6 +315,7 @@ export class SignupPreviewComponent {
 
   protected reset(): void {
     this.session.startNew();
+    this.sendTestEmail.set(false);
     this.loadedFoodUnavailable.set(false);
     this.loadedWearUnavailable.set(false);
     this.wearOrders.set([]);
@@ -337,6 +339,7 @@ export class SignupPreviewComponent {
       return;
     }
     if (this.staffPreview) {
+      this.sendTestEmail.set(false);
       this.session.reviewStaff(payload(this.pages(), this.context()), this.lang());
       return;
     }
@@ -563,12 +566,13 @@ export class SignupPreviewComponent {
   }
 
   protected confirm(): void {
-    if (this.staffPreview) this.session.confirmStaff();
+    if (this.staffPreview) this.session.confirmStaff(this.sendTestEmail());
     else if (this.canWrite()) this.session.confirm();
   }
 
   protected changeLanguage(lang: SignupLanguage): void {
     this.session.invalidateReview();
+    this.sendTestEmail.set(false);
     this.lang.set(lang);
   }
 
