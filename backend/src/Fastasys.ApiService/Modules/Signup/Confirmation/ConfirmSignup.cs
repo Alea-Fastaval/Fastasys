@@ -26,7 +26,7 @@ namespace Fastasys.ApiService.Modules.Signup.Confirmation;
 
 public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statusReader, TimeProvider clock,
     SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
-    IActivitySignupFacts activityFacts, IActivityWishWrites activityWishes, IHeroSignupWrites heroWrites, IParticipantSignupWrites participantWrites,
+    IActivitySignupFacts activityFacts, IActivityWishWrites activityWishes, IHeroSignupWrites heroWrites,
     ITicketAssignmentWrites ticketWrites, IFoodSignupWrites foodWrites, IWearSignupWrites wearWrites,
     IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null, IPublicPaymentLinkIssuer? paymentLinks = null)
 {
@@ -127,13 +127,23 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
             return new(SignupOperationStatus.Conflict, new SignupConfirmResponseDto(result with { Errors = errors }, null));
         }
 
+        var plan = outcome.Plan;
+        participant.SignedUpAt = now;
+        participant.UpdatedAt = now;
+        participant.OriginalPrice = plan.OriginalPrice;
+        if (plan.GdprAccepted) participant.GdprAcceptedAt = now;
+        if (plan.KnowsFastavalFrom is int source) participant.KnowsFastavalFrom = source;
         string? password = null;
         if (!isEdit)
         {
-            password = await participants.InsertAsync(participant, now, ct);
+            password = await participants.InsertAsync(participant, now, transaction?.GetDbTransaction(), ct);
+        }
+        else
+        {
+            await participants.SaveConfirmedAsync(participant, transaction?.GetDbTransaction(), ct);
         }
 
-        await SignupConfirmation.ApplyAsync(participantWrites, activityWishes, heroWrites, ticketWrites, foodWrites, wearWrites, participant, outcome, context, now, transaction?.GetDbTransaction(), ct);
+        await SignupConfirmation.ApplyAsync(activityWishes, heroWrites, ticketWrites, foodWrites, wearWrites, participant, outcome, context, transaction?.GetDbTransaction(), ct);
         submission.ConfirmedAt = now;
         submission.ParticipantId = participant.Id;
         SignupConfirmationMail.Stage(

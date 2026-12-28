@@ -1231,8 +1231,7 @@ public class SignupConfirmTests
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
 
-        var result = await new ParticipantPasswordController(
-            db,
+        var result = await new ParticipantPasswordController(new ParticipantCoreTestServices(db),
             NullLogger<ParticipantPasswordController>.Instance
         ).Create(5, Ct);
 
@@ -1249,8 +1248,7 @@ public class SignupConfirmTests
     {
         using var db = await FormAsync();
 
-        var result = await new ParticipantPasswordController(
-            db,
+        var result = await new ParticipantPasswordController(new ParticipantCoreTestServices(db),
             NullLogger<ParticipantPasswordController>.Instance
         ).Create(5, Ct);
 

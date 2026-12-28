@@ -1,4 +1,5 @@
 using Fastasys.Modules.Tickets.Persistence;
+using Fastasys.Modules.Participants.Persistence;
 using Fastasys.ApiService.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -22,6 +23,14 @@ public sealed class MigrationTargetTests
     public void LatestTicketMigrationTargetMatchesTheCurrentRelationalModel()
     {
         using var db = new TicketsDbContext(new DbContextOptionsBuilder<TicketsDbContext>()
+            .UseNpgsql("Host=localhost;Database=metadata_only;Username=unused").Options);
+        AssertTarget(db);
+    }
+
+    [Fact]
+    public void LatestParticipantMigrationTargetMatchesTheCurrentRelationalModel()
+    {
+        using var db = new ParticipantsDbContext(new DbContextOptionsBuilder<ParticipantsDbContext>()
             .UseNpgsql("Host=localhost;Database=metadata_only;Username=unused").Options);
         AssertTarget(db);
     }

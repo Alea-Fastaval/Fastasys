@@ -31,7 +31,7 @@ internal sealed class ParticipantPhotoOperations(ParticipantsDbContext db) : IPa
         var originalInfo = original == null ? null : ImageFiles.Inspect(original);
         var croppedInfo = cropped == null ? null : ImageFiles.Inspect(cropped);
         if (originalInfo == null || croppedInfo == null) return ParticipantPhotoStatus.Invalid;
-        if (!await db.Set<ParticipantReference>().AnyAsync(p => p.Id == participantId)) return ParticipantPhotoStatus.NotFound;
+        if (!await db.Participants.AnyAsync(p => p.Id == participantId)) return ParticipantPhotoStatus.NotFound;
         var photo = await db.ParticipantPhotos.FindAsync(participantId);
         if (photo == null)
         {

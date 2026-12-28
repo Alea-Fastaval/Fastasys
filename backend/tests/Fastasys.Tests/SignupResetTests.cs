@@ -65,7 +65,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
     }
 
     private static SignupResetController Controller(FastasysDbContext db, OutletsDbContext outlets, ListLogger logger) =>
-        new(new ResetSignupYear(db, new OutletSalesHistory(outlets), ParticipantModuleTestServices.Resolve<IHeroYearResetWrites>(db), new ActivityRunTestServices(db)), logger)
+        new(new ResetSignupYear(db, new OutletSalesHistory(outlets), ParticipantModuleTestServices.Resolve<IHeroYearResetWrites>(db), new ActivityRunTestServices(db), new ParticipantCoreTestServices(db)), logger)
         {
             ControllerContext = new ControllerContext
             {
@@ -344,7 +344,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
 
         await using (var db = new FastasysDbContext(database.Options))
         await using (var outlets = new OutletsDbContext(database.OutletsOptions))
-            await Assert.ThrowsAsync<DbUpdateException>(() => new ResetSignupYear(db, new OutletSalesHistory(outlets), ParticipantModuleTestServices.Resolve<IHeroYearResetWrites>(db), new ActivityRunTestServices(db)).ExecuteAsync(Ct));
+            await Assert.ThrowsAsync<DbUpdateException>(() => new ResetSignupYear(db, new OutletSalesHistory(outlets), ParticipantModuleTestServices.Resolve<IHeroYearResetWrites>(db), new ActivityRunTestServices(db), new ParticipantCoreTestServices(db)).ExecuteAsync(Ct));
 
         await using var verification = new FastasysDbContext(database.Options);
         await using var history = new OutletsDbContext(database.OutletsOptions);

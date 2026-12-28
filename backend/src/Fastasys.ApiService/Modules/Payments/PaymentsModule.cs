@@ -12,7 +12,6 @@ internal static class PaymentsModule
     {
         services.AddOptions<PublicPaymentLinkOptions>().BindConfiguration(PublicPaymentLinkOptions.Section);
         return services.AddPaymentsPersistence().AddScoped<ParticipantPaymentWrites>()
-            .AddScoped<IParticipantPaymentWrites>(sp => sp.GetRequiredService<ParticipantPaymentWrites>())
             .AddScoped<IPaymentLedgerFacts>(sp => sp.GetRequiredService<ParticipantPaymentWrites>())
             .AddScoped<IPaymentPriceFacts, ParticipantPrices>()
             .AddSingleton<PublicPaymentLinks>()

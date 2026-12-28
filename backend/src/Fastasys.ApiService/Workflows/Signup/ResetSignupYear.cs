@@ -1,5 +1,6 @@
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Signup.Administration;
@@ -10,7 +11,7 @@ namespace Fastasys.ApiService.Workflows.Signup;
 
 // Existing explicitly authorized Admin-only edition cleanup. The caller confirms before invoking.
 // One database transaction preserves cascades and retention of non-participant sales.
-public sealed class ResetSignupYear(FastasysDbContext db, IOutletSalesHistory sales, IHeroYearResetWrites heroes, IActivityRunWrites activities)
+public sealed class ResetSignupYear(FastasysDbContext db, IOutletSalesHistory sales, IHeroYearResetWrites heroes, IActivityRunWrites activities, IParticipantCoreWrites participantWrites)
 {
     public async Task<ResetSignupResultDto> ExecuteAsync(CancellationToken ct)
     {
@@ -28,13 +29,14 @@ public sealed class ResetSignupYear(FastasysDbContext db, IOutletSalesHistory sa
         // handouts and offers, wear orders, hero force availability, ID photos, payments and board game loans.
         // New participants are numbered from 1 again (ParticipantRules.LowestFreeId), as after the previous system's
         // "AUTO_INCREMENT = 1".
-        var participants = await db.Participants.ToListAsync(ct);
-        db.Participants.RemoveRange(participants);
+        var count = await db.Participants.CountAsync(ct);
 
         // Both owners participate in this transaction, so either both changes commit or neither does.
         await db.SaveChangesAsync(ct);
+        await participantWrites.ClearAsync(transaction?.GetDbTransaction(), ct);
+        await db.SaveChangesAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
 
-        return new(participants.Count, submissions.Count);
+        return new(count, submissions.Count);
     }
 }

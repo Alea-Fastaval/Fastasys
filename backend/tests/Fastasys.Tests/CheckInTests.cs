@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Workflows.Participants;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -104,7 +105,7 @@ public class CheckInTests(TestWebApplicationFactory factory) : IClassFixture<Tes
                 db,
                 Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }),
                 new TestClock(Now),
-                ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db),
+                ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), new ParticipantCoreTestServices(db),
                 changes ?? new CheckInChangeSpy()
             ),
             logger ?? new ListLogger()

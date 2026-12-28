@@ -65,7 +65,7 @@ internal class ParticipantPhoto
 {
     [Key]
     public int ParticipantId { get; set; }
-    public virtual ParticipantReference Participant { get; set; } = null!;
+    public virtual Participant Participant { get; set; } = null!;
 
     public byte[] Original { get; set; } = [];
 

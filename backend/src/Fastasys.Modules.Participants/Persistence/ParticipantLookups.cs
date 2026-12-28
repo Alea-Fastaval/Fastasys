@@ -10,16 +10,6 @@ namespace Fastasys.Modules.Participants.Persistence;
 [Table("participant_categories")]
 internal class ParticipantCategory
 {
-    // The previous system code assumes 1 = Deltager and 2 = Arrangør; the ids are kept
-    public const int ParticipantId = 1;
-    public const int OrganizerId = 2;
-
-    // Junior. The previous system's signup counted its junior participants by category id 10; the seed gives Junior id 3.
-    public const int JuniorId = 3;
-
-    // Forældre. The previous system's signup gave its parent category (id 11) the parent ticket.
-    public const int ParentId = 4;
-
     public int Id { get; set; }
 
     [MaxLength(256)]

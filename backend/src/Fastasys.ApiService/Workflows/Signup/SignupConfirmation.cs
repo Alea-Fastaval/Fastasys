@@ -21,7 +21,6 @@ public static class SignupConfirmation
 {
     // participant: tracked and in the database, loaded with SignupPrefill.WithSignup (a new one has empty collections)
     public static async Task ApplyAsync(
-        IParticipantSignupWrites participantWrites,
         IActivityWishWrites activityWishes,
         IHeroSignupWrites heroWrites,
         ITicketAssignmentWrites ticketWrites,
@@ -30,12 +29,10 @@ public static class SignupConfirmation
         Participant participant,
         SignupEngine.Outcome outcome,
         SignupEngine.Context context,
-        DateTime nowUtc, DbTransaction? transaction, CancellationToken ct
+        DbTransaction? transaction, CancellationToken ct
     )
     {
         var plan = outcome.Plan;
-
-        participantWrites.StageConfirmedMetadata(participant.Id, nowUtc, plan.OriginalPrice, plan.GdprAccepted, plan.KnowsFastavalFrom);
 
         await ticketWrites.ReplaceReviewedAsync(participant.Id, participant.Tickets.Select(t => t.TicketTypeId).ToArray(),
             plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToArray(), transaction, ct);
