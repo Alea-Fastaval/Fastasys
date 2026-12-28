@@ -274,14 +274,17 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         Assert.Equal(JsonValueKind.Array, programme.GetProperty("heroSignups").ValueKind);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task IdCards_NeedTheRightToEditParticipants()
     {
         // The previous system shows the IDkort box only to non-Read-only users and the template page to Infonaut and Admin; the
         // photos are personal data
-        var editor = await CreateClientWithPrivilegeAsync("participant_edit");
-        var viewer = await CreateClientWithPrivilegesAsync("participant_view", "activity_view");
         var ct = TestContext.Current.CancellationToken;
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
+        await using var factory = new PostgresWebApplicationFactory(database.ConnectionString);
+        var helper = new TestHelper(factory);
+        using var editor = await helper.CreateClientWithPrivilegeAsync("participant_edit");
+        using var viewer = await helper.CreateClientWithPrivilegeAsync(["participant_view", "activity_view"]);
         var created = await (await editor.PostAsJsonAsync("/api/participants", NewParticipant(), ct)).Content.ReadFromJsonAsync<ParticipantDto>(ct);
         Assert.NotNull(created);
         var urls = new[]

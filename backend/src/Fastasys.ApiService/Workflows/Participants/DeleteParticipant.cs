@@ -5,6 +5,7 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Participants.Profile;
+using Fastasys.ApiService.Modules.Participants.Photo;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +13,7 @@ namespace Fastasys.ApiService.Workflows.Participants;
 
 // Composition of the existing participant lifecycle cleanup. Providers share this scoped DbContext
 // and stage their own removals; only the coordinator commits.
-public sealed class DeleteParticipant(FastasysDbContext db, IActivityRunWrites activities, IActivityWishWrites wishes, IHeroParticipantRemoval heroes, ITicketAssignmentWrites tickets, IWearSignupWrites wear, IPaymentLedgerFacts payments)
+public sealed class DeleteParticipant(FastasysDbContext db, IActivityRunWrites activities, IActivityWishWrites wishes, IParticipantPhotoOperations photos, IHeroParticipantRemoval heroes, ITicketAssignmentWrites tickets, IWearSignupWrites wear, IPaymentLedgerFacts payments)
 {
     public async Task<ProfileWriteResult> ExecuteAsync(int id)
     {
@@ -22,11 +23,11 @@ public sealed class DeleteParticipant(FastasysDbContext db, IActivityRunWrites a
         if (await payments.HasAuditedPaymentsAsync(id))
             return new(ProfileWriteOutcome.Conflict, id, "Participant has an audited payment history and cannot be deleted.");
 
-        db.ParticipantPhotos.RemoveRange(db.ParticipantPhotos.Where(s => s.ParticipantId == id));
         // Meals go with the participant through the database's cascade delete, unchanged.
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null;
         try
         {
+            await photos.RemoveAsync(id, transaction?.GetDbTransaction(), default);
             await activities.RemoveParticipantAsync(id, transaction?.GetDbTransaction(), default);
             await wishes.RemoveParticipantAsync(id, transaction?.GetDbTransaction(), default);
             await heroes.RemoveAsync(id, transaction?.GetDbTransaction(), default);

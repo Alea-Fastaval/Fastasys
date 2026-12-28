@@ -271,7 +271,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Code");
 
-                    b.ToTable("countries");
+                    b.ToTable("countries", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new
@@ -2156,7 +2159,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("id_card_templates");
+                    b.ToTable("id_card_templates", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.IdCardTemplateItem", b =>
@@ -2196,7 +2202,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("TemplateId");
 
-                    b.ToTable("id_card_template_items");
+                    b.ToTable("id_card_template_items", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LodgingAssignment", b =>
@@ -2997,7 +3006,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("IdCardTemplateId");
 
-                    b.ToTable("participant_categories");
+                    b.ToTable("participant_categories", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new
@@ -3120,7 +3132,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("ParticipantId");
 
-                    b.ToTable("participant_photos");
+                    b.ToTable("participant_photos", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantTicket", b =>
