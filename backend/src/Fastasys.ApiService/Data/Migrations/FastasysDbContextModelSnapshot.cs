@@ -139,7 +139,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("activities");
+                    b.ToTable("activities", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ActivityArtwork", b =>
@@ -3566,7 +3569,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("RoomId");
 
-                    b.ToTable("schedule");
+                    b.ToTable("schedule", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ScheduleBlock", b =>
@@ -3596,8 +3602,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("ScheduleId", "StartTime")
                         .IsUnique();
 
-                    b.ToTable("schedule_blocks", t =>
+                    b.ToTable("schedule_blocks", null, t =>
                         {
+                            t.ExcludeFromMigrations();
+
                             t.HasCheckConstraint("CK_schedule_blocks_time_order", "\"EndTime\" > \"StartTime\"");
                         });
                 });

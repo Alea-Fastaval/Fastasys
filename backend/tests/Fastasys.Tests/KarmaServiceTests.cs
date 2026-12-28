@@ -172,10 +172,11 @@ public class KarmaServiceTests
         Assert.Equal(0, await Total());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task AllRunAndNestedScheduleResponsesUseTheSameCurrentParticipantTotal()
     {
-        using var db = CreateDb();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var p = new Participant { FirstName = "Anna" };
         var schedule = NewSchedule("Scenario");
         db.Add(
@@ -196,7 +197,7 @@ public class KarmaServiceTests
         var karma = new KarmaService(db);
         var runs = new RunsController(db, NullLogger<RunsController>.Instance, karma, TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db))
         { ControllerContext = TeamPlacementTestContext.Create() };
-        var activities = new ActivitiesController(db, NullLogger<ActivitiesController>.Instance, karma, TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db))
+        var activities = new ActivitiesController(db, NullLogger<ActivitiesController>.Instance, karma, TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db), ActivityModuleTestServices.Catalog(db), ActivityModuleTestServices.Schedules(db))
         { ControllerContext = TeamPlacementTestContext.Create() };
         static RunDto RunValue(ActionResult<RunDto> value) =>
             Assert.IsType<RunDto>(Assert.IsType<OkObjectResult>(value.Result).Value);

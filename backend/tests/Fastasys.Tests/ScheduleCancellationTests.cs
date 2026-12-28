@@ -21,11 +21,8 @@ public class ScheduleCancellationTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly DateTime Start = new(2027, 3, 24, 9, 0, 0, DateTimeKind.Utc);
 
-    private static FastasysDbContext CreateDb() =>
-        new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-
     private static ActivitiesController Activities(FastasysDbContext db) =>
-        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db)) { ControllerContext = TeamPlacementTestContext.Create() };
+        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db), ActivityModuleTestServices.Catalog(db), ActivityModuleTestServices.Schedules(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static RunsController Runs(FastasysDbContext db) =>
         new(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db)) { ControllerContext = TeamPlacementTestContext.Create() };
@@ -101,10 +98,11 @@ public class ScheduleCancellationTests
         return new(p, other, schedule, run, signup, room, spare);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CancelAndRestore_PreserveRecordsAndOtherOccurrences_AndRepeatedReadsAreIdempotent()
     {
-        using var db = CreateDb();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var s = await SeedAsync(db);
         var otherOccurrence = new Schedule
         {
@@ -168,19 +166,21 @@ public class ScheduleCancellationTests
         Assert.False(restored.IsCancelled);
         Assert.Null(restored.CancelledAt);
         Assert.Equal(0, (await karma.CalculateAsync([s.Participant.Id], Ct))[s.Participant.Id]);
-        var updatedAt = s.Schedule.Activity.UpdatedAt;
+        var updatedAt = await db.Activities.AsNoTracking().Where(a => a.Id == s.Schedule.ActivityId).Select(a => a.UpdatedAt).SingleAsync(Ct);
         ScheduleValue(await Activities(db).SetCancellation(s.Schedule.ActivityId, s.Schedule.Id, new(false)));
-        Assert.Equal(updatedAt, s.Schedule.Activity.UpdatedAt);
+        Assert.Equal(updatedAt, await db.Activities.AsNoTracking().Where(a => a.Id == s.Schedule.ActivityId).Select(a => a.UpdatedAt).SingleAsync(Ct));
         Assert.Equal(3, db.ScheduleSignups.Count());
         Assert.Equal(2, db.RunSeats.Count());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CancelledOccurrence_RejectsNewRunsAndSeats_ButAllowsExplicitRemoval()
     {
-        using var db = CreateDb();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var s = await SeedAsync(db);
         ScheduleValue(await Activities(db).SetCancellation(s.Schedule.ActivityId, s.Schedule.Id, new(true)));
+        db.ChangeTracker.Clear();
         Assert.IsType<ConflictObjectResult>((await Runs(db).Create(new(s.Schedule.Id, s.Room.Id))).Result);
         Assert.IsType<ConflictObjectResult>(
             (await Runs(db).CreateSeat(s.Run.Id, new(s.Other.Id, RunSeatRole.Player))).Result
@@ -202,10 +202,11 @@ public class ScheduleCancellationTests
 
     // Main's participant signup editor (the previous system deltager/updatetilmelding and its row dialog): no new wishes on a
     // cancelled schedule (agreed 2026-11-21), but the wishes already there can be re-prioritised or removed
-    [Fact]
+    [PostgresFact]
     public async Task CancelledOccurrence_SignupEditorRefusesNewWishes_ButKeepsAndRemovesExistingOnes()
     {
-        using var db = CreateDb();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var s = await SeedAsync(db);
         var otherOccurrence = new Schedule
         {
@@ -270,10 +271,11 @@ public class ScheduleCancellationTests
 
     // Main's participant seat editor (the previous system deltager/updateaktivitet): no new seats and no role changes on a cancelled
     // schedule, like the runs' own seat endpoint (agreed 2026-11-21); the seats already there can be kept or removed
-    [Fact]
+    [PostgresFact]
     public async Task CancelledOccurrence_SeatEditorRefusesNewSeatsAndRoleChanges_ButKeepsAndRemovesExistingOnes()
     {
-        using var db = CreateDb();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var s = await SeedAsync(db);
         ScheduleValue(await Activities(db).SetCancellation(s.Schedule.ActivityId, s.Schedule.Id, new(true)));
         db.ChangeTracker.Clear();
@@ -299,13 +301,14 @@ public class ScheduleCancellationTests
         Assert.Empty(db.RunSeats.AsNoTracking());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CancellingReleasesRooms_RestoringChecksRetainedBookingsBeforeChangingState()
     {
-        using var db = CreateDb();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var s = await SeedAsync(db);
         ScheduleValue(await Activities(db).SetCancellation(s.Schedule.ActivityId, s.Schedule.Id, new(true)));
-        var cancelledAt = s.Schedule.CancelledAt;
+        var cancelledAt = await db.Schedules.AsNoTracking().Where(row => row.Id == s.Schedule.Id).Select(row => row.CancelledAt).SingleAsync(Ct);
         var competing = new Schedule
         {
             Activity = new Activity { Title = "Other activity", MaxPlayersPerTeam = 3 },
@@ -321,8 +324,8 @@ public class ScheduleCancellationTests
         Assert.IsType<ConflictObjectResult>(
             (await Activities(db).SetCancellation(s.Schedule.ActivityId, s.Schedule.Id, new(false))).Result
         );
-        Assert.NotNull(s.Schedule.CancelledAt);
-        Assert.Equal(cancelledAt, s.Schedule.CancelledAt);
+        Assert.NotNull(await db.Schedules.AsNoTracking().Where(row => row.Id == s.Schedule.Id).Select(row => row.CancelledAt).SingleAsync(Ct));
+        Assert.Equal(cancelledAt, await db.Schedules.AsNoTracking().Where(row => row.Id == s.Schedule.Id).Select(row => row.CancelledAt).SingleAsync(Ct));
         Assert.Single(db.ScheduleSignups);
         Assert.Single(db.RunSeats);
         Assert.IsType<OkObjectResult>((await Runs(db).Update(created.Id, new(s.Spare.Id))).Result);
@@ -333,10 +336,11 @@ public class ScheduleCancellationTests
         );
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task RestoreAlsoChecksConflictsBetweenItsOwnRetainedRuns()
     {
-        using var db = CreateDb();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var s = await SeedAsync(db);
         s.Schedule.Activity.IsRoomExclusive = false;
         var second = new Run
@@ -362,10 +366,11 @@ public class ScheduleCancellationTests
         );
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task InvalidBodyOrWrongActivity_DoesNotChangeTheOccurrence()
     {
-        using var db = CreateDb();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var s = await SeedAsync(db);
         var controller = Activities(db);
         Assert.IsType<BadRequestObjectResult>(
@@ -375,13 +380,14 @@ public class ScheduleCancellationTests
         Assert.IsType<NotFoundObjectResult>(
             (await controller.SetCancellation(s.Schedule.ActivityId, 999, new(true))).Result
         );
-        Assert.Null(s.Schedule.CancelledAt);
+        Assert.Null(await db.Schedules.AsNoTracking().Where(row => row.Id == s.Schedule.Id).Select(row => row.CancelledAt).SingleAsync(Ct));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CancelledDropIn_HasZeroKarma()
     {
-        using var db = CreateDb();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var s = await SeedAsync(db);
         s.Schedule.Activity.IsTimeExclusive = false;
         await db.SaveChangesAsync(Ct);

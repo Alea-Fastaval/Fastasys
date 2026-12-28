@@ -49,8 +49,6 @@ internal static class CommittedAudit
                         && action == Update
                         && entry.Property(nameof(Participant.AmountPaid)).IsModified => "participantPayment",
                 Participant => "participant",
-                Activity => "activity",
-                Schedule => "schedule",
                 Run => "team",
                 RunSeat => "teamSeat",
                 User
@@ -106,28 +104,6 @@ internal static class CommittedAudit
                 (nameof(Participant.PreferredLanguage), "preferredLanguage"),
                 (nameof(Participant.PhotoConsent), "photoConsent"),
             ],
-            Activity =>
-            [
-                (nameof(Activity.Title), "title"),
-                (nameof(Activity.TitleEnglish), "titleEnglish"),
-                (nameof(Activity.Type), "type"),
-                (nameof(Activity.DurationHours), "duration"),
-                (nameof(Activity.MinAge), "minAge"),
-                (nameof(Activity.MaxSignups), "maxSignups"),
-                (nameof(Activity.CanSignUp), "canSignUp"),
-                (nameof(Activity.IsHidden), "visibility"),
-                (nameof(Activity.MinPlayersPerTeam), "minPlayers"),
-                (nameof(Activity.MaxPlayersPerTeam), "maxPlayers"),
-                (nameof(Activity.GameMastersPerTeam), "gameMasters"),
-            ],
-            Schedule =>
-            [
-                (nameof(Schedule.StartTime), "startTime"),
-                (nameof(Schedule.EndTime), "endTime"),
-                (nameof(Schedule.RoomId), "room"),
-                (nameof(Schedule.BriefingStartTime), "briefingTime"),
-                (nameof(Schedule.BriefingRoomId), "briefingRoom"),
-            ],
             Run =>
             [
                 (nameof(Run.Number), "teamNumber"),
@@ -164,7 +140,6 @@ internal static class CommittedAudit
             Participant when entry.Property(nameof(Participant.PasswordHash)).IsModified => "passwordChanged",
             User when entry.Property(nameof(User.IsActive)).IsModified => "accountStatus",
             User when entry.Property(nameof(User.PasswordHash)).IsModified => "passwordChanged",
-            Schedule when entry.Property(nameof(Schedule.CancelledAt)).IsModified => "scheduleStatus",
             _ => Update,
         };
 

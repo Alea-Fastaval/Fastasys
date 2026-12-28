@@ -64,6 +64,126 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Activity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("AutoSignupCategory")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("CanSignUp")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ContentWarningsDanish")
+                        .IsRequired()
+                        .HasMaxLength(1500)
+                        .HasColumnType("character varying(1500)");
+
+                    b.Property<string>("ContentWarningsEnglish")
+                        .IsRequired()
+                        .HasMaxLength(1500)
+                        .HasColumnType("character varying(1500)");
+
+                    b.Property<string>("DescriptionDanish")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("DescriptionEnglish")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("DurationHours")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<string>("GameMasterLanguage")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("GameMastersPerTeam")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsReplayable")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsRoomExclusive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsTimeExclusive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("KarmaType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxPlayersPerTeam")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxSignups")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MinAge")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MinPlayersPerTeam")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PlayerLanguage")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Price")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TeaserDanish")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TeaserEnglish")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("TitleEnglish")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("WordPressId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("activities");
+                });
+
             modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ActivityArtwork", b =>
                 {
                     b.Property<int>("ActivityId")
@@ -101,7 +221,7 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                     b.ToTable("activity_artwork", (string)null);
                 });
 
-            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ActivityReference", b =>
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ActivityRoomReference", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -109,16 +229,9 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<bool>("IsHidden")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.HasKey("Id");
 
-                    b.ToTable("activities", null, t =>
+                    b.ToTable("Rooms", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -143,15 +256,140 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                     b.ToTable("activity_settings");
                 });
 
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Schedule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActivityId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("BriefingRoomId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("BriefingStartTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EndTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RoomId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityId");
+
+                    b.HasIndex("BriefingRoomId");
+
+                    b.HasIndex("RoomId");
+
+                    b.ToTable("schedule");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ScheduleBlock", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("EndTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RoomId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoomId");
+
+                    b.HasIndex("ScheduleId", "StartTime")
+                        .IsUnique();
+
+                    b.ToTable("schedule_blocks", t =>
+                        {
+                            t.HasCheckConstraint("CK_schedule_blocks_time_order", "\"EndTime\" > \"StartTime\"");
+                        });
+                });
+
             modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ActivityArtwork", b =>
                 {
-                    b.HasOne("Fastasys.Modules.Activities.Persistence.ActivityReference", "Activity")
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.Activity", "Activity")
                         .WithOne()
                         .HasForeignKey("Fastasys.Modules.Activities.Persistence.ActivityArtwork", "ActivityId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Activity");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Schedule", b =>
+                {
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.Activity", "Activity")
+                        .WithMany("Schedules")
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.ActivityRoomReference", "BriefingRoom")
+                        .WithMany()
+                        .HasForeignKey("BriefingRoomId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.ActivityRoomReference", "Room")
+                        .WithMany()
+                        .HasForeignKey("RoomId");
+
+                    b.Navigation("Activity");
+
+                    b.Navigation("BriefingRoom");
+
+                    b.Navigation("Room");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ScheduleBlock", b =>
+                {
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.ActivityRoomReference", "Room")
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.Schedule", "Schedule")
+                        .WithMany("AdditionalBlocks")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Room");
+
+                    b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Activity", b =>
+                {
+                    b.Navigation("Schedules");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Schedule", b =>
+                {
+                    b.Navigation("AdditionalBlocks");
                 });
 #pragma warning restore 612, 618
         }

@@ -488,7 +488,7 @@ public class HeroCoordinationTests
         var activityController = new Fastasys.ApiService.Modules.Activities.Catalog.ActivitiesController(verify,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<Fastasys.ApiService.Modules.Activities.Catalog.ActivitiesController>.Instance,
             new Fastasys.ApiService.Modules.Activities.Karma.KarmaService(verify), TestRoomFacts.Booking(verify),
-            ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(verify), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(verify));
+            ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(verify), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(verify), ActivityModuleTestServices.Catalog(verify), ActivityModuleTestServices.Schedules(verify));
         var move = Assert.IsType<ConflictObjectResult>((await activityController.UpdateSchedule(activity.Id, retained.Id,
             new(Start.AddHours(3), Start.AddHours(4), null))).Result);
         Assert.Equal("hero_shift_overlap", JsonSerializer.SerializeToElement(move.Value).GetProperty("code").GetString());
