@@ -32,17 +32,10 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
 
     private static DateOnly Day(int day) => new(2027, 3, day);
 
-    private static FastasysDbContext CreateDbContext()
-    {
-        var context = new FastasysDbContext(
-            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
-        );
-        context.Database.EnsureCreated();
-        return context;
-    }
-
-    private static ParticipantHeroAvailabilityController Availability(FastasysDbContext db) =>
-        new(db, Options.Create(Convention), NullLogger<ParticipantHeroAvailabilityController>.Instance, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db), ParticipantModuleTestServices.Resolve<IHeroAvailabilityFacts>(db));
+    private static ParticipantHeroAvailabilityController Availability(FastasysDbContext db, Fastasys.Modules.HeroForce.Persistence.HeroDbContext hero) =>
+        new(db, Options.Create(Convention), NullLogger<ParticipantHeroAvailabilityController>.Instance,
+            ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db), ParticipantModuleTestServices.Resolve<IHeroAvailabilityFacts>(db),
+            new HeroAvailabilityEditor(hero));
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
@@ -83,11 +76,13 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
         Assert.Equal("17-24", HeroPeriodHours.Text(HeroPeriod.Evening));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_ListsThePeriodsByDayAndTime_AnyCategoryFirst()
     {
         // The previous system's primary key order put "12-17" and "17-24" before "7-12" (fixed 2026-11-26)
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await using var hero = new Fastasys.Modules.HeroForce.Persistence.HeroDbContext(database.HeroOptions);
         await SeedAsync(
             db,
             (1, 25, HeroPeriod.Morning, 1),
@@ -98,7 +93,7 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
             (2, 24, HeroPeriod.Morning, null)
         );
 
-        var page = Value(await Availability(db).Get(1, Ct));
+        var page = Value(await Availability(db, hero).Get(1, Ct));
 
         Assert.Equal(
             [
@@ -122,15 +117,17 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
             ],
             page.Categories.Select(c => c.NameDanish)
         );
-        Assert.IsType<NotFoundObjectResult>((await Availability(db).Get(99, Ct)).Result);
+        Assert.IsType<NotFoundObjectResult>((await Availability(db, hero).Get(99, Ct)).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_KeepsAnyCategoryPeriods_AndAPeriodListedTwiceOnce()
     {
         // The previous system dropped the signup's periods for any category on every save (empty("0")), and failed on its primary
         // key after deleting everything when a period was listed twice (fixed 2026-11-26)
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await using var hero = new Fastasys.Modules.HeroForce.Persistence.HeroDbContext(database.HeroOptions);
         await SeedAsync(
             db,
             (1, 24, HeroPeriod.Morning, null),
@@ -138,7 +135,7 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
             (2, 24, HeroPeriod.Morning, null)
         );
 
-        var result = await Availability(db)
+        var result = await Availability(db, hero)
             .Update(
                 1,
                 new UpdateParticipantHeroAvailabilityDto([
@@ -161,28 +158,32 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
         Assert.Single(db.ParticipantHeroAvailability.Where(a => a.ParticipantId == 2));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_RemovesEverythingForAnEmptyList_AndRefusesAnUnknownParticipant()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await using var hero = new Fastasys.Modules.HeroForce.Persistence.HeroDbContext(database.HeroOptions);
         await SeedAsync(db, (1, 24, HeroPeriod.Morning, null));
 
         Assert.IsType<NoContentResult>(
-            await Availability(db).Update(1, new UpdateParticipantHeroAvailabilityDto(null), Ct)
+            await Availability(db, hero).Update(1, new UpdateParticipantHeroAvailabilityDto(null), Ct)
         );
         Assert.Empty(db.ParticipantHeroAvailability);
         Assert.IsType<NotFoundObjectResult>(
-            await Availability(db).Update(99, new UpdateParticipantHeroAvailabilityDto([]), Ct)
+            await Availability(db, hero).Update(99, new UpdateParticipantHeroAvailabilityDto([]), Ct)
         );
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_ChangesNothingWhenAPeriodIsInvalid()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await using var hero = new Fastasys.Modules.HeroForce.Persistence.HeroDbContext(database.HeroOptions);
         await SeedAsync(db, (1, 24, HeroPeriod.Morning, null));
 
-        var result = await Availability(db)
+        var result = await Availability(db, hero)
             .Update(
                 1,
                 new UpdateParticipantHeroAvailabilityDto([
@@ -200,13 +201,14 @@ public class HeroAvailabilityTests(TestWebApplicationFactory factory) : IClassFi
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
+        await using var hero = new Fastasys.Modules.HeroForce.Persistence.HeroDbContext(database.HeroOptions);
         var person = new Participant { FirstName = "Synthetic", IsAnnulled = true };
         db.ParticipantHeroAvailability.Add(new ParticipantHeroAvailability { Participant = person, Date = Day(24), Period = HeroPeriod.Morning });
         await db.SaveChangesAsync(Ct);
         var original = await db.ParticipantHeroAvailability.SingleAsync(row => row.ParticipantId == person.Id, Ct);
-        var page = Value(await Availability(db).Get(person.Id, Ct));
+        var page = Value(await Availability(db, hero).Get(person.Id, Ct));
         var category = page.Categories.First().Id;
-        var controller = Availability(db);
+        var controller = Availability(db, hero);
         var invalid = await controller.Update(person.Id, new([new(-1, Day(24), HeroPeriod.Afternoon)]), Ct);
         Assert.IsType<BadRequestObjectResult>(invalid);
         Assert.Equal(original.Id, (await db.ParticipantHeroAvailability.AsNoTracking().SingleAsync(row => row.ParticipantId == person.Id, Ct)).Id);

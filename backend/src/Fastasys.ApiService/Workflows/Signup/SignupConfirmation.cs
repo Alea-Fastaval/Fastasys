@@ -57,9 +57,9 @@ public static class SignupConfirmation
         }
         if (plan.ReplacesHeroAvailability)
         {
-            heroWrites.StageReviewedAvailability(participant.Id,
+            await heroWrites.WriteReviewedAvailabilityAsync(participant.Id,
                 participant.HeroAvailability.Where(hero => hero.CategoryId == null).Select(hero => new HeroAvailabilityKey(hero.Date, hero.Period)).ToArray(),
-                plan.HeroAvailability.Select(hero => new HeroAvailabilityKey(hero.Date, hero.Period)).ToArray());
+                plan.HeroAvailability.Select(hero => new HeroAvailabilityKey(hero.Date, hero.Period)).ToArray(), transaction, ct);
         }
     }
 

@@ -461,6 +461,9 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<HeroTaskCategory>().ToTable("hero_force_categories", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<ParticipantHeroAvailability>().ToTable("participant_hero_availability", table => table.ExcludeFromMigrations());
+
         // The 7 the previous system categories are seeded with ids 1-7, so new categories start after them
         modelBuilder.Entity<HeroTaskCategory>(category =>
         {
@@ -505,7 +508,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
                 .HasOne(a => a.Participant)
                 .WithMany(p => p.HeroAvailability)
                 .HasForeignKey(a => a.ParticipantId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.ClientNoAction);
             availability
                 .HasOne(a => a.Category)
                 .WithMany()
