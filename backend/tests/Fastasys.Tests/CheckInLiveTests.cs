@@ -65,7 +65,13 @@ public sealed class CheckInLiveTests(TestWebApplicationFactory factory) : IClass
 
         Assert.Equal(HttpStatusCode.Conflict, (await desk.Client.PostAsJsonAsync("/api/check-in", input, Ct)).StatusCode);
         await AssertNoInvalidationAsync(viewer.Client, connection);
-        await AssertNoInvalidationAsync(revoked.Client, revokedConnection);
+        // Every further authenticated poll now checks the current account, so
+        // a deactivated user receives a refusal rather than waiting for a notification.
+        using (var deniedPoll = await revoked.Client.GetAsync(revokedConnection, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, deniedPoll.StatusCode);
+            Assert.DoesNotContain("CheckInsChanged", await deniedPoll.Content.ReadAsStringAsync(Ct));
+        }
 
         // The rejected duplicate must not publish. Establish a fresh subscription for the next legitimate change.
         var nextConnection = await SubscribeAsync(viewer.Client);

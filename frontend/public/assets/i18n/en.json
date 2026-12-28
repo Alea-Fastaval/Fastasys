@@ -774,10 +774,15 @@
     "password": "Password",
     "passwordPlaceholder": "Password (leave blank to keep current)",
     "assignedRoles": "Assigned Roles:",
-    "activeAccount": "Active Account",
+    "activeAccount": "Active",
     "searchPlaceholder": "Search users by name, email or username...",
-    "deactivateUser": "Deactivate User",
-    "activateUser": "Activate User"
+    "deleteUser": "Delete user",
+    "deleteConfirm": "Permanently delete this user account? Account access will be removed. Support history is protected; deactivate the account instead if the user has support tickets or messages.",
+    "deleteSucceeded": "The user has been deleted.",
+    "deleteFailed": "The user could not be deleted. Try again.",
+    "cannotDisableOwnAccount": "You cannot delete, deactivate or remove administrator access from your own account.",
+    "lastActiveAdmin": "The last active administrator cannot be deleted or deactivated.",
+    "userHasReferences": "The user has linked history that must not be deleted. Deactivate the account instead."
   },
   "roles": {
     "title": "Roles",

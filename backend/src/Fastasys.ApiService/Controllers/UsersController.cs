@@ -1,4 +1,7 @@
 using System.Net.Mail;
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 using System.Security.Cryptography;
 using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Data;
@@ -181,12 +184,19 @@ public class UsersController(FastasysDbContext db, ITemplateMailSender? mail = n
     }
 
     [HttpPut("{id:int}")]
-    public async Task<ActionResult<UserDto>> Update(int id, [FromBody] UpdateUserRequestDto dto)
+    public async Task<ActionResult<UserDto>> Update(int id, [FromBody] UpdateUserRequestDto dto, CancellationToken ct = default)
     {
-        var user = await db.Users.Include(u => u.UserRoles).FirstOrDefaultAsync(u => u.Id == id);
+        await using var mutation = await BeginAccountMutationAsync(ct);
+        if (!await CanStillAdministerAsync(ct)) return Forbid();
+        var user = await db.Users.Include(u => u.UserRoles).FirstOrDefaultAsync(u => u.Id == id, ct);
 
         if (user == null)
             return NotFound(new { message = "User not found" });
+
+        var roleIds = dto.RoleIds ?? [];
+        var requested = await db.Roles.Where(role => roleIds.Contains(role.Id)).Select(role => role.Id).ToListAsync(ct);
+        if (await ProtectAdminAsync(user, dto.IsActive, requested, ct) is { } refusal)
+            return Conflict(new { code = refusal });
 
         user.Email = dto.Email?.Trim() ?? string.Empty;
         user.FirstName = dto.FirstName?.Trim() ?? string.Empty;
@@ -199,14 +209,13 @@ public class UsersController(FastasysDbContext db, ITemplateMailSender? mail = n
             user.TemporaryPasswordExpiresAt = null;
         }
 
-        var roleIds = dto.RoleIds ?? [];
-        var requested = await db.Roles.Where(role => roleIds.Contains(role.Id)).Select(role => role.Id).ToListAsync();
         var existingRoles = user.UserRoles.Select(link => link.RoleId).ToHashSet();
         db.UserRoles.RemoveRange(user.UserRoles.Where(link => !requested.Contains(link.RoleId)).ToArray());
         foreach (var roleId in requested.Except(existingRoles))
             user.UserRoles.Add(new UserRole { RoleId = roleId });
 
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(ct);
+        if (mutation is not null) await mutation.CommitAsync(ct);
 
         var updatedUser = await db
             .Users.Include(u => u.UserRoles)
@@ -219,8 +228,10 @@ public class UsersController(FastasysDbContext db, ITemplateMailSender? mail = n
     }
 
     [HttpPost("{id:int}/toggle-active")]
-    public async Task<ActionResult<UserDto>> ToggleActive(int id)
+    public async Task<ActionResult<UserDto>> ToggleActive(int id, CancellationToken ct = default)
     {
+        await using var mutation = await BeginAccountMutationAsync(ct);
+        if (!await CanStillAdministerAsync(ct)) return Forbid();
         var user = await db
             .Users.Include(u => u.UserRoles)
                 .ThenInclude(ur => ur.Role)
@@ -231,10 +242,76 @@ public class UsersController(FastasysDbContext db, ITemplateMailSender? mail = n
         if (user == null)
             return NotFound(new { message = "User not found" });
 
+        if (await ProtectAdminAsync(user, !user.IsActive, user.UserRoles.Select(link => link.RoleId).ToArray(), ct) is { } refusal)
+            return Conflict(new { code = refusal });
         user.IsActive = !user.IsActive;
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(ct);
+        if (mutation is not null) await mutation.CommitAsync(ct);
 
         return Ok(MapToUserDto(user));
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct = default)
+    {
+        await using var mutation = await BeginAccountMutationAsync(ct);
+        if (!await CanStillAdministerAsync(ct)) return Forbid();
+        var user = await db.Users.Include(u => u.UserRoles).FirstOrDefaultAsync(u => u.Id == id, ct);
+        if (user is null) return NotFound(new { code = "userNotFound" });
+        if (await ProtectAdminAsync(user, false, [], ct) is { } refusal)
+            return Conflict(new { code = refusal });
+
+        try
+        {
+            db.Users.Remove(user);
+            await db.SaveChangesAsync(ct);
+            if (mutation is not null) await mutation.CommitAsync(ct);
+            return NoContent();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation })
+        {
+            // Support ownership is restricted at the database, so racing ticket writes
+            // cannot be silently deleted. Deactivate accounts with protected history instead.
+            return Conflict(new { code = "userHasReferences" });
+        }
+    }
+
+    private int? ActorId => int.TryParse(ControllerContext.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+        ? id : null;
+
+    private Task<bool> CanStillAdministerAsync(CancellationToken ct) => ActorId is int actor
+        ? RequireActiveAdminFilter.IsActiveAdminAsync(db, actor, ct)
+        : Task.FromResult(ControllerContext.HttpContext is null);
+
+    private async Task<IDbContextTransaction?> BeginAccountMutationAsync(CancellationToken ct)
+    {
+        if (!db.Database.IsRelational()) return null;
+        var transaction = await db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            if (db.Database.IsNpgsql())
+                // Serialize account status and role changes so two administrators
+                // cannot each remove the other and leave no active administrator.
+                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(1179866192, 2)", ct);
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async Task<string?> ProtectAdminAsync(User target, bool activeAfter, IReadOnlyCollection<int> roleIdsAfter, CancellationToken ct)
+    {
+        var adminId = await db.Roles.Where(r => r.Name == RequireActiveAdminFilter.Role).Select(r => (int?)r.Id)
+            .SingleOrDefaultAsync(ct);
+        var retainsAdmin = activeAfter && adminId is int roleId && roleIdsAfter.Contains(roleId);
+        if (retainsAdmin) return null;
+        if (ActorId == target.Id) return "cannotDisableOwnAccount";
+        if (!target.IsActive || adminId is null || !target.UserRoles.Any(link => link.RoleId == adminId)) return null;
+        return await db.Users.AnyAsync(u => u.Id != target.Id && u.IsActive && u.UserRoles.Any(link => link.RoleId == adminId), ct)
+            ? null : "lastActiveAdmin";
     }
 
     [HttpGet("privileges")]
@@ -321,6 +398,8 @@ public class UsersController(FastasysDbContext db, ITemplateMailSender? mail = n
         if (role == null)
             return NotFound(new { message = "Role not found" });
 
+        if (role.Name == RequireActiveAdminFilter.Role && dto.Name.Trim() != RequireActiveAdminFilter.Role)
+            return BadRequest(new { message = "Cannot rename the system Admin role" });
         role.Name = dto.Name.Trim();
         role.Description = dto.Description?.Trim() ?? string.Empty;
 
