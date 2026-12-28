@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using PaymentsDbContext = Fastasys.Modules.Payments.Persistence.PaymentsDbContext;
 using Fastasys.Modules.Outlets.Persistence;
 using Fastasys.Persistence;
@@ -81,7 +82,7 @@ public sealed class ForeningLetPaymentTests
 
     private static WebApplicationFactory<Program> Host(
         TestWebApplicationFactory factory, ScriptedHandler handler, bool enabled = true, bool isolated = true, bool configured = true,
-        string? connectionString = null, string environment = "Testing"
+        string? connectionString = null, string environment = "Testing", bool useContact = false, string activeProvider = "ForeningLet"
     )
     {
         var dbName = Guid.NewGuid().ToString();
@@ -120,6 +121,8 @@ public sealed class ForeningLetPaymentTests
                 options.Enabled = enabled;
                 options.IsolatedTestAccountConfirmed = isolated;
                 options.TestParticipantId = PilotParticipantId;
+                options.UseParticipantContact = useContact;
+                options.ActiveProvider = activeProvider;
             });
         });
         });
@@ -158,6 +161,7 @@ public sealed class ForeningLetPaymentTests
             FirstName = "Testname",
             LastName = "Notexported",
             Email = "notexported@example.invalid",
+            PhoneNumber = "+4512345678",
             AmountPaid = 50
         };
         var ticket = new TicketType { Name = "Synthetic", Kind = TicketKind.Entrance, Price = ticketPrice, Day = new DateOnly(2027, 3, 24) };
@@ -511,7 +515,189 @@ public sealed class ForeningLetPaymentTests
     }
 
     [PostgresFact]
-    public async Task DatabaseGuardRejectsConcurrentPendingProviderAttempts()
+    public async Task ExplicitContactOptInUsesOnlyConfirmedContactFieldsAndProtectsCheckout()
+    {
+        var handler = new ScriptedHandler();
+        handler.Steps.Enqueue(async (request, ct) =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("/api/member?version=1", request.RequestUri!.PathAndQuery);
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            var member = json.RootElement.GetProperty("member");
+            Assert.Equal(5, member.EnumerateObject().Count());
+            Assert.Equal("Testname", member.GetProperty("first_name").GetString());
+            Assert.Equal("Notexported", member.GetProperty("last_name").GetString());
+            Assert.Equal("notexported@example.invalid", member.GetProperty("email").GetString());
+            Assert.Equal("+4512345678", member.GetProperty("mobile").GetString());
+            Assert.Equal(345, member.GetProperty("activity_ids")[0].GetInt32());
+            return Json(HttpStatusCode.Created, """{"member":{"id":987}}""");
+        });
+        handler.Steps.Enqueue(async (request, ct) =>
+        {
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            var description = json.RootElement.GetProperty("invoice").GetProperty("description").GetString();
+            Assert.StartsWith("Fastaval tilmelding FS-", description);
+            return Json(HttpStatusCode.Created, JsonSerializer.Serialize(new
+            {
+                invoice = new { id = 321, text = description, total_amount = 600, credit_card_payment_url = CheckoutUrl }
+            }));
+        });
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var factory = new TestWebApplicationFactory();
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString, useContact: true);
+        using var client = await Client(host);
+        await Seed(host);
+        var response = await client.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var owner = new PaymentsDbContext(database.PaymentsOptions);
+        var payment = await owner.Payments.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal("321", payment.ProviderInvoiceId);
+        Assert.NotNull(payment.ProtectedCheckoutUrl);
+        Assert.DoesNotContain(CheckoutUrl, payment.ProtectedCheckoutUrl);
+        var keys = host.Services.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>();
+        var protector = keys.CreateProtector("Fastasys.HostedCheckout.v1", payment.PaymentProvider,
+            payment.ProviderAccountReference!, payment.TransactionId);
+        Assert.Equal(CheckoutUrl, protector.Unprotect(payment.ProtectedCheckoutUrl));
+    }
+
+    [PostgresFact]
+    public async Task MissingCheckoutAfterVerifiedInvoiceCreationRecoversThatInvoiceWithoutCreatingAnother()
+    {
+        var handler = new ScriptedHandler();
+        handler.Respond(HttpMethod.Post, "/api/member?version=1", HttpStatusCode.Created, """{"member":{"id":987}}""");
+        string? reference = null;
+        handler.Steps.Enqueue(async (request, ct) =>
+        {
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            reference = json.RootElement.GetProperty("invoice").GetProperty("description").GetString();
+            return Json(HttpStatusCode.Created, JsonSerializer.Serialize(new { invoice = new { id = 321, text = reference, total_amount = 600 } }));
+        });
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var factory = new TestWebApplicationFactory();
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString);
+        using var client = await Client(host);
+        await Seed(host);
+        var first = await client.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct);
+        Assert.Equal(HttpStatusCode.Conflict, first.StatusCode);
+        await using (var owner = new PaymentsDbContext(database.PaymentsOptions))
+        {
+            var pending = await owner.Payments.AsNoTracking().SingleAsync(Ct);
+            Assert.Equal("321", pending.ProviderInvoiceId);
+            Assert.Null(pending.ProtectedCheckoutUrl);
+        }
+        handler.Respond(HttpMethod.Get, "/api/payments/startdate/2026-12-26/enddate/2026-12-26?version=1", HttpStatusCode.OK, "[]");
+        handler.Respond(HttpMethod.Get, "/api/invoice/id/321?version=1", HttpStatusCode.OK,
+            JsonSerializer.Serialize(new { id = 321, text = reference, total_amount = 600, credit_card_payment_url = CheckoutUrl }));
+        var repeat = await client.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct);
+        Assert.Equal(HttpStatusCode.OK, repeat.StatusCode);
+        Assert.Equal(CheckoutUrl, (await repeat.Content.ReadFromJsonAsync<HostedPaymentResponse>(Ct))!.CheckoutUrl);
+        Assert.Equal(4, handler.Calls);
+    }
+
+    [PostgresFact]
+    public async Task AStillPendingPreviousProviderBlocksCreationWithoutCallingEitherProvider()
+    {
+        var handler = new ScriptedHandler();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var factory = new TestWebApplicationFactory();
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString);
+        using var client = await Client(host);
+        await Seed(host);
+        await using (var owner = new PaymentsDbContext(database.PaymentsOptions))
+        {
+            owner.Payments.Add(new Fastasys.Modules.Payments.Persistence.Payment
+            {
+                ParticipantId = PilotParticipantId,
+                PaymentProvider = "GoMember",
+                ProviderAccountReference = "old-account",
+                TransactionId = "old-transaction",
+                Amount = 600,
+                ProviderInvoiceId = "42",
+            });
+            await owner.SaveChangesAsync(Ct);
+        }
+        using var response = await client.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("providerChanged", (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("reason").GetString());
+        Assert.Equal(0, handler.Calls);
+    }
+
+    [Fact]
+    public async Task ExistingMemberContactUpdateOmitsActivityIds()
+    {
+        var handler = new ScriptedHandler();
+        handler.Steps.Enqueue(async (request, ct) =>
+        {
+            Assert.Equal(HttpMethod.Put, request.Method);
+            Assert.Equal("/api/member/id/987?version=1", request.RequestUri!.PathAndQuery);
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            var member = json.RootElement.GetProperty("member");
+            Assert.Equal(4, member.EnumerateObject().Count());
+            Assert.Equal("Updated", member.GetProperty("first_name").GetString());
+            Assert.Equal("Name", member.GetProperty("last_name").GetString());
+            Assert.Equal("example@example.invalid", member.GetProperty("email").GetString());
+            Assert.Equal("+4512345678", member.GetProperty("mobile").GetString());
+            Assert.False(member.TryGetProperty("activity_ids", out _));
+            return Json(HttpStatusCode.OK, """{"member":{"id":987,"activity_ids":[345,456]}}""");
+        });
+        await Provider(handler).UpdateMemberContactAsync("987", new PaymentContact("Updated", "Name", "example@example.invalid", "+4512345678"), Ct);
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [PostgresFact]
+    public async Task AWorkerResumesACommittedMemberKnownStageButNotAnAmbiguousInvoicePost()
+    {
+        var handler = new ScriptedHandler();
+        handler.Steps.Enqueue(async (request, ct) =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("/api/invoice?version=1", request.RequestUri!.PathAndQuery);
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            var invoice = json.RootElement.GetProperty("invoice");
+            Assert.Equal(987, invoice.GetProperty("member_id").GetInt64());
+            Assert.Equal("Fastaval tilmelding FS-recover", invoice.GetProperty("description").GetString());
+            return Json(HttpStatusCode.Created, """{"invoice":{"id":321,"text":"Fastaval tilmelding FS-recover","total_amount":600,"credit_card_payment_url":"https://foreninglet.dk/main/apiredirectcreditcardwindow/test-only"}}""");
+        });
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var factory = new TestWebApplicationFactory();
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString);
+        using var client = await Client(host);
+        await Seed(host);
+        await using (var owner = new PaymentsDbContext(database.PaymentsOptions))
+        {
+            owner.Payments.Add(new Fastasys.Modules.Payments.Persistence.Payment
+            {
+                ParticipantId = PilotParticipantId,
+                PaymentProvider = "ForeningLet",
+                ProviderAccountReference = "fixture-association",
+                TransactionId = "FS-recover",
+                Amount = 600,
+                ProviderMemberId = "987",
+                CheckoutStage = Fastasys.Modules.Payments.Persistence.CheckoutPreparationStage.MemberKnown,
+            });
+            await owner.SaveChangesAsync(Ct);
+        }
+        using var response = await client.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, handler.Calls);
+
+        // Model a worker crash after a provider invoice might have been created, before the ID was committed.
+        // On restart the exact attempt persists, and no new provider POST is made.
+        await using (var owner = new PaymentsDbContext(database.PaymentsOptions))
+        {
+            var payment = await owner.Payments.SingleAsync(Ct);
+            payment.ProviderInvoiceId = null;
+            payment.ProtectedCheckoutUrl = null;
+            payment.CheckoutStage = Fastasys.Modules.Payments.Persistence.CheckoutPreparationStage.InvoiceCreating;
+            await owner.SaveChangesAsync(Ct);
+        }
+        using var noRetry = await client.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct);
+        Assert.Equal(HttpStatusCode.Conflict, noRetry.StatusCode);
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [PostgresFact]
+    public async Task DatabaseGuardRejectsConcurrentPendingAttemptsAcrossProvidersAndAccounts()
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
@@ -521,6 +707,7 @@ public sealed class ForeningLetPaymentTests
             ParticipantId = PilotParticipantId,
             PaymentProvider = "ForeningLet",
             TransactionId = "test-a",
+            ProviderAccountReference = "account-one",
             Amount = 600
         });
         await db.SaveChangesAsync(Ct);
@@ -528,7 +715,8 @@ public sealed class ForeningLetPaymentTests
         concurrent.Payments.Add(new Payment
         {
             ParticipantId = PilotParticipantId,
-            PaymentProvider = "ForeningLet",
+            PaymentProvider = "GoMember",
+            ProviderAccountReference = "account-two",
             TransactionId = "test-b",
             Amount = 600
         });

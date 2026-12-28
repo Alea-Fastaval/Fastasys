@@ -1,3 +1,4 @@
+using Fastasys.Modules.Payments.Persistence;
 using Fastasys.Modules.Signup.Persistence;
 using Fastasys.Modules.Tickets.Persistence;
 using Fastasys.Modules.Participants.Persistence;
@@ -40,6 +41,14 @@ public sealed class MigrationTargetTests
     public void LatestSignupMigrationTargetMatchesTheCurrentRelationalModel()
     {
         using var db = new SignupDbContext(new DbContextOptionsBuilder<SignupDbContext>()
+            .UseNpgsql("Host=localhost;Database=metadata_only;Username=unused").Options);
+        AssertTarget(db);
+    }
+
+    [Fact]
+    public void LatestPaymentsMigrationTargetMatchesTheCurrentRelationalModel()
+    {
+        using var db = new PaymentsDbContext(new DbContextOptionsBuilder<PaymentsDbContext>()
             .UseNpgsql("Host=localhost;Database=metadata_only;Username=unused").Options);
         AssertTarget(db);
     }

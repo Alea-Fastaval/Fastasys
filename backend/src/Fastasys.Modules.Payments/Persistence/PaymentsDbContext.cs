@@ -25,9 +25,12 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
             payment.Property(row => row.ProviderInvoiceId).HasMaxLength(128);
             // Preserve the unconditional FK index for historical payments as well as the partial pilot index.
             payment.HasIndex(row => row.ParticipantId);
-            // The hosted payment pilot needs a durable guard against duplicate concurrent invoice creation.
-            payment.HasIndex(row => new { row.ParticipantId, row.PaymentProvider }).IsUnique()
-                .HasFilter("\"PaymentProvider\" = 'ForeningLet' AND \"Status\" = 0");
+            // Hosted attempts are exclusive across provider and account. Legacy non-hosted
+            // pending rows are handled conservatively by the coordinator, not reclassified.
+            payment.HasIndex(row => row.ParticipantId, "IX_Payments_ParticipantId_ActiveHosted").IsUnique()
+                .HasFilter("\"Status\" = 0 AND (\"ProviderAccountReference\" IS NOT NULL OR \"PaymentProvider\" IN ('ForeningLet', 'GoMember'))");
+            payment.Property(row => row.CheckoutStage).IsConcurrencyToken();
+            payment.Property(row => row.ProtectedCheckoutUrl).HasMaxLength(4096);
             payment.HasIndex(row => new { row.PaymentProvider, row.ProviderAccountReference, row.ProviderInvoiceId }).IsUnique()
                 .HasFilter("\"ProviderInvoiceId\" IS NOT NULL").HasDatabaseName("IX_Payments_ProviderAccountInvoice");
             payment.HasIndex(row => row.TransactionId).IsUnique().HasFilter("\"PaymentProvider\" = 'ForeningLet'");

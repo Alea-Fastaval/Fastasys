@@ -144,6 +144,13 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                     b.Property<string>("CallbackData")
                         .HasColumnType("text");
 
+                    b.Property<int>("CheckoutStage")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("CheckoutVerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -160,6 +167,10 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                     b.Property<string>("PaymentProvider")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("ProtectedCheckoutUrl")
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)");
 
                     b.Property<string>("ProviderAccountReference")
                         .HasMaxLength(128)
@@ -188,14 +199,14 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("\"PaymentProvider\" = 'ForeningLet'");
 
-                    b.HasIndex("ParticipantId", "PaymentProvider")
-                        .IsUnique()
-                        .HasFilter("\"PaymentProvider\" = 'ForeningLet' AND \"Status\" = 0");
-
                     b.HasIndex("PaymentProvider", "ProviderAccountReference", "ProviderInvoiceId")
                         .IsUnique()
                         .HasDatabaseName("IX_Payments_ProviderAccountInvoice")
                         .HasFilter("\"ProviderInvoiceId\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "ParticipantId" }, "IX_Payments_ParticipantId_ActiveHosted")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 0 AND (\"ProviderAccountReference\" IS NOT NULL OR \"PaymentProvider\" IN ('ForeningLet', 'GoMember'))");
 
                     b.ToTable("Payments", (string)null);
                 });

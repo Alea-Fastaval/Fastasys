@@ -44,7 +44,7 @@ public sealed class PaymentsController(
             participant.OrganizerAreaId, participant.GameActivityId, ct);
         var amount = price.SignupTotal - participant.AmountPaid;
 
-        var outcome = await payments.CreateAsync(participant.Id, amount, ct);
+        var outcome = await payments.CreateAsync(participant.Id, amount, new PaymentContact(participant.FirstName, participant.LastName, participant.Email, participant.PhoneNumber), ct);
         return Outcome(outcome);
     }
 

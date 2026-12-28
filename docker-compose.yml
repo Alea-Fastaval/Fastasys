@@ -51,6 +51,8 @@ services:
       OnlinePaymentPilot__Enabled: ${ONLINE_PAYMENT_PILOT_ENABLED:-false}
       OnlinePaymentPilot__IsolatedTestAccountConfirmed: ${ONLINE_PAYMENT_PILOT_ISOLATED_TEST_ACCOUNT_CONFIRMED:-false}
       OnlinePaymentPilot__TestParticipantId: ${ONLINE_PAYMENT_PILOT_TEST_PARTICIPANT_ID:-0}
+      OnlinePaymentPilot__UseParticipantContact: ${ONLINE_PAYMENT_PILOT_USE_PARTICIPANT_CONTACT:-false}
+      OnlinePaymentPilot__ActiveProvider: ${ONLINE_PAYMENT_PILOT_ACTIVE_PROVIDER:-ForeningLet}
     depends_on:
       migrations:
         condition: service_completed_successfully

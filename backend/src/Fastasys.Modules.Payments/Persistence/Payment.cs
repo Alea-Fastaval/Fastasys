@@ -16,9 +16,25 @@ internal sealed class Payment
     public string? ProviderAccountReference { get; set; }
     public string? ProviderMemberId { get; set; }
     public string? ProviderInvoiceId { get; set; }
+    // A provider POST is preceded by a committed stage transition. Legacy incomplete
+    // attempts have unknown provenance and are never resumed automatically.
+    public CheckoutPreparationStage CheckoutStage { get; set; }
+    public string? ProtectedCheckoutUrl { get; set; }
+    public DateTime? CheckoutVerifiedAt { get; set; }
     public string? CallbackData { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? CompletedAt { get; set; }
 }
 
 internal sealed class PaymentParticipantReference { public int Id { get; set; } }
+
+
+internal enum CheckoutPreparationStage
+{
+    LegacyUnknown,
+    Reserved,
+    MemberCreating,
+    MemberKnown,
+    InvoiceCreating,
+    InvoiceKnown,
+}

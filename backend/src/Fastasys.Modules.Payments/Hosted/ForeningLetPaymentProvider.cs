@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
 using Fastasys.ApiService.Conventions;
 using System.Globalization;
 using System.Net;
@@ -22,7 +24,7 @@ public sealed class ForeningLetPaymentOptions
 public sealed class ForeningLetPaymentProvider(
     HttpClient client,
     IOptions<ForeningLetPaymentOptions> settings,
-    TimeProvider clock
+    TimeProvider clock, ILogger<ForeningLetPaymentProvider>? logger = null
 ) : IHostedPaymentProvider
 {
     public const string ProviderKey = "ForeningLet";
@@ -41,18 +43,31 @@ public sealed class ForeningLetPaymentProvider(
         && !string.IsNullOrWhiteSpace(AccountReference)
         && AccountReference.Length <= 128;
 
-    public async Task<string> CreateMemberAsync(int participantId, string reference, CancellationToken ct)
+    public async Task<string> CreateMemberAsync(int participantId, string reference, PaymentContact? contact, CancellationToken ct)
     {
-        // As in InfoSys, use a synthetic debtor label, not a participant's real name or contact details.
-        // The reference also makes an ambiguous provider write traceable without exporting participant data.
+        // Keep the synthetic default for the isolated pilot; opt-in sends only the four permitted contact fields.
+        object details = contact is null
+            ? new { first_name = $"Fastasys {participantId} {reference}", activity_ids = new[] { _options.ActivityId } }
+            : new { first_name = contact.FirstName, last_name = contact.LastName, email = contact.Email, mobile = contact.Mobile, activity_ids = new[] { _options.ActivityId } };
+        if (contact is not null && contact.Validated() != contact) throw new HostedPaymentProviderException();
         var envelope = await RequestAsync<MemberEnvelope>(
-            HttpMethod.Post,
-            "member?version=1",
-            HttpStatusCode.Created,
-            new { member = new { first_name = $"Fastasys {participantId} {reference}", activity_ids = new[] { _options.ActivityId } } },
-            ct
-        );
+            HttpMethod.Post, "member?version=1", HttpStatusCode.Created, new { member = details }, ct, "member-create");
         return Id(envelope.Member?.Id);
+    }
+
+    public async Task UpdateMemberContactAsync(string memberId, PaymentContact contact, CancellationToken ct)
+    {
+        if (contact.Validated() != contact) throw new HostedPaymentProviderException();
+        var id = NumericId(memberId);
+        // Deliberately omit activity_ids: the provider treats that field as replacement of the full activity list.
+        var details = new Dictionary<string, string> { ["first_name"] = contact.FirstName };
+        if (contact.LastName.Length > 0) details["last_name"] = contact.LastName;
+        if (contact.Email.Length > 0) details["email"] = contact.Email;
+        if (contact.Mobile.Length > 0) details["mobile"] = contact.Mobile;
+        var envelope = await RequestAsync<MemberEnvelope>(HttpMethod.Put,
+            $"member/id/{id.ToString(CultureInfo.InvariantCulture)}?version=1", HttpStatusCode.OK,
+            new { member = details }, ct, "member-update");
+        if (Id(envelope.Member?.Id) != memberId) throw new HostedPaymentProviderException();
     }
 
     public async Task<HostedCheckout> CreateInvoiceAsync(string memberId, decimal amount, string reference, CancellationToken ct)
@@ -63,7 +78,7 @@ public sealed class ForeningLetPaymentProvider(
             "invoice?version=1",
             HttpStatusCode.Created,
             new { invoice = new { member_id = NumericId(memberId), description = InvoiceDescription(reference), amount } },
-            ct
+            ct, "invoice-create"
         );
         var checkout = Checkout(envelope.Invoice, reference);
         if (checkout.Amount != amount) throw new HostedPaymentProviderException();
@@ -78,7 +93,7 @@ public sealed class ForeningLetPaymentProvider(
             $"invoice/id/{id.ToString(CultureInfo.InvariantCulture)}?version=1",
             HttpStatusCode.OK,
             null,
-            ct
+            ct, "invoice-read"
         );
         var checkout = Checkout(invoice, reference);
         if (checkout.InvoiceId != invoiceId) throw new HostedPaymentProviderException();
@@ -103,7 +118,7 @@ public sealed class ForeningLetPaymentProvider(
             $"payments/startdate/{from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}/enddate/{to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}?version=1",
             HttpStatusCode.OK,
             null,
-            ct
+            ct, "payment-evidence"
         );
 
         if (rows.Any(row => row is null || (row.MemberId == member && string.IsNullOrEmpty(row.InvoiceId))))
@@ -125,10 +140,11 @@ public sealed class ForeningLetPaymentProvider(
     }
 
     private async Task<T> RequestAsync<T>(
-        HttpMethod method, string path, HttpStatusCode expectedStatus, object? body, CancellationToken ct
+        HttpMethod method, string path, HttpStatusCode expectedStatus, object? body, CancellationToken ct, string operation
     ) where T : class
     {
         if (!IsConfigured) throw new HostedPaymentProviderException();
+        var started = Stopwatch.GetTimestamp();
         try
         {
             // Fixed HTTPS origin; the registered HTTP handler does not follow redirects.
@@ -148,23 +164,33 @@ public sealed class ForeningLetPaymentProvider(
         {
             throw new HostedPaymentProviderException();
         }
+        finally
+        {
+            logger?.LogInformation("ForeningLet {Operation} took {ElapsedMs} ms", operation, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        }
     }
 
     private static string InvoiceDescription(string reference) => $"Fastaval tilmelding {reference}";
 
+    public bool IsAllowedCheckoutUrl(string url) => ValidCheckoutUrl(url);
+
+    private static bool ValidCheckoutUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && uri.IdnHost.Equals(ApiBaseAddress.Host, StringComparison.OrdinalIgnoreCase)
+        && uri.IsDefaultPort && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0 && uri.Query.Length == 0
+        && uri.AbsolutePath.StartsWith(CheckoutPath, StringComparison.Ordinal)
+        && uri.AbsolutePath.Length > CheckoutPath.Length;
+
     private static HostedCheckout Checkout(Invoice? invoice, string reference)
     {
-        if (invoice?.TotalAmount is not > 0
-            || invoice.Text != InvoiceDescription(reference)
-            || !Uri.TryCreate(invoice.CheckoutUrl, UriKind.Absolute, out var url)
-            || url.Scheme != Uri.UriSchemeHttps
-            || !url.Host.Equals(ApiBaseAddress.Host, StringComparison.OrdinalIgnoreCase)
-            || !url.IsDefaultPort || url.UserInfo.Length != 0
-            || !url.AbsolutePath.StartsWith(CheckoutPath, StringComparison.Ordinal)
-            || url.AbsolutePath.Length == CheckoutPath.Length)
+        if (invoice?.TotalAmount is not > 0 || invoice.Text != InvoiceDescription(reference)
+            || (invoice.CheckoutUrl is { Length: > 0 } url && !ValidCheckoutUrl(url)))
             throw new HostedPaymentProviderException();
 
-        return new HostedCheckout(Id(invoice.Id), invoice.TotalAmount.Value, url.AbsoluteUri);
+        // A verified invoice ID can be retained even if the checkout URL is not provided yet.
+        return new HostedCheckout(Id(invoice.Id), invoice.TotalAmount.Value,
+            string.IsNullOrEmpty(invoice.CheckoutUrl) ? null : new Uri(invoice.CheckoutUrl).AbsoluteUri);
     }
 
     private static long NumericId(string id) =>
