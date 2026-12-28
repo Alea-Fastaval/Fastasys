@@ -156,6 +156,30 @@ describe('UsersComponent', () => {
     httpMock.expectNone('/api/users');
   });
 
+  it('opts into a generated password only on new users and preserves the delivery failure result', () => {
+    handleInit();
+    httpMock.expectOne('/api/users').flush(mockUsers);
+    httpMock.expectOne('/api/users/roles').flush(mockRoles);
+    component.openCreateUserModal();
+    expect(component.formUser.sendWelcomeEmail).toBe(false);
+    component.formUser.password = 'unused-test-value';
+    component.setWelcomeEmail(true);
+    expect(component.formUser.password).toBe('');
+    component.saveUser();
+    component.saveUser();
+    const create = httpMock.expectOne('/api/users');
+    expect(create.request.body.sendWelcomeEmail).toBe(true);
+    expect(create.request.body.password).toBe('');
+    create.flush({ ...mockUsers[0], welcomeEmailStatus: 'failed' });
+    httpMock.expectOne('/api/users').flush(mockUsers);
+    expect(component.showUserModal()).toBe(false);
+    expect(showTranslated).toHaveBeenCalledExactlyOnceWith('error', 'users.welcomeEmailFailed', undefined, {
+      persist: true,
+    });
+    component.openCreateUserModal();
+    expect(component.formUser.sendWelcomeEmail).toBe(false);
+  });
+
   it('should toggle active status for a user', () => {
     handleInit();
     httpMock.expectOne('/api/users').flush(mockUsers);

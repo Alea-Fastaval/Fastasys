@@ -34,7 +34,16 @@ public class FestivalBudgetTests
         var reviewer = User("hag", "budget_approve");
         var viewer = User("finance-reader", "accounting_view");
         var unauthorized = User("contact-only", null);
-        db.AddRange(area, other, lead, reviewer, viewer, unauthorized);
+        db.AddRange(area, other);
+        foreach (var actor in new[] { lead, reviewer, viewer, unauthorized })
+        {
+            actor.Id = await PostgresTestDatabase.InsertLegacyUserAsync(db, actor, ct);
+            foreach (var link in actor.UserRoles)
+            {
+                link.UserId = actor.Id;
+                db.UserRoles.Add(link);
+            }
+        }
         await db.SaveChangesAsync(ct);
         // Seed the old schema before the organizer membership discriminator exists.
         await db.Database.ExecuteSqlInterpolatedAsync(

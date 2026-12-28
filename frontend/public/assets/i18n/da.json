@@ -745,6 +745,13 @@
     "passwordChanged": "Adgangskoden er ændret."
   },
   "users": {
+    "sendWelcomeEmail": "Send velkomstmail (generér en midlertidig adgangskode)",
+    "welcomeEmailHint": "Kun til aktive brugere. Fastasys genererer en tilfældig adgangskode på 20 tegn, som er gyldig i 48 timer. Modtageren skal skifte den før login. Den danske velkomstskabelon anvendes.",
+    "welcomeEmailSent": "Brugeren er oprettet, og velkomstmailen er afleveret til mailserveren.",
+    "welcomeEmailFailed": "Brugeren er oprettet, men det kunne ikke bekræftes, at velkomstmailen blev sendt. Redigér kontoen og sæt en ny adgangskode inden du deler adgang.",
+    "welcomeEmailUnavailable": "Afsendelse af velkomstmails er ikke konfigureret. Ingen bruger blev oprettet.",
+    "invalidWelcomeEmailUser": "En aktiv bruger med en gyldig mailadresse er påkrævet. Ingen bruger blev oprettet.",
+    "createFailed": "Brugeren kunne ikke oprettes.",
     "title": "Brugerkonti",
     "subtitle": "Administrer brugerkonti, tildelte roller og status i FastaSys.",
     "addUser": "Tilføj ny bruger",
@@ -2520,6 +2527,11 @@
     "switchToDark": "Skift til mørkt tema"
   },
   "auth": {
+    "temporaryPasswordChangeRequired": "Vælg en ny adgangskode, før du fortsætter. Din midlertidige adgangskode er gyldig i 48 timer.",
+    "invalidNewPassword": "Vælg en anden adgangskode på mindst 12 tegn og højst 72 bytes. Bekræft den nøjagtigt.",
+    "confirmPassword": "Bekræft ny adgangskode",
+    "invalidCredentials": "Ugyldigt brugernavn eller adgangskode. Kontakt en administrator, hvis din midlertidige adgangskode er udløbet.",
+    "changeAndLogin": "Skift adgangskode og log ind",
     "showPassword": "Vis adgangskode",
     "hidePassword": "Skjul adgangskode",
     "loginTitle": "Log ind på FastaSys",
@@ -2543,7 +2555,7 @@
     "content": "Skabelonens indhold",
     "readOnlyDescription": "Se skabeloner og eksempler. Du kan ikke ændre skabeloner eller sende mails herfra.",
     "title": "E-mailskabeloner",
-    "description": "Rediger e-mailskabeloner fra Infosys. Forhåndsvisning og gemning sender ingen mails.",
+    "description": "Redigér mailskabeloner. Forhåndsvisning og gemning sender ikke mail.",
     "library": "Skabelonbibliotek",
     "language": "Skabelonsprog",
     "editor": "Rediger besked",
@@ -2587,10 +2599,12 @@
       "registration": "Tilmelding"
     },
     "sourceStatus": {
+      "native": "Fastasys",
       "ported": "Importeret",
       "reference": "Historisk · gennemgå før brug"
     },
     "names": {
+      "user-welcome": "Velkomstmail til bruger",
       "signup-confirmation": "Tilmeldingsbekræftelse",
       "participant-code-recovery": "Genadgang til tilmelding",
       "payment-confirmation": "Betalingsbekræftelse",
