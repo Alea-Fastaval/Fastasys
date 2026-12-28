@@ -27,16 +27,18 @@ public sealed class SignupEvaluation(FastasysDbContext db, ITicketCatalog ticket
         CancellationToken ct
     )
     {
+        var (participant, outcome, _) = await EvaluateDetailedAsync(signup, language, status, existing, now, ct);
+        return (new SignupSubmitResultDto(outcome.Errors, outcome.Categories, outcome.Total, participant.AmountPaid), outcome.HasErrors);
+    }
+
+    internal async Task<(Participant Participant, SignupEngine.Outcome Outcome, SignupEngine.Context Context)> EvaluateDetailedAsync(
+        JsonObject signup, string language, SignupStatusDto status, Participant? existing, DateTime now, CancellationToken ct)
+    {
         var context = await ReadContextAsync(status, language, existing?.Id, now, ct);
         if (existing != null)
             context = SignupPrefill.ForEdit(context, existing);
 
         var participant = existing ?? new Participant();
-        var outcome = SignupEngine.Apply(signup, context, participant);
-        return (
-            new SignupSubmitResultDto(outcome.Errors, outcome.Categories, outcome.Total, participant.AmountPaid),
-            outcome.HasErrors
-        );
+        return (participant, SignupEngine.Apply(signup, context, participant), context);
     }
-
 }

@@ -62,21 +62,13 @@ public sealed class SignupConfirmationProcessor(ISignupConfirmationDispatch disp
                 return true;
             }
 
-            var da = lease.Language == "da";
-            var culture = CultureInfo.GetCultureInfo(da ? "da-DK" : "en-GB");
-            string Text(string danish, string english) => da ? danish : english;
-            string Money(decimal amount) => amount.ToString("0.00", culture) + " DKK";
+            var content = new SignupConfirmationContent(lease.Language);
             // Payment details can already have changed independently of the confirmed registration details.
             var view = await paymentFacts.ReadAsync(participant.Id, submission.Id, ct);
             var total = view?.Summary.Total ?? snapshot.Total;
             var paid = view?.Summary.Paid ?? snapshot.Paid;
             var remaining = Math.Max(0, total - paid);
-            var details = new List<string>
-            {
-                Text("I alt", "Total") + ": " + Money(total),
-                Text("Allerede betalt", "Already paid") + ": " + Money(paid),
-                Text("Restbeløb", "Remaining balance") + ": " + Money(remaining),
-            };
+            var details = content.PaymentDetails(total, paid);
             if (remaining > 0 && view is not null && queue.Enabled && links.IsHostedEnabled)
             {
                 // A stable Fastasys capability is usable even before the provider has produced its invoice.
@@ -84,25 +76,16 @@ public sealed class SignupConfirmationProcessor(ISignupConfirmationDispatch disp
                 await queue.EnqueueAsync(participant.Id, submission.Id, null, ct);
                 if (links.Issue(new PaymentLinkSubject(participant.Id, submission.Id, submission.ParticipantId,
                         participant.PasswordHash, true, participant.IsAnnulled, participant.CheckedInAt != null, false)) is { } path)
-                    details.Add(Text("Betal din tilmelding", "Pay for your signup") + ": "
+                    details.Add(content.Text("Betal din tilmelding", "Pay for your signup") + ": "
                         + new Uri(SignupConfirmationMailOptions.Origin(config.PublicBaseUrl)!, path).AbsoluteUri);
-                else details.Add(Text("Kontakt Fastaval om betaling.", "Contact Fastaval about payment."));
+                else details.Add(content.Text("Kontakt Fastaval om betaling.", "Contact Fastaval about payment."));
             }
             else if (remaining > 0)
-                details.Add(Text("Kontakt Fastaval om betaling.", "Contact Fastaval about payment."));
-            else details.Add(Text("Der er intet restbeløb.", "There is no outstanding balance."));
+                details.Add(content.Text("Kontakt Fastaval om betaling.", "Contact Fastaval about payment."));
+            else details.Add(content.Text("Der er intet restbeløb.", "There is no outstanding balance."));
 
-            var values = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["eventYear"] = snapshot.EventYear.ToString(CultureInfo.InvariantCulture),
-                ["participantId"] = participant.Id.ToString(CultureInfo.InvariantCulture),
-                ["firstName"] = participant.FirstName,
-                ["registrationSummary"] = snapshot.Summary,
-                ["paymentDetails"] = string.Join("\n", details),
-                ["registrationLink"] = config.RegistrationUrl!,
-                ["changeDeadline"] = snapshot.ChangeDeadline?.ToString("d MMMM yyyy", culture) ?? Text("se tilmeldingssiden", "see the registration page"),
-                ["contactEmail"] = config.ContactEmail!,
-            };
+            var values = content.Values(snapshot.EventYear, participant.Id.ToString(CultureInfo.InvariantCulture),
+                participant.FirstName, snapshot.Summary, details, config.RegistrationUrl!, snapshot.ChangeDeadline, config.ContactEmail!);
             var sent = await sender.SendAsync(lease.TemplateKey, lease.Language, snapshot.Recipient, values, ct);
             // SMTP may have accepted the message even if the client lost the response. A failed
             // send is review-only; a second automatic attempt could deliver two confirmations.

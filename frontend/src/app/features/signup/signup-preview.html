@@ -19,8 +19,9 @@
     @if (staffPreview) {
     <p>
       {{ copy('Du ser den senest gemte formular. Brug kun fiktive oplysninger. Gennemgangen beregnes uden at oprette en
-      tilmelding, og bekræftelsen sender ingen mail eller betaling.', 'This is the latest saved form. Use fictional
-      details only. Reviewing calculates without creating a signup, and confirmation sends no email or payment.') }}
+      tilmelding eller betaling. Ved bekræftelse sendes en testmail til din egen konto, medmindre du fjerner
+      fluebenet.', 'This is the latest saved form. Use fictional details only. Reviewing creates no signup or payment.
+      Confirmation sends a test email to your own account unless you uncheck the option.') }}
     </p>
     } @else {
     <p>
@@ -144,11 +145,51 @@
     </h2>
     @if (staffPreview) {
     <p role="status">
-      {{ copy('Tak for din tilmelding! Dette er kun en forhåndsvisning. Ingen deltager er oprettet, ingen mail er sendt,
-      og ingen betaling er oprettet.', 'Thank you for signing up! This is a preview only. No participant, email or
-      payment has been created.') }}
+      {{ copy('Tak for din tilmelding! Dette er kun en forhåndsvisning. Ingen deltager, tilmelding eller betaling er
+      oprettet.', 'Thank you for signing up! This is a preview only. No participant, signup or payment has been
+      created.') }}
     </p>
-    } @else {
+    @switch (current.receipt.testEmailStatus) { @case ('sent') {
+    <p role="status">
+      {{ copy('Testmailen er afleveret til mailserveren til din egen Fastasys-e-mailadresse.', 'The test email was
+      submitted to the mail server for your own Fastasys email address.') }}
+    </p>
+    } @case ('uncertain') {
+    <p role="alert">
+      {{ copy('Afsendelsen kunne ikke bekræftes. Kontrollér din indbakke, før du prøver igen.', 'Delivery could not be
+      confirmed. Check your inbox before trying again.') }}
+    </p>
+    } @case ('invalidStaffEmail') {
+    <p role="alert">
+      {{ copy('Din Fastasys-konto mangler en gyldig e-mailadresse. Ingen testmail er sendt.', 'Your Fastasys account has
+      no valid email address. No test email was sent.') }}
+    </p>
+    } @case ('testDeliveryUnavailable') {
+    <p role="alert">
+      {{ copy('SMTP eller Fastasys’ HTTPS-adresse er ikke konfigureret til testmail. Ingen testmail er sendt.', 'SMTP or
+      the Fastasys HTTPS address is not configured for test email. No test email was sent.') }}
+    </p>
+    } @case ('reviewChanged') {
+    <p role="alert">
+      {{ copy('Tilmeldingens validering eller pris har ændret sig. Ingen testmail er sendt. Start en ny
+      forhåndsvisning.', 'The signup validation or price changed. No test email was sent. Start a new preview.') }}
+    </p>
+    } @case ('standardTemplateOnly') {
+    <p role="alert">
+      {{ copy('Denne test understøtter den almindelige bekræftelsesskabelon, ikke Junior. Ingen testmail er sendt.',
+      'This test supports the standard confirmation template, not Junior. No test email was sent.') }}
+    </p>
+    } @case ('testAlreadyAttempted') {
+    <p role="alert">
+      {{ copy('Et testmailforsøg er allerede registreret, eller du har sendt en for nylig. Vent mindst 30 sekunder, og
+      kontrollér din indbakke.', 'A test email attempt was already recorded, or you sent one recently. Wait at least 30
+      seconds and check your inbox.') }}
+    </p>
+    } @case ('failed') {
+    <p role="alert">{{ copy('Testmailen blev ikke sendt.', 'The test email was not sent.') }}</p>
+    } @default {
+    <p>{{ copy('Ingen mail er sendt.', 'No email has been sent.') }}</p>
+    } } } @else {
     <p>{{ copy('Deltagernummer:', 'Participant number:') }} <strong>{{ current.receipt.info?.id }}</strong></p>
     } @if (current.receipt.info?.password; as password) {
     <p>{{ copy('Tilmeldingskode, som vises én gang:', 'Signup code, shown once:') }} <strong>{{ password }}</strong></p>
@@ -169,8 +210,8 @@
     </p>
     @if (staffPreview) {
     <p>
-      {{ copy('Her ville deltageren modtage en mail med tilmeldingsbekræftelse og betalingslink.', 'Here the participant
-      would receive an email with confirmation and a payment link.') }}
+      {{ copy('Et eventuelt betalingslink i testmailen fører kun tilbage til forhåndsvisningen og kan ikke bruges til en
+      betaling.', 'Any payment link in the test email only returns to the preview and cannot be used to pay.') }}
     </p>
     } @else if (paymentLink(current.receipt.paymentLink); as link) {
     <app-button appearance="primary" [href]="link">{{ copy('Se betaling', 'View payment') }}</app-button>
@@ -572,6 +613,25 @@
             >{{ remainingFor(current.result.total, current.result.paid) | currency: 'DKK' : 'code' : '1.0-2' }}</strong
           >
         </p>
+        @if (staffPreview) {
+        <label class="inline-choice" for="send-test-confirmation-email">
+          <input
+            appCheckbox
+            id="send-test-confirmation-email"
+            type="checkbox"
+            [checked]="sendTestEmail()"
+            (change)="sendTestEmail.set($any($event.target).checked)"
+            aria-describedby="test-confirmation-email-hint"
+          />
+          <span>{{ copy('Send en testbekræftelsesmail', 'Send a test confirmation email') }}</span>
+        </label>
+        <p id="test-confirmation-email-hint">
+          {{ copy('Sender en rigtig testmail til din egen e-mailadresse i Fastasys med den almindelige
+          bekræftelsesskabelon. Ingen deltager, tilmelding eller betaling oprettes.', 'Sends a real test email to your
+          own Fastasys account email address using the standard confirmation template. No participant, signup or payment
+          is created.') }}
+        </p>
+        }
         <button
           appButton
           appearance="primary"

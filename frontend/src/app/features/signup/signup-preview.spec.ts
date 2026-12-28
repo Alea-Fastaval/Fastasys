@@ -412,7 +412,8 @@ describe('internal participant signup preview', () => {
     http.expectNone('/api/management/signup-form/preview/review');
   });
 
-  it('reviews a closed production staff signup including real wear choices and confirms only a fictional receipt', () => {
+  it.each(['none', 'sent', 'uncertain', 'unavailable'])('staff preview optional test email (%s)', delivery => {
+    const sendMail = delivery !== 'none';
     routeData.staffPreview = true;
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -479,9 +480,36 @@ describe('internal participant signup preview', () => {
     expect(host.textContent).toContain('Festivaltrøje');
     expect(host.textContent).toContain('Grøn');
     expect(host.textContent).toContain('Restbeløb');
+    expect(query<HTMLInputElement>('#send-test-confirmation-email').checked).toBe(true);
+    http.expectNone('/api/management/signup-form/preview/confirmation-email');
+    if (!sendMail) click('#send-test-confirmation-email');
     click('.price-summary button.primary');
+    if (sendMail) {
+      const mail = http.expectOne('/api/management/signup-form/preview/confirmation-email');
+      expect(mail.request.body.signup).toEqual(request.request.body.signup);
+      expect(mail.request.body.reviewedTotal).toBe(500);
+      expect(mail.request.body.attemptId).toBeTruthy();
+      expect(mail.request.body.recipient).toBeUndefined();
+      if (delivery === 'unavailable') {
+        mail.flush({ reason: 'testDeliveryUnavailable' }, { status: 503, statusText: 'Service Unavailable' });
+      } else {
+        mail.flush({ status: delivery });
+      }
+      fixture.detectChanges();
+      expect(host.textContent).toContain(
+        delivery === 'sent'
+          ? 'Testmailen er afleveret til mailserveren'
+          : delivery === 'uncertain'
+            ? 'Afsendelsen kunne ikke bekræftes'
+            : 'SMTP eller Fastasys’ HTTPS-adresse er ikke konfigureret',
+      );
+      http.expectNone('/api/management/signup-form/preview/confirmation-email');
+    } else {
+      http.expectNone('/api/management/signup-form/preview/confirmation-email');
+      expect(host.textContent).toContain('Ingen mail er sendt');
+    }
     expect(host.textContent).toContain('Testbekræftelse');
-    expect(host.textContent).toContain('Ingen deltager er oprettet');
+    expect(host.textContent).toContain('Ingen deltager, tilmelding eller betaling er oprettet');
     http.expectNone('/api/signup/submit');
     http.expectNone('/api/signup/confirm');
     http.expectNone(req => req.url.startsWith('/api/public/payments/'));
