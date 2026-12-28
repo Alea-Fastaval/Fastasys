@@ -2190,7 +2190,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("RoomId", "Date");
 
-                    b.ToTable("lodging_assignments", (string)null);
+                    b.ToTable("lodging_assignments", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LodgingGroup", b =>
@@ -2206,7 +2209,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("lodging_groups", (string)null);
+                    b.ToTable("lodging_groups", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LodgingGroupMember", b =>
@@ -2226,7 +2232,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("ParticipantId");
 
-                    b.ToTable("lodging_group_members", (string)null);
+                    b.ToTable("lodging_group_members", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.LogEntry", b =>

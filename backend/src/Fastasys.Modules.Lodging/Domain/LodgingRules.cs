@@ -1,15 +1,14 @@
 using Fastasys.ApiService.Modules.Lodging.Contracts;
-using Fastasys.ApiService.Modules.Tickets.Contracts;
 
 namespace Fastasys.ApiService.Modules.Lodging.Domain;
 
-internal sealed record LodgingCalendar(DateOnly[] FullStay, DateOnly[] Nights, DateOnly Checkout, DateOnly[] StatisticsNights);
+public sealed record LodgingCalendar(DateOnly[] FullStay, DateOnly[] Nights, DateOnly Checkout, DateOnly[] StatisticsNights);
 
-internal static class LodgingRules
+public static class LodgingRules
 {
-    internal const string Assigned = "assigned";
-    internal const string NotStaying = "notStaying";
-    internal const string Pending = "pending";
+    public const string Assigned = "assigned";
+    public const string NotStaying = "notStaying";
+    public const string Pending = "pending";
 
     internal static bool EligibleRoom(LodgingParticipant person, LodgingRoom room)
     {
@@ -26,7 +25,7 @@ internal static class LodgingRules
             && person.GroupId is null && string.IsNullOrWhiteSpace(person.Notes) && string.IsNullOrWhiteSpace(person.SignupNote)
             && person.PreferredRoomTypes is ["regular"];
 
-    internal static DateOnly[] RequestedNights(IEnumerable<SleepingTicketFact> tickets, LodgingCalendar calendar)
+    public static DateOnly[] RequestedNights(IEnumerable<(DateOnly Day, bool FullEdition)> tickets, LodgingCalendar calendar)
     {
         var rows = tickets.ToArray();
         var singleNights = rows.Where(ticket => !ticket.FullEdition).Select(ticket => ticket.Day);
@@ -34,7 +33,7 @@ internal static class LodgingRules
             .Distinct().Order().ToArray();
     }
 
-    internal static LodgingConflict[] Conflicts(IEnumerable<(int? RoomId, DateOnly Date)> assigned, IReadOnlyDictionary<int, int> limits) =>
+    public static LodgingConflict[] Conflicts(IEnumerable<(int? RoomId, DateOnly Date)> assigned, IReadOnlyDictionary<int, int> limits) =>
         assigned.Where(row => row.RoomId.HasValue).GroupBy(row => (RoomId: row.RoomId!.Value, row.Date))
             .Select(group =>
             {

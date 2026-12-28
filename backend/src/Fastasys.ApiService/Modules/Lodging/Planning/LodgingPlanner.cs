@@ -91,7 +91,7 @@ internal static class LodgingPlanner
         var people = await participantFacts.ReadPlanningPeopleAsync(participantIds, assigned.Select(item => item.ParticipantId).Distinct().ToArray(), start, ct);
         var participants = people
             .Select(person => new LodgingParticipant(person.Id, person.Name, person.Age, person.Notes, person.SignupNote,
-                person.IsAnnulled ? [] : LodgingRules.RequestedNights(requested[person.Id], calendar), person.PreferredRoomTypes,
+                person.IsAnnulled ? [] : LodgingRules.RequestedNights(requested[person.Id].Select(ticket => (ticket.Day, ticket.FullEdition)), calendar), person.PreferredRoomTypes,
                 groups.GetValueOrDefault(person.Id) is var groupId && groupId > 0 ? groupId : null, person.IsAnnulled))
             .OrderBy(person => person.Name).ThenBy(person => person.Id).ToArray();
         var output = assigned.Select(item => new LodgingAssignmentDto(item.ParticipantId, item.Date, item.RoomId,
@@ -114,7 +114,7 @@ internal static class LodgingPlanner
         if (calendar.Nights.Length == 0)
             return [];
         var tickets = await ticketFacts.ReadSleepingTicketsAsync(calendar.Nights[0], calendar.Checkout, calendar.Nights[^1], participantId, ct);
-        var requested = LodgingRules.RequestedNights(tickets, calendar);
+        var requested = LodgingRules.RequestedNights(tickets.Select(ticket => (ticket.Day, ticket.FullEdition)), calendar);
         if (requested.Length == 0)
             return [];
 

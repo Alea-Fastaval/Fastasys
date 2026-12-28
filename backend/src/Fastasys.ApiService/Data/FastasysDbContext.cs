@@ -144,6 +144,10 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<LodgingAssignment>().ToTable("lodging_assignments", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<LodgingGroup>().ToTable("lodging_groups", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<LodgingGroupMember>().ToTable("lodging_group_members", table => table.ExcludeFromMigrations());
+
         modelBuilder.Entity<RoomAttachment>(attachment =>
         {
             attachment.ToTable("room_attachments");

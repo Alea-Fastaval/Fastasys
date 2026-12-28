@@ -1,18 +1,23 @@
-using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
+using Fastasys.Modules.Lodging.Persistence;
+using Fastasys.Persistence;
 using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Modules.Lodging.Domain;
 using Fastasys.ApiService.Modules.Lodging.Planning;
-using Fastasys.ApiService.Workflows.RoomLodging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Lodging.Assignments;
 
-public sealed class ApplyDefaultLodging(FastasysDbContext db, LodgingQueries queries)
+public interface ApplyDefaultLodging
+{
+    Task<LodgingWriteResult> ExecuteAsync(CancellationToken ct);
+}
+
+internal sealed class ApplyDefaultLodgingOperations(IRoomLodgingWriteScope writeScope, LodgingContextScope contexts, ILodgingPlanningFacts queries) : ApplyDefaultLodging
 {
     public async Task<LodgingWriteResult> ExecuteAsync(CancellationToken ct)
     {
-        await using var transaction = await LodgingWriteTransaction.Begin(db, ct);
+        await using var transaction = await writeScope.BeginAsync(ct);
+        await using var db = await contexts.EnlistAsync(transaction, ct);
         var calendar = await queries.CalendarAsync(ct);
         var nights = calendar.Nights;
         if (nights.Length == 0)

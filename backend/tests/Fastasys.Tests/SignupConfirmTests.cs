@@ -506,10 +506,6 @@ public class SignupConfirmTests
         Assert.Equal("on", (string?)loaded.Signup["sleeping:1"]);
     }
 
-    [Fact]
-    public Task ConfirmedSignupFlowsThroughNightlyAssignmentsToParticipantSheet() =>
-        AssertLodgingRoundTrip();
-
     [PostgresFact]
     public async Task ConfirmedSignupFlowsThroughNightlyAssignmentsToParticipantSheetInPostgres()
     {
@@ -517,7 +513,7 @@ public class SignupConfirmTests
         await AssertLodgingRoundTrip(database.Options);
     }
 
-    private async Task AssertLodgingRoundTrip(DbContextOptions<FastasysDbContext>? options = null)
+    private async Task AssertLodgingRoundTrip(DbContextOptions<FastasysDbContext> options)
     {
         await using var db = await FormAsync(options);
         var lastDay = Convention.Start!.Value.AddDays(4);

@@ -1,14 +1,18 @@
-using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
+using Fastasys.Modules.Lodging.Persistence;
+using Fastasys.Persistence;
 using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Modules.Lodging.Domain;
 using Fastasys.ApiService.Modules.Lodging.Planning;
-using Fastasys.ApiService.Workflows.RoomLodging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Lodging.Assignments;
 
-public sealed class SaveLodgingAssignments(FastasysDbContext db, LodgingQueries queries)
+public interface SaveLodgingAssignments
+{
+    Task<LodgingWriteResult> ExecuteAsync(LodgingAssignmentDto[]? requested, CancellationToken ct);
+}
+
+internal sealed class SaveLodgingAssignmentsOperations(IRoomLodgingWriteScope writeScope, LodgingContextScope contexts, ILodgingPlanningFacts queries) : SaveLodgingAssignments
 {
     public async Task<LodgingWriteResult> ExecuteAsync(LodgingAssignmentDto[]? requested, CancellationToken ct)
     {
@@ -17,7 +21,8 @@ public sealed class SaveLodgingAssignments(FastasysDbContext db, LodgingQueries 
             || changes.Select(item => (item.ParticipantId, item.Date)).Distinct().Count() != changes.Length)
             return new(LodgingWriteStatus.Invalid, Code: "invalid_changes");
 
-        await using var transaction = await LodgingWriteTransaction.Begin(db, ct);
+        await using var transaction = await writeScope.BeginAsync(ct);
+        await using var db = await contexts.EnlistAsync(transaction, ct);
         var calendar = await queries.CalendarAsync(ct);
         var nights = calendar.Nights;
         if (nights.Length == 0)
@@ -25,7 +30,9 @@ public sealed class SaveLodgingAssignments(FastasysDbContext db, LodgingQueries 
         var snapshot = await queries.SnapshotAsync(calendar, ct);
         var rooms = snapshot.Rooms.ToDictionary(room => room.Id);
         var people = snapshot.Participants.ToDictionary(person => person.Id);
-        var rows = await LodgingPlanner.Assignments(db, nights).ToListAsync(ct);
+        var start = nights[0];
+        var end = nights[^1];
+        var rows = await db.LodgingAssignments.Where(item => item.Date >= start && item.Date <= end).ToListAsync(ct);
         var original = rows.ToDictionary(item => (item.ParticipantId, item.Date));
         var proposed = new Dictionary<(int ParticipantId, DateOnly Date), LodgingAssignment>(original);
         var newOccupancy = new HashSet<(int RoomId, DateOnly Date)>();

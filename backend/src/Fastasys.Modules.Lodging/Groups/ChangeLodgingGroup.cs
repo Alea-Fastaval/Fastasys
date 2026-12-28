@@ -1,21 +1,27 @@
-using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
+using Fastasys.Modules.Lodging.Persistence;
+using Fastasys.Persistence;
 using Fastasys.ApiService.Modules.Lodging.Contracts;
 using Fastasys.ApiService.Modules.Lodging.Domain;
 using Fastasys.ApiService.Modules.Lodging.Planning;
-using Fastasys.ApiService.Workflows.RoomLodging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Lodging.Groups;
 
-public sealed class ChangeLodgingGroup(FastasysDbContext db, LodgingQueries queries)
+public interface ChangeLodgingGroup
+{
+    Task<LodgingWriteResult> LinkAsync(int[]? participantIds, bool allowMerge, CancellationToken ct);
+    Task<LodgingWriteResult> UnlinkAsync(int participantId, CancellationToken ct);
+}
+
+internal sealed class ChangeLodgingGroupOperations(IRoomLodgingWriteScope writeScope, LodgingContextScope contexts, ILodgingPlanningFacts queries) : ChangeLodgingGroup
 {
     public async Task<LodgingWriteResult> LinkAsync(int[]? participantIds, bool allowMerge, CancellationToken ct)
     {
         var ids = participantIds?.Distinct().ToArray() ?? [];
         if (ids.Length is < 2 or > 1000)
             return new(LodgingWriteStatus.Invalid, Code: "invalid_group");
-        await using var transaction = await LodgingWriteTransaction.Begin(db, ct);
+        await using var transaction = await writeScope.BeginAsync(ct);
+        await using var db = await contexts.EnlistAsync(transaction, ct);
         var calendar = await queries.CalendarAsync(ct);
         var nights = calendar.Nights;
         if (nights.Length == 0)
@@ -62,7 +68,8 @@ public sealed class ChangeLodgingGroup(FastasysDbContext db, LodgingQueries quer
 
     public async Task<LodgingWriteResult> UnlinkAsync(int participantId, CancellationToken ct)
     {
-        await using var transaction = await LodgingWriteTransaction.Begin(db, ct);
+        await using var transaction = await writeScope.BeginAsync(ct);
+        await using var db = await contexts.EnlistAsync(transaction, ct);
         var calendar = await queries.CalendarAsync(ct);
         var nights = calendar.Nights;
         if (nights.Length == 0)

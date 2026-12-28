@@ -46,7 +46,6 @@ public static class RoomsModule
 {
     public static IServiceCollection AddRoomsModule(this IServiceCollection services) =>
         services.AddRoomsPersistence()
-            .AddScoped<IRoomWriteScope, RoomWriteScope>()
             .AddScoped<IRoomBookingFacts, RoomCatalog>()
             .AddScoped<IRoomLodgingFacts, RoomCatalog>()
             .AddScoped<IRoomActivityProjection, RoomActivityProjection>()

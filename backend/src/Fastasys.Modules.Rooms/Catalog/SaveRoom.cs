@@ -1,3 +1,4 @@
+using Fastasys.Persistence;
 using Fastasys.Modules.Rooms.Persistence;
 using System.Text.Json;
 using Fastasys.ApiService.Modules.Rooms.Attributes;
@@ -31,7 +32,7 @@ public interface SaveRoom
     Task<SaveRoomResult> ExecuteAsync(int? id, RoomFieldsDto dto, CancellationToken ct);
 }
 
-internal sealed class SaveRoomOperations(RoomsDbContext db, IRoomWriteScope writeScope, RoomContextScope contexts, IRoomLodgingImpact lodgingImpact) : SaveRoom
+internal sealed class SaveRoomOperations(RoomsDbContext db, IRoomLodgingWriteScope writeScope, RoomContextScope contexts, IRoomLodgingImpact lodgingImpact) : SaveRoom
 {
     public async Task<SaveRoomResult> ReadImpactAsync(int id, int? sleepingCapacity, CancellationToken ct)
     {
