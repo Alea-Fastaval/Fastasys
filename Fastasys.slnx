@@ -3,5 +3,6 @@
   <Project Path="backend/src/Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar.csproj" />
   <Project Path="backend/src/Fastasys.Persistence/Fastasys.Persistence.csproj" />
   <Project Path="backend/src/Fastasys.Modules.Boardgames/Fastasys.Modules.Boardgames.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Communications/Fastasys.Modules.Communications.csproj" />
   <Project Path="backend/tests/Fastasys.Tests/Fastasys.Tests.csproj" />
 </Solution>

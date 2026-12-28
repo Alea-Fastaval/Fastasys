@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Fastasys.Persistence/Fastasys.Persistence.csproj" />
+    <InternalsVisibleTo Include="Fastasys.Tests" />
+    <EmbeddedResource Include="Data/Seed/EmailTemplates/catalog.json" LogicalName="Fastasys.ApiService.Data.Seed.EmailTemplates.catalog.json" />
+  </ItemGroup>
+</Project>

@@ -1,3 +1,4 @@
+using Fastasys.Modules.Communications.Persistence;
 using Fastasys.Modules.Boardgames.Persistence;
 using Fastasys.ApiService.Data;
 using Fastasys.Modules.AnnualCalendar.Persistence;
@@ -21,6 +22,7 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
             services.AddDbContext<FastasysDbContext>(options => options.UseInMemoryDatabase(databaseName))
                 .AddDbContext<AnnualCalendarDbContext>(options => options.UseInMemoryDatabase(databaseName + "_Calendar"))
                 .AddDbContext<BoardgamesDbContext>(options => options.UseInMemoryDatabase(databaseName + "_Boardgames"))
+                .AddDbContext<CommunicationsDbContext>(options => options.UseInMemoryDatabase(databaseName + "_Communications"))
         );
     }
 }

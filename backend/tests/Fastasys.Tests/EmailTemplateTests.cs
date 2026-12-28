@@ -1,3 +1,4 @@
+using Fastasys.Modules.Communications.Persistence;
 using System.Net.Http.Json;
 using Fastasys.ApiService.Modules.Communications.Templates;
 using Fastasys.ApiService.Modules.Communications.Notifications;
@@ -227,7 +228,9 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
             Assert.False(await db.RolePrivileges.AnyAsync(r => r.Privilege.Key == EditPrivilege, Ct));
             var viewRight = await db.Privileges.SingleAsync(x => x.Key == "email_template_view", Ct);
             Assert.False(await db.RolePrivileges.AnyAsync(grant => grant.PrivilegeId == viewRight.Id, Ct));
-            var controller = new EmailTemplatesController(db);
+            await using var communications = new CommunicationsDbContext(database.CommunicationsOptions);
+            await communications.Database.MigrateAsync(Ct);
+            var controller = new EmailTemplatesController(new EmailTemplateEditor(communications));
             var result = await controller.Update(
                 "payment-confirmation",
                 "en",
@@ -237,7 +240,7 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
             Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(result.Result);
         }
 
-        await using var fresh = new FastasysDbContext(database.Options);
+        await using var fresh = new CommunicationsDbContext(database.CommunicationsOptions);
         var saved = await fresh.EmailTemplateOverrides.SingleAsync(Ct);
         Assert.Equal("PostgreSQL receipt", saved.Subject);
         Assert.Equal(1, saved.Revision);

@@ -191,6 +191,9 @@ jobs:
           "$RUNNER_TEMP/ef-tools/dotnet-ef" migrations has-pending-model-changes \
             --context BoardgamesDbContext --project backend/src/Fastasys.Modules.Boardgames/Fastasys.Modules.Boardgames.csproj \
             --startup-project "$API_PROJECT" --configuration Release --no-build
+          "$RUNNER_TEMP/ef-tools/dotnet-ef" migrations has-pending-model-changes \
+            --context CommunicationsDbContext --project backend/src/Fastasys.Modules.Communications/Fastasys.Modules.Communications.csproj \
+            --startup-project "$API_PROJECT" --configuration Release --no-build
 
       - name: Record verified backend result
         if: steps.backend-reuse.outputs.reuse != 'true'

@@ -62,3 +62,9 @@ Boardgames now owns its catalog, loan history, checkout/return transaction and t
 The ownership marker contains no DDL, and its target model derives from the preceding immutable central migration, removing only the transferred entity types. This avoids repeating the complete legacy schema in another generated designer. The regression test compares its relational target model to the current central model; module adoption checks legacy history and table columns, and ownership transfers and rollback preserve existing rows. Future migrations must still be scaffolded against the module's own snapshot. None of the historical migrations is rewritten.
 
 The next candidate requires resolving cross-owner transaction seams. In particular, Outlets stages sales anonymization in the same commit as the Signup reset and must not introduce an independent commit.
+
+## Communications follow-up
+
+Communications owns template catalog and revision writes, newsletter history, support ticket/message persistence, SMS log mapping and mock-notification behavior in one physical project. The API remains responsible for authorization and resolving current authenticated support actors, and participant counts come from the participant contract. The module reads only the user ID and username projection for support history; the existing user and ticket foreign keys are preserved and excluded principal tables remain owned by the API. No real notification sending is introduced.
+
+The same compact central target-model delta and module adoption pattern preserve tables and rows. One reusable metadata regression checks the latest central migration's relational target against the runtime model; the module tests retain their own concrete historical data, authorization and FK regressions.

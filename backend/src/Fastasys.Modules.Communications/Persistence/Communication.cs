@@ -1,6 +1,6 @@
-namespace Fastasys.ApiService.Data.Entities;
+namespace Fastasys.Modules.Communications.Persistence;
 
-public class Newsletter
+internal sealed class Newsletter
 {
     public int Id { get; set; }
     public string Subject { get; set; } = string.Empty;
@@ -10,7 +10,7 @@ public class Newsletter
     public int RecipientCount { get; set; }
 }
 
-public enum TicketStatus
+internal enum TicketStatus
 {
     Open = 0,
     InProgress = 1,
@@ -18,32 +18,32 @@ public enum TicketStatus
     Closed = 3
 }
 
-public class Ticket
+internal sealed class Ticket
 {
     public int Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public TicketStatus Status { get; set; } = TicketStatus.Open;
     public int CreatedById { get; set; }
-    public virtual User CreatedBy { get; set; } = null!;
+    public SupportUser CreatedBy { get; set; } = null!;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ResolvedAt { get; set; }
 
-    public virtual ICollection<TicketMessage> Messages { get; set; } = new List<TicketMessage>();
+    public ICollection<TicketMessage> Messages { get; set; } = new List<TicketMessage>();
 }
 
-public class TicketMessage
+internal sealed class TicketMessage
 {
     public int Id { get; set; }
     public int TicketId { get; set; }
-    public virtual Ticket Ticket { get; set; } = null!;
+    public Ticket Ticket { get; set; } = null!;
     public int UserId { get; set; }
-    public virtual User User { get; set; } = null!;
+    public SupportUser User { get; set; } = null!;
     public string Content { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
-public class SmsLog
+internal sealed class SmsLog
 {
     public int Id { get; set; }
     public string PhoneNumber { get; set; } = string.Empty;
@@ -51,4 +51,11 @@ public class SmsLog
     public DateTime SentAt { get; set; } = DateTime.UtcNow;
     public bool Success { get; set; } = true;
     public string? ErrorMessage { get; set; }
+}
+
+// User-owned principal projection: used only to read a ticket creator's display name.
+internal sealed class SupportUser
+{
+    public int Id { get; set; }
+    public string Username { get; set; } = string.Empty;
 }
