@@ -80,15 +80,17 @@ Development startup applies pending migrations and seeds development data. Produ
 
 ## Database migrations
 
-EF Core migrations live in `backend/src/Fastasys.ApiService/Data/Migrations/` and are committed with application code. Do not create a separate database folder for application-schema changes.
+EF Core migrations are committed with their owning context. The legacy stream lives in `backend/src/Fastasys.ApiService/Data/Migrations/`; AnnualCalendar owns its subsequent migrations in `backend/src/Fastasys.Modules.AnnualCalendar/Migrations/` with a separate history table. Both use the same PostgreSQL database and existing schema.
 
 After changing the EF model, create and inspect a migration inside the Dev Container:
 
 ```sh
-dotnet tool run dotnet-ef migrations add DescriptiveChangeName --project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj
+dotnet tool run dotnet-ef migrations add DescriptiveChangeName --context FastasysDbContext --project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj
+# Changes to the calendar model instead:
+dotnet tool run dotnet-ef migrations add DescriptiveChangeName --context AnnualCalendarDbContext --project backend/src/Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --output-dir Migrations
 ```
 
-Compose applies migrations for local development. For an actual deployment pipeline, generate a reviewed idempotent SQL artifact or a migration bundle and run it as a dedicated job with a schema-deployment identity; do not grant the runtime API schema-changing permissions.
+The single Compose migrations job applies the legacy context first and then AnnualCalendar. Do not run only the module history on a fresh database; the historical API migration creates the original calendar table. For an actual deployment pipeline, generate a reviewed idempotent SQL artifact or a migration bundle and run it as a dedicated job with a schema-deployment identity; do not grant the runtime API schema-changing permissions.
 
 ## Staging environment
 
@@ -129,7 +131,8 @@ dotnet restore Fastasys.slnx
 dotnet tool restore
 dotnet format Fastasys.slnx --verify-no-changes --no-restore
 dotnet build Fastasys.slnx --configuration Release --no-restore
-dotnet tool run dotnet-ef migrations has-pending-model-changes --project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --configuration Release --no-build
+dotnet tool run dotnet-ef migrations has-pending-model-changes --context FastasysDbContext --project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --configuration Release --no-build
+dotnet tool run dotnet-ef migrations has-pending-model-changes --context AnnualCalendarDbContext --project backend/src/Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar.csproj --startup-project backend/src/Fastasys.ApiService/Fastasys.ApiService.csproj --configuration Release --no-build
 dotnet test --project backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --configuration Release --no-build --no-restore
 npm run format:check --prefix frontend
 npm run lint --prefix frontend

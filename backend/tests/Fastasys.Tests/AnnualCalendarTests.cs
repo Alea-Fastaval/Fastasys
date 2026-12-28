@@ -1,4 +1,5 @@
-using Fastasys.ApiService.Modules.AnnualCalendar.Entries;
+using Fastasys.Modules.AnnualCalendar.Contracts;
+using Fastasys.Modules.AnnualCalendar.Persistence;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -47,8 +48,12 @@ public sealed class AnnualCalendarTests
             IsPublic = true,
             Stamp = Guid.NewGuid(),
         };
-        db.Add(old);
         await db.SaveChangesAsync(ct);
+        await using (var calendar = new AnnualCalendarDbContext(testDb.CalendarOptions))
+        {
+            calendar.AnnualCalendarEntries.Add(old);
+            await calendar.SaveChangesAsync(ct);
+        }
 
         await using var app = new CalendarFactory(db.Database.GetConnectionString()!);
         using var guest = app.CreateClient();

@@ -1,4 +1,4 @@
-namespace Fastasys.ApiService.Modules.AnnualCalendar.Domain;
+namespace Fastasys.Modules.AnnualCalendar.Domain;
 
 internal static class CalendarRules
 {

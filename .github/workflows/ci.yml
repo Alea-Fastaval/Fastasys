@@ -153,9 +153,9 @@ jobs:
             --configuration Release --no-build --no-restore \
             --results-directory "${{ github.workspace }}/backend/coverage" \
             --coverlet --coverlet-output-format cobertura \
-            --coverlet-include '[Fastasys.ApiService]*' \
-            --coverlet-exclude-by-file '**/Data/Migrations/*.Designer.cs' \
-            --coverlet-exclude-by-file '**/Data/Migrations/*ModelSnapshot.cs'
+            --coverlet-include '[Fastasys.ApiService]*' --coverlet-include '[Fastasys.Modules.AnnualCalendar]*' \
+            --coverlet-exclude-by-file '**/Migrations/*.Designer.cs' \
+            --coverlet-exclude-by-file '**/Migrations/*ModelSnapshot.cs'
 
       - name: Generate backend coverage summary
         if: matrix.check == 'Test'
@@ -180,10 +180,14 @@ jobs:
 
       - name: Verify migrations are current
         if: matrix.check == 'Migrations' && steps.backend-reuse.outputs.reuse != 'true'
-        run: >-
-          "$RUNNER_TEMP/ef-tools/dotnet-ef" migrations has-pending-model-changes
-          --project "$API_PROJECT" --startup-project "$API_PROJECT"
-          --configuration Release --no-build
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/ef-tools/dotnet-ef" migrations has-pending-model-changes \
+            --context FastasysDbContext --project "$API_PROJECT" --startup-project "$API_PROJECT" \
+            --configuration Release --no-build
+          "$RUNNER_TEMP/ef-tools/dotnet-ef" migrations has-pending-model-changes \
+            --context AnnualCalendarDbContext --project backend/src/Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar.csproj \
+            --startup-project "$API_PROJECT" --configuration Release --no-build
 
       - name: Record verified backend result
         if: steps.backend-reuse.outputs.reuse != 'true'

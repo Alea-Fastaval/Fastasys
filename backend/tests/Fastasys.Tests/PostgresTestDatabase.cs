@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Fastasys.ApiService.Data;
+using Fastasys.Modules.AnnualCalendar.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -22,6 +23,17 @@ internal sealed class PostgresTestDatabase(string connectionString, string name)
 {
     public DbContextOptions<FastasysDbContext> Options { get; } = new DbContextOptionsBuilder<FastasysDbContext>()
         .UseNpgsql(new NpgsqlConnectionStringBuilder(connectionString) { Database = name, Pooling = false }.ConnectionString).Options;
+
+    internal DbContextOptions<AnnualCalendarDbContext> CalendarOptions
+    {
+        get
+        {
+            var options = new DbContextOptionsBuilder<AnnualCalendarDbContext>();
+            AnnualCalendarDbContext.ConfigurePostgres(options,
+                new NpgsqlConnectionStringBuilder(connectionString) { Database = name, Pooling = false }.ConnectionString);
+            return options.Options;
+        }
+    }
 
     internal string Name => name;
 
@@ -92,6 +104,8 @@ public sealed class PostgresTemplateFixture : IAsyncDisposable
         {
             await using (var db = new FastasysDbContext(database.Options))
                 await db.Database.MigrateAsync(CancellationToken.None);
+            await using (var calendar = new AnnualCalendarDbContext(database.CalendarOptions))
+                await calendar.Database.MigrateAsync(CancellationToken.None);
             await database.PreventConnectionsAsync();
             return database;
         }

@@ -1,5 +1,6 @@
 using Fastasys.ApiService.Modules.HeroForce.Shifts;
-using Fastasys.ApiService.Modules.AnnualCalendar.Entries;
+using Fastasys.Modules.AnnualCalendar.Contracts;
+using Fastasys.Modules.AnnualCalendar.Persistence;
 using Fastasys.ApiService.Modules.Boardgames;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -76,7 +77,7 @@ public sealed class ModulePermissionsTests(TestWebApplicationFactory factory) : 
 
         using var created = await editor.PostAsJsonAsync(url, input, Ct);
         created.EnsureSuccessStatusCode();
-        var draft = (await created.Content.ReadFromJsonAsync<AnnualCalendarEntry>(Ct))!;
+        var draft = (await created.Content.ReadFromJsonAsync<AnnualCalendarEntryDto>(Ct))!;
         Assert.False(draft.IsPublic);
         var all = await editor.GetFromJsonAsync<JsonElement>(url, Ct);
         Assert.Contains(all.GetProperty("entries").EnumerateArray(), entry => entry.GetProperty("id").GetInt32() == draft.Id);
@@ -85,15 +86,16 @@ public sealed class ModulePermissionsTests(TestWebApplicationFactory factory) : 
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-        var publishedByAdmin = await db.AnnualCalendarEntries.FindAsync([draft.Id], Ct);
+        var calendar = scope.ServiceProvider.GetRequiredService<AnnualCalendarDbContext>();
+        var publishedByAdmin = await calendar.AnnualCalendarEntries.FindAsync([draft.Id], Ct);
         Assert.NotNull(publishedByAdmin);
         publishedByAdmin.IsPublic = true;
-        await db.SaveChangesAsync(Ct);
+        await calendar.SaveChangesAsync(Ct);
 
         using var updated = await editor.PutAsJsonAsync($"{url}/{draft.Id}",
             input with { TitleDa = "Ny titel", IsPublic = false, Stamp = draft.Stamp }, Ct);
         updated.EnsureSuccessStatusCode();
-        var entryAfter = (await updated.Content.ReadFromJsonAsync<AnnualCalendarEntry>(Ct))!;
+        var entryAfter = (await updated.Content.ReadFromJsonAsync<AnnualCalendarEntryDto>(Ct))!;
         Assert.True(entryAfter.IsPublic);
         Assert.Equal("Ny titel", entryAfter.TitleDa);
         using var deleted = await editor.DeleteAsync($"{url}/{draft.Id}?stamp={entryAfter.Stamp}", Ct);
