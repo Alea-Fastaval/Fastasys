@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Fastasys.ApiService.Data.Migrations
 {
-    [Migration("20261228164316_TransferTicketCatalogOwnership")]
+    [Migration("20261228172200_TransferTicketCatalogOwnership")]
     partial class TransferTicketCatalogOwnership
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

@@ -13,7 +13,7 @@ namespace Fastasys.Modules.Finance.Persistence.Migrations
                 BEGIN
                     IF NOT EXISTS (
                         SELECT 1 FROM "__EFMigrationsHistory"
-                        WHERE "MigrationId" = '20261228162800_TransferFinanceOwnership'
+                        WHERE "MigrationId" = '20261228172100_TransferFinanceOwnership'
                     ) THEN
                         RAISE EXCEPTION 'Apply the legacy Fastasys migrations before Finance.';
                     END IF;

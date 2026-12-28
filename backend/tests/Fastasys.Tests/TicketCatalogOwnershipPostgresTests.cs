@@ -14,7 +14,7 @@ public sealed class TicketCatalogOwnershipPostgresTests
     [PostgresFact]
     public async Task AdoptionAndRollbackPreserveCatalogAndExistingParticipantTicket()
     {
-        const string previousOwnership = "20261228162800_TransferFinanceOwnership";
+        const string previousOwnership = "20261228172100_TransferFinanceOwnership";
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
         await using var db = new FastasysDbContext(database.Options);

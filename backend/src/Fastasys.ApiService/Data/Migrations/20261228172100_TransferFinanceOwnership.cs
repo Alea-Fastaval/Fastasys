@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Fastasys.ApiService.Data.Migrations
 {
-    public partial class TransferFinanceOwnership : TransferOrganizerAreasOwnership
+    public partial class TransferFinanceOwnership : AddTemporaryUserPassword
     {
         // Finance adopts the five existing budget and receipt tables without physical DDL.
         protected override void Up(MigrationBuilder migrationBuilder) { }

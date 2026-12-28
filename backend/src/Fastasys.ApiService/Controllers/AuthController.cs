@@ -13,14 +13,24 @@ public class AuthController(IAuthService authService, FastasysDbContext db, IOut
 {
     [HttpPost("login")]
     [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<AuthResponseDto>> Login([FromBody] LoginDto dto)
     {
-        var response = await authService.LoginAsync(dto);
-        if (response == null)
+        try
         {
-            return Unauthorized(new { message = "Invalid username or password" });
+            var response = await authService.LoginAsync(dto);
+            return response is null
+                ? Unauthorized(new { message = "Invalid username or password" })
+                : Ok(response);
         }
-        return Ok(response);
+        catch (TemporaryPasswordChangeRequiredException)
+        {
+            return Conflict(new { code = "temporaryPasswordChangeRequired" });
+        }
+        catch (InvalidNewPasswordException)
+        {
+            return BadRequest(new { code = "invalidNewPassword" });
+        }
     }
 
     [HttpPost("refresh")]

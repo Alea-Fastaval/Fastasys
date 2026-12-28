@@ -39,6 +39,13 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=fastasys;Username=fastasys;Password=${POSTGRES_PASSWORD:?}
       Jwt__Secret: ${JWT_SECRET:?}
+      TemplateMail__Enabled: ${TEMPLATE_MAIL_ENABLED:-false}
+      TemplateMail__Host: ${TEMPLATE_MAIL_HOST:-}
+      TemplateMail__Port: ${TEMPLATE_MAIL_PORT:-587}
+      TemplateMail__Username: ${TEMPLATE_MAIL_USERNAME:-}
+      TemplateMail__Password: ${TEMPLATE_MAIL_PASSWORD:-}
+      TemplateMail__From: ${TEMPLATE_MAIL_FROM:-}
+      TemplateMail__LoginUrl: ${TEMPLATE_MAIL_LOGIN_URL:-}
       OnlinePaymentPilot__ForeningLet__ApiUsername: ${FORENINGLET_API_USERNAME:-}
       OnlinePaymentPilot__ForeningLet__ApiPassword: ${FORENINGLET_API_PASSWORD:-}
       OnlinePaymentPilot__ForeningLet__AccountReference: ${FORENINGLET_ACCOUNT_REFERENCE:-}

@@ -13,7 +13,7 @@ namespace Fastasys.Modules.Tickets.Persistence.Migrations
                 BEGIN
                     IF NOT EXISTS (
                         SELECT 1 FROM "__EFMigrationsHistory"
-                        WHERE "MigrationId" = '20261228164316_TransferTicketCatalogOwnership'
+                        WHERE "MigrationId" = '20261228172200_TransferTicketCatalogOwnership'
                     ) THEN
                         RAISE EXCEPTION 'Apply the legacy Fastasys migrations before Tickets.';
                     END IF;
