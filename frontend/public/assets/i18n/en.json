@@ -939,6 +939,7 @@
   },
   "participants": {
     "detail": {
+      "hasAdminNote": "Has internal admin notes",
       "contactLanguage": "Contact and language",
       "organizerPractical": "Organizer and practical details",
       "registration": "Personal and registration details",
@@ -1149,7 +1150,6 @@
       "isAuthor": "Author",
       "extraVouchers": "Extra vouchers",
       "activityLanguages": "Languages (activities)",
-      "sleepingAreas": "Sleeping area",
       "desiredHeroTasks": "Desired number of hero tasks",
       "desiredActivities": "Desired number of activities",
       "superGameMaster": "Super GM",
@@ -1217,6 +1217,7 @@
       "notReceived": "Not handed out"
     },
     "sleeping": {
+      "preferredAreas": "Preferred sleeping areas",
       "title": "Sleeping place",
       "period": "Period",
       "room": "Place",

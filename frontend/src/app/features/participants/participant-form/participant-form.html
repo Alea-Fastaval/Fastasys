@@ -275,8 +275,8 @@
         <div class="form-field">
           <label [attr.for]="'participant-form-flag-' + name">{{ label | translate }}</label>
           <app-select [inputId]="'participant-form-flag-' + name" [name]="name" [(ngModel)]="$any(f)[name]">
-            <app-select-option [value]="false" [label]="('participants.no' | translate)" />
-            <app-select-option [value]="true" [label]="('participants.yes' | translate)" />
+            <app-select-option [value]="false" [label]="('common.no' | translate)" />
+            <app-select-option [value]="true" [label]="('common.yes' | translate)" />
           </app-select>
         </div>
       </ng-template>

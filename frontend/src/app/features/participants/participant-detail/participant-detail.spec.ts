@@ -392,13 +392,32 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(signedUp?.classList.contains('late-signup')).toBe(true);
   });
 
+  it('shows the nickname and an internal notes indicator in the identity header without exposing note text there', () => {
+    const { element } = setup({ ...participant, nickname: 'Terningen' });
+    const header = element.querySelector('.identity-heading');
+    expect(header?.querySelector('.identity-nickname')?.textContent).toContain('Terningen');
+    expect(header?.querySelector('.has-admin-note')?.textContent?.trim()).toBe('participants.detail.hasAdminNote');
+    expect(header?.textContent).not.toContain('Intern note');
+  });
+
+  it('omits empty header indicators and keeps sleeping preferences with the sleeping information', () => {
+    const { element } = setup({ ...participant, details: { ...details, adminNote: '  ' } });
+    expect(element.querySelector('.identity-nickname')).toBeNull();
+    expect(element.querySelector('.has-admin-note')).toBeNull();
+    expect(element.querySelector('.under-18-banner')).toBeNull();
+    expect(element.textContent).not.toContain('participants.fields.sleepingAreas');
+    expect(element.querySelector('app-participant-sleeping')?.textContent).toContain(
+      'participants.sleeping.preferredAreas: Organizer',
+    );
+  });
+
   it('marks a participant who is under 18 with a banner and a tag next to Fødselsdato', () => {
     const { element } = setup({ ...participant, birthDate: '2011-02-03', isUnder18: true });
 
     // Above the participant record, where staff can see it before the detailed fields
     const banner = element.querySelector('.under-18-banner');
     expect(banner?.textContent?.trim()).toBe('participants.under18');
-    expect(banner?.nextElementSibling?.classList.contains('detail-grid')).toBe(true);
+    expect(banner?.closest('.identity-badges')).not.toBeNull();
     const birthDate = [...element.querySelectorAll('.field')].find(f =>
       f.querySelector('dt')?.textContent?.includes('participants.fields.birthDate'),
     );
@@ -411,6 +430,7 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     // The marking is about the personal info, which viewers see too
     expect(viewer.element.querySelector('.under-18-banner')).not.toBeNull();
     expect(viewer.element.querySelector('.under-18-tag')).not.toBeNull();
+    expect(viewer.element.querySelector('.has-admin-note')).toBeNull();
   });
 
   it('passes the price and the amount paid to the Pris breakdown box', () => {

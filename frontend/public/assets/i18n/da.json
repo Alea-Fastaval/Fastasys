@@ -939,6 +939,7 @@
   },
   "participants": {
     "detail": {
+      "hasAdminNote": "Har interne adminnoter",
       "contactLanguage": "Kontakt og sprog",
       "organizerPractical": "Arrangør og praktisk",
       "registration": "Personlige oplysninger og tilmelding",
@@ -1149,7 +1150,6 @@
       "isAuthor": "Forfatter",
       "extraVouchers": "Extra vouchers",
       "activityLanguages": "Sprog (aktiviteter)",
-      "sleepingAreas": "Soveområde",
       "desiredHeroTasks": "Ønsket antal Heltetjanser",
       "desiredActivities": "Ønsket antal aktiviteter",
       "superGameMaster": "Super GM",
@@ -1217,6 +1217,7 @@
       "notReceived": "Ikke udleveret"
     },
     "sleeping": {
+      "preferredAreas": "Ønskede soveområder",
       "title": "Soveplads",
       "period": "Tidsrum",
       "room": "Sted",
