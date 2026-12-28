@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Workflows.Programme;
 using Fastasys.ApiService.Modules.Activities.Karma;
 using Fastasys.ApiService.Modules.Activities.Catalog;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -33,7 +34,7 @@ public class ActivitySchedulesTests
     }
 
     private static ActivitiesController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db));
+        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db));
 
     private static async Task<Activity> AddActivityAsync(FastasysDbContext db, string title = "Testscenarie")
     {

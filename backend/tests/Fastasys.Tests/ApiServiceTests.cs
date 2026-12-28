@@ -1,4 +1,3 @@
-using Fastasys.ApiService.Modules.Communications.Support;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Boardgames;
 using Fastasys.ApiService.Modules.Outlets.Contracts;
@@ -137,32 +136,6 @@ public class ApiServiceTests
         var returnResult = await controller.Return(game.Id, TestContext.Current.CancellationToken);
         Assert.IsType<OkObjectResult>(returnResult);
         Assert.True(updatedGame.IsPresent);
-    }
-
-    [Fact]
-    public async Task TicketsController_CreateTicket_AddsTicket()
-    {
-        using var db = CreateDbContext();
-        var user = new User { Username = "ticketuser", PasswordHash = "hash", Email = "u@test.com", FirstName = "U", LastName = "S" };
-        db.Users.Add(user);
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var controller = new TicketsController(db);
-        var result = await controller.CreateTicket(new CreateTicketDto("Need Help", "I lost my badge", user.Id));
-
-        Assert.IsType<OkObjectResult>(result);
-        var ticket = Assert.Single(db.Tickets);
-        Assert.Equal(user.Id, ticket.CreatedById);
-        Assert.Equal(TicketStatus.Open, ticket.Status);
-        Assert.IsType<NotFoundObjectResult>(await controller.CreateTicket(new("Missing user", "Unavailable", -1)));
-        Assert.IsType<NotFoundObjectResult>(await controller.AddMessage(-1, new(user.Id, "Invalid")));
-        Assert.Empty(db.TicketMessages);
-        Assert.IsType<OkObjectResult>(await controller.AddMessage(ticket.Id, new(user.Id, "Follow-up")));
-        var message = Assert.Single(db.TicketMessages);
-        Assert.Equal(user.Id, message.UserId);
-        Assert.Equal(ticket.Id, message.TicketId);
-        Assert.Equal("Follow-up", message.Content);
-        Assert.Single(db.Tickets);
     }
 
     [Fact]

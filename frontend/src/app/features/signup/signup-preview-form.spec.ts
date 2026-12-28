@@ -124,8 +124,12 @@ describe('admission and sleeping choices in the internal signup', () => {
       {},
       [],
       'da',
+      {},
+      { activityConfig: { choices: { prio: { da: ['1', '2', '3', '4'] } } } },
     );
     const context = { draft: draftFrom([page]), previous: {}, config: {}, start: null };
+    expect(page.sections[0].fields[0].options.map(option => option.value)).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(page.sections[0].fields[0].options[4].text).toEqual({ da: 'Spilleder', en: 'Game master' });
     expect(payload([page], context)['activity']).toEqual({});
     expect(payload([page], { ...context, draft: { activity: { 'activity:10': '2' } } })['activity']).toEqual({
       'activity:10': '2',

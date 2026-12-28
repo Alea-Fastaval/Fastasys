@@ -43,6 +43,14 @@ internal sealed class ParticipantEligibility(FastasysDbContext db) : IParticipan
         return person is null ? null : new(person.Id, person.DisplayName());
     }
 
+    public async Task<IReadOnlyList<ActiveParticipantFact>> ReadActiveIdentitiesAsync(int[] participantIds, CancellationToken ct)
+    {
+        var people = await db.Participants.AsNoTracking().Where(p => participantIds.Contains(p.Id) && !p.IsAnnulled)
+            .Select(p => new { p.Id, p.FirstName, p.LastName, p.Nickname }).ToArrayAsync(ct);
+        return people.Select(p => new ActiveParticipantFact(p.Id, Participant.DisplayName(p.FirstName, p.LastName, p.Nickname)))
+            .OrderBy(p => p.Name).ThenBy(p => p.Id).ToArray();
+    }
+
     public Task<bool> IsActiveAsync(int participantId, CancellationToken ct) =>
         db.Participants.AnyAsync(p => p.Id == participantId && !p.IsAnnulled, ct);
 

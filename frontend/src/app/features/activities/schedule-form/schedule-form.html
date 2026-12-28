@@ -5,7 +5,16 @@
     <p>{{ activityTitle() }}</p>
   </header>
 
-  @if (isCancelled()) {
+  @if (heroBlockers().length) {
+  <section role="alert">
+    <strong>{{ 'activities.messages.heroShiftOverlap' | translate }}</strong>
+    <ul>
+      @for (blocker of heroBlockers(); track $index) {
+      <li>{{ blocker }}</li>
+      }
+    </ul>
+  </section>
+  } @if (isCancelled()) {
   <p class="page-message">{{ 'activities.messages.cancelledHelp' | translate }}</p>
   } @if (notFound()) {
   <p class="page-message error" role="alert">{{ 'activities.messages.notFound' | translate }}</p>

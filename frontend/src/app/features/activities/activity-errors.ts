@@ -1,4 +1,5 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+import { toConventionLocalInput } from '@shared/utils';
 
 export function activityErrorKey(error: unknown, fallback: string): string {
   if (!(error instanceof HttpErrorResponse)) return fallback;
@@ -10,6 +11,7 @@ export function activityErrorKey(error: unknown, fallback: string): string {
   if (response?.code === 'additional_schedule_block_room_occupied') return 'additionalScheduleBlockRoomOccupied';
   if (response?.code === 'additional_schedule_block_participant_occupied')
     return 'additionalScheduleBlockParticipantOccupied';
+  if (response?.code === 'hero_shift_overlap') return 'heroShiftOverlap';
   if (response?.code === 'briefing_room_not_bookable') return 'scheduleRoomNotBookable';
   switch (response?.message) {
     case 'Room is not bookable':
@@ -26,4 +28,17 @@ export function activityErrorKey(error: unknown, fallback: string): string {
     default:
       return fallback;
   }
+}
+
+export function heroConflictDetails(error: unknown): string[] {
+  if (!(error instanceof HttpErrorResponse)) return [];
+  const response = error.error as {
+    code?: string;
+    blockers?: { participantName: string; participantId: number; title: string; arrival: string; end: string }[];
+  } | null;
+  if (response?.code !== 'hero_shift_overlap' || !Array.isArray(response.blockers)) return [];
+  return response.blockers.map(
+    blocker =>
+      `${blocker.participantName} (#${blocker.participantId}): ${blocker.title}, ${toConventionLocalInput(blocker.arrival).replace('T', ' ')} – ${toConventionLocalInput(blocker.end).replace('T', ' ')}`,
+  );
 }

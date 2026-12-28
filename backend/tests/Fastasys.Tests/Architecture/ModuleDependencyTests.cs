@@ -26,6 +26,7 @@ public sealed class ModuleDependencyTests
         [Api + "Data.Entities.ScheduleSignup"] = Activities,
         [Api + "Data.Entities.HeroForceCategory"] = HeroForce,
         [Api + "Data.Entities.HeroForceShift"] = HeroForce,
+        [Api + "Data.Entities.HeroStaffingRequest"] = HeroForce,
         [Api + "Data.Entities.HeroForceShiftParticipant"] = HeroForce,
         [Api + "Data.Entities.HeroTaskCategory"] = HeroForce,
         [Api + "Data.Entities.ParticipantHeroAvailability"] = HeroForce,

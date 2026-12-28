@@ -1,27 +1,23 @@
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Activities.Contracts;
-using Microsoft.EntityFrameworkCore;
+using Fastasys.ApiService.Workflows.Programme;
 
 namespace Fastasys.ApiService.Modules.HeroForce;
 
 internal static class HeroShiftConflicts
 {
-    // Called inside the writing operation's transaction. The target shift is not a competing assignment.
+    // Called inside the writing operation's programme transaction.
     public static async Task<bool> HasOverlapAsync(
-        FastasysDbContext db,
+        ProgrammeConflicts conflicts,
         IActivityBusyPeriods busyPeriods,
         int participantId,
         int shiftId,
-        DateTime start,
+        DateTime arrival,
         DateTime end,
         CancellationToken ct)
     {
-        var overlaps = await db.HeroForceShiftParticipants.AnyAsync(
-            a => a.ParticipantId == participantId && a.ShiftId != shiftId
-                && a.Shift.StartTime < end && start < a.Shift.EndTime,
-            ct
-        );
-        var periods = await busyPeriods.ReadActivePrimaryAsync(participantId, ct);
-        return overlaps || periods.Any(p => p.Start < end && start < p.End);
+        var window = new ProgrammeWindow(arrival, end);
+        var blockers = await conflicts.FindHeroBlockersAsync([participantId], [window], ct, shiftId);
+        var periods = await busyPeriods.ReadActiveAsync(participantId, ct);
+        return blockers.Count > 0 || periods.Any(p => window.Overlaps(new(p.Start, p.End)));
     }
 }

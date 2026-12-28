@@ -1,3 +1,4 @@
+using Fastasys.Tests.testHelpers;
 using Microsoft.AspNetCore.Hosting;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using System.Net.Http.Headers;
@@ -116,7 +117,7 @@ public sealed class ForeningLetPaymentTests
         var user = new User
         {
             Username = username,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("fixture-password"),
+            PasswordHash = TestHelper.GetSeedPasswordHash("fixture-password"),
             IsActive = true,
         };
         var roleName = admin ? "Admin" : "Non-admin";

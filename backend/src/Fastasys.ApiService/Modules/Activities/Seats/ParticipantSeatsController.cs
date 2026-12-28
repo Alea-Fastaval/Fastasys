@@ -10,6 +10,7 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Security;
+using Fastasys.ApiService.Workflows.Programme;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -89,11 +90,13 @@ public class ParticipantSeatsController : ControllerBase
 
     private readonly FastasysDbContext _db;
     private readonly ILogger<ParticipantSeatsController> _logger;
+    private readonly ProgrammeConflicts _programmeConflicts;
 
-    public ParticipantSeatsController(FastasysDbContext db, ILogger<ParticipantSeatsController> logger)
+    public ParticipantSeatsController(FastasysDbContext db, ILogger<ParticipantSeatsController> logger, ProgrammeConflicts programmeConflicts)
     {
         _db = db;
         _logger = logger;
+        _programmeConflicts = programmeConflicts;
     }
 
     // The page. The previous system sends an activity-locked participant back to the participant page with "Deltagerens
@@ -251,9 +254,10 @@ public class ParticipantSeatsController : ControllerBase
         var runIds = choices.Select(c => c.RunId).ToList();
         // Cancelling a schedule takes the same lock, so it can't happen between the check below and the save
         var scheduleIds = await _db.Runs.Where(r => runIds.Contains(r.Id)).Select(r => r.ScheduleId).ToListAsync();
-        await using var transaction = await ScheduleWriteLock.AcquireAsync(_db, scheduleIds);
+        await using var transaction = await ScheduleWriteLock.AcquireAsync(_db, scheduleIds, lockProgramme: true);
         var runs = await _db.Runs
             .Include(r => r.Schedule).ThenInclude(s => s.Activity)
+            .Include(r => r.Schedule).ThenInclude(s => s.AdditionalBlocks)
             .Include(r => r.Seats)
             .Where(r => runIds.Contains(r.Id))
             .ToListAsync();
@@ -265,6 +269,13 @@ public class ParticipantSeatsController : ControllerBase
         {
             return Conflict(Cancelled);
         }
+
+        var additionalWindows = runs.Where(run => !currentSeats.Any(seat => seat.RunId == run.Id)
+                && (run.Schedule.Activity.IsTimeExclusive || run.Schedule.Activity.Type is ActivityType.Scenario or ActivityType.BoardGame))
+            .SelectMany(run => ScheduleTiming.Windows(run.Schedule).Select(window => new ProgrammeWindow(window.Item1, window.Item2))).ToArray();
+        var blockers = await _programmeConflicts.FindHeroBlockersAsync([participantId], additionalWindows);
+        if (blockers.Count > 0)
+            return Conflict(new { code = "hero_shift_overlap", blockers });
 
         var removedSeats = currentSeats.Where(s => !runIds.Contains(s.RunId)).ToList();
         _db.RunSeats.RemoveRange(removedSeats);

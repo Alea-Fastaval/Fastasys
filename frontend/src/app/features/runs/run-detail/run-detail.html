@@ -3,7 +3,16 @@
     <app-button appearance="quiet" route="/runs" icon="arrow-left"> {{ 'runs.allRuns' | translate }}</app-button>
   </header>
 
-  @if (notFound()) {
+  @if (heroBlockers().length) {
+  <section role="alert">
+    <strong>{{ 'activities.messages.heroShiftOverlap' | translate }}</strong>
+    <ul>
+      @for (blocker of heroBlockers(); track $index) {
+      <li>{{ blocker }}</li>
+      }
+    </ul>
+  </section>
+  } @if (notFound()) {
   <p class="page-message error" role="alert">{{ 'runs.messages.notFound' | translate }}</p>
   } @if (run(); as r) { @if (r.isCancelled) {
   <p class="page-message">{{ 'activities.messages.cancelledHelp' | translate }}</p>

@@ -23,7 +23,7 @@ internal sealed record ParticipantSpot(
     string? RoomLocation,
     // The schedule was cancelled (a Fastasys addition; the previous system has no cancellation). Only the price uses it.
     bool IsCancelled,
-    IReadOnlyList<ScheduleWindow>? AdditionalBlocks = null, int? ScheduleId = null);
+    IReadOnlyList<ScheduleWindow>? AdditionalBlocks = null, int? ScheduleId = null, ActivityType? Type = null);
 
 // The previous system Deltagere::getPladser, used by the Aktiviteter box, the seat editor and isBusyBetween
 internal static class ParticipantSpots
@@ -68,7 +68,7 @@ internal static class ParticipantSpots
                     s.Run.Room.Location,
                     s.Run.Schedule.CancelledAt != null,
                     s.Run.Schedule.AdditionalBlocks.Select(block => new ScheduleWindow(block.StartTime, block.EndTime))
-                        .ToList(), s.Run.ScheduleId)
+                        .ToList(), s.Run.ScheduleId, s.Run.Schedule.Activity.Type)
             })
             .ToListAsync();
 
@@ -98,8 +98,8 @@ internal static class ParticipantSpots
     }
 
     // The previous system Deltagere::isBusyBetween's busy periods: the spots on time-exclusive activities
-    public static IEnumerable<(DateTime Start, DateTime End)> BusyPeriods(IEnumerable<ParticipantSpot> spots) =>
-        spots.Where(spot => spot.IsTimeExclusive).SelectMany(spot =>
+    public static IEnumerable<(DateTime Start, DateTime End)> BusyPeriods(IEnumerable<ParticipantSpot> spots, bool includeAllGames = false) =>
+        spots.Where(spot => spot.IsTimeExclusive || includeAllGames && spot.Type is ActivityType.Scenario or ActivityType.BoardGame).SelectMany(spot =>
             (spot.AdditionalBlocks ?? []).Select(block => (block.StartsAt, block.EndsAt))
                 .Prepend((spot.Start, spot.End)));
 
@@ -123,6 +123,6 @@ internal static class ParticipantSpots
                 s.Room != null ? s.Room.Name : null,
                 s.Room != null ? s.Room.Location : null,
                 s.CancelledAt != null,
-                s.AdditionalBlocks.Select(block => new ScheduleWindow(block.StartTime, block.EndTime)).ToList(), s.Id))
+                s.AdditionalBlocks.Select(block => new ScheduleWindow(block.StartTime, block.EndTime)).ToList(), s.Id, s.Activity.Type))
             .ToListAsync();
 }

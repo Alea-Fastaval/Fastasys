@@ -12,6 +12,7 @@ using Fastasys.ApiService.Modules.HeroForce;
 using Fastasys.ApiService.Modules.Participants;
 using Fastasys.ApiService.Modules.Rooms;
 using Fastasys.ApiService.Modules.Tickets;
+using Fastasys.ApiService.Workflows.Programme;
 
 namespace Fastasys.ApiService.Modules;
 
@@ -32,5 +33,6 @@ public static class FastasysModules
             .AddOrganizerAreasModule()
             .AddFinanceModule()
             .AddOutletsModule()
-            .AddCommunicationsModule();
+            .AddCommunicationsModule()
+            .AddScoped<ProgrammeConflicts>();
 }

@@ -91,7 +91,13 @@ describe('internal participant signup preview', () => {
     },
   ];
 
-  function init(isSignupOpen = true, includeDigits = false, conditional = false, lodging = false): void {
+  function init(
+    isSignupOpen = true,
+    includeDigits = false,
+    conditional = false,
+    lodging = false,
+    moduleFixtures = false,
+  ): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
     http
@@ -101,6 +107,7 @@ describe('internal participant signup preview', () => {
         { key: 'practical', order: 10 },
         { key: 'entry', order: 15 },
         { key: 'together', order: 30 },
+        ...(moduleFixtures ? [{ key: 'food', order: 25 }] : []),
         ...(conditional ? [{ key: 'junior', order: 12 }] : []),
       ]);
     http.expectOne('/api/signup/pages/practical').flush({
@@ -170,15 +177,54 @@ describe('internal participant signup preview', () => {
     http
       .expectOne('/api/signup/pages/together')
       .flush({ title: labels('Helte', 'Heroes'), sections: [{ module: 'hero' }] });
+    if (moduleFixtures) {
+      http.expectOne('/api/signup/pages/food').flush({ title: labels('Mad', 'Food'), sections: [{ module: 'food' }] });
+      http.expectOne('/api/signup/food').flush([
+        {
+          id: 8,
+          date: '2027-03-25',
+          mealPeriod: 'Dinner',
+          startsAt: '2027-03-25T17:00:00Z',
+          endsAt: '2027-03-25T18:00:00Z',
+          foodTypes: [
+            { id: 101, name: labels('Standardmad', 'Standard meal'), price: 40, diet: 'Standard' },
+            { id: 102, name: labels('Vegetarmad', 'Vegetarian meal'), price: 40, diet: 'Vegetarian' },
+          ],
+        },
+      ]);
+    }
+    http
+      .expectOne('/api/signup/config/activities')
+      .flush({ choices: { prio: { da: ['1', '2', '3'], en: ['1', '2', '3'] } } });
     http.expectOne('/api/signup/status').flush({ ...status, isSignupOpen });
     http.expectOne('/api/signup/config/main').flush(lodging ? { age_kid: 15 } : {});
     http
       .expectOne('/api/signup/config/hero')
       .flush({ times: [{ infosys_id: 'morning', text: labels('Morgen', 'Morning'), skip: 1 }] });
     http.expectOne('/api/signup/activities').flush({
-      activities: [{ id: 1, title: labels('Scenarie', 'Scenario'), canSignUp: true }],
+      activities: [{ id: 1, title: labels('Scenarie', 'Scenario'), canSignUp: true, hasGameMasters: true }],
       runs: [
-        { id: 10, activityId: 1, day: '2027-03-25', startsAt: '2027-03-25T10:00:00Z', endsAt: '2027-03-25T14:00:00Z' },
+        {
+          id: 10,
+          activityId: 1,
+          day: '2027-03-25',
+          startsAt: '2027-03-25T10:00:00Z',
+          endsAt: '2027-03-25T14:00:00Z',
+          ...(moduleFixtures
+            ? { additionalBlocks: [{ startsAt: '2027-03-25T17:00:00Z', endsAt: '2027-03-25T18:00:00Z' }] }
+            : {}),
+        },
+        ...(moduleFixtures
+          ? [
+              {
+                id: 11,
+                activityId: 1,
+                day: '2027-03-24',
+                startsAt: '2027-03-24T10:00:00Z',
+                endsAt: '2027-03-24T14:00:00Z',
+              },
+            ]
+          : []),
       ],
     });
     fixture.detectChanges();
@@ -236,6 +282,71 @@ describe('internal participant signup preview', () => {
     click('button.primary[type=submit]');
   }
 
+  it('retains occurrence choices across day filters and submits an explicit meal selection', () => {
+    init(true, false, false, false, true);
+    goTo(2);
+    fill('#preview-activity-day-1', '2027-03-25');
+    // Sorting is independent of filtering; the second occurrence keeps one field for BOTH time blocks.
+    expect(host.querySelector('#preview-activity-1-0')).toBeNull();
+    expect(query('label[for="preview-activity-1-1"]').textContent).toContain('·');
+    const choice = query<HTMLSelectElement>('#preview-activity-1-1');
+    expect([...choice.options].some(option => option.textContent?.includes('Spilleder'))).toBe(true);
+    fill('#preview-activity-1-1', '4');
+    fill('#preview-activity-day-1', '2027-03-24');
+    expect(host.querySelector('#preview-activity-1-1')).toBeNull();
+    fill('#preview-activity-day-1', '');
+    expect(query<HTMLSelectElement>('#preview-activity-1-1').value).toBe('4');
+
+    goTo(3);
+    const food = query<HTMLSelectElement>('#preview-food-0-0');
+    expect(food.value).toBe('');
+    expect([...food.options].map(option => option.textContent?.trim())).toContain('Vegetarmad');
+    fill('#preview-food-0-0', '102');
+    goTo(0);
+    fill('#preview-practical-0-1', 'Test');
+    fill('#preview-practical-0-2', '1990-05-01');
+    fill('#preview-practical-0-3', 'test@example.invalid');
+    click('#preview-practical-0-4');
+    goTo(1);
+    click('#preview-entry-0-0');
+    goTo(4);
+    click('button.primary[type=submit]');
+    const submit = http.expectOne('/api/signup/submit');
+    expect(submit.request.body.signup.food).toEqual({ 'food:8': '102' });
+    expect(submit.request.body.signup.activity).toEqual(expect.objectContaining({ 'activity:10': '4' }));
+    submit.flush({
+      token: null,
+      result: { ...result, errors: { activity: [{ type: 'exclusive_overlap', id: 'activity:10' }] } },
+    });
+    fixture.detectChanges();
+    expect(query('.messages').textContent).toContain('overlapper');
+  });
+
+  it('rehydrates a selected meal and refuses to replace an unmatched existing food choice', () => {
+    init(true, false, false, false, true);
+    fill('#preview-id', '99');
+    fill('#preview-code', '123456');
+    click('.load button');
+    http.expectOne('/api/signup/load').flush({ id: 99, signup: { 'food:8': '101' }, warnings: [], errors: [] });
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+    goTo(3);
+    expect(query<HTMLSelectElement>('#preview-food-0-0').value).toBe('101');
+
+    fill('#preview-id', '100');
+    fill('#preview-code', '234567');
+    click('.load button');
+    http.expectOne('/api/signup/load').flush({ id: 100, signup: { 'food:8': '900' }, warnings: [], errors: [] });
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(query('.notice[role="alert"]').textContent).toContain('tidligere måltidsvalg mangler');
+    goTo(4);
+    expect(query<HTMLButtonElement>('button.primary[type=submit]').disabled).toBe(true);
+    http.expectNone('/api/signup/submit');
+  });
+
   it('uses the guarded read-only preview when public signup is closed and never sends input', async () => {
     routeData.staffPreview = true;
     fixture = TestBed.createComponent(SignupPreviewComponent);
@@ -252,7 +363,7 @@ describe('internal participant signup preview', () => {
           ],
         },
       },
-      { key: 'food', data: { title: labels('Mad', 'Food'), sections: [{ module: 'food' }] } },
+      { key: 'wear', data: { title: labels('Wear', 'Wear'), sections: [{ module: 'wear' }] } },
     ]);
     http.expectOne('/api/signup/status').flush({ ...status, isSignupOpen: false, isLateSignup: false });
     http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });

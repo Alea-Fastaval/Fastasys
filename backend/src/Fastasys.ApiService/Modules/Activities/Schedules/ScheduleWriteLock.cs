@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Workflows.Programme;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -12,8 +13,8 @@ public static class ScheduleWriteLock
         ? db.Database.ExecuteSqlRawAsync("SELECT \"Id\" FROM \"Rooms\" ORDER BY \"Id\" FOR UPDATE")
         : Task.CompletedTask;
 
-    public static Task<IDbContextTransaction?> AcquireAsync(FastasysDbContext db, int scheduleId) =>
-        PostgresWriteLock.AcquireAsync(db, $"SELECT 1 FROM schedule WHERE \"Id\" = {scheduleId} FOR UPDATE");
+    public static Task<IDbContextTransaction?> AcquireAsync(FastasysDbContext db, int scheduleId, bool lockProgramme = false) =>
+        AcquireCoreAsync(db, $"""SELECT 1 FROM schedule WHERE "Id" = {scheduleId} FOR UPDATE""", lockProgramme);
 
     // The same lock inside a transaction the caller has begun (the signup's confirm)
     public static async Task LockAsync(FastasysDbContext db, IEnumerable<int> scheduleIds, CancellationToken ct)
@@ -25,11 +26,22 @@ public static class ScheduleWriteLock
 
     // The participant editors save several schedules at once. The rows are locked in id order, so two requests
     // can't deadlock.
-    public static Task<IDbContextTransaction?> AcquireAsync(FastasysDbContext db, IEnumerable<int> scheduleIds)
+    public static Task<IDbContextTransaction?> AcquireAsync(FastasysDbContext db, IEnumerable<int> scheduleIds, bool lockProgramme = false) =>
+        AcquireCoreAsync(db, ScheduleRowsQuery(scheduleIds.Distinct().Order().ToArray()), lockProgramme);
+
+    private static async Task<IDbContextTransaction?> AcquireCoreAsync(FastasysDbContext db, FormattableString query, bool lockProgramme)
     {
-        if (!db.Database.IsNpgsql()) return Task.FromResult<IDbContextTransaction?>(null);
-        var ids = scheduleIds.Distinct().Order().ToArray();
-        return PostgresWriteLock.AcquireAsync(db, ScheduleRowsQuery(ids));
+        var transaction = await PostgresWriteLock.AcquireAsync(db, query);
+        try
+        {
+            if (lockProgramme) await ProgrammeWriteLock.LockAsync(db);
+            return transaction;
+        }
+        catch
+        {
+            if (transaction is not null) await transaction.DisposeAsync();
+            throw;
+        }
     }
 
     private static FormattableString ScheduleRowsQuery(int[] ids) =>

@@ -14,11 +14,23 @@ export const HERO_COORDINATION = 'hero_force_management';
 export const heroCoordinationGuard: CanActivateFn = () =>
   inject(AuthService).hasPrivilege(HERO_COORDINATION) || inject(Router).createUrlTree(['/hero-force']);
 
-import { Assignment, HeroForceApi, Overview, Shift, ShiftValues } from '../hero-force-api';
+import { Assignment, HeroForceApi, Overview, Shift, ShiftValues, Volunteer } from '../hero-force-api';
+import { StaffingRequestsComponent } from './staffing-requests';
 
 @Component({
   selector: 'app-hero-coordination',
-  imports: [Table, Input, Checkbox, Select, SelectChoice, FormsModule, Button, Card, TranslatePipe],
+  imports: [
+    Table,
+    Input,
+    Checkbox,
+    Select,
+    SelectChoice,
+    FormsModule,
+    Button,
+    Card,
+    TranslatePipe,
+    StaffingRequestsComponent,
+  ],
   templateUrl: './hero-coordination.html',
   styleUrl: './hero-coordination.scss',
 })
@@ -33,7 +45,19 @@ export class HeroCoordinationComponent implements OnInit {
   private readonly shiftForm = viewChild<ElementRef<HTMLFormElement>>('shiftForm');
   protected readonly editing = signal<Shift | null>(null);
   protected readonly selected = signal<number | null>(null);
+  protected readonly candidates = signal<Volunteer[]>([]);
+  protected readonly candidateSearch = signal('');
+  protected readonly candidatesLoading = signal(false);
+  protected readonly candidatesFailed = signal(false);
+  protected readonly filteredCandidates = computed(() => {
+    const query = this.candidateSearch().trim().toLocaleLowerCase();
+    return this.candidates().filter(
+      person => person.name.toLocaleLowerCase().includes(query) || String(person.participantId).includes(query),
+    );
+  });
   protected readonly vacanciesOnly = signal(false);
+  protected readonly shiftArea = signal<number | null>(null);
+  protected readonly shiftDay = signal('');
   protected readonly day = signal('');
   protected readonly categoryById = computed(() => new Map(this.data()?.categories.map(c => [c.id, c])));
   protected readonly assigned = computed(() => {
@@ -46,15 +70,18 @@ export class HeroCoordinationComponent implements OnInit {
     return groups;
   });
   protected readonly shifts = computed(() =>
-    (this.data()?.shifts ?? []).filter(shift => !this.vacanciesOnly() || this.remaining(shift) > 0),
+    (this.data()?.shifts ?? []).filter(
+      shift =>
+        (!this.vacanciesOnly() || this.remaining(shift) > 0) &&
+        (!this.shiftDay() || this.time(shift.startTime).slice(0, 10) === this.shiftDay()) &&
+        (this.shiftArea() === null ||
+          this.data()?.requests?.some(
+            request => request.id === shift.staffingRequestId && request.organizerAreaId === this.shiftArea(),
+          )),
+    ),
   );
   protected readonly availability = computed(() =>
     (this.data()?.availability ?? []).filter(entry => !this.day() || entry.date === this.day()),
-  );
-  protected readonly volunteers = computed(() =>
-    [...new Map((this.data()?.availability ?? []).map(entry => [entry.participantId, entry])).values()].sort((a, b) =>
-      a.name.localeCompare(b.name, this.i18n.currentLang()),
-    ),
   );
   protected readonly shift = computed(() => this.data()?.shifts.find(row => row.id === this.selected()));
   protected readonly time = toConventionLocalInput;
@@ -65,6 +92,7 @@ export class HeroCoordinationComponent implements OnInit {
   protected starts = '';
   protected ends = '';
   protected capacity = 1;
+  protected meetingPlace = '';
   protected participantId: number | null = null;
 
   public ngOnInit(): void {
@@ -119,6 +147,7 @@ export class HeroCoordinationComponent implements OnInit {
     this.starts = this.time(row.startTime);
     this.ends = this.time(row.endTime);
     this.capacity = row.maxParticipants;
+    this.meetingPlace = row.meetingPlace ?? '';
     this.error.set('');
     this.shiftForm()?.nativeElement.scrollIntoView?.({ block: 'start' });
   }
@@ -126,6 +155,7 @@ export class HeroCoordinationComponent implements OnInit {
   protected cancelEdit(): void {
     this.editing.set(null);
     this.title = '';
+    this.meetingPlace = '';
     this.categoryId = null;
     this.starts = this.ends = '';
     this.capacity = 1;
@@ -154,6 +184,11 @@ export class HeroCoordinationComponent implements OnInit {
       start,
       end,
       capacity: this.capacity,
+      ...(editing
+        ? editing.usesTaskStart
+          ? { meetingPlace: this.meetingPlace.trim() || null }
+          : {}
+        : { meetingPlace: this.meetingPlace.trim() || null }),
     };
     if (editing) {
       const expected: ShiftValues = {
@@ -162,6 +197,7 @@ export class HeroCoordinationComponent implements OnInit {
         start: editing.startTime,
         end: editing.endTime,
         capacity: editing.maxParticipants,
+        ...(editing.usesTaskStart ? { meetingPlace: editing.meetingPlace || null } : {}),
       };
       this.write(this.api.updateShift(editing.id, expected, values), () => this.cancelEdit());
     } else {
@@ -170,6 +206,28 @@ export class HeroCoordinationComponent implements OnInit {
         this.title = '';
       });
     }
+  }
+
+  protected selectShift(row: Shift): void {
+    this.selected.set(row.id);
+    this.participantId = null;
+    this.candidateSearch.set('');
+    this.candidates.set([]);
+    this.candidatesFailed.set(false);
+    this.candidatesLoading.set(false);
+    this.candidatesLoading.set(true);
+    this.api.candidates(row.id).subscribe({
+      next: people => {
+        if (this.selected() !== row.id) return;
+        this.candidates.set(people);
+        this.candidatesLoading.set(false);
+      },
+      error: () => {
+        if (this.selected() !== row.id) return;
+        this.candidatesLoading.set(false);
+        this.candidatesFailed.set(true);
+      },
+    });
   }
 
   protected assign(): void {
@@ -204,7 +262,8 @@ export class HeroCoordinationComponent implements OnInit {
             code === 'categoryExists' ||
             code === 'retry' ||
             code === 'capacityBelowAssigned' ||
-            code === 'editOverlap'
+            code === 'editOverlap' ||
+            code === 'notAttending'
             ? code
             : 'writeFailed',
         );

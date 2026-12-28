@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Workflows.Programme;
 using Fastasys.ApiService.Modules.Activities.Programme;
 using Fastasys.ApiService.Modules.Activities.Runs;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -97,7 +98,7 @@ public partial class ActivitiesController
     {
         if (dto.IsCancelled == null)
             return BadRequest(new { message = "IsCancelled is required" });
-        await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId);
+        await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId, lockProgramme: true);
         var schedule = await db
             .Schedules.Include(s => s.Activity).Include(s => s.AdditionalBlocks)
             .SingleOrDefaultAsync(s => s.Id == scheduleId && s.ActivityId == id);
@@ -108,6 +109,8 @@ public partial class ActivitiesController
         {
             if (!dto.IsCancelled.Value)
             {
+                if (await FindHeroBlockers(schedule, ScheduleTiming.Windows(schedule).Select(window => new ProgrammeWindow(window.Item1, window.Item2)).ToArray()) is { Count: > 0 } blockers)
+                    return Conflict(new { code = "hero_shift_overlap", blockers });
                 await ScheduleWriteLock.AcquireRoomsAsync(db);
                 var bookings = await ScheduleTiming.LoadRoomBookingsAsync(db, excludingScheduleId: scheduleId);
                 var rooms = await db.Runs.AsNoTracking().Where(run => run.ScheduleId == scheduleId)
@@ -150,7 +153,7 @@ public partial class ActivitiesController
         [FromBody] UpdateScheduleDto dto
     )
     {
-        await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId);
+        await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId, lockProgramme: true);
         var schedule = await db
             .Schedules.Include(s => s.Activity)
             .Include(s => s.AdditionalBlocks)
@@ -214,6 +217,15 @@ public partial class ActivitiesController
             if (block.StartTime < previousEnd)
                 return BadRequest(new { code = "invalid_additional_schedule_blocks" });
             previousEnd = block.EndTime;
+        }
+
+        if (schedule.CancelledAt is null)
+        {
+            var oldWindows = ScheduleTiming.Windows(schedule).ToHashSet();
+            var changed = blocks.Select(block => (block.StartTime, block.EndTime)).Prepend((start, end))
+                .Where(window => !oldWindows.Contains(window)).Select(window => new ProgrammeWindow(window.Item1, window.Item2)).ToArray();
+            if (await FindHeroBlockers(schedule, changed) is { Count: > 0 } blockers)
+                return Conflict(new { code = "hero_shift_overlap", blockers });
         }
 
         if (schedule.CancelledAt is null && (previousBlocks.Count > 0 || blocks.Count > 0))
@@ -513,4 +525,14 @@ public partial class ActivitiesController
                 .Select(block => new ScheduleBlockDto(block.StartTime, block.EndTime, block.RoomId, block.Room?.Name))
                 .ToList()
         );
+
+    private async Task<IReadOnlyList<HeroBlocker>> FindHeroBlockers(Schedule schedule, IReadOnlyCollection<ProgrammeWindow> windows)
+    {
+        if (windows.Count == 0 || !(schedule.Activity.IsTimeExclusive || schedule.Activity.Type is ActivityType.Scenario or ActivityType.BoardGame))
+            return [];
+        var participantIds = await db.RunSeats.AsNoTracking().Where(seat => seat.Run.ScheduleId == schedule.Id)
+            .Select(seat => seat.ParticipantId).Distinct().ToArrayAsync();
+        return await programmeConflicts.FindHeroBlockersAsync(participantIds, windows);
+    }
+
 }

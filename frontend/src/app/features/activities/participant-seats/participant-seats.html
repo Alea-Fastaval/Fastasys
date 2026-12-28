@@ -5,7 +5,16 @@
     >
   </header>
 
-  @if (notFound()) {
+  @if (heroBlockers().length) {
+  <section role="alert">
+    <strong>{{ 'activities.messages.heroShiftOverlap' | translate }}</strong>
+    <ul>
+      @for (blocker of heroBlockers(); track $index) {
+      <li>{{ blocker }}</li>
+      }
+    </ul>
+  </section>
+  } @if (notFound()) {
   <p class="page-message error" role="alert">{{ 'participants.messages.notFound' | translate }}</p>
   } @if (page(); as p) {
   <app-card [title]="'participants.seats.title' | translate">

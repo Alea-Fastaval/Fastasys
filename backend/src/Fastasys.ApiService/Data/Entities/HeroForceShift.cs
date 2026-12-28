@@ -14,10 +14,27 @@ public class HeroForceCategory
     public virtual ICollection<HeroForceShift> Shifts { get; set; } = new List<HeroForceShift>();
 }
 
+public class HeroStaffingRequest
+{
+    public int Id { get; set; }
+    public int OrganizerAreaId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string MeetingPlace { get; set; } = string.Empty;
+    public DateTime StartTime { get; set; }
+    public DateTime EndTime { get; set; }
+    public int RequestedParticipants { get; set; }
+    public int Revision { get; set; }
+}
+
 public class HeroForceShift
 {
     public int Id { get; set; }
     public int CategoryId { get; set; }
+    public int? StaffingRequestId { get; set; }
+    public HeroStaffingRequest? StaffingRequest { get; set; }
+    public bool UsesTaskStart { get; set; }
+    public string MeetingPlace { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public DateTime StartTime { get; set; }

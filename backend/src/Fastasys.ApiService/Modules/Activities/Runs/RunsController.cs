@@ -11,6 +11,7 @@ using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Fastasys.ApiService.Security;
+using Fastasys.ApiService.Workflows.Programme;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -72,7 +73,7 @@ public record CreateRunSeatDto(
 [Route("api/[controller]")]
 [Authorize(Policy = "ActivityView")]
 [AuditChanges]
-public class RunsController(FastasysDbContext db, ILogger<RunsController> logger, KarmaService karma, IRoomBookingFacts roomFacts) : ControllerBase
+public class RunsController(FastasysDbContext db, ILogger<RunsController> logger, KarmaService karma, IRoomBookingFacts roomFacts, ProgrammeConflicts programmeConflicts) : ControllerBase
 {
     // The previous system hold/visalle: every run, in id order
     [HttpGet]
@@ -308,7 +309,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         if (scheduleId == null)
             return NotFound(new { message = "Run not found" });
 
-        await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId.Value);
+        await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId.Value, lockProgramme: true);
         var run = await db
             .Runs.Include(r => r.Schedule)
                 .ThenInclude(s => s.Activity)
@@ -339,6 +340,14 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             return Conflict(
                 new { code = "signup_not_eligible", message = "This signup is no longer eligible for assignment" }
             );
+
+        if (run.Schedule.Activity.IsTimeExclusive || run.Schedule.Activity.Type is ActivityType.Scenario or ActivityType.BoardGame)
+        {
+            var windows = ScheduleTiming.Windows(run.Schedule).Select(window => new ProgrammeWindow(window.Item1, window.Item2)).ToArray();
+            var blockers = await programmeConflicts.FindHeroBlockersAsync([dto.ParticipantId], windows);
+            if (blockers.Count > 0)
+                return Conflict(new { code = "hero_shift_overlap", blockers });
+        }
 
         var (isValid, error) = ValidateSeat(run, dto);
         if (!isValid)

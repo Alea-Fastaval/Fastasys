@@ -45,6 +45,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
 
     public DbSet<HeroForceCategory> HeroForceCategories => Set<HeroForceCategory>();
     public DbSet<HeroForceShift> HeroForceShifts => Set<HeroForceShift>();
+    public DbSet<HeroStaffingRequest> HeroStaffingRequests => Set<HeroStaffingRequest>();
     public DbSet<HeroForceShiftParticipant> HeroForceShiftParticipants => Set<HeroForceShiftParticipant>();
     public DbSet<HeroTaskCategory> HeroTaskCategories => Set<HeroTaskCategory>();
     public DbSet<ParticipantHeroAvailability> ParticipantHeroAvailability => Set<ParticipantHeroAvailability>();
@@ -521,6 +522,19 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<HeroStaffingRequest>(staffing =>
+        {
+            staffing.HasOne<OrganizerArea>().WithMany().HasForeignKey(row => row.OrganizerAreaId).OnDelete(DeleteBehavior.Restrict);
+            staffing.Property(row => row.Revision).IsConcurrencyToken();
+            staffing.Property(row => row.Title).HasMaxLength(120);
+            staffing.Property(row => row.Description).HasMaxLength(500);
+            staffing.Property(row => row.MeetingPlace).HasMaxLength(120);
+        });
+        modelBuilder.Entity<HeroForceShift>(shift =>
+        {
+            shift.HasOne(row => row.StaffingRequest).WithMany().HasForeignKey(row => row.StaffingRequestId).OnDelete(DeleteBehavior.Restrict);
+            shift.Property(row => row.MeetingPlace).HasMaxLength(120);
+        });
         modelBuilder.Entity<HeroForceShiftParticipant>().HasKey(gsp => new { gsp.ShiftId, gsp.ParticipantId });
 
         modelBuilder.Entity<HeroForceCategory>(category =>

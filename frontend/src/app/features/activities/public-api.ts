@@ -8,3 +8,5 @@ export { RunApi } from './run-api';
 export { ParticipantSeatsComponent } from './participant-seats/participant-seats';
 export { ParticipantSignupsComponent } from './participant-signups/participant-signups';
 export { ParticipantActivitySignupsComponent } from './participant-activity-signups/participant-activity-signups';
+
+export { heroConflictDetails } from './activity-errors';

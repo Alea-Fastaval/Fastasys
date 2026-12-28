@@ -10,7 +10,7 @@ namespace Fastasys.ApiService.Modules.Activities;
 
 internal sealed class ActivityBusyPeriods(FastasysDbContext db) : IActivityBusyPeriods
 {
-    public async Task<IReadOnlyList<ActivityBusyPeriod>> ReadActivePrimaryAsync(int participantId, CancellationToken ct)
+    public async Task<IReadOnlyList<ActivityBusyPeriod>> ReadActiveAsync(int participantId, CancellationToken ct)
     {
         // Use the caller's scoped DbContext and transaction. The legacy reader includes
         // assigned seats, designer duties and automatic spots.
@@ -20,8 +20,7 @@ internal sealed class ActivityBusyPeriods(FastasysDbContext db) : IActivityBusyP
             return [];
 
         var spots = await ParticipantSpots.LoadAsync(db, participant);
-        return spots
-            .Where(s => !s.IsCancelled && s.IsTimeExclusive)
+        return ParticipantSpots.BusyPeriods(spots.Where(s => !s.IsCancelled), includeAllGames: true)
             .Select(s => new ActivityBusyPeriod(s.Start, s.End))
             .ToArray();
     }

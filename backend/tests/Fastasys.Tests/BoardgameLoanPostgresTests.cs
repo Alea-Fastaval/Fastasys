@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -24,7 +26,7 @@ public sealed class BoardgameLoanPostgresTests
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         var game = new Boardgame { Title = "Synthetic loan test", Barcode = "BG-Test" };
-        var participant = new Participant { FirstName = "Synthetic", LastName = "Borrower", Nickname = "Borrower nickname", IsAnnulled = true };
+        var participant = new Participant { FirstName = "Synthetic", LastName = "Borrower", Nickname = "", IsAnnulled = true };
         await using (var setup = new FastasysDbContext(database.Options))
         {
             setup.AddRange(game, participant);
@@ -78,7 +80,7 @@ public sealed class BoardgameLoanPostgresTests
             var entry = Assert.Single(history.EnumerateArray(), l => l.GetProperty("id").GetInt32() == loanId);
             Assert.Equal(game.Title, entry.GetProperty("boardgameTitle").GetString());
             Assert.Equal(participant.Id, entry.GetProperty("participantId").GetInt32());
-            Assert.Equal(participant.Nickname, entry.GetProperty("participantName").GetString());
+            Assert.Equal("Synthetic Borrower", entry.GetProperty("participantName").GetString());
             Assert.Equal(returned.ReturnedAt, entry.GetProperty("returnedAt").GetDateTime());
             // A repeated return is still accepted without overwriting the original history.
             var returnedAt = returned.ReturnedAt;
@@ -94,12 +96,13 @@ public sealed class BoardgameLoanPostgresTests
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var root = new TestWebApplicationFactory();
+        var historyQuery = new HistoryQueryCapture();
         await using var host = root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<DbContextOptions<FastasysDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<FastasysDbContext>>();
             services.AddDbContext<FastasysDbContext>(options =>
-                options.UseNpgsql(database.Options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString));
+                options.UseNpgsql(database.Options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString).AddInterceptors(historyQuery));
         }));
         var game = new Boardgame { Title = "Synthetic concurrent checkout", Barcode = "BG-Concurrent" };
         var first = new Participant { FirstName = "Synthetic", LastName = "McTest", Nickname = "Borrower Blue" };
@@ -173,6 +176,47 @@ public sealed class BoardgameLoanPostgresTests
         Assert.Equal(HttpStatusCode.OK, returned.StatusCode);
         await read.Entry(winner).ReloadAsync(ct);
         Assert.NotNull(winner.ReturnedAt);
+
+        const string historyUrl = "/api/boardgames/loans";
+        using var deniedHistory = await viewer.GetAsync(historyUrl, ct);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedHistory.StatusCode);
+        using var historyResponse = await distributor.GetAsync(historyUrl, ct);
+        historyResponse.EnsureSuccessStatusCode();
+        var entry = Assert.Single((await historyResponse.Content.ReadFromJsonAsync<JsonElement>(ct)).EnumerateArray());
+        Assert.Equal(winner.Id, entry.GetProperty("id").GetInt32());
+        Assert.Equal(game.Title, entry.GetProperty("boardgameTitle").GetString());
+        Assert.Equal(
+            winner.ParticipantId == first.Id ? first.Nickname : second.Nickname,
+            entry.GetProperty("participantName").GetString()
+        );
+        Assert.Equal(winner.ReturnedAt, entry.GetProperty("returnedAt").GetDateTime());
+        Assert.Equal(9, historyQuery.ColumnCount);
+        Assert.DoesNotContain("AdminNote", historyQuery.Sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Email", historyQuery.Sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class HistoryQueryCapture : DbCommandInterceptor
+    {
+        public string Sql { get; private set; } = "";
+        public int ColumnCount { get; private set; }
+
+        public override ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            DbDataReader result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (
+                command.CommandText.Contains("\"BoardgameLoans\"", StringComparison.Ordinal)
+                && command.CommandText.Contains("ORDER BY", StringComparison.Ordinal)
+            )
+            {
+                Sql = command.CommandText;
+                ColumnCount = result.FieldCount;
+            }
+            return base.ReaderExecutedAsync(command, eventData, result, cancellationToken);
+        }
     }
 
     private static async Task AddStaffAsync(FastasysDbContext db, string name, string key, CancellationToken ct)

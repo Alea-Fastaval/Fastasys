@@ -76,7 +76,7 @@ public record ParticipantProgrammeDto(
     IReadOnlyList<ParticipantActivityDto> Activities,
     // The Aktivitetstilmeldinger box: the participant's signup wishes, by the schedule's start
     IReadOnlyList<ParticipantActivitySignupDto> ActivitySignups,
-    // The Heltestyrke, Opgaver box. null until the hero force is ported (see ParticipantHeroTaskDto).
+    // The Heltestyrke, Opgaver box: actual allocated shifts.
     IReadOnlyList<ParticipantHeroTaskDto>? HeroTasks,
     // The Heltestyrken, Tilmeldinger box: when the participant can help the hero force (see ParticipantHeroSignupDto)
     IReadOnlyList<ParticipantHeroSignupDto> HeroSignups
@@ -92,7 +92,7 @@ public record ParticipantProgrammeDto(
 //   gdsvagter.antal_personer.
 // - Start and End are gdsvagter.start and slut (UTC instants; the box shows them in Copenhagen time).
 // The previous system's "Ret/slet" link (deltager/updategds) is hidden from its Read-only roles.
-public record ParticipantHeroTaskDto(string Name, int ParticipantCount, int Capacity, DateTime Start, DateTime End);
+public record ParticipantHeroTaskDto(string Name, int ParticipantCount, int Capacity, DateTime Start, DateTime End, DateTime? Arrival, string MeetingPlace);
 
 // One row of the Heltestyrken, Tilmeldinger box (visdeltager.phtml, .gdsbox): when the participant said they can help,
 // the category in bold (gdscategories.name_da) and the period, e.g. "Onsdag 7-12" (Deltagere::getGDSTilmeldinger).
@@ -291,13 +291,14 @@ public class ParticipantsController : ControllerBase
     private readonly IWearOrderFacts _wearFacts;
     private readonly IHeroAvailabilityFacts _heroFacts;
     private readonly IActivityProgrammeFacts _programmeFacts;
+    private readonly IHeroShiftFacts _heroShifts;
 
     public ParticipantsController(
         FastasysDbContext db,
         IAuthorizationService authorization,
         ILogger<ParticipantsController> logger,
         IOptions<ConventionOptions> convention,
-        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IPaymentPriceFacts priceFacts, ILodgingReadFacts lodgingFacts, IPaymentLedgerFacts payments, IWearOrderFacts wearFacts, IOrganizerAreaFacts areaFacts, IHeroAvailabilityFacts heroFacts, IActivityProgrammeFacts programmeFacts)
+        SaveParticipant saveParticipant, DeleteParticipant deleteParticipant, IPaymentPriceFacts priceFacts, ILodgingReadFacts lodgingFacts, IPaymentLedgerFacts payments, IWearOrderFacts wearFacts, IOrganizerAreaFacts areaFacts, IHeroAvailabilityFacts heroFacts, IActivityProgrammeFacts programmeFacts, IHeroShiftFacts heroShifts)
     {
         _db = db;
         _authorization = authorization;
@@ -312,6 +313,7 @@ public class ParticipantsController : ControllerBase
         _wearFacts = wearFacts;
         _heroFacts = heroFacts;
         _programmeFacts = programmeFacts;
+        _heroShifts = heroShifts;
     }
 
     // The previous system deltager/visalle without a search: every participant in id order
@@ -693,8 +695,8 @@ public class ParticipantsController : ControllerBase
             ? new ParticipantProgrammeDto(
                 await _programmeFacts.ReadActivitiesAsync(new(p.Id, p.OrganizerAreaId, p.GameActivityId)),
                 await _programmeFacts.ReadWishesAsync(p.Id),
-                // TODO when the hero force is ported: load the participant's shifts here (see ParticipantHeroTaskDto)
-                HeroTasks: null,
+                HeroTasks: (await _heroShifts.ReadParticipantShiftsAsync(p.Id, default))
+                    .Select(shift => new ParticipantHeroTaskDto(shift.Title, shift.ParticipantCount, shift.Capacity, shift.Start, shift.End, shift.Arrival, shift.MeetingPlace)).ToArray(),
                 HeroSignups: (await _heroFacts.ReadAsync(p.Id, default))
                     .Select(a => new ParticipantHeroSignupDto(a.CategoryName, a.Date, HeroPeriodHours.Text(a.Period)))
                     .ToList())

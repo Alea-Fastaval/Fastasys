@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,33 +10,32 @@ public record SendSmsDto(string PhoneNumber, string Text);
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = RequireActiveAdminFilter.Role)]
+[TypeFilter(typeof(RequireActiveAdminFilter))]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class NotificationsController(IMockNotificationService notificationService) : ControllerBase
 {
     [HttpPost("email")]
-    [Authorize]
     public async Task<IActionResult> SendEmail([FromBody] SendEmailDto dto)
     {
         await notificationService.SendEmailAsync(dto.RecipientEmail, dto.Subject, dto.Body);
-        return Ok(new { message = "Email dispatched via Mock Notification Service" });
+        return Ok(new { message = "Email simulation recorded; no message sent", simulated = true });
     }
 
     [HttpPost("sms")]
-    [Authorize]
     public async Task<IActionResult> SendSms([FromBody] SendSmsDto dto)
     {
         await notificationService.SendSmsAsync(dto.PhoneNumber, dto.Text);
-        return Ok(new { message = "SMS dispatched via Mock Notification Service" });
+        return Ok(new { message = "SMS simulation recorded; no message sent", simulated = true });
     }
 
     [HttpGet("emails")]
-    [Authorize]
     public IActionResult GetSentEmails()
     {
         return Ok(notificationService.GetSentEmails());
     }
 
     [HttpGet("sms")]
-    [Authorize]
     public IActionResult GetSentSms()
     {
         return Ok(notificationService.GetSentSms());
