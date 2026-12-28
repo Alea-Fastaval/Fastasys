@@ -1,4 +1,4 @@
-import { SignupAdminApi } from '../signup-admin-api';
+import { SignupAdminApi, SignupFormRepairResult } from '../signup-admin-api';
 import { Checkbox } from '../../../shared/components/checkbox/checkbox';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
@@ -72,6 +72,12 @@ export class SignupConfigComponent implements OnInit {
   public readonly loading = signal(false);
   public readonly busy = signal(false);
   public readonly loadError = signal<'loadFailed' | 'forbidden' | null>(null);
+  public readonly repairOpen = signal(false);
+  public readonly repairResult = signal<SignupFormRepairResult | null>(null);
+  public readonly repairError = signal<string | null>(null);
+  public readonly canRepair = computed(
+    () => !this.busy() && !this.loading() && !this.loadError() && !Object.keys(this.drafts()).length,
+  );
 
   public ngOnInit(): void {
     this.load();
@@ -88,6 +94,30 @@ export class SignupConfigComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.loadError.set(error.status === 403 ? 'forbidden' : 'loadFailed');
         this.loading.set(false);
+      },
+    });
+  }
+
+  public repair(): void {
+    if (!this.repairOpen() || !this.canRepair()) return;
+    this.busy.set(true);
+    this.repairError.set(null);
+    this.repairResult.set(null);
+    this.api.repairForm().subscribe({
+      next: result => {
+        this.repairOpen.set(false);
+        this.repairResult.set(result);
+        this.busy.set(false);
+        this.moduleKey.set(this.moduleKey() ?? 'main');
+        this.load();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.repairError.set(
+          error.status === 400 && typeof error.error?.message === 'string'
+            ? (error.error.message as string)
+            : this.translation.translate(error.status === 403 ? 'signupConfig.forbidden' : 'signupConfig.loadFailed'),
+        );
+        this.busy.set(false);
       },
     });
   }

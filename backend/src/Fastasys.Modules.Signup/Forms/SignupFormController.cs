@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Fastasys.Modules.Signup;
 using Microsoft.Extensions.Logging;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,10 @@ public record SignupFormPageVersionDto(string Key, int Revision);
 public record UpdateSignupFormPageOrderDto(IReadOnlyList<SignupFormPageVersionDto>? Pages);
 
 public record SignupConfigModuleDto(string Key, int Revision, JsonElement Definition);
+
+public record RepairSignupFormDto(bool Confirmed);
+
+public record SignupFormRepairResultDto(int PagesRepaired, int ConfigModulesAdded);
 
 public record UpdateSignupFormPageDto
 {
@@ -85,6 +90,25 @@ public class SignupFormController(SignupFormData db, ILogger<SignupFormControlle
                 .Select(item => item.Page)
                 .ToList()
         );
+    }
+
+    [HttpPost("repair")]
+    public async Task<ActionResult<SignupFormRepairResultDto>> Repair(RepairSignupFormDto request, CancellationToken ct)
+    {
+        if (!request.Confirmed)
+            return BadRequest(new { message = "Confirm that you have reviewed the default signup configuration before adding missing definitions." });
+
+        try
+        {
+            var (pagesRepaired, configModulesAdded) = await SignupFormSeed.RepairMissingCoreAsync(db, ct);
+            logger.LogInformation("Signup form repaired by user {UserId}: {Pages} pages, {Modules} configuration modules added or repaired.",
+                CurrentUserId(), pagesRepaired, configModulesAdded);
+            return Ok(new SignupFormRepairResultDto(pagesRepaired, configModulesAdded));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
     }
 
     [HttpPost("pages")]

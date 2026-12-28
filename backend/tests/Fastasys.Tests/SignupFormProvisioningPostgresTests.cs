@@ -4,6 +4,8 @@ using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Fastasys.Tests;
 
@@ -76,7 +78,10 @@ public class SignupFormProvisioningPostgresTests
         db.SignupConfigModules.Add(new() { Key = "main", Definition = existingMain, Revision = 6 });
         await db.SaveChangesAsync(Ct);
 
-        Assert.Equal((2, 7), await SignupFormSeed.RepairMissingCoreAsync(new SignupFormData(db), Ct));
+        var controller = new SignupFormController(new SignupFormData(db), NullLogger<SignupFormController>.Instance);
+        var response = await controller.Repair(new RepairSignupFormDto(true), Ct);
+        Assert.Equal(new SignupFormRepairResultDto(2, 7), Assert.IsType<SignupFormRepairResultDto>(
+            Assert.IsType<OkObjectResult>(response.Result).Value));
         var repaired = await db.SignupFormPages.AsNoTracking().ToDictionaryAsync(page => page.Key, Ct);
         var practicalPage = SignupFormJson.ParsePage(repaired["practical"].Definition);
         Assert.Equal(3, repaired["practical"].Revision);
