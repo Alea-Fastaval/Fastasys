@@ -47,6 +47,7 @@ export class UsersComponent implements OnInit {
   public readonly users = signal<User[]>([]);
   public readonly availableRoles = signal<Role[]>([]);
   public readonly showUserModal = signal<boolean>(false);
+  public readonly creatingUser = signal(false);
   public readonly editingUserId = signal<number | null>(null);
 
   public searchQuery = '';
@@ -106,6 +107,7 @@ export class UsersComponent implements OnInit {
     this.formUser = {
       username: '',
       password: '',
+      sendWelcomeEmail: false,
       email: '',
       firstName: '',
       lastName: '',
@@ -147,6 +149,11 @@ export class UsersComponent implements OnInit {
     }
   }
 
+  public setWelcomeEmail(checked: boolean): void {
+    this.formUser.sendWelcomeEmail = checked;
+    if (checked) this.formUser.password = '';
+  }
+
   public saveUser(): void {
     const id = this.editingUserId();
     if (id) {
@@ -167,12 +174,31 @@ export class UsersComponent implements OnInit {
         error: () => this.notifications.showTranslated('error', 'users.updateFailed'),
       });
     } else {
+      if (this.creatingUser()) return;
+      this.creatingUser.set(true);
       this.http.post<User>('/api/users', this.formUser).subscribe({
-        next: () => {
+        next: user => {
+          this.creatingUser.set(false);
           this.closeUserModal();
           this.loadUsers();
+          if (user.welcomeEmailStatus === 'sent') {
+            this.notifications.showTranslated('success', 'users.welcomeEmailSent');
+          } else if (user.welcomeEmailStatus === 'failed') {
+            this.notifications.showTranslated('error', 'users.welcomeEmailFailed', undefined, { persist: true });
+          }
         },
-        error: err => console.error('Failed to create user:', err),
+        error: err => {
+          this.creatingUser.set(false);
+          const code = err.error?.code;
+          this.notifications.showTranslated(
+            'error',
+            code === 'welcomeEmailUnavailable'
+              ? 'users.welcomeEmailUnavailable'
+              : code === 'invalidWelcomeEmailUser'
+                ? 'users.invalidWelcomeEmailUser'
+                : 'users.createFailed',
+          );
+        },
       });
     }
   }

@@ -284,13 +284,14 @@
       "photo-upload-reminder",
       "setup",
       "signup-confirmation",
-      "staff-password-reset"
+      "staff-password-reset",
+      "user-welcome"
     ]
   },
   {
     "source": "src/app/features/communications/email-templates/email-templates.html",
     "prefix": "emailTemplates.sourceStatus.",
-    "suffixes": ["ported", "reference"]
+    "suffixes": ["native", "ported", "reference"]
   },
   {
     "source": "src/app/features/finance/festival-budget/festival-budget.html",

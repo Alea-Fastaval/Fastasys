@@ -744,6 +744,13 @@
     "passwordChanged": "Your password has been changed."
   },
   "users": {
+    "sendWelcomeEmail": "Send welcome email (generate a temporary password)",
+    "welcomeEmailHint": "For active accounts only. Fastasys creates a random 20-character password, valid for 48 hours. The recipient must change it before signing in. The Danish welcome template will be used.",
+    "welcomeEmailSent": "Account created and welcome email submitted to the mail server.",
+    "welcomeEmailFailed": "Account created, but the welcome email could not be confirmed as sent. Edit the account and set a new password before sharing access.",
+    "welcomeEmailUnavailable": "Welcome email delivery is not configured. No account was created.",
+    "invalidWelcomeEmailUser": "An active account with a valid email address is required. No account was created.",
+    "createFailed": "The user could not be created.",
     "title": "User Accounts",
     "subtitle": "Manage user accounts, assigned roles, and access status for FastaSys.",
     "addUser": "Add New User",
@@ -2526,6 +2533,11 @@
     "switchToDark": "Switch to dark theme"
   },
   "auth": {
+    "temporaryPasswordChangeRequired": "Choose a new password before continuing. Your temporary password is valid for 48 hours.",
+    "invalidNewPassword": "Choose a different password of at least 12 characters and no more than 72 bytes. Please confirm it exactly.",
+    "confirmPassword": "Confirm new password",
+    "invalidCredentials": "Invalid username or password. If your temporary password has expired, contact an administrator.",
+    "changeAndLogin": "Change password and sign in",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "loginTitle": "Log in to FastaSys",
@@ -2549,7 +2561,7 @@
     "content": "Template content",
     "readOnlyDescription": "View templates and examples. You cannot edit templates or send emails from here.",
     "title": "Email templates",
-    "description": "Edit email templates imported from Infosys. Preview and save do not send email.",
+    "description": "Edit email templates. Preview and save do not send email.",
     "library": "Template library",
     "language": "Template language",
     "editor": "Edit message",
@@ -2593,10 +2605,12 @@
       "registration": "Registration"
     },
     "sourceStatus": {
+      "native": "Fastasys",
       "ported": "Imported",
       "reference": "Historical · review before use"
     },
     "names": {
+      "user-welcome": "User account welcome",
       "signup-confirmation": "Registration confirmation",
       "participant-code-recovery": "Recover registration access",
       "payment-confirmation": "Payment confirmation",

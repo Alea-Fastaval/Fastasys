@@ -21,6 +21,7 @@ export interface User {
   createdAt: string;
   lastLoginAt?: string | null;
   roles: Role[];
+  welcomeEmailStatus?: 'sent' | 'failed' | null;
 }
 
 export interface CreateUserDto {
@@ -31,6 +32,7 @@ export interface CreateUserDto {
   lastName: string;
   isActive: boolean;
   roleIds: number[];
+  sendWelcomeEmail?: boolean;
 }
 
 export interface UpdateUserDto {

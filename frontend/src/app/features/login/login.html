@@ -27,12 +27,36 @@
         </div>
       </div>
 
-      @if (errorMessage()) {
-      <div class="error-banner">{{ errorMessage() }}</div>
+      @if (changingTemporaryPassword()) {
+      <p>{{ 'auth.temporaryPasswordChangeRequired' | translate }}</p>
+      <div class="form-field full-width">
+        <label for="login-new-password">{{ 'profile.newPassword' | translate }}</label>
+        <app-input
+          inputId="login-new-password"
+          type="password"
+          [(ngModel)]="newPassword"
+          name="newPassword"
+          autocomplete="new-password"
+          required
+        />
+      </div>
+      <div class="form-field full-width">
+        <label for="login-confirm-password">{{ 'auth.confirmPassword' | translate }}</label>
+        <app-input
+          inputId="login-confirm-password"
+          type="password"
+          [(ngModel)]="confirmPassword"
+          name="confirmPassword"
+          autocomplete="new-password"
+          required
+        />
+      </div>
+      } @if (errorMessage()) {
+      <div class="error-banner" role="alert">{{ errorMessage() | translate }}</div>
       }
 
       <app-button appearance="primary" size="large" type="submit" class="full-width submit-btn" [disabled]="loading()">
-        {{ 'auth.loginButton' | translate }}
+        {{ (changingTemporaryPassword() ? 'auth.changeAndLogin' : 'auth.loginButton') | translate }}
       </app-button>
     </form>
   </app-card>

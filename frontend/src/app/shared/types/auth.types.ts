@@ -11,6 +11,7 @@ export interface User {
 export interface LoginDto {
   username?: string;
   password?: string;
+  newPassword?: string;
 }
 
 export type UserProfile = Pick<User, 'firstName' | 'lastName' | 'email'>;

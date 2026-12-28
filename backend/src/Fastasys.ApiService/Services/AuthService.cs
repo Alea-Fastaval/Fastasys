@@ -32,13 +32,37 @@ public class AuthService(FastasysDbContext db, IConfiguration configuration, IOu
             return null;
         }
 
-        if (needsUpgrade)
+        if (user.TemporaryPasswordExpiresAt is { } expiresAt)
+        {
+            if (expiresAt <= DateTime.UtcNow)
+                return null;
+            if (dto.NewPassword is null)
+                throw new TemporaryPasswordChangeRequiredException();
+            if (dto.NewPassword.Length < 12 || string.IsNullOrWhiteSpace(dto.NewPassword)
+                || Encoding.UTF8.GetByteCount(dto.NewPassword) > 72 || dto.NewPassword == dto.Password)
+                throw new InvalidNewPasswordException();
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+            user.TemporaryPasswordExpiresAt = null;
+        }
+        else if (dto.NewPassword is not null)
+        {
+            // A login request must never change an ordinary account password.
+            return null;
+        }
+        else if (needsUpgrade)
         {
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
         }
 
         user.LastLoginAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return null;
+        }
 
         return await GenerateAuthResponseAsync(user);
     }
@@ -58,7 +82,7 @@ public class AuthService(FastasysDbContext db, IConfiguration configuration, IOu
                         .ThenInclude(rp => rp.Privilege)
             .FirstOrDefaultAsync(u => u.Username == username && u.IsActive);
 
-        if (user == null)
+        if (user == null || user.TemporaryPasswordExpiresAt is not null)
             return null;
 
         return await GenerateAuthResponseAsync(user);
