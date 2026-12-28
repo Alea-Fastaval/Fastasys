@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Fastasys.ApiService.Modules.Activities.Contracts;
 
-/// <summary>the previous system aktiviteter.type: rolle, ottoviteter, braet, junior, system.</summary>
+/// <summary>Activity categories. Quest is the stable API and storage value for FastaQuest.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ActivityType>))]
 public enum ActivityType
 {
