@@ -3628,7 +3628,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("ScheduleId");
 
-                    b.ToTable("schedule_signups");
+                    b.ToTable("schedule_signups", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupConfigModule", b =>

@@ -8,6 +8,5 @@ internal sealed class ActivityParticipantRemoval(FastasysDbContext db) : IActivi
     public void StageRemoval(int participantId)
     {
         db.RunSeats.RemoveRange(db.RunSeats.Where(s => s.ParticipantId == participantId));
-        db.ScheduleSignups.RemoveRange(db.ScheduleSignups.Where(s => s.ParticipantId == participantId));
     }
 }

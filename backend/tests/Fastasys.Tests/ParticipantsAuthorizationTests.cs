@@ -379,12 +379,15 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
 
     // The previous system: every role with ParticipantController/* may change a participant's signup wishes; no activity role is
     // needed (agreed 2026-11-13)
-    [Fact]
+    [PostgresFact]
     public async Task SignupWishes_NeedOnlyTheRightToEditParticipants()
     {
         var ct = TestContext.Current.CancellationToken;
-        var editor = await CreateClientWithPrivilegeAsync("participant_edit");
-        var viewer = await CreateClientWithPrivilegesAsync("participant_view", "activity_edit");
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
+        await using var factory = new PostgresWebApplicationFactory(database.ConnectionString);
+        var helper = new TestHelper(factory);
+        using var editor = await helper.CreateClientWithPrivilegeAsync("participant_edit");
+        using var viewer = await helper.CreateClientWithPrivilegeAsync(["participant_view", "activity_edit"]);
         var created = await (await editor.PostAsJsonAsync("/api/participants", NewParticipant(), ct)).Content.ReadFromJsonAsync<ParticipantDto>(ct);
         Assert.NotNull(created);
         var url = $"/api/participants/{created.Id}/signups";

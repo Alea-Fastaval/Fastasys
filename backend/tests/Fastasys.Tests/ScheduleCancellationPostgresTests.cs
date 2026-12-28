@@ -316,7 +316,7 @@ public class ScheduleCancellationPostgresTests
                 if (operation == 0)
                     return await new ParticipantSignupsController(
                         allocating,
-                        NullLogger<ParticipantSignupsController>.Instance
+                        NullLogger<ParticipantSignupsController>.Instance, new ActivityWishTestServices(allocating)
                     ).Update(other.Id, new([new(scheduleId, RunSeatRole.Player, 1)]));
                 if (operation == 3)
                     return (

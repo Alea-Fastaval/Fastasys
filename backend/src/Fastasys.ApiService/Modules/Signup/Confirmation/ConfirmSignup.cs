@@ -26,7 +26,7 @@ namespace Fastasys.ApiService.Modules.Signup.Confirmation;
 
 public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statusReader, TimeProvider clock,
     SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
-    IActivitySignupFacts activityFacts, IHeroSignupWrites heroWrites, IParticipantSignupWrites participantWrites,
+    IActivitySignupFacts activityFacts, IActivityWishWrites activityWishes, IHeroSignupWrites heroWrites, IParticipantSignupWrites participantWrites,
     ITicketAssignmentWrites ticketWrites, IFoodSignupWrites foodWrites, IWearSignupWrites wearWrites,
     IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null, IPublicPaymentLinkIssuer? paymentLinks = null)
 {
@@ -133,7 +133,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
             password = await participants.InsertAsync(participant, now, ct);
         }
 
-        await SignupConfirmation.ApplyAsync(participantWrites, activityFacts, heroWrites, ticketWrites, foodWrites, wearWrites, participant, outcome, context, now, transaction?.GetDbTransaction(), ct);
+        await SignupConfirmation.ApplyAsync(participantWrites, activityWishes, heroWrites, ticketWrites, foodWrites, wearWrites, participant, outcome, context, now, transaction?.GetDbTransaction(), ct);
         submission.ConfirmedAt = now;
         submission.ParticipantId = participant.Id;
         SignupConfirmationMail.Stage(

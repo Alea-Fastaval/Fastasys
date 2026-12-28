@@ -28,7 +28,7 @@ public class ScheduleCancellationTests
         new(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static ParticipantSignupsController Signups(FastasysDbContext db) =>
-        new(db, NullLogger<ParticipantSignupsController>.Instance);
+        new(db, NullLogger<ParticipantSignupsController>.Instance, new ActivityWishTestServices(db));
 
     private static ParticipantSeatsController Seats(FastasysDbContext db) =>
         new(db, NullLogger<ParticipantSeatsController>.Instance, ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db));
