@@ -169,7 +169,7 @@ builder.Services.AddSwaggerGen(options =>
     var jwtSecurityScheme = new OpenApiSecurityScheme
     {
         Name = "Authorization",
-        Description = "Enter JWT Bearer token format: `Bearer {your_token}`",
+        Description = "Enter the JWT only, without the Bearer prefix. Swagger adds it automatically.",
         In = ParameterLocation.Header,
         Type = SecuritySchemeType.Http,
         Scheme = "bearer",
@@ -179,7 +179,7 @@ builder.Services.AddSwaggerGen(options =>
     options.AddSecurityDefinition("Bearer", jwtSecurityScheme);
     options.AddSecurityRequirement((doc) => new OpenApiSecurityRequirement
     {
-        { new OpenApiSecuritySchemeReference("Bearer"), new List<string>() }
+        { new OpenApiSecuritySchemeReference("Bearer", doc), new List<string>() }
     });
 
 

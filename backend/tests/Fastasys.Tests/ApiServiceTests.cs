@@ -168,6 +168,15 @@ public class ApiServiceTests
 
         Assert.Contains("/api/Activities", swaggerJson);
 
+        using var document = System.Text.Json.JsonDocument.Parse(swaggerJson);
+        var root = document.RootElement;
+        var bearer = root.GetProperty("components").GetProperty("securitySchemes").GetProperty("Bearer");
+        Assert.Equal("http", bearer.GetProperty("type").GetString());
+        Assert.Equal("bearer", bearer.GetProperty("scheme").GetString());
+        Assert.Equal("JWT", bearer.GetProperty("bearerFormat").GetString());
+        var requirement = Assert.Single(root.GetProperty("security").EnumerateArray());
+        Assert.Empty(requirement.GetProperty("Bearer").EnumerateArray());
+
 
 
 
