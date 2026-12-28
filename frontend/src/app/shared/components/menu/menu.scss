@@ -7,6 +7,21 @@
   background: transparent;
   box-shadow: none;
 
+  &.fs-menu-fill {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+
+    > li {
+      flex-shrink: 0;
+    }
+
+    // Consume only spare height. Expanded groups and shorter sidebars keep their normal scroll order.
+    > .fs-menu-bottom-aligned {
+      margin-block-start: auto;
+    }
+  }
+
   .ant-menu-submenu-inline > .ant-menu-submenu-title {
     padding-inline-end: 0;
   }

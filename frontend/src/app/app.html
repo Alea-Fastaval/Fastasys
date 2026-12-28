@@ -8,7 +8,7 @@
 <app-layout class="app-layout">
   @if (showNavigation() && !narrow()) {
   <app-sider class="app-sider" [width]="224" [collapsedWidth]="64" [collapsed]="sidebarCollapsed()">
-    <app-sidebar [collapsed]="sidebarCollapsed()" />
+    <app-sidebar anchorAdmin [collapsed]="sidebarCollapsed()" />
   </app-sider>
   }
 

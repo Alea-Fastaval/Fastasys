@@ -5,6 +5,7 @@
   [nzInlineIndent]="12"
   [nzSelectable]="false"
   class="fs-menu"
+  [class.fs-menu-fill]="!!bottomAlignedKey()"
   (nzClick)="navigated.emit()"
 >
   @for (item of items(); track item.key) { @if ('children' in item) {
@@ -13,6 +14,7 @@
     nzMenuClassName="fs-menu-popup"
     nzTriggerSubMenuAction="click"
     [class.fs-menu-group-active]="item.selected"
+    [class.fs-menu-bottom-aligned]="item.key === bottomAlignedKey()"
     [nzTitle]="title"
     [nzOpen]="openGroup() === item.key"
     (nzOpenChange)="onGroupOpen(item.key, $event)"
@@ -48,7 +50,12 @@
     </ul>
   </li>
   } @else {
-  <li nz-menu-item [nzSelected]="!!item.selected" [nzDisabled]="!item.route">
+  <li
+    nz-menu-item
+    [class.fs-menu-bottom-aligned]="item.key === bottomAlignedKey()"
+    [nzSelected]="!!item.selected"
+    [nzDisabled]="!item.route"
+  >
     <ng-container *ngTemplateOutlet="destination; context: { $implicit: item }" />
   </li>
   } }
