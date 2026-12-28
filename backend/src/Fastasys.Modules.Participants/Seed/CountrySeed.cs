@@ -1,11 +1,16 @@
-using Fastasys.ApiService.Data.Entities;
-
 namespace Fastasys.ApiService.Data.Seed;
 
 // The countries of the previous system migration 1041-countries.sql (code, Danish and English name), in the same order.
+public sealed record CountrySeedRow
+{
+    public string Code { get; init; } = "";
+    public string NameDanish { get; init; } = "";
+    public string NameEnglish { get; init; } = "";
+}
+
 public static class CountrySeed
 {
-    public static readonly Country[] All =
+    public static readonly CountrySeedRow[] All =
     [
         new() { Code = "AF", NameDanish = "Afghanistan", NameEnglish = "Afghanistan" },
         new() { Code = "AL", NameDanish = "Albanien", NameEnglish = "Albania" },

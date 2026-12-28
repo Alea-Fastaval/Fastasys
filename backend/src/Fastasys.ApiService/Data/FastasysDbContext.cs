@@ -293,15 +293,17 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         });
 
         // The previous system brugerkategorier_idtemplates cascades on template delete: the category has no template then
-        modelBuilder.Entity<ParticipantCategory>()
+        modelBuilder.Entity<ParticipantCategory>().ToTable("participant_categories", table => table.ExcludeFromMigrations())
             .HasOne(c => c.IdCardTemplate)
             .WithMany()
             .HasForeignKey(c => c.IdCardTemplateId)
             .OnDelete(DeleteBehavior.SetNull);
 
         // The previous system idtemplates_items cascades with its template
+        modelBuilder.Entity<IdCardTemplate>().ToTable("id_card_templates", table => table.ExcludeFromMigrations());
         modelBuilder.Entity<IdCardTemplateItem>(item =>
         {
+            item.ToTable("id_card_template_items", table => table.ExcludeFromMigrations());
             item.HasOne(i => i.Template)
                 .WithMany(t => t.Items)
                 .HasForeignKey(i => i.TemplateId)
@@ -311,7 +313,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         });
 
         // The previous system participantphotoidentifiers cascades with the participant
-        modelBuilder.Entity<ParticipantPhoto>()
+        modelBuilder.Entity<ParticipantPhoto>().ToTable("participant_photos", table => table.ExcludeFromMigrations())
             .HasOne(p => p.Participant)
             .WithOne()
             .HasForeignKey<ParticipantPhoto>(p => p.ParticipantId)
@@ -321,7 +323,8 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         modelBuilder.Entity<OrganizerArea>().ToTable("organizer_areas", table => table.ExcludeFromMigrations())
             .HasData(ParticipantLookupSeed.OrganizerAreas);
         modelBuilder.Entity<AreaMembershipReference>().ToTable("organizer_area_assignments", table => table.ExcludeFromMigrations());
-        modelBuilder.Entity<Country>().HasData(CountrySeed.All);
+        modelBuilder.Entity<Country>().ToTable("countries", table => table.ExcludeFromMigrations())
+            .HasData(CountrySeed.All.Select(row => new Country { Code = row.Code, NameDanish = row.NameDanish, NameEnglish = row.NameEnglish }));
 
         modelBuilder.Entity<Activity>().ToTable("activities", table => table.ExcludeFromMigrations());
         modelBuilder.Entity<Schedule>().ToTable("schedule", table => table.ExcludeFromMigrations());
