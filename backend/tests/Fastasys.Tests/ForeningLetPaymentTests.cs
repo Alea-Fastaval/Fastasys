@@ -1,3 +1,4 @@
+using PaymentsDbContext = Fastasys.Modules.Payments.Persistence.PaymentsDbContext;
 using Fastasys.Modules.Outlets.Persistence;
 using Fastasys.Persistence;
 using Fastasys.Tests.testHelpers;
@@ -103,6 +104,13 @@ public sealed class ForeningLetPaymentTests
                 if (connectionString is null) options.UseInMemoryDatabase(dbName + "_outlets");
                 else ModuleDbContexts.ConfigurePostgres(options, connectionString, OutletsDbContext.HistoryTable);
             });
+            services.RemoveAll<DbContextOptions<PaymentsDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<PaymentsDbContext>>();
+            services.AddDbContext<PaymentsDbContext>(options =>
+            {
+                if (connectionString is null) options.UseInMemoryDatabase(dbName + "_payments");
+                else ModuleDbContexts.ConfigurePostgres(options, connectionString, PaymentsDbContext.HistoryTable);
+            });
             services.RemoveAll<IHostedPaymentProvider>();
             services.AddSingleton<IHostedPaymentProvider>(Provider(handler, configured));
             services.RemoveAll<TimeProvider>();
@@ -157,7 +165,7 @@ public sealed class ForeningLetPaymentTests
         await db.SaveChangesAsync(Ct);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(false, true, true, "Testing")]
     [InlineData(true, false, true, "Testing")]
     [InlineData(true, true, false, "Testing")]
@@ -165,8 +173,9 @@ public sealed class ForeningLetPaymentTests
     public async Task DisabledOrIncompleteConfigurationOrProductionCallsNoProvider(bool enabled, bool isolated, bool configured, string environment)
     {
         var handler = new ScriptedHandler();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var factory = new TestWebApplicationFactory();
-        await using var host = Host(factory, handler, enabled, isolated, configured, environment: environment);
+        await using var host = Host(factory, handler, enabled, isolated, configured, connectionString: database.ConnectionString, environment: environment);
         Assert.Equal(environment, host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName);
         using var client = await Client(host);
         using var result = await client.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct);
@@ -176,12 +185,13 @@ public sealed class ForeningLetPaymentTests
         Assert.Equal(0, handler.Calls);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task PilotRequiresAdminAndDoesNotExposeOtherParticipants()
     {
         var handler = new ScriptedHandler();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var factory = new TestWebApplicationFactory();
-        await using var host = Host(factory, handler);
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString);
         using var anon = host.CreateClient();
         using var other = await Client(host, admin: false);
         using var admin = await Client(host);
@@ -199,12 +209,13 @@ public sealed class ForeningLetPaymentTests
         Assert.Equal(0, handler.Calls);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task FractionalCanonicalBalanceRequiresReviewWithoutCreatingAnInvoice()
     {
         var handler = new ScriptedHandler();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var factory = new TestWebApplicationFactory();
-        await using var host = Host(factory, handler);
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString);
         using var admin = await Client(host);
         await Seed(host, ticketPrice: 400);
 
@@ -214,7 +225,7 @@ public sealed class ForeningLetPaymentTests
         {
             ParticipantId = PilotParticipantId,
             FoodType = new FoodType { Name = "Synthetic food", Price = 0.50m },
-            Date = new DateTime(2027, 3, 24),
+            Date = new DateTime(2027, 3, 24, 0, 0, 0, DateTimeKind.Utc),
             Quantity = 1,
         });
         await db.SaveChangesAsync(Ct);
@@ -227,7 +238,7 @@ public sealed class ForeningLetPaymentTests
         Assert.Equal(0, handler.Calls);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateUsesServerBalanceAndReusesInvoiceThenShowsEvidenceWithoutPosting()
     {
         var handler = new ScriptedHandler();
@@ -261,8 +272,9 @@ public sealed class ForeningLetPaymentTests
             }));
         });
 
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var factory = new TestWebApplicationFactory();
-        await using var host = Host(factory, handler);
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString);
         using var client = await Client(host);
         await Seed(host);
 
@@ -319,7 +331,7 @@ public sealed class ForeningLetPaymentTests
         Assert.Empty(handler.Steps);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task AmbiguousWritePreservesReservationAndNeverRetries(bool invoiceWasAttempted)
@@ -329,8 +341,9 @@ public sealed class ForeningLetPaymentTests
             handler.Respond(HttpMethod.Post, "/api/member?version=1", HttpStatusCode.Created, """{"member":{"id":987}}""");
         handler.Steps.Enqueue((_, _) => throw new HttpRequestException("Response was lost"));
 
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var factory = new TestWebApplicationFactory();
-        await using var host = Host(factory, handler);
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString);
         using var client = await Client(host);
         await Seed(host);
 
@@ -359,14 +372,15 @@ public sealed class ForeningLetPaymentTests
         Assert.Equal(50, (await db.Participants.SingleAsync(Ct)).AmountPaid);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData("different-fixture-association", 600, "providerAccountChanged")]
     [InlineData("fixture-association", 601, "balanceChanged")]
     public async Task ChangedAccountOrBalanceDoesNotResumeAnExistingInvoice(string account, int amount, string reason)
     {
         var handler = new ScriptedHandler();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var factory = new TestWebApplicationFactory();
-        await using var host = Host(factory, handler);
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString);
         using var client = await Client(host);
         await Seed(host);
         using (var scope = host.Services.CreateScope())

@@ -1,0 +1,44 @@
+using Fastasys.ApiService.Data;
+using Fastasys.Persistence;
+using AuditEntry = Fastasys.ApiService.Data.Entities.AuditEntry;
+using Microsoft.EntityFrameworkCore;
+
+namespace Fastasys.Modules.Payments.Persistence;
+
+internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> options, IAuditRequest? auditRequest = null) : DbContext(options)
+{
+    internal const string HistoryTable = "__EFMigrationsHistory_Payments";
+    internal DbSet<Payment> Payments => Set<Payment>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<AuditEntry>().ToTable("audit_entries", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<AuditEntry>().HasIndex(entry => new { entry.OccurredAtUtc, entry.Id });
+        modelBuilder.Entity<PaymentParticipantReference>().ToTable("participants", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<Payment>(payment =>
+        {
+            payment.ToTable("Payments");
+            payment.HasOne(row => row.Participant).WithMany().HasForeignKey(row => row.ParticipantId).OnDelete(DeleteBehavior.Cascade);
+            payment.Property(row => row.ProviderAccountReference).HasMaxLength(128);
+            payment.Property(row => row.ProviderMemberId).HasMaxLength(128);
+            payment.Property(row => row.ProviderInvoiceId).HasMaxLength(128);
+            // Preserve the unconditional FK index for historical payments as well as the partial pilot index.
+            payment.HasIndex(row => row.ParticipantId);
+            // The hosted payment pilot needs a durable guard against duplicate concurrent invoice creation.
+            payment.HasIndex(row => new { row.ParticipantId, row.PaymentProvider }).IsUnique()
+                .HasFilter("\"PaymentProvider\" = 'ForeningLet' AND \"Status\" = 0");
+            payment.HasIndex(row => new { row.PaymentProvider, row.ProviderAccountReference, row.ProviderInvoiceId }).IsUnique()
+                .HasFilter("\"ProviderInvoiceId\" IS NOT NULL").HasDatabaseName("IX_Payments_ProviderAccountInvoice");
+            payment.HasIndex(row => row.TransactionId).IsUnique().HasFilter("\"PaymentProvider\" = 'ForeningLet'");
+        });
+
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        if (auditRequest?.Actor is not int actor) return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var changes = PaymentAudit.Capture(ChangeTracker);
+        return changes.Length == 0 ? base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken)
+            : AuditedSave.ExecuteAsync(this, base.SaveChangesAsync, acceptAllChangesOnSuccess, actor, changes, cancellationToken);
+    }
+}

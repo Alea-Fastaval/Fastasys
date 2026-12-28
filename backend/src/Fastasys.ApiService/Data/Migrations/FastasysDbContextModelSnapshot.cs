@@ -3255,7 +3255,10 @@ namespace Fastasys.ApiService.Data.Migrations
                         .HasDatabaseName("IX_Payments_ProviderAccountInvoice")
                         .HasFilter("\"ProviderInvoiceId\" IS NOT NULL");
 
-                    b.ToTable("Payments");
+                    b.ToTable("Payments", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Privilege", b =>
