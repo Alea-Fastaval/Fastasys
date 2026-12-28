@@ -1,3 +1,4 @@
+using Fastasys.Persistence;
 using Fastasys.Modules.Outlets.Persistence;
 using System.Data.Common;
 using Fastasys.ApiService.Modules.Outlets.Contracts;
@@ -18,11 +19,9 @@ internal sealed class OutletSalesHistory(OutletsDbContext db) : IOutletAccountin
     {
         if (db.Database.IsRelational())
         {
-            if (transaction?.Connection is not { } connection)
+            if (transaction is null)
                 throw new InvalidOperationException("Sales detachment requires the shared reset transaction.");
-            var options = new DbContextOptionsBuilder<OutletsDbContext>().UseNpgsql(connection).Options;
-            await using var shared = new OutletsDbContext(options);
-            await shared.Database.UseTransactionAsync(transaction, ct);
+            await using var shared = await ModuleDbContexts.EnlistPostgresAsync<OutletsDbContext>(transaction, options => new(options), ct);
             await shared.Sales.Where(sale => sale.ParticipantId != null)
                 .ExecuteUpdateAsync(set => set.SetProperty(sale => sale.ParticipantId, (int?)null), ct);
             return;

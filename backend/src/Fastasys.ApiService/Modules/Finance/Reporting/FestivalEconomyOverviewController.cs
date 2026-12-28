@@ -1,4 +1,5 @@
-using Fastasys.ApiService.Modules.Finance.Budgets;
+using Fastasys.ApiService.Modules.Finance.Contracts;
+using Microsoft.EntityFrameworkCore.Storage;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Data;
@@ -16,7 +17,7 @@ namespace Fastasys.ApiService.Modules.Finance.Reporting;
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/economy/overview")]
-public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOptions<ConventionOptions> convention, IPaymentLedgerFacts payments, IOrganizerAreaFacts areaFacts) : ControllerBase
+public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOptions<ConventionOptions> convention, IPaymentLedgerFacts payments, IOrganizerAreaFacts areaFacts, IFinanceReportingFacts finance) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
@@ -27,23 +28,17 @@ public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOpt
             ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)
             : null;
         var active = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
-        var budgets = await db.FestivalBudgets.AsNoTracking().Where(row => row.ApprovedRevision > 0)
-            .Include(row => row.Revisions.Where(item => item.Action == "approve" || item.Action == "correct")).ToListAsync(ct);
+        var snapshot = await finance.ReadAsync(tx?.GetDbTransaction(), null, true, ct);
+        var budgets = snapshot.Budgets;
+        var allocations = snapshot.Allocations;
         var owners = (await areaFacts.ReadAsync(null, ct)).ToDictionary(area => area.Id, area => new { da = area.NameDanish, en = area.NameEnglish });
-        var allocations = await db.FestivalReceiptAllocations.AsNoTracking()
-            .Where(item => item.Receipt.PostedAtUtc.HasValue && !item.Receipt.VoidedAtUtc.HasValue)
-            .GroupBy(item => new { item.Receipt.Year, item.ScopeId, item.BudgetLineId, item.Post })
-            .Select(group => new { group.Key.Year, group.Key.ScopeId, group.Key.BudgetLineId, group.Key.Post, Amount = group.Sum(item => item.Amount) })
-            .ToListAsync(ct);
-        var expenses = await db.FestivalReceipts.AsNoTracking().Where(row => row.PostedAtUtc.HasValue && !row.VoidedAtUtc.HasValue)
-            .GroupBy(row => row.Year).Select(group => new { Year = group.Key, Count = group.Count() }).ToDictionaryAsync(row => row.Year, ct);
 
         var manualBank = await payments.ReadBankReceiptsByYearAsync(ct);
         var results = budgets.Select(row => row.Year).Concat(allocations.Select(row => row.Year))
             .Concat(manualBank.Keys).Concat(active.HasValue ? [active.Value] : Array.Empty<int>()).Distinct().OrderDescending().Select(year =>
         {
             var approved = budgets.Where(row => row.Year == year)
-                .SelectMany(row => BudgetSnapshots.Approved(row).Select(line => (row.ScopeId, Line: line))).ToArray();
+                .SelectMany(row => row.Lines.Select(line => (row.ScopeId, Line: line))).ToArray();
             var currentNames = approved.ToDictionary(item => (item.ScopeId, item.Line.Id), item => item.Line.Post);
             var forYear = allocations.Where(row => row.Year == year)
                 .Select(row => (row.ScopeId, Name: currentNames.GetValueOrDefault((row.ScopeId, row.BudgetLineId)) ?? row.Post, row.Amount))
@@ -71,7 +66,7 @@ public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOpt
             {
                 year,
                 hasApprovedBudget = budgets.Any(row => row.Year == year),
-                receiptCount = expenses.GetValueOrDefault(year)?.Count ?? 0,
+                receiptCount = snapshot.ReceiptCounts.GetValueOrDefault(year),
                 manualBankPayments = manualBank.TryGetValue(year, out var manual) ? manual : (decimal?)null,
                 posts,
                 scenarioLines = approved.Select(item => new
@@ -100,13 +95,11 @@ public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOpt
         var active = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
         var baselineYear = active - 1;
         if (active is null) return Ok(new { activeYear = active, baselineYear, hasBaseline = false, approvedActiveNet = (decimal?)null, lines = Array.Empty<object>() });
-        var approved = await db.FestivalBudgets.AsNoTracking().Where(row => row.ApprovedRevision > 0 &&
-            (row.Year == baselineYear || row.Year == active))
-            .Include(row => row.Revisions.Where(item => item.Action == "approve" || item.Action == "correct")).ToListAsync(ct);
+        var approved = (await finance.ReadAsync(tx?.GetDbTransaction(), [baselineYear!.Value, active.Value], false, ct)).Budgets;
         var owners = (await areaFacts.ReadAsync(null, ct)).ToDictionary(area => area.Id, area => new { da = area.NameDanish, en = area.NameEnglish });
         var baseline = approved.Where(row => row.Year == baselineYear).ToArray();
         var current = approved.Where(row => row.Year == active).ToArray();
-        var lines = baseline.SelectMany(plan => BudgetSnapshots.Approved(plan).Select(line => new
+        var lines = baseline.SelectMany(plan => plan.Lines.Select(line => new
         {
             plan.ScopeId,
             line.Id,
@@ -117,7 +110,7 @@ public sealed class FestivalEconomyOverviewController(FastasysDbContext db, IOpt
             line.UnitPrice,
             owner = owners.GetValueOrDefault(plan.ScopeId),
         })).OrderBy(line => line.Post, StringComparer.CurrentCultureIgnoreCase).ThenBy(line => line.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
-        var approvedActiveNet = current.Length == 0 ? (decimal?)null : current.SelectMany(BudgetSnapshots.Approved)
+        var approvedActiveNet = current.Length == 0 ? (decimal?)null : current.SelectMany(plan => plan.Lines)
             .Sum(line => (line.Kind == "income" ? 1 : -1) * line.Quantity * line.UnitPrice);
         if (tx is not null) await tx.CommitAsync(ct);
         return Ok(new { activeYear = active, baselineYear, hasBaseline = baseline.Length > 0, approvedActiveNet, lines });

@@ -1,10 +1,10 @@
-using Fastasys.ApiService.Data;
+using Fastasys.Modules.Finance.Persistence;
 using Fastasys.ApiService.Modules.Finance.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Finance.Budgets;
 
-internal sealed class FinanceAreaBudgetFacts(FastasysDbContext db) : IFinanceAreaBudgetFacts
+internal sealed class FinanceAreaBudgetFacts(FinanceDbContext db) : IFinanceAreaBudgetFacts
 {
     public async Task<IReadOnlyList<AreaBudgetFact>> ReadYearAsync(int year, CancellationToken ct) =>
         await db.FestivalBudgets.AsNoTracking().Where(row => row.Year == year && row.AreaId != null)

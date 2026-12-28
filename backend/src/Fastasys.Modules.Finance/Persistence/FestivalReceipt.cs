@@ -1,9 +1,9 @@
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Fastasys.ApiService.Data.Entities;
+namespace Fastasys.Modules.Finance.Persistence;
 
 [Table("festival_receipts")]
-public class FestivalReceipt
+internal sealed class FestivalReceipt
 {
     public int Id { get; set; }
     public int Year { get; set; }
@@ -27,7 +27,7 @@ public class FestivalReceipt
 }
 
 [Table("festival_receipt_allocations")]
-public class FestivalReceiptAllocation
+internal sealed class FestivalReceiptAllocation
 {
     public int ReceiptId { get; set; }
     public FestivalReceipt Receipt { get; set; } = null!;
@@ -40,7 +40,7 @@ public class FestivalReceiptAllocation
 }
 
 [Table("festival_receipt_attachments")]
-public class FestivalReceiptAttachment
+internal sealed class FestivalReceiptAttachment
 {
     public int ReceiptId { get; set; }
     public byte[] Bytes { get; set; } = [];

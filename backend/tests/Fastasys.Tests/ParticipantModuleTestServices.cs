@@ -1,3 +1,4 @@
+using Fastasys.Modules.Finance.Persistence;
 using Microsoft.Extensions.Options;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Data;
@@ -8,9 +9,10 @@ namespace Fastasys.Tests;
 
 internal static class ParticipantModuleTestServices
 {
-    public static T Resolve<T>(FastasysDbContext db, IOptions<ConventionOptions>? convention = null) where T : notnull
+    public static T Resolve<T>(FastasysDbContext db, IOptions<ConventionOptions>? convention = null, FinanceDbContext? finance = null) where T : notnull
     {
         var services = new ServiceCollection().AddSingleton(db).AddSingleton(convention ?? Options.Create(new ConventionOptions())).AddFastasysModules();
+        if (finance is not null) services.AddSingleton(finance);
         // Module providers hold only the externally owned test DbContext. Return the actual
         // registered provider rather than a stub; it is not itself disposable.
         using var provider = services.BuildServiceProvider();

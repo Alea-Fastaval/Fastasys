@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Fastasys.ApiService.Data.Entities;
+using Fastasys.Modules.Finance.Persistence;
 using Fastasys.ApiService.Modules.Finance.Domain;
 
 namespace Fastasys.ApiService.Modules.Finance.Budgets;

@@ -1,9 +1,9 @@
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Fastasys.ApiService.Data.Entities;
+namespace Fastasys.Modules.Finance.Persistence;
 
 [Table("festival_budgets")]
-public class FestivalBudget
+internal sealed class FestivalBudget
 {
     public int Year { get; set; }
     public int ScopeId { get; set; }
@@ -16,7 +16,7 @@ public class FestivalBudget
 }
 
 [Table("festival_budget_revisions")]
-public class FestivalBudgetRevision
+internal sealed class FestivalBudgetRevision
 {
     public int Year { get; set; }
     public int ScopeId { get; set; }

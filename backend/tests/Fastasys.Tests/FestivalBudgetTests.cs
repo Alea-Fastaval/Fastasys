@@ -1,3 +1,4 @@
+using Fastasys.Modules.Finance.Persistence;
 using Fastasys.Modules.OrganizerAreas.Persistence;
 using OrganizerArea = Fastasys.ApiService.Data.Entities.OrganizerArea;
 using Fastasys.ApiService.Modules.Finance.Domain;
@@ -27,6 +28,7 @@ public class FestivalBudgetTests
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
+        await using var financeDb = new FinanceDbContext(database.FinanceOptions);
         await db.GetService<IMigrator>().MigrateAsync("20261214123334_AddOrganizerAreaAdministration", ct);
         var area = new OrganizerArea { NameDanish = "Bar" };
         var other = new OrganizerArea { NameDanish = "Infostand" };
@@ -68,7 +70,7 @@ public class FestivalBudgetTests
         var resubmitted = await Act(lead, Stamp(returned), "submit", [line]);
         var approved = await Act(reviewer, Stamp(resubmitted), "approve");
         Assert.Equal(8400m, approved.GetProperty("approved").GetProperty("expense").GetDecimal());
-        var catalog = new OrganizerAreasController(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }), new OrganizerAreaCatalog(areaDb, ParticipantModuleTestServices.Resolve<IAreaUsageFacts>(db), ParticipantModuleTestServices.Resolve<IOrganizerAreaPeople>(db)));
+        var catalog = new OrganizerAreasController(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }), new OrganizerAreaCatalog(areaDb, ParticipantModuleTestServices.Resolve<IAreaUsageFacts>(db, finance: financeDb), ParticipantModuleTestServices.Resolve<IOrganizerAreaPeople>(db)));
         Assert.IsType<ConflictResult>(await catalog.Remove(bar, new("Bar", 2027), ct));
         Assert.False(area.IsArchived);
 
@@ -81,8 +83,9 @@ public class FestivalBudgetTests
         var corrected = await Act(reviewer, Stamp(amended), "correct", [], "Fjern en fejlagtig post");
         Assert.Equal(0m, corrected.GetProperty("approved").GetProperty("expense").GetDecimal());
 
+        financeDb.ChangeTracker.Clear();
         db.ChangeTracker.Clear();
-        var plan = await db.FestivalBudgets.Include(row => row.Revisions).SingleAsync(ct);
+        var plan = await financeDb.FestivalBudgets.Include(row => row.Revisions).SingleAsync(ct);
         Assert.Equal(3, plan.ApprovedRevision);
         Assert.Equal(3, plan.Revisions.Count(row => row.Action is "approve" or "correct"));
         Assert.Contains("Varer", plan.Revisions.Single(row => row.Action == "approve" && row.Version == 1).Lines);
@@ -112,7 +115,7 @@ public class FestivalBudgetTests
         Assert.True(unbudgeted.GetProperty("canDraft").GetBoolean());
         return;
 
-        FestivalBudgetController As(User actor) => new(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db))
+        FestivalBudgetController As(User actor) => new(db, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24) }), ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db), new FinanceBudgets(financeDb))
         {
             ControllerContext = new ControllerContext
             {

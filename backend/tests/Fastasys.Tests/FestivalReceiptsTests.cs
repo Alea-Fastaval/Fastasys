@@ -1,3 +1,4 @@
+using Fastasys.Modules.Finance.Persistence;
 using Fastasys.ApiService.Modules.Finance.Receipts;
 using Fastasys.ApiService.Modules.Finance.Domain;
 using Fastasys.ApiService.Modules.Finance.Budgets;
@@ -23,6 +24,7 @@ public class FestivalReceiptsTests
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
+        await using var financeDb = new FinanceDbContext(database.FinanceOptions);
         var finance = new User { Username = "receipt-manager", Email = "receipts@example.test" };
         finance.UserRoles.Add(new UserRole { Role = new Role { Name = "Admin" } });
         var viewer = new User { Username = "receipt-viewer", Email = "viewer@example.test" };
@@ -35,12 +37,12 @@ public class FestivalReceiptsTests
         var clock = new TestClock(new DateTimeOffset(2027, 3, 27, 12, 0, 0, TimeSpan.Zero));
         var expenseA = new BudgetLine(Guid.NewGuid(), "Drikkevarer", "Juice", "expense", 1, 1500m, "required", null);
         var expenseB = new BudgetLine(Guid.NewGuid(), "Drift", "Fragt", "expense", 1, 400m, "required", null);
-        var budget = new FestivalBudgetController(db, options, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Context(finance.Id) };
+        var budget = new FestivalBudgetController(db, options, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db), new FinanceBudgets(financeDb)) { ControllerContext = Context(finance.Id) };
         var proposed = Payload(await budget.Change(year, 0, new(null, "submit", [expenseA, expenseB], null), ct));
         var approved = Payload(await budget.Change(year, 0, new(Stamp(proposed), "approve", null, null), ct));
 
-        var receipts = new FestivalReceiptsController(db, options, clock, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Context(finance.Id) };
-        var privateViewer = new FestivalReceiptsController(db, options, clock, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db)) { ControllerContext = Context(viewer.Id) };
+        var receipts = new FestivalReceiptsController(db, options, clock, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db), new FinanceReceipts(financeDb)) { ControllerContext = Context(finance.Id) };
+        var privateViewer = new FestivalReceiptsController(db, options, clock, ParticipantModuleTestServices.Resolve<IOrganizerAreaFacts>(db), new FinanceReceipts(financeDb)) { ControllerContext = Context(viewer.Id) };
         var input = new ReceiptInput(null, start, "Kvittering fra baren", "Testperson", null, 600m, true,
             [new(0, expenseA.Id, 400m), new(0, expenseB.Id, 200m)]);
         Assert.IsType<ForbidResult>(await privateViewer.Create(year, input, ct));
@@ -65,7 +67,7 @@ public class FestivalReceiptsTests
         Assert.IsType<ConflictResult>(await receipts.Change(year, id, new(Stamp(receipt), "post", null, null), ct));
         Assert.Equal(0m, await Booked());
         receipt = Payload(await receipts.Edit(year, id, input with { Stamp = Stamp(receipt) }, ct));
-        Assert.All(await db.FestivalReceiptAllocations.AsNoTracking().Where(row => row.ReceiptId == id).ToListAsync(ct),
+        Assert.All(await financeDb.FestivalReceiptAllocations.AsNoTracking().Where(row => row.ReceiptId == id).ToListAsync(ct),
             row => Assert.Equal(corrected.GetProperty("version").GetInt32(), row.BudgetVersion));
 
         var draftStamp = Stamp(receipt);
@@ -93,7 +95,7 @@ public class FestivalReceiptsTests
         Assert.Equal(600m, await Booked());
         Assert.Equal("Fejlagtigt registreret", other.GetProperty("voidReason").GetString());
 
-        Task<decimal> Booked() => db.FestivalReceiptAllocations.Where(row =>
+        Task<decimal> Booked() => financeDb.FestivalReceiptAllocations.Where(row =>
             row.Receipt.PostedAtUtc.HasValue && !row.Receipt.VoidedAtUtc.HasValue).SumAsync(row => row.Amount, ct);
     }
 
