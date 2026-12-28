@@ -45,17 +45,28 @@ export function toPronounChoice(pronouns: string): PronounChoice {
   if (pronouns === 'ask') return { first: pronouns, second: '' };
   const isCode = (value: string) => (PRONOUN_CODES as readonly string[]).includes(value);
   if (pronouns.length === 2 && isCode(pronouns)) return { first: pronouns, second: '' };
-  if (pronouns.length === 4 && isCode(pronouns.slice(0, 2)) && isCode(pronouns.slice(2))) {
+  if (
+    pronouns.length === 4 &&
+    isCode(pronouns.slice(0, 2)) &&
+    isCode(pronouns.slice(2)) &&
+    pronouns.slice(0, 2) !== pronouns.slice(2)
+  ) {
     return { first: pronouns.slice(0, 2), second: pronouns.slice(2) };
   }
   return { first: '', second: '' };
 }
 
 // The second select is hidden while nothing is picked and for "ask"; when it appears it suggests the pair
-export function changeFirstPronoun(choice: PronounChoice, first: string): PronounChoice {
-  if (first === 'ask') return { first, second: '' };
+export function changeFirstPronoun(choice: PronounChoice, first: string, suggestPair = true): PronounChoice {
+  if (!first || first === 'ask') return { first, second: '' };
   const secondWasHidden = choice.first === '' || choice.first === 'ask';
-  const second = secondWasHidden ? (PRONOUN_PAIRS[first] ?? '') : choice.second === first ? '' : choice.second;
+  const second = secondWasHidden
+    ? suggestPair
+      ? (PRONOUN_PAIRS[first] ?? '')
+      : ''
+    : choice.second === first
+      ? ''
+      : choice.second;
   return { first, second };
 }
 

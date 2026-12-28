@@ -1,6 +1,16 @@
 import { Input } from '../../shared/components/input/input';
 import { CheckboxControl } from '../../shared/components/checkbox/checkbox';
 import { Button } from '@shared/components';
+import {
+  PRONOUN_CODES,
+  PRONOUN_FIRST_CHOICES,
+  changeFirstPronoun,
+  hasSecondPronoun,
+  pronounText,
+  pronounValue,
+  pronounWord,
+  toPronounChoice,
+} from '@features/participants/public-api';
 import { internalPaymentLink } from '../payments/public-api';
 import { ButtonControl } from '../../shared/components/button/button-control';
 import { Select, SelectChoice } from '@shared/components/select/select';
@@ -94,6 +104,10 @@ export class SignupPreviewComponent {
   protected readonly lang = signal<SignupLanguage>('da');
   protected readonly sendTestEmail = signal(this.staffPreview);
   protected readonly draft = signal<PreviewDraft>({});
+  protected readonly pronounFirstChoices = PRONOUN_FIRST_CHOICES;
+  protected readonly pronounCodes = PRONOUN_CODES;
+  protected readonly pronounChoice = toPronounChoice;
+  protected readonly hasSecondPronoun = hasSecondPronoun;
   protected readonly activityDay = signal('');
   protected readonly loadedFoodUnavailable = signal(false);
   protected readonly loadedWearUnavailable = signal(false);
@@ -325,6 +339,23 @@ export class SignupPreviewComponent {
     this.resetProgress();
   }
 
+  protected pronounLabel(code: string): string {
+    return pronounWord(code, this.lang() === 'da' ? 'Danish' : 'English');
+  }
+
+  protected updatePronoun(page: string, field: string, part: 'first' | 'second', value: string): void {
+    const choice = toPronounChoice(this.fieldValue(page, field));
+    if (part === 'first') {
+      if (value && !PRONOUN_FIRST_CHOICES.some(code => code === value)) return;
+      this.update(page, field, pronounValue(changeFirstPronoun(choice, value, false)));
+    } else if (
+      hasSecondPronoun(choice) &&
+      (!value || PRONOUN_CODES.some(code => code === value && code !== choice.first))
+    ) {
+      this.update(page, field, pronounValue({ ...choice, second: value }));
+    }
+  }
+
   protected update(page: string, field: string, value: string): void {
     this.session.invalidateReview();
     this.draft.update(draft => updateDraft(this.pages(), draft, page, field, value));
@@ -407,7 +438,12 @@ export class SignupPreviewComponent {
         return [
           {
             title: this.label(field.text) || field.id,
-            value: field.type === 'checkbox' ? this.copy('Valgt', 'Selected') : this.label(choice?.text) || value,
+            value:
+              field.type === 'checkbox'
+                ? this.copy('Valgt', 'Selected')
+                : field.type === 'pronouns'
+                  ? pronounText(value, this.lang() === 'da' ? 'Danish' : 'English')
+                  : this.label(choice?.text) || value,
           },
         ];
       }),

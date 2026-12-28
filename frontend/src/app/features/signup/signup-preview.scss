@@ -175,6 +175,24 @@ summary:focus-visible {
   margin: 0.5rem 0;
 }
 
+.pronoun-selects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: 0.65rem;
+}
+
+.pronoun-choice {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  gap: 0.25rem;
+
+  app-select {
+    inline-size: 100%;
+    margin-block-start: auto;
+  }
+}
+
 .section-copy {
   white-space: pre-line;
 }

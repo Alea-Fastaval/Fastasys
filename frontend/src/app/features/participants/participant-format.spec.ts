@@ -40,6 +40,7 @@ describe('the pronoun widget', () => {
   it('picks nothing when the pronouns are not given yet or unknown (the previous system showed Ingen)', () => {
     expect(toPronounChoice(PRONOUNS_NOT_GIVEN)).toEqual({ first: '', second: '' });
     expect(toPronounChoice('xx')).toEqual({ first: '', second: '' });
+    expect(toPronounChoice('fsfs')).toEqual({ first: '', second: '' });
   });
 
   it('cannot choose no pronouns', () => {
@@ -49,6 +50,15 @@ describe('the pronoun widget', () => {
   it('suggests the usual pair when the second select appears', () => {
     expect(changeFirstPronoun({ first: '', second: '' }, 'fs')).toEqual({ first: 'fs', second: 'fo' });
     expect(changeFirstPronoun({ first: 'ask', second: '' }, 'no')).toEqual({ first: 'no', second: '' });
+  });
+
+  it('can require explicit second-pronoun choice without changing the existing staff picker', () => {
+    expect(changeFirstPronoun({ first: '', second: '' }, 'fs', false)).toEqual({ first: 'fs', second: '' });
+    expect(changeFirstPronoun({ first: 'ask', second: '' }, 'ms', false)).toEqual({ first: 'ms', second: '' });
+    expect(changeFirstPronoun({ first: 'ns', second: 'no' }, '', false)).toEqual({ first: '', second: '' });
+    expect(changeFirstPronoun({ first: 'ns', second: 'no' }, 'no', false)).toEqual({ first: 'no', second: '' });
+    expect(changeFirstPronoun({ first: 'ns', second: 'no' }, 'ask', false)).toEqual({ first: 'ask', second: '' });
+    expect(changeFirstPronoun({ first: 'ns', second: 'no' }, 'ms', false)).toEqual({ first: 'ms', second: 'no' });
   });
 
   it('keeps the second choice when the first changes, unless they would be the same', () => {

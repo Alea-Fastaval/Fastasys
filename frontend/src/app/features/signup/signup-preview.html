@@ -418,6 +418,48 @@
                   </label>
                   } }
                 </fieldset>
+                } @case ('pronouns') { @let choice = pronounChoice(fieldValue(page.key, field.id));
+                <fieldset [disabled]="disabled">
+                  <legend>{{ caption }}</legend>
+                  <div class="pronoun-selects">
+                    <div class="pronoun-choice">
+                      <label [for]="inputId">{{ copy('Første pronomen', 'First pronoun') }}</label>
+                      <app-select
+                        native
+                        [inputId]="inputId"
+                        [ariaInvalid]="issues.length ? 'true' : null"
+                        [ariaDescribedBy]="issues.length ? inputId + '-errors' : null"
+                        [value]="choice.first"
+                        [required]="required(field)"
+                        [disabled]="disabled"
+                        (valueChange)="updatePronoun(page.key, field.id, 'first', $event)"
+                      >
+                        <app-select-option value="" [label]="copy('Vælg', 'Choose')" />
+                        @for (code of pronounFirstChoices; track code) {
+                        <app-select-option [value]="code" [label]="pronounLabel(code)" />
+                        }
+                      </app-select>
+                    </div>
+                    <div class="pronoun-choice">
+                      <label [for]="inputId + '-second'"
+                        >{{ copy('Andet pronomen (valgfrit)', 'Second pronoun (optional)') }}</label
+                      >
+                      <app-select
+                        native
+                        [inputId]="inputId + '-second'"
+                        [ariaDescribedBy]="issues.length ? inputId + '-errors' : null"
+                        [value]="choice.second"
+                        [disabled]="disabled || !hasSecondPronoun(choice)"
+                        (valueChange)="updatePronoun(page.key, field.id, 'second', $event)"
+                      >
+                        <app-select-option value="" [label]="copy('Ingen valgt', 'No selection')" />
+                        @for (code of pronounCodes; track code) { @if (code !== choice.first) {
+                        <app-select-option [value]="code" [label]="pronounLabel(code)" />
+                        } }
+                      </app-select>
+                    </div>
+                  </div>
+                </fieldset>
                 } @case ('select') {
                 <label [for]="inputId">{{ caption }} @if (field.detail) { ({{ field.detail }}) }</label>
                 <app-select
