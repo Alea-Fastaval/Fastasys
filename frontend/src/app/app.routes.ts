@@ -84,7 +84,7 @@ import { RunDetailComponent } from './features/runs/run-detail/run-detail';
 import { RunFormComponent } from './features/runs/run-form/run-form';
 import { RunsComponent } from './features/runs/runs';
 import { RolesComponent, rolesUnsavedGuard } from './features/user-management/roles/roles';
-import { RightsComponent } from './features/user-management/rights/rights';
+import { AccountManagementComponent } from './features/user-management/account-management';
 import { adminManagementGuard } from './features/user-management/admin-management.guard';
 import {
   EmailTemplatesComponent,
@@ -459,23 +459,25 @@ export const routes: Routes = [
     data: { page: ['nav.boardgames'] },
   },
   {
-    path: 'user-management/users',
-    component: UsersComponent,
-    canActivate: [authGuard, adminManagementGuard],
-    data: { page: ['nav.admin', 'nav.users'] },
-  },
-  {
-    path: 'user-management/roles',
-    component: RolesComponent,
-    canActivate: [authGuard, adminManagementGuard],
-    canDeactivate: [rolesUnsavedGuard],
-    data: { page: ['nav.admin', 'nav.roles'] },
-  },
-  {
-    path: 'user-management/rights',
-    component: RightsComponent,
-    canActivate: [authGuard, adminManagementGuard],
-    data: { page: ['nav.admin', 'nav.privileges'] },
+    path: 'user-management',
+    component: AccountManagementComponent,
+    children: [
+      { path: '', redirectTo: 'users', pathMatch: 'full' },
+      { path: 'rights', redirectTo: 'roles', pathMatch: 'full' },
+      {
+        path: 'users',
+        component: UsersComponent,
+        canActivate: [authGuard, adminManagementGuard],
+        data: { page: ['nav.admin', 'nav.usersAndRoles'] },
+      },
+      {
+        path: 'roles',
+        component: RolesComponent,
+        canActivate: [authGuard, adminManagementGuard],
+        canDeactivate: [rolesUnsavedGuard],
+        data: { page: ['nav.admin', 'nav.usersAndRoles'] },
+      },
+    ],
   },
   {
     path: 'user-management/email-templates',
@@ -518,7 +520,6 @@ export const routes: Routes = [
     canActivate: [authGuard, auditViewGuard],
     data: { page: ['nav.admin', 'nav.auditHistory'], audit: true },
   },
-  { path: 'user-management', redirectTo: 'user-management/users', pathMatch: 'full' },
   {
     path: 'economy/accounting-overview',
     component: AccountingOverviewComponent,

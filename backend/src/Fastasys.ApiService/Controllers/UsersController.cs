@@ -1,3 +1,6 @@
+using System.Net.Mail;
+using System.Security.Cryptography;
+using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Security;
@@ -20,17 +23,19 @@ public record UserDto(
     bool IsActive,
     DateTime CreatedAt,
     DateTime? LastLoginAt,
-    List<RoleDto> Roles
+    List<RoleDto> Roles,
+    string? WelcomeEmailStatus = null
 );
 
 public record CreateUserRequestDto(
     string Username,
-    string Password,
+    string? Password,
     string Email,
     string FirstName,
     string LastName,
     bool IsActive,
-    List<int> RoleIds
+    List<int> RoleIds,
+    bool SendWelcomeEmail = false
 );
 
 public record UpdateUserRequestDto(
@@ -51,7 +56,7 @@ public record UpdateRoleRequestDto(string Name, string Description, List<int> Pr
 [Authorize(Roles = RequireActiveAdminFilter.Role)]
 [TypeFilter(typeof(RequireActiveAdminFilter))]
 [AuditChanges]
-public class UsersController(FastasysDbContext db) : ControllerBase
+public class UsersController(FastasysDbContext db, ITemplateMailSender? mail = null, IConfiguration? configuration = null) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IEnumerable<UserDto>>> GetAll([FromQuery] string? search, [FromQuery] int? roleId)
@@ -101,14 +106,31 @@ public class UsersController(FastasysDbContext db) : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult<UserDto>> Create([FromBody] CreateUserRequestDto dto)
+    public async Task<ActionResult<UserDto>> Create([FromBody] CreateUserRequestDto dto, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(dto.Username) || string.IsNullOrWhiteSpace(dto.Password))
+        if (string.IsNullOrWhiteSpace(dto.Username) || (!dto.SendWelcomeEmail && string.IsNullOrWhiteSpace(dto.Password)))
         {
             return BadRequest(new { message = "Username and Password are required" });
         }
 
-        var existingUser = await db.Users.AnyAsync(u => u.Username.ToLower() == dto.Username.ToLower());
+        string? temporaryPassword = null;
+        Uri? loginUrl = null;
+        if (dto.SendWelcomeEmail)
+        {
+            if (!dto.IsActive || dto.Username.Any(char.IsControl)
+                || !MailAddress.TryCreate(dto.Email?.Trim(), out var recipient)
+                || recipient.Address != dto.Email.Trim())
+                return BadRequest(new { code = "invalidWelcomeEmailUser" });
+            if (mail?.IsConfigured != true
+                || !Uri.TryCreate(configuration?["TemplateMail:LoginUrl"], UriKind.Absolute, out loginUrl)
+                || loginUrl.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(loginUrl.UserInfo)
+                || !string.IsNullOrEmpty(loginUrl.Query) || !string.IsNullOrEmpty(loginUrl.Fragment))
+                return BadRequest(new { code = "welcomeEmailUnavailable" });
+            temporaryPassword = RandomNumberGenerator.GetString(
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", 20);
+        }
+
+        var existingUser = await db.Users.AnyAsync(u => u.Username.ToLower() == dto.Username.Trim().ToLower());
         if (existingUser)
         {
             return BadRequest(new { message = "Username is already taken" });
@@ -117,7 +139,8 @@ public class UsersController(FastasysDbContext db) : ControllerBase
         var user = new User
         {
             Username = dto.Username.Trim(),
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(temporaryPassword ?? dto.Password!),
+            TemporaryPasswordExpiresAt = temporaryPassword is null ? null : DateTime.UtcNow.AddHours(48),
             Email = dto.Email?.Trim() ?? string.Empty,
             FirstName = dto.FirstName?.Trim() ?? string.Empty,
             LastName = dto.LastName?.Trim() ?? string.Empty,
@@ -140,7 +163,20 @@ public class UsersController(FastasysDbContext db) : ControllerBase
                         .ThenInclude(rp => rp.Privilege)
             .FirstAsync(u => u.Id == user.Id);
 
-        return CreatedAtAction(nameof(GetById), new { id = user.Id }, MapToUserDto(createdUser));
+        string? status = null;
+        if (temporaryPassword is not null)
+        {
+            var sent = await mail!.SendAsync("user-welcome", "da", user.Email,
+                new Dictionary<string, string>
+                {
+                    ["username"] = user.Username,
+                    ["loginUrl"] = loginUrl!.AbsoluteUri,
+                    ["temporaryPassword"] = temporaryPassword,
+                }, ct);
+            status = sent ? "sent" : "failed";
+        }
+
+        return CreatedAtAction(nameof(GetById), new { id = user.Id }, MapToUserDto(createdUser) with { WelcomeEmailStatus = status });
     }
 
     [HttpPut("{id:int}")]
@@ -159,6 +195,7 @@ public class UsersController(FastasysDbContext db) : ControllerBase
         if (!string.IsNullOrWhiteSpace(dto.Password))
         {
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
+            user.TemporaryPasswordExpiresAt = null;
         }
 
         var roleIds = dto.RoleIds ?? [];

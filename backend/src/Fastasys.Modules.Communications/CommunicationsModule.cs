@@ -17,6 +17,8 @@ public static class CommunicationsModule
             .AddSingleton<IEmailTemplateAvailability, EmailTemplateAvailability>()
             .AddSingleton<IMockNotificationService, MockNotificationService>()
             .AddScoped<IEmailTemplateEditor, EmailTemplateEditor>()
+            .AddSingleton<IImmediateMailTransport, SmtpMailTransport>()
+            .AddScoped<ITemplateMailSender, TemplateMailSender>()
             .AddScoped<ICommunicationsHistory, CommunicationsHistory>();
 
     public static async Task SeedDemoCommunicationsAsync(this IServiceProvider services, int adminUserId)

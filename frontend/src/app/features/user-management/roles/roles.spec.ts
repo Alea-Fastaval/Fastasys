@@ -84,7 +84,7 @@ describe('RolesComponent', () => {
     setup();
     expect(query('.system-card').textContent).toContain('Always has full access');
     expect(host.querySelector('input[type="checkbox"], form.editor, .danger-action')).toBeNull();
-    expect(query('a[href="/user-management/rights"]')).toBeTruthy();
+    expect(host.querySelector('a[href="/user-management/rights"]')).toBeNull();
     expect(query('a[href="/user-management/users?roleId=1"]')).toBeTruthy();
   });
 

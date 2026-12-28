@@ -32,7 +32,7 @@ export class AuthService {
     }
   }
 
-  public login(credentials: { username: string; password: string }): Observable<AuthResponse> {
+  public login(credentials: { username: string; password: string; newPassword?: string }): Observable<AuthResponse> {
     return this.http.post<AuthResponse>('/api/auth/login', credentials).pipe(
       tap(res => {
         clearAccessPreview();

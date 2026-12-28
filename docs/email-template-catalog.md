@@ -1,6 +1,6 @@
 # Email template catalogue
 
-The Fastasys catalogue contains plain-text, Danish and English ports for 18 Infosys mail template families or distinct variants. The descriptions below distinguish the original message or intended trigger from the behaviour of this feature. **Listing, editing and previewing templates does not send anything.** There is no sender, scheduler, delivery endpoint or automatic migration of historical mail.
+The Fastasys catalogue contains plain-text, Danish and English ports for 18 Infosys mail template families or distinct variants, plus the native staff account welcome template. The descriptions below distinguish the original message or intended trigger from the behaviour of this feature. **Listing, editing and previewing templates does not send anything.** The native staff account welcome template can be submitted via the explicitly configured SMTP flow on user creation. There is no scheduler or automatic migration of historical mail.
 
 Original sources were reviewed at [Infosys b6225c4](https://github.com/Alea-Fastaval/Infosys/tree/b6225c471951bddaf592a8c61fb1bbaea5a446d6). Every catalogue entry includes its source path(s). The template editor uses the versioned catalogue as revision zero and saves a per-language database override. The migration registers the assignable `email_template_edit` privilege; administrators can already edit under the existing Admin role and the migration does not grant privileges to other roles. New or existing staff with newly assigned permissions should sign in again to refresh their claims.
 

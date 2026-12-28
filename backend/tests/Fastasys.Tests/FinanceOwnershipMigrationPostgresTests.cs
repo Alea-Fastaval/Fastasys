@@ -11,7 +11,7 @@ public sealed class FinanceOwnershipMigrationPostgresTests
     [PostgresFact]
     public async Task AdoptionAndRollbackPreserveBudgetAndReceiptTablesAndRows()
     {
-        const string previousOwnership = "20261228153318_TransferOrganizerAreasOwnership";
+        const string previousOwnership = "20261228172000_AddTemporaryUserPassword";
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
