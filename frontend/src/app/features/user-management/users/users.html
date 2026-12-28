@@ -107,10 +107,12 @@
             <app-button
               size="small"
               iconOnly
-              [appearance]="u.isActive ? 'danger' : 'quiet'"
-              (click)="toggleActive(u)"
-              [tooltip]="(u.isActive ? 'users.deactivateUser' : 'users.activateUser') | translate"
-              [icon]="u.isActive ? 'stop' : 'check-circle'"
+              appearance="danger"
+              [disabled]="u.id === ownUserId()"
+              (click)="requestDelete(u)"
+              [ariaLabel]="('users.deleteUser' | translate) + ': ' + u.username"
+              [tooltip]="'users.deleteUser' | translate"
+              icon="delete"
             />
           </div>
         </td>
@@ -137,21 +139,30 @@
       </div>
       }
 
-      <div class="form-row">
+      <div class="form-row identity-row">
         <div class="form-field">
           <label for="users-firstName">{{ 'users.firstName' | translate }}</label>
           <app-input inputId="users-firstName" [(ngModel)]="formUser.firstName" name="firstName" required />
         </div>
-
+        <div class="account-switch">
+          <app-switch
+            [checked]="formUser.isActive"
+            [disabled]="editingUserId() !== null && editingUserId() === ownUserId()"
+            (checkedChange)="setAccountActive($event)"
+          >
+            {{ 'users.activeAccount' | translate }}
+          </app-switch>
+        </div>
+      </div>
+      <div class="form-row">
         <div class="form-field">
           <label for="users-lastName">{{ 'users.lastName' | translate }}</label>
           <app-input inputId="users-lastName" [(ngModel)]="formUser.lastName" name="lastName" required />
         </div>
-      </div>
-
-      <div class="form-field full-width">
-        <label for="users-email">{{ 'users.email' | translate }}</label>
-        <app-input inputId="users-email" type="email" [(ngModel)]="formUser.email" name="email" required />
+        <div class="form-field">
+          <label for="users-email">{{ 'users.email' | translate }}</label>
+          <app-input inputId="users-email" type="email" [(ngModel)]="formUser.email" name="email" required />
+        </div>
       </div>
 
       @if (!editingUserId()) {
@@ -194,12 +205,6 @@
         </div>
       </div>
 
-      <div class="form-section">
-        <app-checkbox [ngModel]="formUser.isActive" (ngModelChange)="setAccountActive($event)" name="isActive"
-          >{{ 'users.activeAccount' | translate }}</app-checkbox
-        >
-      </div>
-
       <div class="modal-actions">
         <app-button appearance="quiet" (click)="closeUserModal()"> {{ 'common.cancel' | translate }} </app-button>
         <app-button
@@ -211,5 +216,27 @@
         </app-button>
       </div>
     </form>
+  </ng-template>
+</app-modal>
+
+<app-modal
+  [visible]="!!deleteTarget()"
+  [title]="'users.deleteUser' | translate"
+  [okText]="'common.delete' | translate"
+  [cancelText]="'common.cancel' | translate"
+  [okDanger]="true"
+  [okLoading]="deletingUser()"
+  [okDisabled]="deletingUser()"
+  [closable]="!deletingUser()"
+  [maskClosable]="!deletingUser()"
+  [keyboard]="!deletingUser()"
+  (cancelled)="cancelDelete()"
+  (confirmed)="deleteUser()"
+>
+  <ng-template>
+    @if (deleteTarget(); as target) {
+    <p><strong>{{ target.username }}</strong> · {{ target.firstName }} {{ target.lastName }}</p>
+    <p>{{ 'users.deleteConfirm' | translate }}</p>
+    }
   </ng-template>
 </app-modal>

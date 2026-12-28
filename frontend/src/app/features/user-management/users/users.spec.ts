@@ -219,22 +219,54 @@ describe('UsersComponent', () => {
     httpMock.expectNone('/api/users');
   });
 
-  it('should toggle active status for a user', () => {
+  it('edits account status only as part of saving the modal', () => {
     handleInit();
     httpMock.expectOne('/api/users').flush(mockUsers);
     httpMock.expectOne('/api/users/roles').flush(mockRoles);
-
-    component.toggleActive(mockUsers[0]);
-
-    const toggleReq = httpMock.expectOne('/api/users/1/toggle-active');
-    expect(toggleReq.request.method).toBe('POST');
-    toggleReq.flush({ ...mockUsers[0], isActive: false });
-
-    // Expect reload
-    const reloadReq = httpMock.expectOne('/api/users');
-    expect(reloadReq.request.method).toBe('GET');
-    reloadReq.flush([{ ...mockUsers[0], isActive: false }]);
-
+    component.openEditUserModal(mockUsers[0]);
+    component.setAccountActive(false);
+    expect(component.formUser.isActive).toBe(false);
+    httpMock.expectNone('/api/users/1/toggle-active');
+    httpMock.expectNone('/api/users/1');
+    component.saveUser();
+    const update = httpMock.expectOne('/api/users/1');
+    expect(update.request.method).toBe('PUT');
+    expect(update.request.body.isActive).toBe(false);
+    update.flush({ ...mockUsers[0], isActive: false });
+    httpMock.expectOne('/api/users').flush([{ ...mockUsers[0], isActive: false }]);
     expect(component.users()[0].isActive).toBe(false);
+  });
+
+  it('requires an explicit confirmation, then deletes and refreshes the user list once', () => {
+    handleInit();
+    httpMock.expectOne('/api/users').flush(mockUsers);
+    httpMock.expectOne('/api/users/roles').flush(mockRoles);
+    component.requestDelete(mockUsers[0]);
+    expect(component.deleteTarget()?.id).toBe(1);
+    httpMock.expectNone('/api/users/1');
+    component.cancelDelete();
+    expect(component.deleteTarget()).toBeNull();
+    component.requestDelete(mockUsers[0]);
+    component.deleteUser();
+    component.deleteUser();
+    const deletion = httpMock.expectOne('/api/users/1');
+    expect(deletion.request.method).toBe('DELETE');
+    deletion.flush(null, { status: 204, statusText: 'No Content' });
+    httpMock.expectOne('/api/users').flush([]);
+    expect(component.users()).toEqual([]);
+    expect(component.deleteTarget()).toBeNull();
+    expect(showTranslated).toHaveBeenCalledExactlyOnceWith('success', 'users.deleteSucceeded');
+  });
+
+  it('explains why a user with history must be deactivated instead of deleted', () => {
+    handleInit();
+    httpMock.expectOne('/api/users').flush(mockUsers);
+    httpMock.expectOne('/api/users/roles').flush(mockRoles);
+    component.requestDelete(mockUsers[0]);
+    component.deleteUser();
+    httpMock.expectOne('/api/users/1').flush({ code: 'userHasReferences' }, { status: 409, statusText: 'Conflict' });
+    expect(component.deleteTarget()?.id).toBe(1);
+    expect(showTranslated).toHaveBeenCalledExactlyOnceWith('error', 'users.userHasReferences');
+    httpMock.expectNone('/api/users');
   });
 });

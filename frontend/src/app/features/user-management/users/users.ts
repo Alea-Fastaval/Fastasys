@@ -7,7 +7,18 @@ import type { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 
 import { User, Role, CreateUserDto, UpdateUserDto } from '@shared/types';
-import { Modal, Table, Badge, Button, Input, Checkbox, Select, SelectChoice, Notifications } from '@shared/components';
+import {
+  Modal,
+  Table,
+  Badge,
+  Button,
+  Input,
+  Checkbox,
+  Switch,
+  Select,
+  SelectChoice,
+  Notifications,
+} from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
 
@@ -21,7 +32,7 @@ import { AuthService } from '@shared/services';
     Button,
     Input,
     Checkbox,
-
+    Switch,
     CommonModule,
     FormsModule,
     Badge,
@@ -49,6 +60,9 @@ export class UsersComponent implements OnInit {
   public readonly showUserModal = signal<boolean>(false);
   public readonly creatingUser = signal(false);
   public readonly editingUserId = signal<number | null>(null);
+  public readonly deleteTarget = signal<User | null>(null);
+  public readonly deletingUser = signal(false);
+  public readonly ownUserId = computed(() => this.auth.currentUser()?.id ?? null);
 
   public searchQuery = '';
 
@@ -177,7 +191,8 @@ export class UsersComponent implements OnInit {
           this.loadUsers();
           this.notifications.showTranslated('success', 'users.updateSucceeded');
         },
-        error: () => this.notifications.showTranslated('error', 'users.updateFailed'),
+        error: err =>
+          this.notifications.showTranslated('error', this.accountError(err.error?.code, 'users.updateFailed')),
       });
     } else {
       if (this.creatingUser()) return;
@@ -228,10 +243,37 @@ export class UsersComponent implements OnInit {
       });
   }
 
-  public toggleActive(user: User): void {
-    this.http.post<User>(`/api/users/${user.id}/toggle-active`, {}).subscribe({
-      next: () => this.loadUsers(),
-      error: err => console.error('Failed to toggle active status:', err),
+  public requestDelete(user: User): void {
+    if (user.id === this.ownUserId() || this.deletingUser()) return;
+    this.deleteTarget.set(user);
+  }
+
+  public cancelDelete(): void {
+    if (!this.deletingUser()) this.deleteTarget.set(null);
+  }
+
+  public deleteUser(): void {
+    const target = this.deleteTarget();
+    if (!target || target.id === this.ownUserId() || this.deletingUser()) return;
+    this.deletingUser.set(true);
+    this.http.delete<null>(`/api/users/${target.id}`).subscribe({
+      next: () => {
+        this.deletingUser.set(false);
+        this.deleteTarget.set(null);
+        this.loadUsers();
+        this.notifications.showTranslated('success', 'users.deleteSucceeded');
+      },
+      error: err => {
+        this.deletingUser.set(false);
+        this.notifications.showTranslated('error', this.accountError(err.error?.code, 'users.deleteFailed'));
+      },
     });
+  }
+
+  private accountError(code: unknown, fallback: string): string {
+    if (code === 'cannotDisableOwnAccount') return 'users.cannotDisableOwnAccount';
+    if (code === 'lastActiveAdmin') return 'users.lastActiveAdmin';
+    if (code === 'userHasReferences') return 'users.userHasReferences';
+    return fallback;
   }
 }

@@ -15,6 +15,7 @@ import {
   Button,
   Card,
   Checkbox,
+  Switch,
   Divider,
   Input,
   Select,
@@ -35,6 +36,7 @@ import { TranslationService } from '@shared/services';
     Card,
     CdkMenuModule,
     Checkbox,
+    Switch,
     Divider,
     FormsModule,
     Input,
@@ -79,6 +81,7 @@ export class ComponentCatalogComponent {
   });
   readonly selected = signal<string | null>('room');
   readonly checked = signal(true);
+  readonly switchChecked = signal(true);
   readonly pressed = signal(true);
   readonly tableStates = ['data', 'empty', 'loading'] as const;
   readonly disableStriping = signal(false);

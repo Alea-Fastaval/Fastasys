@@ -37,7 +37,10 @@ public sealed class CommunicationsPersistenceTests
         Assert.Empty(await communications.Database.GetAppliedMigrationsAsync(ct));
         await legacy.Database.MigrateAsync(ct);
         await communications.Database.MigrateAsync(ct);
-        Assert.Single(await communications.Database.GetAppliedMigrationsAsync(ct));
+        Assert.Equal(
+            ["20261228140046_AdoptExistingCommunications", "20261228222101_ProtectSupportHistoryOnUserDeletion"],
+            await communications.Database.GetAppliedMigrationsAsync(ct)
+        );
         Assert.False(legacy.Database.HasPendingModelChanges());
         Assert.False(communications.Database.HasPendingModelChanges());
         var migration = legacy.GetService<IMigrationsAssembly>().CreateMigration(
@@ -54,7 +57,16 @@ public sealed class CommunicationsPersistenceTests
         await communications.Database.MigrateAsync(ct);
         await AssertPreserved();
 
-        // The user-owned foreign keys still enforce the historical PostgreSQL cascade.
+        // The current owner protects support history from user deletion.
+        legacy.Users.Attach(user);
+        legacy.Users.Remove(user);
+        await Assert.ThrowsAsync<DbUpdateException>(() => legacy.SaveChangesAsync(ct));
+        legacy.ChangeTracker.Clear();
+        await AssertPreserved();
+
+        // Rolling back protection restores the previous PostgreSQL cascade without deleting history itself.
+        await communications.GetService<IMigrator>().MigrateAsync("20261228140046_AdoptExistingCommunications", ct);
+        await AssertPreserved();
         legacy.Users.Attach(user);
         legacy.Users.Remove(user);
         await legacy.SaveChangesAsync(ct);

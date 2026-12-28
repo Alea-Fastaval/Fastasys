@@ -353,7 +353,7 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
         Assert.NotEmpty(ticket);
         administrator.DefaultRequestHeaders.Add(AccessPreview.Header, ticket);
         Assert.Equal(HttpStatusCode.NotFound, (await administrator.GetAsync(missingRoom, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await deletedUser.GetAsync(missingRoom, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await deletedUser.GetAsync(missingRoom, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(missingRoom, Ct)).StatusCode);
 
         LogPage<DiagnosticLogRow>? roomFailures = null;

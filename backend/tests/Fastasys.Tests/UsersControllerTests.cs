@@ -1,5 +1,8 @@
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Data.Entities;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -57,7 +60,9 @@ public class UsersControllerTests
         using var db = CreateDbContext();
         var controller = new UsersController(db);
 
-        var adminUser = await db.Users.FirstAsync(u => u.Username == "admin", TestContext.Current.CancellationToken);
+        var person = new User { Username = "ordinary", IsActive = true };
+        db.Users.Add(person);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var updateDto = new UpdateUserRequestDto(
             Email: "updatedadmin@fastaval.dk",
@@ -68,7 +73,7 @@ public class UsersControllerTests
             RoleIds: new List<int>()
         );
 
-        var actionResult = await controller.Update(adminUser.Id, updateDto);
+        var actionResult = await controller.Update(person.Id, updateDto, TestContext.Current.CancellationToken);
         var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
         var user = Assert.IsType<UserDto>(okResult.Value);
 
@@ -83,14 +88,81 @@ public class UsersControllerTests
         using var db = CreateDbContext();
         var controller = new UsersController(db);
 
-        var adminUser = await db.Users.FirstAsync(u => u.Username == "admin", TestContext.Current.CancellationToken);
-        Assert.True(adminUser.IsActive);
+        var person = new User { Username = "ordinary", IsActive = true };
+        db.Users.Add(person);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.True(person.IsActive);
 
-        var actionResult = await controller.ToggleActive(adminUser.Id);
+        var actionResult = await controller.ToggleActive(person.Id, TestContext.Current.CancellationToken);
         var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
         var user = Assert.IsType<UserDto>(okResult.Value);
 
         Assert.False(user.IsActive);
+    }
+
+
+    [Fact]
+    public async Task LastAdministratorCannotBeDeactivatedOrDeleted()
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var controller = new UsersController(db);
+        var admin = await db.Users.SingleAsync(u => u.Username == "admin", ct);
+        var toggle = await controller.ToggleActive(admin.Id, ct);
+        Assert.IsType<ConflictObjectResult>(toggle.Result);
+        Assert.IsType<ConflictObjectResult>(await controller.Delete(admin.Id, ct));
+        Assert.True(admin.IsActive);
+    }
+
+    [PostgresFact]
+    public async Task DeleteRemovesAnUnusedUserButPreservesSupportHistory()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
+        await using var db = new FastasysDbContext(database.Options);
+        var role = await db.Roles.FirstOrDefaultAsync(r => r.Name == "Admin", ct) ?? new Role { Name = "Admin" };
+        var actor = new User { Username = "delete-test-admin", UserRoles = [new UserRole { Role = role }] };
+        var used = new User { Username = "support-owner" };
+        var unused = new User { Username = "unused-user", UserRoles = [new UserRole { Role = role }] };
+        var messageAuthor = new User { Username = "message-author" };
+        db.Users.AddRange(actor, used, unused, messageAuthor);
+        await db.SaveChangesAsync(ct);
+        await using (var communications = new Fastasys.Modules.Communications.Persistence.CommunicationsDbContext(database.CommunicationsOptions))
+        {
+            communications.Tickets.Add(new Fastasys.Modules.Communications.Persistence.Ticket
+            {
+                CreatedById = used.Id,
+                Title = "Synthetic support request",
+                Description = "Keep this history",
+                Messages = [new Fastasys.Modules.Communications.Persistence.TicketMessage
+                { UserId = messageAuthor.Id, Content = "Keep the reply", CreatedAt = DateTime.UtcNow }]
+            });
+            await communications.SaveChangesAsync(ct);
+        }
+
+        var controller = new UsersController(db)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, actor.Id.ToString())], "test"))
+                }
+            }
+        };
+        Assert.IsType<ConflictObjectResult>(await controller.Delete(actor.Id, ct));
+        Assert.IsType<ConflictObjectResult>(await controller.Delete(used.Id, ct));
+        db.ChangeTracker.Clear();
+        Assert.True(await db.Users.AnyAsync(u => u.Id == used.Id, ct));
+        Assert.IsType<ConflictObjectResult>(await controller.Delete(messageAuthor.Id, ct));
+        db.ChangeTracker.Clear();
+        Assert.True(await db.Users.AnyAsync(u => u.Id == messageAuthor.Id, ct));
+        Assert.IsType<NoContentResult>(await controller.Delete(unused.Id, ct));
+        Assert.False(await db.Users.AnyAsync(u => u.Id == unused.Id, ct));
+        Assert.False(await db.UserRoles.AnyAsync(u => u.UserId == unused.Id, ct));
+        await using var verify = new Fastasys.Modules.Communications.Persistence.CommunicationsDbContext(database.CommunicationsOptions);
+        Assert.Equal("Keep this history", (await verify.Tickets.AsNoTracking().SingleAsync(t => t.CreatedById == used.Id, ct)).Description);
+        Assert.Equal("Keep the reply", (await verify.TicketMessages.AsNoTracking().SingleAsync(m => m.UserId == messageAuthor.Id, ct)).Content);
     }
 
     [Fact]

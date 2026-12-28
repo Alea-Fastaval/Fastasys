@@ -69,7 +69,7 @@
       <h2 id="forms-title">
         {{ 'catalog.forms' | translate }}
         <span class="component-names"
-          >(<code>app-input</code>, <code>app-select</code>, <code>app-checkbox</code>,
+          >(<code>app-input</code>, <code>app-select</code>, <code>app-checkbox</code>, <code>app-switch</code>,
           <code>app-date-picker</code>)</span
         >
       </h2>
@@ -133,6 +133,9 @@
           {{ 'catalog.checked' | translate }}
         </app-checkbox>
         <app-checkbox [disabled]="true">{{ 'catalog.disabled' | translate }}</app-checkbox>
+        <app-switch [checked]="switchChecked()" (checkedChange)="switchChecked.set($event)"
+          >{{ 'catalog.enable' | translate }}</app-switch
+        >
       </div>
     </div>
   </section>
