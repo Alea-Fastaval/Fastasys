@@ -1,14 +1,14 @@
-using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.Modules.Voting.Persistence;
+using Fastasys.Modules.Voting.Contracts;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Modules.Activities;
+namespace Fastasys.Modules.Voting.Scenario;
 
-internal sealed class ScenarioVotingFacts(FastasysDbContext db) : IScenarioVotingFacts
+internal sealed class ScenarioVotingFacts(VotingDbContext db)
 {
     public IQueryable<ScenarioSessionFact> Sessions(bool includeCancelled = false, DateTime? endedBy = null)
     {
-        var query = db.Schedules.AsNoTracking().Where(s => s.Activity.Type == ActivityType.Scenario);
+        var query = db.Schedules.AsNoTracking().Where(s => s.Activity.Type == "Scenario");
         if (!includeCancelled) query = query.Where(s => s.CancelledAt == null);
         if (endedBy is { } end)
             query = query.Where(s => s.EndTime <= end && !s.AdditionalBlocks.Any(block => block.EndTime > end));
@@ -17,6 +17,6 @@ internal sealed class ScenarioVotingFacts(FastasysDbContext db) : IScenarioVotin
     }
 
     public IQueryable<ScenarioCandidateFact> Candidates() =>
-        db.Activities.AsNoTracking().Where(a => a.Type == ActivityType.Scenario)
+        db.Activities.AsNoTracking().Where(a => a.Type == "Scenario")
             .Select(a => new ScenarioCandidateFact { Id = a.Id, Title = a.Title, TitleEnglish = a.TitleEnglish });
 }

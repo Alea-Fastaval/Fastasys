@@ -1,5 +1,6 @@
 using Fastasys.Persistence;
 using Fastasys.Modules.Outlets;
+using Fastasys.Modules.Voting;
 using Fastasys.ApiService.Modules.Outlets.Access;
 using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Data;
@@ -44,6 +45,7 @@ public static class FastasysModules
             .AddBoardgamesModule()
             .AddCommunicationsModule()
             .AddOutletsModule()
+            .AddVotingModule()
             .AddScoped<ProgrammeConflicts>();
 
     // The deployed migration job and development startup share this explicit order.

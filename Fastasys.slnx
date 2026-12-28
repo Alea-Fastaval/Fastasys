@@ -5,5 +5,6 @@
   <Project Path="backend/src/Fastasys.Modules.Boardgames/Fastasys.Modules.Boardgames.csproj" />
   <Project Path="backend/src/Fastasys.Modules.Communications/Fastasys.Modules.Communications.csproj" />
   <Project Path="backend/src/Fastasys.Modules.Outlets/Fastasys.Modules.Outlets.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Voting/Fastasys.Modules.Voting.csproj" />
   <Project Path="backend/tests/Fastasys.Tests/Fastasys.Tests.csproj" />
 </Solution>

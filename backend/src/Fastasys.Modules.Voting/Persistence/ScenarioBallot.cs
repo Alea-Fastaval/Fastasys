@@ -2,17 +2,17 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 
-namespace Fastasys.ApiService.Data.Entities;
+namespace Fastasys.Modules.Voting.Persistence;
 
 [Table("scenario_ballots")]
-public sealed class ScenarioBallot
+internal sealed class ScenarioBallot
 {
     [MaxLength(64)]
     [JsonIgnore]
     public string CodeHash { get; set; } = string.Empty;
 
     public int ScheduleId { get; set; }
-    public Schedule Schedule { get; set; } = null!;
+    public VotingSchedule Schedule { get; set; } = null!;
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? CastAt { get; set; }
     public bool? Choice { get; set; }

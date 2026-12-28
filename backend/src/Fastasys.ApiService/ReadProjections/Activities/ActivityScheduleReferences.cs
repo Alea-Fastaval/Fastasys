@@ -8,5 +8,10 @@ namespace Fastasys.ApiService.ReadProjections.Activities;
 internal sealed class ActivityScheduleReferences(FastasysDbContext db) : IActivityScheduleReferences
 {
     public Task<bool> HasScenarioBallotsAsync(int scheduleId, CancellationToken ct) =>
-        db.ScenarioBallots.AnyAsync(ballot => ballot.ScheduleId == scheduleId, ct);
+        db.Set<ScenarioBallotReference>().AnyAsync(ballot => ballot.ScheduleId == scheduleId, ct);
+}
+
+internal sealed class ScenarioBallotReference
+{
+    public int ScheduleId { get; set; }
 }
