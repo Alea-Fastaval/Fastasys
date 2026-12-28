@@ -137,6 +137,79 @@ public sealed class PublicPaymentLinksTests(TestWebApplicationFactory factory)
     }
 
     [Fact]
+    public void HostedLinkSurvivesPersistentKeyRestartAndDoesNotTreatProviderSelectionAsAuthorization()
+    {
+        var clock = new Clock();
+        var participant = Participant();
+        var submission = Submission(participant);
+        var directory = Directory.CreateTempSubdirectory("fastasys-payment-link-");
+        try
+        {
+            PublicPaymentLinks Instance(int days = 365, bool isolated = true, string environment = "Development")
+                => new(DataProtectionProvider.Create(directory, settings => settings.SetApplicationName("fastasys-link-test")),
+                    clock, Options.Create(new PublicPaymentLinkOptions
+                    {
+                        EnableHostedParticipantLinks = true,
+                        IsolatedTestDatabaseConfirmed = isolated,
+                        HostedLinkLifetimeDays = days
+                    }), new Environment(environment));
+
+            var original = Instance();
+            var token = Token(original, participant, submission);
+            clock.Current = Now.AddDays(30); // Beyond the old seven-day preview lifetime.
+            var restarted = Instance();
+            var ticket = Assert.IsType<PublicPaymentLinks.Ticket>(restarted.Read(token));
+            Assert.True(ticket.Hosted);
+            Assert.True(restarted.Matches(ticket, participant, submission));
+            // No provider/account is baked into the capability: selection occurs on the server.
+            Assert.Equal(participant.Id, ticket.ParticipantId);
+            Assert.Equal(submission.Id, ticket.SubmissionId);
+            Assert.Null(Instance(isolated: false).Read(token));
+            Assert.Null(Instance(environment: Environments.Production).Read(token));
+            Assert.Null(Instance(days: 731).Read(token));
+
+            // A superseding signup or password revokes the old authorization, not the underlying payment history.
+            submission.Id++;
+            Assert.False(restarted.Matches(ticket, participant, submission));
+            submission.Id--;
+            participant.PasswordHash = "changed";
+            Assert.False(restarted.Matches(ticket, participant, submission));
+            participant.PasswordHash = "fixture-secret";
+
+            clock.Current = Now.AddDays(365);
+            Assert.Null(restarted.Read(token));
+            var renewed = Token(restarted, participant, submission);
+            Assert.NotNull(restarted.Read(renewed));
+            Assert.Null(restarted.Read(token));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void PreviewTokenCannotBecomeAHostedToken()
+    {
+        var keys = new EphemeralDataProtectionProvider();
+        var clock = new Clock();
+        var participant = Participant();
+        var submission = Submission(participant);
+        var old = new PublicPaymentLinks(keys, clock, Options.Create(new PublicPaymentLinkOptions
+        {
+            EnableDevelopmentPreview = true,
+        }), new Environment("Development"));
+        var token = Token(old, participant, submission);
+        var upgraded = new PublicPaymentLinks(keys, clock, Options.Create(new PublicPaymentLinkOptions
+        {
+            EnableDevelopmentPreview = true,
+            EnableDevelopmentSimulation = true,
+            EnableHostedParticipantLinks = true,
+            IsolatedTestDatabaseConfirmed = true,
+        }), new Environment("Development"));
+        Assert.False(Assert.IsType<PublicPaymentLinks.Ticket>(upgraded.Read(token)).Hosted);
+        Assert.True(Assert.IsType<PublicPaymentLinks.Ticket>(upgraded.Read(Token(upgraded, participant, submission))).Hosted);
+        Assert.False(upgraded.IsSimulationEnabled);
+    }
+
+    [Fact]
     public async Task IsolatedPreviewReadsCurrentLedgerAndNeverCreatesPayments()
     {
         await using var db = new FastasysDbContext(

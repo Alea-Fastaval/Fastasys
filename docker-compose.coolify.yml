@@ -39,6 +39,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=fastasys;Username=fastasys;Password=${POSTGRES_PASSWORD:?}
       Jwt__Secret: ${JWT_SECRET:?}
+      DataProtection__KeyDirectory: /var/lib/fastasys/dpkeys
       TemplateMail__Enabled: ${TEMPLATE_MAIL_ENABLED:-false}
       TemplateMail__Host: ${TEMPLATE_MAIL_HOST:-}
       TemplateMail__Port: ${TEMPLATE_MAIL_PORT:-587}
@@ -50,6 +51,8 @@ services:
       OnlinePaymentPilot__ForeningLet__ApiPassword: ${FORENINGLET_API_PASSWORD:-}
       OnlinePaymentPilot__ForeningLet__AccountReference: ${FORENINGLET_ACCOUNT_REFERENCE:-}
       OnlinePaymentPilot__ForeningLet__ActivityId: ${FORENINGLET_ACTIVITY_ID:-0}
+    volumes:
+      - api-data-protection:/var/lib/fastasys/dpkeys
     depends_on:
       migrations:
         condition: service_completed_successfully
@@ -89,3 +92,4 @@ services:
 
 volumes:
   postgres-data:
+  api-data-protection:

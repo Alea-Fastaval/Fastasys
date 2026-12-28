@@ -18,12 +18,17 @@ public sealed class PublicPaymentLinkOptions
     public bool EnableDevelopmentSimulation { get; set; }
     public bool IsolatedTestDatabaseConfirmed { get; set; }
 
+    // Enabled only for a separately confirmed, isolated non-production enrollment flow.
+    // The hosted capability has a distinct purpose and must never be accepted as a simulation ticket.
+    public bool EnableHostedParticipantLinks { get; set; }
+    public int HostedLinkLifetimeDays { get; set; } = 365;
+
     // Optional, ephemeral hosted test demo. Never a real checkout destination or a settlement signal.
     public string? DevelopmentNetsDemoUrl { get; set; }
 }
 
 /// <summary>
-/// A purpose-bound, short-lived bearer capability for a confirmed signup's payment preview. Never accept a participant
+/// A purpose-bound bearer capability for a confirmed signup. The old preview has a seven-day lifetime; hosted links have a separately bounded lifetime. Never accept a participant
 /// number, signup review token or participant password as payment authorization. A changed password, annulment, a
 /// superseding confirmation, or removal of the confirmed submission revokes this link.
 /// </summary>
@@ -34,17 +39,28 @@ public sealed class PublicPaymentLinks(
     IHostEnvironment environment
 ) : IPublicPaymentLinkIssuer
 {
-    private static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
+    private static readonly TimeSpan PreviewLifetime = TimeSpan.FromDays(7);
     private readonly IDataProtector protector = provider.CreateProtector(
         "Fastasys.Participant.PaymentPreview.v1",
         environment.ApplicationName,
         environment.EnvironmentName
     );
 
-    public bool IsEnabled => environment.IsDevelopment() && options.Value.EnableDevelopmentPreview;
+    private readonly IDataProtector hostedProtector = provider.CreateProtector(
+        "Fastasys.Participant.PaymentLink.v2",
+        environment.ApplicationName,
+        environment.EnvironmentName
+    );
+
+    private bool IsPreviewEnabled => environment.IsDevelopment() && options.Value.EnableDevelopmentPreview;
+
+    public bool IsHostedEnabled => !environment.IsProduction() && options.Value.EnableHostedParticipantLinks
+        && options.Value.IsolatedTestDatabaseConfirmed && options.Value.HostedLinkLifetimeDays is >= 1 and <= 730;
+
+    public bool IsEnabled => IsPreviewEnabled || IsHostedEnabled;
 
     public bool IsSimulationEnabled =>
-        IsEnabled && options.Value.EnableDevelopmentSimulation && options.Value.IsolatedTestDatabaseConfirmed;
+        IsPreviewEnabled && !IsHostedEnabled && options.Value.EnableDevelopmentSimulation && options.Value.IsolatedTestDatabaseConfirmed;
 
     public string? DevelopmentDemoUrl =>
         IsSimulationEnabled
@@ -59,7 +75,7 @@ public sealed class PublicPaymentLinks(
             ? url.AbsoluteUri
             : null;
 
-    public sealed record Ticket(int ParticipantId, int SubmissionId, string PasswordVersion, DateTimeOffset ExpiresAt);
+    public sealed record Ticket(int ParticipantId, int SubmissionId, string PasswordVersion, DateTimeOffset ExpiresAt, bool Hosted = false);
 
     // Used only after a successful signup commit. The same relative path can be turned into an absolute link by a
     // future mail dispatcher using the configured public frontend origin, never an incoming Host header.
@@ -78,9 +94,11 @@ public sealed class PublicPaymentLinks(
         )
             return null;
 
-        var token = protector.Protect(
+        var hosted = IsHostedEnabled;
+        var lifetime = hosted ? TimeSpan.FromDays(options.Value.HostedLinkLifetimeDays) : PreviewLifetime;
+        var token = (hosted ? hostedProtector : protector).Protect(
             JsonSerializer.Serialize(
-                new Ticket(subject.ParticipantId, subject.SubmissionId, PasswordVersion(hash), clock.GetUtcNow() + Lifetime)
+                new Ticket(subject.ParticipantId, subject.SubmissionId, PasswordVersion(hash), clock.GetUtcNow() + lifetime, hosted)
             )
         );
         // A fragment stays out of normal web-server logs and referrers. The client posts it in a JSON body.
@@ -89,17 +107,19 @@ public sealed class PublicPaymentLinks(
 
     public Ticket? Read(string? token)
     {
-        if (!IsEnabled || token is not { Length: > 0 and <= 1024 })
-            return null;
+        if (!IsEnabled || token is not { Length: > 0 and <= 1024 }) return null;
+        // The new hosted purpose is distinct. An old v1 preview cannot acquire real checkout rights.
+        if (IsHostedEnabled && ReadWith(hostedProtector, token, hosted: true) is { } hostedTicket) return hostedTicket;
+        return IsPreviewEnabled ? ReadWith(protector, token, hosted: false) : null;
+    }
 
+    private Ticket? ReadWith(IDataProtector purpose, string token, bool hosted)
+    {
         try
         {
-            var ticket = JsonSerializer.Deserialize<Ticket>(protector.Unprotect(token));
-            return
-                ticket is { ParticipantId: > 0, SubmissionId: > 0, PasswordVersion.Length: 64 }
-                && ticket.ExpiresAt > clock.GetUtcNow()
-                ? ticket
-                : null;
+            var ticket = JsonSerializer.Deserialize<Ticket>(purpose.Unprotect(token));
+            return ticket is { ParticipantId: > 0, SubmissionId: > 0, PasswordVersion.Length: 64 }
+                && ticket.Hosted == hosted && ticket.ExpiresAt > clock.GetUtcNow() ? ticket : null;
         }
         catch (Exception error) when (error is CryptographicException or JsonException or FormatException)
         {

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Fastasys.Modules.Participants;
 using Fastasys.Modules.Activities;
 using Fastasys.Modules.HeroForce;
@@ -75,7 +76,14 @@ builder.Services.AddSignupClientAccess(builder.Configuration);
 // Register custom services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<AccessPreview>();
-builder.Services.AddDataProtection();
+var protection = builder.Services.AddDataProtection();
+// A durable payment link and encrypted checkout outlive a container restart. Isolate keys
+// per deployment (including staging) and store them on the API-only protected volume.
+if (builder.Configuration["DataProtection:KeyDirectory"] is { Length: > 0 } keyDirectory)
+{
+    protection.PersistKeysToFileSystem(new DirectoryInfo(keyDirectory))
+        .SetApplicationName($"Fastasys.{builder.Environment.EnvironmentName}");
+}
 builder.Services.AddFastasysModules();
 
 // JWT Authentication Setup
