@@ -8,6 +8,11 @@
   flex-wrap: wrap;
   gap: var(--fs-space-2);
   margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+
+  > div {
+    min-inline-size: 0;
+  }
 
   h1 {
     margin: 0;
