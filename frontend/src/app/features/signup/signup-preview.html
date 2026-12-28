@@ -68,6 +68,12 @@
     {{ copy('Formularen bruger moduler, som ikke er klar i dette preview. Den kan ses, men ikke sendes.', 'The form uses
     modules that are not ready in this preview. It can be viewed but not submitted.') }}
   </p>
+  } @else if (!staffPreview && foodReplacementUnsafe()) {
+  <p class="notice" role="alert">
+    {{ copy('Et tidligere måltidsvalg mangler i den aktuelle madoversigt. Din tidligere tilmelding ændres ikke. Kontakt
+    en arrangør før du gemmer.', 'A previous meal choice is missing from the current food catalogue. Your previous
+    signup is unchanged. Contact an organizer before saving.') }}
+  </p>
   } @else if (!activePages().length) {
   <p class="notice" role="status">
     {{ copy('Der er ingen tilgængelige formularsider.', 'No form pages are available.') }}
@@ -192,6 +198,21 @@
                 {{ copy('Dette modul kan endnu ikke forhåndsvises:', 'This module is not yet available in the preview:')
                 }} {{ section.module }}
               </p>
+              } @if (section.module === 'activities' && daysForActivities(section.fields).length) {
+              <label [for]="'preview-activity-day-' + sectionIndex"
+                >{{ copy('Vis aktiviteter for', 'Show activities for') }}</label
+              >
+              <app-select
+                native
+                [inputId]="'preview-activity-day-' + sectionIndex"
+                [value]="activityDay()"
+                (valueChange)="activityDay.set($event)"
+              >
+                <app-select-option value="" [label]="copy('Alle dage', 'All days')" />
+                @for (day of daysForActivities(section.fields); track day) {
+                <app-select-option [value]="day" [label]="activityDayLabel(day)" />
+                }
+              </app-select>
               } @let dorms = lodgingCards(page.key, section); @if (dorms.length) { @let child = familyOnly();
               <p class="dorm-intro">
                 {{ copy('Vælg en eller flere sovesale, du ønsker at overnatte i. Arrangørerne tildeler dig en plads for
@@ -213,10 +234,10 @@
                 } }
               </div>
               } @for (field of section.fields; track $index; let fieldIndex = $index) { @if (lodgingFieldVisible(field,
-              dorms) && visibility(field.data, field.id) !== 'hidden') { @let inputId = 'preview-' + page.key + '-' +
-              sectionIndex + '-' + fieldIndex; @let disabled = visibility(field.data, field.id) === 'disabled'; @let
-              caption = label(field.text) || field.id; @if (isInput(field)) { @let issues = fieldIssues(page.key,
-              field.id);
+              dorms) && showsActivity(field) && visibility(field.data, field.id) !== 'hidden') { @let inputId =
+              'preview-' + page.key + '-' + sectionIndex + '-' + fieldIndex; @let disabled = visibility(field.data,
+              field.id) === 'disabled'; @let caption = label(field.text) || field.id; @if (isInput(field)) { @let issues
+              = fieldIssues(page.key, field.id);
               <div class="field" [class.invalid]="issues.length > 0">
                 @switch (field.type) { @case ('checkbox') {
                 <label
