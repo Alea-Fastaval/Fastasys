@@ -47,6 +47,11 @@ services:
       TemplateMail__Password: ${TEMPLATE_MAIL_PASSWORD:-}
       TemplateMail__From: ${TEMPLATE_MAIL_FROM:-}
       TemplateMail__LoginUrl: ${TEMPLATE_MAIL_LOGIN_URL:-}
+      SignupConfirmationMail__DispatchEnabled: ${SIGNUP_CONFIRMATION_DISPATCH_ENABLED:-false}
+      SignupConfirmationMail__PublicBaseUrl: ${SIGNUP_CONFIRMATION_PUBLIC_BASE_URL:-}
+      SignupConfirmationMail__RegistrationUrl: ${SIGNUP_CONFIRMATION_REGISTRATION_URL:-}
+      SignupConfirmationMail__ContactEmail: ${SIGNUP_CONFIRMATION_CONTACT_EMAIL:-}
+      SignupConfirmationMail__ProductionApproved: ${SIGNUP_CONFIRMATION_PRODUCTION_APPROVED:-false}
       OnlinePaymentPilot__ForeningLet__ApiUsername: ${FORENINGLET_API_USERNAME:-}
       OnlinePaymentPilot__ForeningLet__ApiPassword: ${FORENINGLET_API_PASSWORD:-}
       OnlinePaymentPilot__ForeningLet__AccountReference: ${FORENINGLET_ACCOUNT_REFERENCE:-}

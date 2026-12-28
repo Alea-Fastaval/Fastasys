@@ -32,6 +32,8 @@ internal sealed class SignupDbContext(DbContextOptions<SignupDbContext> options)
             intent.Property(mail => mail.Language).HasMaxLength(2);
             intent.Property(mail => mail.Kind).HasConversion<string>().HasMaxLength(16);
             intent.Property(mail => mail.State).HasConversion<string>().HasMaxLength(20);
+            intent.Property(mail => mail.FailureReason).HasMaxLength(100);
+            intent.HasIndex(mail => new { mail.State, mail.RecordedAt });
             intent.HasOne<OwnedSignupSubmission>().WithOne().HasForeignKey<OwnedSignupConfirmationMailIntent>(mail => mail.SignupSubmissionId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<SignupSettings>(settings =>
@@ -48,5 +50,13 @@ internal sealed class SignupDbContext(DbContextOptions<SignupDbContext> options)
 
 
 internal sealed class OwnedSignupSubmission : SignupSubmissionData;
-internal sealed class OwnedSignupConfirmationMailIntent : SignupConfirmationMailIntentData;
+internal sealed class OwnedSignupConfirmationMailIntent : SignupConfirmationMailIntentData
+{
+    public string? ProtectedSnapshot { get; set; }
+    public Guid? DispatchLeaseId { get; set; }
+    public DateTime? DispatchStartedAt { get; set; }
+    public DateTime? DeliveredAt { get; set; }
+    public int Attempts { get; set; }
+    public string? FailureReason { get; set; }
+}
 internal sealed class SignupParticipantReference { public int Id { get; set; } }

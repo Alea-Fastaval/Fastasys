@@ -105,6 +105,7 @@ internal static class AccessPreviewReads
         "SignupFormController.GetPage",
         "SignupFormController.GetPages",
         "SignupFormController.GetPreview",
+        "SignupConfirmationResendController.Status",
         "SignupSettingsController.Get",
         "SignupStatusController.Get",
         "SignupSubmissionsController.GetAll",

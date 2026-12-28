@@ -617,6 +617,19 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         Assert.Equal(status, (int)response.StatusCode);
     }
 
+    [Theory]
+    [InlineData(null, false, 401)]
+    [InlineData("participant_view", false, 403)]
+    [InlineData("signup_form_edit", false, 404)]
+    [InlineData("send_participant_email_edit", false, 404)]
+    [InlineData("participant_view", true, 404)]
+    public async Task SignupConfirmationStatusRequiresTheSpecificStaffPermission(string? privilege, bool admin, int status)
+    {
+        using var client = await ClientAsync(privilege, admin);
+        using var response = await client.GetAsync("/api/management/signup-confirmations/999999/status", Ct);
+        Assert.Equal(status, (int)response.StatusCode);
+    }
+
     [Fact]
     public async Task StaffPreviewReadsCurrentPagesInOrderEvenWithSignupClosed()
     {

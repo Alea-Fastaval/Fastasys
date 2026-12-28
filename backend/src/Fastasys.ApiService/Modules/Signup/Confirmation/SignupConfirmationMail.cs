@@ -13,6 +13,26 @@ public sealed class SignupConfirmationMailOptions
 
     // Recording is opt-in. This is not a switch for sending email.
     public bool RecordOutbox { get; set; }
+    public bool DispatchEnabled { get; set; }
+    public bool ProductionApproved { get; set; }
+    public bool IsolatedTestDeliveryConfirmed { get; set; }
+    public string? PublicBaseUrl { get; set; }
+    public string? RegistrationUrl { get; set; }
+    public string? ContactEmail { get; set; }
+
+    public bool AllowsDelivery(IHostEnvironment environment) => DispatchEnabled && (environment.IsProduction()
+        ? ProductionApproved : IsolatedTestDeliveryConfirmed);
+
+    public bool HasDeliveryConfiguration =>
+        Origin(PublicBaseUrl) is not null && SafeHttps(RegistrationUrl) is not null
+        && MailAddress.TryCreate(ContactEmail, out var address) && address.Address == ContactEmail;
+
+    public static Uri? SafeHttps(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+            && uri.IsDefaultPort && uri.UserInfo.Length == 0 ? uri : null;
+
+    public static Uri? Origin(string? value) => SafeHttps(value) is { } uri
+        && uri.AbsolutePath == "/" && uri.Query.Length == 0 && uri.Fragment.Length == 0 ? uri : null;
 }
 
 public static class SignupConfirmationMail
@@ -30,10 +50,10 @@ public static class SignupConfirmationMail
         Participant participant,
         SignupEngine.Plan plan,
         SignupEngine.Context context,
-        bool isEdit
+        bool isEdit, bool queueDelivery = false
     )
     {
-        if (options?.RecordOutbox != true || submission.ConfirmedAt is not { } recordedAt || participant.IsAnnulled)
+        if ((options?.RecordOutbox != true && !queueDelivery) || submission.ConfirmedAt is not { } recordedAt || participant.IsAnnulled)
             return null;
 
         // The previous system setupSignupEmail makes its Junior/reserve distinction by the tickets, not age alone.
@@ -70,6 +90,7 @@ public static class SignupConfirmationMail
             Language = language,
             Kind = isEdit ? SignupConfirmationMailKind.UpdatedSignup : SignupConfirmationMailKind.NewSignup,
             RecordedAt = recordedAt,
+            State = queueDelivery ? SignupConfirmationMailState.Queued : SignupConfirmationMailState.HeldForReview,
         };
     }
 }

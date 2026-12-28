@@ -980,6 +980,14 @@
     "locked": "Betalinger med historik rettes under Betalinger."
   },
   "participants": {
+    "signupEmail": {
+      "confirm": "Send tilmeldingsbekræftelsen igen?",
+      "uncertain": "Den tidligere mail kan allerede være leveret. Send kun igen, hvis du har kontrolleret leveringsstatus.",
+      "send": "Send igen",
+      "queued": "Tilmeldingsbekræftelsen er sat i kø til afsendelse.",
+      "failed": "Tilmeldingsbekræftelsen kunne ikke sættes i kø. Kontrollér mailopsætning og status.",
+      "notReady": "Der er ingen tilgængelig bekræftelse at gensende. Kontrollér tilmeldingen og mailstatus."
+    },
     "detail": {
       "hasAdminNote": "Har interne adminnoter",
       "contactLanguage": "Kontakt og sprog",

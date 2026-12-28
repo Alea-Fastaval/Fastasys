@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Fastasys.ApiService.Data.Entities;
 
 public enum SignupConfirmationMailKind
@@ -6,8 +8,14 @@ public enum SignupConfirmationMailKind
     UpdatedSignup,
 }
 
-// Intents from this release are not queued for delivery. A future dispatch integration needs a separate activation.
+// Held historical intents remain non-sendable. Only new explicit dispatch intents may enter Queued.
+[JsonConverter(typeof(JsonStringEnumConverter<SignupConfirmationMailState>))]
 public enum SignupConfirmationMailState
 {
     HeldForReview,
+    Queued,
+    Sending,
+    Sent,
+    ReviewRequired,
+    Superseded,
 }

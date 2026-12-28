@@ -29,7 +29,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
     SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
     IActivitySignupFacts activityFacts, IActivityWishWrites activityWishes, IHeroSignupWrites heroWrites,
     ITicketAssignmentWrites ticketWrites, IFoodSignupWrites foodWrites, IWearSignupWrites wearWrites,
-    IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null, IPublicPaymentLinkIssuer? paymentLinks = null, IParticipantCheckoutQueue? checkoutQueue = null)
+    IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null, IPublicPaymentLinkIssuer? paymentLinks = null, IParticipantCheckoutQueue? checkoutQueue = null, SignupConfirmationCapture? mailCapture = null)
 {
     /// <summary>
     /// The previous system api/signup/confirm: applies a submitted signup, to a new participant or (with info) the participant who
@@ -150,8 +150,11 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             participant,
             outcome.Plan,
             context,
-            isEdit
+            isEdit,
+            queueDelivery: mailCapture?.Enabled == true
         );
+        if (intent?.State == SignupConfirmationMailState.Queued)
+            intent = await mailCapture!.ProtectAsync(intent, participant, status, result, ct);
         await submissions.ConfirmAsync(submission, intent, transaction?.GetDbTransaction(), ct);
         // Durable queue insertion commits with the confirmed signup, never with an external provider call.
         var hostedQueued = checkoutQueue?.Enabled == true && paymentLinks?.IsHostedEnabled == true
@@ -179,7 +182,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             hasJuniorTicket || participant.CategoryId == ParticipantCategory.JuniorId)) : null;
         return new(SignupOperationStatus.Success, new SignupConfirmResponseDto(result,
             new SignupInfoDto { Id = participant.Id, Password = password }, paymentLink,
-            paymentLink != null && paymentLinks?.IsSimulationEnabled == true));
+            paymentLink != null && paymentLinks?.IsSimulationEnabled == true, intent?.State == SignupConfirmationMailState.Queued));
     }
 
     // The runs a signup wishes (activity:<schedule id>), to lock before they are read

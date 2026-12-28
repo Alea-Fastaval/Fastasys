@@ -1,3 +1,4 @@
+import { AuthService } from '@shared/services';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -59,10 +60,14 @@ describe('ParticipantActionsComponent', () => {
 
   afterEach(() => http.verify());
 
-  const render = async (participant: Participant) => {
+  const render = async (participant: Participant, mayResend = false) => {
     await TestBed.configureTestingModule({
       imports: [ParticipantActionsComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { hasPrivilege: () => mayResend } },
+      ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(ParticipantActionsComponent);
@@ -100,6 +105,22 @@ describe('ParticipantActionsComponent', () => {
     expect(notPorted.every(a => a.title === 'participants.notPortedTitle')).toBe(true);
     expect(button(element, 'checkIn')?.disabled).toBe(false);
     expect(element.querySelector<HTMLElement>('.action[data-action="checkIn"]')?.title).toBe('');
+  });
+
+  it('queues an explicit signup confirmation resend only after confirmation', async () => {
+    const { fixture, element } = await render(editorView, true);
+    button(element, 'sendSignupEmail')?.click();
+    http.expectOne('/api/management/signup-confirmations/7/status').flush({ state: 'ReviewRequired' });
+    fixture.detectChanges();
+    expect(element.textContent).toContain('participants.signupEmail.uncertain');
+    http.expectNone('/api/management/signup-confirmations/7/resend');
+    element.querySelector<HTMLButtonElement>('.prompt-buttons app-button button')?.click();
+    const resend = http.expectOne('/api/management/signup-confirmations/7/resend');
+    expect(resend.request.method).toBe('POST');
+    expect(resend.request.body).toEqual({ acknowledgeUncertainDelivery: true });
+    resend.flush(null, { status: 202, statusText: 'Accepted' });
+    fixture.detectChanges();
+    expect(element.textContent).toContain('participants.signupEmail.queued');
   });
 
   it('checks the participant in at once when nothing is owed', async () => {

@@ -146,6 +146,14 @@
     <p>{{ copy('Deltagernummer:', 'Participant number:') }} <strong>{{ current.receipt.info?.id }}</strong></p>
     } @if (current.receipt.info?.password; as password) {
     <p>{{ copy('Tilmeldingskode, som vises én gang:', 'Signup code, shown once:') }} <strong>{{ password }}</strong></p>
+    } @if (current.receipt.confirmationQueued && !staffPreview) {
+    <p role="status">
+      {{ current.receipt.result.total > current.receipt.result.paid ? copy('Tak for din tilmelding! Du modtager om lidt
+      en e-mail med tilmeldingsbekræftelse og betalingslink.', 'Thank you for signing up! You will receive an email
+      shortly with your signup confirmation and payment link.') : copy('Tak for din tilmelding! Du modtager om lidt en
+      e-mail med tilmeldingsbekræftelsen.', 'Thank you for signing up! You will receive an email shortly with your
+      signup confirmation.') }}
+    </p>
     }
     <p>{{ copy('I alt:', 'Total:') }} {{ current.receipt.result.total | currency: 'DKK' : 'code' : '1.0-2' }}</p>
     @if (current.receipt.result.total > current.receipt.result.paid) {

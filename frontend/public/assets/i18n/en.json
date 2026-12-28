@@ -980,6 +980,14 @@
     "locked": "Payments with a history are corrected under Payments."
   },
   "participants": {
+    "signupEmail": {
+      "confirm": "Resend signup confirmation?",
+      "uncertain": "The previous email may already have been delivered. Resend only if you have checked its delivery status.",
+      "send": "Send again",
+      "queued": "The confirmation email has been queued for delivery.",
+      "failed": "The confirmation email could not be queued. Check the delivery configuration and status.",
+      "notReady": "No eligible confirmation is ready to resend. Check the current signup and delivery status."
+    },
     "detail": {
       "hasAdminNote": "Has internal admin notes",
       "contactLanguage": "Contact and language",

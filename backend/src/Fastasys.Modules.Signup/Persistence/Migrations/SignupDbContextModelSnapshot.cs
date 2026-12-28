@@ -112,6 +112,22 @@ namespace Fastasys.Modules.Signup.Persistence.Migrations
                     b.Property<int>("SignupSubmissionId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DispatchLeaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DispatchStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -121,6 +137,9 @@ namespace Fastasys.Modules.Signup.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(2)
                         .HasColumnType("character varying(2)");
+
+                    b.Property<string>("ProtectedSnapshot")
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("RecordedAt")
                         .HasColumnType("timestamp with time zone");
@@ -136,6 +155,8 @@ namespace Fastasys.Modules.Signup.Persistence.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.HasKey("SignupSubmissionId");
+
+                    b.HasIndex("State", "RecordedAt");
 
                     b.ToTable("signup_confirmation_mail_intents", (string)null);
                 });

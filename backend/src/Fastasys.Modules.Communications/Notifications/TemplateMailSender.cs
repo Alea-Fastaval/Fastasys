@@ -31,6 +31,11 @@ internal sealed class TemplateMailSender(
                 return false;
 
             var rendered = EmailTemplateCatalog.Render(template.Subject, template.Body, values);
+            // Payment details are part of the signup-confirmation contract even if an older
+            // organizer override omitted the optional placeholder. Preserve the approved text.
+            if (key == "signup-confirmation" && !template.Body.Contains("{{paymentDetails}}", StringComparison.Ordinal)
+                && values.TryGetValue("paymentDetails", out var details) && !string.IsNullOrWhiteSpace(details))
+                rendered = rendered with { Body = rendered.Body + "\n\n" + details };
             return await transport.SendAsync(recipient, rendered.Subject, rendered.Body, ct);
         }
         catch (Exception)

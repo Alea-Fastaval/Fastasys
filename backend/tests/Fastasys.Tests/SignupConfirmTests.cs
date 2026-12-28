@@ -1,3 +1,8 @@
+using Fastasys.ApiService.Modules.Signup.Confirmation;
+using SignupDbContext = Fastasys.Modules.Signup.Persistence.SignupDbContext;
+using Fastasys.Modules.Signup.Submissions;
+using Fastasys.ApiService.Workflows.Signup;
+using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Modules.Signup.Evaluation;
 using Fastasys.ApiService.Modules.Signup.Review;
 using Fastasys.ApiService.Modules.Payments.Hosted;
@@ -374,6 +379,100 @@ public class SignupConfirmTests
             Assert.Equal(submission.ParticipantId, job.ParticipantId);
             Assert.Equal(ParticipantCheckoutState.Queued, job.State);
             Assert.Empty(await verify.Payments.AsNoTracking().ToListAsync(Ct));
+        }
+    }
+
+    [PostgresTheory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task ConfirmationEmailIsQueuedAndSendsOnlyToTheCapturedCurrentRecipientOnce(bool deliverySucceeds, bool changeRecipient)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var token = await SubmitAsync(db, NewSignup());
+        await using var checkoutOwner = new PaymentsDbContext(database.PaymentsOptions);
+        var queue = new ParticipantCheckoutQueue(checkoutOwner, clock, new EnabledCheckoutStub());
+        var keys = new EphemeralDataProtectionProvider();
+        var environment = new PaymentPreviewEnvironment { EnvironmentName = Environments.Production };
+        var delivery = Options.Create(new SignupConfirmationMailOptions
+        {
+            DispatchEnabled = true,
+            ProductionApproved = true,
+            PublicBaseUrl = "https://fastasys.example.invalid",
+            RegistrationUrl = "https://festival.example.invalid/signup",
+            ContactEmail = "info@example.invalid",
+        });
+        var links = new PublicPaymentLinks(keys, clock, Options.Create(new PublicPaymentLinkOptions()),
+            environment, Options.Create(new ParticipantCheckoutOptions { Enabled = true, ProductionApproved = true }));
+        var capture = new SignupConfirmationCapture(new SignupRegistrationSummary(db), keys, delivery, environment);
+        var controller = SignupModuleTestServices.Create(db, Options.Create(Convention), clock, guard,
+            record: delivery, paymentLinks: links, checkoutQueue: queue, capture: capture);
+
+        var (status, response) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = token }, Ct));
+        Assert.Equal(200, status);
+        Assert.True(response.ConfirmationQueued);
+        await using var signupOwner = new SignupDbContext(database.SignupOptions);
+        var intent = await signupOwner.MailIntents.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(SignupConfirmationMailState.Queued, intent.State);
+        Assert.NotNull(intent.ProtectedSnapshot);
+        Assert.DoesNotContain("test@example.invalid", intent.ProtectedSnapshot);
+        Assert.DoesNotContain(response.Info!.Password!, intent.ProtectedSnapshot);
+        Assert.Single(await checkoutOwner.CheckoutJobs.AsNoTracking().ToListAsync(Ct));
+
+        if (changeRecipient)
+        {
+            var participant = await db.Participants.SingleAsync(Ct);
+            participant.Email = "replacement@example.invalid";
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var transport = new ScriptedSignupMail(deliverySucceeds);
+        var facts = new ParticipantCheckoutFacts(db, ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db),
+            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), clock);
+        var dispatch = new SignupConfirmationDispatch(signupOwner, clock);
+        var worker = new SignupConfirmationProcessor(dispatch, transport, links, queue, facts, db, keys, delivery, environment,
+            NullLogger<SignupConfirmationProcessor>.Instance);
+
+        Assert.True(await worker.ProcessOneAsync(Ct));
+        Assert.False(await worker.ProcessOneAsync(Ct)); // Never repeat automatically, even after an uncertain SMTP result.
+        var saved = await dispatch.ReadStatusAsync(intent.SignupSubmissionId, Ct);
+        Assert.Equal(changeRecipient ? SignupConfirmationMailState.Superseded
+            : deliverySucceeds ? SignupConfirmationMailState.Sent : SignupConfirmationMailState.ReviewRequired, saved!.State);
+        Assert.Equal(changeRecipient ? 0 : 1, transport.Calls);
+        if (!changeRecipient)
+        {
+            Assert.Equal("test@example.invalid", transport.Recipient);
+            Assert.Contains("Indgang - Partout", transport.Values!["registrationSummary"]);
+            Assert.Contains("Scenarie", transport.Values["registrationSummary"]);
+            Assert.Contains("Heltestyrken", transport.Values["registrationSummary"]);
+            Assert.Contains("https://fastasys.example.invalid/payment#token=", transport.Values["paymentDetails"]);
+            Assert.DoesNotContain(response.Info.Password!, transport.Values["registrationSummary"]);
+            Assert.DoesNotContain("foreninglet.dk", transport.Values["paymentDetails"]);
+            Assert.Empty(await db.Payments.AsNoTracking().ToListAsync(Ct));
+            if (deliverySucceeds)
+            {
+                Assert.True(await dispatch.ResendAsync(intent.SignupSubmissionId, false, Ct));
+                Assert.False(await dispatch.ResendAsync(intent.SignupSubmissionId, false, Ct));
+            }
+            else Assert.False(await dispatch.ResendAsync(intent.SignupSubmissionId, false, Ct));
+        }
+    }
+
+    private sealed class ScriptedSignupMail(bool succeeds) : ITemplateMailSender
+    {
+        public bool IsConfigured => true;
+        public int Calls { get; private set; }
+        public string? Recipient { get; private set; }
+        public IReadOnlyDictionary<string, string>? Values { get; private set; }
+        public Task<bool> SendAsync(string key, string language, string recipient, IReadOnlyDictionary<string, string> values, CancellationToken ct)
+        {
+            Assert.Equal("signup-confirmation", key);
+            Assert.Equal("da", language);
+            Calls++;
+            Recipient = recipient;
+            Values = values;
+            return Task.FromResult(succeeds);
         }
     }
 

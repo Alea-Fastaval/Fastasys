@@ -59,6 +59,7 @@ internal sealed class SignupSubmissionStore(SignupDbContext db) : ISignupSubmiss
         {
             var held = new OwnedSignupConfirmationMailIntent { TemplateKey = intent.TemplateKey, Language = intent.Language };
             owner.Entry(held).CurrentValues.SetValues(intent);
+            if (intent is QueuedSignupConfirmationMailIntentData queued) held.ProtectedSnapshot = queued.ProtectedSnapshot;
             owner.MailIntents.Add(held);
         }
         await owner.SaveChangesAsync(ct);

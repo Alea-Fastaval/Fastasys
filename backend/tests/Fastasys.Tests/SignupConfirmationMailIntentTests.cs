@@ -1,4 +1,6 @@
 using Fastasys.ApiService.Modules.Communications.Contracts;
+using Fastasys.Modules.Signup.Submissions;
+using SignupDbContext = Fastasys.Modules.Signup.Persistence.SignupDbContext;
 using Fastasys.ApiService.Modules.Signup.Public;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Signup.Evaluation;
@@ -139,7 +141,7 @@ public sealed class SignupConfirmationMailIntentTests
     [PostgresFact]
     public async Task RecordsOneHeldIntentPerCommit_EvenWhenConfirmIsRetried()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         var options = database.Options;
         string token;
         await using (var db = new FastasysDbContext(options))
@@ -189,6 +191,11 @@ public sealed class SignupConfirmationMailIntentTests
         Assert.Equal("en", edited.Language);
         Assert.Equal(2, await dbAfter.SignupConfirmationMailIntents.CountAsync(Ct));
 
+        await using var owner = new SignupDbContext(database.SignupOptions);
+        var dispatch = new SignupConfirmationDispatch(owner, new FixedClock());
+        Assert.Null(await dispatch.ClaimAsync(Ct));
+        Assert.False(await dispatch.ResendAsync(intent.SignupSubmissionId, true, Ct));
+
         // Deleting this test participant removes both submissions and their held confirmations.
         await dbAfter.Participants.Where(p => p.Id == info.Id).ExecuteDeleteAsync(Ct);
         Assert.Empty(await dbAfter.SignupConfirmationMailIntents.ToListAsync(Ct));
@@ -197,7 +204,7 @@ public sealed class SignupConfirmationMailIntentTests
     [PostgresFact]
     public async Task FailedOutboxInsertRollsBackSignupAndLeavesSubmissionUnconfirmed()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         var options = database.Options;
         string token;
         await using (var db = new FastasysDbContext(options))
