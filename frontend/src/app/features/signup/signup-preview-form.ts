@@ -1,4 +1,5 @@
 import type { JsonObject, JsonValue } from '@shared/types/signup.types';
+import { PRONOUN_CODES, PRONOUN_FIRST_CHOICES, pronounText } from '@features/participants/public-api';
 import type {
   SignupLanguage,
   SignupActivity,
@@ -181,13 +182,22 @@ export function makePage(
         );
         const autocomplete = asObject(item['autocomplete']);
         const source = str(autocomplete?.['list']);
-        if (autocomplete?.['mode'] === 'exhaustive' && ['organizer_categories', 'game_titles'].includes(source)) {
+        if (
+          autocomplete?.['mode'] === 'exhaustive' &&
+          ['countries', 'organizer_categories', 'game_titles'].includes(source)
+        ) {
+          // The API is keyed by country code or numeric catalogue id. Display translated labels,
+          // but never send a label typed by the participant in place of its canonical value.
+          const valueKey = source === 'countries' ? 'code' : 'id';
           const values = asObject(asObject(config['autocomplete'])?.[source]);
           input.type = 'select';
           input.options = Object.values(values ?? {})
-            .flatMap(value => {
-              const option = asObject(value);
-              return option && str(option['id']) ? [{ value: str(option['id']), text: option, data: {} }] : [];
+            .flatMap(raw => {
+              const option = asObject(raw);
+              const value = str(option?.[valueKey]);
+              return option && value
+                ? [{ value, text: option, data: { disabled: disabledOptions.includes(value) } }]
+                : [];
             })
             .sort((a, b) => translated(a.text, lang).localeCompare(translated(b.text, lang), lang));
         }
@@ -199,8 +209,16 @@ export function makePage(
             infosys_id: 'pronouns',
             type: 'select',
             required: true,
-            text: { da: 'Pronomener (begrænset preview)', en: 'Pronouns (limited preview)' },
-            options: [{ value: 'ask', text: { da: 'Spørg mig', en: 'Ask me' }, default: true }],
+            text: { da: 'Pronomener', en: 'Pronouns' },
+            options: PRONOUN_FIRST_CHOICES.flatMap(first =>
+              (first === 'ask'
+                ? [first]
+                : [first, ...PRONOUN_CODES.filter(second => second !== first).map(second => first + second)]
+              ).map(value => ({
+                value,
+                text: { da: pronounText(value, 'Danish'), en: pronounText(value, 'English') },
+              })),
+            ),
           }),
         );
       } else if (module === 'activities') {

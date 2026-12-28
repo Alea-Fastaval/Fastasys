@@ -101,6 +101,7 @@ export class SignupPreviewComponent {
   protected readonly prior = signal<JsonObject>({});
   protected readonly fetched = signal<PreviewConfig | null>(null);
   protected readonly failed = signal(false);
+  protected readonly missingMainConfig = signal(false);
   protected readonly editId = signal<number | null>(null);
   protected readonly context = computed(() => ({
     draft: this.draft(),
@@ -240,6 +241,7 @@ export class SignupPreviewComponent {
 
   protected fetchConfig(): void {
     this.failed.set(false);
+    this.missingMainConfig.set(false);
     this.fetched.set(null);
     this.resetProgress();
     const pages = this.staffPreview
@@ -264,7 +266,12 @@ export class SignupPreviewComponent {
             food: configuredModule(definitions, 'food') ? this.api.food() : of([]),
             wear: configuredModule(definitions, 'wear') ? this.api.wear() : of([]),
             activityConfig: configuredModule(definitions, 'activities') ? this.api.config('activities') : of({}),
-            main: this.optionalConfig('main'),
+            main: this.api.config('main').pipe(
+              catchError((error: unknown) => {
+                if (error instanceof HttpErrorResponse && error.status === 404) this.missingMainConfig.set(true);
+                return throwError(() => error);
+              }),
+            ),
           }),
         ),
         takeUntilDestroyed(this.destroyRef),
@@ -657,6 +664,20 @@ export class SignupPreviewComponent {
       signup_closed: ['Tilmeldingen er lukket.', 'Signup is closed.'],
       wrong_info: ['Nummer/e-mail og kode passer ikke sammen.', 'The number/email and code do not match.'],
       required: ['Feltet skal udfyldes.', 'This field is required.'],
+      wrong_enum: ['Vælg en gyldig mulighed på listen.', 'Choose a valid option from the list.'],
+      pronouns_fail: ['Vælg gyldige pronomener eller Spørg mig.', 'Choose valid pronouns or Ask me.'],
+      no_entry: [
+        'Der er ikke konfigureret en tilgængelig billet til dette valg. Kontakt arrangøren.',
+        'No available ticket is configured for this choice. Contact the organizer.',
+      ],
+      several_entries: [
+        'Flere tilgængelige billetter passer til dette valg. Kontakt arrangøren.',
+        'More than one available ticket matches this choice. Contact the organizer.',
+      ],
+      signup_config_missing: [
+        'Tilmeldingens hovedkonfiguration mangler. Kontakt arrangøren.',
+        'The main signup configuration is missing. Contact the organizer.',
+      ],
       require_one: ['Vælg mindst én mulighed.', 'Choose at least one option.'],
       excludes: [
         'Dette valg kan ikke kombineres med det andet valg.',

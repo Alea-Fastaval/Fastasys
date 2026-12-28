@@ -99,6 +99,49 @@ describe('admission and sleeping choices in the internal signup', () => {
     ).toEqual({ work_area: '1' });
   });
 
+  it('renders the stored exhaustive country autocomplete with translated country codes and actual pronouns', () => {
+    const pageData: JsonObject = {
+      sections: [
+        {
+          items: [
+            {
+              infosys_id: 'country',
+              type: 'text_input',
+              required: true,
+              text: { da: 'Land', en: 'Country' },
+              autocomplete: { list: 'countries', mode: 'exhaustive', value: 'code' },
+            },
+          ],
+        },
+        { module: 'pronouns' },
+      ],
+    };
+    const config = {
+      autocomplete: {
+        countries: {
+          DK: { code: 'DK', da: 'Danmark', en: 'Denmark' },
+          DE: { code: 'DE', da: 'Tyskland', en: 'Germany' },
+        },
+      },
+    };
+    const page = makePage('practical', pageData, [], [], {}, [], 'da', config);
+    const english = makePage('practical', pageData, [], [], {}, [], 'en', config);
+    const country = page.sections[0].fields[0];
+    const pronouns = page.sections[1].fields[0];
+    expect(country.type).toBe('select');
+    expect(country.options[0]).toMatchObject({ value: 'DK', text: { da: 'Danmark', en: 'Denmark' } });
+    expect(english.sections[0].fields[0].options[0].value).toBe('DK');
+    expect(pronouns.options).toContainEqual(
+      expect.objectContaining({ value: 'nsno', text: { da: 'De/Dem', en: 'They/Them' } }),
+    );
+    expect(draftFrom([page])['practical']['pronouns']).toBe('');
+    const context = { draft: { practical: { country: 'DK', pronouns: 'nsno' } }, previous: {}, config, start: null };
+    expect(payload([page], context)['practical']).toEqual({ country: 'DK', pronouns: 'nsno' });
+    expect(
+      payload([page], { ...context, draft: { practical: { country: 'Danmark', pronouns: 'nsno' } } })['practical'],
+    ).not.toHaveProperty('country');
+  });
+
   it('omits unselected activities so admission-only signups remain valid', () => {
     const page = makePage(
       'activity',

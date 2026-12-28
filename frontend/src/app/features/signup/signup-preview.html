@@ -55,6 +55,12 @@
   @if (failed()) {
   <section class="summary notice" role="alert">
     <h2>{{ copy('Formularen kunne ikke hentes.', 'The form could not be loaded.') }}</h2>
+    @if (missingMainConfig()) {
+    <p>
+      {{ copy('Tilmeldingens hovedkonfiguration (main) mangler. Kontakt arrangøren inden tilmeldingen kan bruges.', 'The
+      main signup configuration (main) is missing. Contact the organizer before using the signup.') }}
+    </p>
+    }
     <button appButton appearance="primary" class="primary" type="button" (click)="fetchConfig()">
       {{ copy('Prøv igen', 'Try again') }}
     </button>

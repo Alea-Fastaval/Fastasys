@@ -146,6 +146,7 @@ public static class SignupEngine
         // max_junior_tickets, main_signup_only …) and the computed values the form's config rules compare
         // (current_financial_support, junior_closed …)
         public required JsonObject MainConfig { get; init; }
+        public bool HasMainConfig { get; init; } = true;
 
         // The number of player priorities (activities' choices.prio in the signup's language)
         public required int ChoiceCount { get; init; }
@@ -325,6 +326,12 @@ public static class SignupEngine
 
         public Outcome Run()
         {
+            // Missing operator-owned policy is not the same as zero age limits or unlimited tickets.
+            if (!context.HasMainConfig)
+            {
+                AddError("practical", new JsonObject { ["type"] = "signup_config_missing" });
+                return outcome;
+            }
             ReadAhead();
             ReadForm();
 
@@ -1305,6 +1312,7 @@ public static class SignupEngine
                         ["info"] = "pronouns",
                         ["value"] = text,
                         ["module"] = "pronouns",
+                        ["id"] = key,
                     }
                 );
                 return;
@@ -1344,6 +1352,9 @@ public static class SignupEngine
 
             details["type"] = candidates.Count == 0 ? "no_entry" : "several_entries";
             details["info"] = info;
+            // Keep the legacy descriptive info, and identify the actual form field for inline errors.
+            var fieldKey = info.Split(' ', 2)[0];
+            if (fieldKey.Contains(':')) details["id"] = fieldKey;
             AddError(pageKey, details);
             return null;
         }

@@ -87,6 +87,81 @@ public static class SignupFormSeed
         return (pages.Length, modules.Length);
     }
 
+    /// <summary>
+    /// Explicit additive repair for a saved event form with missing core controls or configuration.
+    /// Existing settings, fields, page content and positions are retained. The operator must review the
+    /// embedded event defaults first; this is never run during normal startup.
+    /// </summary>
+    public static async Task<(int PagesRepaired, int ConfigModulesAdded)> RepairMissingCoreAsync(
+        SignupFormData db,
+        CancellationToken ct = default
+    )
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlRawAsync(
+            "LOCK TABLE signup_form_pages, signup_config_modules IN SHARE ROW EXCLUSIVE MODE", ct);
+        var pages = await db.SignupFormPages.ToDictionaryAsync(page => page.Key, ct);
+        var definitions = pages.ToDictionary(page => page.Key, page => JsonNode.Parse(page.Value.Definition)!.AsObject());
+        var seeds = CreatePages().ToDictionary(page => page.Key, page => JsonNode.Parse(page.Definition)!.AsObject());
+
+        if (!new[] { "practical", "organizer", "junior" }.All(definitions.ContainsKey))
+            throw new InvalidOperationException("The practical, organizer and junior pages must exist before repairing core signup fields.");
+
+        static IEnumerable<JsonObject> Sections(JsonObject page) =>
+            (page["sections"] as JsonArray ?? []).OfType<JsonObject>();
+        static IEnumerable<JsonObject> Items(JsonObject page) =>
+            Sections(page).SelectMany(section => (section["items"] as JsonArray ?? []).OfType<JsonObject>());
+        bool HasField(string key) =>
+            definitions.Values.SelectMany(Items).Any(item => (string?)item["infosys_id"] == key);
+        var changed = new HashSet<string>();
+        var practical = definitions["practical"];
+        var practicalSections = practical["sections"] as JsonArray
+            ?? throw new InvalidOperationException("The practical page is missing its sections.");
+        if (!HasField("pronouns") && !definitions.Values.SelectMany(Sections).Any(section => (string?)section["module"] == "pronouns"))
+        {
+            practicalSections.Add(Sections(seeds["practical"]).Single(section => (string?)section["module"] == "pronouns").DeepClone());
+            changed.Add("practical");
+        }
+        if (!HasField("participant"))
+        {
+            var participant = Items(seeds["practical"]).Single(item => (string?)item["infosys_id"] == "participant").DeepClone();
+            // The seeded Junior label contains a historical price; use neutral copy instead.
+            var junior = participant["options"]!.AsArray().OfType<JsonObject>()
+                .Single(option => (string?)option["value"] == "Juniordeltager");
+            junior["text"] = new JsonObject
+            {
+                ["da"] = "Jeg vil gerne deltage i Fastaval Junior (6–14 år)",
+                ["en"] = "I want to participate in Fastaval Junior (ages 6–14; Danish only)",
+            };
+            practicalSections.Add(new JsonObject
+            {
+                ["headline"] = new JsonObject { ["da"] = "Vælg deltagertype", ["en"] = "Choose participant type" },
+                ["items"] = new JsonArray(participant),
+            });
+            changed.Add("practical");
+        }
+        foreach (var key in new[] { "junior", "organizer" })
+        {
+            // An existing explicit rule (including custom logic) is not operator-approved for replacement.
+            if (definitions[key]["display_logic"] != null) continue;
+            definitions[key]["display_logic"] = seeds[key]["display_logic"]!.DeepClone();
+            changed.Add(key);
+        }
+
+        foreach (var key in changed)
+        {
+            pages[key].Definition = PageFromSeed(key, definitions[key].ToJsonString());
+            pages[key].Revision++;
+        }
+        var keys = (await db.SignupConfigModules.Select(module => module.Key).ToListAsync(ct))
+            .ToHashSet(StringComparer.Ordinal);
+        var modules = CreateConfigModules().Where(module => !keys.Contains(module.Key)).ToArray();
+        db.SignupConfigModules.AddRange(modules);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return (changed.Count, modules.Length);
+    }
+
     private static SignupFormPage[] CreatePages() =>
         [.. ReadResources("pages").Select(file => new SignupFormPage
         {

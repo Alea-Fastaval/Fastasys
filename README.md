@@ -119,7 +119,21 @@ docker compose -f docker-compose.coolify.yml run --rm --no-deps api --provision-
 
 This adds only absent embedded keys. It leaves all existing content, revisions, and positions unchanged and appends
 missing pages in their original relative order. Because this can restore a deliberately removed key, do not use it as
-part of normal startup or event-to-event updates. To check staging, use an authorized account to open and save a
+part of normal startup or event-to-event updates.
+
+If an existing event form is missing its mandatory pronoun selector, participant-type selector, the default Junior or
+organizer page visibility rules, or configuration modules, an explicit additive repair is available. Review the
+embedded event defaults (especially age and ticket rules, capacities and prices) and the existing form before executing:
+
+```sh
+docker compose -f docker-compose.coolify.yml run --rm --no-deps api --repair-signup-form
+```
+
+This repairs only missing core controls/rules on the existing practical, junior and organizer pages and adds absent
+configuration modules. Existing explicit fields/rules, settings, page order, and other content remain unchanged;
+changed pages receive a new revision. Repeat execution is a no-op. It does not open signup, configure ticket types,
+send messages, or create participants. Ticket selections still require matching offered ticket types for the
+convention dates and participant age groups. To check staging, use an authorized account to open and save a
 representative page, and verify that public signup remains closed.
 
 ## Checks
