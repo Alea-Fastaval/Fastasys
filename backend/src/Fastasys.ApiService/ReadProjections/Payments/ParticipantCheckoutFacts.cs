@@ -19,7 +19,7 @@ public sealed class ParticipantCheckoutFacts(FastasysDbContext db, IPaymentPrice
 {
     public async Task<ParticipantCheckoutView?> ReadAsync(int participantId, int submissionId, CancellationToken ct)
     {
-        await using var tx = db.Database.IsRelational()
+        await using var tx = db.Database.IsRelational() && db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct) : null;
         var participant = await db.Participants.AsNoTracking().SingleOrDefaultAsync(p => p.Id == participantId, ct);
         var submission = await db.SignupSubmissions.AsNoTracking()

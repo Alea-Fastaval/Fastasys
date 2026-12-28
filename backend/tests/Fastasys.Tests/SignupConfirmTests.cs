@@ -483,7 +483,7 @@ public class SignupConfirmTests
         public bool ParticipantCheckoutEnabled() => true;
         public Task<HostedPaymentOutcome> CreateAsync(int participantId, decimal amount, PaymentContact? contact, CancellationToken ct) =>
             throw new InvalidOperationException("Signup must not call the provider.");
-        public Task<HostedPaymentOutcome> PrepareParticipantAsync(int participantId, decimal amount, PaymentContact contact, CancellationToken ct) =>
+        public Task<HostedPaymentOutcome> PrepareParticipantAsync(int participantId, int submissionId, int expectedAmountPaid, decimal amount, PaymentContact contact, CancellationToken ct) =>
             throw new InvalidOperationException("Signup must not call the provider.");
         public Task<HostedPaymentOutcome> GetStatusAsync(string transactionId, CancellationToken ct) =>
             throw new InvalidOperationException("Signup must not call the provider.");

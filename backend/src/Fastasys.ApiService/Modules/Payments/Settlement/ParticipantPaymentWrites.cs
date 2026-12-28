@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Payments.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -7,8 +8,10 @@ namespace Fastasys.ApiService.Modules.Payments.Settlement;
 
 internal sealed class ParticipantPaymentWrites(FastasysDbContext db) : IPaymentLedgerFacts
 {
-    public Task<bool> HasAuditedPaymentsAsync(int participantId) =>
-        db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == participantId);
+    public async Task<bool> HasAuditedPaymentsAsync(int participantId) =>
+        await db.ParticipantBankPayments.AnyAsync(row => row.ParticipantId == participantId)
+        || await db.Payments.AnyAsync(row => row.ParticipantId == participantId && row.Status == PaymentStatus.Completed
+            && row.PaymentProvider == "ForeningLet");
 
     public Task<decimal> ReadBookedPaymentsAsync(CancellationToken ct) =>
         db.Participants.SumAsync(p => (decimal)p.AmountPaid, ct);

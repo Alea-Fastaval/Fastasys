@@ -29,7 +29,7 @@ public sealed class ParticipantCheckoutProcessor(IParticipantCheckoutQueue queue
             }
 
             var participant = current.Participant;
-            var result = await payments.PrepareParticipantAsync(participant.Id, current.Amount,
+            var result = await payments.PrepareParticipantAsync(participant.Id, lease.SubmissionId, current.Summary.Paid, current.Amount,
                 new PaymentContact(participant.FirstName, participant.LastName, participant.Email, participant.PhoneNumber), ct);
             if (result.Body is not HostedPaymentResponse checkout)
             {

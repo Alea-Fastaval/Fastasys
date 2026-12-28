@@ -38,7 +38,7 @@ internal sealed class ParticipantCoreWrites(ParticipantsDbContext db, IAuditRequ
         return ParticipantArrivalWriteOutcome.Saved;
     }
 
-    public async Task ApplyBankBalanceAsync(int id, int expectedAmountPaid, DateTime? expectedCheckedInAt, int delta,
+    public async Task ApplyPaymentBalanceAsync(int id, int expectedAmountPaid, DateTime? expectedCheckedInAt, int delta,
         DateTime now, DbTransaction transaction, CancellationToken ct)
     {
         await using var shared = await EnlistAsync(transaction, ct);

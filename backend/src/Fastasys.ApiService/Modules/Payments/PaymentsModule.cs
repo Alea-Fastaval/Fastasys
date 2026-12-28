@@ -18,6 +18,8 @@ internal static class PaymentsModule
             .AddScoped<ParticipantCheckoutFacts>()
             .AddScoped<ParticipantCheckoutProcessor>()
             .AddHostedService<ParticipantCheckoutWorker>()
+            .AddScoped<HostedPaymentReconciliationProcessor>()
+            .AddHostedService<HostedPaymentReconciliationWorker>()
             .AddSingleton<PublicPaymentLinks>()
             .AddSingleton<IPublicPaymentLinkIssuer>(sp => sp.GetRequiredService<PublicPaymentLinks>());
     }

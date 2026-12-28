@@ -220,6 +220,9 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("ExpectedAmountPaid")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ParticipantId")
                         .HasColumnType("integer");
 
@@ -243,6 +246,16 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<DateTime?>("ReconcileAfter")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReconciliationReviewReason")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("SignupSubmissionId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -257,6 +270,8 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                     b.HasIndex("TransactionId")
                         .IsUnique()
                         .HasFilter("\"PaymentProvider\" = 'ForeningLet'");
+
+                    b.HasIndex("Status", "ReconcileAfter");
 
                     b.HasIndex("PaymentProvider", "ProviderAccountReference", "ProviderInvoiceId")
                         .IsUnique()

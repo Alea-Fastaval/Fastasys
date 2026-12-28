@@ -7,6 +7,7 @@ public sealed class ParticipantCheckoutOptions
     public const string Section = "ParticipantCheckout";
     public bool Enabled { get; set; }
     public bool ProductionApproved { get; set; }
+    public bool EnableVerifiedReconciliation { get; set; }
     public bool IsolatedTestDatabaseConfirmed { get; set; }
     public bool IsolatedTestAccountConfirmed { get; set; }
     public string ActiveProvider { get; set; } = ForeningLetPaymentProvider.ProviderKey;

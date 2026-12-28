@@ -66,7 +66,7 @@ public sealed class ParticipantCoreOwnershipPostgresTests
         var now = new DateTime(2027, 3, 25, 12, 0, 0, DateTimeKind.Utc);
         await using (var transaction = await host.Database.BeginTransactionAsync(ct))
         {
-            await writes.ApplyBankBalanceAsync(person.Id, 100, null, 25, now, transaction.GetDbTransaction(), ct);
+            await writes.ApplyPaymentBalanceAsync(person.Id, 100, null, 25, now, transaction.GetDbTransaction(), ct);
             await writes.ConfirmSignupAsync(person.Id, new Dictionary<string, object?> { ["FirstName"] = "Signup", ["OriginalPrice"] = 200m },
                 125, null, transaction.GetDbTransaction(), ct);
             Assert.Equal(125, (await host.Participants.AsNoTracking().SingleAsync(ct)).AmountPaid);

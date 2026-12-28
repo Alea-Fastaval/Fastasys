@@ -119,7 +119,7 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
         {
             // The owned bank record, canonical participant balance and committed audit use one actual PostgreSQL transaction.
             var entry = await write(transaction.GetDbTransaction());
-            await participants.ApplyBankBalanceAsync(participant.Id, participant.AmountPaid, participant.CheckedInAt, delta, now, transaction.GetDbTransaction(), ct);
+            await participants.ApplyPaymentBalanceAsync(participant.Id, participant.AmountPaid, participant.CheckedInAt, delta, now, transaction.GetDbTransaction(), ct);
             // Keep the response from the committed value, not a stale tracked projection.
             var amountPaid = checked(participant.AmountPaid + delta);
             await transaction.CommitAsync(ct);

@@ -23,7 +23,7 @@ public interface IHostedPaymentOperations
     bool PilotEnabled();
     int TestParticipantId { get; }
     bool ParticipantCheckoutEnabled();
-    Task<HostedPaymentOutcome> PrepareParticipantAsync(int participantId, decimal amount, PaymentContact contact, CancellationToken ct);
+    Task<HostedPaymentOutcome> PrepareParticipantAsync(int participantId, int submissionId, int expectedAmountPaid, decimal amount, PaymentContact contact, CancellationToken ct);
     Task<HostedPaymentResponse?> ReadPreparedAsync(int participantId, string transactionId, decimal amount, CancellationToken ct);
     Task<HostedPaymentOutcome> CreateAsync(int participantId, decimal amount, PaymentContact? contact, CancellationToken ct);
     Task<HostedPaymentOutcome> GetStatusAsync(string transactionId, CancellationToken ct);
@@ -51,14 +51,14 @@ internal sealed class HostedPaymentOperations(PaymentsDbContext db, IHostedPayme
     public bool ParticipantCheckoutEnabled() => participantSettings.Value.Allows(environment)
         && participantSettings.Value.ActiveProvider == provider.Key && provider.IsConfigured;
 
-    public async Task<HostedPaymentOutcome> PrepareParticipantAsync(int participantId, decimal amount, PaymentContact contact, CancellationToken ct)
+    public async Task<HostedPaymentOutcome> PrepareParticipantAsync(int participantId, int submissionId, int expectedAmountPaid, decimal amount, PaymentContact contact, CancellationToken ct)
     {
         if (!ParticipantCheckoutEnabled()) return new(503, new { reason = "participantCheckoutUnavailable" }, "participantCheckoutUnavailable");
         if (amount <= 0 || amount > 10000000 || decimal.Truncate(amount) != amount)
             return new(409, new { reason = "unsupportedBalance" }, "unsupportedBalance");
         if (contact.Validated() is not { } validated)
             return new(409, new { reason = "invalidPaymentContact" }, "invalidPaymentContact");
-        return await TimedPrepare(participantId, amount, validated, ct);
+        return await TimedPrepare(participantId, amount, validated, ct, submissionId, expectedAmountPaid);
     }
 
     public async Task<HostedPaymentResponse?> ReadPreparedAsync(int participantId, string transactionId, decimal amount, CancellationToken ct)
@@ -66,7 +66,8 @@ internal sealed class HostedPaymentOperations(PaymentsDbContext db, IHostedPayme
         if (!ParticipantCheckoutEnabled()) return null;
         var payment = await db.Payments.AsNoTracking().SingleOrDefaultAsync(p => p.TransactionId == transactionId
             && p.ParticipantId == participantId && p.Amount == amount && p.Status == PaymentStatus.Pending
-            && p.PaymentProvider == provider.Key && p.ProviderAccountReference == provider.AccountReference, ct);
+            && p.PaymentProvider == provider.Key && p.ProviderAccountReference == provider.AccountReference
+            && p.ReconciliationReviewReason == null, ct);
         if (payment?.CheckoutStage != CheckoutPreparationStage.InvoiceKnown || payment.ProviderInvoiceId is null
             || payment.ProtectedCheckoutUrl is null || payment.CheckoutVerifiedAt is not DateTime verified
             || verified < clock.GetUtcNow().UtcDateTime.AddMinutes(-5)) return null;
@@ -78,14 +79,14 @@ internal sealed class HostedPaymentOperations(PaymentsDbContext db, IHostedPayme
         catch (CryptographicException) { return null; }
     }
 
-    private async Task<HostedPaymentOutcome> TimedPrepare(int participantId, decimal amount, PaymentContact? contact, CancellationToken ct)
+    private async Task<HostedPaymentOutcome> TimedPrepare(int participantId, decimal amount, PaymentContact? contact, CancellationToken ct, int? submissionId = null, int? expectedAmountPaid = null)
     {
         var started = Stopwatch.GetTimestamp();
-        try { return await Prepare(participantId, amount, contact, ct); }
+        try { return await Prepare(participantId, amount, contact, ct, submissionId, expectedAmountPaid); }
         finally { logger.LogInformation("Hosted checkout preparation took {ElapsedMs} ms", Stopwatch.GetElapsedTime(started).TotalMilliseconds); }
     }
 
-    private async Task<HostedPaymentOutcome> Prepare(int participantId, decimal amount, PaymentContact? contact, CancellationToken ct)
+    private async Task<HostedPaymentOutcome> Prepare(int participantId, decimal amount, PaymentContact? contact, CancellationToken ct, int? submissionId, int? expectedAmountPaid)
     {
         // Any still-pending attempt blocks a new attempt, including another provider or account.
         var pending = await db.Payments.Where(p => p.ParticipantId == participantId && p.Status == PaymentStatus.Pending).ToListAsync(ct);
@@ -96,6 +97,10 @@ internal sealed class HostedPaymentOperations(PaymentsDbContext db, IHostedPayme
             if (payment.PaymentProvider != provider.Key) return Review(payment, "providerChanged");
             if (payment.ProviderAccountReference != provider.AccountReference) return Review(payment, "providerAccountChanged");
             if (payment.Amount != amount) return Review(payment, "balanceChanged");
+            if (payment.SignupSubmissionId != submissionId || payment.ExpectedAmountPaid != expectedAmountPaid)
+                return Review(payment, "signupOrBalanceChanged");
+            if (payment.ReconciliationReviewReason != null)
+                return Review(payment, "paymentHistoryReviewRequired");
             if (payment.ProviderMemberId is not null && payment.ProviderInvoiceId is not null)
             {
                 try
@@ -130,6 +135,9 @@ internal sealed class HostedPaymentOperations(PaymentsDbContext db, IHostedPayme
                 ProviderAccountReference = provider.AccountReference,
                 ProviderMemberId = members.SingleOrDefault(),
                 CheckoutStage = members.Count == 1 ? CheckoutPreparationStage.MemberKnown : CheckoutPreparationStage.Reserved,
+                SignupSubmissionId = submissionId,
+                ExpectedAmountPaid = expectedAmountPaid,
+                ReconcileAfter = submissionId is not null ? clock.GetUtcNow().UtcDateTime.AddMinutes(2) : null,
                 CreatedAt = clock.GetUtcNow().UtcDateTime
             };
             db.Payments.Add(payment);

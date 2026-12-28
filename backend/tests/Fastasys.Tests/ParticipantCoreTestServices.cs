@@ -64,9 +64,9 @@ internal sealed class ParticipantCoreTestServices(FastasysDbContext host) : IPar
         return ParticipantArrivalWriteOutcome.Saved;
     }
 
-    public Task ApplyBankBalanceAsync(int id, int expectedAmountPaid, DateTime? expectedCheckedInAt, int delta,
+    public Task ApplyPaymentBalanceAsync(int id, int expectedAmountPaid, DateTime? expectedCheckedInAt, int delta,
         DateTime now, DbTransaction transaction, CancellationToken ct)
-        => Actual(writes => writes.ApplyBankBalanceAsync(id, expectedAmountPaid, expectedCheckedInAt, delta, now, transaction, ct));
+        => Actual(writes => writes.ApplyPaymentBalanceAsync(id, expectedAmountPaid, expectedCheckedInAt, delta, now, transaction, ct));
 
     public async Task<ParticipantInsertResult> InsertSignupAsync(ParticipantProfileData input, DateTime now, DbTransaction? transaction, CancellationToken ct)
     {

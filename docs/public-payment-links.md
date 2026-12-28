@@ -43,3 +43,12 @@ Optionally configure `PublicPaymentLinks__DevelopmentNetsDemoUrl` with a freshly
 Both simulation switches and the existing preview switch are required in Development; frontend simulation additionally requires dev mode and localhost. Production cannot start a payment or display a simulated checkout. There is deliberately no simulated provider callback, no financial ledger write, no actual mail dispatch and no real card field in FastaSys. Confirming a real test transaction and automatically returning from an external provider require separate authenticated sandbox access and a configured return URL; a shared demo payment must not be used as a persistent integration endpoint.
 
 The itemized signup preview and local simulation preserve exact DKK values, including øre. They are UI-only and do not settle an account. The separate ForeningLet staff pilot uses the existing whole-DKK payment ledger and rejects fractional-DKK amounts; no production provider is activated by this preview.
+
+
+## Verified payment reconciliation
+
+After the approved production checkout is active, set `PARTICIPANT_CHECKOUT_VERIFIED_RECONCILIATION=true` to enable the bounded read-only ForeningLet history worker. It requires the same stable account reference and DKK account, and processes only real checkouts created for a confirmed signup with a captured prepaid balance. The external invoice/member identity, exact whole-DKK payment, current signup/amount/balance, and single local pending row must all agree. An atomic local transaction updates the canonical participant prepaid amount and payment receipt exactly once. No webhook or return URL is trusted as proof.
+
+Partial payments, refunds, multiple/uncertain rows, unavailable historical window, changed signup/balance, and old staff-pilot rows are not credited automatically. History read failures can be retried; ambiguous evidence requires finance review. Never blindly delete an unpaid payment link when switching provider: verify that the old invoice cannot be paid before releasing its pending attempt. No automatic refund, GoMember request, or external cancellation is implemented.
+
+The checkout status becomes settled only from the actual local balance. Configure and verify provider activation and reconciliation separately; production test signups and real charges are not necessary for CI, which uses a scripted provider with real PostgreSQL.

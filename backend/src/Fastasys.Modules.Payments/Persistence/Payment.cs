@@ -21,6 +21,12 @@ internal sealed class Payment
     public CheckoutPreparationStage CheckoutStage { get; set; }
     public string? ProtectedCheckoutUrl { get; set; }
     public DateTime? CheckoutVerifiedAt { get; set; }
+    // A real participant checkout is correlated to its original confirmed signup and
+    // canonical prepaid balance. Staff-pilot/legacy payments are not auto-reconciled.
+    public int? SignupSubmissionId { get; set; }
+    public int? ExpectedAmountPaid { get; set; }
+    public DateTime? ReconcileAfter { get; set; }
+    public string? ReconciliationReviewReason { get; set; }
     public string? CallbackData { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? CompletedAt { get; set; }

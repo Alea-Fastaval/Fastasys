@@ -43,6 +43,8 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
             payment.HasIndex(row => row.ParticipantId, "IX_Payments_ParticipantId_ActiveHosted").IsUnique()
                 .HasFilter("\"Status\" = 0 AND (\"ProviderAccountReference\" IS NOT NULL OR \"PaymentProvider\" IN ('ForeningLet', 'GoMember'))");
             payment.Property(row => row.CheckoutStage).IsConcurrencyToken();
+            payment.Property(row => row.ReconciliationReviewReason).HasMaxLength(100);
+            payment.HasIndex(row => new { row.Status, row.ReconcileAfter });
             payment.Property(row => row.ProtectedCheckoutUrl).HasMaxLength(4096);
             payment.HasIndex(row => new { row.PaymentProvider, row.ProviderAccountReference, row.ProviderInvoiceId }).IsUnique()
                 .HasFilter("\"ProviderInvoiceId\" IS NOT NULL").HasDatabaseName("IX_Payments_ProviderAccountInvoice");

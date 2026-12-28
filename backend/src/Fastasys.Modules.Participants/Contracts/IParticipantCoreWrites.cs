@@ -14,7 +14,7 @@ public interface IParticipantCoreWrites
 {
     Task<string?> RenewPasswordAsync(int id, CancellationToken ct);
     Task<ParticipantArrivalWriteOutcome> ApplyArrivalAsync(ParticipantArrivalMutation mutation, CancellationToken ct);
-    Task ApplyBankBalanceAsync(int id, int expectedAmountPaid, DateTime? expectedCheckedInAt, int delta,
+    Task ApplyPaymentBalanceAsync(int id, int expectedAmountPaid, DateTime? expectedCheckedInAt, int delta,
         DateTime now, DbTransaction transaction, CancellationToken ct);
     Task<ParticipantInsertResult> InsertSignupAsync(ParticipantProfileData input, DateTime now, DbTransaction? transaction, CancellationToken ct);
     Task ConfirmSignupAsync(int id, IReadOnlyDictionary<string, object?> fields, int expectedAmountPaid,
