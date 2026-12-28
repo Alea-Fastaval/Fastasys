@@ -1416,6 +1416,30 @@ public class ParticipantsControllerTests
         Assert.Equal([2], db.ParticipantWearOrders.Select(o => o.ParticipantId));
     }
 
+
+    [PostgresFact]
+    public async Task Delete_DoesNotLeaveAnUnresolvedHostedInvoiceWithoutItsParticipant()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await AddAsync(db, 1, p => p.IsAnnulled = true);
+        db.Payments.Add(new Payment
+        {
+            ParticipantId = 1,
+            TransactionId = "FS-pending",
+            PaymentProvider = "ForeningLet",
+            ProviderAccountReference = "fixture",
+            ProviderInvoiceId = "123",
+            Amount = 600
+        });
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        Assert.IsType<ConflictObjectResult>(await CreateController(db).Delete(1));
+        Assert.Single(await db.Participants.AsNoTracking().ToListAsync(ct));
+        Assert.Single(await db.Payments.AsNoTracking().ToListAsync(ct));
+    }
+
     [Fact]
     public async Task Delete_RemovesAnAnnulledParticipantAndTheirSeats()
     {

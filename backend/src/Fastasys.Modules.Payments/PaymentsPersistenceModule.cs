@@ -17,13 +17,16 @@ public static class PaymentsPersistenceModule
         services.AddOptions<ForeningLetPaymentOptions>().BindConfiguration(ForeningLetPaymentOptions.Section);
         services.AddHttpClient<IHostedPaymentProvider, ForeningLetPaymentProvider>(client =>
         {
-            client.Timeout = TimeSpan.FromSeconds(30);
+            // The provider can take about 30–90 seconds to respond. Production checkout
+            // runs in the durable worker, so allow a bounded slow call without blocking signup.
+            client.Timeout = TimeSpan.FromSeconds(90);
             client.MaxResponseContentBufferSize = 2 * 1024 * 1024;
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
 
         return services.AddModuleDbContext<PaymentsDbContext>(PaymentsDbContext.HistoryTable, "PaymentsFallback")
             .AddScoped<IHostedPaymentOperations, HostedPaymentOperations>()
             .AddScoped<IHostedPaymentReconciliation, HostedPaymentReconciliation>()
+            .AddScoped<IHostedPaymentReview, HostedPaymentReview>()
             .AddScoped<IParticipantCheckoutQueue, ParticipantCheckoutQueue>()
             .AddScoped<IBankPaymentLedger, BankPaymentLedger>();
     }

@@ -223,6 +223,16 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                     b.Property<int?>("ExpectedAmountPaid")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ManualClosureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ManuallyClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ManuallyClosedBy")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ParticipantId")
                         .HasColumnType("integer");
 

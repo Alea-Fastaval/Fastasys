@@ -10,7 +10,8 @@ namespace Fastasys.Modules.Payments.Hosted;
 internal sealed class ParticipantCheckoutQueue(PaymentsDbContext db, TimeProvider clock, IHostedPaymentOperations operations) : IParticipantCheckoutQueue
 {
     public bool Enabled => operations.ParticipantCheckoutEnabled();
-    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(3);
+    // Up to two bounded provider calls (90 seconds each), plus persistence/encryption.
+    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(5);
 
     public async Task EnqueueAsync(int participantId, int submissionId, DbTransaction? transaction, CancellationToken ct)
     {

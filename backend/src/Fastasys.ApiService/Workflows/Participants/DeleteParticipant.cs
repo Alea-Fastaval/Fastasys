@@ -18,14 +18,20 @@ public sealed class DeleteParticipant(FastasysDbContext db, IActivityRunWrites a
 {
     public async Task<ProfileWriteResult> ExecuteAsync(int id)
     {
-        var participant = await db.Participants.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id);
+        await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null;
+        // A hosted reservation's FK acquisition must not race the deletion of its participant.
+        // Lock the participant before checking for unresolved provider attempts.
+        var participant = db.Database.IsNpgsql()
+            ? await db.Participants.FromSqlInterpolated($"""SELECT * FROM participants WHERE "Id" = {id} FOR UPDATE""").AsNoTracking().SingleOrDefaultAsync()
+            : await db.Participants.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id);
         if (participant == null) return new(ProfileWriteOutcome.NotFound, id, "Participant not found");
         if (!participant.IsAnnulled) return new(ProfileWriteOutcome.Conflict, id, "Only annulled participants can be deleted");
+        if (await payments.HasOpenHostedPaymentAsync(id))
+            return new(ProfileWriteOutcome.Conflict, id, "Participant has an unresolved hosted payment and cannot be deleted.");
         if (await payments.HasAuditedPaymentsAsync(id))
             return new(ProfileWriteOutcome.Conflict, id, "Participant has an audited payment history and cannot be deleted.");
 
         // Meals go with the participant through the database's cascade delete, unchanged.
-        await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null;
         try
         {
             await photos.RemoveAsync(id, transaction?.GetDbTransaction(), default);

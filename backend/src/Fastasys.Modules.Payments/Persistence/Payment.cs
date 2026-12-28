@@ -27,6 +27,9 @@ internal sealed class Payment
     public int? ExpectedAmountPaid { get; set; }
     public DateTime? ReconcileAfter { get; set; }
     public string? ReconciliationReviewReason { get; set; }
+    public DateTime? ManuallyClosedAt { get; set; }
+    public int? ManuallyClosedBy { get; set; }
+    public string? ManualClosureReason { get; set; }
     public string? CallbackData { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? CompletedAt { get; set; }

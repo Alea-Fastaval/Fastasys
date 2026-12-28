@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Modules.Payments.Bank;
+using Fastasys.ApiService.Modules.Payments.Hosted;
 using Fastasys.ApiService.Conventions;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
@@ -24,12 +25,14 @@ public record RecordBankPayment(
 );
 
 public record ReverseBankPayment([Required, StringLength(1000)] string Reason);
+public record ReleaseHostedPayment([Required, StringLength(128)] string InvoiceId,
+    [Required, StringLength(500)] string Reason, bool ConfirmedExternallyClosed);
 
 [ApiController]
 [Authorize]
 [Route("api/participants/{participantId:int}/bank-payments")]
 [AuditChanges]
-public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock, IBankPaymentLedger ledger, IParticipantCoreWrites participants) : ControllerBase
+public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock, IBankPaymentLedger ledger, IParticipantCoreWrites participants, IHostedPaymentReview? hosted = null) : ControllerBase
 {
     public const string Manage = "finance_participant_payment_manage";
 
@@ -48,6 +51,7 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
             festivalYear = year,
             canRecord = year.HasValue && !participant.IsAnnulled,
             entries = rows,
+            hostedAttempts = hosted is null ? [] : await hosted.ListAsync(participantId, ct),
         });
     }
 
@@ -96,6 +100,20 @@ public class ParticipantBankPaymentsController(FastasysDbContext db, IOptions<Co
         var now = clock.GetUtcNow().UtcDateTime;
         return await Save(participant, -payment.Amount, now,
             transaction => ledger.ReverseAsync(participantId, paymentId, actor.Value, input.Reason.Trim(), now, transaction, ct), ct);
+    }
+
+    [HttpPost("~/api/participants/{participantId:int}/hosted-payments/{paymentId:int}/release")]
+    public async Task<IActionResult> ReleaseHosted(int participantId, int paymentId, ReleaseHostedPayment input, CancellationToken ct)
+    {
+        var actor = await Actor(ct);
+        if (actor is null) return Forbid();
+        if (!input.ConfirmedExternallyClosed || string.IsNullOrWhiteSpace(input.InvoiceId) || input.InvoiceId.Length > 128
+            || string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Length > 500)
+            return BadRequest(new { reason = "externalClosureConfirmationRequired" });
+        if (hosted is null || !await hosted.ReleaseExternallyClosedAsync(participantId, paymentId, input.InvoiceId,
+                actor.Value, input.Reason.Trim(), ct))
+            return Conflict(new { reason = "hostedPaymentChanged" });
+        return NoContent();
     }
 
     private async Task<int?> Actor(CancellationToken ct)

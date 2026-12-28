@@ -52,3 +52,12 @@ After the approved production checkout is active, set `PARTICIPANT_CHECKOUT_VERI
 Partial payments, refunds, multiple/uncertain rows, unavailable historical window, changed signup/balance, and old staff-pilot rows are not credited automatically. History read failures can be retried; ambiguous evidence requires finance review. Never blindly delete an unpaid payment link when switching provider: verify that the old invoice cannot be paid before releasing its pending attempt. No automatic refund, GoMember request, or external cancellation is implemented.
 
 The checkout status becomes settled only from the actual local balance. Configure and verify provider activation and reconciliation separately; production test signups and real charges are not necessary for CI, which uses a scripted provider with real PostgreSQL.
+
+
+## Switching provider or releasing an already closed invoice
+
+Finance staff with the existing participant-payment management privilege can inspect hosted attempts under **Betalinger / Payments** on the participant page. The view shows provider/account, invoice and local transaction reference, never the secret checkout URL. To release a known pending invoice, first independently verify in the original provider that it is permanently closed and unpaid, then explicitly attest this and record a reason. The local attempt becomes Cancelled with actor/date/reason retained; the participant's amount paid is unchanged. The same Fastasys link can enqueue a fresh checkout on the next visit when a supported provider is configured. No provider request, cancellation or refund is triggered by the release action itself.
+
+An uncertain creation with no verified invoice, a completed payment, or a stale/incorrect invoice cannot be released. Finance must resolve ambiguous receipts manually. Switching to GoMember still requires an actual tested GoMember adapter and credentials; the provider-independent links and local pending guard do not invent that integration.
+
+The slow provider can take 30–90 seconds; the background checkout allows a bounded 90 seconds per provider request with a five-minute lease. Confirmation and public polling never wait for those external calls. A timed-out provider write still requires review rather than blind recreation.

@@ -13,6 +13,10 @@ internal sealed class ParticipantPaymentWrites(FastasysDbContext db) : IPaymentL
         || await db.Payments.AnyAsync(row => row.ParticipantId == participantId && row.Status == PaymentStatus.Completed
             && row.PaymentProvider == "ForeningLet");
 
+    public Task<bool> HasOpenHostedPaymentAsync(int participantId) =>
+        db.Payments.AnyAsync(row => row.ParticipantId == participantId && row.Status == PaymentStatus.Pending
+            && row.ProviderAccountReference != null);
+
     public Task<decimal> ReadBookedPaymentsAsync(CancellationToken ct) =>
         db.Participants.SumAsync(p => (decimal)p.AmountPaid, ct);
 
