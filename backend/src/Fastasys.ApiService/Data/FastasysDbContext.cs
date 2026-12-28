@@ -1,4 +1,5 @@
 using Fastasys.ApiService.ReadProjections.Activities;
+using Fastasys.ApiService.ReadProjections.OrganizerAreas;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data.Seed;
@@ -23,7 +24,6 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
     public DbSet<FestivalReceipt> FestivalReceipts => Set<FestivalReceipt>();
     public DbSet<FestivalReceiptAllocation> FestivalReceiptAllocations => Set<FestivalReceiptAllocation>();
     public DbSet<FestivalReceiptAttachment> FestivalReceiptAttachments => Set<FestivalReceiptAttachment>();
-    public DbSet<OrganizerAreaYear> OrganizerAreaYears => Set<OrganizerAreaYear>();
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<ActivityArtwork> ActivityArtworks => Set<ActivityArtwork>();
@@ -307,19 +307,9 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
             .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<ParticipantCategory>().HasData(ParticipantLookupSeed.Categories);
-        modelBuilder.Entity<OrganizerArea>().HasData(ParticipantLookupSeed.OrganizerAreas);
-        modelBuilder.Entity<OrganizerAreaYear>(year =>
-        {
-            year.HasKey(row => new { row.AreaId, row.Year });
-            year.HasOne(row => row.Area).WithMany().HasForeignKey(row => row.AreaId).OnDelete(DeleteBehavior.Restrict);
-        });
-        modelBuilder.Entity<OrganizerAreaAssignment>(assignment =>
-        {
-            assignment.Property(row => row.Name).HasMaxLength(150);
-            assignment.HasOne<User>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.SetNull);
-            assignment.HasOne<OrganizerAreaYear>().WithMany(row => row.Contacts)
-                .HasForeignKey(row => new { row.AreaId, row.Year }).OnDelete(DeleteBehavior.Cascade);
-        });
+        modelBuilder.Entity<OrganizerArea>().ToTable("organizer_areas", table => table.ExcludeFromMigrations())
+            .HasData(ParticipantLookupSeed.OrganizerAreas);
+        modelBuilder.Entity<AreaMembershipReference>().ToTable("organizer_area_assignments", table => table.ExcludeFromMigrations());
         modelBuilder.Entity<FestivalBudget>(budget =>
         {
             budget.HasKey(row => new { row.Year, row.ScopeId });

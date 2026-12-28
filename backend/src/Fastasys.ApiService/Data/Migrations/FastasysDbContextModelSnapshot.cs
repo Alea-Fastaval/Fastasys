@@ -2474,7 +2474,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("organizer_areas");
+                    b.ToTable("organizer_areas", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new
@@ -2813,62 +2816,6 @@ namespace Fastasys.ApiService.Data.Migrations
                             IsArchived = false,
                             NameDanish = "Grafik"
                         });
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaAssignment", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("AreaId")
-                        .HasColumnType("integer");
-
-                    b.Property<bool>("IsHagContact")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("IsOrganizer")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
-
-                    b.Property<int?>("UserId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Year")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("AreaId", "Year");
-
-                    b.ToTable("organizer_area_assignments");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
-                {
-                    b.Property<int>("AreaId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Year")
-                        .HasColumnType("integer");
-
-                    b.Property<bool>("BudgetSubmitted")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Notes")
-                        .HasColumnType("text");
-
-                    b.HasKey("AreaId", "Year");
-
-                    b.ToTable("organizer_area_years");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>
@@ -4498,6 +4445,37 @@ namespace Fastasys.ApiService.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Fastasys.ApiService.ReadProjections.OrganizerAreas.AreaMembershipReference", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AreaId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsHagContact")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsOrganizer")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("organizer_area_assignments", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("FoodServingTypes", b =>
                 {
                     b.Property<int>("FoodServingId")
@@ -4689,31 +4667,6 @@ namespace Fastasys.ApiService.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Group");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaAssignment", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", null)
-                        .WithMany("Contacts")
-                        .HasForeignKey("AreaId", "Year")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
-                {
-                    b.HasOne("Fastasys.ApiService.Data.Entities.OrganizerArea", "Area")
-                        .WithMany()
-                        .HasForeignKey("AreaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Area");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>
@@ -5213,11 +5166,6 @@ namespace Fastasys.ApiService.Data.Migrations
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.IdCardTemplate", b =>
                 {
                     b.Navigation("Items");
-                });
-
-            modelBuilder.Entity("Fastasys.ApiService.Data.Entities.OrganizerAreaYear", b =>
-                {
-                    b.Navigation("Contacts");
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Participant", b =>

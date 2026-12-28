@@ -1,0 +1,129 @@
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
+using Fastasys.Modules.OrganizerAreas.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Fastasys.ApiService.Modules.OrganizerAreas.Catalog;
+
+internal sealed class OrganizerAreaCatalog(OrganizerAreasDbContext db, IAreaUsageFacts usage, IOrganizerAreaPeople people) : IOrganizerAreaCatalog
+{
+    public async Task<object> ListAsync(int year, CancellationToken ct)
+    {
+        var areas = await db.OrganizerAreas.AsNoTracking().Where(row => !row.IsArchived).OrderBy(row => row.NameDanish).ToListAsync(ct);
+        var assignments = await db.OrganizerAreaYears.AsNoTracking().Include(row => row.Contacts).Where(row => row.Year == year)
+            .ToDictionaryAsync(row => row.AreaId, ct);
+        var dependencies = await usage.ReadAsync(year, ct);
+        var areasWithAssignments = await db.OrganizerAreaYears.AsNoTracking()
+            .Where(row => row.Contacts.Any() || row.Notes != null).Select(row => row.AreaId).Distinct().ToListAsync(ct);
+        return new
+        {
+            year,
+            rows = areas.Select(area =>
+        {
+            var budget = dependencies.BudgetsThisYear.GetValueOrDefault(area.Id);
+            return new
+            {
+                area,
+                assignment = assignments.TryGetValue(area.Id, out var assignment) ? Map(assignment) : null,
+                budgetStage = budget?.Stage ?? "empty",
+                approvedRevision = budget?.ApprovedRevision ?? 0,
+                canRemove = !IsSystemArea(area.Id) && !dependencies.AreasWithBudgets.Contains(area.Id)
+                    && !dependencies.AreasWithParticipants.Contains(area.Id) && !areasWithAssignments.Contains(area.Id),
+            };
+        })
+        };
+    }
+
+    public async Task<AreaCatalogStatus> RemoveAsync(int id, RemoveOrganizerAreaInput input, CancellationToken ct)
+    {
+        var area = await db.OrganizerAreas.FindAsync([id], ct);
+        if (area is null || area.IsArchived) return AreaCatalogStatus.NotFound;
+        if (input.Confirmation != area.NameDanish || IsSystemArea(id)
+            || await usage.HasBudgetOrParticipantsAsync(id, ct)
+            || await db.OrganizerAreaYears.AnyAsync(row => row.AreaId == id && (row.Contacts.Any() || row.Notes != null), ct))
+            return AreaCatalogStatus.Conflict;
+        area.IsArchived = true;
+        await db.SaveChangesAsync(ct);
+        return AreaCatalogStatus.Removed;
+    }
+
+    public async Task<AreaCatalogResult> SaveAsync(int? id, OrganizerAreaInput input, CancellationToken ct)
+    {
+        if (input.HagContacts.Any(contact => contact is null) || input.AreaLeads.Any(contact => contact is null))
+            return new(AreaCatalogStatus.BadRequest);
+        var area = id is int existingId ? await db.OrganizerAreas.FindAsync([existingId], ct) : new OrganizerArea();
+        if (area is null || area.IsArchived) return new(AreaCatalogStatus.NotFound);
+
+        var assignment = id is int areaId
+            ? await db.OrganizerAreaYears.Include(row => row.Contacts)
+                .SingleOrDefaultAsync(row => row.AreaId == areaId && row.Year == input.Year, ct)
+            : null;
+        var organizerIds = input.OrganizerUserIds?.Distinct().ToArray();
+        if (organizerIds?.Any(userId => userId <= 0) == true) return new(AreaCatalogStatus.BadRequest);
+        var ids = input.HagContacts.Concat(input.AreaLeads).Select(contact => contact.UserId).OfType<int>()
+            .Concat(organizerIds ?? []).Distinct().ToArray();
+        var existingIds = assignment?.Contacts.Select(contact => contact.UserId).OfType<int>().ToArray() ?? [];
+        var users = await people.FindAsync(ids, existingIds, ct);
+        if (users.Count != ids.Length) return new(AreaCatalogStatus.BadRequest);
+
+        if (assignment is null)
+        {
+            assignment = new OrganizerAreaYear { Area = area, Year = input.Year };
+            db.OrganizerAreaYears.Add(assignment);
+        }
+        foreach (var contact in assignment.Contacts.Where(contact => !contact.IsOrganizer || organizerIds is not null).ToArray())
+            assignment.Contacts.Remove(contact);
+        AddContacts(input.HagContacts, true);
+        AddContacts(input.AreaLeads, false);
+        if (organizerIds is not null)
+        {
+            foreach (var userId in organizerIds)
+            {
+                var user = users[userId];
+                assignment.Contacts.Add(new OrganizerAreaAssignment
+                {
+                    UserId = userId,
+                    Name = Clean($"{user.FirstName} {user.LastName}") ?? user.Username,
+                    IsOrganizer = true,
+                });
+            }
+        }
+        assignment.Notes = Clean(input.Notes);
+        area.NameDanish = input.NameDanish.Trim();
+        area.NameEnglish = Clean(input.NameEnglish);
+        area.Subcategory = Clean(input.Subcategory);
+        area.AreaEmail = Clean(input.AreaEmail);
+        await db.SaveChangesAsync(ct);
+        return new(id is null ? AreaCatalogStatus.Created : AreaCatalogStatus.Updated, area);
+
+        void AddContacts(OrganizerAreaContactInput[] contacts, bool isHagContact)
+        {
+            foreach (var contact in contacts.DistinctBy(contact => contact.UserId is int userId
+                ? $"user:{userId}" : $"name:{Clean(contact.Name)?.ToUpperInvariant()}"))
+            {
+                var name = Clean(contact.Name);
+                if (contact.UserId is int userId)
+                {
+                    var user = users[userId];
+                    name = Clean($"{user.FirstName} {user.LastName}") ?? user.Username;
+                }
+                if (name is null) continue;
+                assignment.Contacts.Add(new OrganizerAreaAssignment { UserId = contact.UserId, Name = name, IsHagContact = isHagContact });
+            }
+        }
+    }
+
+    private static bool IsSystemArea(int id) => id is OrganizerAreaIds.ScenarioAuthorId or OrganizerAreaIds.BoardGameDesignerId;
+
+    private static object Map(OrganizerAreaYear assignment) => new
+    {
+        hagContacts = assignment.Contacts.Where(contact => contact.IsHagContact).OrderBy(contact => contact.Id)
+            .Select(contact => new OrganizerAreaContactInput(contact.UserId, contact.Name)).ToArray(),
+        areaLeads = assignment.Contacts.Where(contact => !contact.IsHagContact && !contact.IsOrganizer).OrderBy(contact => contact.Id)
+            .Select(contact => new OrganizerAreaContactInput(contact.UserId, contact.Name)).ToArray(),
+        organizers = assignment.Contacts.Where(contact => contact.IsOrganizer && contact.UserId.HasValue)
+            .OrderBy(contact => contact.Id).Select(contact => new OrganizerAreaContactInput(contact.UserId, contact.Name)).ToArray(),
+        assignment.Notes,
+    };
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

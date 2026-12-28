@@ -1,3 +1,4 @@
+using Fastasys.Modules.OrganizerAreas.Persistence;
 using Fastasys.Modules.Voting.Persistence;
 using Fastasys.Modules.Outlets.Persistence;
 using Fastasys.ApiService.Modules;
@@ -41,6 +42,8 @@ internal sealed class PostgresTestDatabase(string connectionString, string name)
     internal DbContextOptions<OutletsDbContext> OutletsOptions => ModuleOptions<OutletsDbContext>(OutletsDbContext.HistoryTable);
 
     internal DbContextOptions<VotingDbContext> VotingOptions => ModuleOptions<VotingDbContext>(VotingDbContext.HistoryTable);
+
+    internal DbContextOptions<OrganizerAreasDbContext> OrganizerAreasOptions => ModuleOptions<OrganizerAreasDbContext>(OrganizerAreasDbContext.HistoryTable);
 
     private DbContextOptions<T> ModuleOptions<T>(string historyTable) where T : DbContext
     {
