@@ -1,7 +1,7 @@
 using Fastasys.ApiService.Modules.Signup.Forms;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Services;
+using Fastasys.Modules.Signup;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Data;
@@ -15,7 +15,7 @@ public static class SignupFormSeed
 {
     private const string ResourcePrefix = "Fastasys.ApiService.Data.Seed.Signup.";
 
-    public static void Seed(FastasysDbContext db)
+    public static void Seed(SignupFormData db)
     {
         if (!db.SignupFormPages.Any())
         {
@@ -35,7 +35,7 @@ public static class SignupFormSeed
     /// opening settings or other development data. Partial catalogs require explicit approval to add missing defaults.
     /// </summary>
     public static async Task<(int PagesAdded, int ConfigModulesAdded)> ProvisionAsync(
-        FastasysDbContext db,
+        SignupFormData db,
         CancellationToken ct = default,
         bool addMissing = false
     )

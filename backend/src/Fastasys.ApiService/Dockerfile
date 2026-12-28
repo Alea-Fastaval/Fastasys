@@ -22,6 +22,7 @@ COPY backend/src/Fastasys.Modules.HeroForce/Fastasys.Modules.HeroForce.csproj ba
 COPY backend/src/Fastasys.Modules.Activities/Fastasys.Modules.Activities.csproj backend/src/Fastasys.Modules.Activities/
 COPY backend/src/Fastasys.Modules.Payments/Fastasys.Modules.Payments.csproj backend/src/Fastasys.Modules.Payments/
 COPY backend/src/Fastasys.Modules.Participants/Fastasys.Modules.Participants.csproj backend/src/Fastasys.Modules.Participants/
+COPY backend/src/Fastasys.Modules.Signup/Fastasys.Modules.Signup.csproj backend/src/Fastasys.Modules.Signup/
 COPY backend/tests/Fastasys.Tests/Fastasys.Tests.csproj backend/tests/Fastasys.Tests/
 RUN dotnet restore backend/tests/Fastasys.Tests/Fastasys.Tests.csproj && dotnet tool restore
 
@@ -44,6 +45,7 @@ COPY backend/src/Fastasys.Modules.HeroForce/ backend/src/Fastasys.Modules.HeroFo
 COPY backend/src/Fastasys.Modules.Activities/ backend/src/Fastasys.Modules.Activities/
 COPY backend/src/Fastasys.Modules.Payments/ backend/src/Fastasys.Modules.Payments/
 COPY backend/src/Fastasys.Modules.Participants/ backend/src/Fastasys.Modules.Participants/
+COPY backend/src/Fastasys.Modules.Signup/ backend/src/Fastasys.Modules.Signup/
 COPY backend/tests/Fastasys.Tests/ backend/tests/Fastasys.Tests/
 RUN dotnet build backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --no-restore -c Release
 

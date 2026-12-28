@@ -1,3 +1,4 @@
+using Fastasys.Modules.Signup;
 using Fastasys.ApiService.Modules.Food.Contracts;
 using Microsoft.Extensions.Configuration;
 using Fastasys.ApiService.Data;
@@ -22,6 +23,7 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.AddDbContext<FastasysDbContext>(options => options.UseInMemoryDatabase(databaseName));
+            services.AddScoped(provider => new SignupFormData(provider.GetRequiredService<FastasysDbContext>()));
             InMemoryTicketAssignmentWrites.Register(services);
             services.AddScoped<IFoodSignupWrites, InMemoryFoodSignupWrites>();
             InMemoryWearWrites.Register(services);

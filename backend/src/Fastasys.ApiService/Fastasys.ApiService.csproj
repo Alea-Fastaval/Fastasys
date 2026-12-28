@@ -22,6 +22,7 @@
     <ProjectReference Include="../Fastasys.Modules.Activities/Fastasys.Modules.Activities.csproj" />
     <ProjectReference Include="../Fastasys.Modules.Payments/Fastasys.Modules.Payments.csproj" />
     <ProjectReference Include="../Fastasys.Modules.Participants/Fastasys.Modules.Participants.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Signup/Fastasys.Modules.Signup.csproj" />
     <Using Include="Fastasys.Persistence" />
   </ItemGroup>
   <ItemGroup>
@@ -44,9 +45,4 @@
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- The signup form's seed (SignupFormSeed), built into the assembly instead of published as files -->
-    <Content Remove="Data\Seed\Signup\**\*.json" />
-    <EmbeddedResource Include="Data\Seed\Signup\**\*.json" />
-  </ItemGroup>
 </Project>

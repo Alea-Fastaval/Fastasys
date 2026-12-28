@@ -1,3 +1,4 @@
+using Fastasys.Modules.Signup;
 using Fastasys.ApiService.Modules.Signup.Forms;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -122,7 +123,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
     public void Seed_FillsEachEmptyTableOnce()
     {
         using var db = NewDb();
-        SignupFormSeed.Seed(db);
+        SignupFormSeed.Seed(new SignupFormData(db));
 
         Assert.Equal(SeededPages, db.SignupFormPages.Select(p => p.Key).AsEnumerable().Order(StringComparer.Ordinal));
         Assert.Equal(
@@ -137,7 +138,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         db.SignupConfigModules.Remove(db.SignupConfigModules.Single(m => m.Key == "hero"));
         db.SaveChanges();
 
-        SignupFormSeed.Seed(db);
+        SignupFormSeed.Seed(new SignupFormData(db));
         Assert.Equal(PageJson(), db.SignupFormPages.Single(p => p.Key == "welcome").Definition);
         Assert.False(db.SignupConfigModules.Any(m => m.Key == "hero"));
     }
@@ -414,7 +415,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
     public async Task GetPages_ListsThePagesByOrder()
     {
         using var db = NewDb();
-        SignupFormSeed.Seed(db);
+        SignupFormSeed.Seed(new SignupFormData(db));
 
         var pages = Value(await Controller(db).GetPages(Ct));
 
@@ -514,7 +515,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
     public async Task GetConfig_ListsTheModulesByKey()
     {
         using var db = NewDb();
-        SignupFormSeed.Seed(db);
+        SignupFormSeed.Seed(new SignupFormData(db));
 
         var modules = Value(await Controller(db).GetConfig(Ct));
 
@@ -696,7 +697,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
     private static SignupFormController Controller(FastasysDbContext db, RecordingLogger<SignupFormController>? logger = null) =>
-        new(db, logger ?? new RecordingLogger<SignupFormController>())
+        new(new SignupFormData(db), logger ?? new RecordingLogger<SignupFormController>())
         {
             ControllerContext = new ControllerContext
             {
