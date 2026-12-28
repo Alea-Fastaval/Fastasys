@@ -24,7 +24,7 @@ public class MockNotificationService(ILogger<MockNotificationService> logger) : 
         {
             _sentEmails.Add(msg);
         }
-        logger.LogInformation("MOCK EMAIL sent to {Recipient}: {Subject}", recipientEmail, subject);
+        logger.LogInformation("Mock email simulation recorded; no message sent");
         return Task.CompletedTask;
     }
 
@@ -35,7 +35,7 @@ public class MockNotificationService(ILogger<MockNotificationService> logger) : 
         {
             _sentSms.Add(msg);
         }
-        logger.LogInformation("MOCK SMS sent to {Phone}: {Text}", phoneNumber, messageText);
+        logger.LogInformation("Mock SMS simulation recorded; no message sent");
         return Task.CompletedTask;
     }
 
