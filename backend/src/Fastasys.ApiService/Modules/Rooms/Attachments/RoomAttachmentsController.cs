@@ -1,22 +1,18 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Fastasys.ApiService.Modules.Rooms.Attachments;
-
-public sealed record RoomAttachmentDto(Guid Id, string FileName, string ContentType, int Size, DateTimeOffset UpdatedAt);
 
 [ApiController]
 [Route("api/rooms/{roomId:int}/attachments")]
 [Authorize(Policy = "RoomView")]
 [AuditChanges]
-public sealed class RoomAttachmentsController(FastasysDbContext db) : ControllerBase
+public sealed class RoomAttachmentsController(IRoomAttachments attachments) : ControllerBase
 {
     private const int MaxFile = 8 * 1024 * 1024;
     private const int MaxRequest = MaxFile + 65536;
@@ -25,26 +21,17 @@ public sealed class RoomAttachmentsController(FastasysDbContext db) : Controller
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<RoomAttachmentDto>>> List(int roomId, CancellationToken ct)
     {
-        if (!await db.Rooms.AnyAsync(room => room.Id == roomId, ct))
-            return NotFound();
-
+        var items = await attachments.List(roomId, ct);
+        if (items is null) return NotFound();
         Response.Headers.CacheControl = "private, no-store";
-        return Ok(await db.RoomAttachments.AsNoTracking().Where(file => file.RoomId == roomId)
-            .OrderBy(file => file.FileName).ThenBy(file => file.Id)
-            .Select(file => new RoomAttachmentDto(file.Id, file.FileName, file.ContentType, file.Size, file.UpdatedAt))
-            .ToListAsync(ct));
+        return Ok(items);
     }
 
     [HttpGet("{id:guid}/content")]
     public async Task<IActionResult> Download(int roomId, Guid id, CancellationToken ct)
     {
-        var file = await db.RoomAttachments.AsNoTracking()
-            .Where(item => item.RoomId == roomId && item.Id == id)
-            .Select(item => new { item.FileName, item.ContentType, item.Bytes })
-            .SingleOrDefaultAsync(ct);
-        if (file is null)
-            return NotFound();
-
+        var file = await attachments.Download(roomId, id, ct);
+        if (file is null) return NotFound();
         Response.Headers.CacheControl = "private, no-store";
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
@@ -57,26 +44,13 @@ public sealed class RoomAttachmentsController(FastasysDbContext db) : Controller
     [RequestFormLimits(MultipartBodyLengthLimit = MaxRequest)]
     public async Task<ActionResult<RoomAttachmentDto>> Add(int roomId, [Required] IFormFile file, CancellationToken ct)
     {
-        if (!await db.Rooms.AnyAsync(room => room.Id == roomId, ct))
-            return NotFound();
-
-        var upload = await ReadFile(file, ct);
-        if (upload is null)
-            return BadRequest(new { code = "invalid_room_attachment" });
-
-        var attachment = new RoomAttachment { Id = Guid.NewGuid(), RoomId = roomId };
-        Apply(attachment, upload);
-        db.RoomAttachments.Add(attachment);
-        try
+        var result = await attachments.Add(roomId, () => ReadFile(file, ct), ct);
+        return result.Status switch
         {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
-        {
-            return NotFound();
-        }
-
-        return CreatedAtAction(nameof(Download), new { roomId, id = attachment.Id }, Summary(attachment));
+            RoomOperationStatus.Ok => CreatedAtAction(nameof(Download), new { roomId, id = result.Value!.Id }, result.Value),
+            RoomOperationStatus.Invalid => BadRequest(new { code = result.Error }),
+            _ => NotFound(),
+        };
     }
 
     [HttpPut("{id:guid}")]
@@ -85,40 +59,21 @@ public sealed class RoomAttachmentsController(FastasysDbContext db) : Controller
     [RequestFormLimits(MultipartBodyLengthLimit = MaxRequest)]
     public async Task<ActionResult<RoomAttachmentDto>> Replace(int roomId, Guid id, [Required] IFormFile file, CancellationToken ct)
     {
-        var attachment = await db.RoomAttachments.SingleOrDefaultAsync(item => item.RoomId == roomId && item.Id == id, ct);
-        if (attachment is null)
-            return NotFound();
-
-        // Do not touch the existing record until the replacement has been fully read and validated.
-        var upload = await ReadFile(file, ct);
-        if (upload is null)
-            return BadRequest(new { code = "invalid_room_attachment" });
-
-        Apply(attachment, upload);
-        if (!await db.TrySaveOptimisticAsync(ct))
-            return NotFound();
-
-        return Ok(Summary(attachment));
+        var result = await attachments.Replace(roomId, id, () => ReadFile(file, ct), ct);
+        return result.Status switch
+        {
+            RoomOperationStatus.Ok => Ok(result.Value),
+            RoomOperationStatus.Invalid => BadRequest(new { code = result.Error }),
+            _ => NotFound(),
+        };
     }
 
     [HttpDelete("{id:guid}")]
     [Authorize(Policy = "RoomEdit")]
-    public async Task<IActionResult> Delete(int roomId, Guid id, CancellationToken ct)
-    {
-        var attachment = await db.RoomAttachments.SingleOrDefaultAsync(item => item.RoomId == roomId && item.Id == id, ct);
-        if (attachment is null)
-            return NotFound();
+    public async Task<IActionResult> Delete(int roomId, Guid id, CancellationToken ct) =>
+        (await attachments.Delete(roomId, id, ct)).Status == RoomOperationStatus.Ok ? NoContent() : NotFound();
 
-        db.RoomAttachments.Remove(attachment);
-        if (!await db.TrySaveOptimisticAsync(ct))
-            return NotFound();
-
-        return NoContent();
-    }
-
-    private sealed record Upload(string FileName, string ContentType, byte[] Bytes);
-
-    private static async Task<Upload?> ReadFile(IFormFile file, CancellationToken ct)
+    private static async Task<RoomUpload?> ReadFile(IFormFile file, CancellationToken ct)
     {
         if (file.Length is <= 0 or > MaxFile)
             return null;
@@ -143,7 +98,7 @@ public sealed class RoomAttachmentsController(FastasysDbContext db) : Controller
             ".txt" when IsUtf8Text(bytes) => "text/plain",
             _ => null,
         };
-        return contentType is null ? null : new Upload(fileName, contentType, bytes);
+        return contentType is null ? null : new RoomUpload(fileName, contentType, bytes);
     }
 
     private static bool IsImage(ReadOnlySpan<byte> bytes, string contentType)
@@ -185,15 +140,4 @@ public sealed class RoomAttachmentsController(FastasysDbContext db) : Controller
         }
     }
 
-    private static void Apply(RoomAttachment attachment, Upload file)
-    {
-        attachment.FileName = file.FileName;
-        attachment.ContentType = file.ContentType;
-        attachment.Bytes = file.Bytes;
-        attachment.Size = file.Bytes.Length;
-        attachment.UpdatedAt = DateTimeOffset.UtcNow;
-    }
-
-    private static RoomAttachmentDto Summary(RoomAttachment file) =>
-        new(file.Id, file.FileName, file.ContentType, file.Size, file.UpdatedAt);
 }

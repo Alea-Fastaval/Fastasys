@@ -24,18 +24,8 @@ public class ActivitySchedulesTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static FastasysDbContext CreateDbContext()
-    {
-        var options = new DbContextOptionsBuilder<FastasysDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-        var context = new FastasysDbContext(options);
-        context.Database.EnsureCreated();
-        return context;
-    }
-
     private static ActivitiesController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db));
+        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db), ActivityModuleTestServices.Catalog(db), ActivityModuleTestServices.Schedules(db));
 
     private static async Task<Activity> AddActivityAsync(FastasysDbContext db, string title = "Testscenarie")
     {
@@ -53,10 +43,11 @@ public class ActivitySchedulesTests
         return room;
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSchedule_StoresTimesInUtc_AndMeetingRoom()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
 
@@ -64,7 +55,7 @@ public class ActivitySchedulesTests
 
         var created = Assert.IsType<CreatedAtActionResult>(result.Result);
         var dto = Assert.IsType<ScheduleDto>(created.Value);
-        var stored = await db.Schedules.SingleAsync(Ct);
+        var stored = await db.Schedules.AsNoTracking().SingleAsync(Ct);
         Assert.Equal(new DateTime(2027, 3, 24, 9, 0, 0, DateTimeKind.Utc), stored.StartTime);
         Assert.Equal(DateTimeKind.Utc, stored.StartTime.Kind);
         Assert.Equal(new DateTime(2027, 3, 24, 13, 0, 0, DateTimeKind.Utc), stored.EndTime);
@@ -74,10 +65,11 @@ public class ActivitySchedulesTests
         Assert.Empty(dto.Runs);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateSchedule_PreservesTheOccurrenceAndItsTeamsAndAddsAndClearsBlocks()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
         var schedule = new Schedule { Activity = activity, StartTime = Start.UtcDateTime, EndTime = End.UtcDateTime };
@@ -108,10 +100,11 @@ public class ActivitySchedulesTests
         Assert.Equal(run.Id, (await db.Runs.SingleAsync(Ct)).Id);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task BriefingUsesSeparateRoomAndSurvivesLegacyUpdateUntilExplicitlyCleared()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var meeting = await AddRoomAsync(db, "Fælles mødested");
         var briefing = await AddRoomAsync(db, "Briefingrum");
@@ -140,10 +133,11 @@ public class ActivitySchedulesTests
         Assert.Equal(meeting.Id, clearedDto.RoomId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateAndUpdateSchedule_RejectUnbookableMeetingAndBriefingRooms()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var bookable = await AddRoomAsync(db);
         var unavailable = await AddRoomAsync(db, "Ikke bookbar");
@@ -170,10 +164,11 @@ public class ActivitySchedulesTests
         Assert.Null(stored.BriefingRoomId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task RejectsMissingBriefingFieldsAndBriefingsAtOrAfterTheOccurrence()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
         var controller = CreateController(db);
@@ -184,12 +179,13 @@ public class ActivitySchedulesTests
         Assert.Empty(await db.Schedules.ToListAsync(Ct));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSchedule_AcrossTheSwitchToSummerTime_StoresTheRealInstants()
     {
         // Fastaval 2027: Saturday 27 March 23:00 (UTC+1) to Sunday 28 March 04:00 (UTC+2). The clocks go from 02:00
         // to 03:00 in between, so the schedule is four hours long, not five.
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var start = new DateTimeOffset(2027, 3, 27, 23, 0, 0, TimeSpan.FromHours(1));
         var end = new DateTimeOffset(2027, 3, 28, 4, 0, 0, TimeSpan.FromHours(2));
@@ -197,17 +193,18 @@ public class ActivitySchedulesTests
         var result = await CreateController(db).CreateSchedule(activity.Id, new CreateScheduleDto(start, end, null));
 
         Assert.IsType<CreatedAtActionResult>(result.Result);
-        var stored = await db.Schedules.SingleAsync(Ct);
+        var stored = await db.Schedules.AsNoTracking().SingleAsync(Ct);
         Assert.Equal(new DateTime(2027, 3, 27, 22, 0, 0, DateTimeKind.Utc), stored.StartTime);
         Assert.Equal(new DateTime(2027, 3, 28, 2, 0, 0, DateTimeKind.Utc), stored.EndTime);
         Assert.Equal(TimeSpan.FromHours(4), stored.EndTime - stored.StartTime);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSchedule_SameInstantsWithOtherOffsets_IsADuplicate()
     {
         // 01:00 UTC on 28 March 2027 is 03:00 summer time; the check compares instants, not wall-clock times
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var controller = CreateController(db);
         await controller.CreateSchedule(activity.Id, new CreateScheduleDto(
@@ -224,13 +221,14 @@ public class ActivitySchedulesTests
         Assert.Single(db.Schedules);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSchedule_RefreshesActivityUpdatedAt()
     {
         // The previous system sets aktiviteter.updated when a schedule is created
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
-        var old = DateTimeOffset.UtcNow.AddDays(-3);
+        var old = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
         activity.UpdatedAt = old;
         await db.SaveChangesAsync(Ct);
 
@@ -240,27 +238,29 @@ public class ActivitySchedulesTests
         Assert.True(stored.UpdatedAt > old);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(null)]
     [InlineData(0)]
     public async Task CreateSchedule_NoRoomOrZero_MeansNoMeetingRoom(int? roomId)
     {
         // The previous system stores intval(lokale_id); 0 shows "Mødested: spørg venligst i informationen."
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
 
         var result = await CreateController(db).CreateSchedule(activity.Id, new CreateScheduleDto(Start, End, roomId));
 
         Assert.IsType<CreatedAtActionResult>(result.Result);
-        Assert.Null((await db.Schedules.SingleAsync(Ct)).RoomId);
+        Assert.Null((await db.Schedules.AsNoTracking().SingleAsync(Ct)).RoomId);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(0)]
     [InlineData(-1)]
     public async Task CreateSchedule_StartMustBeBeforeEnd(int hoursAfterStart)
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
 
         var result = await CreateController(db).CreateSchedule(activity.Id, new CreateScheduleDto(Start, Start.AddHours(hoursAfterStart), null));
@@ -269,10 +269,11 @@ public class ActivitySchedulesTests
         Assert.Empty(db.Schedules);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSchedule_RequiresStartAndEnd()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var controller = CreateController(db);
 
@@ -281,11 +282,12 @@ public class ActivitySchedulesTests
         Assert.Empty(db.Schedules);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSchedule_SameStartAndEndTwice_IsRefused()
     {
         // The previous system checks for an existing afvikling with the same aktivitet_id, start and slut
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var controller = CreateController(db);
         await controller.CreateSchedule(activity.Id, new CreateScheduleDto(Start, End, null));
@@ -296,10 +298,11 @@ public class ActivitySchedulesTests
         Assert.Single(db.Schedules);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSchedule_OverlappingButDifferentTimes_IsAllowed()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var controller = CreateController(db);
         await controller.CreateSchedule(activity.Id, new CreateScheduleDto(Start, End, null));
@@ -310,10 +313,11 @@ public class ActivitySchedulesTests
         Assert.Equal(2, db.Schedules.Count());
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSchedule_SameTimesForAnotherActivity_IsAllowed()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var first = await AddActivityAsync(db, "Første");
         var second = await AddActivityAsync(db, "Anden");
         var controller = CreateController(db);
@@ -324,10 +328,11 @@ public class ActivitySchedulesTests
         Assert.IsType<CreatedAtActionResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSchedule_UnknownRoom_IsRefused()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
 
         var result = await CreateController(db).CreateSchedule(activity.Id, new CreateScheduleDto(Start, End, 999));
@@ -336,20 +341,22 @@ public class ActivitySchedulesTests
         Assert.Empty(db.Schedules);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateSchedule_UnknownActivity_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
 
         var result = await CreateController(db).CreateSchedule(999, new CreateScheduleDto(Start, End, null));
 
         Assert.IsType<NotFoundObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task GetSchedules_OrdersByStart_WithRunsByNumberAndTheirSeats()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db, "Spillelokale");
         var late = new Schedule { ActivityId = activity.Id, StartTime = Start.UtcDateTime.AddDays(1), EndTime = End.UtcDateTime.AddDays(1) };
@@ -380,10 +387,11 @@ public class ActivitySchedulesTests
         Assert.Empty(schedules[1].Runs);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task GetSchedules_UnknownActivity_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
 
         var result = await CreateController(db).GetSchedules(999);
 
@@ -415,10 +423,11 @@ public class ActivitySchedulesTests
     private static async Task<Schedule> ReloadAsync(FastasysDbContext db, int scheduleId) =>
         await db.Schedules.AsNoTracking().SingleAsync(s => s.Id == scheduleId, Ct);
 
-    [Fact]
+    [PostgresFact]
     public async Task GetSchedule_ReturnsTheSchedule_WithItsRuns()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End, room.Id);
@@ -437,10 +446,11 @@ public class ActivitySchedulesTests
         Assert.Equal(1, Assert.Single(dto.Runs).Number);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task GetSchedule_UnknownOrOfAnotherActivity_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var other = await AddActivityAsync(db, "Anden");
         var schedule = await AddScheduleAsync(db, activity, Start, End);
@@ -450,10 +460,11 @@ public class ActivitySchedulesTests
         Assert.IsType<NotFoundObjectResult>((await controller.GetSchedule(other.Id, schedule.Id)).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateSchedule_ChangesTimesAndMeetingRoom_StoredInUtc()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var oldRoom = await AddRoomAsync(db, "Gammelt lokale");
         var newRoom = await AddRoomAsync(db, "Nyt lokale");
@@ -471,14 +482,15 @@ public class ActivitySchedulesTests
         Assert.Equal(stored.StartTime, dto.StartTime);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateSchedule_RefreshesActivityUpdatedAt()
     {
         // The previous system sets aktiviteter.updated when a schedule is updated
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
-        var old = DateTimeOffset.UtcNow.AddDays(-3);
+        var old = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
         activity.UpdatedAt = old;
         await db.SaveChangesAsync(Ct);
 
@@ -488,13 +500,14 @@ public class ActivitySchedulesTests
         Assert.True(stored.UpdatedAt > old);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(null)]
     [InlineData(0)]
     public async Task UpdateSchedule_NoRoomOrZero_RemovesTheMeetingRoom(int? roomId)
     {
         // The previous system stores intval(lokale_id)
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End, room.Id);
@@ -505,11 +518,12 @@ public class ActivitySchedulesTests
         Assert.Null((await ReloadAsync(db, schedule.Id)).RoomId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateSchedule_KeepingItsOwnTimes_IsAllowed()
     {
         // The previous system looks for another afvikling (id != this one) with the same aktivitet_id, start and slut
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
@@ -520,10 +534,11 @@ public class ActivitySchedulesTests
         Assert.Equal(room.Id, (await ReloadAsync(db, schedule.Id)).RoomId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateSchedule_ToTheTimesOfAnotherScheduleOfTheActivity_IsRefused()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         await AddScheduleAsync(db, activity, NewStart, NewEnd);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
@@ -534,10 +549,11 @@ public class ActivitySchedulesTests
         Assert.Equal(Start.UtcDateTime, (await ReloadAsync(db, schedule.Id)).StartTime);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateSchedule_ToTheTimesOfAnotherActivitysSchedule_IsAllowed()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var other = await AddActivityAsync(db, "Anden");
         await AddScheduleAsync(db, other, NewStart, NewEnd);
@@ -548,12 +564,13 @@ public class ActivitySchedulesTests
         Assert.IsType<OkObjectResult>(result.Result);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(0)]
     [InlineData(-1)]
     public async Task UpdateSchedule_StartMustBeBeforeEnd(int hoursAfterStart)
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
 
@@ -563,10 +580,11 @@ public class ActivitySchedulesTests
         Assert.Equal(Start.UtcDateTime, (await ReloadAsync(db, schedule.Id)).StartTime);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateSchedule_RequiresStartAndEnd()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
         var controller = CreateController(db);
@@ -576,10 +594,11 @@ public class ActivitySchedulesTests
         Assert.Equal(End.UtcDateTime, (await ReloadAsync(db, schedule.Id)).EndTime);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateSchedule_UnknownRoom_IsRefused()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End, room.Id);
@@ -590,10 +609,11 @@ public class ActivitySchedulesTests
         Assert.Equal(room.Id, (await ReloadAsync(db, schedule.Id)).RoomId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateSchedule_UnknownOrOfAnotherActivity_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var other = await AddActivityAsync(db, "Anden");
         var schedule = await AddScheduleAsync(db, activity, Start, End);
@@ -604,11 +624,12 @@ public class ActivitySchedulesTests
         Assert.Equal(Start.UtcDateTime, (await ReloadAsync(db, schedule.Id)).StartTime);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateSchedule_KeepsTheRunsAndTheirRooms()
     {
         // The previous system only updates the afvikling row; its hold keep their numbers and rooms
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End, room.Id);
@@ -624,10 +645,11 @@ public class ActivitySchedulesTests
         Assert.Equal(NewStart.UtcDateTime, runDto.StartTime);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task DeleteSchedule_WithoutRuns_DeletesIt()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
         var other = await AddScheduleAsync(db, activity, NewStart, NewEnd);
@@ -638,11 +660,12 @@ public class ActivitySchedulesTests
         Assert.Equal(other.Id, (await db.Schedules.AsNoTracking().SingleAsync(Ct)).Id);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task DeleteSchedule_WithRuns_IsRefused_AndKeepsEverything()
     {
         // The previous system: the hold foreign key has no ON DELETE CASCADE, so the delete fails and nothing is removed
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var room = await AddRoomAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
@@ -655,11 +678,12 @@ public class ActivitySchedulesTests
         Assert.Single(db.Runs);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task DeleteSchedule_WithSignupWishes_IsRefused_AndSaysWhy()
     {
         // The previous system: deltagere_tilmeldinger's foreign key has no ON DELETE CASCADE either (agreed 2026-11-13)
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
         db.Participants.Add(new Participant { Id = 1, FirstName = "Testa", LastName = "Testesen" });
@@ -701,14 +725,15 @@ public class ActivitySchedulesTests
         Assert.Equal(ballot.CodeHash, (await voting.ScenarioBallots.AsNoTracking().SingleAsync(row => row.ScheduleId == schedule.Id, Ct)).CodeHash);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task DeleteSchedule_DoesNotTouchActivityUpdatedAt()
     {
         // The previous system deleteAfvikling, unlike opretAfvikling and updateAfvikling, doesn't set aktiviteter.updated
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var schedule = await AddScheduleAsync(db, activity, Start, End);
-        var old = DateTimeOffset.UtcNow.AddDays(-3);
+        var old = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
         activity.UpdatedAt = old;
         await db.SaveChangesAsync(Ct);
 
@@ -717,10 +742,11 @@ public class ActivitySchedulesTests
         Assert.Equal(old, (await db.Activities.AsNoTracking().SingleAsync(Ct)).UpdatedAt);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task DeleteSchedule_UnknownOrOfAnotherActivity_ReturnsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
         var activity = await AddActivityAsync(db);
         var other = await AddActivityAsync(db, "Anden");
         var schedule = await AddScheduleAsync(db, activity, Start, End);

@@ -1,5 +1,4 @@
 using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Modules.Food.Persistence;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,39 +6,28 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Food.Distribution;
 
-public record FoodPortionRequest(Guid RequestId, int ParticipantId, int FoodTypeId);
-public record FoodTransferRequest(int BuyerId);
 public record FoodParticipantDto(int Id, string Name, IReadOnlyList<FoodParticipantOrder> Orders);
-public record FoodParticipantOrder(int FoodTypeId, int Ordered, int HandedOut, int Offered)
-{
-    public int Remaining => Ordered - HandedOut - Offered;
-}
-
 public record FoodOfferDto(Guid Id, int ParticipantId, string ParticipantName, int FoodTypeId);
 
 [ApiController]
 [Route("api/food/servings/{servingId:int}")]
-public class FoodOperationsController(FastasysDbContext db, PortionOperations portions, IParticipantEligibility participants) : ControllerBase
+public class FoodOperationsController(FastasysDbContext db, IPortionOperations portions, IParticipantEligibility participants) : ControllerBase
 {
     [HttpGet("participants/{lookup}")]
     [Authorize(Policy = "FoodParticipantLookup")]
     public async Task<ActionResult<FoodParticipantDto>> GetParticipant(int servingId, string lookup, CancellationToken ct)
     {
-        var serving = await FoodOrders.GetServing(db, servingId, ct);
-        if (serving is null) return NotFound(new { code = "servingNotFound" });
+        var servingDate = await db.FoodServings.AsNoTracking().Where(s => s.Id == servingId).Select(s => (DateOnly?)s.Date).SingleOrDefaultAsync(ct);
+        if (servingDate is null) return NotFound(new { code = "servingNotFound" });
 
-        var number = ParticipantBadge.IdFromBarcode(lookup, serving.Date.Year) ??
+        var number = ParticipantBadge.IdFromBarcode(lookup, servingDate.Value.Year) ??
             (int.TryParse(lookup, out var participantId) ? participantId : 0);
         if (number is <= 0 or > int.MaxValue) return NotFound(new { code = "participantNotFound" });
         var participant = await participants.ReadActiveIdentityAsync((int)number, ct);
         if (participant is null) return NotFound(new { code = "participantNotFound" });
 
-        var orders = await FoodOrders.ForServing(db, serving)
-            .Where(item => item.ParticipantId == number && item.Quantity > 0)
-            .OrderBy(item => item.FoodTypeId)
-            .Select(item => new FoodParticipantOrder(item.FoodTypeId, item.Quantity,
-                item.Handouts.Count(h => h.UndoneAt == null), item.Offers.Count(o => o.ClosedAt == null)))
-            .ToListAsync(ct);
+        var orders = await portions.ReadParticipantOrdersAsync(servingId, participant.Id, ct);
+        if (orders is null) return NotFound(new { code = "servingNotFound" });
         return new FoodParticipantDto(participant.Id, participant.Name, orders);
     }
 

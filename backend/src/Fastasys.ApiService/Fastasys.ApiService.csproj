@@ -12,6 +12,17 @@
     <ProjectReference Include="../Fastasys.Modules.Outlets/Fastasys.Modules.Outlets.csproj" />
     <ProjectReference Include="../Fastasys.Modules.Voting/Fastasys.Modules.Voting.csproj" />
     <ProjectReference Include="../Fastasys.Modules.OrganizerAreas/Fastasys.Modules.OrganizerAreas.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Finance/Fastasys.Modules.Finance.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Tickets/Fastasys.Modules.Tickets.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Food/Fastasys.Modules.Food.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Wear/Fastasys.Modules.Wear.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Rooms/Fastasys.Modules.Rooms.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Lodging/Fastasys.Modules.Lodging.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.HeroForce/Fastasys.Modules.HeroForce.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Activities/Fastasys.Modules.Activities.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Payments/Fastasys.Modules.Payments.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Participants/Fastasys.Modules.Participants.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Signup/Fastasys.Modules.Signup.csproj" />
     <Using Include="Fastasys.Persistence" />
   </ItemGroup>
   <ItemGroup>
@@ -34,9 +45,4 @@
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- The signup form's seed (SignupFormSeed), built into the assembly instead of published as files -->
-    <Content Remove="Data\Seed\Signup\**\*.json" />
-    <EmbeddedResource Include="Data\Seed\Signup\**\*.json" />
-  </ItemGroup>
 </Project>

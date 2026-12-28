@@ -62,7 +62,7 @@ public class SignupSubmissionsTests(TestWebApplicationFactory factory) : IClassF
         new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
     private static SignupSubmissionsController Controller(FastasysDbContext db, ListLogger logger) =>
-        new(db, logger)
+        new(new SignupSubmissionTestServices(db), logger)
         {
             ControllerContext = new ControllerContext
             {

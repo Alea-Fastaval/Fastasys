@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Food.Contracts;
@@ -29,8 +30,8 @@ public sealed class FoodSignupWritePostgresTests
         async Task Stage(FastasysDbContext db, IReadOnlyCollection<FoodOrderKey> wanted)
         {
             var reviewed = await db.ParticipantFoods.Include(o => o.FoodType).Where(o => o.ParticipantId == participantId).ToListAsync(ct);
-            ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(db).StageReviewedOrders(participantId,
-                reviewed.Select(o => new FoodOrderKey(o.FoodTypeId, o.Date)).ToArray(), wanted);
+            await ParticipantModuleTestServices.Resolve<IFoodSignupWrites>(db).WriteReviewedOrdersAsync(participantId,
+                reviewed.Select(o => new FoodOrderKey(o.FoodTypeId, o.Date)).ToArray(), wanted, db.Database.CurrentTransaction?.GetDbTransaction(), ct);
             await db.SaveChangesAsync(ct);
         }
         await using (var rejected = new FastasysDbContext(database.Options))
@@ -43,7 +44,9 @@ public sealed class FoodSignupWritePostgresTests
         {
             var facts = ParticipantModuleTestServices.Resolve<IParticipantFoodPriceFacts>(confirmed);
             Assert.Equal(80, MealPriceRules.Food(await facts.ReadPricesAsync(participantId, ct), false));
+            await using var transaction = await confirmed.Database.BeginTransactionAsync(ct);
             await Stage(confirmed, [new(keptId, storedDay), new(newId, storedDay), new(newId, storedDay)]);
+            await transaction.CommitAsync(ct);
         }
         await using var verify = new FastasysDbContext(database.Options);
         var rows = await verify.ParticipantFoods.AsNoTracking().Where(o => o.ParticipantId == participantId).ToDictionaryAsync(o => o.FoodTypeId, ct);

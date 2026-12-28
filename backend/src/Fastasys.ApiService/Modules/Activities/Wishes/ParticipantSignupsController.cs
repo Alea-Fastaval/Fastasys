@@ -9,6 +9,7 @@ using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Fastasys.ApiService.Modules.Activities.Wishes;
 
@@ -74,11 +75,13 @@ public class ParticipantSignupsController : ControllerBase
 
     private readonly FastasysDbContext _db;
     private readonly ILogger<ParticipantSignupsController> _logger;
+    private readonly IActivityWishWrites _writes;
 
-    public ParticipantSignupsController(FastasysDbContext db, ILogger<ParticipantSignupsController> logger)
+    public ParticipantSignupsController(FastasysDbContext db, ILogger<ParticipantSignupsController> logger, IActivityWishWrites writes)
     {
         _db = db;
         _logger = logger;
+        _writes = writes;
     }
 
     [HttpGet]
@@ -137,7 +140,7 @@ public class ParticipantSignupsController : ControllerBase
             .ToDictionaryAsync(s => s.Id);
         if (schedules.Count != scheduleIds.Count) return BadRequest(new { message = "Unknown schedule" });
 
-        var current = await _db.ScheduleSignups.Where(s => s.ParticipantId == participantId).ToListAsync();
+        var current = await _db.ScheduleSignups.AsNoTracking().Where(s => s.ParticipantId == participantId).ToListAsync();
         var isNew = (ParticipantSignupChoiceDto c) => !current.Any(s => s.ScheduleId == c.ScheduleId && s.Role == c.Role);
         if (choices.Any(c => isNew(c) && !SignupRules.CanWish(c.Role, schedules[c.ScheduleId].GameMastersPerTeam)))
         {
@@ -146,31 +149,10 @@ public class ParticipantSignupsController : ControllerBase
 
         if (choices.Any(c => isNew(c) && schedules[c.ScheduleId].IsCancelled)) return Conflict(Cancelled);
 
-        foreach (var signup in current)
-        {
-            var choice = choices.FirstOrDefault(c => c.ScheduleId == signup.ScheduleId && c.Role == signup.Role);
-            if (choice == null)
-            {
-                _db.ScheduleSignups.Remove(signup);
-            }
-            else
-            {
-                signup.Priority = choice.Priority;
-            }
-        }
-
-        foreach (var choice in choices.Where(isNew))
-        {
-            _db.ScheduleSignups.Add(new ScheduleSignup
-            {
-                ParticipantId = participantId,
-                ScheduleId = choice.ScheduleId,
-                Role = choice.Role,
-                Priority = choice.Priority
-            });
-        }
-
-        if (!await TrySaveAsync()) return Conflict(new { message = "Could not update the participant's signups" });
+        if (!await TrySaveAsync(() => _writes.ReplaceAsync(participantId,
+            current.Select(row => new ReviewedActivityWish(row.ScheduleId, row.Role)).ToArray(),
+            choices.Select(row => new ActivitySignupWish(row.ScheduleId, row.Role, row.Priority)).ToArray(), transaction?.GetDbTransaction())))
+            return Conflict(new { message = "Could not update the participant's signups" });
         if (transaction != null) await transaction.CommitAsync();
 
         _logger.LogInformation("Participant {ParticipantId}'s signups updated by user {UserId}", participantId, CurrentUserId());
@@ -192,7 +174,7 @@ public class ParticipantSignupsController : ControllerBase
         var (participant, refusal) = await LoadParticipantAsync(participantId);
         if (participant == null) return refusal!;
 
-        var signup = await _db.ScheduleSignups.FirstOrDefaultAsync(s => s.ParticipantId == participantId && s.ScheduleId == scheduleId && s.Role == role);
+        var signup = await _db.ScheduleSignups.AsNoTracking().FirstOrDefaultAsync(s => s.ParticipantId == participantId && s.ScheduleId == scheduleId && s.Role == role);
         if (signup == null) return NotFound(NotSignedUp);
 
         // Cancelling a schedule takes the same lock, so it can't happen between the check below and the save
@@ -210,16 +192,10 @@ public class ParticipantSignupsController : ControllerBase
                 return Conflict(AlreadySignedUp);
             }
 
-            // The schedule and role are the key, so the wish is replaced
-            _db.ScheduleSignups.Remove(signup);
-            _db.ScheduleSignups.Add(new ScheduleSignup { ParticipantId = participantId, ScheduleId = dto.ScheduleId, Role = dto.Role, Priority = priority });
-        }
-        else
-        {
-            signup.Priority = priority;
         }
 
-        if (!await TrySaveAsync()) return Conflict(AlreadySignedUp);
+        if (!await TrySaveAsync(() => _writes.UpdateAsync(participantId, new(scheduleId, role), new(dto.ScheduleId, dto.Role, priority), transaction?.GetDbTransaction())))
+            return Conflict(AlreadySignedUp);
         if (transaction != null) await transaction.CommitAsync();
 
         _logger.LogInformation("Participant {ParticipantId}'s signup for schedule {ScheduleId} updated by user {UserId}", participantId, dto.ScheduleId, CurrentUserId());
@@ -247,18 +223,13 @@ public class ParticipantSignupsController : ControllerBase
         var (participant, refusal) = await LoadParticipantAsync(participantId);
         if (participant == null) return refusal!;
 
-        var wishes = await _db.ScheduleSignups
+        var wishes = await _db.ScheduleSignups.AsNoTracking()
             .Where(s => s.ParticipantId == participantId && s.Role == RunSeatRole.Player && scheduleIds.Contains(s.ScheduleId))
             .ToListAsync();
         if (wishes.Count != scheduleIds.Count) return NotFound(NotSignedUp);
 
         var priorities = SignupRules.PrioritiesInOrder(scheduleIds.Count);
-        for (var i = 0; i < scheduleIds.Count; i++)
-        {
-            wishes.Single(s => s.ScheduleId == scheduleIds[i]).Priority = priorities[i];
-        }
-
-        await _db.SaveChangesAsync();
+        await _writes.UpdatePrioritiesAsync(participantId, scheduleIds.Select((id, i) => new ActivitySignupWish(id, RunSeatRole.Player, priorities[i])).ToArray());
 
         _logger.LogInformation("Participant {ParticipantId}'s signup priorities updated by user {UserId}", participantId, CurrentUserId());
         return NoContent();
@@ -273,11 +244,10 @@ public class ParticipantSignupsController : ControllerBase
         var (participant, refusal) = await LoadParticipantAsync(participantId);
         if (participant == null) return refusal!;
 
-        var signup = await _db.ScheduleSignups.FirstOrDefaultAsync(s => s.ParticipantId == participantId && s.ScheduleId == scheduleId && s.Role == role);
+        var signup = await _db.ScheduleSignups.AsNoTracking().FirstOrDefaultAsync(s => s.ParticipantId == participantId && s.ScheduleId == scheduleId && s.Role == role);
         if (signup == null) return NotFound(NotSignedUp);
 
-        _db.ScheduleSignups.Remove(signup);
-        await _db.SaveChangesAsync();
+        await _writes.DeleteAsync(participantId, new(scheduleId, role));
 
         _logger.LogInformation("Participant {ParticipantId}'s signup for schedule {ScheduleId} removed by user {UserId}", participantId, scheduleId, CurrentUserId());
         return NoContent();
@@ -292,11 +262,11 @@ public class ParticipantSignupsController : ControllerBase
         return (participant, null);
     }
 
-    private async Task<bool> TrySaveAsync()
+    private static async Task<bool> TrySaveAsync(Func<Task> write)
     {
         try
         {
-            await _db.SaveChangesAsync();
+            await write();
             return true;
         }
         catch (DbUpdateException)

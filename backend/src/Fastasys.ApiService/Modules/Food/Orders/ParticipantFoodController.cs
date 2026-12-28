@@ -49,7 +49,7 @@ public record UpdateParticipantFoodDto(IReadOnlyList<ParticipantFoodOrderFieldsD
 [ApiController]
 [Route("api/participants/{participantId:int}/food")]
 [Authorize(Policy = "FoodOrdering")]
-public class ParticipantFoodController(FastasysDbContext db, ReplaceParticipantOrders replace, IParticipantEligibility participants, ILogger<ParticipantFoodController> logger) : ControllerBase
+public class ParticipantFoodController(FastasysDbContext db, IReplaceParticipantOrders replace, IParticipantEligibility participants, ILogger<ParticipantFoodController> logger) : ControllerBase
 {
     private const string NotFoundMessage = "Participant not found";
 

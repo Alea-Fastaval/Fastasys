@@ -9,12 +9,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.Tests;
 
-public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
+public class RoomsTests(PostgresHttpFixture fixture) : IClassFixture<PostgresHttpFixture>
 {
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory => fixture.Factory;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly RoomFieldsDto Fields = new(" B34 ", " Skolen ", 30, " Projektor ");
 
-    [Fact]
+    [PostgresFact]
     public async Task AnonymousRequestsCannotReadOrWriteEitherRoomEndpoint()
     {
         using var client = factory.CreateClient();
@@ -25,7 +27,7 @@ public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestW
         await AssertWritesDenied(client, HttpStatusCode.Unauthorized);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData("room_view")]
     [InlineData("room_map_edit")]
     public async Task RoomViewAndMapEditDoNotGrantRoomWrites(string privilege)
@@ -36,7 +38,7 @@ public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestW
         await AssertWritesDenied(client, HttpStatusCode.Forbidden);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task ActivityEditorsStillGetBookingChoicesButNotTheRoomDirectory()
     {
         using (var roomEditor = await new TestHelper(factory).CreateClientWithPrivilegeAsync("room_edit"))
@@ -55,7 +57,7 @@ public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestW
         Assert.False(chosen.TryGetProperty("description", out _));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task RoomEditorCreatesUpdatesSeesAndDeletesAnUnusedRoom()
     {
         using var client = await new TestHelper(factory).CreateClientWithPrivilegeAsync("room_edit");
@@ -83,7 +85,7 @@ public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestW
         Assert.Equal(HttpStatusCode.NotFound, updateDeleted.StatusCode);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task RejectsInvalidFieldsWithoutMutatingTheRoom()
     {
         using var client = await new TestHelper(factory).CreateClientWithPrivilegeAsync("room_edit");
@@ -110,7 +112,7 @@ public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestW
         Assert.Contains(rooms, item => room with { Attributes = [] } == item with { Attributes = [] });
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(0, 9999)]
     [InlineData(9999, 0)]
     public async Task OrdinaryAndSleepingCapacitiesAcceptBothFourDigitBoundaries(int capacity, int sleepingCapacity)
@@ -135,7 +137,7 @@ public class RoomsTests(TestWebApplicationFactory factory) : IClassFixture<TestW
         Assert.Equal(capacity, saved.SleepingCapacity);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task RefusesToDeleteRoomUsedByARunOrByASchedule(bool hasRun)

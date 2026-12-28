@@ -1,3 +1,5 @@
+using Fastasys.Modules.Signup;
+using Fastasys.Modules.Signup.Persistence;
 using Fastasys.ApiService.Modules.Signup.Public;
 using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Modules.Wear.Contracts;
@@ -23,8 +25,9 @@ public class SignupFormStructurePostgresTests
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
-        SignupFormSeed.Seed(db);
-        var admin = new SignupFormController(db, NullLogger<SignupFormController>.Instance);
+        await using var owner = new SignupDbContext(database.SignupOptions);
+        SignupFormSeed.Seed(new SignupFormData(owner));
+        var admin = new SignupFormController(new SignupFormData(owner), NullLogger<SignupFormController>.Instance);
         var before = Value(await admin.GetPages(Ct));
         var practical = await db.SignupFormPages.AsNoTracking().SingleAsync(page => page.Key == "practical", Ct);
         var practicalDefinition = JsonNode.Parse(practical.Definition)!.AsObject();
@@ -53,7 +56,8 @@ public class SignupFormStructurePostgresTests
         Assert.IsType<ConflictObjectResult>((await admin.UpdatePageOrder(new(ordered), Ct)).Result);
 
         await using var readDb = new FastasysDbContext(database.Options);
-        var readAdmin = new SignupFormController(readDb, NullLogger<SignupFormController>.Instance);
+        await using var readOwner = new SignupDbContext(database.SignupOptions);
+        var readAdmin = new SignupFormController(new SignupFormData(readOwner), NullLogger<SignupFormController>.Instance);
         Assert.Equal(reordered, Value(await readAdmin.GetPages(Ct)));
         var after = await readDb.SignupFormPages.AsNoTracking().SingleAsync(page => page.Key == "practical", Ct);
         Assert.Equal(practical.Revision + 1, after.Revision);

@@ -1,3 +1,5 @@
+using Fastasys.ApiService.ReadProjections.Signup;
+using Fastasys.Modules.Signup;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Signup.Evaluation;
 using Fastasys.ApiService.Modules.Signup.Load;
@@ -11,8 +13,13 @@ namespace Fastasys.ApiService.Modules.Signup;
 internal static class SignupModule
 {
     internal static IServiceCollection AddSignupModule(this IServiceCollection services) => services
+        .AddSignupPersistence()
         .AddScoped<SignupStatusReader>()
         .AddScoped<SignupSettingsOperations>()
+        .AddScoped<SignupRegistrationSummary>()
+        .AddScoped<SignupConfirmationCapture>()
+        .AddScoped<SignupConfirmationProcessor>()
+        .AddHostedService<SignupConfirmationWorker>()
         .AddScoped<SignupParticipantSnapshot>()
         .AddScoped<SignupIdentity>()
         .AddScoped<SignupEvaluation>()

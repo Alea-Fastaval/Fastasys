@@ -1,3 +1,14 @@
+using Fastasys.ApiService.Modules.Signup.Confirmation;
+using SignupDbContext = Fastasys.Modules.Signup.Persistence.SignupDbContext;
+using Fastasys.Modules.Signup.Submissions;
+using Fastasys.ApiService.Workflows.Signup;
+using Fastasys.ApiService.Modules.Communications.Contracts;
+using Fastasys.ApiService.Modules.Signup.Evaluation;
+using Fastasys.ApiService.Modules.Signup.Review;
+using Fastasys.ApiService.Modules.Payments.Hosted;
+using Fastasys.Modules.Payments.Hosted;
+using PaymentsDbContext = Fastasys.Modules.Payments.Persistence.PaymentsDbContext;
+using Fastasys.ApiService.ReadProjections.Payments;
 using Fastasys.ApiService.Modules.Activities.Schedules;
 using Fastasys.ApiService.Modules.Signup.Settings;
 using Fastasys.ApiService.Modules.Signup.Public;
@@ -284,9 +295,9 @@ public class SignupConfirmTests
         Assert.NotNull(capability);
         Assert.Equal(response.Info!.Id, capability.ParticipantId);
 
-        var preview = await new PublicPaymentsController(db, links,
+        var preview = await new PublicPaymentsController(new ParticipantCheckoutFacts(db,
             ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db),
-            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db)).Preview(
+            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), clock), links).Preview(
             new PublicPaymentRequest(response.PaymentLink["/payment#token=".Length..]), Ct);
         var payment = Assert.IsType<PublicPaymentPreview>(Assert.IsType<OkObjectResult>(preview.Result).Value);
         Assert.Equal(430, payment.Amount);
@@ -296,6 +307,188 @@ public class SignupConfirmTests
         var rejected = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = token }, Ct));
         Assert.Equal(409, rejected.Status);
         Assert.Null(rejected.Value.PaymentLink);
+    }
+
+    [PostgresFact]
+    public async Task StaffPreviewUsesServerPriceWhileClosedAndCreatesNoParticipantSubmissionMailOrPayment()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var settings = await db.SignupSettings.SingleAsync(Ct);
+        settings.IsOpen = false;
+        await db.SaveChangesAsync(Ct);
+        var dates = Options.Create(Convention);
+        var status = new SignupStatusReader(db, dates, clock);
+        Assert.False((await status.ReadAsync(Ct)).IsSignupOpen);
+        var evaluation = ParticipantModuleTestServices.Resolve<SignupEvaluation>(db, dates);
+        var controller = new StaffSignupReviewController(evaluation, status, clock);
+        var response = await controller.Review(new(NewSignup(), "da"), Ct);
+        var result = Assert.IsType<SignupSubmitResultDto>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Empty(result.Errors);
+        Assert.Equal(430, result.Total);
+        Assert.Empty(await db.Participants.AsNoTracking().ToListAsync(Ct));
+        Assert.Empty(await db.SignupSubmissions.AsNoTracking().ToListAsync(Ct));
+        Assert.Empty(await db.SignupConfirmationMailIntents.AsNoTracking().ToListAsync(Ct));
+        Assert.Empty(await db.Payments.AsNoTracking().ToListAsync(Ct));
+        await using var owner = new PaymentsDbContext(database.PaymentsOptions);
+        Assert.Empty(await owner.CheckoutJobs.AsNoTracking().ToListAsync(Ct));
+    }
+
+    [PostgresTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HostedCheckoutJobCommitsWithConfirmationOrRollsBackTogether(bool rejectQueue)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var token = await SubmitAsync(db, NewSignup());
+        await using var owner = new PaymentsDbContext(database.PaymentsOptions);
+        var queue = new ParticipantCheckoutQueue(owner, clock, new EnabledCheckoutStub());
+        var links = new PublicPaymentLinks(new EphemeralDataProtectionProvider(), clock,
+            Options.Create(new PublicPaymentLinkOptions { EnableHostedParticipantLinks = true, IsolatedTestDatabaseConfirmed = true }),
+            new PaymentPreviewEnvironment());
+        var controller = SignupModuleTestServices.Create(db, Options.Create(Convention), clock, guard,
+            paymentLinks: links, checkoutQueue: queue);
+
+        if (rejectQueue)
+        {
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE payment_checkout_jobs ADD CONSTRAINT force_queue_failure CHECK (false)", Ct);
+            await Assert.ThrowsAsync<Npgsql.PostgresException>(() => controller.Confirm(new() { Token = token }, Ct));
+        }
+        else
+        {
+            var (status, response) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = token }, Ct));
+            Assert.Equal(200, status);
+            Assert.NotNull(response.PaymentLink);
+            Assert.True(links.Read(response.PaymentLink["/payment#token=".Length..])!.Hosted);
+        }
+
+        await using var verify = new FastasysDbContext(database.Options);
+        var submission = await verify.SignupSubmissions.AsNoTracking().SingleAsync(Ct);
+        if (rejectQueue)
+        {
+            Assert.Null(submission.ConfirmedAt);
+            Assert.Empty(await verify.Participants.AsNoTracking().ToListAsync(Ct));
+            Assert.Empty(await owner.CheckoutJobs.AsNoTracking().ToListAsync(Ct));
+        }
+        else
+        {
+            Assert.NotNull(submission.ConfirmedAt);
+            var job = await owner.CheckoutJobs.AsNoTracking().SingleAsync(Ct);
+            Assert.Equal(submission.Id, job.SubmissionId);
+            Assert.Equal(submission.ParticipantId, job.ParticipantId);
+            Assert.Equal(ParticipantCheckoutState.Queued, job.State);
+            Assert.Empty(await verify.Payments.AsNoTracking().ToListAsync(Ct));
+        }
+    }
+
+    [PostgresTheory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task ConfirmationEmailIsQueuedAndSendsOnlyToTheCapturedCurrentRecipientOnce(bool deliverySucceeds, bool changeRecipient)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var token = await SubmitAsync(db, NewSignup());
+        await using var checkoutOwner = new PaymentsDbContext(database.PaymentsOptions);
+        var queue = new ParticipantCheckoutQueue(checkoutOwner, clock, new EnabledCheckoutStub());
+        var keys = new EphemeralDataProtectionProvider();
+        var environment = new PaymentPreviewEnvironment { EnvironmentName = Environments.Production };
+        var delivery = Options.Create(new SignupConfirmationMailOptions
+        {
+            DispatchEnabled = true,
+            ProductionApproved = true,
+            PublicBaseUrl = "https://fastasys.example.invalid",
+            RegistrationUrl = "https://festival.example.invalid/signup",
+            ContactEmail = "info@example.invalid",
+        });
+        var links = new PublicPaymentLinks(keys, clock, Options.Create(new PublicPaymentLinkOptions()),
+            environment, Options.Create(new ParticipantCheckoutOptions { Enabled = true, ProductionApproved = true }));
+        var capture = new SignupConfirmationCapture(new SignupRegistrationSummary(db), keys, delivery, environment);
+        var controller = SignupModuleTestServices.Create(db, Options.Create(Convention), clock, guard,
+            record: delivery, paymentLinks: links, checkoutQueue: queue, capture: capture);
+
+        var (status, response) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = token }, Ct));
+        Assert.Equal(200, status);
+        Assert.True(response.ConfirmationQueued);
+        await using var signupOwner = new SignupDbContext(database.SignupOptions);
+        var intent = await signupOwner.MailIntents.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(SignupConfirmationMailState.Queued, intent.State);
+        Assert.NotNull(intent.ProtectedSnapshot);
+        Assert.DoesNotContain("test@example.invalid", intent.ProtectedSnapshot);
+        Assert.DoesNotContain(response.Info!.Password!, intent.ProtectedSnapshot);
+        Assert.Single(await checkoutOwner.CheckoutJobs.AsNoTracking().ToListAsync(Ct));
+
+        if (changeRecipient)
+        {
+            var participant = await db.Participants.SingleAsync(Ct);
+            participant.Email = "replacement@example.invalid";
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var transport = new ScriptedSignupMail(deliverySucceeds);
+        var facts = new ParticipantCheckoutFacts(db, ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db),
+            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), clock);
+        var dispatch = new SignupConfirmationDispatch(signupOwner, clock);
+        var worker = new SignupConfirmationProcessor(dispatch, transport, links, queue, facts, db, keys, delivery, environment,
+            NullLogger<SignupConfirmationProcessor>.Instance);
+
+        Assert.True(await worker.ProcessOneAsync(Ct));
+        Assert.False(await worker.ProcessOneAsync(Ct)); // Never repeat automatically, even after an uncertain SMTP result.
+        var saved = await dispatch.ReadStatusAsync(intent.SignupSubmissionId, Ct);
+        Assert.Equal(changeRecipient ? SignupConfirmationMailState.Superseded
+            : deliverySucceeds ? SignupConfirmationMailState.Sent : SignupConfirmationMailState.ReviewRequired, saved!.State);
+        Assert.Equal(changeRecipient ? 0 : 1, transport.Calls);
+        if (!changeRecipient)
+        {
+            Assert.Equal("test@example.invalid", transport.Recipient);
+            Assert.Contains("Indgang - Partout", transport.Values!["registrationSummary"]);
+            Assert.Contains("Scenarie", transport.Values["registrationSummary"]);
+            Assert.Contains("Heltestyrken", transport.Values["registrationSummary"]);
+            Assert.Contains("https://fastasys.example.invalid/payment#token=", transport.Values["paymentDetails"]);
+            Assert.DoesNotContain(response.Info.Password!, transport.Values["registrationSummary"]);
+            Assert.DoesNotContain("foreninglet.dk", transport.Values["paymentDetails"]);
+            Assert.Empty(await db.Payments.AsNoTracking().ToListAsync(Ct));
+            if (deliverySucceeds)
+            {
+                Assert.True(await dispatch.ResendAsync(intent.SignupSubmissionId, false, Ct));
+                Assert.False(await dispatch.ResendAsync(intent.SignupSubmissionId, false, Ct));
+            }
+            else Assert.False(await dispatch.ResendAsync(intent.SignupSubmissionId, false, Ct));
+        }
+    }
+
+    private sealed class ScriptedSignupMail(bool succeeds) : ITemplateMailSender
+    {
+        public bool IsConfigured => true;
+        public int Calls { get; private set; }
+        public string? Recipient { get; private set; }
+        public IReadOnlyDictionary<string, string>? Values { get; private set; }
+        public Task<bool> SendAsync(string key, string language, string recipient, IReadOnlyDictionary<string, string> values, CancellationToken ct)
+        {
+            Assert.Equal("signup-confirmation", key);
+            Assert.Equal("da", language);
+            Calls++;
+            Recipient = recipient;
+            Values = values;
+            return Task.FromResult(succeeds);
+        }
+    }
+
+    private sealed class EnabledCheckoutStub : IHostedPaymentOperations
+    {
+        public int TestParticipantId => 0;
+        public bool PilotEnabled() => false;
+        public bool ParticipantCheckoutEnabled() => true;
+        public Task<HostedPaymentOutcome> CreateAsync(int participantId, decimal amount, PaymentContact? contact, CancellationToken ct) =>
+            throw new InvalidOperationException("Signup must not call the provider.");
+        public Task<HostedPaymentOutcome> PrepareParticipantAsync(int participantId, int submissionId, int expectedAmountPaid, decimal amount, PaymentContact contact, CancellationToken ct) =>
+            throw new InvalidOperationException("Signup must not call the provider.");
+        public Task<HostedPaymentOutcome> GetStatusAsync(string transactionId, CancellationToken ct) =>
+            throw new InvalidOperationException("Signup must not call the provider.");
+        public Task<HostedPaymentResponse?> ReadPreparedAsync(int participantId, string transactionId, decimal amount, CancellationToken ct) =>
+            throw new InvalidOperationException("Signup must not call the provider.");
     }
 
     [Fact]
@@ -506,10 +699,6 @@ public class SignupConfirmTests
         Assert.Equal("on", (string?)loaded.Signup["sleeping:1"]);
     }
 
-    [Fact]
-    public Task ConfirmedSignupFlowsThroughNightlyAssignmentsToParticipantSheet() =>
-        AssertLodgingRoundTrip();
-
     [PostgresFact]
     public async Task ConfirmedSignupFlowsThroughNightlyAssignmentsToParticipantSheetInPostgres()
     {
@@ -517,7 +706,7 @@ public class SignupConfirmTests
         await AssertLodgingRoundTrip(database.Options);
     }
 
-    private async Task AssertLodgingRoundTrip(DbContextOptions<FastasysDbContext>? options = null)
+    private async Task AssertLodgingRoundTrip(DbContextOptions<FastasysDbContext> options)
     {
         await using var db = await FormAsync(options);
         var lastDay = Convention.Start!.Value.AddDays(4);
@@ -1235,8 +1424,7 @@ public class SignupConfirmTests
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
 
-        var result = await new ParticipantPasswordController(
-            db,
+        var result = await new ParticipantPasswordController(new ParticipantCoreTestServices(db),
             NullLogger<ParticipantPasswordController>.Instance
         ).Create(5, Ct);
 
@@ -1253,8 +1441,7 @@ public class SignupConfirmTests
     {
         using var db = await FormAsync();
 
-        var result = await new ParticipantPasswordController(
-            db,
+        var result = await new ParticipantPasswordController(new ParticipantCoreTestServices(db),
             NullLogger<ParticipantPasswordController>.Instance
         ).Create(5, Ct);
 

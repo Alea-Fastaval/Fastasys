@@ -1,3 +1,5 @@
+using Fastasys.Modules.Signup;
+using Fastasys.ApiService.Modules.Food.Contracts;
 using Microsoft.Extensions.Configuration;
 using Fastasys.ApiService.Data;
 using Microsoft.AspNetCore.Hosting;
@@ -19,7 +21,19 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         // Change only the test database name; keep the API's actual DbContext configuration
         // (including interceptors) and let explicit PostgreSQL hosts override it as before.
         builder.ConfigureTestServices(services =>
-            services.AddDbContext<FastasysDbContext>(options => options.UseInMemoryDatabase(databaseName))
-        );
+        {
+            services.AddDbContext<FastasysDbContext>(options => options.UseInMemoryDatabase(databaseName));
+            services.AddScoped(provider => new SignupFormData(provider.GetRequiredService<FastasysDbContext>()));
+            InMemoryTicketAssignmentWrites.Register(services);
+            services.AddScoped<IFoodSignupWrites, InMemoryFoodSignupWrites>();
+            InMemoryWearWrites.Register(services);
+            InMemoryHeroWrites.Register(services);
+            ActivityWishTestServices.Register(services);
+            ActivityRunTestServices.Register(services);
+            ParticipantCoreTestServices.Register(services);
+            SignupSubmissionTestServices.Register(services);
+            ParticipantDocumentTestServices.Register(services);
+            InMemoryProfileStore.Register(services);
+        });
     }
 }

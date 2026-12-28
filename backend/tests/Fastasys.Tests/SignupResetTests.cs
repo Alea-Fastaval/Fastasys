@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.Modules.Outlets.Persistence;
 using Fastasys.ApiService.Modules.Outlets.History;
 using Fastasys.Modules.Boardgames.Persistence;
@@ -64,7 +65,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
     }
 
     private static SignupResetController Controller(FastasysDbContext db, OutletsDbContext outlets, ListLogger logger) =>
-        new(new ResetSignupYear(db, new OutletSalesHistory(outlets)), logger)
+        new(new ResetSignupYear(db, new OutletSalesHistory(outlets), ParticipantModuleTestServices.Resolve<IHeroYearResetWrites>(db), new ActivityRunTestServices(db), new ParticipantCoreTestServices(db), new SignupSubmissionTestServices(db)), logger)
         {
             ControllerContext = new ControllerContext
             {
@@ -343,11 +344,12 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
 
         await using (var db = new FastasysDbContext(database.Options))
         await using (var outlets = new OutletsDbContext(database.OutletsOptions))
-            await Assert.ThrowsAsync<DbUpdateException>(() => new ResetSignupYear(db, new OutletSalesHistory(outlets)).ExecuteAsync(Ct));
+            await Assert.ThrowsAsync<DbUpdateException>(() => new ResetSignupYear(db, new OutletSalesHistory(outlets), ParticipantModuleTestServices.Resolve<IHeroYearResetWrites>(db), new ActivityRunTestServices(db), new ParticipantCoreTestServices(db), new SignupSubmissionTestServices(db)).ExecuteAsync(Ct));
 
         await using var verification = new FastasysDbContext(database.Options);
         await using var history = new OutletsDbContext(database.OutletsOptions);
         Assert.Equal(2, await verification.Participants.CountAsync(Ct));
+        Assert.True(await verification.HeroForceShiftParticipants.AnyAsync(Ct));
         Assert.Equal(2, await verification.SignupSubmissions.CountAsync(Ct));
         Assert.Equal(2, (await history.Sales.SingleAsync(Ct)).ParticipantId);
     }

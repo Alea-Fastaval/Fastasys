@@ -1,3 +1,4 @@
+using Fastasys.Modules.Signup;
 using Fastasys.ApiService.Modules.Signup.Forms;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -122,7 +123,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
     public void Seed_FillsEachEmptyTableOnce()
     {
         using var db = NewDb();
-        SignupFormSeed.Seed(db);
+        SignupFormSeed.Seed(new SignupFormData(db));
 
         Assert.Equal(SeededPages, db.SignupFormPages.Select(p => p.Key).AsEnumerable().Order(StringComparer.Ordinal));
         Assert.Equal(
@@ -137,7 +138,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         db.SignupConfigModules.Remove(db.SignupConfigModules.Single(m => m.Key == "hero"));
         db.SaveChanges();
 
-        SignupFormSeed.Seed(db);
+        SignupFormSeed.Seed(new SignupFormData(db));
         Assert.Equal(PageJson(), db.SignupFormPages.Single(p => p.Key == "welcome").Definition);
         Assert.False(db.SignupConfigModules.Any(m => m.Key == "hero"));
     }
@@ -414,7 +415,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
     public async Task GetPages_ListsThePagesByOrder()
     {
         using var db = NewDb();
-        SignupFormSeed.Seed(db);
+        SignupFormSeed.Seed(new SignupFormData(db));
 
         var pages = Value(await Controller(db).GetPages(Ct));
 
@@ -514,7 +515,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
     public async Task GetConfig_ListsTheModulesByKey()
     {
         using var db = NewDb();
-        SignupFormSeed.Seed(db);
+        SignupFormSeed.Seed(new SignupFormData(db));
 
         var modules = Value(await Controller(db).GetConfig(Ct));
 
@@ -602,6 +603,31 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         Assert.Equal(status, (int)response.StatusCode);
         if (status == 200)
             Assert.True(response.Headers.CacheControl?.NoStore == true);
+    }
+
+    [Theory]
+    [InlineData(null, false, 401)]
+    [InlineData("participant_view", false, 403)]
+    [InlineData("signup_form_edit", false, 400)]
+    [InlineData("participant_view", true, 400)]
+    public async Task StaffPreviewReviewUsesSameAuthorizationBeforeEvaluating(string? privilege, bool admin, int status)
+    {
+        using var client = await ClientAsync(privilege, admin);
+        using var response = await client.PostAsJsonAsync($"{Url}/preview/review", new { signup = new { }, lang = "invalid" }, Ct);
+        Assert.Equal(status, (int)response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null, false, 401)]
+    [InlineData("participant_view", false, 403)]
+    [InlineData("signup_form_edit", false, 404)]
+    [InlineData("send_participant_email_edit", false, 404)]
+    [InlineData("participant_view", true, 404)]
+    public async Task SignupConfirmationStatusRequiresTheSpecificStaffPermission(string? privilege, bool admin, int status)
+    {
+        using var client = await ClientAsync(privilege, admin);
+        using var response = await client.GetAsync("/api/management/signup-confirmations/999999/status", Ct);
+        Assert.Equal(status, (int)response.StatusCode);
     }
 
     [Fact]
@@ -696,7 +722,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
     private static SignupFormController Controller(FastasysDbContext db, RecordingLogger<SignupFormController>? logger = null) =>
-        new(db, logger ?? new RecordingLogger<SignupFormController>())
+        new(new SignupFormData(db), logger ?? new RecordingLogger<SignupFormController>())
         {
             ControllerContext = new ControllerContext
             {

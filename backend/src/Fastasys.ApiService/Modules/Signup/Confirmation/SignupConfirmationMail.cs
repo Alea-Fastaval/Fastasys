@@ -1,8 +1,8 @@
+using Fastasys.ApiService.Contracts;
 using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Modules.Signup.Evaluation;
 using System.Net.Mail;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 
 namespace Fastasys.ApiService.Modules.Signup.Confirmation;
@@ -13,6 +13,26 @@ public sealed class SignupConfirmationMailOptions
 
     // Recording is opt-in. This is not a switch for sending email.
     public bool RecordOutbox { get; set; }
+    public bool DispatchEnabled { get; set; }
+    public bool ProductionApproved { get; set; }
+    public bool IsolatedTestDeliveryConfirmed { get; set; }
+    public string? PublicBaseUrl { get; set; }
+    public string? RegistrationUrl { get; set; }
+    public string? ContactEmail { get; set; }
+
+    public bool AllowsDelivery(IHostEnvironment environment) => DispatchEnabled && (environment.IsProduction()
+        ? ProductionApproved : IsolatedTestDeliveryConfirmed);
+
+    public bool HasDeliveryConfiguration =>
+        Origin(PublicBaseUrl) is not null && SafeHttps(RegistrationUrl) is not null
+        && MailAddress.TryCreate(ContactEmail, out var address) && address.Address == ContactEmail;
+
+    public static Uri? SafeHttps(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+            && uri.IsDefaultPort && uri.UserInfo.Length == 0 ? uri : null;
+
+    public static Uri? Origin(string? value) => SafeHttps(value) is { } uri
+        && uri.AbsolutePath == "/" && uri.Query.Length == 0 && uri.Fragment.Length == 0 ? uri : null;
 }
 
 public static class SignupConfirmationMail
@@ -20,22 +40,21 @@ public static class SignupConfirmationMail
     public const string StandardTemplate = "signup-confirmation";
 
     /// <summary>
-    /// Stage a held standard confirmation in the same save/transaction as the signup itself. The caller must not
-    /// save separately. The submission is already locked by the confirm endpoint and is the outbox primary key.
+    /// Prepare a held standard confirmation for the owner to persist in the same transaction as the signup.
+    /// The submission is already locked and is the outbox primary key.
     /// </summary>
-    public static void Stage(
-        FastasysDbContext db,
+    public static SignupConfirmationMailIntentData? Prepare(
         SignupConfirmationMailOptions? options,
         IEmailTemplateAvailability templates,
-        SignupSubmission submission,
+        SignupSubmissionData submission,
         Participant participant,
         SignupEngine.Plan plan,
         SignupEngine.Context context,
-        bool isEdit
+        bool isEdit, bool queueDelivery = false
     )
     {
-        if (options?.RecordOutbox != true || submission.ConfirmedAt is not { } recordedAt || participant.IsAnnulled)
-            return;
+        if ((options?.RecordOutbox != true && !queueDelivery) || submission.ConfirmedAt is not { } recordedAt || participant.IsAnnulled)
+            return null;
 
         // The previous system setupSignupEmail makes its Junior/reserve distinction by the tickets, not age alone.
         // Do not quietly replace those messages by a standard adult confirmation.
@@ -49,14 +68,14 @@ public static class SignupConfirmationMail
                     && ticket.Kind is TicketKind.Junior or TicketKind.JuniorReserve
                 )
         )
-            return;
+            return null;
 
         var address = participant.Email.Trim();
         if (
             !MailAddress.TryCreate(address, out var validated)
             || !string.Equals(address, validated.Address, StringComparison.Ordinal)
         )
-            return;
+            return null;
 
         // As in the previous system sendEmailFromSignup: explicit English or a participant whose correspondence language is English.
         var language =
@@ -64,15 +83,14 @@ public static class SignupConfirmationMail
         if (!templates.Supports(StandardTemplate, language))
             throw new InvalidOperationException("The standard signup confirmation template is missing.");
 
-        db.SignupConfirmationMailIntents.Add(
-            new SignupConfirmationMailIntent
-            {
-                SignupSubmissionId = submission.Id,
-                TemplateKey = StandardTemplate,
-                Language = language,
-                Kind = isEdit ? SignupConfirmationMailKind.UpdatedSignup : SignupConfirmationMailKind.NewSignup,
-                RecordedAt = recordedAt,
-            }
-        );
+        return new SignupConfirmationMailIntentData
+        {
+            SignupSubmissionId = submission.Id,
+            TemplateKey = StandardTemplate,
+            Language = language,
+            Kind = isEdit ? SignupConfirmationMailKind.UpdatedSignup : SignupConfirmationMailKind.NewSignup,
+            RecordedAt = recordedAt,
+            State = queueDelivery ? SignupConfirmationMailState.Queued : SignupConfirmationMailState.HeldForReview,
+        };
     }
 }

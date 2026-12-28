@@ -18,18 +18,8 @@ public class ParticipantSeatsControllerTests
     // Wednesday 24 March 2027 at the given UTC hour
     private static DateTime Wednesday(int hour) => new(2027, 3, 24, hour, 0, 0, DateTimeKind.Utc);
 
-    private static FastasysDbContext CreateDbContext()
-    {
-        var options = new DbContextOptionsBuilder<FastasysDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-        var context = new FastasysDbContext(options);
-        context.Database.EnsureCreated();
-        return context;
-    }
-
     private static ParticipantSeatsController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<ParticipantSeatsController>.Instance, ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db));
+        new(db, NullLogger<ParticipantSeatsController>.Instance, ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db), new ActivityRunTestServices(db));
 
     private static T Ok<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
@@ -55,9 +45,9 @@ public class ParticipantSeatsControllerTests
         return (activity, schedule, run);
     }
 
-    private static async Task<FastasysDbContext> SeedAsync(Action<FastasysDbContext> setup, Action<Participant>? participant = null)
+    private static async Task<FastasysDbContext> SeedAsync(PostgresTestDatabase database, Action<FastasysDbContext> setup, Action<Participant>? participant = null)
     {
-        var db = CreateDbContext();
+        var db = new FastasysDbContext(database.Options);
         db.Rooms.Add(new Room { Id = 1, Name = "Lokale A1", Location = "Skolen" });
         var p = new Participant { Id = 1, FirstName = "Testa", LastName = "Testesen" };
         participant?.Invoke(p);
@@ -82,27 +72,30 @@ public class ParticipantSeatsControllerTests
         Assert.Equal(fullRunIds, dto.FullRunIds);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_IsNotFoundForAnUnknownParticipant()
     {
-        using var db = await SeedAsync(_ => { });
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, _ => { });
 
         Assert.IsType<NotFoundObjectResult>((await CreateController(db).Get(99)).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_RefusesAnActivityLockedParticipant()
     {
         // The previous system: "Deltagerens aktiviteter kan ikke ændres." and back to the participant page
-        using var db = await SeedAsync(_ => { }, p => p.IsActivityLocked = true);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, _ => { }, p => p.IsActivityLocked = true);
 
         Assert.IsType<ConflictObjectResult>((await CreateController(db).Get(1)).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_ListsTheSeatsAndTheActivitiesThatCanBeSignedUpFor()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Zombier", Wednesday(8));
             AddGame(d, 2, "abekatte", Wednesday(18));
@@ -127,10 +120,11 @@ public class ParticipantSeatsControllerTests
         Assert.Equal(new SeatRunOptionDto(100, 1, true, false), Assert.Single(schedule.Runs));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_MarksTheRunsThatCanUseNoMorePlayers()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Fyldt", Wednesday(8));
             d.RunSeats.AddRange(Seat(100, 1, 2), Seat(100, 2, 3), Seat(100, 3, 4));
@@ -142,12 +136,13 @@ public class ParticipantSeatsControllerTests
         Assert.True(run.NeedsGameMasters);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_MarksTimeExclusiveSchedulesThatClashWithTheParticipantsSeats()
     {
         // The previous system ajaxGetAfviklinger: a schedule is disabled when its activity is time-exclusive and the participant
         // is busy then. Busy means a seat on a time-exclusive activity.
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Optaget", Wednesday(10));
             AddGame(d, 2, "Samtidig", Wednesday(12));
@@ -170,12 +165,13 @@ public class ParticipantSeatsControllerTests
         Assert.False(busy["Under hyggen"]);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_CountsADesignersOwnGameAsBusyButDoesNotListIt()
     {
         // The previous system isBusyBetween goes through getPladser, so a designer's rows count; they are not seats, so they can't
         // be edited
-        using var db = await SeedAsync(
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database,
             d =>
             {
                 AddGame(d, 1, "Mit spil", Wednesday(10));
@@ -189,7 +185,7 @@ public class ParticipantSeatsControllerTests
         Assert.True(page.Activities.Single(a => a.Title == "Samtidig").Schedules.Single().IsBusy);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_ListsTheWishesWithTheRunTheirAddButtonGivesASeatOn()
     {
         // The previous system editaktiviteter.phtml shows "Tilføj" for a wish when a run of the schedule has room for the role
@@ -198,7 +194,9 @@ public class ParticipantSeatsControllerTests
         static ScheduleSignup Wish(int scheduleId, RunSeatRole role, int priority) =>
             new() { ParticipantId = 1, ScheduleId = scheduleId, Role = role, Priority = priority };
 
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Andet hold har plads", Wednesday(8));
             d.Runs.Add(new Run { Id = 101, ScheduleId = 10, Number = 2, RoomId = 1 });
@@ -231,10 +229,11 @@ public class ParticipantSeatsControllerTests
             wishes);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_ReplacesTheSeatsWithTheList()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Beholdes", Wednesday(8));
             AddGame(d, 2, "Fjernes", Wednesday(12));
@@ -256,11 +255,12 @@ public class ParticipantSeatsControllerTests
         Assert.Equal(RunSeatRole.Player, seats[1].Role);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_ChangesTheRoleOfAKeptSeat()
     {
         // Fixed 2026-11-21: the previous system's updateAktiviteter matched on hold_id only, so a kept seat kept its old role
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.RunSeats.AddRange(Seat(100, 1, 2), Seat(100, 2, 1, RunSeatRole.Player));
@@ -273,11 +273,12 @@ public class ParticipantSeatsControllerTests
         Assert.Equal((RunSeatRole.GameMaster, 2), (seat.Role, seat.SeatNumber));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_KeepsTheRoleOfAKeptSeatWhenTheRunHasNoRoomForTheNewRole()
     {
         // The run has its one game master, so the player can't become one
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.RunSeats.AddRange(Seat(100, 1, 2, RunSeatRole.GameMaster), Seat(100, 2, 1, RunSeatRole.Player));
@@ -290,12 +291,13 @@ public class ParticipantSeatsControllerTests
         Assert.Equal(RunSeatRole.Player, seat.Role);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_SavesTheRestAndNamesARunWithoutRoomForTheRole()
     {
         // Pladser::setDeltagerPlads refuses. Fixed 2026-11-21: the previous system skipped the run without telling anyone and still
         // said "Deltageren blev opdateret."
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Fyldt", Wednesday(8));
             AddGame(d, 2, "Ledig", Wednesday(12));
@@ -313,10 +315,11 @@ public class ParticipantSeatsControllerTests
         Assert.Equal(200, seat.RunId);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_SaysNothingChangedWhenTheOnlyRunHasNoRoom()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Fyldt", Wednesday(8));
             d.RunSeats.AddRange(Seat(100, 1, 2), Seat(100, 2, 3), Seat(100, 3, 4));
@@ -328,11 +331,12 @@ public class ParticipantSeatsControllerTests
         Assert.False(await db.RunSeats.AnyAsync(s => s.ParticipantId == 1, TestContext.Current.CancellationToken));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_SaysNothingChangedForTheSameList()
     {
         // Fixed 2026-11-21: the previous system said "Deltageren blev opdateret." here too
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.RunSeats.Add(Seat(100, 1, 1, RunSeatRole.GameMaster));
@@ -346,10 +350,11 @@ public class ParticipantSeatsControllerTests
         Assert.Equal(1, await db.RunSeats.CountAsync(TestContext.Current.CancellationToken));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_WithAnEmptyListRemovesEverySeat()
     {
-        using var db = await SeedAsync(d =>
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, d =>
         {
             AddGame(d, 1, "Spil", Wednesday(8));
             d.RunSeats.AddRange(Seat(100, 1, 1), Seat(100, 2, 2));
@@ -361,10 +366,11 @@ public class ParticipantSeatsControllerTests
         Assert.Equal([2], await db.RunSeats.AsNoTracking().Select(s => s.ParticipantId).ToListAsync(TestContext.Current.CancellationToken));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_RefusesAnActivityLockedParticipant()
     {
-        using var db = await SeedAsync(
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database,
             d =>
             {
                 AddGame(d, 1, "Spil", Wednesday(8));
@@ -378,10 +384,11 @@ public class ParticipantSeatsControllerTests
         Assert.Equal(1, await db.RunSeats.CountAsync(TestContext.Current.CancellationToken));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_RefusesUnknownRunsRolesAndRunsListedTwice()
     {
-        using var db = await SeedAsync(d => AddGame(d, 1, "Spil", Wednesday(8)));
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = await SeedAsync(database, d => AddGame(d, 1, "Spil", Wednesday(8)));
         var controller = CreateController(db);
 
         var unknownRun = await controller.Update(1, new UpdateParticipantSeatsDto([new ParticipantSeatChoiceDto(999, RunSeatRole.Player)]));

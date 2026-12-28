@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Signup.Contracts;
+using Microsoft.EntityFrameworkCore.Storage;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
@@ -23,11 +25,11 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Modules.Signup.Confirmation;
 
-public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statusReader, TimeProvider clock,
+public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore submissions, SignupStatusReader statusReader, TimeProvider clock,
     SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
-    IActivitySignupFacts activityFacts, IHeroSignupWrites heroWrites, IParticipantSignupWrites participantWrites,
+    IActivitySignupFacts activityFacts, IActivityWishWrites activityWishes, IHeroSignupWrites heroWrites,
     ITicketAssignmentWrites ticketWrites, IFoodSignupWrites foodWrites, IWearSignupWrites wearWrites,
-    IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null, IPublicPaymentLinkIssuer? paymentLinks = null)
+    IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null, IPublicPaymentLinkIssuer? paymentLinks = null, IParticipantCheckoutQueue? checkoutQueue = null, SignupConfirmationCapture? mailCapture = null)
 {
     /// <summary>
     /// The previous system api/signup/confirm: applies a submitted signup, to a new participant or (with info) the participant who
@@ -64,15 +66,8 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
 
         await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(ct) : null;
 
-        // Two confirms of the same token wait for each other here, so only one of them confirms it
-        if (db.Database.IsNpgsql())
-        {
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT 1 FROM signup_submissions WHERE \"Token\" = {request.Token} FOR UPDATE",
-                ct
-            );
-        }
-        var submission = await db.SignupSubmissions.SingleOrDefaultAsync(s => s.Token == request.Token, ct);
+        // Two confirms of the same token wait for each other in the owning context.
+        var submission = await submissions.ReadLockedAsync(request.Token, transaction?.GetDbTransaction(), ct);
         if (submission == null)
         {
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Missing, "unknown_token");
@@ -126,25 +121,47 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
             return new(SignupOperationStatus.Conflict, new SignupConfirmResponseDto(result with { Errors = errors }, null));
         }
 
+        var plan = outcome.Plan;
+        var preparedTicketIds = plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToHashSet();
+        var hasJuniorTicket = context.Tickets.Concat(context.OwnTickets).Any(ticket =>
+            preparedTicketIds.Contains(ticket.Id) && ticket.Kind is TicketKind.Junior or TicketKind.JuniorReserve);
+        participant.SignedUpAt = now;
+        participant.UpdatedAt = now;
+        participant.OriginalPrice = plan.OriginalPrice;
+        if (plan.GdprAccepted) participant.GdprAcceptedAt = now;
+        if (plan.KnowsFastavalFrom is int source) participant.KnowsFastavalFrom = source;
         string? password = null;
         if (!isEdit)
         {
-            password = await participants.InsertAsync(participant, now, ct);
+            password = await participants.InsertAsync(participant, now, transaction?.GetDbTransaction(), ct);
+        }
+        else
+        {
+            await participants.SaveConfirmedAsync(participant, transaction?.GetDbTransaction(), ct);
         }
 
-        SignupConfirmation.Apply(participantWrites, activityFacts, heroWrites, ticketWrites, foodWrites, wearWrites, participant, outcome, context, now);
+        await SignupConfirmation.ApplyAsync(activityWishes, heroWrites, ticketWrites, foodWrites, wearWrites, participant, outcome, context, transaction?.GetDbTransaction(), ct);
         submission.ConfirmedAt = now;
         submission.ParticipantId = participant.Id;
-        SignupConfirmationMail.Stage(
-            db,
+        var intent = SignupConfirmationMail.Prepare(
             confirmationMail?.Value,
             templates,
             submission,
             participant,
             outcome.Plan,
             context,
-            isEdit
+            isEdit,
+            queueDelivery: mailCapture?.Enabled == true
         );
+        if (intent?.State == SignupConfirmationMailState.Queued)
+            intent = await mailCapture!.ProtectAsync(intent, participant, status, result, ct);
+        await submissions.ConfirmAsync(submission, intent, transaction?.GetDbTransaction(), ct);
+        // Durable queue insertion commits with the confirmed signup, never with an external provider call.
+        var hostedQueued = checkoutQueue?.Enabled == true && paymentLinks?.IsHostedEnabled == true
+            && result.Total > result.Paid && !participant.IsAnnulled && participant.CheckedInAt is null
+            && !hasJuniorTicket && participant.CategoryId != ParticipantCategory.JuniorId;
+        if (hostedQueued)
+            await checkoutQueue!.EnqueueAsync(participant.Id, submission.Id, transaction?.GetDbTransaction(), ct);
         await db.SaveChangesAsync(ct);
         if (transaction != null)
         {
@@ -159,16 +176,13 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
         );
 
         // Payment capability is issued only after the successful confirmation commit.
-        var preparedTicketIds = outcome.Plan.TicketTypeIds.Concat(outcome.Plan.KeptTicketTypeIds).ToHashSet();
-        var hasJuniorTicket = context.Tickets.Concat(context.OwnTickets).Any(ticket =>
-            preparedTicketIds.Contains(ticket.Id) && ticket.Kind is TicketKind.Junior or TicketKind.JuniorReserve);
-        var paymentLink = result.Total > result.Paid ? paymentLinks?.Issue(new PaymentLinkSubject(
+        var paymentLink = result.Total > result.Paid && (paymentLinks?.IsHostedEnabled != true || hostedQueued) ? paymentLinks?.Issue(new PaymentLinkSubject(
             participant.Id, submission.Id, submission.ParticipantId, participant.PasswordHash,
             submission.ConfirmedAt != null, participant.IsAnnulled, participant.CheckedInAt != null,
             hasJuniorTicket || participant.CategoryId == ParticipantCategory.JuniorId)) : null;
         return new(SignupOperationStatus.Success, new SignupConfirmResponseDto(result,
             new SignupInfoDto { Id = participant.Id, Password = password }, paymentLink,
-            paymentLink != null && paymentLinks?.IsSimulationEnabled == true));
+            paymentLink != null && paymentLinks?.IsSimulationEnabled == true, intent?.State == SignupConfirmationMailState.Queued));
     }
 
     // The runs a signup wishes (activity:<schedule id>), to lock before they are read

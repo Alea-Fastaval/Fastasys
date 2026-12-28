@@ -81,25 +81,21 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
     public async Task RollingBackAnOuterTransactionRollsBackItsAudit()
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
-        var http = new DefaultHttpContext
-        {
-            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "17")], "test")),
-        };
-        http.SetEndpoint(
-            new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(new AuditChangesAttribute()), "test")
-        );
-        await using (var db = new FastasysDbContext(database.Options, new HttpContextAccessor { HttpContext = http }))
+        await using (var db = new Fastasys.Modules.Rooms.Persistence.RoomsDbContext(database.RoomsOptions,
+            new FixedAuditRequest(17)))
         {
             await using var transaction = await db.Database.BeginTransactionAsync(Ct);
-            db.Rooms.Add(new Room { Name = "Synthetic rollback", Location = "Gymnasiet" });
+            db.Rooms.Add(new Fastasys.Modules.Rooms.Persistence.Room { Name = "Synthetic rollback", Location = "Gymnasiet" });
             await db.SaveChangesAsync(Ct);
-            Assert.Single(await db.AuditEntries.ToListAsync(Ct));
+            Assert.Single(await db.Set<AuditEntry>().ToListAsync(Ct));
             await transaction.RollbackAsync(Ct);
         }
         await using var verification = new FastasysDbContext(database.Options);
         Assert.Empty(await verification.AuditEntries.ToListAsync(Ct));
         Assert.False(await verification.Rooms.AnyAsync(room => room.Name == "Synthetic rollback", Ct));
     }
+
+    private sealed record FixedAuditRequest(int? Actor) : IAuditRequest;
 
     [PostgresFact]
     public async Task HostPersistsCommittedAuditAndSanitizedDiagnosticsOnPostgres()
@@ -114,18 +110,7 @@ public class LogControllerTest(TestWebApplicationFactory factory) : IClassFixtur
             );
         }
 
-        await using var host = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<FastasysDbContext>>();
-                services.RemoveAll<IDbContextOptionsConfiguration<FastasysDbContext>>();
-                services.AddDbContext<FastasysDbContext>(options =>
-                    options.UseNpgsql(
-                        database.Options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString
-                    )
-                );
-            })
-        );
+        await using var host = new PostgresWebApplicationFactory(database.ConnectionString);
         using var client = host.CreateClient();
         using var administrator = host.CreateClient();
         using var anonymous = host.CreateClient();

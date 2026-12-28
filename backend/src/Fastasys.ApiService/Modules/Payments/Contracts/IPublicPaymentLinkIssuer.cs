@@ -7,4 +7,5 @@ public interface IPublicPaymentLinkIssuer
 {
     string? Issue(PaymentLinkSubject subject);
     bool IsSimulationEnabled { get; }
+    bool IsHostedEnabled => false;
 }

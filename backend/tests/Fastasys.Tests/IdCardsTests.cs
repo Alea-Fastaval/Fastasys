@@ -19,22 +19,11 @@ public class IdCardsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static FastasysDbContext CreateDbContext()
-    {
-        var options = new DbContextOptionsBuilder<FastasysDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-        var context = new FastasysDbContext(options);
-        // Seeds the participant categories and organizer areas
-        context.Database.EnsureCreated();
-        return context;
-    }
-
     private static IdCardTemplatesController Templates(FastasysDbContext db) =>
-        new(db, NullLogger<IdCardTemplatesController>.Instance);
+        new(new ParticipantDocumentTestServices(db), NullLogger<IdCardTemplatesController>.Instance);
 
     private static ParticipantPhotoController Photos(FastasysDbContext db) =>
-        new(db, NullLogger<ParticipantPhotoController>.Instance);
+        new(new ParticipantDocumentTestServices(db), NullLogger<ParticipantPhotoController>.Instance);
 
     private static IdCardsController Cards(FastasysDbContext db, DateOnly? conventionStart = null) =>
         new(db, Options.Create(new ConventionOptions { Start = conventionStart }));
@@ -73,10 +62,11 @@ public class IdCardsTests
 
     // --- Templates (the "ID skabeloner" page) ---
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_MakesAnEmptyTemplateWithTheTrimmedName()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
 
         var created = Value(await Templates(db).Create(new CreateIdCardTemplateDto("  Arrangør27  ")));
 
@@ -85,21 +75,23 @@ public class IdCardsTests
         Assert.Equal("Arrangør27", Value(await Templates(db).Get(created.Id)).Name);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(null)]
     [InlineData("   ")]
     public async Task Create_NeedsAName(string? name)
     {
         // The previous system's page sends nothing without a name, and its endpoint refuses an empty one
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
 
         Assert.IsType<BadRequestObjectResult>((await Templates(db).Create(new CreateIdCardTemplateDto(name))).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_ReplacesTheNameAndAllItems()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var template = await AddTemplateAsync(db, "Gammel", true,
             new IdCardTemplateItem { Type = IdCardItemType.Barcode, X = 1, Y = 1, Width = 200, Height = 100 });
         var items = new[]
@@ -122,7 +114,7 @@ public class IdCardsTests
         Assert.Equal(2, await db.IdCardTemplateItems.CountAsync(Ct));
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(IdCardItemType.Text, 0, 0, 0, null)]
     [InlineData(IdCardItemType.Photo, -1, 0, 0, null)]
     [InlineData(IdCardItemType.Photo, 0, -5, 0, null)]
@@ -130,7 +122,8 @@ public class IdCardsTests
     [InlineData(IdCardItemType.Barcode, 0, 0, -1, null)]
     public async Task Update_RefusesItemsTheEditorCantMake(IdCardItemType type, int x, int width, int rotation, IdCardDataSource? source)
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var template = await AddTemplateAsync(db, "Skabelon");
         var item = new IdCardTemplateItemDto(type, x, 0, width, 10, rotation, source);
 
@@ -139,10 +132,11 @@ public class IdCardsTests
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateBackground_SetsTheCardsSizeFromTheImage()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var template = await AddTemplateAsync(db, "Skabelon", withBackground: false);
 
         var updated = Value(await Templates(db).UpdateBackground(template.Id, new IdCardBackgroundDto(TestImages.DataUrl(TestImages.Jpeg(1200, 800), "image/jpeg"))));
@@ -153,10 +147,11 @@ public class IdCardsTests
         Assert.Equal(TestImages.Jpeg(1200, 800), background.FileContents);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task UpdateBackground_RefusesWhatIsntAnImage()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var template = await AddTemplateAsync(db, "Skabelon", withBackground: false);
         var svg = TestImages.DataUrl("<svg/>"u8.ToArray(), "image/svg+xml");
 
@@ -164,11 +159,12 @@ public class IdCardsTests
         Assert.IsType<NotFoundObjectResult>(await Templates(db).GetBackground(template.Id));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Copy_MakesCopyOfWithItsOwnBackgroundAndItems()
     {
         // The previous system idtemplate.js copyTemplateHandler: "Copy of " + the name, the same background and items
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var original = await AddTemplateAsync(db, "Arrangør27", true,
             new IdCardTemplateItem { Type = IdCardItemType.Text, X = 5, Y = 6, Width = 7, Height = 8, Rotation = 90, DataSource = IdCardDataSource.Name });
 
@@ -183,11 +179,12 @@ public class IdCardsTests
         Assert.Equal(1011, Value(await Templates(db).Get(copy.Id)).Width);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Delete_LetsCategoriesAndParticipantsFallBack()
     {
         // The previous system's foreign keys cascade: the category has no template, the participant gets the category's
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var doomed = await AddTemplateAsync(db, "Væk");
         var kept = await AddTemplateAsync(db, "Bliver");
         var category = await db.ParticipantCategories.SingleAsync(c => c.Id == ParticipantCategory.OrganizerId, Ct);
@@ -199,17 +196,18 @@ public class IdCardsTests
         Assert.IsType<NoContentResult>(await Templates(db).Delete(doomed.Id));
 
         db.ChangeTracker.Clear();
-        Assert.Null((await db.ParticipantCategories.SingleAsync(c => c.Id == ParticipantCategory.OrganizerId, Ct)).IdCardTemplateId);
-        Assert.Null((await db.Participants.SingleAsync(p => p.Id == 1, Ct)).IdCardTemplateId);
+        Assert.Null((await db.ParticipantCategories.AsNoTracking().SingleAsync(c => c.Id == ParticipantCategory.OrganizerId, Ct)).IdCardTemplateId);
+        Assert.Null((await db.Participants.AsNoTracking().SingleAsync(p => p.Id == 1, Ct)).IdCardTemplateId);
         Assert.Equal(kept.Id, (await db.Participants.SingleAsync(p => p.Id == 2, Ct)).IdCardTemplateId);
         Assert.Equal(["Bliver"], Value(await Templates(db).GetAll()).Select(t => t.Name));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Categories_GetAndClearTheirTemplate()
     {
         // The previous system IdTemplateModel::updateCategoryTemplate: the empty choice removes the category's template
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var template = await AddTemplateAsync(db, "Arrangør27");
         var controller = Templates(db);
 
@@ -227,10 +225,11 @@ public class IdCardsTests
 
     // --- Photos ---
 
-    [Fact]
+    [PostgresFact]
     public async Task Photo_IsStoredAndFetchedBehindTheApi()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         await AddParticipantAsync(db, 7);
         var original = TestImages.Jpeg(3000, 4000);
         var cropped = TestImages.Png(213, 295);
@@ -246,10 +245,11 @@ public class IdCardsTests
         Assert.Equal(original, originalFile.FileContents);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Photo_ReplacesTheEarlierOne()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         await AddParticipantAsync(db, 7);
         await Photos(db).Update(7, new UpdateParticipantPhotoDto(TestImages.DataUrl(TestImages.Png(1, 1)), TestImages.DataUrl(TestImages.Png(1, 1))));
 
@@ -259,10 +259,11 @@ public class IdCardsTests
         Assert.Equal("image/gif", Assert.IsType<FileContentResult>(await Photos(db).GetCropped(7)).ContentType);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Photo_MustBeTwoImagesForAKnownParticipant()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         await AddParticipantAsync(db, 7);
         var png = TestImages.DataUrl(TestImages.Png(1, 1));
 
@@ -274,10 +275,11 @@ public class IdCardsTests
 
     // --- The cards (the previous system id-card/render?ids=...) ---
 
-    [Fact]
+    [PostgresFact]
     public async Task Cards_UseTheParticipantsOwnTemplate_OrElseTheirCategorys()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var categoryTemplate = await AddTemplateAsync(db, "Kategori");
         var ownTemplate = await AddTemplateAsync(db, "Egen");
         var category = await db.ParticipantCategories.SingleAsync(c => c.Id == ParticipantCategory.OrganizerId, Ct);
@@ -294,10 +296,11 @@ public class IdCardsTests
         Assert.Equal([categoryTemplate.Id, ownTemplate.Id], cards.Templates.Select(t => t.Id));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Cards_ReadTheIdsLikePhpIntval_AndKeepRepeats()
     {
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var template = await AddTemplateAsync(db, "Egen");
         await AddParticipantAsync(db, 12, p => p.IdCardTemplateId = template.Id);
 
@@ -307,11 +310,12 @@ public class IdCardsTests
         Assert.Empty(Value(await Cards(db).Get(null)).Cards);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Cards_LeaveOutTemplatesWithoutABackground()
     {
         // The previous system's page failed on such a template
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var template = await AddTemplateAsync(db, "Tom", withBackground: false);
         await AddParticipantAsync(db, 1, p => p.IdCardTemplateId = template.Id);
 
@@ -321,12 +325,13 @@ public class IdCardsTests
         Assert.Empty(cards.Templates);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Cards_HaveTheTextsTheBarcodeAndWhetherThereIsAPhoto()
     {
         // The previous system IdTemplateRenderer::addTextElement and Deltagere::getEan8Number with the convention's year. Agreed
         // 2026-11-21: "Dr. + Navn", "Scenarie" and "Ungdomsskole" were dropped and the pronouns added.
-        using var db = CreateDbContext();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var template = await AddTemplateAsync(db, "Egen");
         await AddParticipantAsync(db, 42, p =>
         {

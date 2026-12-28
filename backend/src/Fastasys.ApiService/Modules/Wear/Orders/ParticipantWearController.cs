@@ -51,7 +51,7 @@ public record ParticipantWearDto(
 [ApiController]
 [Route("api/participants/{participantId:int}/wear")]
 [Authorize(Policy = "ParticipantWearManagement")]
-public class ParticipantWearController(FastasysDbContext db, ILogger<ParticipantWearController> logger, ReplaceWearOrders replacement, IParticipantEligibility eligibility) : ControllerBase
+public class ParticipantWearController(FastasysDbContext db, ILogger<ParticipantWearController> logger, IReplaceWearOrders replacement, IParticipantEligibility eligibility) : ControllerBase
 {
     private const string NotFoundMessage = "Participant not found";
 

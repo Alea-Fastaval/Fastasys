@@ -48,11 +48,10 @@ public class WearHandoutPostgresTests
         // Wait at both UPDATE commands: both transactions must have accepted the same review before either
         // changes the rows. This exercises the wrapped serialization failure, not just an already-stale read.
         var barrier = new WaitForBothUpdates();
-        var competingOptions = new DbContextOptionsBuilder<FastasysDbContext>(database.Options)
-            .AddInterceptors(barrier).Options;
+        var competingOptions = database.Options;
         await using var firstDb = new FastasysDbContext(competingOptions);
         await using var otherDb = new FastasysDbContext(competingOptions);
-        var results = await Task.WhenAll(Controller(firstDb).Confirm(reviewed), Controller(otherDb).Confirm(reviewed));
+        var results = await Task.WhenAll(Controller(firstDb, barrier).Confirm(reviewed), Controller(otherDb, barrier).Confirm(reviewed));
         var first = Success(Assert.Single(results, result => result.Result is OkObjectResult));
         Assert.IsType<ConflictObjectResult>(Assert.Single(results, result => result.Result is not OkObjectResult).Result);
         Assert.All(first.Items, line => Assert.True(line.IsReceived));
@@ -90,8 +89,8 @@ public class WearHandoutPostgresTests
         }
     }
 
-    private static WearHandoutController Controller(FastasysDbContext db) =>
-        new(new WearHandoutOperations(db, NullLogger<WearHandoutController>.Instance, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db)));
+    private static WearHandoutController Controller(FastasysDbContext db, params IInterceptor[] interceptors) =>
+        new(new WearHandoutOperations(db, NullLogger<WearHandoutController>.Instance, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db), new WearHandoutWrites(interceptors)));
 
     private static WearHandoutReviewDto Success(ActionResult<WearHandoutReviewDto> result) =>
         Assert.IsType<WearHandoutReviewDto>(Assert.IsType<OkObjectResult>(result.Result).Value);

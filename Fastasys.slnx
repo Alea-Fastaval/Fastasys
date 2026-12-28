@@ -7,5 +7,16 @@
   <Project Path="backend/src/Fastasys.Modules.Outlets/Fastasys.Modules.Outlets.csproj" />
   <Project Path="backend/src/Fastasys.Modules.Voting/Fastasys.Modules.Voting.csproj" />
   <Project Path="backend/src/Fastasys.Modules.OrganizerAreas/Fastasys.Modules.OrganizerAreas.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Finance/Fastasys.Modules.Finance.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Tickets/Fastasys.Modules.Tickets.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Food/Fastasys.Modules.Food.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Wear/Fastasys.Modules.Wear.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Rooms/Fastasys.Modules.Rooms.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Lodging/Fastasys.Modules.Lodging.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.HeroForce/Fastasys.Modules.HeroForce.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Activities/Fastasys.Modules.Activities.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Payments/Fastasys.Modules.Payments.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Participants/Fastasys.Modules.Participants.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Signup/Fastasys.Modules.Signup.csproj" />
   <Project Path="backend/tests/Fastasys.Tests/Fastasys.Tests.csproj" />
 </Solution>

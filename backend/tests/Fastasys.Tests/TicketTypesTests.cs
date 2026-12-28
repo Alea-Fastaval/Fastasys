@@ -1,3 +1,4 @@
+using Fastasys.Modules.Tickets.Persistence;
 using System.Net.Http.Json;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
@@ -36,11 +37,11 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         End = new DateOnly(2027, 3, 29),
     };
 
-    private static TicketTypesController Types(FastasysDbContext db) =>
-        new(db, Options.Create(Convention), NullLogger<TicketTypesController>.Instance);
+    private static TicketTypesController Types(TicketCatalogTestDatabase database) =>
+        new(database.Api, Options.Create(Convention), NullLogger<TicketTypesController>.Instance, new TicketCatalogOperations(database.Catalog));
 
     private static ParticipantTicketsController Tickets(FastasysDbContext db) =>
-        new(db, ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), NullLogger<ParticipantTicketsController>.Instance);
+        new(db, ParticipantModuleTestServices.Resolve<ITicketAssignmentEditor>(db), NullLogger<ParticipantTicketsController>.Instance);
 
     private static TicketType Type(
         int id,
@@ -102,15 +103,18 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             tickets.Select(t => new ParticipantTicket { ParticipantId = t.Participant, TicketTypeId = t.Type })
         );
         await db.SaveChangesAsync(Ct);
+        if (db.Database.IsNpgsql())
+            await db.Database.ExecuteSqlRawAsync("""SELECT setval(pg_get_serial_sequence('ticket_types', 'Id'), (SELECT MAX("Id") FROM ticket_types))""", Ct);
         db.ChangeTracker.Clear();
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task GetAll_SortsByNameLikeStrcmp_WithTheNumberSold()
     {
         // The previous system entryTypes: usort with strcmp (byte-wise, so capitals first), ties in id order; "Antal solgt"
         // counts every participant who has the type
-        using var db = CreateDbContext();
+        await using var database = await TicketCatalogTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(
             db,
             [
@@ -124,18 +128,19 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             (2, 2)
         );
 
-        var types = Value(await Types(db).GetAll()).ToList();
+        var types = Value(await Types(database).GetAll()).ToList();
 
         Assert.Equal([3, 4, 2, 1], types.Select(t => t.Id));
         Assert.Equal([2, 0, 1, 0], types.Select(t => t.SoldCount));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task TheCountsLeaveOutAnnulledParticipants()
     {
         // The previous system counted the tickets of annulled participants too; they are left out (agreed 2026-11-25), in "Antal
         // solgt" and in the statistics. Their tickets still keep the type from being deleted.
-        using var db = CreateDbContext();
+        await using var database = await TicketCatalogTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(
             db,
             [Type(1, "Indgang - Partout", partout: true), Type(2, "Ottofest", day: 27, kind: TicketKind.Other)],
@@ -149,10 +154,10 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
 
-        Assert.Equal([1, 0], Value(await Types(db).GetAll()).OrderBy(t => t.Id).Select(t => t.SoldCount));
-        Assert.Equal(1, Value(await Types(db).Get(1)).SoldCount);
-        Assert.Equal(0, Value(await Types(db).Get(2)).SoldCount);
-        var stats = Value(await Types(db).GetStats()).SelectMany(g => g.Types).ToDictionary(t => t.Id, t => t.Count);
+        Assert.Equal([1, 0], Value(await Types(database).GetAll()).OrderBy(t => t.Id).Select(t => t.SoldCount));
+        Assert.Equal(1, Value(await Types(database).Get(1)).SoldCount);
+        Assert.Equal(0, Value(await Types(database).Get(2)).SoldCount);
+        var stats = Value(await Types(database).GetStats()).SelectMany(g => g.Types).ToDictionary(t => t.Id, t => t.Count);
         Assert.Equal(1, stats[1]);
         Assert.Equal(0, stats[2]);
         var update = new UpdateTicketTypeDto
@@ -162,18 +167,19 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             Day = new DateOnly(2027, 3, 27),
             Kind = TicketKind.Other,
         };
-        Assert.Equal(0, Value(await Types(db).Update(2, update)).SoldCount);
+        Assert.Equal(0, Value(await Types(database).Update(2, update)).SoldCount);
 
-        Assert.IsType<ConflictObjectResult>(await Types(db).Delete(2));
+        Assert.IsType<ConflictObjectResult>(await Types(database).Delete(2));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_ShowsOneTypeOr404()
     {
-        using var db = CreateDbContext();
+        await using var database = await TicketCatalogTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db, [Type(5, "Ottofest", kind: TicketKind.Other)], (1, 5));
 
-        var type = Value(await Types(db).Get(5));
+        var type = Value(await Types(database).Get(5));
 
         Assert.Equal(
             new TicketTypeDto(
@@ -192,15 +198,16 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             ),
             type
         );
-        Assert.IsType<NotFoundObjectResult>((await Types(db).Get(6)).Result);
+        Assert.IsType<NotFoundObjectResult>((await Types(database).Get(6)).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_StoresTheFields()
     {
-        using var db = CreateDbContext();
+        await using var database = await TicketCatalogTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
 
-        var result = await Types(db).Create(ValidCreate());
+        var result = await Types(database).Create(ValidCreate());
 
         var created = Assert.IsType<TicketTypeDto>(Assert.IsType<CreatedAtActionResult>(result.Result).Value);
         var stored = await db.TicketTypes.SingleAsync(Ct);
@@ -251,7 +258,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
     [MemberData(nameof(Inputs))]
     public void Validate_PinsTheFormRules(CreateTicketTypeDto dto, bool isValid)
     {
-        var (valid, error) = TicketTypesController.Validate(dto, Convention);
+        var (valid, error) = TicketCatalogOperations.Validate(dto, Convention.Start, Convention.End);
 
         Assert.Equal(isValid, valid);
         Assert.Equal(isValid, error.Length == 0);
@@ -263,12 +270,12 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         var february = DayTicket() with { Day = new DateOnly(2027, 2, 3) };
 
         // A type that already has the day may keep it, but not move to another day outside the convention
-        Assert.True(TicketTypesController.Validate(february, Convention, new DateOnly(2027, 2, 3)).IsValid);
-        Assert.False(TicketTypesController.Validate(february, Convention, new DateOnly(2027, 3, 24)).IsValid);
+        Assert.True(TicketCatalogOperations.Validate(february, Convention.Start, Convention.End, new DateOnly(2027, 2, 3)).IsValid);
+        Assert.False(TicketCatalogOperations.Validate(february, Convention.Start, Convention.End, new DateOnly(2027, 3, 24)).IsValid);
         // Without the convention's dates in the configuration the day can't be checked
-        Assert.True(TicketTypesController.Validate(february, new ConventionOptions()).IsValid);
+        Assert.True(TicketCatalogOperations.Validate(february, null, null).IsValid);
         Assert.True(
-            TicketTypesController.Validate(february, new ConventionOptions { Start = Convention.Start }).IsValid
+            TicketCatalogOperations.Validate(february, Convention.Start, null).IsValid
         );
     }
 
@@ -277,24 +284,24 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
     {
         var partout = ValidCreate() with { Day = new DateOnly(2027, 3, 27) };
 
-        Assert.Equal(new DateOnly(2027, 3, 24), TicketTypesController.DayToStore(partout, Convention));
+        Assert.Equal(new DateOnly(2027, 3, 24), TicketCatalogOperations.DayToStore(partout, Convention.Start));
         Assert.Equal(
             new DateOnly(2027, 3, 24),
-            TicketTypesController.DayToStore(partout, Convention, new DateOnly(2027, 3, 26))
+            TicketCatalogOperations.DayToStore(partout, Convention.Start, new DateOnly(2027, 3, 26))
         );
         // A type for one day keeps the day it was given
-        Assert.Equal(new DateOnly(2027, 3, 25), TicketTypesController.DayToStore(DayTicket(), Convention));
+        Assert.Equal(new DateOnly(2027, 3, 25), TicketCatalogOperations.DayToStore(DayTicket(), Convention.Start));
 
         // Without the first day in the configuration, a partout type keeps its day, or takes the one sent, and needs one
         var noDates = new ConventionOptions();
         Assert.Equal(
             new DateOnly(2027, 3, 26),
-            TicketTypesController.DayToStore(partout, noDates, new DateOnly(2027, 3, 26))
+            TicketCatalogOperations.DayToStore(partout, noDates.Start, new DateOnly(2027, 3, 26))
         );
-        Assert.Equal(new DateOnly(2027, 3, 27), TicketTypesController.DayToStore(partout, noDates));
-        Assert.False(TicketTypesController.Validate(partout with { Day = null }, noDates).IsValid);
+        Assert.Equal(new DateOnly(2027, 3, 27), TicketCatalogOperations.DayToStore(partout, noDates.Start));
+        Assert.False(TicketCatalogOperations.Validate(partout with { Day = null }, noDates.Start, noDates.End).IsValid);
         Assert.True(
-            TicketTypesController.Validate(partout with { Day = null }, noDates, new DateOnly(2027, 3, 26)).IsValid
+            TicketCatalogOperations.Validate(partout with { Day = null }, noDates.Start, noDates.End, new DateOnly(2027, 3, 26)).IsValid
         );
     }
 
@@ -304,33 +311,34 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         // An Alea membership isn't for a day either (agreed 2026-11-25), partout or not
         var membership = DayTicket() with { Name = "Alea medlemskab", Kind = TicketKind.AleaMembership, Day = null };
 
-        Assert.False(TicketTypesController.HasOwnDay(TicketKind.AleaMembership, false));
-        Assert.True(TicketTypesController.HasOwnDay(TicketKind.Other, false));
-        Assert.False(TicketTypesController.HasOwnDay(TicketKind.Other, true));
-        Assert.Equal(new DateOnly(2027, 3, 24), TicketTypesController.DayToStore(membership, Convention));
+        Assert.False(TicketCatalogOperations.HasOwnDay(TicketKind.AleaMembership, false));
+        Assert.True(TicketCatalogOperations.HasOwnDay(TicketKind.Other, false));
+        Assert.False(TicketCatalogOperations.HasOwnDay(TicketKind.Other, true));
+        Assert.Equal(new DateOnly(2027, 3, 24), TicketCatalogOperations.DayToStore(membership, Convention.Start));
         Assert.Equal(
             new DateOnly(2027, 3, 24),
-            TicketTypesController.DayToStore(membership with { Day = new DateOnly(2027, 3, 30) }, Convention)
+            TicketCatalogOperations.DayToStore(membership with { Day = new DateOnly(2027, 3, 30) }, Convention.Start)
         );
-        Assert.True(TicketTypesController.Validate(membership, Convention).IsValid);
+        Assert.True(TicketCatalogOperations.Validate(membership, Convention.Start, Convention.End).IsValid);
         Assert.True(
-            TicketTypesController.Validate(membership with { Day = new DateOnly(2027, 3, 30) }, Convention).IsValid
+            TicketCatalogOperations.Validate(membership with { Day = new DateOnly(2027, 3, 30) }, Convention.Start, Convention.End).IsValid
         );
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateAndUpdate_StoreTheConventionsFirstDayForAPartoutType()
     {
-        using var db = CreateDbContext();
+        await using var database = await TicketCatalogTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db, [Type(1, "Overnatning - Partout", day: 27, kind: TicketKind.Sleeping, partout: true)]);
 
         var created = Assert.IsType<TicketTypeDto>(
             Assert
-                .IsType<CreatedAtActionResult>((await Types(db).Create(ValidCreate() with { Day = null })).Result)
+                .IsType<CreatedAtActionResult>((await Types(database).Create(ValidCreate() with { Day = null })).Result)
                 .Value
         );
         var updated = Value(
-            await Types(db)
+            await Types(database)
                 .Update(
                     1,
                     new UpdateTicketTypeDto
@@ -347,11 +355,12 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         Assert.Equal(new DateOnly(2027, 3, 24), updated.Day);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_ChecksThePriceLikeCreate()
     {
         // The previous system's edit form stored any price ("abc" or empty became 0); it is checked like create (fixed 2026-11-24)
-        using var db = CreateDbContext();
+        await using var database = await TicketCatalogTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db, [Type(1, "Indgang - Enkelt")]);
         var update = new UpdateTicketTypeDto
         {
@@ -361,10 +370,10 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             Kind = TicketKind.Entrance,
         };
 
-        Assert.IsType<BadRequestObjectResult>((await Types(db).Update(1, update)).Result);
+        Assert.IsType<BadRequestObjectResult>((await Types(database).Update(1, update)).Result);
         Assert.Equal(75, (await db.TicketTypes.SingleAsync(Ct)).Price);
 
-        var updated = Value(await Types(db).Update(1, update with { Price = 80 }));
+        var updated = Value(await Types(database).Update(1, update with { Price = 80 }));
         Assert.Equal(
             new TicketTypeDto(
                 1,
@@ -382,14 +391,15 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             ),
             updated
         );
-        Assert.IsType<NotFoundObjectResult>((await Types(db).Update(2, update with { Price = 80 })).Result);
+        Assert.IsType<NotFoundObjectResult>((await Types(database).Update(2, update with { Price = 80 })).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_KeepsADayOutsideTheConvention_ButDoesntMoveToOne()
     {
         // The previous system's own Billetgebyr was for a day in February, before the convention
-        using var db = CreateDbContext();
+        await using var database = await TicketCatalogTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         var fee = Type(1, "Billetgebyr", kind: TicketKind.Other);
         fee.Day = new DateOnly(2027, 2, 3);
         await SeedAsync(db, [fee]);
@@ -401,19 +411,20 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             Kind = TicketKind.Other,
         };
 
-        Assert.Equal(15, Value(await Types(db).Update(1, update)).Price);
+        Assert.Equal(15, Value(await Types(database).Update(1, update)).Price);
         Assert.IsType<BadRequestObjectResult>(
-            (await Types(db).Update(1, update with { Day = new DateOnly(2027, 3, 30) })).Result
+            (await Types(database).Update(1, update with { Day = new DateOnly(2027, 3, 30) })).Result
         );
         Assert.Equal(new DateOnly(2027, 2, 3), (await db.TicketTypes.SingleAsync(Ct)).Day);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CreateAndUpdate_StoreTheSignupFields()
     {
         // The fields that replace the previous system's words in the name for the signup (agreed 2026-12-06): "Indgang - Partout -
         // Arrangør - Alea" for a young organizer who is an Alea member, not offered in the signup
-        using var db = CreateDbContext();
+        await using var database = await TicketCatalogTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         var dto = ValidCreate() with
         {
             AgeGroup = TicketAgeGroup.Young,
@@ -423,7 +434,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         };
 
         var created = Assert.IsType<TicketTypeDto>(
-            Assert.IsType<CreatedAtActionResult>((await Types(db).Create(dto)).Result).Value
+            Assert.IsType<CreatedAtActionResult>((await Types(database).Create(dto)).Result).Value
         );
         db.ChangeTracker.Clear();
 
@@ -447,7 +458,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             AgeGroup = TicketAgeGroup.Child,
             IsFastaFamily = true,
         };
-        var updated = Value(await Types(db).Update(stored.Id, update));
+        var updated = Value(await Types(database).Update(stored.Id, update));
 
         Assert.Equal(TicketAgeGroup.Child, updated.AgeGroup);
         Assert.False(updated.IsForAleaMembers);
@@ -496,7 +507,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             IsOfferedInSignup = false,
         };
 
-        TicketTypesController.Apply(type, dto, new DateOnly(2027, 3, 24));
+        TicketCatalogOperations.Apply(type, dto, new DateOnly(2027, 3, 24));
 
         Assert.Equal(keepsAudience ? TicketAgeGroup.Adult : TicketAgeGroup.All, type.AgeGroup);
         Assert.Equal(keepsAudience, type.IsForAleaMembers);
@@ -517,7 +528,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         )!;
         var type = new TicketType();
 
-        TicketTypesController.Apply(type, dto, new DateOnly(2027, 3, 24));
+        TicketCatalogOperations.Apply(type, dto, new DateOnly(2027, 3, 24));
 
         Assert.Equal(TicketAgeGroup.All, type.AgeGroup);
         Assert.False(type.IsForAleaMembers || type.IsForOrganizers || type.IsFastaFamily);
@@ -530,24 +541,25 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
     {
         // The column defaults to true for the existing rows. With false as EF's sentinel, EF would leave an unticked
         // "Kan vælges i tilmeldingen" out of the insert and PostgreSQL would store true.
-        using var db = CreateDbContext();
+        using var db = new TicketsDbContext(new DbContextOptionsBuilder<TicketsDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         var property = db.Model.FindEntityType(typeof(TicketType))!.FindProperty(nameof(TicketType.IsOfferedInSignup))!;
 
         Assert.Equal(true, property.GetDefaultValue());
         Assert.Equal(true, property.Sentinel);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Delete_RefusesATypeThatParticipantsHave()
     {
         // The previous system's foreign key from deltagere_indgang refused it with an error page; it is refused with a reason
-        using var db = CreateDbContext();
+        await using var database = await TicketCatalogTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db, [Type(1, "Indgang - Partout"), Type(2, "Ottofest")], (1, 1));
 
-        var refused = Assert.IsType<ConflictObjectResult>(await Types(db).Delete(1));
+        var refused = Assert.IsType<ConflictObjectResult>(await Types(database).Delete(1));
         Assert.Contains("inUse", refused.Value!.ToString());
-        Assert.IsType<OkObjectResult>(await Types(db).Delete(2));
-        Assert.IsType<NotFoundObjectResult>(await Types(db).Delete(2));
+        Assert.IsType<OkObjectResult>(await Types(database).Delete(2));
+        Assert.IsType<NotFoundObjectResult>(await Types(database).Delete(2));
 
         Assert.Equal([1], db.TicketTypes.Select(t => t.Id));
     }
@@ -573,7 +585,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             [6] = 5,
         };
 
-        var stats = TicketTypesController.ToStats(types, counts);
+        var stats = TicketCatalogOperations.ToStats(types, counts);
 
         Assert.Equal(
             ["Indgang - Partout", "Indgang - Enkelt", "Overnatning - Enkelt", "Alea medlemskab", "Ottofest"],
@@ -618,7 +630,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             [4] = 2,
         };
 
-        var stats = TicketTypesController.ToStats(types, counts);
+        var stats = TicketCatalogOperations.ToStats(types, counts);
 
         Assert.Equal([1, 2], stats[0].Types.Select(t => t.Id));
         Assert.Equal([3, 4], stats[0].Types.Select(t => t.Count));
@@ -635,7 +647,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
             Type(5, "Campingvogn", kind: TicketKind.Other, day: 25),
         };
 
-        var group = Assert.Single(TicketTypesController.ToStats(types, new Dictionary<int, int>()));
+        var group = Assert.Single(TicketCatalogOperations.ToStats(types, new Dictionary<int, int>()));
 
         Assert.Equal(TicketKind.Sleeping, group.Kind);
         Assert.True(group.IsAllConvention);

@@ -7,8 +7,10 @@ using Fastasys.Tests.testHelpers;
 
 namespace Fastasys.Tests;
 
-public sealed class VenueRoomMapsTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
+public sealed class VenueRoomMapsTests(PostgresHttpFixture fixture) : IClassFixture<PostgresHttpFixture>
 {
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory => fixture.Factory;
+
     private const string Path = "/api/room-maps";
     private const string VenueId = "mariagerfjord-2026";
     private const string Venue = $"{Path}/{VenueId}";
@@ -16,7 +18,7 @@ public sealed class VenueRoomMapsTests(TestWebApplicationFactory factory) : ICla
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
     );
 
-    [Fact]
+    [PostgresFact]
     public async Task ReplacingImageRetainsSavedPinsAndOnlyMapEditorsCanWrite()
     {
         var ct = TestContext.Current.CancellationToken;

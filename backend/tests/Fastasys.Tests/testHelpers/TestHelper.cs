@@ -1,3 +1,5 @@
+using Fastasys.ApiService;
+using Microsoft.AspNetCore.Mvc.Testing;
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using Fastasys.ApiService.Data;
@@ -17,8 +19,8 @@ public class TestHelper
         SeedPasswordHashes.GetOrAdd(password, value => new Lazy<string>(() => BCrypt.Net.BCrypt.HashPassword(value))).Value;
 
     internal static string TestPasswordHash => GetSeedPasswordHash(TestPassword);
-    private readonly TestWebApplicationFactory _factory;
-    public TestHelper(TestWebApplicationFactory factory)
+    private readonly WebApplicationFactory<Program> _factory;
+    public TestHelper(WebApplicationFactory<Program> factory)
     {
         _factory = factory;
     }

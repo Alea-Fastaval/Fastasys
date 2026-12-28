@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { TranslationService } from '@shared/services';
 import { describe, expect, it, vi } from 'vitest';
 import { ParticipantPaymentsComponent } from './participant-payments';
@@ -95,5 +96,91 @@ describe('Participant payments', () => {
     });
     expect(updated).toHaveBeenCalledOnce();
     controller.verify();
+  });
+  it('requires explicit external closure confirmation and a reason before releasing a known invoice', async () => {
+    TestBed.configureTestingModule({
+      imports: [PaymentsHost],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: TranslationService,
+          useValue: { currentLang: signal('da'), translations: signal({}), translate: (key: string) => key },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(PaymentsHost);
+    const http = TestBed.inject(HttpTestingController);
+    const page = fixture.nativeElement as HTMLElement;
+    const endpoint = '/api/participants/123/bank-payments';
+    const releaseEndpoint = '/api/participants/123/hosted-payments/42/release';
+    const state = {
+      amountPaid: 50,
+      festivalYear: 2027,
+      canRecord: true,
+      entries: [],
+      hostedAttempts: [
+        {
+          id: 42,
+          transactionId: 'FS-fixture',
+          provider: 'ForeningLet',
+          account: 'old-account',
+          memberId: '321',
+          invoiceId: '456',
+          amount: 600,
+          status: 'Pending',
+          reviewReason: 'providerChanged',
+          createdAt: '2026-12-26T14:30:00Z',
+          completedAt: null,
+          canRelease: true,
+          manuallyClosedAt: null,
+          manuallyClosedBy: null,
+          manualClosureReason: null,
+        },
+      ],
+    };
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const open = page.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    if (!open) throw new Error('Missing payments button');
+    open.click();
+    http.expectOne(endpoint).flush(state);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.textContent).toContain('ForeningLet');
+    expect(page.textContent).toContain('456');
+    const release = [...page.querySelectorAll('button')].find(button =>
+      button.textContent?.includes('participantPayments.hostedRelease'),
+    );
+    if (!release) throw new Error('Missing hosted release button');
+    release.click();
+    fixture.detectChanges();
+    const component = fixture.debugElement.query(By.directive(ParticipantPaymentsComponent)).componentInstance as {
+      release: () => Promise<void>;
+      releaseConfirmed: boolean;
+      reason: string;
+    };
+    component.reason = 'Verified in provider portal';
+    await component.release();
+    http.expectNone(releaseEndpoint);
+    component.releaseConfirmed = true;
+    const pending = component.release();
+    const req = http.expectOne({ method: 'POST', url: releaseEndpoint });
+    expect(req.request.body).toEqual({
+      invoiceId: '456',
+      confirmedExternallyClosed: true,
+      reason: 'Verified in provider portal',
+    });
+    req.flush(null);
+    const refresh = await vi.waitFor(() => http.expectOne(endpoint));
+    refresh.flush({
+      ...state,
+      hostedAttempts: [{ ...state.hostedAttempts[0], canRelease: false, manuallyClosedAt: '2026-12-26T14:31:00Z' }],
+    });
+    await pending;
+    fixture.detectChanges();
+    expect(page.textContent).toContain('participantPayments.hostedClosed');
+    expect(fixture.componentInstance.updated).not.toHaveBeenCalled(); // no participant money was posted
+    http.verify();
   });
 });

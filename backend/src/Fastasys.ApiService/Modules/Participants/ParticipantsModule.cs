@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Modules.Participants.CheckIn;
+using Fastasys.Modules.Participants;
 using Fastasys.Modules.Boardgames.Contracts;
 using Fastasys.ApiService.Modules.Participants.CheckIn.LiveUpdates;
 using Microsoft.AspNetCore.Http.Connections;
@@ -14,13 +15,12 @@ internal static class ParticipantsModule
     public static IServiceCollection AddParticipantsModule(this IServiceCollection services)
     {
         services.AddSignalR();
-        return services.AddScoped<SaveParticipant>()
+        return services.AddParticipantsPersistence().AddScoped<IProfileValidationFacts, ProfileValidationFacts>()
             .AddScoped<RecordArrival>()
             .AddScoped<ICheckInChangePublisher, CheckInLivePublisher>()
             .AddScoped<IParticipantEligibility, ParticipantEligibility>()
             .AddScoped<IBoardgameBorrowers, ParticipantEligibility>()
             .AddScoped<IParticipantLodgingFacts, ParticipantEligibility>()
-            .AddScoped<IParticipantSignupWrites, ParticipantSignupWrites>()
             .AddScoped<DeleteParticipant>()
             .AddScoped<IArrivalFacts, ArrivalFacts>();
     }

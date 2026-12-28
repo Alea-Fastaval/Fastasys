@@ -1,3 +1,4 @@
+using FoodDbContext = Fastasys.Modules.Food.Persistence.FoodDbContext;
 using System.Net.Http.Json;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data.Entities;
@@ -15,13 +16,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.Tests;
 
-public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
+public class FoodTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
+    [PostgresFact]
     public async Task StaffCanCreateServingsAndTransferAnUndeliveredPortion()
     {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var factory = new PostgresWebApplicationFactory(database.ConnectionString);
         var seller = new Participant { FirstName = "Food seller" };
         var buyer = new Participant { FirstName = "Food buyer" };
         using (var scope = factory.Services.CreateScope())
@@ -146,7 +149,8 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         var dish = new FoodType { Name = "Morgenmad", NameEnglish = "Breakfast", MealPeriod = MealPeriod.Breakfast, Diet = FoodDiet.Standard };
         db.AddRange(person, dish);
         await db.SaveChangesAsync(Ct);
-        var catalog = new FoodController(db, ParticipantModuleTestServices.Resolve<ServingOrderOperations>(db));
+        await using var foodDb = new FoodDbContext(database.FoodOptions);
+        var catalog = new FoodController(new FoodAdministration(foodDb), new ServingOrderOperations(foodDb));
         var fields = new FoodServingRequest(new DateOnly(2037, 3, 26), MealPeriod.Breakfast, new(8, 0), new(10, 0));
         var created = Assert.IsType<ObjectResult>((await catalog.CreateServing(fields, Ct)).Result);
         var serving = Assert.IsType<FoodServingDto>(created.Value);
@@ -157,7 +161,8 @@ public class FoodTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         async Task<IActionResult> HandOut()
         {
             await using var worker = new FastasysDbContext(database.Options);
-            return await new FoodOperationsController(worker, ParticipantModuleTestServices.Resolve<PortionOperations>(worker), ParticipantModuleTestServices.Resolve<IParticipantEligibility>(worker)).HandOut(serving.Id, new(Guid.NewGuid(), person.Id, dish.Id), Ct);
+            await using var workerFood = new FoodDbContext(database.FoodOptions);
+            return await new FoodOperationsController(worker, new PortionOperations(workerFood), ParticipantModuleTestServices.Resolve<IParticipantEligibility>(worker)).HandOut(serving.Id, new(Guid.NewGuid(), person.Id, dish.Id), Ct);
         }
 
         var results = await Task.WhenAll(HandOut(), HandOut());

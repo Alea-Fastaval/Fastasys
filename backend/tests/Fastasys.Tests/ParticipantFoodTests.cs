@@ -36,17 +36,8 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
     private const int Deleted = 14;
     private const int Sandwich = 15;
 
-    private static FastasysDbContext CreateDbContext()
-    {
-        var context = new FastasysDbContext(
-            new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
-        );
-        context.Database.EnsureCreated();
-        return context;
-    }
-
-    private static ParticipantFoodController Food(FastasysDbContext db) =>
-        new(db, ParticipantModuleTestServices.Resolve<ReplaceParticipantOrders>(db), ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db), NullLogger<ParticipantFoodController>.Instance);
+    private static ParticipantFoodController Food(FoodTestDatabase database) =>
+        new(database.Api, new ReplaceParticipantOrders(database.Food), ParticipantModuleTestServices.Resolve<IParticipantEligibility>(database.Api), NullLogger<ParticipantFoodController>.Instance);
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
@@ -179,13 +170,14 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
             .ParticipantFoods.AsNoTracking()
             .ToDictionaryAsync(o => (o.ParticipantId, o.FoodTypeId, o.Date), o => o.Quantity, Ct);
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_ListsTheOrdersWithPortionsByDayAndMeal_AndTheDishesServedByDayAndTime()
     {
-        using var db = CreateDbContext();
+        await using var database = await FoodTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
 
-        var page = Value(await Food(db).Get(1, Ct));
+        var page = Value(await Food(database).Get(1, Ct));
 
         // The order with 0 portions isn't listed; an undone handout and a closed offer don't count as allocated
         Assert.Equal(
@@ -247,22 +239,24 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
         );
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_UnknownParticipant_IsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await FoodTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
 
-        Assert.IsType<NotFoundObjectResult>((await Food(db).Get(99, Ct)).Result);
+        Assert.IsType<NotFoundObjectResult>((await Food(database).Get(99, Ct)).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_ReplacesTheOrders_KeepsHandouts_AndLeavesOutOrdersWithZeroPortions()
     {
-        using var db = CreateDbContext();
+        await using var database = await FoodTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
 
-        var result = await Food(db)
+        var result = await Food(database)
             .Update(
                 1,
                 new UpdateParticipantFoodDto(
@@ -301,29 +295,31 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
         Assert.Equal(2, await db.FoodOffers.CountAsync(Ct));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_AnEmptyList_RefusesWhilePortionsAreHandedOutOrOffered()
     {
-        using var db = CreateDbContext();
+        await using var database = await FoodTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
         var before = await QuantitiesAsync(db);
 
-        var result = await Food(db).Update(1, new UpdateParticipantFoodDto(null), Ct);
+        var result = await Food(database).Update(1, new UpdateParticipantFoodDto(null), Ct);
 
         Assert.IsType<ConflictObjectResult>(result);
         Assert.Equal(before, await QuantitiesAsync(db));
     }
 
-    [Theory]
+    [PostgresTheory]
     // Lasagne has 2 portions handed out
     [InlineData(1, false)]
     [InlineData(2, true)]
     public async Task Update_CantSetPortionsBelowWhatIsHandedOutOrOffered(int lasagnePortions, bool isAllowed)
     {
-        using var db = CreateDbContext();
+        await using var database = await FoodTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
 
-        var result = await Food(db)
+        var result = await Food(database)
             .Update(
                 1,
                 new UpdateParticipantFoodDto([Wanted(Lasagne, 25, lasagnePortions), Wanted(Breakfast, 25, 1)]),
@@ -343,14 +339,15 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
         Assert.Equal(isAllowed ? 2 : 3, (await QuantitiesAsync(db))[(1, Lasagne, OrderDate(25))]);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_ADishNotServedThatDay_IsRefusedAndNothingIsWritten()
     {
-        using var db = CreateDbContext();
+        await using var database = await FoodTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
         var before = await QuantitiesAsync(db);
 
-        var result = await Food(db)
+        var result = await Food(database)
             .Update(
                 1,
                 new UpdateParticipantFoodDto(
@@ -364,14 +361,15 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
         Assert.Equal(before, await QuantitiesAsync(db));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_AnAnnulledParticipantsFood_CanBeChanged()
     {
         // Main's food page refuses annulled participants; the previous system's edit page, and this page's tickets and wear, don't
-        using var db = CreateDbContext();
+        await using var database = await FoodTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
 
-        var result = await Food(db).Update(2, new UpdateParticipantFoodDto([Wanted(Sandwich, 26, 1)]), Ct);
+        var result = await Food(database).Update(2, new UpdateParticipantFoodDto([Wanted(Sandwich, 26, 1)]), Ct);
 
         Assert.IsType<NoContentResult>(result);
         var quantities = await QuantitiesAsync(db);
@@ -379,13 +377,14 @@ public class ParticipantFoodTests(TestWebApplicationFactory factory) : IClassFix
         Assert.Equal(1, quantities[(2, Sandwich, OrderDate(26))]);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_UnknownParticipant_IsNotFound()
     {
-        using var db = CreateDbContext();
+        await using var database = await FoodTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
 
-        Assert.IsType<NotFoundObjectResult>(await Food(db).Update(99, new UpdateParticipantFoodDto([]), Ct));
+        Assert.IsType<NotFoundObjectResult>(await Food(database).Update(99, new UpdateParticipantFoodDto([]), Ct));
     }
 
     private static readonly Dictionary<(int, DateOnly), FoodOrderRules.CurrentOrder> Current = new()

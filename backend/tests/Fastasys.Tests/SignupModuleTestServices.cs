@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Food.Contracts;
+using Microsoft.EntityFrameworkCore;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules;
 using Fastasys.ApiService.Modules.Payments.Contracts;
@@ -17,11 +19,26 @@ internal static class SignupModuleTestServices
     // Use real registered scoped operations and the same externally owned DbContext, clock and password guard.
     // The test can deliberately omit the quote capability or held-mail option, just like before.
     internal static SignupController Create(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock,
-        SignupPasswordGuard guard, IOptions<SignupConfirmationMailOptions>? record = null, SignupQuoteAccess? quoteAccess = null, IPublicPaymentLinkIssuer? paymentLinks = null)
+        SignupPasswordGuard guard, IOptions<SignupConfirmationMailOptions>? record = null, SignupQuoteAccess? quoteAccess = null, IPublicPaymentLinkIssuer? paymentLinks = null, IParticipantCheckoutQueue? checkoutQueue = null, SignupConfirmationCapture? capture = null)
     {
         var services = new ServiceCollection().AddSingleton(db).AddSingleton(convention).AddSingleton(clock)
             .AddSingleton(guard).AddSingleton<ILogger<SignupController>>(NullLogger<SignupController>.Instance)
             .AddFastasysModules();
+        ActivityWishTestServices.Register(services);
+        ActivityRunTestServices.Register(services);
+        ParticipantCoreTestServices.Register(services);
+        SignupSubmissionTestServices.Register(services);
+        if (!db.Database.IsRelational())
+        {
+            InMemoryTicketAssignmentWrites.Register(services);
+            services.AddScoped<IFoodSignupWrites, InMemoryFoodSignupWrites>();
+            InMemoryWearWrites.Register(services);
+            InMemoryHeroWrites.Register(services);
+        }
+        services.RemoveAll<SignupConfirmationCapture>();
+        if (capture != null) services.AddSingleton(capture);
+        services.RemoveAll<IParticipantCheckoutQueue>();
+        if (checkoutQueue != null) services.AddSingleton(checkoutQueue);
         services.RemoveAll<IPublicPaymentLinkIssuer>();
         if (paymentLinks != null) services.AddSingleton(paymentLinks);
         if (record != null) services.AddSingleton(record);
