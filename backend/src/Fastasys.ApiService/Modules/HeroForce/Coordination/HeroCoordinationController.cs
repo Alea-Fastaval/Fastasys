@@ -3,6 +3,9 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.HeroForce.AssignParticipant;
 using AssignmentOperation = Fastasys.ApiService.Modules.HeroForce.AssignParticipant.AssignParticipant;
+using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.Modules.HeroForce.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +23,8 @@ public sealed record CreateCoordinatedHeroShift(
     [Required, StringLength(120)] string Title,
     DateTimeOffset Start,
     DateTimeOffset End,
-    [Range(1, 200)] int Capacity
+    [Range(1, 200)] int Capacity,
+    [StringLength(120)] string? MeetingPlace = null
 );
 
 public sealed record AssignHeroParticipant(int ParticipantId);
@@ -29,7 +33,7 @@ public sealed record AssignHeroParticipant(int ParticipantId);
 [Route("api/hero-force/coordination")]
 [Authorize(Policy = "HeroForceManagement")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentOperation assignParticipant, UpdateHeroShift updateShift) : ControllerBase
+public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentOperation assignParticipant, UpdateHeroShift updateShift, IOrganizerAreaFacts areas, HeroShiftAttendance attendance, IParticipantEligibility participants) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Overview(CancellationToken ct)
@@ -55,6 +59,10 @@ public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentO
                 s.StartTime,
                 s.EndTime,
                 s.MaxParticipants,
+                s.StaffingRequestId,
+                s.UsesTaskStart,
+                ArrivalTime = s.UsesTaskStart ? (DateTime?)s.StartTime.AddMinutes(-HeroShiftTiming.ArrivalLeadMinutes) : null,
+                s.MeetingPlace,
                 s.Category.AvailabilityCategoryId,
                 CategoryName = s.Category.Name,
             })
@@ -91,9 +99,25 @@ public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentO
                 p.Nickname,
             }
         ).ToListAsync(ct);
+        var requests = await db.HeroStaffingRequests.AsNoTracking().OrderBy(row => row.StartTime).ThenBy(row => row.Id)
+            .Select(row => new
+            {
+                row.Id,
+                row.OrganizerAreaId,
+                row.Title,
+                row.Description,
+                row.MeetingPlace,
+                Start = row.StartTime,
+                End = row.EndTime,
+                Arrival = row.StartTime.AddMinutes(-HeroShiftTiming.ArrivalLeadMinutes),
+                row.RequestedParticipants,
+                row.Revision,
+            }).ToArrayAsync(ct);
         return Ok(
             new
             {
+                Requests = requests,
+                Areas = await areas.ReadAsync(null, ct),
                 Categories = categories,
                 Shifts = shifts,
                 Availability = availability.Select(a => new
@@ -135,7 +159,7 @@ public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentO
     public async Task<IActionResult> CreateShift(CreateCoordinatedHeroShift request, CancellationToken ct)
     {
         var title = request.Title.Trim();
-        if (request.End <= request.Start || request.Capacity is < 1 or > 200 || title.Length is < 1 or > 120)
+        if (!HeroShiftTiming.IsValid(request.Start.UtcDateTime, request.End.UtcDateTime) || request.Capacity is < 1 or > 200 || title.Length is < 1 or > 120)
             return BadRequest();
         var taskCategory = await db.HeroTaskCategories.FindAsync([request.CategoryId], ct);
         if (taskCategory is null)
@@ -163,6 +187,8 @@ public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentO
                 StartTime = request.Start.UtcDateTime,
                 EndTime = request.End.UtcDateTime,
                 MaxParticipants = request.Capacity,
+                UsesTaskStart = true,
+                MeetingPlace = request.MeetingPlace?.Trim() ?? string.Empty,
             }
         );
         try
@@ -188,8 +214,20 @@ public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentO
             ShiftUpdateOutcome.Invalid => BadRequest(),
             ShiftUpdateOutcome.Full => Conflict(new { code = "capacityBelowAssigned" }),
             ShiftUpdateOutcome.Overlap => Conflict(new { code = "editOverlap" }),
+            ShiftUpdateOutcome.NotAttending => Conflict(new { code = "notAttending" }),
             _ => Conflict(new { code = "retry" }),
         };
+    }
+
+    [HttpGet("shifts/{shiftId:int}/candidates")]
+    public async Task<IActionResult> Candidates(int shiftId, CancellationToken ct)
+    {
+        var shift = await db.HeroForceShifts.AsNoTracking().SingleOrDefaultAsync(row => row.Id == shiftId, ct);
+        if (shift is null)
+            return NotFound();
+        var ids = await attendance.ReadAsync(shift.StartTime, ct);
+        var people = await participants.ReadActiveIdentitiesAsync(ids, ct);
+        return Ok(people.Select(row => new { ParticipantId = row.Id, row.Name }));
     }
 
     [HttpPut("shifts/{shiftId:int}/assignments")]
@@ -202,6 +240,7 @@ public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentO
             AssignmentOutcome.NotFound => NotFound(),
             AssignmentOutcome.Full => Conflict(new { code = "full" }),
             AssignmentOutcome.Overlap => Conflict(new { code = "overlap" }),
+            AssignmentOutcome.NotAttending => Conflict(new { code = "notAttending" }),
             AssignmentOutcome.Retry => Conflict(new { code = "retry" }),
             _ => throw new InvalidOperationException("Unknown hero assignment outcome."),
         };

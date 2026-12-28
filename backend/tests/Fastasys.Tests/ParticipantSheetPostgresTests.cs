@@ -66,7 +66,7 @@ public class ParticipantSheetPostgresTests
             {
                 ParticipantId = participant.Id,
                 SignedUpAt = start,
-                Shift = new HeroForceShift { Title = "Assigned shift", Category = heroCategory, StartTime = start, EndTime = start.AddHours(2) },
+                Shift = new HeroForceShift { Title = "Assigned shift", Category = heroCategory, StartTime = start, EndTime = start.AddHours(2), UsesTaskStart = true, MeetingPlace = "Steward desk" },
             },
             new HeroForceShiftParticipant
             {
@@ -102,7 +102,7 @@ public class ParticipantSheetPostgresTests
             });
         await db.SaveChangesAsync(ct);
 
-        var controller = new ParticipantSheetController(db, ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions())));
+        var controller = new ParticipantSheetController(db, ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions())), ParticipantModuleTestServices.Resolve<Fastasys.ApiService.Modules.HeroForce.Contracts.IHeroShiftFacts>(db));
         var sheet = Assert.IsType<ParticipantSheetDto>((await controller.Get(participant.Id, ct)).Value);
         Assert.Equal("Preview guest", sheet.DisplayName);
         Assert.False(sheet.IsBasedOnStaffCheckIn);
@@ -123,7 +123,10 @@ public class ParticipantSheetPostgresTests
                 Assert.Equal("Assembly room", activity.MeetingRoom);
                 Assert.Equal("Play room", activity.RunRoom);
             });
-        Assert.Equal("Assigned shift", Assert.Single(sheet.HeroShifts).Title);
+        var heroShift = Assert.Single(sheet.HeroShifts);
+        Assert.Equal("Assigned shift", heroShift.Title);
+        Assert.Equal(start.AddMinutes(-15), heroShift.Arrival);
+        Assert.Equal("Steward desk", heroShift.MeetingPlace);
         Assert.Equal(3, sheet.Tickets.Count);
         Assert.True(Assert.Single(sheet.Tickets, ticket => ticket.Group == "entrance").IsAllConvention);
         Assert.Equal(day, Assert.Single(sheet.Tickets, ticket => ticket.Group == "sleeping").Day);
@@ -137,9 +140,11 @@ public class ParticipantSheetPostgresTests
 
         // Fetch again after a schedule changes: this is a current preview, not a stored signup snapshot.
         run.Schedule.CancelledAt = start;
+        db.HeroForceShiftParticipants.Remove(await db.HeroForceShiftParticipants.SingleAsync(row => row.ParticipantId == participant.Id, ct));
         await db.SaveChangesAsync(ct);
         var updated = Assert.IsType<ParticipantSheetDto>((await controller.Get(participant.Id, ct)).Value);
         Assert.Equal("Earlier assigned game", Assert.Single(updated.Activities).Title);
+        Assert.Empty(updated.HeroShifts);
     }
 
     [PostgresFact]
@@ -164,7 +169,7 @@ public class ParticipantSheetPostgresTests
             new RunSeat { Run = allocatedRun, Participant = attendee, Role = RunSeatRole.Player, SeatNumber = 1 });
         await db.SaveChangesAsync(ct);
 
-        var sheet = new ParticipantSheetController(db, ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions())));
+        var sheet = new ParticipantSheetController(db, ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, Options.Create(new ConventionOptions())), ParticipantModuleTestServices.Resolve<Fastasys.ApiService.Modules.HeroForce.Contracts.IHeroShiftFacts>(db));
         var checkIn = new CheckInController(new RecordArrival(db, Options.Create(new ConventionOptions()),
             TimeProvider.System, ParticipantModuleTestServices.Resolve<IArrivalFacts>(db), ParticipantModuleTestServices.Resolve<IParticipantPaymentWrites>(db), new CheckInChangeSpy()), NullLogger<CheckInController>.Instance);
         Assert.IsType<NotFoundResult>((await sheet.Get(attendee.Id, ct)).Result);

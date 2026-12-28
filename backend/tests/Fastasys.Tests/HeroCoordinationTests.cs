@@ -1,7 +1,9 @@
+using Fastasys.ApiService.Workflows.Programme;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Coordination;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Fastasys.ApiService.Controllers;
@@ -14,6 +16,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 
 namespace Fastasys.Tests;
@@ -30,11 +34,12 @@ public class HeroCoordinationTests
         new ServiceCollection()
             .AddSingleton(db)
             .AddSingleton(TimeProvider.System)
+            .AddSingleton(Microsoft.Extensions.Options.Options.Create(new Fastasys.ApiService.Services.ConventionOptions { Start = new(2027, 3, 24), End = new(2027, 3, 29) }))
             .AddFastasysModules()
             .BuildServiceProvider();
 
     private static HeroCoordinationController Controller(FastasysDbContext db, IServiceProvider services) =>
-        new(db, services.GetRequiredService<AssignParticipant>(), services.GetRequiredService<UpdateHeroShift>());
+        new(db, services.GetRequiredService<AssignParticipant>(), services.GetRequiredService<UpdateHeroShift>(), services.GetRequiredService<IOrganizerAreaFacts>(), services.GetRequiredService<HeroShiftAttendance>(), services.GetRequiredService<Fastasys.ApiService.Modules.Participants.Contracts.IParticipantEligibility>());
 
     [Fact]
     public async Task RealSignupCategoryAndShiftAreLinkedWithoutRewritingLegacyRows()
@@ -170,7 +175,7 @@ public class HeroCoordinationTests
     }
 
     [PostgresFact]
-    public async Task AssignmentUsesActivityOwnedPrimaryPeriodsAndKeepsExistingRowsOnRejection()
+    public async Task AssignmentUsesAllActiveActivityBlocksAndKeepsExistingRowsOnRejection()
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
@@ -178,10 +183,11 @@ public class HeroCoordinationTests
         var room = new Room { Name = "Reference slice room" };
         var designer = new Participant { FirstName = "Designer", OrganizerAreaId = OrganizerAreaIds.BoardGameDesignerId };
         db.Participants.Add(designer);
+        db.ParticipantTickets.Add(new ParticipantTicket { Participant = designer, TicketType = db.TicketTypes.Single(row => row.Name == "Synthetic entrance") });
 
         Schedule MakeSchedule(string title, DateTime start, DateTime end, bool exclusive = true) => new()
         {
-            Activity = new Activity { Title = title, IsTimeExclusive = exclusive },
+            Activity = new Activity { Title = title, IsTimeExclusive = exclusive, Type = exclusive ? ActivityType.Scenario : ActivityType.Quest },
             StartTime = start,
             EndTime = end,
         };
@@ -198,8 +204,7 @@ public class HeroCoordinationTests
         cancelled.CancelledAt = Start;
         var nonExclusive = MakeSchedule("Nonexclusive", shift.StartTime, shift.EndTime, exclusive: false);
         var adjacent = MakeSchedule("Adjacent primary", shift.StartTime.AddHours(-2), shift.StartTime);
-        // Keep the existing primary-only Hero Force behavior in this refactor. #306
-        // will deliberately change the conflict rule to account for every block.
+        // The extra block is an actual assigned play period, even when the primary interval ends before the shift.
         adjacent.AdditionalBlocks.Add(new ScheduleBlock
         {
             StartTime = shift.StartTime,
@@ -219,6 +224,10 @@ public class HeroCoordinationTests
         Assert.Equal("overlap", JsonSerializer.SerializeToElement(designerConflict.Value).GetProperty("code").GetString());
         Assert.Empty(await db.HeroForceShiftParticipants.AsNoTracking().ToListAsync(Ct));
 
+        Assert.IsType<ConflictObjectResult>(await controller.Assign(shift.Id, new(other.Id), Ct));
+        // Removing the extra block leaves only adjacent, cancelled and nonexclusive periods, which do not block.
+        db.ScheduleBlocks.RemoveRange(adjacent.AdditionalBlocks);
+        await db.SaveChangesAsync(Ct);
         Assert.IsType<NoContentResult>(await controller.Assign(shift.Id, new(other.Id), Ct));
         Assert.IsType<NoContentResult>(await controller.Assign(shift.Id, new(other.Id), Ct));
         var full = Assert.IsType<ConflictObjectResult>(await controller.Assign(shift.Id, new(volunteer.Id), Ct));
@@ -262,7 +271,7 @@ public class HeroCoordinationTests
         Assert.Equal(ShiftUpdateOutcome.Full, await Edit(original, original with { Capacity = 1 }));
         Assert.Equal(ShiftUpdateOutcome.Overlap, await Edit(original, original with { End = Start.AddHours(3) }));
         Assert.Equal(ShiftUpdateOutcome.Overlap, await Edit(original, original with { Start = Start.AddHours(-1) }));
-        var revised = original with { Title = "Updated task", Capacity = 3, End = Start.AddHours(1), CategoryId = taskCategory.Id };
+        var revised = original with { Title = "Updated task", Capacity = 3, Start = Start.AddMinutes(15), End = Start.AddHours(1), CategoryId = taskCategory.Id };
         Assert.Equal(ShiftUpdateOutcome.Updated, await Edit(original, revised));
         Assert.Equal(ShiftUpdateOutcome.Retry, await Edit(original, original with { Title = "Stale edit" }));
 
@@ -340,6 +349,192 @@ public class HeroCoordinationTests
     }
 
     [Fact]
+    public async Task StaffingRequestsUseManagerRouteAndKeepRequestedAndPlannedNumbersIndependent()
+    {
+        await using var factory = new TestWebApplicationFactory();
+        int areaId, categoryId, sundayId, saturdayId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var area = new OrganizerArea { NameDanish = "Synthetic area" };
+            var category = new HeroTaskCategory { NameDanish = "Synthetic category", NameEnglish = "Synthetic category" };
+            db.AddRange(area, category);
+            var sunday = new Participant { FirstName = "Sunday" };
+            var saturday = new Participant { FirstName = "Saturday" };
+            db.AddRange(new ParticipantTicket { Participant = sunday, TicketType = new() { Name = "Sunday entrance", Kind = TicketKind.Entrance, Day = new(2027, 3, 28) } },
+                new ParticipantTicket { Participant = saturday, TicketType = new() { Name = "Saturday entrance", Kind = TicketKind.Entrance, Day = new(2027, 3, 27) } },
+                new ParticipantTicket { Participant = saturday, TicketType = new() { Name = "Sunday sleeping", Kind = TicketKind.Sleeping, Day = new(2027, 3, 28) } });
+            await db.SaveChangesAsync(Ct);
+            areaId = area.Id; categoryId = category.Id; sundayId = sunday.Id; saturdayId = saturday.Id;
+        }
+        var start = new DateTimeOffset(2027, 3, 28, 13, 0, 0, TimeSpan.Zero);
+        var input = new StaffingRequestInput(areaId, "Ottofest", "Decorate the hall", "Entrance A", start, start.AddHours(3), 5);
+        var path = "/api/hero-force/coordination/requests";
+        using var anonymous = factory.CreateClient();
+        using var viewer = await new TestHelper(factory).CreateClientWithPrivilegeAsync("hero_force_view");
+        using var manager = await new TestHelper(factory).CreateClientWithPrivilegeAsync("hero_force_management");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync(path, input, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsJsonAsync(path, input, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PostAsJsonAsync(path, input with { End = input.End.AddMinutes(1) }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.PostAsJsonAsync(path, input, Ct)).StatusCode);
+
+        int requestId, revision;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var row = await db.HeroStaffingRequests.SingleAsync(Ct);
+            requestId = row.Id; revision = row.Revision;
+            Assert.Empty(await db.HeroForceShifts.ToArrayAsync(Ct));
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.PostAsJsonAsync(path + $"/{requestId}/shifts", new PlanStaffingRequest(categoryId, 4, revision), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await manager.DeleteAsync(path + $"/{requestId}?revision={revision}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.PutAsJsonAsync(path + $"/{requestId}", input with { RequestedParticipants = 6, Revision = revision }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await manager.PutAsJsonAsync(path + $"/{requestId}", input with { Revision = revision }, Ct)).StatusCode);
+
+        int shiftId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var request = await db.HeroStaffingRequests.SingleAsync(Ct);
+            var shift = await db.HeroForceShifts.SingleAsync(Ct);
+            Assert.Equal(6, request.RequestedParticipants);
+            Assert.Equal(4, shift.MaxParticipants);
+            Assert.Equal("Entrance A", shift.MeetingPlace);
+            Assert.Equal("Decorate the hall", shift.Description);
+            Assert.True(shift.UsesTaskStart);
+            Assert.Empty(await db.HeroForceShiftParticipants.ToArrayAsync(Ct));
+            shiftId = shift.Id;
+        }
+        var overview = await manager.GetFromJsonAsync<JsonElement>("/api/hero-force/coordination", Ct);
+        Assert.Equal(start.AddMinutes(-15), Assert.Single(overview.GetProperty("requests").EnumerateArray()).GetProperty("arrival").GetDateTimeOffset());
+        Assert.Equal(start.AddMinutes(-15), Assert.Single(overview.GetProperty("shifts").EnumerateArray()).GetProperty("arrivalTime").GetDateTimeOffset());
+        var shiftPath = $"/api/hero-force/coordination/shifts/{shiftId}";
+        var candidates = await manager.GetFromJsonAsync<JsonElement>(shiftPath + "/candidates", Ct);
+        Assert.Equal(sundayId, Assert.Single(candidates.EnumerateArray()).GetProperty("participantId").GetInt32());
+        Assert.Equal(HttpStatusCode.Conflict, (await manager.PutAsJsonAsync(shiftPath + "/assignments", new AssignHeroParticipant(saturdayId), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.PutAsJsonAsync(shiftPath + "/assignments", new AssignHeroParticipant(sundayId), Ct)).StatusCode);
+        using var verify = factory.Services.CreateScope();
+        Assert.Equal(sundayId, (await verify.ServiceProvider.GetRequiredService<FastasysDbContext>().HeroForceShiftParticipants.SingleAsync(Ct)).ParticipantId);
+    }
+
+    [PostgresFact]
+    public async Task ProgrammeLockPreventsConcurrentHeroAndGameAssignmentsAndBlocksMoveAndRestore()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        var (shift, _, _, volunteer, other) = await SeedShifts(db);
+        shift.StartTime = Start.AddHours(3).UtcDateTime;
+        shift.EndTime = Start.AddHours(6).UtcDateTime;
+        shift.UsesTaskStart = true;
+        shift.MeetingPlace = "Hall A";
+        shift.MaxParticipants = 2;
+        var activity = new Activity { Title = "Two-block game", Type = ActivityType.BoardGame, MaxPlayersPerTeam = 5, IsTimeExclusive = false };
+        var schedule = new Schedule { Activity = activity, StartTime = Start.UtcDateTime, EndTime = Start.AddHours(1).UtcDateTime };
+        var block = new ScheduleBlock { StartTime = Start.AddHours(2).AddMinutes(50).UtcDateTime, EndTime = Start.AddHours(4).UtcDateTime };
+        schedule.AdditionalBlocks.Add(block);
+        var run = new Run { Schedule = schedule, Room = new Room { Name = "Game room" }, Number = 1 };
+        db.Add(run);
+        await db.SaveChangesAsync(Ct);
+
+        using var services = AssignmentServices(db);
+        var coordinator = Controller(db, services);
+        // Actual game assignment in the extra block conflicts even though the game is not time-exclusive.
+        db.RunSeats.Add(new RunSeat { Run = run, Participant = volunteer, SeatNumber = 1 });
+        await db.SaveChangesAsync(Ct);
+        Assert.IsType<ConflictObjectResult>(await coordinator.Assign(shift.Id, new(volunteer.Id), Ct));
+        db.RunSeats.RemoveRange(await db.RunSeats.ToArrayAsync(Ct));
+        await db.SaveChangesAsync(Ct);
+        Assert.IsType<NoContentResult>(await coordinator.Assign(shift.Id, new(volunteer.Id), Ct));
+
+        Fastasys.ApiService.Modules.Activities.Runs.RunsController Runs(FastasysDbContext context) => new(context,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Fastasys.ApiService.Modules.Activities.Runs.RunsController>.Instance,
+            new Fastasys.ApiService.Modules.Activities.Karma.KarmaService(context), TestRoomFacts.Booking(context),
+            ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(context))
+        { ControllerContext = TeamPlacementTestContext.Create() };
+        var blocked = Assert.IsType<ConflictObjectResult>((await Runs(db).CreateSeat(run.Id, new(volunteer.Id, RunSeatRole.Player))).Result);
+        Assert.Equal("hero_shift_overlap", JsonSerializer.SerializeToElement(blocked.Value).GetProperty("code").GetString());
+
+        // Both actual write entry points wait on the same transaction lock before their conflict reads.
+        await using var held = await Fastasys.ApiService.Modules.Activities.Schedules.ScheduleWriteLock.AcquireAsync(db, Array.Empty<int>(), lockProgramme: true);
+        var heroAttempt = new ProgrammeLockAttempt();
+        var gameAttempt = new ProgrammeLockAttempt();
+        await using var a = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>(database.Options).AddInterceptors(heroAttempt).Options);
+        await using var b = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>(database.Options).AddInterceptors(gameAttempt).Options);
+        using var servicesA = AssignmentServices(a);
+        var heroWrite = Controller(a, servicesA).Assign(shift.Id, new(other.Id), Ct);
+        var gameWrite = Runs(b).CreateSeat(run.Id, new(other.Id, RunSeatRole.Player));
+        await Task.WhenAll(heroAttempt.Started.Task, gameAttempt.Started.Task).WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.False(heroWrite.IsCompleted);
+        Assert.False(gameWrite.IsCompleted);
+        await held!.CommitAsync(Ct);
+        await Task.WhenAll(heroWrite, gameWrite).WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.True((heroWrite.Result is NoContentResult) != (gameWrite.Result.Result is OkObjectResult));
+        await using var verify = new FastasysDbContext(database.Options);
+        Assert.True(await verify.HeroForceShiftParticipants.AnyAsync(row => row.ParticipantId == other.Id, Ct)
+            != await verify.RunSeats.AnyAsync(row => row.ParticipantId == other.Id, Ct));
+
+        // A retained assignment remains intact when moved or restored against the existing Hero Force task.
+        var retained = new Schedule { ActivityId = activity.Id, StartTime = Start.AddHours(7).UtcDateTime, EndTime = Start.AddHours(8).UtcDateTime };
+        verify.Add(new RunSeat { Run = new Run { Schedule = retained, Room = new Room { Name = "Retained" }, Number = 1 }, ParticipantId = volunteer.Id, SeatNumber = 1 });
+        await verify.SaveChangesAsync(Ct);
+        var replacement = new Fastasys.ApiService.Modules.Activities.Seats.ParticipantSeatsController(verify,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Fastasys.ApiService.Modules.Activities.Seats.ParticipantSeatsController>.Instance,
+            ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(verify));
+        Assert.IsType<ConflictObjectResult>((await replacement.Update(volunteer.Id, new([new(run.Id, RunSeatRole.Player)]))).Result);
+        Assert.True(await verify.RunSeats.AnyAsync(row => row.Run.ScheduleId == retained.Id && row.ParticipantId == volunteer.Id, Ct));
+        var activityController = new Fastasys.ApiService.Modules.Activities.Catalog.ActivitiesController(verify,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Fastasys.ApiService.Modules.Activities.Catalog.ActivitiesController>.Instance,
+            new Fastasys.ApiService.Modules.Activities.Karma.KarmaService(verify), TestRoomFacts.Booking(verify),
+            ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(verify), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(verify));
+        var move = Assert.IsType<ConflictObjectResult>((await activityController.UpdateSchedule(activity.Id, retained.Id,
+            new(Start.AddHours(3), Start.AddHours(4), null))).Result);
+        Assert.Equal("hero_shift_overlap", JsonSerializer.SerializeToElement(move.Value).GetProperty("code").GetString());
+        retained.CancelledAt = Start;
+        retained.StartTime = Start.AddHours(3).UtcDateTime;
+        retained.EndTime = Start.AddHours(4).UtcDateTime;
+        await verify.SaveChangesAsync(Ct);
+        var restore = Assert.IsType<ConflictObjectResult>((await activityController.SetCancellation(activity.Id, retained.Id, new(false))).Result);
+        Assert.Equal("hero_shift_overlap", JsonSerializer.SerializeToElement(restore.Value).GetProperty("code").GetString());
+        Assert.NotNull((await verify.Schedules.AsNoTracking().SingleAsync(row => row.Id == retained.Id, Ct)).CancelledAt);
+        Assert.True(await verify.RunSeats.AnyAsync(row => row.Run.ScheduleId == retained.Id && row.ParticipantId == volunteer.Id, Ct));
+        Assert.True(await verify.HeroForceShiftParticipants.AnyAsync(row => row.ParticipantId == volunteer.Id, Ct));
+    }
+
+    [PostgresFact]
+    public async Task StaffingMigrationPreservesLegacyShiftIntervalAndExistingAssignment()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261227150000_AddAuditChangedFields", Ct);
+        var categoryId = (await db.Database.SqlQuery<int>($"""INSERT INTO "HeroForceCategories" ("Name", "Description", "ColorHex") VALUES ('Historic', '', '') RETURNING "Id" AS "Value" """).ToListAsync(Ct)).Single();
+        var shiftId = (await db.Database.SqlQuery<int>($"""INSERT INTO "HeroForceShifts" ("CategoryId", "Title", "Description", "StartTime", "EndTime", "MaxParticipants") VALUES ({categoryId}, 'Historic task', '', {Start.UtcDateTime}, {Start.AddHours(4).UtcDateTime}, 3) RETURNING "Id" AS "Value" """).ToListAsync(Ct)).Single();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""INSERT INTO "HeroForceShiftParticipants" ("Id", "ShiftId", "ParticipantId", "SignedUpAt") VALUES (0, {shiftId}, 12345, {Start.UtcDateTime})""", Ct);
+        await migrator.MigrateAsync(cancellationToken: Ct);
+        var shift = await db.HeroForceShifts.AsNoTracking().SingleAsync(row => row.Id == shiftId, Ct);
+        Assert.Equal(Start.UtcDateTime, shift.StartTime);
+        Assert.Equal(Start.AddHours(4).UtcDateTime, shift.EndTime);
+        Assert.False(shift.UsesTaskStart);
+        Assert.Null(shift.StaffingRequestId);
+        Assert.Equal(string.Empty, shift.MeetingPlace);
+        var assignment = await db.HeroForceShiftParticipants.AsNoTracking().SingleAsync(row => row.ShiftId == shiftId, Ct);
+        Assert.Equal(12345, assignment.ParticipantId);
+        Assert.Equal(Start.UtcDateTime, assignment.SignedUpAt);
+    }
+
+    private sealed class ProgrammeLockAttempt : DbCommandInterceptor
+    {
+        public TaskCompletionSource<bool> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            System.Data.Common.DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("pg_advisory_xact_lock", StringComparison.Ordinal)) Started.TrySetResult(true);
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    [Fact]
     public void CoordinationUsesDedicatedManagementPermission()
     {
         var policy = Assert.Single(
@@ -369,7 +564,10 @@ public class HeroCoordinationTests
         var next = Shift("Next", 2, 4);
         var volunteer = new Participant { FirstName = "One" };
         var other = new Participant { FirstName = "Two" };
-        db.AddRange(first, overlap, next, volunteer, other);
+        var ticket = new TicketType { Name = "Synthetic entrance", Kind = TicketKind.Entrance, Day = DateOnly.FromDateTime(Start.UtcDateTime) };
+        db.AddRange(first, overlap, next, volunteer, other,
+            new ParticipantTicket { Participant = volunteer, TicketType = ticket },
+            new ParticipantTicket { Participant = other, TicketType = ticket });
         await db.SaveChangesAsync(Ct);
         return (first, overlap, next, volunteer, other);
     }

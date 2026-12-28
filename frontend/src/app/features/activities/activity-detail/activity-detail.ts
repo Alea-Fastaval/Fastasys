@@ -39,7 +39,7 @@ import { conventionLocalToIso, formatClock, toConventionLocalInput, toConvention
 import { bookingRoomOptions, RoomCatalogApi } from '@features/resources/rooms/public-api';
 import { RunApi } from '../run-api';
 import { ActivityApi } from '../activity-api';
-import { activityErrorKey } from '../activity-errors';
+import { activityErrorKey, heroConflictDetails } from '../activity-errors';
 import { DragItem, SeatChange, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
 
 const seatNameOrder = new Intl.Collator('da', { sensitivity: 'base', numeric: true });
@@ -137,6 +137,7 @@ export class ActivityDetailComponent implements OnInit {
   public readonly assignmentRunId = signal<number | null>(null);
   public readonly assignmentError = signal<string | null>(null);
   public readonly assigning = signal(false);
+  public readonly heroBlockers = signal<string[]>([]);
   public readonly mayPlaceTeams = computed(() => this.auth.hasPrivilege(...TEAM_ASSIGNMENT_EDIT));
   public readonly canAssign = computed(() => this.mayPlaceTeams() && !this.auth.accessPreview());
   protected readonly karmaTypes = KARMA_TYPES;
@@ -390,6 +391,7 @@ export class ActivityDetailComponent implements OnInit {
     if (!schedule || !this.canManage() || this.busy()) return;
     this.pendingCancellation.set(null);
     const isCancelled = !schedule.isCancelled;
+    this.heroBlockers.set([]);
     this.busy.set(true);
     this.api.setCancellation(this.activityId, schedule.id, isCancelled).subscribe({
       next: () => {
@@ -399,12 +401,14 @@ export class ActivityDetailComponent implements OnInit {
         });
         this.loadSchedules();
       },
-      error: err =>
+      error: err => {
+        this.heroBlockers.set(heroConflictDetails(err));
         this.show(
           'error',
           'activities.messages.' +
             activityErrorKey(err, isCancelled ? 'scheduleCancelFailed' : 'scheduleRestoreFailed'),
-        ),
+        );
+      },
     });
   }
 
@@ -552,6 +556,7 @@ export class ActivityDetailComponent implements OnInit {
   public openAssignment(schedule: ActivitySchedule, row: SignupPoolRow): void {
     if (!this.canAssign() || this.busy() || this.assigning() || this.assignmentBlocker(schedule, row)) return;
     this.assignmentError.set(null);
+    this.heroBlockers.set([]);
     this.assignment.set({ scheduleId: schedule.id, participantId: row.participantId, signupRole: row.role });
     const runs = this.assignmentRuns();
     this.assignmentRunId.set((runs.find(run => run.canUsePlayers) ?? runs[0])?.id ?? null);
@@ -607,12 +612,15 @@ export class ActivityDetailComponent implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.assigning.set(false);
+          this.heroBlockers.set(heroConflictDetails(error));
           this.assignmentError.set(
-            error.status === 403
-              ? 'activities.messages.' + activityErrorKey(error, 'editForbidden')
-              : error.status === 409
-                ? 'activities.detailFlow.assignment.conflict'
-                : 'activities.detailFlow.assignment.failed',
+            this.heroBlockers().length
+              ? 'activities.messages.heroShiftOverlap'
+              : error.status === 403
+                ? 'activities.messages.' + activityErrorKey(error, 'editForbidden')
+                : error.status === 409
+                  ? 'activities.detailFlow.assignment.conflict'
+                  : 'activities.detailFlow.assignment.failed',
           );
         },
       });

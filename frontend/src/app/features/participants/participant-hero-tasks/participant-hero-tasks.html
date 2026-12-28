@@ -8,7 +8,11 @@
         <td class="task">
           <strong>{{ taskText(task) }}</strong>
         </td>
-        <td class="time">{{ task.start | timeSpan: task.end : true : ' -> ' }}</td>
+        <td class="time">
+          {{ task.start | timeSpan: task.end : true : ' -> ' }} @if (task.arrival) { <br />{{ 'heroCoordination.arrival'
+          | translate }}: {{ arrivalTime(task.arrival) }} } @if (task.meetingPlace) { <br />{{
+          'heroCoordination.meetingPlace' | translate }}: {{ task.meetingPlace }} }
+        </td>
       </tr>
       }
     </tbody>

@@ -16,6 +16,7 @@ import {
 } from '@shared/types';
 import { Notifications, Card, Button, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
+import { heroConflictDetails } from '../activity-errors';
 
 // The API refuses an activity-locked participant with 409 and reason "locked" (409 alone can also mean that a seat
 // was taken at the same time)
@@ -76,6 +77,7 @@ export class ParticipantSeatsComponent implements OnInit {
   public readonly seats = signal<ParticipantSeat[]>([]);
   public readonly notFound = signal(false);
   public readonly busy = signal(false);
+  public readonly heroBlockers = signal<string[]>([]);
 
   public activityId: number | null = null;
   public scheduleId: number | null = null;
@@ -187,6 +189,7 @@ export class ParticipantSeatsComponent implements OnInit {
     const dto: UpdateParticipantSeatsDto = {
       seats: this.seats().map(seat => ({ runId: seat.runId, role: seat.role })),
     };
+    this.heroBlockers.set([]);
     this.busy.set(true);
     this.activityApi.updateSeats(this.participantId, dto).subscribe({
       next: result => {
@@ -194,6 +197,12 @@ export class ParticipantSeatsComponent implements OnInit {
         this.backToParticipant(type, key);
       },
       error: (err: HttpErrorResponse) => {
+        const blockers = heroConflictDetails(err);
+        if (blockers.length) {
+          this.heroBlockers.set(blockers);
+          this.busy.set(false);
+          return;
+        }
         this.backToParticipant('error', isLocked(err) ? 'activitiesLocked' : 'activitiesUpdateFailed');
       },
     });

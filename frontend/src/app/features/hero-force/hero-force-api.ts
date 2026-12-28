@@ -14,6 +14,7 @@ export interface ShiftValues {
   start: string;
   end: string;
   capacity: number;
+  meetingPlace?: string | null;
 }
 export interface Shift {
   id: number;
@@ -23,8 +24,12 @@ export interface Shift {
   maxParticipants: number;
   availabilityCategoryId: number | null;
   categoryName: string;
+  staffingRequestId?: number | null;
+  usesTaskStart?: boolean;
+  arrivalTime?: string | null;
+  meetingPlace?: string;
 }
-interface Volunteer {
+export interface Volunteer {
   participantId: number;
   name: string;
 }
@@ -36,11 +41,33 @@ interface Availability extends Volunteer {
 export interface Assignment extends Volunteer {
   shiftId: number;
 }
+export interface StaffingRequestInput {
+  organizerAreaId: number;
+  title: string;
+  description: string;
+  meetingPlace: string;
+  start: string;
+  end: string;
+  requestedParticipants: number;
+  revision: number;
+}
+export interface StaffingRequest extends StaffingRequestInput {
+  id: number;
+  arrival: string;
+}
+export interface StaffingArea {
+  id: number;
+  nameDanish: string;
+  nameEnglish: string | null;
+  isArchived: boolean;
+}
 export interface Overview {
   categories: Category[];
   shifts: Shift[];
   availability: Availability[];
   assignments: Assignment[];
+  requests?: StaffingRequest[];
+  areas?: StaffingArea[];
 }
 
 const api = '/api/hero-force/coordination';
@@ -67,6 +94,24 @@ export class HeroForceApi {
 
   public updateShift(shiftId: number, expected: ShiftValues, shift: ShiftValues) {
     return this.http.put<null>(api + '/shifts/' + shiftId, { expected, shift });
+  }
+
+  public saveRequest(input: StaffingRequestInput, id?: number) {
+    return id === undefined
+      ? this.http.post<null>(api + '/requests', input)
+      : this.http.put<null>(api + '/requests/' + id, input);
+  }
+
+  public deleteRequest(id: number, revision: number) {
+    return this.http.delete<null>(api + '/requests/' + id, { params: { revision } });
+  }
+
+  public planRequest(id: number, input: { categoryId: number; capacity: number; revision: number }) {
+    return this.http.post<null>(api + '/requests/' + id + '/shifts', input);
+  }
+
+  public candidates(shiftId: number) {
+    return this.http.get<Volunteer[]>(api + '/shifts/' + shiftId + '/candidates');
   }
 
   public assign(shiftId: number, participantId: number) {

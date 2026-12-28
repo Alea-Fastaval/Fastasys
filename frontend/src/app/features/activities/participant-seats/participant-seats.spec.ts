@@ -303,6 +303,41 @@ describe('ParticipantSeatsComponent (the previous system deltager/updateaktivite
     expect(navigate).toHaveBeenCalledWith(['/participants', 7]);
   });
 
+  it('keeps unsaved seats and displays all Hero Force blockers when the save is rejected', async () => {
+    const { fixture, component, element, navigate } = await setup();
+    httpMock.expectOne('/api/participants/7/seats').flush(page);
+    fixture.detectChanges();
+    component.submit();
+    httpMock.expectOne({ method: 'PUT', url: '/api/participants/7/seats' }).flush(
+      {
+        code: 'hero_shift_overlap',
+        blockers: [
+          {
+            participantId: 7,
+            participantName: 'Synthetic volunteer',
+            title: 'Help decorate',
+            arrival: '2027-03-24T11:45:00Z',
+            end: '2027-03-24T15:00:00Z',
+          },
+          {
+            participantId: 7,
+            participantName: 'Synthetic volunteer',
+            title: 'Clean up',
+            arrival: '2027-03-24T16:45:00Z',
+            end: '2027-03-24T18:00:00Z',
+          },
+        ],
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    fixture.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.seats()).toEqual(page.seats);
+    expect(component.busy()).toBe(false);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('Help decorate');
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('Clean up');
+  });
+
   it('sends an activity-locked participant back with "Deltagerens aktiviteter kan ikke ændres."', async () => {
     const { navigate, flash } = await setup();
     const set = flash;

@@ -46,6 +46,10 @@
         <li>
           <strong>{{ shift.title }}</strong>
           <span>{{ formatDateTime(shift.startsAt) }} – {{ formatDateTime(shift.endsAt) }}</span>
+          @if (shift.arrival) {
+          <span>{{ 'heroCoordination.arrival' | translate }}: {{ formatDateTime(shift.arrival) }}</span> } @if
+          (shift.meetingPlace) {
+          <span>{{ 'heroCoordination.meetingPlace' | translate }}: {{ shift.meetingPlace }}</span> }
         </li>
         } @empty {
         <li>{{ 'participantSheet.none' | translate }}</li>
@@ -53,7 +57,9 @@
       </ul>
     </section>
 
-    @for (group of ticketGroups; track group) {
+    @if (data.heroShifts.length) {
+    <p>{{ 'participantSheet.heroUnavailable' | translate }}</p>
+    } @for (group of ticketGroups; track group) {
     <section>
       <h4>{{ 'participantSheet.ticketGroups.' + group | translate }}</h4>
       <ul>

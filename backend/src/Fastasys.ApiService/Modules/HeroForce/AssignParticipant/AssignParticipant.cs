@@ -1,4 +1,6 @@
-using System.Data;
+using Fastasys.ApiService.Modules.HeroForce.Coordination;
+using Fastasys.ApiService.Modules.HeroForce.Domain;
+using Fastasys.ApiService.Workflows.Programme;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -14,6 +16,7 @@ public enum AssignmentOutcome
     NotFound,
     Full,
     Overlap,
+    NotAttending,
     Retry,
 }
 
@@ -21,13 +24,12 @@ public sealed class AssignParticipant(
     FastasysDbContext db,
     TimeProvider clock,
     IActivityBusyPeriods busyPeriods,
-    IParticipantEligibility participants)
+    IParticipantEligibility participants,
+    HeroShiftAttendance attendance, ProgrammeConflicts conflicts)
 {
     public async Task<AssignmentOutcome> ExecuteAsync(int shiftId, int participantId, CancellationToken ct)
     {
-        await using var tx = db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
-            : null;
+        await using var tx = await ProgrammeWriteLock.AcquireAsync(db, ct);
         try
         {
             var shift = await db.HeroForceShifts.AsNoTracking().SingleOrDefaultAsync(s => s.Id == shiftId, ct);
@@ -41,6 +43,8 @@ public sealed class AssignParticipant(
             );
             if (alreadyAssigned)
                 return AssignmentOutcome.Assigned;
+            if (!(await attendance.ReadAsync(shift.StartTime, ct, participantId)).Contains(participantId))
+                return AssignmentOutcome.NotAttending;
 
             var assignedIds = await db.HeroForceShiftParticipants.Where(a => a.ShiftId == shiftId)
                 .Select(a => a.ParticipantId).ToArrayAsync(ct);
@@ -48,7 +52,8 @@ public sealed class AssignParticipant(
             if (count >= shift.MaxParticipants)
                 return AssignmentOutcome.Full;
 
-            if (await HeroShiftConflicts.HasOverlapAsync(db, busyPeriods, participantId, shiftId, shift.StartTime, shift.EndTime, ct))
+            if (await HeroShiftConflicts.HasOverlapAsync(conflicts, busyPeriods, participantId, shiftId,
+                shift.UsesTaskStart ? HeroShiftTiming.Arrival(shift.StartTime) : shift.StartTime, shift.EndTime, ct))
                 return AssignmentOutcome.Overlap;
 
             db.HeroForceShiftParticipants.Add(

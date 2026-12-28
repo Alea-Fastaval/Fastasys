@@ -11,7 +11,7 @@ import { conventionLocalToIso, toConventionLocalInput } from '@shared/utils';
 import type { ScheduleForm } from '../activity-detail/activity-detail';
 import { bookingRoomOptions, shownRoom, RoomCatalogApi } from '@features/resources/rooms/public-api';
 import { ActivityApi } from '../activity-api';
-import { activityErrorKey } from '../activity-errors';
+import { activityErrorKey, heroConflictDetails } from '../activity-errors';
 
 // The message after a failed delete. The API refuses a schedule with runs or signups with 409; "signups" says which.
 export function deleteErrorKey(err: HttpErrorResponse): string {
@@ -73,6 +73,7 @@ export class ScheduleFormComponent implements OnInit {
   });
   public readonly notFound = signal(false);
   public readonly busy = signal(false);
+  public readonly heroBlockers = signal<string[]>([]);
   public readonly confirmingDelete = signal(false);
   public readonly isCancelled = signal(false);
 
@@ -208,11 +209,13 @@ export class ScheduleFormComponent implements OnInit {
       briefingStartTime: form.briefingEnabled ? conventionLocalToIso(form.briefingStart) : null,
       briefingRoomId: form.briefingEnabled ? form.briefingRoomId : null,
     };
+    this.heroBlockers.set([]);
     this.busy.set(true);
     this.api.updateSchedule(this.activityId, this.scheduleId, dto).subscribe({
       next: () => this.returnToActivity('success', 'scheduleUpdated'),
       error: err => {
         this.busy.set(false);
+        this.heroBlockers.set(heroConflictDetails(err));
         this.notifications.showTranslated(
           'error',
           'activities.messages.' + activityErrorKey(err, 'scheduleUpdateFailed'),

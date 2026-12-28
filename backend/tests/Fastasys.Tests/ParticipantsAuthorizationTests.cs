@@ -230,6 +230,27 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         var created = await (await editor.PostAsJsonAsync("/api/participants", NewParticipant(), ct)).Content.ReadFromJsonAsync<ParticipantDto>(ct);
         Assert.NotNull(created);
 
+        var start = new DateTime(2027, 3, 25, 10, 0, 0, DateTimeKind.Utc);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            db.HeroForceShiftParticipants.Add(new HeroForceShiftParticipant
+            {
+                ParticipantId = created.Id,
+                SignedUpAt = start,
+                Shift = new HeroForceShift
+                {
+                    Category = new HeroForceCategory { Name = "Synthetic category" },
+                    Title = "Synthetic assigned task",
+                    StartTime = start,
+                    EndTime = start.AddHours(2),
+                    MaxParticipants = 3,
+                    UsesTaskStart = true,
+                    MeetingPlace = "Hall A",
+                },
+            });
+            await db.SaveChangesAsync(ct);
+        }
         var get = await viewer.GetAsync($"/api/participants/{created.Id}", ct);
 
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
@@ -239,7 +260,17 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         var programme = json.RootElement.GetProperty("programme");
         Assert.Equal(JsonValueKind.Array, programme.GetProperty("activities").ValueKind);
         Assert.Equal(JsonValueKind.Array, programme.GetProperty("activitySignups").ValueKind);
-        Assert.Equal(JsonValueKind.Null, programme.GetProperty("heroTasks").ValueKind);
+        var task = Assert.Single(programme.GetProperty("heroTasks").EnumerateArray());
+        Assert.Equal("Synthetic assigned task", task.GetProperty("name").GetString());
+        Assert.Equal("Hall A", task.GetProperty("meetingPlace").GetString());
+        Assert.Equal(start.AddMinutes(-15), task.GetProperty("arrival").GetDateTime());
+
+        using var plainViewer = await CreateClientWithPrivilegeAsync("participant_view");
+        var deniedProgramme = await plainViewer.GetAsync($"/api/participants/{created.Id}", ct);
+        Assert.Equal(HttpStatusCode.OK, deniedProgramme.StatusCode);
+        using var deniedJson = JsonDocument.Parse(await deniedProgramme.Content.ReadAsStringAsync(ct));
+        Assert.Equal(JsonValueKind.Null, deniedJson.RootElement.GetProperty("programme").ValueKind);
+        Assert.Equal(JsonValueKind.Null, deniedJson.RootElement.GetProperty("details").ValueKind);
         Assert.Equal(JsonValueKind.Array, programme.GetProperty("heroSignups").ValueKind);
     }
 

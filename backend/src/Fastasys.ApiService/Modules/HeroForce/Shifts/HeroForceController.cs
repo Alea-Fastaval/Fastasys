@@ -1,5 +1,6 @@
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.HeroForce.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -26,7 +27,8 @@ public record CreateHeroForceShiftDto(
     string Description,
     DateTime StartTime,
     DateTime EndTime,
-    int MaxParticipants
+    int MaxParticipants,
+    string? MeetingPlace = null
 );
 
 [ApiController]
@@ -80,6 +82,8 @@ public class HeroForceController(FastasysDbContext db) : ControllerBase
     [Authorize(Policy = "HeroForceEdit")]
     public async Task<ActionResult<HeroForceShiftDto>> CreateShift([FromBody] CreateHeroForceShiftDto dto)
     {
+        if (!HeroShiftTiming.IsValid(dto.StartTime, dto.EndTime) || dto.MaxParticipants is < 1 or > 200 || dto.MeetingPlace?.Length > 120)
+            return BadRequest();
         var category = await db.HeroForceCategories.FindAsync(dto.CategoryId);
         if (category == null)
             return BadRequest("Invalid category ID");
@@ -92,6 +96,8 @@ public class HeroForceController(FastasysDbContext db) : ControllerBase
             StartTime = dto.StartTime,
             EndTime = dto.EndTime,
             MaxParticipants = dto.MaxParticipants,
+            UsesTaskStart = true,
+            MeetingPlace = dto.MeetingPlace?.Trim() ?? string.Empty,
         };
 
         db.HeroForceShifts.Add(shift);

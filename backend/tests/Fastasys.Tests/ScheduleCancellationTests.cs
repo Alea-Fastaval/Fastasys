@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Workflows.Programme;
 using Fastasys.ApiService.Modules.Activities.Wishes;
 using Fastasys.ApiService.Modules.Activities.Seats;
 using Fastasys.ApiService.Modules.Activities.Runs;
@@ -24,16 +25,16 @@ public class ScheduleCancellationTests
         new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
     private static ActivitiesController Activities(FastasysDbContext db) =>
-        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db)) { ControllerContext = TeamPlacementTestContext.Create() };
+        new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static RunsController Runs(FastasysDbContext db) =>
-        new(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db)) { ControllerContext = TeamPlacementTestContext.Create() };
+        new(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static ParticipantSignupsController Signups(FastasysDbContext db) =>
         new(db, NullLogger<ParticipantSignupsController>.Instance);
 
     private static ParticipantSeatsController Seats(FastasysDbContext db) =>
-        new(db, NullLogger<ParticipantSeatsController>.Instance);
+        new(db, NullLogger<ParticipantSeatsController>.Instance, ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db));
 
     private static void AssertCancelledRefusal(IActionResult? result)
     {
