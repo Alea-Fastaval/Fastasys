@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.HeroForce.Availability;
 using System.ComponentModel.DataAnnotations;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -33,7 +34,7 @@ public sealed record AssignHeroParticipant(int ParticipantId);
 [Route("api/hero-force/coordination")]
 [Authorize(Policy = "HeroForceManagement")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentOperation assignParticipant, UpdateHeroShift updateShift, IOrganizerAreaFacts areas, HeroShiftAttendance attendance, IParticipantEligibility participants) : ControllerBase
+public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentOperation assignParticipant, UpdateHeroShift updateShift, IOrganizerAreaFacts areas, HeroShiftAttendance attendance, IParticipantEligibility participants, IHeroAvailabilityEditor availability) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Overview(CancellationToken ct)
@@ -141,18 +142,13 @@ public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentO
     [HttpPost("categories")]
     public async Task<IActionResult> CreateCategory(CreateHeroCategory request, CancellationToken ct)
     {
-        var da = request.NameDanish.Trim();
-        var en = request.NameEnglish?.Trim();
-        if (da.Length is < 1 or > HeroTaskCategory.MaxNameLength || en?.Length > HeroTaskCategory.MaxNameLength)
-            return BadRequest();
-        if (await db.HeroTaskCategories.AnyAsync(c => c.NameDanish.ToUpper() == da.ToUpperInvariant(), ct))
-            return Conflict(new { code = "categoryExists" });
-
-        db.HeroTaskCategories.Add(
-            new HeroTaskCategory { NameDanish = da, NameEnglish = string.IsNullOrEmpty(en) ? da : en }
-        );
-        await db.SaveChangesAsync(ct);
-        return NoContent();
+        var result = await availability.CreateCategoryAsync(request.NameDanish, request.NameEnglish, ct);
+        return result.Status switch
+        {
+            HeroAvailabilityWriteStatus.Saved => NoContent(),
+            HeroAvailabilityWriteStatus.Conflict => Conflict(new { code = result.Error }),
+            _ => BadRequest(),
+        };
     }
 
     [HttpPost("shifts")]

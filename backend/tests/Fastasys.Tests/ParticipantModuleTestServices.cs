@@ -19,6 +19,7 @@ internal static class ParticipantModuleTestServices
             InMemoryTicketAssignmentWrites.Register(services);
             services.AddScoped<IFoodSignupWrites, InMemoryFoodSignupWrites>();
             InMemoryWearWrites.Register(services);
+            InMemoryHeroWrites.Register(services);
         }
         if (finance is not null) services.AddSingleton(finance);
         // Module providers hold only the externally owned test DbContext. Return the actual

@@ -29,6 +29,7 @@ internal static class SignupModuleTestServices
             InMemoryTicketAssignmentWrites.Register(services);
             services.AddScoped<IFoodSignupWrites, InMemoryFoodSignupWrites>();
             InMemoryWearWrites.Register(services);
+            InMemoryHeroWrites.Register(services);
         }
         services.RemoveAll<IPublicPaymentLinkIssuer>();
         if (paymentLinks != null) services.AddSingleton(paymentLinks);

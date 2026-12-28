@@ -3,6 +3,8 @@ using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Coordination;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
+using Fastasys.ApiService.Modules.HeroForce.Availability;
+using HeroDbContext = Fastasys.Modules.HeroForce.Persistence.HeroDbContext;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -36,16 +38,19 @@ public class HeroCoordinationTests
             .AddSingleton(TimeProvider.System)
             .AddSingleton(Microsoft.Extensions.Options.Options.Create(new Fastasys.ApiService.Services.ConventionOptions { Start = new(2027, 3, 24), End = new(2027, 3, 29) }))
             .AddFastasysModules()
+            .AddScoped<HeroDbContext>(_ => new HeroDbContext(db.Database.IsRelational()
+                ? new DbContextOptionsBuilder<HeroDbContext>().UseNpgsql(db.Database.GetConnectionString()).Options
+                : new DbContextOptionsBuilder<HeroDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options))
             .BuildServiceProvider();
 
     private static HeroCoordinationController Controller(FastasysDbContext db, IServiceProvider services) =>
-        new(db, services.GetRequiredService<AssignParticipant>(), services.GetRequiredService<UpdateHeroShift>(), services.GetRequiredService<IOrganizerAreaFacts>(), services.GetRequiredService<HeroShiftAttendance>(), services.GetRequiredService<Fastasys.ApiService.Modules.Participants.Contracts.IParticipantEligibility>());
+        new(db, services.GetRequiredService<AssignParticipant>(), services.GetRequiredService<UpdateHeroShift>(), services.GetRequiredService<IOrganizerAreaFacts>(), services.GetRequiredService<HeroShiftAttendance>(), services.GetRequiredService<Fastasys.ApiService.Modules.Participants.Contracts.IParticipantEligibility>(), services.GetRequiredService<IHeroAvailabilityEditor>());
 
-    [Fact]
+    [PostgresFact]
     public async Task RealSignupCategoryAndShiftAreLinkedWithoutRewritingLegacyRows()
     {
-        await using var db = MemoryDb();
-        await db.Database.EnsureCreatedAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         db.HeroForceCategories.Add(new HeroForceCategory { Name = "Legacy" });
         await db.SaveChangesAsync(Ct);
         using var services = AssignmentServices(db);
