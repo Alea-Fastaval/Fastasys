@@ -2,11 +2,11 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
 
-namespace Fastasys.ApiService.Data.Entities;
+namespace Fastasys.Modules.AnnualCalendar.Persistence;
 
 [Table("annual_calendar_entries")]
 [Index(nameof(Year), nameof(IsPublic), nameof(StartDate))]
-public sealed class AnnualCalendarEntry
+internal sealed class AnnualCalendarEntry
 {
     public int Id { get; set; }
     public int Year { get; set; }

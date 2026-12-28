@@ -5,7 +5,7 @@ These are the agreed working standards for contributors and automated coding ass
 ## Already enforced
 
 - **Frontend:** [Angular ESLint](../frontend/eslint.config.mjs) enforces signal inputs and queries, read-only signal properties, `output()`, `inject()`, and built-in template control flow. [TypeScript and template strictness](../frontend/tsconfig.json) are enabled. Feature code uses Fastasys shared UI instead of importing NG ZORRO directly. Prettier handles formatting. The translation check compares Danish and English keys and checks statically identifiable references; dynamic key families must be explicitly accounted for.
-- **Backend:** [.editorconfig](../.editorconfig) and [Directory.Build.props](../Directory.Build.props) define .NET formatting and SDK analyzer settings. EF Core migrations live with the API. CI checks for model changes without a migration.
+- **Backend:** [.editorconfig](../.editorconfig) and [Directory.Build.props](../Directory.Build.props) define .NET formatting and SDK analyzer settings. EF Core migrations live with their owning context; the legacy stream lives with the API, while extracted AnnualCalendar owns its migrations. CI checks both for model changes without a migration.
 - **Verification:** [CI](../.github/workflows/ci.yml) runs format, build, tests and migration checks as appropriate. Frontend specs use Vitest through Angular's test builder; backend tests use xUnit and include real PostgreSQL in CI. Coverage is published for both; there is no percentage gate. See the [README](../README.md#checks) for commands and report locations.
 
 ## Implementation patterns

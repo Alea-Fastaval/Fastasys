@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Modules.Outlets;
+using Fastasys.Modules.AnnualCalendar;
 using Fastasys.ApiService.Modules.Communications;
 using Fastasys.ApiService.Modules.Finance;
 using Fastasys.ApiService.Modules.OrganizerAreas;
@@ -34,5 +35,6 @@ public static class FastasysModules
             .AddFinanceModule()
             .AddOutletsModule()
             .AddCommunicationsModule()
+            .AddAnnualCalendarModule()
             .AddScoped<ProgrammeConflicts>();
 }

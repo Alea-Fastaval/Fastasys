@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Data;
+using Fastasys.Modules.AnnualCalendar.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -17,6 +18,7 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         // (including interceptors) and let explicit PostgreSQL hosts override it as before.
         builder.ConfigureTestServices(services =>
             services.AddDbContext<FastasysDbContext>(options => options.UseInMemoryDatabase(databaseName))
+                .AddDbContext<AnnualCalendarDbContext>(options => options.UseInMemoryDatabase(databaseName + "_Calendar"))
         );
     }
 }

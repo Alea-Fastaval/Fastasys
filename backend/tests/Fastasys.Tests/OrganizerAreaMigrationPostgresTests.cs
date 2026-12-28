@@ -1,6 +1,7 @@
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.Modules.AnnualCalendar.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -34,8 +35,9 @@ public class OrganizerAreaMigrationPostgresTests
             IsPublic = true,
             Stamp = Guid.NewGuid(),
         };
-        db.AnnualCalendarEntries.Add(entry);
-        await db.SaveChangesAsync(ct);
+        await using var calendarDb = new AnnualCalendarDbContext(database.CalendarOptions);
+        calendarDb.AnnualCalendarEntries.Add(entry);
+        await calendarDb.SaveChangesAsync(ct);
         Assert.Contains(calendar, await db.Database.GetAppliedMigrationsAsync(ct));
         Assert.Contains(lastFinance, await db.Database.GetPendingMigrationsAsync(ct));
 
@@ -45,7 +47,10 @@ public class OrganizerAreaMigrationPostgresTests
         Assert.Empty(await db.FestivalBudgets.ToArrayAsync(ct));
         Assert.Empty(await db.FestivalReceipts.ToArrayAsync(ct));
 
-        var preserved = await db.AnnualCalendarEntries.AsNoTracking().SingleAsync(ct);
+        await calendarDb.Database.MigrateAsync(ct);
+        Assert.Empty(await calendarDb.Database.GetPendingMigrationsAsync(ct));
+        Assert.False(calendarDb.Database.HasPendingModelChanges());
+        var preserved = await calendarDb.AnnualCalendarEntries.AsNoTracking().SingleAsync(ct);
         Assert.Equal(entry.Id, preserved.Id);
         Assert.Equal(entry.TitleDa, preserved.TitleDa);
         Assert.Equal(entry.Stamp, preserved.Stamp);
