@@ -37,7 +37,7 @@ public class UsersControllerTests
             RoleIds: [adminRole.Id]
         );
 
-        var actionResult = await controller.Create(createDto);
+        var actionResult = await controller.Create(createDto, TestContext.Current.CancellationToken);
         var createdResult = Assert.IsType<CreatedAtActionResult>(actionResult.Result);
         var user = Assert.IsType<UserDto>(createdResult.Value);
 

@@ -77,7 +77,7 @@ public sealed class EmailTemplateTests(TestWebApplicationFactory factory) : ICla
         using var client = await ClientAsync(EditPrivilege);
         var catalog = await client.GetFromJsonAsync<EmailTemplateSummary[]>(Url, Ct);
         Assert.NotNull(catalog);
-        Assert.Equal(18, catalog!.Length);
+        Assert.Equal(19, catalog!.Length);
         Assert.All(catalog, item => Assert.Equal(["da", "en"], item.Languages));
         Assert.Contains(catalog, item => item.Key == "historical-passcode-fix" && item.SourceStatus == "reference");
         Assert.Contains(catalog, item => item.Key == "photo-upload-reminder" && item.SourceStatus == "ported");

@@ -992,5 +992,42 @@
       "include/templates/participant/paymentreminderannulled-da.phtml",
       "include/templates/participant/paymentreminderannulled-en.phtml"
     ]
+  },
+  {
+    "key": "user-welcome",
+    "name": "Fastasys account welcome",
+    "category": "access",
+    "sourceStatus": "native",
+    "versions": {
+      "da": {
+        "subject": "Velkommen til Fastasys",
+        "body": "Du har fået oprettet en bruger i Fastasys.\n\nLog ind her: {{loginUrl}}\nBrugernavn: {{username}}\nMidlertidig adgangskode: {{temporaryPassword}}\n\nAdgangskoden udløber efter 48 timer. Ved første login skal du vælge en ny adgangskode. Del ikke den midlertidige kode med andre. Kontakt din administrator, hvis du har brug for hjælp."
+      },
+      "en": {
+        "subject": "Welcome to Fastasys",
+        "body": "An account has been created for you in Fastasys.\n\nSign in here: {{loginUrl}}\nUsername: {{username}}\nTemporary password: {{temporaryPassword}}\n\nThe password expires after 48 hours. You must choose a new password when you first sign in. Do not share the temporary password with others. Contact your administrator if you need help."
+      }
+    },
+    "placeholders": [
+      {
+        "key": "loginUrl",
+        "label": "Fastasys login URL",
+        "example": "https://fastasys.example.invalid/login",
+        "required": true
+      },
+      {
+        "key": "username",
+        "label": "Username",
+        "example": "example-user",
+        "required": true
+      },
+      {
+        "key": "temporaryPassword",
+        "label": "Temporary password",
+        "example": "[temporary password]",
+        "required": true
+      }
+    ],
+    "sourcePaths": []
   }
 ]

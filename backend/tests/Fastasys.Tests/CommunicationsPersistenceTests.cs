@@ -22,8 +22,7 @@ public sealed class CommunicationsPersistenceTests
         await using var legacy = new FastasysDbContext(database.Options);
         await legacy.GetService<IMigrator>().MigrateAsync(previous, ct);
         var user = new User { Username = "Existing", Email = "existing@example.invalid", PasswordHash = "not-a-password" };
-        legacy.Users.Add(user);
-        await legacy.SaveChangesAsync(ct);
+        user.Id = await PostgresTestDatabase.InsertLegacyUserAsync(legacy, user, ct);
         await using var communications = new CommunicationsDbContext(database.CommunicationsOptions);
         var editor = new EmailTemplateEditor(communications);
         var template = await editor.UpdateAsync("payment-confirmation", "en", new("Existing", "{{firstName}} {{amount}}", 0), ct);
@@ -56,6 +55,7 @@ public sealed class CommunicationsPersistenceTests
         await AssertPreserved();
 
         // The user-owned foreign keys still enforce the historical PostgreSQL cascade.
+        legacy.Users.Attach(user);
         legacy.Users.Remove(user);
         await legacy.SaveChangesAsync(ct);
         Assert.False(await communications.Tickets.AnyAsync(ct));

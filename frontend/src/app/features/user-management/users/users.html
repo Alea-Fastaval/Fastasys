@@ -154,6 +154,16 @@
         <app-input inputId="users-email" type="email" [(ngModel)]="formUser.email" name="email" required />
       </div>
 
+      @if (!editingUserId()) {
+      <div class="form-section">
+        <app-checkbox [checked]="!!formUser.sendWelcomeEmail" (checkedChange)="setWelcomeEmail($event)">
+          {{ 'users.sendWelcomeEmail' | translate }}
+        </app-checkbox>
+        @if (formUser.sendWelcomeEmail) {
+        <p>{{ 'users.welcomeEmailHint' | translate }}</p>
+        }
+      </div>
+      } @if (editingUserId() || !formUser.sendWelcomeEmail) {
       <div class="form-field full-width">
         <label for="users-password"
           >{{ (editingUserId() ? 'users.passwordPlaceholder' : 'users.password') | translate }}</label
@@ -166,6 +176,8 @@
           [required]="!editingUserId()"
         />
       </div>
+
+      }
 
       <div class="form-section">
         <span class="section-label">{{ 'users.assignedRoles' | translate }}</span>
@@ -189,7 +201,11 @@
 
       <div class="modal-actions">
         <app-button appearance="quiet" (click)="closeUserModal()"> {{ 'common.cancel' | translate }} </app-button>
-        <app-button appearance="primary" type="submit" [disabled]="!userForm.form.valid">
+        <app-button
+          appearance="primary"
+          type="submit"
+          [disabled]="!userForm.form.valid || creatingUser() || (!!formUser.sendWelcomeEmail && !formUser.isActive)"
+        >
           {{ (editingUserId() ? 'common.save' : 'common.create') | translate }}
         </app-button>
       </div>
