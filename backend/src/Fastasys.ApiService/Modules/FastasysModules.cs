@@ -1,3 +1,4 @@
+using Fastasys.Persistence;
 using Fastasys.ApiService.Modules.Outlets;
 using Fastasys.ApiService.Data;
 using Microsoft.EntityFrameworkCore;
@@ -37,17 +38,15 @@ public static class FastasysModules
             .AddOrganizerAreasModule()
             .AddFinanceModule()
             .AddOutletsModule()
-            .AddCommunicationsModule()
             .AddAnnualCalendarModule()
             .AddBoardgamesModule()
+            .AddCommunicationsModule()
             .AddScoped<ProgrammeConflicts>();
 
     // The deployed migration job and development startup share this explicit order.
     public static async Task MigrateDatabaseAsync(this IServiceProvider services, CancellationToken ct = default)
     {
         await services.GetRequiredService<FastasysDbContext>().Database.MigrateAsync(ct);
-        await services.MigrateAnnualCalendarAsync(ct);
-        await services.MigrateBoardgamesAsync(ct);
-        await services.MigrateCommunicationsAsync(ct);
+        await services.MigrateModulesAsync(ct);
     }
 }

@@ -182,18 +182,14 @@ jobs:
         if: matrix.check == 'Migrations' && steps.backend-reuse.outputs.reuse != 'true'
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/ef-tools/dotnet-ef" migrations has-pending-model-changes \
-            --context FastasysDbContext --project "$API_PROJECT" --startup-project "$API_PROJECT" \
-            --configuration Release --no-build
-          "$RUNNER_TEMP/ef-tools/dotnet-ef" migrations has-pending-model-changes \
-            --context AnnualCalendarDbContext --project backend/src/Fastasys.Modules.AnnualCalendar/Fastasys.Modules.AnnualCalendar.csproj \
-            --startup-project "$API_PROJECT" --configuration Release --no-build
-          "$RUNNER_TEMP/ef-tools/dotnet-ef" migrations has-pending-model-changes \
-            --context BoardgamesDbContext --project backend/src/Fastasys.Modules.Boardgames/Fastasys.Modules.Boardgames.csproj \
-            --startup-project "$API_PROJECT" --configuration Release --no-build
-          "$RUNNER_TEMP/ef-tools/dotnet-ef" migrations has-pending-model-changes \
-            --context CommunicationsDbContext --project backend/src/Fastasys.Modules.Communications/Fastasys.Modules.Communications.csproj \
-            --startup-project "$API_PROJECT" --configuration Release --no-build
+          ef="$RUNNER_TEMP/ef-tools/dotnet-ef"
+          contexts="$("$ef" dbcontext list --project "$API_PROJECT" --startup-project "$API_PROJECT" --configuration Release --no-build --json)"
+          # Fail closed if discovery fails or there is no legacy context.
+          discovered="$(jq -er 'if any(.[]; .name == "FastasysDbContext") then .[].fullName else error("Legacy context missing") end' <<< "$contexts")"
+          while IFS= read -r context; do
+            "$ef" migrations has-pending-model-changes --context "$context" --project "$API_PROJECT" \
+              --startup-project "$API_PROJECT" --configuration Release --no-build
+          done <<< "$discovered"
 
       - name: Record verified backend result
         if: steps.backend-reuse.outputs.reuse != 'true'

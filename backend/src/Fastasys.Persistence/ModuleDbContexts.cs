@@ -15,7 +15,8 @@ public static class ModuleDbContexts
         {
             if (provider.GetRequiredService<IHostEnvironment>().IsEnvironment("Testing"))
             {
-                options.UseInMemoryDatabase(testDatabaseName);
+                var database = provider.GetRequiredService<IConfiguration>()["Testing:DatabaseName"];
+                options.UseInMemoryDatabase(database is null ? testDatabaseName : $"{database}_{typeof(TContext).Name}");
                 return;
             }
 
@@ -23,7 +24,17 @@ public static class ModuleDbContexts
             if (string.IsNullOrWhiteSpace(connectionString))
                 throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured outside Testing.");
             ConfigurePostgres(options, connectionString, historyTable);
-        });
+        }).AddSingleton(new ModuleMigration((provider, ct) =>
+            provider.GetRequiredService<TContext>().Database.MigrateAsync(ct)));
+
+    // Registration order is dependency order; the API migrates the legacy context before this list.
+    public static async Task MigrateModulesAsync(this IServiceProvider provider, CancellationToken ct = default)
+    {
+        foreach (var migration in provider.GetServices<ModuleMigration>())
+            await migration.Apply(provider, ct);
+    }
+
+    private sealed record ModuleMigration(Func<IServiceProvider, CancellationToken, Task> Apply);
 
     public static void ConfigurePostgres(DbContextOptionsBuilder options, string connectionString, string historyTable) =>
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable(historyTable));

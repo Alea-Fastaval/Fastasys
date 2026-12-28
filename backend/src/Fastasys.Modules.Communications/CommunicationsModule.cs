@@ -19,9 +19,6 @@ public static class CommunicationsModule
             .AddScoped<IEmailTemplateEditor, EmailTemplateEditor>()
             .AddScoped<ICommunicationsHistory, CommunicationsHistory>();
 
-    public static Task MigrateCommunicationsAsync(this IServiceProvider services, CancellationToken ct = default) =>
-        services.GetRequiredService<CommunicationsDbContext>().Database.MigrateAsync(ct);
-
     public static async Task SeedDemoCommunicationsAsync(this IServiceProvider services, int adminUserId)
     {
         var db = services.GetRequiredService<CommunicationsDbContext>();
