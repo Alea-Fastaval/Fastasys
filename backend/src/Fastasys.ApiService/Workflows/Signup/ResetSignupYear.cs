@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Contracts;
 using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.Participants.Contracts;
@@ -11,7 +12,7 @@ namespace Fastasys.ApiService.Workflows.Signup;
 
 // Existing explicitly authorized Admin-only edition cleanup. The caller confirms before invoking.
 // One database transaction preserves cascades and retention of non-participant sales.
-public sealed class ResetSignupYear(FastasysDbContext db, IOutletSalesHistory sales, IHeroYearResetWrites heroes, IActivityRunWrites activities, IParticipantCoreWrites participantWrites)
+public sealed class ResetSignupYear(FastasysDbContext db, IOutletSalesHistory sales, IHeroYearResetWrites heroes, IActivityRunWrites activities, IParticipantCoreWrites participantWrites, ISignupSubmissionStore signupSubmissions)
 {
     public async Task<ResetSignupResultDto> ExecuteAsync(CancellationToken ct)
     {
@@ -21,8 +22,7 @@ public sealed class ResetSignupYear(FastasysDbContext db, IOutletSalesHistory sa
         // the participant. The previous system deleted the seats, the shifts and the signups too; it didn't touch the sales.
         await activities.ClearSeatsAsync(transaction?.GetDbTransaction(), ct);
         await heroes.ClearAssignmentsAsync(transaction?.GetDbTransaction(), ct);
-        var submissions = await db.SignupSubmissions.ToListAsync(ct);
-        db.SignupSubmissions.RemoveRange(submissions);
+        var submissions = await signupSubmissions.ClearAsync(transaction?.GetDbTransaction(), ct);
         await sales.DetachParticipantLinksAsync(transaction?.GetDbTransaction(), ct);
 
         // The database's cascade delete removes the rest with them: tickets, signup wishes, meals with their
@@ -37,6 +37,6 @@ public sealed class ResetSignupYear(FastasysDbContext db, IOutletSalesHistory sa
         await db.SaveChangesAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
 
-        return new(count, submissions.Count);
+        return new(count, submissions);
     }
 }

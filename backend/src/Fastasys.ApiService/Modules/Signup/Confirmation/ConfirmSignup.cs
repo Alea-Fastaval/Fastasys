@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Contracts;
 using Microsoft.EntityFrameworkCore.Storage;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -24,7 +25,7 @@ using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Modules.Signup.Confirmation;
 
-public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statusReader, TimeProvider clock,
+public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore submissions, SignupStatusReader statusReader, TimeProvider clock,
     SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
     IActivitySignupFacts activityFacts, IActivityWishWrites activityWishes, IHeroSignupWrites heroWrites,
     ITicketAssignmentWrites ticketWrites, IFoodSignupWrites foodWrites, IWearSignupWrites wearWrites,
@@ -65,15 +66,8 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
 
         await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(ct) : null;
 
-        // Two confirms of the same token wait for each other here, so only one of them confirms it
-        if (db.Database.IsNpgsql())
-        {
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT 1 FROM signup_submissions WHERE \"Token\" = {request.Token} FOR UPDATE",
-                ct
-            );
-        }
-        var submission = await db.SignupSubmissions.SingleOrDefaultAsync(s => s.Token == request.Token, ct);
+        // Two confirms of the same token wait for each other in the owning context.
+        var submission = await submissions.ReadLockedAsync(request.Token, transaction?.GetDbTransaction(), ct);
         if (submission == null)
         {
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Missing, "unknown_token");
@@ -146,8 +140,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
         await SignupConfirmation.ApplyAsync(activityWishes, heroWrites, ticketWrites, foodWrites, wearWrites, participant, outcome, context, transaction?.GetDbTransaction(), ct);
         submission.ConfirmedAt = now;
         submission.ParticipantId = participant.Id;
-        SignupConfirmationMail.Stage(
-            db,
+        var intent = SignupConfirmationMail.Prepare(
             confirmationMail?.Value,
             templates,
             submission,
@@ -156,6 +149,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
             context,
             isEdit
         );
+        await submissions.ConfirmAsync(submission, intent, transaction?.GetDbTransaction(), ct);
         await db.SaveChangesAsync(ct);
         if (transaction != null)
         {
