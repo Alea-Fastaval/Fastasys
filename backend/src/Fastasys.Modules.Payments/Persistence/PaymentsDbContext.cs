@@ -9,6 +9,7 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
 {
     internal const string HistoryTable = "__EFMigrationsHistory_Payments";
     internal DbSet<Payment> Payments => Set<Payment>();
+    internal DbSet<ParticipantBankPayment> BankPayments => Set<ParticipantBankPayment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,6 +32,18 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
                 .HasFilter("\"ProviderInvoiceId\" IS NOT NULL").HasDatabaseName("IX_Payments_ProviderAccountInvoice");
             payment.HasIndex(row => row.TransactionId).IsUnique().HasFilter("\"PaymentProvider\" = 'ForeningLet'");
         });
+        modelBuilder.Entity<ParticipantBankPayment>(payment =>
+        {
+            payment.HasOne<PaymentParticipantReference>().WithMany().HasForeignKey(row => row.ParticipantId).OnDelete(DeleteBehavior.Restrict);
+            payment.HasIndex(row => new { row.FestivalYear, row.NormalizedReference }).IsUnique().HasFilter("\"ReversedAt\" IS NULL");
+            payment.Property(row => row.ReversedAt).IsConcurrencyToken();
+            payment.Property(row => row.BankReference).HasMaxLength(120);
+            payment.Property(row => row.NormalizedReference).HasMaxLength(120);
+            payment.Property(row => row.BankFee).HasPrecision(12, 2);
+            payment.Property(row => row.Note).HasMaxLength(1000);
+            payment.Property(row => row.ReversalReason).HasMaxLength(1000);
+        });
+
 
     }
 

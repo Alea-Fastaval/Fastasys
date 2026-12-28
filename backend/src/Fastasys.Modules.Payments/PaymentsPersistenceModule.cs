@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Modules.Payments.Hosted;
+using Fastasys.ApiService.Modules.Payments.Bank;
 using Fastasys.Modules.Payments.Persistence;
 using Fastasys.Persistence;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,7 @@ public static class PaymentsPersistenceModule
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
 
         return services.AddModuleDbContext<PaymentsDbContext>(PaymentsDbContext.HistoryTable, "PaymentsFallback")
-            .AddScoped<IHostedPaymentOperations, HostedPaymentOperations>();
+            .AddScoped<IHostedPaymentOperations, HostedPaymentOperations>()
+            .AddScoped<IBankPaymentLedger, BankPaymentLedger>();
     }
 }

@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Modules.Participants.Profile;
+using PaymentsDbContext = Fastasys.Modules.Payments.Persistence.PaymentsDbContext;
 using Fastasys.ApiService.Modules.Payments.Bank;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Security.Claims;
@@ -37,8 +38,10 @@ public class ParticipantBankPaymentsTests
         var another = new Participant { Id = 9872, FirstName = "Another" };
         db.AddRange(finance, volunteer, person, another);
         await db.SaveChangesAsync(ct);
-        var payments = new ParticipantBankPaymentsController(db, options, clock) { ControllerContext = Context(finance.Id) };
-        var noAccess = new ParticipantBankPaymentsController(db, options, clock) { ControllerContext = Context(volunteer.Id) };
+        await using var owner = new PaymentsDbContext(database.PaymentsOptions);
+        var ledger = new BankPaymentLedger(owner);
+        var payments = new ParticipantBankPaymentsController(db, options, clock, ledger) { ControllerContext = Context(finance.Id) };
+        var noAccess = new ParticipantBankPaymentsController(db, options, clock, ledger) { ControllerContext = Context(volunteer.Id) };
         var input = new RecordBankPayment(day, " BANK-775 ", 250, 1.25m, "Test note");
 
         Assert.IsType<ForbidResult>(await noAccess.List(person.Id, ct));
