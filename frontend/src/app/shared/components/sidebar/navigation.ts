@@ -160,6 +160,33 @@ export const navigation: readonly NavigationItem[] = [
   { label: 'salesOutlets.title', icon: 'shopping-cart', path: '/sales-outlets', privileges: SALES_OUTLET_VIEW },
   { label: 'nav.boardgames', icon: 'phosphor:dice-five-bold', path: '/boardgames', privileges: BOARDGAME_VIEW },
   {
+    label: 'nav.signup',
+    icon: 'user-switch',
+    activePaths: [
+      '/management/signup-settings',
+      '/management/signup-preview',
+      '/management/signup-pages',
+      '/management/signup-submissions',
+      '/management/signup-reset',
+    ],
+    links: [
+      { label: 'nav.customizeSignupPages', path: '/management/signup-pages', privileges: ['signup_form_edit'] },
+      {
+        label: 'nav.signupPreview',
+        path: '/management/signup-preview',
+        privileges: ['signup_form_edit'],
+      },
+      { label: 'nav.signupSettings', path: '/management/signup-settings', privileges: ['signup_form_edit'] },
+      {
+        label: 'nav.signupSubmissions',
+        path: '/management/signup-submissions',
+        privileges: ['signup_form_edit'],
+      },
+      // The previous system had it in the Admin menu; moved here on 2026-12-07, still only for the Admin role
+      { label: 'nav.resetSignup', path: '/management/signup-reset', adminOnly: true },
+    ],
+  },
+  {
     label: 'nav.admin',
     icon: 'setting',
     activePaths: ['/user-management'],
@@ -203,33 +230,6 @@ export const navigation: readonly NavigationItem[] = [
         adminOnly: true,
         dividerBefore: true,
       },
-    ],
-  },
-  {
-    label: 'nav.signup',
-    icon: 'user-switch',
-    activePaths: [
-      '/management/signup-settings',
-      '/management/signup-preview',
-      '/management/signup-pages',
-      '/management/signup-submissions',
-      '/management/signup-reset',
-    ],
-    links: [
-      { label: 'nav.customizeSignupPages', path: '/management/signup-pages', privileges: ['signup_form_edit'] },
-      {
-        label: 'nav.signupPreview',
-        path: '/management/signup-preview',
-        privileges: ['signup_form_edit'],
-      },
-      { label: 'nav.signupSettings', path: '/management/signup-settings', privileges: ['signup_form_edit'] },
-      {
-        label: 'nav.signupSubmissions',
-        path: '/management/signup-submissions',
-        privileges: ['signup_form_edit'],
-      },
-      // The previous system had it in the Admin menu; moved here on 2026-12-07, still only for the Admin role
-      { label: 'nav.resetSignup', path: '/management/signup-reset', adminOnly: true },
     ],
   },
 ];
