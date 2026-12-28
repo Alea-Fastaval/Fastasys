@@ -55,6 +55,7 @@ export class UsersComponent implements OnInit {
   public formUser: CreateUserDto = {
     username: '',
     password: '',
+    sendWelcomeEmail: true,
     email: '',
     firstName: '',
     lastName: '',
@@ -107,7 +108,7 @@ export class UsersComponent implements OnInit {
     this.formUser = {
       username: '',
       password: '',
-      sendWelcomeEmail: false,
+      sendWelcomeEmail: true,
       email: '',
       firstName: '',
       lastName: '',
@@ -150,8 +151,13 @@ export class UsersComponent implements OnInit {
   }
 
   public setWelcomeEmail(checked: boolean): void {
-    this.formUser.sendWelcomeEmail = checked;
-    if (checked) this.formUser.password = '';
+    this.formUser.sendWelcomeEmail = checked && this.formUser.isActive;
+    if (this.formUser.sendWelcomeEmail) this.formUser.password = '';
+  }
+
+  public setAccountActive(active: boolean): void {
+    this.formUser.isActive = active;
+    if (!active) this.setWelcomeEmail(false);
   }
 
   public saveUser(): void {
@@ -190,14 +196,18 @@ export class UsersComponent implements OnInit {
         error: err => {
           this.creatingUser.set(false);
           const code = err.error?.code;
-          this.notifications.showTranslated(
-            'error',
+          const reason = err.error?.reason;
+          const message =
             code === 'welcomeEmailUnavailable'
-              ? 'users.welcomeEmailUnavailable'
+              ? reason === 'smtp'
+                ? 'users.welcomeEmailSmtpUnavailable'
+                : reason === 'loginUrl'
+                  ? 'users.welcomeEmailLoginUrlUnavailable'
+                  : 'users.welcomeEmailUnavailable'
               : code === 'invalidWelcomeEmailUser'
                 ? 'users.invalidWelcomeEmailUser'
-                : 'users.createFailed',
-          );
+                : 'users.createFailed';
+          this.notifications.showTranslated('error', message, undefined, { persist: true });
         },
       });
     }

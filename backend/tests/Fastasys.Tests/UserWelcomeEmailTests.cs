@@ -99,6 +99,9 @@ public sealed class UserWelcomeEmailTests : IAsyncDisposable
         var username = $"welcome-{Guid.NewGuid():N}";
         using var response = await admin.PostAsJsonAsync("/api/users", Request(username), Ct);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var failure = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("welcomeEmailUnavailable", failure.GetProperty("code").GetString());
+        Assert.Equal("smtp", failure.GetProperty("reason").GetString());
         using (var scope = host.Services.CreateScope())
             Assert.False(await scope.ServiceProvider.GetRequiredService<FastasysDbContext>().Users.AnyAsync(u => u.Username == username, Ct));
 
@@ -110,6 +113,82 @@ public sealed class UserWelcomeEmailTests : IAsyncDisposable
         Assert.Equal(HttpStatusCode.Created, manual.StatusCode);
         Assert.Equal(0, transport.Attempts);
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("http://fastasys.example.invalid/login")]
+    [InlineData("https://fastasys.example.invalid/login?redirect=other")]
+    public async Task InvalidLoginUrlRejectsWithoutSendingOrCreatingUser(string url)
+    {
+        var transport = new MemoryTransport();
+        await using var host = Host(transport, url);
+        using var admin = await AdminClientAsync(host);
+        var username = $"welcome-{Guid.NewGuid():N}";
+        using var response = await admin.PostAsJsonAsync("/api/users", Request(username), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var failure = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("welcomeEmailUnavailable", failure.GetProperty("code").GetString());
+        Assert.Equal("loginUrl", failure.GetProperty("reason").GetString());
+        using var scope = host.Services.CreateScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<FastasysDbContext>().Users.AnyAsync(u => u.Username == username, Ct));
+        Assert.Equal(0, transport.Attempts);
+    }
+
+    [Fact]
+    public async Task InactiveAccountNeverSendsWelcomeMail()
+    {
+        var transport = new MemoryTransport();
+        await using var host = Host(transport);
+        using var admin = await AdminClientAsync(host);
+        var username = $"welcome-{Guid.NewGuid():N}";
+        using var response = await admin.PostAsJsonAsync("/api/users", Request(username) with { IsActive = false }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalidWelcomeEmailUser", (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        using var manual = await admin.PostAsJsonAsync("/api/users", Request(username) with
+        {
+            IsActive = false,
+            SendWelcomeEmail = false,
+            Password = NewPassword,
+        }, Ct);
+        Assert.Equal(HttpStatusCode.Created, manual.StatusCode);
+        Assert.Equal(0, transport.Attempts);
+    }
+
+    [Theory]
+    [InlineData("Enabled", "false")]
+    [InlineData("Enabled", "not-a-boolean")]
+    [InlineData("Host", "")]
+    [InlineData("Host", "smtp://mail.example.invalid")]
+    [InlineData("Port", "not-a-port")]
+    [InlineData("Port", "0")]
+    [InlineData("Port", "65536")]
+    [InlineData("Username", "")]
+    [InlineData("Password", "")]
+    [InlineData("From", "invalid address")]
+    public void InvalidSmtpSettingsFailClosedWithoutNetwork(string key, string value)
+    {
+        var settings = ValidSmtpSettings();
+        settings["TemplateMail:" + key] = value;
+        var transport = new SmtpMailTransport(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+        Assert.False(transport.IsConfigured);
+    }
+
+    [Fact]
+    public void ExplicitCompleteSmtpSettingsAreSupportedWithoutNetwork()
+    {
+        var transport = new SmtpMailTransport(new ConfigurationBuilder().AddInMemoryCollection(ValidSmtpSettings()).Build());
+        Assert.True(transport.IsConfigured);
+    }
+
+    private static Dictionary<string, string?> ValidSmtpSettings() => new()
+    {
+        ["TemplateMail:Enabled"] = "true",
+        ["TemplateMail:Host"] = "mail.example.invalid",
+        ["TemplateMail:Username"] = "sender@example.invalid",
+        ["TemplateMail:Password"] = "synthetic-only",
+        ["TemplateMail:From"] = "sender@example.invalid",
+        // No port configured: mandatory STARTTLS defaults to 587.
+    };
 
     [Fact]
     public async Task DeliveryFailureReturnsCreatedButNotSentAndExpiredCodeCannotSignIn()
@@ -193,9 +272,9 @@ public sealed class UserWelcomeEmailTests : IAsyncDisposable
             $"""SELECT ("PasswordHash" = '') AS "Value" FROM users WHERE "Username" = {"still-pending"}""").SingleAsync(Ct));
     }
 
-    private WebApplicationFactory<Program> Host(MemoryTransport transport) => factory.WithWebHostBuilder(builder =>
+    private WebApplicationFactory<Program> Host(MemoryTransport transport, string loginUrl = LoginUrl) => factory.WithWebHostBuilder(builder =>
     {
-        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?> { ["TemplateMail:LoginUrl"] = LoginUrl }));
+        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?> { ["TemplateMail:LoginUrl"] = loginUrl }));
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IImmediateMailTransport>();

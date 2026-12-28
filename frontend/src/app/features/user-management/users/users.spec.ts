@@ -156,12 +156,13 @@ describe('UsersComponent', () => {
     httpMock.expectNone('/api/users');
   });
 
-  it('opts into a generated password only on new users and preserves the delivery failure result', () => {
+  it('defaults to a generated password on new active users and preserves the delivery failure result', () => {
     handleInit();
     httpMock.expectOne('/api/users').flush(mockUsers);
     httpMock.expectOne('/api/users/roles').flush(mockRoles);
     component.openCreateUserModal();
-    expect(component.formUser.sendWelcomeEmail).toBe(false);
+    expect(component.formUser.sendWelcomeEmail).toBe(true);
+    component.setWelcomeEmail(false);
     component.formUser.password = 'unused-test-value';
     component.setWelcomeEmail(true);
     expect(component.formUser.password).toBe('');
@@ -177,7 +178,45 @@ describe('UsersComponent', () => {
       persist: true,
     });
     component.openCreateUserModal();
+    expect(component.formUser.sendWelcomeEmail).toBe(true);
+  });
+
+  it('disables welcome email for inactive accounts, requiring manual password creation', () => {
+    handleInit();
+    httpMock.expectOne('/api/users').flush(mockUsers);
+    httpMock.expectOne('/api/users/roles').flush(mockRoles);
+    component.openCreateUserModal();
+    expect(component.formUser.sendWelcomeEmail).toBe(true);
+
+    component.setAccountActive(false);
     expect(component.formUser.sendWelcomeEmail).toBe(false);
+    component.setWelcomeEmail(true);
+    expect(component.formUser.sendWelcomeEmail).toBe(false);
+
+    component.formUser.password = 'synthetic-manual-password';
+    component.saveUser();
+    const create = httpMock.expectOne('/api/users');
+    expect(create.request.body.sendWelcomeEmail).toBe(false);
+    expect(create.request.body.isActive).toBe(false);
+    create.flush(mockUsers[0]);
+    httpMock.expectOne('/api/users').flush(mockUsers);
+  });
+
+  it.each([
+    ['smtp', 'users.welcomeEmailSmtpUnavailable'],
+    ['loginUrl', 'users.welcomeEmailLoginUrlUnavailable'],
+  ])('reports %s preflight failure while preserving the form', (reason, message) => {
+    handleInit();
+    httpMock.expectOne('/api/users').flush(mockUsers);
+    httpMock.expectOne('/api/users/roles').flush(mockRoles);
+    component.openCreateUserModal();
+    component.saveUser();
+    httpMock
+      .expectOne('/api/users')
+      .flush({ code: 'welcomeEmailUnavailable', reason }, { status: 400, statusText: 'Bad Request' });
+    expect(component.showUserModal()).toBe(true);
+    expect(showTranslated).toHaveBeenCalledExactlyOnceWith('error', message, undefined, { persist: true });
+    httpMock.expectNone('/api/users');
   });
 
   it('should toggle active status for a user', () => {
