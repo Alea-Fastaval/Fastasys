@@ -275,6 +275,58 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                     b.ToTable("activity_settings");
                 });
 
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Run", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RoomId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoomId");
+
+                    b.HasIndex("ScheduleId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("runs");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.RunSeat", b =>
+                {
+                    b.Property<int>("RunId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SeatNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("RunId", "SeatNumber");
+
+                    b.HasIndex("ParticipantId");
+
+                    b.HasIndex("RunId", "ParticipantId")
+                        .IsUnique();
+
+                    b.ToTable("run_seats");
+                });
+
             modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Schedule", b =>
                 {
                     b.Property<int>("Id")
@@ -380,6 +432,44 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                     b.Navigation("Activity");
                 });
 
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Run", b =>
+                {
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.ActivityRoomReference", "Room")
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.Schedule", "Schedule")
+                        .WithMany("Runs")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Room");
+
+                    b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.RunSeat", b =>
+                {
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.ActivityParticipantReference", "Participant")
+                        .WithMany()
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.Run", "Run")
+                        .WithMany("Seats")
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Participant");
+
+                    b.Navigation("Run");
+                });
+
             modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Schedule", b =>
                 {
                     b.HasOne("Fastasys.Modules.Activities.Persistence.Activity", "Activity")
@@ -446,9 +536,16 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                     b.Navigation("Schedules");
                 });
 
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Run", b =>
+                {
+                    b.Navigation("Seats");
+                });
+
             modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.Schedule", b =>
                 {
                     b.Navigation("AdditionalBlocks");
+
+                    b.Navigation("Runs");
 
                     b.Navigation("Signups");
                 });

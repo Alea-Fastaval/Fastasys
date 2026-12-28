@@ -3504,7 +3504,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("ScheduleId", "Number")
                         .IsUnique();
 
-                    b.ToTable("runs");
+                    b.ToTable("runs", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.RunSeat", b =>
@@ -3529,7 +3532,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("RunId", "ParticipantId")
                         .IsUnique();
 
-                    b.ToTable("run_seats");
+                    b.ToTable("run_seats", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Schedule", b =>

@@ -15,6 +15,7 @@ internal static class ParticipantModuleTestServices
     {
         var services = new ServiceCollection().AddSingleton(db).AddSingleton(convention ?? Options.Create(new ConventionOptions())).AddFastasysModules();
         ActivityWishTestServices.Register(services);
+        ActivityRunTestServices.Register(services);
         if (!db.Database.IsRelational())
         {
             InMemoryTicketAssignmentWrites.Register(services);

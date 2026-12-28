@@ -344,6 +344,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         // The previous system hold: unique (afvikling_id, holdnummer); its foreign keys have no ON DELETE CASCADE
         modelBuilder.Entity<Run>(run =>
         {
+            run.ToTable("runs", table => table.ExcludeFromMigrations());
             run.HasOne(r => r.Schedule)
                 .WithMany(s => s.Runs)
                 .HasForeignKey(r => r.ScheduleId)
@@ -355,6 +356,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         // The previous system pladser: primary key (hold_id, pladsnummer), unique (hold_id, deltager_id), no ON DELETE CASCADE
         modelBuilder.Entity<RunSeat>(seat =>
         {
+            seat.ToTable("run_seats", table => table.ExcludeFromMigrations());
             seat.HasKey(s => new { s.RunId, s.SeatNumber });
             seat.HasOne(s => s.Run)
                 .WithMany(r => r.Seats)

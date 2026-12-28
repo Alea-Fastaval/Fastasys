@@ -103,11 +103,11 @@ public sealed class RoomBookingTests(PostgresHttpFixture fixture) : IClassFixtur
             rows[0].EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task NonBookableRoomsCannotBeNewAllocationsButExistingRunsCanStay()
     {
-        var options = new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
-        await using var db = new FastasysDbContext(options);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
         var retained = new Room { Name = "Keep this room", IsBookable = false };
         var unavailable = new Room { Name = "No new bookings", IsBookable = false };
         var available = new Room { Name = "Available" };
@@ -117,7 +117,7 @@ public sealed class RoomBookingTests(PostgresHttpFixture fixture) : IClassFixtur
         db.AddRange(existing, unavailable, available, newSchedule);
         await db.SaveChangesAsync(Ct);
 
-        var runs = new RunsController(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db));
+        var runs = new RunsController(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db), new ActivityRunTestServices(db));
         var choices = Assert.IsType<OkObjectResult>((await runs.GetAvailableRooms(existing.Id)).Result);
         Assert.Equal(available.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<RunRoomDto>>(choices.Value)).Id);
         Assert.IsType<BadRequestObjectResult>((await runs.Update(existing.Id, new UpdateRunDto(unavailable.Id))).Result);

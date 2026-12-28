@@ -12,7 +12,7 @@ namespace Fastasys.ApiService.Workflows.Participants;
 
 // Composition of the existing participant lifecycle cleanup. Providers share this scoped DbContext
 // and stage their own removals; only the coordinator commits.
-public sealed class DeleteParticipant(FastasysDbContext db, IActivityParticipantRemoval activities, IActivityWishWrites wishes, IHeroParticipantRemoval heroes, ITicketAssignmentWrites tickets, IWearSignupWrites wear, IPaymentLedgerFacts payments)
+public sealed class DeleteParticipant(FastasysDbContext db, IActivityRunWrites activities, IActivityWishWrites wishes, IHeroParticipantRemoval heroes, ITicketAssignmentWrites tickets, IWearSignupWrites wear, IPaymentLedgerFacts payments)
 {
     public async Task<ProfileWriteResult> ExecuteAsync(int id)
     {
@@ -22,12 +22,12 @@ public sealed class DeleteParticipant(FastasysDbContext db, IActivityParticipant
         if (await payments.HasAuditedPaymentsAsync(id))
             return new(ProfileWriteOutcome.Conflict, id, "Participant has an audited payment history and cannot be deleted.");
 
-        activities.StageRemoval(id);
         db.ParticipantPhotos.RemoveRange(db.ParticipantPhotos.Where(s => s.ParticipantId == id));
         // Meals go with the participant through the database's cascade delete, unchanged.
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null;
         try
         {
+            await activities.RemoveParticipantAsync(id, transaction?.GetDbTransaction(), default);
             await wishes.RemoveParticipantAsync(id, transaction?.GetDbTransaction(), default);
             await heroes.RemoveAsync(id, transaction?.GetDbTransaction(), default);
             await tickets.RemoveAsync(id, transaction?.GetDbTransaction(), default);

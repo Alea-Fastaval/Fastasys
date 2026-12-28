@@ -27,6 +27,7 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
             InMemoryWearWrites.Register(services);
             InMemoryHeroWrites.Register(services);
             ActivityWishTestServices.Register(services);
+            ActivityRunTestServices.Register(services);
         });
     }
 }

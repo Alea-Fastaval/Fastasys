@@ -452,7 +452,7 @@ public class HeroCoordinationTests
         Fastasys.ApiService.Modules.Activities.Runs.RunsController Runs(FastasysDbContext context) => new(context,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<Fastasys.ApiService.Modules.Activities.Runs.RunsController>.Instance,
             new Fastasys.ApiService.Modules.Activities.Karma.KarmaService(context), TestRoomFacts.Booking(context),
-            ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(context))
+            ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(context), new ActivityRunTestServices(context))
         { ControllerContext = TeamPlacementTestContext.Create() };
         var blocked = Assert.IsType<ConflictObjectResult>((await Runs(db).CreateSeat(run.Id, new(volunteer.Id, RunSeatRole.Player))).Result);
         Assert.Equal("hero_shift_overlap", JsonSerializer.SerializeToElement(blocked.Value).GetProperty("code").GetString());
@@ -482,7 +482,7 @@ public class HeroCoordinationTests
         await verify.SaveChangesAsync(Ct);
         var replacement = new Fastasys.ApiService.Modules.Activities.Seats.ParticipantSeatsController(verify,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<Fastasys.ApiService.Modules.Activities.Seats.ParticipantSeatsController>.Instance,
-            ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(verify));
+            ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(verify), new ActivityRunTestServices(verify));
         Assert.IsType<ConflictObjectResult>((await replacement.Update(volunteer.Id, new([new(run.Id, RunSeatRole.Player)]))).Result);
         Assert.True(await verify.RunSeats.AnyAsync(row => row.Run.ScheduleId == retained.Id && row.ParticipantId == volunteer.Id, Ct));
         var activityController = new Fastasys.ApiService.Modules.Activities.Catalog.ActivitiesController(verify,

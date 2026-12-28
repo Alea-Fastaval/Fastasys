@@ -116,6 +116,7 @@ internal class Schedule
 
     public virtual ICollection<ScheduleBlock> AdditionalBlocks { get; set; } = new List<ScheduleBlock>();
     public ICollection<ScheduleSignup> Signups { get; set; } = new List<ScheduleSignup>();
+    public ICollection<Run> Runs { get; set; } = new List<Run>();
 
 }
 

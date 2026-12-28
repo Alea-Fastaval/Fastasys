@@ -49,8 +49,6 @@ internal static class CommittedAudit
                         && action == Update
                         && entry.Property(nameof(Participant.AmountPaid)).IsModified => "participantPayment",
                 Participant => "participant",
-                Run => "team",
-                RunSeat => "teamSeat",
                 User
                     when entry.State == EntityState.Modified
                         && entry
@@ -103,16 +101,6 @@ internal static class CommittedAudit
                 (nameof(Participant.OrganizerAreaId), "organizerArea"),
                 (nameof(Participant.PreferredLanguage), "preferredLanguage"),
                 (nameof(Participant.PhotoConsent), "photoConsent"),
-            ],
-            Run =>
-            [
-                (nameof(Run.Number), "teamNumber"),
-                (nameof(Run.RoomId), "room"),
-            ],
-            RunSeat =>
-            [
-                (nameof(RunSeat.Role), "role"),
-                (nameof(RunSeat.ParticipantId), "participant"),
             ],
             User =>
             [

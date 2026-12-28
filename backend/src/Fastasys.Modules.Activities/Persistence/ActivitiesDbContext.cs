@@ -14,6 +14,8 @@ internal sealed class ActivitiesDbContext(DbContextOptions<ActivitiesDbContext> 
     internal DbSet<Schedule> Schedules => Set<Schedule>();
     internal DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
     internal DbSet<ScheduleSignup> ScheduleSignups => Set<ScheduleSignup>();
+    internal DbSet<Run> Runs => Set<Run>();
+    internal DbSet<RunSeat> RunSeats => Set<RunSeat>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -57,6 +59,33 @@ internal sealed class ActivitiesDbContext(DbContextOptions<ActivitiesDbContext> 
             signup.HasOne(s => s.Schedule).WithMany(s => s.Signups).HasForeignKey(s => s.ScheduleId).OnDelete(DeleteBehavior.Restrict);
             signup.Property(s => s.Role).HasConversion<string>();
         });
+        // The previous system hold: unique (afvikling_id, holdnummer); its foreign keys have no ON DELETE CASCADE
+        modelBuilder.Entity<Run>(run =>
+        {
+            run.HasOne(r => r.Schedule)
+                .WithMany(s => s.Runs)
+                .HasForeignKey(r => r.ScheduleId)
+                .OnDelete(DeleteBehavior.Restrict);
+            run.HasOne(r => r.Room).WithMany().HasForeignKey(r => r.RoomId).OnDelete(DeleteBehavior.Restrict);
+            run.HasIndex(r => new { r.ScheduleId, r.Number }).IsUnique();
+        });
+
+        // The previous system pladser: primary key (hold_id, pladsnummer), unique (hold_id, deltager_id), no ON DELETE CASCADE
+        modelBuilder.Entity<RunSeat>(seat =>
+        {
+            seat.HasKey(s => new { s.RunId, s.SeatNumber });
+            seat.HasOne(s => s.Run)
+                .WithMany(r => r.Seats)
+                .HasForeignKey(s => s.RunId)
+                .OnDelete(DeleteBehavior.Restrict);
+            seat.HasOne(s => s.Participant)
+                .WithMany()
+                .HasForeignKey(s => s.ParticipantId)
+                .OnDelete(DeleteBehavior.Restrict);
+            seat.HasIndex(s => new { s.RunId, s.ParticipantId }).IsUnique();
+            seat.Property(s => s.Role).HasConversion<string>();
+        });
+
         modelBuilder.ApplyConfiguration(new ActivityArtworkConfiguration());
         modelBuilder.Entity<ActivitySettings>(settings =>
         {
