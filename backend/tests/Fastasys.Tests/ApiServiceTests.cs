@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Modules.Outlets.Membership;
+using Fastasys.Modules.Outlets.Persistence;
 using Fastasys.Modules.Boardgames.Contracts;
 using Fastasys.Modules.Boardgames.Loans;
 using Fastasys.Modules.Boardgames.Persistence;
@@ -43,7 +45,8 @@ public class ApiServiceTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
-        var authService = new AuthService(db, config, ParticipantModuleTestServices.Resolve<IOutletMembershipFacts>(db));
+        using var outlets = new OutletsDbContext(new DbContextOptionsBuilder<OutletsDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var authService = new AuthService(db, config, new OutletMembershipFacts(outlets, ParticipantModuleTestServices.Resolve<IOutletUsers>(db)));
 
         var result = await authService.LoginAsync(new LoginDto("testuser", "password123"));
 
@@ -78,7 +81,8 @@ public class ApiServiceTests
         Assert.True(admin.IsActive);
 
         var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
-        var authService = new AuthService(db, config, ParticipantModuleTestServices.Resolve<IOutletMembershipFacts>(db));
+        using var outlets = new OutletsDbContext(new DbContextOptionsBuilder<OutletsDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var authService = new AuthService(db, config, new OutletMembershipFacts(outlets, ParticipantModuleTestServices.Resolve<IOutletUsers>(db)));
 
         var loginResult = await authService.LoginAsync(new LoginDto("admin", "admin123"));
         Assert.NotNull(loginResult);
@@ -108,7 +112,8 @@ public class ApiServiceTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
-        var authService = new AuthService(db, config, ParticipantModuleTestServices.Resolve<IOutletMembershipFacts>(db));
+        using var outlets = new OutletsDbContext(new DbContextOptionsBuilder<OutletsDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var authService = new AuthService(db, config, new OutletMembershipFacts(outlets, ParticipantModuleTestServices.Resolve<IOutletUsers>(db)));
 
         var response = await authService.LoginAsync(new LoginDto("legacyuser", "legacy123"));
 

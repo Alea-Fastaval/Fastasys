@@ -1,3 +1,5 @@
+using Fastasys.Modules.Outlets.Persistence;
+using Fastasys.ApiService.Modules.Outlets.History;
 using Fastasys.Modules.Boardgames.Persistence;
 using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Workflows.Signup;
@@ -61,8 +63,8 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
         Assert.Equal(expected, response.StatusCode);
     }
 
-    private static SignupResetController Controller(FastasysDbContext db, ListLogger logger) =>
-        new(new ResetSignupYear(db, ParticipantModuleTestServices.Resolve<IOutletSalesHistory>(db)), logger)
+    private static SignupResetController Controller(FastasysDbContext db, OutletsDbContext outlets, ListLogger logger) =>
+        new(new ResetSignupYear(db, new OutletSalesHistory(outlets)), logger)
         {
             ControllerContext = new ControllerContext
             {
@@ -75,7 +77,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
 
     // Two participants with seats, hero force shifts, a confirmed signup and a shop sale, plus a signup from a new
     // participant, and the signup switched on
-    private static async Task SeedAsync(FastasysDbContext db)
+    private static async Task SeedAsync(FastasysDbContext db, OutletsDbContext outlets)
     {
         await db.Database.EnsureCreatedAsync(Ct);
         db.Participants.AddRange(
@@ -153,7 +155,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
             },
             new SignupSubmission { Token = new string('b', SignupSubmission.TokenLength), CreatedAt = at }
         );
-        db.Sales.Add(
+        outlets.Sales.Add(
             new Sale
             {
                 Id = 50,
@@ -169,6 +171,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
         );
         (await db.SignupSettings.SingleAsync(Ct)).IsOpen = true;
         await db.SaveChangesAsync(Ct);
+        await outlets.SaveChangesAsync(Ct);
     }
 
     [Fact]
@@ -177,10 +180,11 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
         using var db = new FastasysDbContext(
             new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
-        await SeedAsync(db);
+        using var outlets = new OutletsDbContext(new DbContextOptionsBuilder<OutletsDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        await SeedAsync(db, outlets);
         var logger = new ListLogger();
 
-        var result = await Controller(db, logger).Reset(new ResetSignupDto { Confirm = false }, Ct);
+        var result = await Controller(db, outlets, logger).Reset(new ResetSignupDto { Confirm = false }, Ct);
 
         Assert.IsType<BadRequestObjectResult>(result.Result);
         Assert.Equal(2, await db.Participants.CountAsync(Ct));
@@ -194,10 +198,11 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
         using var db = new FastasysDbContext(
             new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options
         );
-        await SeedAsync(db);
+        using var outlets = new OutletsDbContext(new DbContextOptionsBuilder<OutletsDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        await SeedAsync(db, outlets);
         var logger = new ListLogger();
 
-        var result = await Controller(db, logger).Reset(new ResetSignupDto { Confirm = true }, Ct);
+        var result = await Controller(db, outlets, logger).Reset(new ResetSignupDto { Confirm = true }, Ct);
 
         var deleted = Assert.IsType<ResetSignupResultDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
         Assert.Equal(new ResetSignupResultDto(2, 2), deleted);
@@ -212,7 +217,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
         // Also the signup that never became a participant
         Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
         // The sale stays, without the participant
-        var sale = await db.Sales.SingleAsync(Ct);
+        var sale = await outlets.Sales.SingleAsync(Ct);
         Assert.Null(sale.ParticipantId);
 
         // The convention's setup and the switch are kept (R3: the switch isn't touched)
@@ -233,7 +238,8 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using (var db = new FastasysDbContext(database.Options))
         {
-            await SeedAsync(db);
+            await using var outlets = new OutletsDbContext(database.OutletsOptions);
+            await SeedAsync(db, outlets);
             var ticketType = new TicketType { Name = "Indgang - Partout", Kind = TicketKind.Entrance };
             var foodType = new FoodType { Name = "Aftensmad" };
             var serving = new FoodServing
@@ -283,7 +289,8 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
 
         await using (var db = new FastasysDbContext(database.Options))
         {
-            var result = await Controller(db, new ListLogger()).Reset(new ResetSignupDto { Confirm = true }, Ct);
+            await using var outlets = new OutletsDbContext(database.OutletsOptions);
+            var result = await Controller(db, outlets, new ListLogger()).Reset(new ResetSignupDto { Confirm = true }, Ct);
             Assert.IsType<OkObjectResult>(result.Result);
         }
 
@@ -301,11 +308,12 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
             Assert.False(await db.ParticipantPhotos.AnyAsync(Ct));
             await using var boardgames = new BoardgamesDbContext(database.BoardgamesOptions);
             Assert.False(await boardgames.BoardgameLoans.AnyAsync(Ct));
-            var retainedSale = await db.Sales.SingleAsync(Ct);
+            await using var outlets = new OutletsDbContext(database.OutletsOptions);
+            var retainedSale = await outlets.Sales.SingleAsync(Ct);
             Assert.Null(retainedSale.ParticipantId);
             Assert.Equal(10, retainedSale.TotalAmount);
             Assert.Equal(1, retainedSale.Quantity);
-            var history = Assert.Single(await ParticipantModuleTestServices.Resolve<IOutletAccountingFacts>(db).ReadAsync(Ct));
+            var history = Assert.Single(await new OutletSalesHistory(outlets).ReadAsync(Ct));
             Assert.Equal("Kiosk", history.Outlet);
             Assert.Equal("Kaffe", history.Product);
             Assert.Equal(1, history.Quantity);
@@ -317,4 +325,31 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
             Assert.True(await db.Runs.AnyAsync(Ct));
         }
     }
+    [PostgresFact]
+    public async Task FailureDeletingParticipantsRollsBackSaleDetachment()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using (var db = new FastasysDbContext(database.Options))
+        await using (var outlets = new OutletsDbContext(database.OutletsOptions))
+        {
+            await SeedAsync(db, outlets);
+            await db.Database.ExecuteSqlRawAsync("""
+                CREATE FUNCTION reject_reset() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN RAISE EXCEPTION 'test reset failure'; END; $$;
+                CREATE TRIGGER reject_reset BEFORE DELETE ON participants
+                FOR EACH ROW EXECUTE FUNCTION reject_reset();
+                """, Ct);
+        }
+
+        await using (var db = new FastasysDbContext(database.Options))
+        await using (var outlets = new OutletsDbContext(database.OutletsOptions))
+            await Assert.ThrowsAsync<DbUpdateException>(() => new ResetSignupYear(db, new OutletSalesHistory(outlets)).ExecuteAsync(Ct));
+
+        await using var verification = new FastasysDbContext(database.Options);
+        await using var history = new OutletsDbContext(database.OutletsOptions);
+        Assert.Equal(2, await verification.Participants.CountAsync(Ct));
+        Assert.Equal(2, await verification.SignupSubmissions.CountAsync(Ct));
+        Assert.Equal(2, (await history.Sales.SingleAsync(Ct)).ParticipantId);
+    }
+
 }

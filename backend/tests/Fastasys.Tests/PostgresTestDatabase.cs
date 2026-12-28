@@ -1,3 +1,4 @@
+using Fastasys.Modules.Outlets.Persistence;
 using Fastasys.ApiService.Modules;
 using Fastasys.Persistence;
 using Microsoft.Extensions.Configuration;
@@ -35,6 +36,8 @@ internal sealed class PostgresTestDatabase(string connectionString, string name)
     internal DbContextOptions<AnnualCalendarDbContext> CalendarOptions => ModuleOptions<AnnualCalendarDbContext>(AnnualCalendarDbContext.HistoryTable);
     internal DbContextOptions<BoardgamesDbContext> BoardgamesOptions => ModuleOptions<BoardgamesDbContext>(BoardgamesDbContext.HistoryTable);
     internal DbContextOptions<CommunicationsDbContext> CommunicationsOptions => ModuleOptions<CommunicationsDbContext>(CommunicationsDbContext.HistoryTable);
+
+    internal DbContextOptions<OutletsDbContext> OutletsOptions => ModuleOptions<OutletsDbContext>(OutletsDbContext.HistoryTable);
 
     private DbContextOptions<T> ModuleOptions<T>(string historyTable) where T : DbContext
     {
