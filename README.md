@@ -124,7 +124,7 @@ part of normal startup or event-to-event updates.
 If an existing event form is missing its mandatory pronoun selector, participant-type selector, the default Junior or
 organizer page visibility rules, or configuration modules, an explicit additive repair is available. Review the
 embedded event defaults (especially age and ticket rules, capacities and prices) and the existing form. An authorized
-operator can select **Restore missing signup settings** under Signup → Settings, or use the one-shot command:
+operator can select **Restore missing settings** under Signup → Settings, or use the one-shot command:
 
 ```sh
 docker compose -f docker-compose.coolify.yml run --rm --no-deps api --repair-signup-form
