@@ -978,7 +978,6 @@
     "failed": "The payments could not be loaded or changed.",
     "unavailable": "Bank transfers cannot be recorded without an active Fastaval year or for an annulled participant.",
     "hostedTitle": "Online payments",
-    "hostedProvider": "Payment provider",
     "hostedInvoice": "Invoice",
     "hostedClosed": "Closed at provider",
     "hostedReview": "Review required",

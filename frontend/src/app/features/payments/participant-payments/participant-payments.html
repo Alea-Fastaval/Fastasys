@@ -18,53 +18,32 @@
     <p><strong>{{ 'participantPayments.balance' | translate }}:</strong> {{ amount(state.amountPaid) }}</p>
     <h3>{{ 'participantPayments.hostedTitle' | translate }}</h3>
     @if (state.hostedAttempts?.length) {
-    <div
-      class="table-wrap"
-      tabindex="0"
-      role="region"
-      [attr.aria-label]="'participantPayments.hostedTitle' | translate"
-    >
-      <app-table
-        #online="fastasysTable"
-        [data]="state.hostedAttempts || []"
-        [showPagination]="(state.hostedAttempts?.length || 0) > 10"
-        [pageSize]="10"
-        size="small"
-      >
-        <ng-template #tableHead>
-          <tr>
-            <th scope="col">{{ 'participantPayments.hostedProvider' | translate }}</th>
-            <th scope="col">{{ 'participantPayments.hostedInvoice' | translate }}</th>
-            <th scope="col">{{ 'participantPayments.amount' | translate }}</th>
-            <th scope="col">{{ 'participantPayments.history' | translate }}</th>
-          </tr>
-        </ng-template>
-        <ng-template #tableBody>
-          @for (attempt of online.displayedRows; track attempt.id) {
-          <tr>
-            <th scope="row">{{ attempt.provider }}<small>{{ attempt.account }}</small></th>
-            <td>{{ attempt.invoiceId || '–' }}<small>{{ attempt.transactionId }}</small></td>
-            <td>{{ amount(attempt.amount) }}</td>
-            <td>
-              <strong>{{ hostedStatus(attempt) | translate }}</strong>
-              <small>{{ formatDateTime(attempt.createdAt) }}</small>
-              @if (attempt.manuallyClosedAt) {
-              <small
-                >{{ 'participantPayments.auditUser' | translate }} {{ attempt.manuallyClosedBy }} · {{
-                formatDateTime(attempt.manuallyClosedAt) }}</small
-              >
-              <small>{{ attempt.manualClosureReason }}</small>
-              } @else if (attempt.canRelease) {
-              <app-button appearance="danger" size="small" [disabled]="busy()" (click)="beginRelease(attempt)"
-                >{{ 'participantPayments.hostedRelease' | translate }}</app-button
-              >
-              }
-            </td>
-          </tr>
-          }
-        </ng-template>
-      </app-table>
-    </div>
+    <ul class="hosted-attempts" [attr.aria-label]="'participantPayments.hostedTitle' | translate">
+      @for (attempt of state.hostedAttempts; track attempt.id) {
+      <li>
+        <div class="hosted-heading">
+          <strong>{{ attempt.provider }}</strong>
+          <strong>{{ amount(attempt.amount) }}</strong>
+        </div>
+        <small>{{ attempt.account }}</small>
+        <p>{{ 'participantPayments.hostedInvoice' | translate }}: {{ attempt.invoiceId || '–' }}</p>
+        <small>{{ attempt.transactionId }}</small>
+        <strong>{{ hostedStatus(attempt) | translate }}</strong>
+        <small>{{ formatDateTime(attempt.createdAt) }}</small>
+        @if (attempt.manuallyClosedAt) {
+        <small
+          >{{ 'participantPayments.auditUser' | translate }} {{ attempt.manuallyClosedBy }} · {{
+          formatDateTime(attempt.manuallyClosedAt) }}</small
+        >
+        <small>{{ attempt.manualClosureReason }}</small>
+        } @else if (attempt.canRelease) {
+        <app-button appearance="danger" size="small" [disabled]="busy()" (click)="beginRelease(attempt)">
+          {{ 'participantPayments.hostedRelease' | translate }}
+        </app-button>
+        }
+      </li>
+      }
+    </ul>
     } @else {
     <p>{{ 'participantPayments.hostedEmpty' | translate }}</p>
     }

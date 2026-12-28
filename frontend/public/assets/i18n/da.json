@@ -978,7 +978,6 @@
     "failed": "Betalingerne kunne ikke hentes eller ændres.",
     "unavailable": "Der kan ikke registreres bankoverførsler uden et aktivt Fastaval-år eller på en annulleret deltager.",
     "hostedTitle": "Onlinebetalinger",
-    "hostedProvider": "Betalingsudbyder",
     "hostedInvoice": "Faktura",
     "hostedClosed": "Lukket hos udbyderen",
     "hostedReview": "Kræver kontrol",
