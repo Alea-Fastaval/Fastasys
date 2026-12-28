@@ -1,3 +1,4 @@
+using Fastasys.Modules.Tickets.Persistence;
 using Fastasys.ApiService.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -14,6 +15,19 @@ public sealed class MigrationTargetTests
         // Model metadata only: no connection is opened.
         using var db = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>()
             .UseNpgsql("Host=localhost;Database=metadata_only;Username=unused").Options);
+        AssertTarget(db);
+    }
+
+    [Fact]
+    public void LatestTicketMigrationTargetMatchesTheCurrentRelationalModel()
+    {
+        using var db = new TicketsDbContext(new DbContextOptionsBuilder<TicketsDbContext>()
+            .UseNpgsql("Host=localhost;Database=metadata_only;Username=unused").Options);
+        AssertTarget(db);
+    }
+
+    private static void AssertTarget(DbContext db)
+    {
         var migrations = db.GetService<IMigrationsAssembly>();
         var latest = migrations.CreateMigration(migrations.Migrations.Last().Value, db.Database.ProviderName!);
         var target = db.GetService<IModelRuntimeInitializer>().Initialize(latest.TargetModel, designTime: true);

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.Data;
@@ -23,12 +24,17 @@ public sealed class DeleteParticipant(FastasysDbContext db, IActivityParticipant
 
         activities.StageRemoval(id);
         db.ParticipantPhotos.RemoveRange(db.ParticipantPhotos.Where(s => s.ParticipantId == id));
-        tickets.StageRemoval(id);
         // Meals go with the participant through the database's cascade delete, unchanged.
         wear.StageRemoval(id);
         heroes.StageRemoval(id);
-        db.Participants.Remove(participant);
-        try { await db.SaveChangesAsync(); }
+        await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null;
+        try
+        {
+            await tickets.RemoveAsync(id, transaction?.GetDbTransaction(), default);
+            db.Participants.Remove(participant);
+            await db.SaveChangesAsync();
+            if (transaction is not null) await transaction.CommitAsync();
+        }
         catch (DbUpdateException) { return new(ProfileWriteOutcome.Conflict, id, "Could not delete the participant"); }
         return new(ProfileWriteOutcome.Saved, id);
     }

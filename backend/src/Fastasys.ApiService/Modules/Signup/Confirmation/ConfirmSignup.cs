@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
@@ -132,7 +133,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, SignupStatusReader statu
             password = await participants.InsertAsync(participant, now, ct);
         }
 
-        SignupConfirmation.Apply(participantWrites, activityFacts, heroWrites, ticketWrites, foodWrites, wearWrites, participant, outcome, context, now);
+        await SignupConfirmation.ApplyAsync(participantWrites, activityFacts, heroWrites, ticketWrites, foodWrites, wearWrites, participant, outcome, context, now, transaction?.GetDbTransaction(), ct);
         submission.ConfirmedAt = now;
         submission.ParticipantId = participant.Id;
         SignupConfirmationMail.Stage(

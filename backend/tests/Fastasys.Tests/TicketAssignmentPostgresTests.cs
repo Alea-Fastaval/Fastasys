@@ -1,3 +1,6 @@
+using Fastasys.Modules.Tickets.Persistence;
+using Fastasys.ApiService.Modules.Tickets.Entitlements;
+using Microsoft.EntityFrameworkCore.Storage;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
@@ -28,7 +31,9 @@ public sealed class TicketAssignmentPostgresTests
         {
             var writes = ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(rejected);
             await using var transaction = await rejected.Database.BeginTransactionAsync(ct);
-            await writes.StageReplaceAsync(participantId, [sleepingId], ct);
+            await writes.ReplaceReviewedAsync(participantId, [historicId], [sleepingId], transaction.GetDbTransaction(), ct);
+            Assert.Equal(sleepingId, await rejected.ParticipantTickets.AsNoTracking().Where(row => row.ParticipantId == participantId)
+                .Select(row => row.TicketTypeId).SingleAsync(ct));
             await rejected.SaveChangesAsync(ct);
             await transaction.RollbackAsync(ct);
         }
@@ -42,8 +47,10 @@ public sealed class TicketAssignmentPostgresTests
             var writes = ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(confirmed);
             // Confirmation already holds the reviewed ticket row in its scoped change tracker.
             _ = await confirmed.ParticipantTickets.Where(t => t.ParticipantId == participantId).ToListAsync(ct);
-            writes.StageReviewedReplacement(participantId, [historicId], [historicId, sleepingId, sleepingId]);
+            await using var transaction = await confirmed.Database.BeginTransactionAsync(ct);
+            await writes.ReplaceReviewedAsync(participantId, [historicId], [historicId, sleepingId, sleepingId], transaction.GetDbTransaction(), ct);
             await confirmed.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             Assert.True(await facts.SleepsOnPremisesAsync(participantId, ct));
             Assert.Equal(350, TicketPriceRules.Entry(await facts.ReadPricesAsync(participantId, ct)));
         }
@@ -51,11 +58,26 @@ public sealed class TicketAssignmentPostgresTests
         {
             await using var transaction = await removal.Database.BeginTransactionAsync(ct);
             var writes = ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(removal);
-            writes.StageRemoval(participantId);
+            await writes.RemoveAsync(participantId, transaction.GetDbTransaction(), ct);
             await removal.SaveChangesAsync(ct);
             await transaction.RollbackAsync(ct);
         }
         await using var verification = new FastasysDbContext(database.Options);
         Assert.Equal(2, await verification.ParticipantTickets.CountAsync(t => t.ParticipantId == participantId, ct));
+
+        // A staff-added, unreviewed row is not silently removed by a later confirmation.
+        var extra = new TicketType { Name = "Extra staff ticket", Kind = TicketKind.Other, Day = day, IsOfferedInSignup = false };
+        verification.ParticipantTickets.Add(new ParticipantTicket { ParticipantId = participantId, TicketType = extra });
+        await verification.SaveChangesAsync(ct);
+        await using var review = await verification.Database.BeginTransactionAsync(ct);
+        var reviewedWrites = ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(verification);
+        await reviewedWrites.ReplaceReviewedAsync(participantId, [historicId, sleepingId], [sleepingId], review.GetDbTransaction(), ct);
+        Assert.Equal(new[] { sleepingId, extra.Id }.Order(), await verification.ParticipantTickets.AsNoTracking().Where(t => t.ParticipantId == participantId)
+            .Select(t => t.TicketTypeId).OrderBy(id => id).ToArrayAsync(ct));
+        await review.CommitAsync(ct);
+        await using var ticketDb = new TicketsDbContext(database.TicketsOptions);
+        await new TicketAssignmentEditor(ticketDb).ReplaceAsync(participantId, [historicId, historicId], ct);
+        Assert.Equal(historicId, await verification.ParticipantTickets.AsNoTracking().Where(t => t.ParticipantId == participantId)
+            .Select(t => t.TicketTypeId).SingleAsync(ct));
     }
 }

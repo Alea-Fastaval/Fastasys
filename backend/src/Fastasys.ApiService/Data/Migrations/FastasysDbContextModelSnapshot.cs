@@ -3081,7 +3081,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("TicketTypeId");
 
-                    b.ToTable("participant_tickets");
+                    b.ToTable("participant_tickets", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantWearOrder", b =>
@@ -4556,7 +4559,7 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
                         .WithMany("Tickets")
                         .HasForeignKey("ParticipantId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.ClientNoAction)
                         .IsRequired();
 
                     b.HasOne("Fastasys.ApiService.Data.Entities.TicketType", "TicketType")

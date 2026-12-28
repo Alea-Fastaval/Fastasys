@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules;
 using Fastasys.ApiService.Modules.Payments.Contracts;
@@ -22,6 +23,7 @@ internal static class SignupModuleTestServices
         var services = new ServiceCollection().AddSingleton(db).AddSingleton(convention).AddSingleton(clock)
             .AddSingleton(guard).AddSingleton<ILogger<SignupController>>(NullLogger<SignupController>.Instance)
             .AddFastasysModules();
+        if (!db.Database.IsRelational()) InMemoryTicketAssignmentWrites.Register(services);
         services.RemoveAll<IPublicPaymentLinkIssuer>();
         if (paymentLinks != null) services.AddSingleton(paymentLinks);
         if (record != null) services.AddSingleton(record);

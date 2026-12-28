@@ -29,14 +29,15 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
         modelBuilder.Entity<TicketParticipantReference>().ToTable("participants", table => table.ExcludeFromMigrations());
         modelBuilder.Entity<TicketSaleReference>(sale =>
         {
-            sale.ToTable("participant_tickets", table => table.ExcludeFromMigrations());
+            sale.ToTable("participant_tickets");
             sale.HasKey(row => new { row.ParticipantId, row.TicketTypeId });
             sale.HasOne(row => row.Participant).WithMany().HasForeignKey(row => row.ParticipantId).OnDelete(DeleteBehavior.Cascade);
+            sale.HasOne<TicketType>().WithMany().HasForeignKey(row => row.TicketTypeId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
 
-// Only the facts needed for existing catalogue counts and deletion guards while entitlement ownership is transferred separately.
+// Module-owned participant entitlement; the participant principal is an excluded read-only reference.
 internal sealed class TicketSaleReference
 {
     public int ParticipantId { get; set; }

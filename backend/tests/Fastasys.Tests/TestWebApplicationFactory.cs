@@ -19,7 +19,9 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         // Change only the test database name; keep the API's actual DbContext configuration
         // (including interceptors) and let explicit PostgreSQL hosts override it as before.
         builder.ConfigureTestServices(services =>
-            services.AddDbContext<FastasysDbContext>(options => options.UseInMemoryDatabase(databaseName))
-        );
+        {
+            services.AddDbContext<FastasysDbContext>(options => options.UseInMemoryDatabase(databaseName));
+            InMemoryTicketAssignmentWrites.Register(services);
+        });
     }
 }

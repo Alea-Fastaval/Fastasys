@@ -414,11 +414,12 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         // participants have can't be deleted.
         modelBuilder.Entity<ParticipantTicket>(ticket =>
         {
+            ticket.ToTable("participant_tickets", table => table.ExcludeFromMigrations());
             ticket.HasKey(t => new { t.ParticipantId, t.TicketTypeId });
             ticket.HasOne(t => t.Participant)
                 .WithMany(p => p.Tickets)
                 .HasForeignKey(t => t.ParticipantId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.ClientNoAction);
             ticket.HasOne(t => t.TicketType)
                 .WithMany()
                 .HasForeignKey(t => t.TicketTypeId)

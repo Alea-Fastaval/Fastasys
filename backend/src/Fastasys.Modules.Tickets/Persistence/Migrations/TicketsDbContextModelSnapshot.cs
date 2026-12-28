@@ -133,10 +133,9 @@ namespace Fastasys.Modules.Tickets.Persistence.Migrations
 
                     b.HasKey("ParticipantId", "TicketTypeId");
 
-                    b.ToTable("participant_tickets", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
+                    b.HasIndex("TicketTypeId");
+
+                    b.ToTable("participant_tickets", (string)null);
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketType", b =>
@@ -155,6 +154,12 @@ namespace Fastasys.Modules.Tickets.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ParticipantId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Fastasys.ApiService.Data.Entities.TicketType", null)
+                        .WithMany()
+                        .HasForeignKey("TicketTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Participant");

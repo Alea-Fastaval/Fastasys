@@ -41,7 +41,7 @@ public class TicketTypesTests(TestWebApplicationFactory factory) : IClassFixture
         new(database.Api, Options.Create(Convention), NullLogger<TicketTypesController>.Instance, new TicketCatalogOperations(database.Catalog));
 
     private static ParticipantTicketsController Tickets(FastasysDbContext db) =>
-        new(db, ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db), NullLogger<ParticipantTicketsController>.Instance);
+        new(db, ParticipantModuleTestServices.Resolve<ITicketAssignmentEditor>(db), NullLogger<ParticipantTicketsController>.Instance);
 
     private static TicketType Type(
         int id,
