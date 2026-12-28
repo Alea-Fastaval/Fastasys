@@ -25,7 +25,6 @@
   margin-block: 0.2rem 0.55rem;
 }
 
-.sublabel,
 .muted,
 .access-header p,
 .role-link small {
@@ -56,8 +55,7 @@
 .role-nav,
 .access-form,
 .editor,
-.access-groups,
-.catalog-groups {
+.access-groups {
   min-inline-size: 0;
   display: grid;
   gap: var(--fs-space-4);
@@ -65,11 +63,6 @@
 
 .access-form {
   gap: var(--fs-space-2);
-}
-
-.catalog-groups {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  align-items: start;
 }
 
 .access-card,
@@ -246,7 +239,6 @@ button:disabled {
   accent-color: var(--fs-primary);
 }
 
-.catalog-right,
 .members-list li {
   border-block-end: 1px solid var(--fs-divider);
   padding-block: 0.5rem;

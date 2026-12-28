@@ -31,6 +31,18 @@ public sealed class PostgresFactAttribute : FactAttribute
 /// <summary>Creates and drops only a generated database, never the database in FASTASYS_TEST_POSTGRES.</summary>
 internal sealed class PostgresTestDatabase(string connectionString, string name) : IAsyncDisposable
 {
+    // Tests targeting the schema before user welcome mail must not use the current User model to insert.
+    internal static async Task<int> InsertLegacyUserAsync(
+        FastasysDbContext db, Fastasys.ApiService.Data.Entities.User user, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO users ("Username", "PasswordHash", "Email", "FirstName", "LastName", "IsActive", "CreatedAt")
+            VALUES ({user.Username}, {user.PasswordHash}, {user.Email}, {user.FirstName}, {user.LastName}, {user.IsActive}, {user.CreatedAt})
+            """, ct);
+        return await db.Database.SqlQuery<int>($"SELECT \"Id\" AS \"Value\" FROM users WHERE \"Username\" = {user.Username}")
+            .SingleAsync(ct);
+    }
+
     internal string ConnectionString => new NpgsqlConnectionStringBuilder(connectionString) { Database = name, Pooling = false }.ConnectionString;
 
     public DbContextOptions<FastasysDbContext> Options => new DbContextOptionsBuilder<FastasysDbContext>()

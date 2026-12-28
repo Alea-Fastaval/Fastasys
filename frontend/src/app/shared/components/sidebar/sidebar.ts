@@ -63,11 +63,14 @@ export class Sidebar {
     const current = this.router.lastSuccessfulNavigation()?.finalUrl;
     return navigation.flatMap<MenuLink | MenuGroup>(item => {
       if ('links' in item) {
-        const children = item.links.filter(link => this.isAllowed(link)).map(link => this.menuLink(link));
+        const allowed = item.links.filter(link => this.isAllowed(link));
+        const children = allowed.map(link => this.menuLink(link));
         if (children.length === 0) return [];
         const active =
           children.find(link => !!link.queryParams && this.matches(current, link)) ??
-          children.find(link => this.matches(current, link));
+          children.find(
+            (link, index) => this.matches(current, link) || this.matchesActivePaths(current, allowed[index]),
+          );
         return [
           {
             key: item.label,
@@ -83,9 +86,7 @@ export class Sidebar {
       }
       if (!this.isAllowed(item)) return [];
       const link = this.menuLink(item);
-      const activeChild = item.activePaths?.some(
-        path => !!current && containsTree(current, this.router.parseUrl(path), { queryParams: 'ignored' }),
-      );
+      const activeChild = this.matchesActivePaths(current, item);
       return [
         {
           ...link,
@@ -95,6 +96,12 @@ export class Sidebar {
       ];
     });
   });
+
+  private matchesActivePaths(current: UrlTree | undefined, link: NavigationLink): boolean {
+    return !!link.activePaths?.some(
+      path => !!current && containsTree(current, this.router.parseUrl(path), { queryParams: 'ignored' }),
+    );
+  }
 
   private matches(current: UrlTree | undefined, link: MenuLink): boolean {
     if (!current || !link.route) return false;

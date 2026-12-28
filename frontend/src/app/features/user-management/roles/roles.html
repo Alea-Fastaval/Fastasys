@@ -1,11 +1,9 @@
 <div class="access-page">
   <header class="access-header">
     <div>
-      <p class="sublabel">{{ 'nav.admin' | translate }}</p>
       <h1>{{ 'roles.title' | translate }}</h1>
       <p>{{ 'roles.subtitle' | translate }}</p>
     </div>
-    <a class="quiet-action" routerLink="/user-management/rights">{{ 'access.openCatalog' | translate }}</a>
   </header>
 
   @if (loading()) {
