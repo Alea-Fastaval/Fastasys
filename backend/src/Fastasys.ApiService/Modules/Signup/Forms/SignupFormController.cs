@@ -253,8 +253,7 @@ public class SignupFormController(FastasysDbContext db, ILogger<SignupFormContro
         }
 
         logger.LogInformation(
-            "Signup page {PageKey} updated to revision {Revision} by user {UserId}",
-            key,
+            "Signup page updated to revision {Revision} by user {UserId}",
             page.Revision,
             CurrentUserId()
         );
@@ -316,8 +315,7 @@ public class SignupFormController(FastasysDbContext db, ILogger<SignupFormContro
             }
 
             logger.LogInformation(
-                "Signup config {ConfigKey} updated to revision {Revision} by user {UserId}",
-                key,
+                "Signup config updated to revision {Revision} by user {UserId}",
                 module.Revision,
                 CurrentUserId()
             );
