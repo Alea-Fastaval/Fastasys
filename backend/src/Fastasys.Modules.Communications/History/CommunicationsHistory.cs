@@ -33,8 +33,14 @@ internal sealed class CommunicationsHistory(CommunicationsDbContext db) : ICommu
 
     public async Task<SupportTicketEntry> CreateTicketAsync(SupportActor actor, string title, string description, CancellationToken ct)
     {
-        var ticket = new Ticket { Title = title, Description = description, CreatedById = actor.Id,
-            Status = TicketStatus.Open, CreatedAt = DateTime.UtcNow };
+        var ticket = new Ticket
+        {
+            Title = title,
+            Description = description,
+            CreatedById = actor.Id,
+            Status = TicketStatus.Open,
+            CreatedAt = DateTime.UtcNow
+        };
         db.Tickets.Add(ticket);
         await db.SaveChangesAsync(ct);
         return new(ticket.Id, ticket.Title, ticket.Description, ticket.Status.ToString(), actor.Username, ticket.CreatedAt);
