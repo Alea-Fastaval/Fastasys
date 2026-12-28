@@ -1,6 +1,7 @@
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,10 +12,12 @@ public record CreateNewsletterDto(string Subject, string Body);
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = RequireActiveAdminFilter.Role)]
+[TypeFilter(typeof(RequireActiveAdminFilter))]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class NewslettersController(FastasysDbContext db, IParticipantEligibility participants) : ControllerBase
 {
     [HttpGet]
-    [Authorize]
     public async Task<IActionResult> GetNewsletters()
     {
         var items = await db.Newsletters.AsNoTracking().ToListAsync();
@@ -22,7 +25,6 @@ public class NewslettersController(FastasysDbContext db, IParticipantEligibility
     }
 
     [HttpPost]
-    [Authorize]
     public async Task<IActionResult> CreateNewsletter([FromBody] CreateNewsletterDto dto, CancellationToken ct = default)
     {
         var newsletter = new Newsletter
@@ -30,7 +32,8 @@ public class NewslettersController(FastasysDbContext db, IParticipantEligibility
             Subject = dto.Subject,
             Body = dto.Body,
             CreatedAt = DateTime.UtcNow,
-            SentAt = DateTime.UtcNow,
+            // No dispatch integration is active. The count is only an audience estimate.
+            SentAt = null,
             RecipientCount = await participants.CountAllAsync(ct),
         };
 
