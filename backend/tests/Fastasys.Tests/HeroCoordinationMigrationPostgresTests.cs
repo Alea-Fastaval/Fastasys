@@ -1,3 +1,4 @@
+using Fastasys.Modules.Voting.Persistence;
 using Fastasys.ApiService.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -36,7 +37,8 @@ public class HeroCoordinationMigrationPostgresTests
             )
             .SingleAsync(ct);
         Assert.Equal("Preserve this category", preserved);
-        Assert.Empty(await db.ScenarioBallots.ToListAsync(ct));
+        await using var votes = new VotingDbContext(database.VotingOptions);
+        Assert.Empty(await votes.ScenarioBallots.ToListAsync(ct));
         Assert.Contains(heroMigration, await db.Database.GetAppliedMigrationsAsync(ct));
     }
 }

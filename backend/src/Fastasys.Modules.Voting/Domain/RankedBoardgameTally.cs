@@ -1,12 +1,12 @@
 namespace Fastasys.ApiService.Modules.Voting.Domain;
 
-public sealed record RankedBoardgameResult(int GameId, int? Place, int FirstPreferences, int BallotAppearances);
+internal sealed record RankedBoardgameResult(int GameId, int? Place, int FirstPreferences, int BallotAppearances);
 
 /// <summary>
 /// Tabulates one award category at a time. Implements the previous system instant-runoff approach:
 /// every ballot supports its highest remaining choice, not every game on the ballot.
 /// </summary>
-public static class RankedBoardgameTally
+internal static class RankedBoardgameTally
 {
     /// <param name="gameIds">All eligible games in this category, including games without votes.</param>
     /// <param name="ballots">Already-authorized ballots in preference order, with at most one ballot per voter.</param>

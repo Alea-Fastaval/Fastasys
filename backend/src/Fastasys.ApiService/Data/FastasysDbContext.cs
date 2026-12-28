@@ -1,3 +1,4 @@
+using Fastasys.ApiService.ReadProjections.Activities;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data.Seed;
@@ -30,7 +31,6 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
     public DbSet<SignupSettings> SignupSettings => Set<SignupSettings>();
     public DbSet<Schedule> Schedules => Set<Schedule>();
     public DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
-    public DbSet<ScenarioBallot> ScenarioBallots => Set<ScenarioBallot>();
     public DbSet<ScheduleSignup> ScheduleSignups => Set<ScheduleSignup>();
     public DbSet<Run> Runs => Set<Run>();
     public DbSet<RunSeat> RunSeats => Set<RunSeat>();
@@ -183,13 +183,11 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
             .HasForeignKey<VenueRoomMapImage>(image => image.MapId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        modelBuilder.Entity<ScenarioBallot>(ballot =>
+        // A read-only reference used by the schedule deletion guard; Voting owns the table and FK.
+        modelBuilder.Entity<ScenarioBallotReference>(ballot =>
         {
-            ballot.HasKey(b => b.CodeHash);
-            ballot.HasOne(b => b.Schedule)
-                .WithMany()
-                .HasForeignKey(b => b.ScheduleId)
-                .OnDelete(DeleteBehavior.Restrict);
+            ballot.HasNoKey();
+            ballot.ToTable("scenario_ballots", table => table.ExcludeFromMigrations());
         });
 
 

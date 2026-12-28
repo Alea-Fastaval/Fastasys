@@ -1,3 +1,4 @@
+using Fastasys.Modules.Voting.Persistence;
 using Fastasys.ApiService.Workflows.Programme;
 using Fastasys.ApiService.Modules.Activities.Karma;
 using Fastasys.ApiService.Modules.Activities.Catalog;
@@ -681,8 +682,11 @@ public class ActivitySchedulesTests
         var schedule = await AddScheduleAsync(db, activity, Start, End);
         var ballot = new ScenarioBallot { ScheduleId = schedule.Id, CodeHash = new string('A', 64), ExpiresAt = End.AddDays(1).ToUniversalTime() };
         var wish = new ScheduleSignup { Participant = new Participant { FirstName = "Synthetic" }, ScheduleId = schedule.Id, Role = RunSeatRole.Player, Priority = 1 };
-        db.AddRange(ballot, wish);
+        db.Add(wish);
         await db.SaveChangesAsync(Ct);
+        await using var voting = new VotingDbContext(database.VotingOptions);
+        voting.ScenarioBallots.Add(ballot);
+        await voting.SaveChangesAsync(Ct);
 
         var controller = CreateController(db);
         var withWish = Assert.IsType<ConflictObjectResult>(await controller.DeleteSchedule(activity.Id, schedule.Id));
@@ -694,7 +698,7 @@ public class ActivitySchedulesTests
 
         await using var verify = new FastasysDbContext(database.Options);
         Assert.True(await verify.Schedules.AnyAsync(row => row.Id == schedule.Id, Ct));
-        Assert.Equal(ballot.CodeHash, (await verify.ScenarioBallots.SingleAsync(row => row.ScheduleId == schedule.Id, Ct)).CodeHash);
+        Assert.Equal(ballot.CodeHash, (await voting.ScenarioBallots.AsNoTracking().SingleAsync(row => row.ScheduleId == schedule.Id, Ct)).CodeHash);
     }
 
     [Fact]
