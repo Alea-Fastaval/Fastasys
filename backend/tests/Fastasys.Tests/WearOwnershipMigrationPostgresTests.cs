@@ -14,7 +14,7 @@ public sealed class WearOwnershipMigrationPostgresTests
     [PostgresFact]
     public async Task AdoptionAndRollbackPreserveCatalogImageAndIssuedOrder()
     {
-        const string previousOwnership = "20261228170340_TransferFoodOwnership";
+        const string previousOwnership = "20261228172400_TransferFoodOwnership";
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
         await using var db = new FastasysDbContext(database.Options);
