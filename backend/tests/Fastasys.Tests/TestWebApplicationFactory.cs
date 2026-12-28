@@ -1,3 +1,4 @@
+using Fastasys.Modules.Boardgames.Persistence;
 using Fastasys.ApiService.Data;
 using Fastasys.Modules.AnnualCalendar.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -19,6 +20,7 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
             services.AddDbContext<FastasysDbContext>(options => options.UseInMemoryDatabase(databaseName))
                 .AddDbContext<AnnualCalendarDbContext>(options => options.UseInMemoryDatabase(databaseName + "_Calendar"))
+                .AddDbContext<BoardgamesDbContext>(options => options.UseInMemoryDatabase(databaseName + "_Boardgames"))
         );
     }
 }

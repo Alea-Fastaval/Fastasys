@@ -1,3 +1,4 @@
+using Fastasys.Modules.Boardgames.Persistence;
 using Fastasys.ApiService.Modules.Outlets.Contracts;
 using Fastasys.ApiService.Workflows.Signup;
 using Fastasys.ApiService.Modules.Signup.Administration;
@@ -268,14 +269,16 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
                 {
                     ParticipantId = 1,
                     UpdatedAt = new DateTime(2027, 2, 1, 0, 0, 0, DateTimeKind.Utc),
-                },
-                new BoardgameLoan
-                {
-                    ParticipantId = 2,
-                    Boardgame = new Boardgame { Title = "Brætspil" },
                 }
             );
             await db.SaveChangesAsync(Ct);
+            await using var boardgames = new BoardgamesDbContext(database.BoardgamesOptions);
+            boardgames.BoardgameLoans.Add(new BoardgameLoan
+            {
+                ParticipantId = 2,
+                Boardgame = new Boardgame { Title = "Brætspil" },
+            });
+            await boardgames.SaveChangesAsync(Ct);
         }
 
         await using (var db = new FastasysDbContext(database.Options))
@@ -296,7 +299,8 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
             Assert.False(await db.ScheduleSignups.AnyAsync(Ct));
             Assert.False(await db.Payments.AnyAsync(Ct));
             Assert.False(await db.ParticipantPhotos.AnyAsync(Ct));
-            Assert.False(await db.BoardgameLoans.AnyAsync(Ct));
+            await using var boardgames = new BoardgamesDbContext(database.BoardgamesOptions);
+            Assert.False(await boardgames.BoardgameLoans.AnyAsync(Ct));
             var retainedSale = await db.Sales.SingleAsync(Ct);
             Assert.Null(retainedSale.ParticipantId);
             Assert.Equal(10, retainedSale.TotalAmount);
@@ -309,7 +313,7 @@ public class SignupResetTests(TestWebApplicationFactory factory) : IClassFixture
             // The setup stays
             Assert.True(await db.TicketTypes.AnyAsync(Ct));
             Assert.True(await db.FoodServings.AnyAsync(Ct));
-            Assert.True(await db.Boardgames.AnyAsync(Ct));
+            Assert.True(await boardgames.Boardgames.AnyAsync(Ct));
             Assert.True(await db.Runs.AnyAsync(Ct));
         }
     }

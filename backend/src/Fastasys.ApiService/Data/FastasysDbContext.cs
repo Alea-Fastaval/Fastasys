@@ -80,9 +80,6 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Sale> Sales => Set<Sale>();
 
-    public DbSet<Boardgame> Boardgames => Set<Boardgame>();
-    public DbSet<BoardgameLoan> BoardgameLoans => Set<BoardgameLoan>();
-    public DbSet<LoanItem> LoanItems => Set<LoanItem>();
 
     public DbSet<EmailTemplateOverride> EmailTemplateOverrides => Set<EmailTemplateOverride>();
     public DbSet<Newsletter> Newsletters => Set<Newsletter>();

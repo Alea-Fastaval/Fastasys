@@ -6,7 +6,7 @@ namespace Fastasys.ApiService.Data;
 
 public static class DbSeeder
 {
-    public static void Seed(FastasysDbContext db)
+    public static bool Seed(FastasysDbContext db)
     {
         // Roles & Privileges
         var adminRole = db.Roles.FirstOrDefault(r => r.Name == "Admin");
@@ -163,7 +163,8 @@ public static class DbSeeder
         }
 
         // Demo Data Seeding
-        if (!db.Participants.Any())
+        var seedDemo = !db.Participants.Any();
+        if (seedDemo)
         {
             var p1 = new Participant
             {
@@ -257,13 +258,6 @@ public static class DbSeeder
 
             db.HeroForceShifts.Add(shift1);
 
-            // Demo Boardgames
-            db.Boardgames.AddRange(
-                new Boardgame { Title = "Catan", Author = "Klaus Teuber", Publisher = "Kosmos", MinPlayers = 3, MaxPlayers = 4, PlayingTimeMinutes = 90, Barcode = "BG001", IsPresent = true },
-                new Boardgame { Title = "Ticket to Ride", Author = "Alan R. Moon", Publisher = "Days of Wonder", MinPlayers = 2, MaxPlayers = 5, PlayingTimeMinutes = 60, Barcode = "BG002", IsPresent = true },
-                new Boardgame { Title = "Codenames", Author = "Vlaada Chvátil", Publisher = "CGE", MinPlayers = 2, MaxPlayers = 8, PlayingTimeMinutes = 15, Barcode = "BG003", IsPresent = true }
-            );
-
             // Demo Food Types
             db.FoodTypes.AddRange(
                 new FoodType { Name = "Morgenmad", NameEnglish = "Breakfast", Price = 45.00m, IsActive = true, MealPeriod = MealPeriod.Breakfast, Diet = FoodDiet.Standard },
@@ -325,6 +319,7 @@ public static class DbSeeder
 
             db.SaveChanges();
         }
+        return seedDemo;
     }
 
     // If there is already a role named `roleName` then do nothing.

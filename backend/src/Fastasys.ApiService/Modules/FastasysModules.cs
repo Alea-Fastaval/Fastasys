@@ -2,6 +2,7 @@ using Fastasys.ApiService.Modules.Outlets;
 using Fastasys.ApiService.Data;
 using Microsoft.EntityFrameworkCore;
 using Fastasys.Modules.AnnualCalendar;
+using Fastasys.Modules.Boardgames;
 using Fastasys.ApiService.Modules.Communications;
 using Fastasys.ApiService.Modules.Finance;
 using Fastasys.ApiService.Modules.OrganizerAreas;
@@ -38,6 +39,7 @@ public static class FastasysModules
             .AddOutletsModule()
             .AddCommunicationsModule()
             .AddAnnualCalendarModule()
+            .AddBoardgamesModule()
             .AddScoped<ProgrammeConflicts>();
 
     // The deployed migration job and development startup share this explicit order.
@@ -45,5 +47,6 @@ public static class FastasysModules
     {
         await services.GetRequiredService<FastasysDbContext>().Database.MigrateAsync(ct);
         await services.MigrateAnnualCalendarAsync(ct);
+        await services.MigrateBoardgamesAsync(ct);
     }
 }
