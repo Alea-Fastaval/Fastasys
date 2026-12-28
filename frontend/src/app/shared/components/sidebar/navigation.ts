@@ -164,9 +164,13 @@ export const navigation: readonly NavigationItem[] = [
     icon: 'setting',
     activePaths: ['/user-management'],
     links: [
-      { label: 'nav.users', icon: 'user', path: '/user-management/users', adminOnly: true },
-      { label: 'nav.roles', icon: 'team', path: '/user-management/roles', adminOnly: true },
-      { label: 'nav.privileges', icon: 'key', path: '/user-management/rights', adminOnly: true },
+      {
+        label: 'nav.usersAndRoles',
+        icon: 'team',
+        path: '/user-management/users',
+        activePaths: ['/user-management/roles'],
+        adminOnly: true,
+      },
       {
         label: 'annualCalendar.title',
         icon: 'calendar',
