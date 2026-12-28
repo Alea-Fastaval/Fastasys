@@ -512,6 +512,15 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
                 .AreNullsDistinct(false);
         });
 
+        foreach (var (entity, table) in new (Type Entity, string Table)[]
+        {
+            (typeof(WearType), "wear_types"), (typeof(WearPrice), "wear_prices"),
+            (typeof(WearAttribute), "wear_attributes"), (typeof(WearVariantAttribute), "wear_variant_attributes"),
+            (typeof(ParticipantWearOrder), "participant_wear_orders"), (typeof(ParticipantWearOrderAttribute), "participant_wear_order_attributes"),
+            (typeof(WearImage), "wear_images"), (typeof(WearImageLink), "wear_image_links"),
+        })
+            modelBuilder.Entity(entity).ToTable(table, mapping => mapping.ExcludeFromMigrations());
+
         // The previous system wearpriser: unique (wear_id, brugerkategori_id), foreign keys without ON DELETE CASCADE; the previous system deleted
         // a wear type's prices before the type. A price that participants have ordered can't be deleted.
         modelBuilder.Entity<WearPrice>(price =>
@@ -557,7 +566,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
             order.HasOne(o => o.Participant)
                 .WithMany(p => p.WearOrders)
                 .HasForeignKey(o => o.ParticipantId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.ClientNoAction);
             order.HasOne(o => o.WearPrice)
                 .WithMany()
                 .HasForeignKey(o => o.WearPriceId)

@@ -44,22 +44,13 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         return context;
     }
 
-    private static WearTypesController Types(FastasysDbContext db) => new(db, NullLogger<WearTypesController>.Instance);
-
-    private static WearAttributesController Attributes(FastasysDbContext db) =>
-        new(db, NullLogger<WearAttributesController>.Instance);
-
-    private static WearImagesController Images(FastasysDbContext db) =>
-        new(db, NullLogger<WearImagesController>.Instance);
-
-    private static WearOrdersController Orders(FastasysDbContext db) =>
-        new(db, NullLogger<WearOrdersController>.Instance);
-
-    private static WearHandoutController Handout(FastasysDbContext db) =>
-        new(new WearHandoutOperations(db, NullLogger<WearHandoutController>.Instance, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db)));
-
-    private static ParticipantWearController ParticipantWear(FastasysDbContext db) =>
-        new(db, NullLogger<ParticipantWearController>.Instance, ParticipantModuleTestServices.Resolve<ReplaceWearOrders>(db), ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db));
+    private static WearTypesController Types(WearTestDatabase database) => new(database.Api, NullLogger<WearTypesController>.Instance, new WearTypeOperations(database.Wear));
+    private static WearAttributesController Attributes(WearTestDatabase database) => new(new WearAttributeOperations(database.Wear), NullLogger<WearAttributesController>.Instance);
+    private static WearImagesController Images(WearTestDatabase database) => new(new WearImageOperations(database.Wear), NullLogger<WearImagesController>.Instance);
+    private static WearOrdersController Orders(FastasysDbContext db) => new(db, NullLogger<WearOrdersController>.Instance, new InMemoryWearWrites(db));
+    private static WearHandoutController Handout(FastasysDbContext db) => new(new WearHandoutOperations(db, NullLogger<WearHandoutController>.Instance, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db), new InMemoryWearWrites(db)));
+    private static ParticipantWearController ParticipantWear(WearTestDatabase database) =>
+        new(database.Api, NullLogger<ParticipantWearController>.Instance, new ReplaceWearOrders(database.Wear), ParticipantModuleTestServices.Resolve<IParticipantEligibility>(database.Api));
 
     private static T Value<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
@@ -159,6 +150,12 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
                 }
             );
         await db.SaveChangesAsync(Ct);
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.ExecuteSqlRawAsync("""SELECT setval(pg_get_serial_sequence('wear_types', 'Id'), (SELECT MAX("Id") FROM wear_types))""", Ct);
+            await db.Database.ExecuteSqlRawAsync("""SELECT setval(pg_get_serial_sequence('wear_prices', 'Id'), (SELECT MAX("Id") FROM wear_prices))""", Ct);
+            await db.Database.ExecuteSqlRawAsync("""SELECT setval(pg_get_serial_sequence('wear_attributes', 'Id'), (SELECT MAX("Id") FROM wear_attributes))""", Ct);
+        }
         db.ChangeTracker.Clear();
     }
 
@@ -184,6 +181,8 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
             order.Attributes.Add(new ParticipantWearOrderAttribute { AttributeId = attributeId });
         db.ParticipantWearOrders.Add(order);
         await db.SaveChangesAsync(Ct);
+        if (db.Database.IsNpgsql())
+            await db.Database.ExecuteSqlRawAsync("""SELECT setval(pg_get_serial_sequence('participant_wear_orders', 'Id'), (SELECT MAX("Id") FROM participant_wear_orders))""", Ct);
         db.ChangeTracker.Clear();
     }
 
@@ -323,38 +322,41 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
 
     // ---- Wear types ----
 
-    [Fact]
+    [PostgresFact]
     public async Task GetAll_ListsTheTypesByPosition()
     {
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
 
         Assert.Equal(
             [new WearTypeSummaryDto(2, "Kasket", "", 1), new WearTypeSummaryDto(1, "T-shirt", "", 2)],
-            Value(await Types(db).GetAll())
+            Value(await Types(database).GetAll())
         );
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task GetCategories_ListsTheParticipantCategoriesForThePrices()
     {
         // WearModel::getAllParticipantCategories (the page sorts them by name)
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
 
-        var categories = Value(await Types(db).GetCategories()).ToList();
+        var categories = Value(await Types(database).GetCategories()).ToList();
 
         Assert.Equal(["Deltager", "Arrangør", "Junior", "Forældre", "Freeloader"], categories.Select(c => c.Name));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Get_ShowsVariantsByKindPricesInIdOrderAndTheOrders()
     {
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
         await AddOrderAsync(db, 1, 1, 1, 2, false, Herre, Sort, S);
         await AddOrderAsync(db, 2, 3, 1, 1, false, Dame, Sort, M);
 
-        var wear = Value(await Types(db).Get(1));
+        var wear = Value(await Types(database).Get(1));
 
         // Wear::getVariants: model, design, color, size; each kind by position
         Assert.Equal(
@@ -370,7 +372,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
             wear.Prices
         );
         Assert.Equal(2, wear.OrderCount);
-        Assert.IsType<NotFoundObjectResult>((await Types(db).Get(99)).Result);
+        Assert.IsType<NotFoundObjectResult>((await Types(database).Get(99)).Result);
     }
 
     private static CreateWearTypeDto ValidCreate() =>
@@ -390,14 +392,15 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
             ],
         };
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_PutsTheTypeLastAndDropsEmptyVariants()
     {
         // WearModel::createWear: position MAX + 1; the variants are numbered by their place, an empty one is dropped
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
 
-        var created = Value(await Types(db).Create(ValidCreate()));
+        var created = Value(await Types(database).Create(ValidCreate()));
 
         var wear = await db.WearTypes.Include(w => w.VariantAttributes).SingleAsync(w => w.Id == created.Id, Ct);
         Assert.Equal(3, wear.Position);
@@ -412,30 +415,32 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Equal([new WearPriceDto(created.Prices[0].Id, 1, "Deltager", 350, 0)], created.Prices);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Create_SavesAnEmptyMaksBestillingAs0()
     {
         // The previous system: (!empty($post->max_order)) ? $post->max_order : 0
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
 
         var created = Value(
-            await Types(db).Create(ValidCreate() with { MaxOrder = null, Prices = [], Variants = null })
+            await Types(database).Create(ValidCreate() with { MaxOrder = null, Prices = [], Variants = null })
         );
 
         Assert.Equal(0, created.MaxOrder);
         Assert.Equal(1, (await db.WearTypes.SingleAsync(Ct)).Position);
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData("", "The name is required")]
     [InlineData("0", "The name is required")]
     public async Task Create_RefusesAnEmptyName(string name, string error)
     {
         // PHP's empty() is true for "0"
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
 
         var result = Assert.IsType<BadRequestObjectResult>(
-            (await Types(db).Create(ValidCreate() with { NameDanish = name })).Result
+            (await Types(database).Create(ValidCreate() with { NameDanish = name })).Result
         );
 
         Assert.Equal(error, Field(result, "message"));
@@ -487,11 +492,12 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.False(Check(valid with { ImageLinks = [new WearImageLinkDto(7, 99)] }).Item1);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_MatchesPricesByCategoryAndReplacesVariantsAndImages()
     {
         // WearModel::updatePrices: a listed category's price is changed or added, an unlisted one removed
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
         db.WearImages.Add(
             new WearImage
@@ -505,7 +511,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         await db.SaveChangesAsync(Ct);
 
         var updated = Value(
-            await Types(db)
+            await Types(database)
                 .Update(
                     1,
                     new UpdateWearTypeDto
@@ -538,17 +544,18 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Equal([new WearImageLinkDto(7, null), new WearImageLinkDto(7, Sort)], updated.ImageLinks);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Update_RefusesToRemoveAnOrderedPrice()
     {
         // The previous system: the foreign key from deltagere_wear_order gave an error page (fixed 2026-11-26). An annulled
         // participant's order counts.
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
         await AddOrderAsync(db, 1, 3, 2, 1, false, Herre, Sort, S);
 
         var result = (
-            await Types(db)
+            await Types(database)
                 .Update(
                     1,
                     new UpdateWearTypeDto
@@ -565,33 +572,35 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Equal(2, await db.WearPrices.CountAsync(p => p.WearTypeId == 1, Ct));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Delete_IsRefusedWhileTheTypeHasOrders()
     {
         // The previous system: "Denne wear type har allerede N bestillinger"
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
         await AddOrderAsync(db, 1, 3, 1, 1, false, Herre, Sort, S);
         await AddOrderAsync(db, 2, 1, 2, 1, false, Dame, Sort, M);
 
-        var refused = await Types(db).Delete(1);
+        var refused = await Types(database).Delete(1);
 
         Assert.IsType<ConflictObjectResult>(refused);
         Assert.Equal("inUse", Field(refused, "reason"));
         Assert.Equal(2, Field(refused, "orderCount"));
 
-        Assert.IsType<OkObjectResult>(await Types(db).Delete(2));
+        Assert.IsType<OkObjectResult>(await Types(database).Delete(2));
         Assert.False(await db.WearTypes.AnyAsync(w => w.Id == 2, Ct));
         Assert.False(await db.WearPrices.AnyAsync(p => p.WearTypeId == 2, Ct));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Move_SwapsTheTypeWithItsNeighbour()
     {
         // The previous system switch_row; at the top nothing happens
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
-        var types = Types(db);
+        var types = Types(database);
         string Order() =>
             string.Join(",", db.WearTypes.AsNoTracking().OrderBy(w => w.Position).ThenBy(w => w.Id).Select(w => w.Id));
 
@@ -605,32 +614,34 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.IsType<NotFoundObjectResult>(await types.Move(99, new MoveWearTypeDto(MoveDirection.Up)));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Move_ChangesPlacesEvenWithTheSamePosition()
     {
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
         foreach (var wear in db.WearTypes)
             wear.Position = 5;
         await db.SaveChangesAsync(Ct);
 
         // By position and then id, 1 comes first
-        Assert.IsType<NoContentResult>(await Types(db).Move(1, new MoveWearTypeDto(MoveDirection.Down)));
+        Assert.IsType<NoContentResult>(await Types(database).Move(1, new MoveWearTypeDto(MoveDirection.Down)));
 
         Assert.Equal([2, 1], db.WearTypes.AsNoTracking().OrderBy(w => w.Position).ThenBy(w => w.Id).Select(w => w.Id));
     }
 
     // ---- Attributes ----
 
-    [Fact]
+    [PostgresFact]
     public async Task Attributes_AreListedByKindAndPosition_AndNewOnesGoLastInTheirKind()
     {
         // WearModel::getAttributes and setAttribute (MAX(position) + 1 within the kind)
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
 
         var created = Value(
-            await Attributes(db)
+            await Attributes(database)
                 .Create(
                     new CreateWearAttributeDto
                     {
@@ -640,7 +651,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
                     }
                 )
         );
-        var all = Value(await Attributes(db).GetAll()).ToList();
+        var all = Value(await Attributes(database).GetAll()).ToList();
 
         Assert.Equal(new WearAttributeDto(created.Id, WearAttributeKind.Model, "Barn", "Kid", 3), created);
         Assert.True(created.Id >= WearAttribute.FirstNewId);
@@ -651,24 +662,25 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Equal(19 + 5, all.Count);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Attributes_UpdateChangesTheNames()
     {
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
 
         var updated = Value(
-            await Attributes(db)
+            await Attributes(database)
                 .Update(Sort, new UpdateWearAttributeDto { NameDanish = "Sort (ny)", NameEnglish = "Black" })
         );
 
         Assert.Equal(new WearAttributeDto(Sort, WearAttributeKind.Color, "Sort (ny)", "Black", 1), updated);
-        Assert.IsType<NotFoundObjectResult>((await Attributes(db).Update(999, new UpdateWearAttributeDto())).Result);
+        Assert.IsType<NotFoundObjectResult>((await Attributes(database).Update(999, new UpdateWearAttributeDto())).Result);
         Assert.IsType<BadRequestObjectResult>(
-            (await Attributes(db).Update(Sort, new UpdateWearAttributeDto { NameDanish = new string('x', 65) })).Result
+            (await Attributes(database).Update(Sort, new UpdateWearAttributeDto { NameDanish = new string('x', 65) })).Result
         );
         Assert.IsType<BadRequestObjectResult>(
-            (await Attributes(db).Create(new CreateWearAttributeDto { NameDanish = "X" })).Result
+            (await Attributes(database).Create(new CreateWearAttributeDto { NameDanish = "X" })).Result
         );
     }
 
@@ -705,12 +717,13 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
 
     private static string DataUrl(byte[] data) => "data:image/png;base64," + Convert.ToBase64String(data);
 
-    [Fact]
+    [PostgresFact]
     public async Task Images_AreStoredByTheirBytes_AndAFileNameOnlyOnce()
     {
         // The previous system uploadImage: "the previous system kunne ikke genkende filen som et billede", "Der findes allerede en fil med samme navn"
-        using var db = CreateDbContext();
-        var images = Images(db);
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
+        var images = Images(database);
 
         var created = Value(await images.Create(new CreateWearImageDto("C:\\fakepath\\shirt.png", DataUrl(Png))));
         var notImage = (
@@ -1018,14 +1031,15 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
 
     // ---- The participant's wear ----
 
-    [Fact]
+    [PostgresFact]
     public async Task ParticipantWear_GetListsTheOrdersAndTheTypesByPosition()
     {
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
         await AddOrderAsync(db, 1, 1, 2, 3, true, Herre, Sort, S);
 
-        var wear = Value(await ParticipantWear(db).Get(1));
+        var wear = Value(await ParticipantWear(database).Get(1));
 
         Assert.Equal(
             [
@@ -1051,19 +1065,20 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
             wear.WearTypes[1].Prices
         );
         Assert.Equal(2, wear.WearTypes[1].Variants.Count);
-        Assert.IsType<NotFoundObjectResult>((await ParticipantWear(db).Get(99)).Result);
+        Assert.IsType<NotFoundObjectResult>((await ParticipantWear(database).Get(99)).Result);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task ParticipantWear_UpdateKeepsUdleveretOnKeptOrders()
     {
         // The previous system deleted every order and added the posted ones back, so "Udleveret" was reset (fixed 2026-11-26)
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
         await AddOrderAsync(db, 1, 1, 1, 1, true, Herre, Sort, S);
         await AddOrderAsync(db, 2, 1, 3, 1, true);
 
-        var result = await ParticipantWear(db)
+        var result = await ParticipantWear(database)
             .Update(
                 1,
                 new UpdateParticipantWearDto([
@@ -1082,7 +1097,7 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Equal([M, Dame, Sort], orders[1].Attributes.Select(a => a.AttributeId).Order());
     }
 
-    [Theory]
+    [PostgresTheory]
     [InlineData(null, 1, new[] { Herre, Sort, S }, 0, "The amount must be a whole number of 1 or more")]
     [InlineData(
         null,
@@ -1104,12 +1119,13 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
     )
     {
         // The previous system saved any amount and attributes it was sent (fixed 2026-11-26)
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
         await AddOrderAsync(db, 1, 1, 3, 1, true);
         await AddOrderAsync(db, 5, 2, 3, 1, true);
 
-        var result = await ParticipantWear(db)
+        var result = await ParticipantWear(database)
             .Update(
                 1,
                 new UpdateParticipantWearDto([new ParticipantWearOrderFieldsDto(id, priceId, attributeIds, amount)])
@@ -1119,15 +1135,16 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.Equal(2, await db.ParticipantWearOrders.CountAsync(Ct));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task ParticipantWear_UpdateRemovesUnlistedOrdersAndRefusesAnOrderListedTwice()
     {
-        using var db = CreateDbContext();
+        await using var database = await WearTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
         await SeedAsync(db);
         await AddOrderAsync(db, 1, 1, 3, 1, false);
         await AddOrderAsync(db, 2, 1, 1, 1, false, Herre, Sort, S);
 
-        var twice = await ParticipantWear(db)
+        var twice = await ParticipantWear(database)
             .Update(
                 1,
                 new UpdateParticipantWearDto([
@@ -1138,13 +1155,13 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         Assert.IsType<BadRequestObjectResult>(twice);
 
         Assert.IsType<NoContentResult>(
-            await ParticipantWear(db)
+            await ParticipantWear(database)
                 .Update(1, new UpdateParticipantWearDto([new ParticipantWearOrderFieldsDto(2, null, null, 1)]))
         );
         Assert.Equal([2], db.ParticipantWearOrders.AsNoTracking().Select(o => o.Id));
-        Assert.IsType<NoContentResult>(await ParticipantWear(db).Update(1, new UpdateParticipantWearDto(null)));
+        Assert.IsType<NoContentResult>(await ParticipantWear(database).Update(1, new UpdateParticipantWearDto(null)));
         Assert.Empty(db.ParticipantWearOrders);
-        Assert.IsType<NotFoundObjectResult>(await ParticipantWear(db).Update(99, new UpdateParticipantWearDto([])));
+        Assert.IsType<NotFoundObjectResult>(await ParticipantWear(database).Update(99, new UpdateParticipantWearDto([])));
     }
 
     // ---- Authorization ----

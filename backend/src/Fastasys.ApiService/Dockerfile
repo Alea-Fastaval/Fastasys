@@ -15,6 +15,7 @@ COPY backend/src/Fastasys.Modules.OrganizerAreas/Fastasys.Modules.OrganizerAreas
 COPY backend/src/Fastasys.Modules.Finance/Fastasys.Modules.Finance.csproj backend/src/Fastasys.Modules.Finance/
 COPY backend/src/Fastasys.Modules.Tickets/Fastasys.Modules.Tickets.csproj backend/src/Fastasys.Modules.Tickets/
 COPY backend/src/Fastasys.Modules.Food/Fastasys.Modules.Food.csproj backend/src/Fastasys.Modules.Food/
+COPY backend/src/Fastasys.Modules.Wear/Fastasys.Modules.Wear.csproj backend/src/Fastasys.Modules.Wear/
 COPY backend/tests/Fastasys.Tests/Fastasys.Tests.csproj backend/tests/Fastasys.Tests/
 RUN dotnet restore backend/tests/Fastasys.Tests/Fastasys.Tests.csproj && dotnet tool restore
 
@@ -30,6 +31,7 @@ COPY backend/src/Fastasys.Modules.OrganizerAreas/ backend/src/Fastasys.Modules.O
 COPY backend/src/Fastasys.Modules.Finance/ backend/src/Fastasys.Modules.Finance/
 COPY backend/src/Fastasys.Modules.Tickets/ backend/src/Fastasys.Modules.Tickets/
 COPY backend/src/Fastasys.Modules.Food/ backend/src/Fastasys.Modules.Food/
+COPY backend/src/Fastasys.Modules.Wear/ backend/src/Fastasys.Modules.Wear/
 COPY backend/tests/Fastasys.Tests/ backend/tests/Fastasys.Tests/
 RUN dotnet build backend/tests/Fastasys.Tests/Fastasys.Tests.csproj --no-restore -c Release
 

@@ -257,33 +257,6 @@ public static class DbSeeder
 
             db.HeroForceShifts.Add(shift1);
 
-            // Demo Wear Types: a hoodie in the seeded sizes S-XL (attributes 12-15) and a cap without variants
-            var hoodie = new WearType
-            {
-                NameDanish = "Fastaval Hoodie",
-                NameEnglish = "Fastaval Hoodie",
-                DescriptionDanish = "Varm hoodie med broderet logo",
-                DescriptionEnglish = "Warm hoodie with embroidered logo",
-                Position = 1
-            };
-            hoodie.Prices.Add(new WearPrice { ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 350 });
-            hoodie.Prices.Add(new WearPrice { ParticipantCategoryId = ParticipantCategory.OrganizerId, Price = 300 });
-            foreach (var sizeId in new[] { 12, 13, 14, 15 })
-            {
-                hoodie.VariantAttributes.Add(new WearVariantAttribute { Variant = 0, AttributeId = sizeId });
-            }
-
-            var cap = new WearType
-            {
-                NameDanish = "Fastaval Kasket",
-                NameEnglish = "Fastaval Cap",
-                DescriptionDanish = "Justerbar kasket",
-                DescriptionEnglish = "Adjustable snapback cap",
-                Position = 2
-            };
-            cap.Prices.Add(new WearPrice { ParticipantCategoryId = ParticipantCategory.ParticipantId, Price = 120 });
-            db.WearTypes.AddRange(hoodie, cap);
-
             // Demo Rooms
             db.Rooms.AddRange(
                 new Room { Name = "Lokale A1", Location = "Bygning A, 1. sal", Capacity = 10, Description = "Quiet RPG room with 1 table and 8 chairs." },

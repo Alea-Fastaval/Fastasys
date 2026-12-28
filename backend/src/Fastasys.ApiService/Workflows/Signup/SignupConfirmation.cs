@@ -53,7 +53,7 @@ public static class SignupConfirmation
         }
         if (plan.ReplacesWearOrders)
         {
-            wearWrites.StageReviewedOrders(participant.Id, participant.WearOrders.Select(order => order.Id).ToArray(), plan.WearOrders);
+            await wearWrites.WriteReviewedOrdersAsync(participant.Id, participant.WearOrders.Select(order => order.Id).ToArray(), plan.WearOrders, transaction, ct);
         }
         if (plan.ReplacesHeroAvailability)
         {

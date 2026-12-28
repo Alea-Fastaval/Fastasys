@@ -3128,7 +3128,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("WearPriceId");
 
-                    b.ToTable("participant_wear_orders");
+                    b.ToTable("participant_wear_orders", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.ParticipantWearOrderAttribute", b =>
@@ -3143,7 +3146,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("AttributeId");
 
-                    b.ToTable("participant_wear_order_attributes");
+                    b.ToTable("participant_wear_order_attributes", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.Payment", b =>
@@ -3954,7 +3960,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("wear_attributes");
+                    b.ToTable("wear_attributes", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new
@@ -4138,7 +4147,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("FileName")
                         .IsUnique();
 
-                    b.ToTable("wear_images");
+                    b.ToTable("wear_images", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearImageLink", b =>
@@ -4169,7 +4181,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("WearImageId", "WearTypeId", "AttributeId"), false);
 
-                    b.ToTable("wear_image_links");
+                    b.ToTable("wear_image_links", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearPrice", b =>
@@ -4196,7 +4211,10 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasIndex("WearTypeId", "ParticipantCategoryId")
                         .IsUnique();
 
-                    b.ToTable("wear_prices");
+                    b.ToTable("wear_prices", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearType", b =>
@@ -4236,7 +4254,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("wear_types");
+                    b.ToTable("wear_types", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.WearVariantAttribute", b =>
@@ -4254,7 +4275,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("AttributeId");
 
-                    b.ToTable("wear_variant_attributes");
+                    b.ToTable("wear_variant_attributes", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.ReadProjections.Activities.ScenarioBallotReference", b =>
@@ -4596,7 +4620,7 @@ namespace Fastasys.ApiService.Data.Migrations
                     b.HasOne("Fastasys.ApiService.Data.Entities.Participant", "Participant")
                         .WithMany("WearOrders")
                         .HasForeignKey("ParticipantId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.ClientNoAction)
                         .IsRequired();
 
                     b.HasOne("Fastasys.ApiService.Data.Entities.WearPrice", "WearPrice")

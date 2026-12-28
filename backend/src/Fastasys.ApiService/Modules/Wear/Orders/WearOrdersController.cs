@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Wear.Distribution;
 using Fastasys.ApiService.Modules.Wear.Catalog;
 using Fastasys.ApiService.Modules.Wear.Persistence;
 using Fastasys.ApiService.Modules.Wear.Contracts;
@@ -82,7 +83,7 @@ internal sealed class RequireWearParticipantListAttribute : Attribute, IAuthoriz
 [ApiController]
 [Route("api/wear-orders")]
 [Authorize]
-public class WearOrdersController(FastasysDbContext db, ILogger<WearOrdersController> logger) : ControllerBase
+public class WearOrdersController(FastasysDbContext db, ILogger<WearOrdersController> logger, IWearOrderEditor editor) : ControllerBase
 {
     // WearModel::getWearBreakdown: the wear types by position
     [HttpGet("breakdown")]
@@ -270,17 +271,14 @@ public class WearOrdersController(FastasysDbContext db, ILogger<WearOrdersContro
         if (dto.IsReceived is not { } isReceived)
             return BadRequest(new { message = "IsReceived is required" });
 
-        var order = await db.ParticipantWearOrders.FindAsync(id);
-        if (order == null)
+        var participantId = await editor.SetReceivedAsync(id, isReceived);
+        if (participantId is null)
             return NotFound(new { message = "Wear order not found" });
-
-        order.IsReceived = isReceived;
-        await db.SaveChangesAsync();
 
         logger.LogInformation(
             "Wear order {WearOrderId} of participant {ParticipantId} marked {State} by user {UserId}",
             id,
-            order.ParticipantId,
+            participantId,
             isReceived ? "received" : "not received",
             CurrentUserId()
         );

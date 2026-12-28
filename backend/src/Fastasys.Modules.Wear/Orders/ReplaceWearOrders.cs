@@ -1,5 +1,4 @@
-using Fastasys.ApiService.Data;
-using Fastasys.ApiService.Data.Entities;
+using Fastasys.Modules.Wear.Persistence;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.Modules.Wear.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +8,7 @@ namespace Fastasys.ApiService.Modules.Wear.Orders;
 public enum ReplaceWearOutcome { Saved, Invalid, Conflict }
 public sealed record ReplaceWearResult(ReplaceWearOutcome Outcome, string? Error = null);
 
-public sealed class ReplaceWearOrders(FastasysDbContext db)
+internal sealed class ReplaceWearOrders(WearDbContext db) : IReplaceWearOrders
 {
     public async Task<ReplaceWearResult> ExecuteAsync(int participantId, UpdateParticipantWearDto dto)
     {

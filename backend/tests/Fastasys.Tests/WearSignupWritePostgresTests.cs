@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Wear.Contracts;
@@ -36,8 +37,8 @@ public sealed class WearSignupWritePostgresTests
         {
             var reviewed = await db.ParticipantWearOrders.Include(o => o.Attributes)
                 .Where(o => o.ParticipantId == participantId).ToListAsync(ct);
-            ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db)
-                .StageReviewedOrders(participantId, reviewed.Select(o => o.Id).ToArray(), wanted);
+            await ParticipantModuleTestServices.Resolve<IWearSignupWrites>(db)
+                .WriteReviewedOrdersAsync(participantId, reviewed.Select(o => o.Id).ToArray(), wanted, db.Database.CurrentTransaction?.GetDbTransaction(), ct);
             await db.SaveChangesAsync(ct);
         }
 
@@ -51,7 +52,9 @@ public sealed class WearSignupWritePostgresTests
         {
             var facts = ParticipantModuleTestServices.Resolve<IWearOrderFacts>(confirmed);
             Assert.Equal(375, await facts.ReadChargeAsync(participantId));
+            await using var tx = await confirmed.Database.BeginTransactionAsync(ct);
             await Stage(confirmed, [new(priceId, 2, [colorId, sizeId]), new(priceId, 3, [sizeId])]);
+            await tx.CommitAsync(ct);
         }
         await using var verify = new FastasysDbContext(database.Options);
         var rows = await verify.ParticipantWearOrders.AsNoTracking().Include(o => o.Attributes)

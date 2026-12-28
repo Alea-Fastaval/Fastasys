@@ -1,3 +1,4 @@
+using Fastasys.Modules.Wear;
 using Fastasys.Modules.Food;
 using Fastasys.ApiService.Modules.Activities.Authorization;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
@@ -260,6 +261,7 @@ if (app.Environment.IsDevelopment())
     {
         await scope.ServiceProvider.SeedDemoBoardgamesAsync();
         await scope.ServiceProvider.SeedDemoFoodAsync();
+        await scope.ServiceProvider.SeedDemoWearAsync(Fastasys.ApiService.Data.Entities.ParticipantCategory.ParticipantId, Fastasys.ApiService.Data.Entities.ParticipantCategory.OrganizerId);
         await scope.ServiceProvider.SeedDemoCommunicationsAsync(adminId);
     }
 }

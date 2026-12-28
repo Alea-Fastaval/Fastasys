@@ -24,6 +24,7 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
             services.AddDbContext<FastasysDbContext>(options => options.UseInMemoryDatabase(databaseName));
             InMemoryTicketAssignmentWrites.Register(services);
             services.AddScoped<IFoodSignupWrites, InMemoryFoodSignupWrites>();
+            InMemoryWearWrites.Register(services);
         });
     }
 }
