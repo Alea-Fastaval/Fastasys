@@ -1,3 +1,4 @@
+using Fastasys.Persistence;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Microsoft.EntityFrameworkCore;

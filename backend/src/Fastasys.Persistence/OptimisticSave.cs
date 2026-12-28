@@ -1,15 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace Fastasys.ApiService.Data;
+namespace Fastasys.Persistence;
 
-public partial class FastasysDbContext
+public static class OptimisticSave
 {
-    public async Task<bool> TrySaveOptimisticAsync(CancellationToken ct, bool uniqueViolationIsConflict = false)
+    public static async Task<bool> TrySaveOptimisticAsync(this DbContext db, CancellationToken ct, bool uniqueViolationIsConflict = false)
     {
         try
         {
-            await SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
             return true;
         }
         catch (DbUpdateConcurrencyException)

@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
-namespace Fastasys.ApiService.Data;
+namespace Fastasys.Persistence;
 
-internal static class PostgresWriteLock
+public static class PostgresWriteLock
 {
     // The calling slice chooses its parameterized lock SQL and owns the returned transaction.
-    internal static async Task<IDbContextTransaction?> AcquireAsync(
-        FastasysDbContext db, FormattableString query, CancellationToken ct = default)
+    public static async Task<IDbContextTransaction?> AcquireAsync(
+        DbContext db, FormattableString query, CancellationToken ct = default)
     {
         if (!db.Database.IsNpgsql()) return null;
 
