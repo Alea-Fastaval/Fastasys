@@ -2,9 +2,9 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Fastasys.ApiService.Data;
+using Fastasys.Modules.Signup;
+using Microsoft.Extensions.Logging;
 using Fastasys.ApiService.Data.Entities;
-using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -52,7 +52,7 @@ public record UpdateSignupConfigValueDto
 [ApiController]
 [Route("api/management/signup-form")]
 [Authorize(Policy = "SignupManagement")]
-public class SignupFormController(FastasysDbContext db, ILogger<SignupFormController> logger) : ControllerBase
+public class SignupFormController(SignupFormData db, ILogger<SignupFormController> logger) : ControllerBase
 {
     // Two editors changing config values at the same moment: the later one is applied again to the saved module
     private const int ConfigSaveAttempts = 3;

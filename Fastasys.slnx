@@ -17,5 +17,6 @@
   <Project Path="backend/src/Fastasys.Modules.Activities/Fastasys.Modules.Activities.csproj" />
   <Project Path="backend/src/Fastasys.Modules.Payments/Fastasys.Modules.Payments.csproj" />
   <Project Path="backend/src/Fastasys.Modules.Participants/Fastasys.Modules.Participants.csproj" />
+  <Project Path="backend/src/Fastasys.Modules.Signup/Fastasys.Modules.Signup.csproj" />
   <Project Path="backend/tests/Fastasys.Tests/Fastasys.Tests.csproj" />
 </Solution>

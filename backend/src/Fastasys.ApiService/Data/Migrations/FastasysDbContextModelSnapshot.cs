@@ -3680,7 +3680,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Key");
 
-                    b.ToTable("signup_config_modules");
+                    b.ToTable("signup_config_modules", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupConfirmationMailIntent", b =>
@@ -3732,7 +3735,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Key");
 
-                    b.ToTable("signup_form_pages");
+                    b.ToTable("signup_form_pages", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.SignupSettings", b =>
@@ -3771,7 +3777,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("signup_settings");
+                    b.ToTable("signup_settings", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
 
                     b.HasData(
                         new

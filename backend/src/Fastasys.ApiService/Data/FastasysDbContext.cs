@@ -210,6 +210,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
         // A single row (SignupSettings.SingletonId), seeded closed
         modelBuilder.Entity<SignupSettings>(settings =>
         {
+            settings.ToTable("signup_settings", table => table.ExcludeFromMigrations());
             settings.Property(s => s.Id).ValueGeneratedNever();
             settings.Property(s => s.IsOpen).IsConcurrencyToken();
             settings.Property(s => s.DatesRevision).IsConcurrencyToken();
@@ -217,6 +218,9 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
             settings.Property(s => s.JuniorSignupStart).HasColumnType("timestamp without time zone");
             settings.HasData(new SignupSettings());
         });
+
+        modelBuilder.Entity<SignupFormPage>().ToTable("signup_form_pages", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<SignupConfigModule>().ToTable("signup_config_modules", table => table.ExcludeFromMigrations());
 
         // Composite Keys & Junction Tables (Provider agnostic)
         modelBuilder.Entity<UserRole>().HasKey(ur => new { ur.UserId, ur.RoleId });

@@ -99,7 +99,7 @@ Use the [staging deployment and verification runbook](docs/staging-environment.m
 ## Initialize signup definitions in staging or production
 
 The signup editor needs its form pages and configuration modules even while public registration is closed. Review the
-versioned JSON under `backend/src/Fastasys.ApiService/Data/Seed/Signup/` for the target event before publishing it:
+versioned JSON under `backend/src/Fastasys.Modules.Signup/Data/Seed/Signup/` for the target event before publishing it:
 the existing public signup API can read these definitions even while it refuses registration submissions.
 
 After applying the database migrations, run the following one-time command using the matching API image, in the

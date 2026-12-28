@@ -132,8 +132,6 @@ public static class DbSeeder
         SeedRole(db, "Full Read-only", "All reading privileges", [.. requiredPrivileges.Select(x => x.Item2).Where(x => x.EndsWith("_view") && x is not ("sales_outlet_view" or "budget_area_view" or "email_template_view" or "syslog_view" or "audit_log_view"))]);
         SeedRole(db, "Accounting", "Accounting and budget", []);
 
-        SignupFormSeed.Seed(db);
-
         // Default Admin User with the special admin role
         var adminUser = db.Users.FirstOrDefault(u => u.Username == "admin");
         if (adminUser == null)

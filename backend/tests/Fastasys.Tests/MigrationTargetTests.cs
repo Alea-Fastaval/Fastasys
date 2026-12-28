@@ -1,3 +1,4 @@
+using Fastasys.Modules.Signup.Persistence;
 using Fastasys.Modules.Tickets.Persistence;
 using Fastasys.Modules.Participants.Persistence;
 using Fastasys.ApiService.Data;
@@ -31,6 +32,14 @@ public sealed class MigrationTargetTests
     public void LatestParticipantMigrationTargetMatchesTheCurrentRelationalModel()
     {
         using var db = new ParticipantsDbContext(new DbContextOptionsBuilder<ParticipantsDbContext>()
+            .UseNpgsql("Host=localhost;Database=metadata_only;Username=unused").Options);
+        AssertTarget(db);
+    }
+
+    [Fact]
+    public void LatestSignupMigrationTargetMatchesTheCurrentRelationalModel()
+    {
+        using var db = new SignupDbContext(new DbContextOptionsBuilder<SignupDbContext>()
             .UseNpgsql("Host=localhost;Database=metadata_only;Username=unused").Options);
         AssertTarget(db);
     }

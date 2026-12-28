@@ -160,6 +160,7 @@ builder.Services.AddAuthorizationBuilder()
 
 // Add Controllers, EndpointsApiExplorer & SwaggerGen documentation metadata
 builder.Services.AddControllers()
+    .AddApplicationPart(typeof(Fastasys.ApiService.Modules.Signup.Forms.SignupFormController).Assembly)
     .AddApplicationPart(typeof(Fastasys.ApiService.Controllers.ParticipantsController).Assembly);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddProblemDetails();
@@ -206,8 +207,8 @@ if (migrateDatabase)
 if (provisionSignupForm)
 {
     await using var scope = app.Services.CreateAsyncScope();
-    var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-    var (pagesAdded, configModulesAdded) = await SignupFormSeed.ProvisionAsync(db, addMissing: addMissingSignupDefinitions);
+    var form = scope.ServiceProvider.GetRequiredService<Fastasys.Modules.Signup.SignupFormData>();
+    var (pagesAdded, configModulesAdded) = await SignupFormSeed.ProvisionAsync(form, addMissing: addMissingSignupDefinitions);
     app.Logger.LogInformation("Signup form provisioning complete: {PageCount} pages and {ModuleCount} configuration modules added.",
         pagesAdded, configModulesAdded);
     return;
@@ -262,6 +263,7 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
     await scope.ServiceProvider.MigrateDatabaseAsync();
+    SignupFormSeed.Seed(scope.ServiceProvider.GetRequiredService<Fastasys.Modules.Signup.SignupFormData>());
     if (DbSeeder.Seed(db) is { } adminId)
     {
         await scope.ServiceProvider.SeedDemoParticipantsAsync();

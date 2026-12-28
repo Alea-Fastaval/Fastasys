@@ -15,7 +15,7 @@ public static class SignupPublicContent
     public const string ActivitiesConfigKey = "activities";
     public const string HeroConfigKey = "hero";
     public const string JuniorPageKey = "junior";
-    internal const string RetiredOwnGameKey = "game_id";
+    public const string RetiredOwnGameKey = "game_id";
 
     // PHP date('M'): the English month names
     private static readonly string[] EnglishMonths =
