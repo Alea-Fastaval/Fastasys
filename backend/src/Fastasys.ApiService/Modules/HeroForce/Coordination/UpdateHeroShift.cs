@@ -59,9 +59,7 @@ public sealed class UpdateHeroShift(FastasysDbContext db, IActivityBusyPeriods b
                 {
                     if (!await participants.IsActiveAsync(id, ct))
                         continue;
-                    if (await db.HeroForceShiftParticipants.AnyAsync(a => a.ParticipantId == id && a.ShiftId != shiftId
-                        && a.Shift.StartTime < end && start < a.Shift.EndTime, ct)
-                        || (await busyPeriods.ReadActivePrimaryAsync(id, ct)).Any(p => p.Start < end && start < p.End))
+                    if (await HeroShiftConflicts.HasOverlapAsync(db, busyPeriods, id, shiftId, start, end, ct))
                         return ShiftUpdateOutcome.Overlap;
                 }
             }

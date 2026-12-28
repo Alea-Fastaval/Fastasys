@@ -48,18 +48,7 @@ public sealed class AssignParticipant(
             if (count >= shift.MaxParticipants)
                 return AssignmentOutcome.Full;
 
-            var overlaps = await db.HeroForceShiftParticipants.AnyAsync(
-                a =>
-                    a.ParticipantId == participantId
-                    && a.Shift.StartTime < shift.EndTime
-                    && shift.StartTime < a.Shift.EndTime,
-                ct
-            );
-            var periods = await busyPeriods.ReadActivePrimaryAsync(participantId, ct);
-            if (
-                overlaps
-                || periods.Any(s => s.Start < shift.EndTime && shift.StartTime < s.End)
-            )
+            if (await HeroShiftConflicts.HasOverlapAsync(db, busyPeriods, participantId, shiftId, shift.StartTime, shift.EndTime, ct))
                 return AssignmentOutcome.Overlap;
 
             db.HeroForceShiftParticipants.Add(
