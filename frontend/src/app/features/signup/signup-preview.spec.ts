@@ -480,8 +480,9 @@ describe('internal participant signup preview', () => {
     expect(host.textContent).toContain('Festivaltrøje');
     expect(host.textContent).toContain('Grøn');
     expect(host.textContent).toContain('Restbeløb');
-    expect(query<HTMLInputElement>('#send-test-confirmation-email').checked).toBe(false);
-    if (sendMail) click('#send-test-confirmation-email');
+    expect(query<HTMLInputElement>('#send-test-confirmation-email').checked).toBe(true);
+    http.expectNone('/api/management/signup-form/preview/confirmation-email');
+    if (!sendMail) click('#send-test-confirmation-email');
     click('.price-summary button.primary');
     if (sendMail) {
       const mail = http.expectOne('/api/management/signup-form/preview/confirmation-email');
