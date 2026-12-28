@@ -1,5 +1,7 @@
 <app-card [title]="'participants.sleeping.title' | translate">
-  @if (places(); as list) {
+  @if (preferredAreas().length) {
+  <p>{{ 'participants.sleeping.preferredAreas' | translate }}: {{ preferredAreas().join(', ') }}</p>
+  } @if (places(); as list) {
   <!-- The previous system shows the table with its headers even when the participant has no sleeping place -->
   <table class="sleeping-places">
     <thead>

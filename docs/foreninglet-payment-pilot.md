@@ -27,6 +27,21 @@ The active-Admin status endpoint reads `GET /api/payments/startdate/{from}/endda
 
 If any mandatory configuration is missing, the endpoint fails closed. The API refuses this pilot in the Production host environment even if the configuration is set to enabled. Keep `Enabled` false outside this pilot. No production config is changed by the implementation.
 
+## Docker and Coolify configuration
+
+For the application using `docker-compose.coolify.yml`, add these runtime environment variables in Coolify's application **Environment Variables** settings. Store the username and password as secrets, not build-time variables. Do not place values in source control, build arguments, frontend variables, command output or logs.
+
+| Coolify variable | API configuration key | Default |
+| --- | --- | --- |
+| `FORENINGLET_API_USERNAME` | `OnlinePaymentPilot__ForeningLet__ApiUsername` | empty |
+| `FORENINGLET_API_PASSWORD` | `OnlinePaymentPilot__ForeningLet__ApiPassword` | empty |
+| `FORENINGLET_ACCOUNT_REFERENCE` | `OnlinePaymentPilot__ForeningLet__AccountReference` | empty |
+| `FORENINGLET_ACTIVITY_ID` | `OnlinePaymentPilot__ForeningLet__ActivityId` | `0` |
+
+All four variables are optional and passed only to the API service at runtime; neither frontend, database, migrations, nor image build receives them through Compose. Supplying them alone does not activate payments. Coolify remains configured for Production, where the application refuses the pilot; no pilot-enabling variable is forwarded by the production Compose file. Do not change the production host environment or remove the guard to try a payment.
+
+For a separate local Compose test installation, copy `.env.example` to `.env` and add only the confirmed isolated test credentials and reference/activity. Local Compose also maps `ONLINE_PAYMENT_PILOT_ENABLED`, `ONLINE_PAYMENT_PILOT_ISOLATED_TEST_ACCOUNT_CONFIRMED` and `ONLINE_PAYMENT_PILOT_TEST_PARTICIPANT_ID` to the corresponding pilot options. Leave them at their disabled/zero defaults except when following the isolated test steps above. Recreate the API container for configuration changes. Do not print a fully resolved Compose configuration containing real credentials.
+
 ## Exercise the pilot
 
 - In the existing API reference, authenticate as an active Admin (a revoked Admin role invalidates pilot access even with an older token) and call `POST /api/payments/create` with `{"participantId": <synthetic id>}`. The server calculates the amount from the current registration, less the canonical recorded balance. It returns a Pending attempt, local transaction ID and checkout URL. Open the URL only in the confirmed test environment and use the provider's approved test payment mechanism. Do not share the checkout link.

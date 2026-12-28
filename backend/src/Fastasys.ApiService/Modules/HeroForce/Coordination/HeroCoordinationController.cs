@@ -29,7 +29,7 @@ public sealed record AssignHeroParticipant(int ParticipantId);
 [Route("api/hero-force/coordination")]
 [Authorize(Policy = "HeroForceManagement")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentOperation assignParticipant) : ControllerBase
+public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentOperation assignParticipant, UpdateHeroShift updateShift) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Overview(CancellationToken ct)
@@ -175,6 +175,21 @@ public sealed class HeroCoordinationController(FastasysDbContext db, AssignmentO
             return Conflict(new { code = "retry" });
         }
         return NoContent();
+    }
+
+    [HttpPut("shifts/{shiftId:int}")]
+    public async Task<IActionResult> UpdateShift(int shiftId, UpdateHeroShiftRequest request, CancellationToken ct)
+    {
+        var outcome = await updateShift.ExecuteAsync(shiftId, request, ct);
+        return outcome switch
+        {
+            ShiftUpdateOutcome.Updated => NoContent(),
+            ShiftUpdateOutcome.NotFound => NotFound(),
+            ShiftUpdateOutcome.Invalid => BadRequest(),
+            ShiftUpdateOutcome.Full => Conflict(new { code = "capacityBelowAssigned" }),
+            ShiftUpdateOutcome.Overlap => Conflict(new { code = "editOverlap" }),
+            _ => Conflict(new { code = "retry" }),
+        };
     }
 
     [HttpPut("shifts/{shiftId:int}/assignments")]

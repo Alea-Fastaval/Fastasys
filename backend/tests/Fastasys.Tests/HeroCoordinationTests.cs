@@ -34,7 +34,7 @@ public class HeroCoordinationTests
             .BuildServiceProvider();
 
     private static HeroCoordinationController Controller(FastasysDbContext db, IServiceProvider services) =>
-        new(db, services.GetRequiredService<AssignParticipant>());
+        new(db, services.GetRequiredService<AssignParticipant>(), services.GetRequiredService<UpdateHeroShift>());
 
     [Fact]
     public async Task RealSignupCategoryAndShiftAreLinkedWithoutRewritingLegacyRows()
@@ -229,6 +229,78 @@ public class HeroCoordinationTests
         Assert.Equal(4, await db.RunSeats.CountAsync(Ct));
     }
 
+    [PostgresFact]
+    public async Task EditingShiftPreservesAssignmentsAndRejectsCapacityOverlapAndStaleChanges()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var seed = new FastasysDbContext(database.Options);
+        var (first, _, next, volunteer, other) = await SeedShifts(seed);
+        first.MaxParticipants = 2;
+        await seed.SaveChangesAsync(Ct);
+        using (var services = AssignmentServices(seed))
+        {
+            var controller = Controller(seed, services);
+            Assert.IsType<NoContentResult>(await controller.Assign(first.Id, new(volunteer.Id), Ct));
+            Assert.IsType<NoContentResult>(await controller.Assign(first.Id, new(other.Id), Ct));
+            Assert.IsType<NoContentResult>(await controller.Assign(next.Id, new(volunteer.Id), Ct));
+        }
+        var original = new HeroShiftValues(null, first.Title, Start, Start.AddHours(2), 2);
+        var taskCategory = new HeroTaskCategory { NameDanish = "Ny kategori", NameEnglish = "New category" };
+        seed.HeroTaskCategories.Add(taskCategory);
+        var activity = new Activity { Title = "Busy", IsTimeExclusive = true };
+        var schedule = new Schedule { Activity = activity, StartTime = Start.AddHours(-2).UtcDateTime, EndTime = Start.UtcDateTime };
+        seed.Add(new RunSeat { Participant = other, Run = new Run { Room = new Room { Name = "Synthetic" }, Schedule = schedule, Number = 1 }, SeatNumber = 1 });
+        await seed.SaveChangesAsync(Ct);
+
+        async Task<ShiftUpdateOutcome> Edit(HeroShiftValues expected, HeroShiftValues change)
+        {
+            await using var db = new FastasysDbContext(database.Options);
+            using var services = AssignmentServices(db);
+            return await services.GetRequiredService<UpdateHeroShift>().ExecuteAsync(first.Id, new(expected, change), Ct);
+        }
+
+        Assert.Equal(ShiftUpdateOutcome.Full, await Edit(original, original with { Capacity = 1 }));
+        Assert.Equal(ShiftUpdateOutcome.Overlap, await Edit(original, original with { End = Start.AddHours(3) }));
+        Assert.Equal(ShiftUpdateOutcome.Overlap, await Edit(original, original with { Start = Start.AddHours(-1) }));
+        var revised = original with { Title = "Updated task", Capacity = 3, End = Start.AddHours(1), CategoryId = taskCategory.Id };
+        Assert.Equal(ShiftUpdateOutcome.Updated, await Edit(original, revised));
+        Assert.Equal(ShiftUpdateOutcome.Retry, await Edit(original, original with { Title = "Stale edit" }));
+
+        await using var verify = new FastasysDbContext(database.Options);
+        var saved = await verify.HeroForceShifts.AsNoTracking().Include(s => s.Category).SingleAsync(s => s.Id == first.Id, Ct);
+        Assert.Equal(taskCategory.Id, saved.Category.AvailabilityCategoryId);
+        Assert.Equal(revised.Title, saved.Title);
+        Assert.Equal(revised.End.UtcDateTime, saved.EndTime);
+        Assert.Equal(3, saved.MaxParticipants);
+        Assert.Equal(new[] { volunteer.Id, other.Id }.Order(), (await verify.HeroForceShiftParticipants.Where(a => a.ShiftId == first.Id)
+            .Select(a => a.ParticipantId).ToArrayAsync(Ct)).Order());
+    }
+
+    [PostgresFact]
+    public async Task ConcurrentCapacityReductionAndAssignmentCannotOverfillShift()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var seed = new FastasysDbContext(database.Options);
+        var (first, _, _, volunteer, other) = await SeedShifts(seed);
+        first.MaxParticipants = 2;
+        await seed.SaveChangesAsync(Ct);
+        using (var services = AssignmentServices(seed))
+            Assert.IsType<NoContentResult>(await Controller(seed, services).Assign(first.Id, new(volunteer.Id), Ct));
+
+        await using var a = new FastasysDbContext(database.Options);
+        await using var b = new FastasysDbContext(database.Options);
+        using var servicesA = AssignmentServices(a);
+        using var servicesB = AssignmentServices(b);
+        var expected = new HeroShiftValues(null, first.Title, Start, Start.AddHours(2), 2);
+        var edit = servicesA.GetRequiredService<UpdateHeroShift>().ExecuteAsync(first.Id, new(expected, expected with { Capacity = 1 }), Ct);
+        var assignment = servicesB.GetRequiredService<AssignParticipant>().ExecuteAsync(first.Id, other.Id, Ct);
+        await Task.WhenAll(edit, assignment);
+        Assert.True((edit.Result == ShiftUpdateOutcome.Updated) != (assignment.Result == AssignmentOutcome.Assigned));
+        await using var verify = new FastasysDbContext(database.Options);
+        var shift = await verify.HeroForceShifts.AsNoTracking().SingleAsync(s => s.Id == first.Id, Ct);
+        Assert.Equal(shift.MaxParticipants, await verify.HeroForceShiftParticipants.CountAsync(a => a.ShiftId == first.Id, Ct));
+    }
+
     [Fact]
     public async Task AssignmentRouteUsesRegisteredModuleServicesAndExistingAuthorization()
     {
@@ -253,6 +325,12 @@ public class HeroCoordinationTests
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsJsonAsync(path, request, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await coordinator.PutAsJsonAsync(path, request, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await coordinator.PutAsJsonAsync(path, request, Ct)).StatusCode);
+        var shiftPath = $"/api/hero-force/coordination/shifts/{shiftId}";
+        var expected = new HeroShiftValues(null, "First", Start, Start.AddHours(2), 1);
+        var update = new UpdateHeroShiftRequest(expected, expected with { Title = "Renamed" });
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PutAsJsonAsync(shiftPath, update, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsJsonAsync(shiftPath, update, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await coordinator.PutAsJsonAsync(shiftPath, update, Ct)).StatusCode);
 
         using var read = factory.Services.CreateScope();
         var stored = read.ServiceProvider.GetRequiredService<FastasysDbContext>();

@@ -34,8 +34,8 @@
           @if (mayDistribute()) {
           <div class="action-bar">
             @if (game.isPresent) {
-            <button appButton appearance="primary" type="button" class="btn btn-primary" (click)="checkout(game)">
-              Checkout
+            <button appButton appearance="primary" type="button" class="btn btn-primary" (click)="openCheckout(game)">
+              {{ 'boardgameCheckout.action' | translate }}
             </button>
             } @else {
             <button appButton appearance="secondary" type="button" class="btn btn-secondary" (click)="returnGame(game)">
@@ -73,3 +73,54 @@
     }
   </div>
 </div>
+
+<app-modal
+  [visible]="selectedGame() !== null"
+  [title]="'boardgameCheckout.title' | translate: { game: selectedGame()?.title ?? '' }"
+  [cancelText]="'boardgameCheckout.cancel' | translate"
+  [okText]="'boardgameCheckout.action' | translate"
+  [okDisabled]="borrowerId() === null || searching() || saving()"
+  [okLoading]="saving()"
+  [closable]="!saving()"
+  [keyboard]="!saving()"
+  [maskClosable]="!saving()"
+  (confirmed)="confirmCheckout()"
+  (cancelled)="closeCheckout()"
+>
+  <ng-template>
+    <form (ngSubmit)="searchBorrowers()">
+      <label for="boardgame-borrower-search">{{ 'boardgameCheckout.searchLabel' | translate }}</label>
+      <app-input
+        inputId="boardgame-borrower-search"
+        name="borrower-search"
+        type="search"
+        maxlength="100"
+        [ngModel]="borrowerQuery()"
+        (ngModelChange)="changeBorrowerQuery($event)"
+        [disabled]="saving()"
+      />
+      <button appButton type="submit" [disabled]="!validBorrowerQuery() || searching() || saving()">
+        {{ 'boardgameCheckout.search' | translate }}
+      </button>
+    </form>
+    @if (borrowers().length) {
+    <label for="boardgame-borrower">{{ 'boardgameCheckout.borrower' | translate }}</label>
+    <app-select
+      native
+      inputId="boardgame-borrower"
+      [ngModel]="borrowerId()"
+      (ngModelChange)="borrowerId.set($event)"
+      [disabled]="saving()"
+    >
+      <app-select-option [value]="null" [label]="'boardgameCheckout.borrower' | translate" />
+      @for (borrower of borrowers(); track borrower.id) {
+      <app-select-option [value]="borrower.id" [label]="borrower.name + ' (#' + borrower.id + ')'" />
+      }
+    </app-select>
+    } @else if (searched() && !checkoutError()) {
+    <p role="status">{{ 'boardgameCheckout.noMatches' | translate }}</p>
+    } @if (checkoutError(); as error) {
+    <p role="alert">{{ error | translate }}</p>
+    }
+  </ng-template>
+</app-modal>

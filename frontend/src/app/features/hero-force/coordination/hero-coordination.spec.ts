@@ -80,4 +80,64 @@ describe('Hero Force coordination', () => {
     expect(page.querySelector('[role=alert]')?.textContent).toContain('heroCoordination.overlap');
     http.verify();
   });
+  it('edits an existing roster shift using the original snapshot and keeps the draft on conflict', async () => {
+    const { component, http, page } = fixture();
+    page.querySelector<HTMLButtonElement>('button[aria-label="heroCoordination.editShift: Coffee"]')?.click();
+    component.detectChanges();
+    await component.whenStable();
+    const title = page.querySelector<HTMLInputElement>('input[name=title]');
+    assert(title);
+    expect(title.value).toBe('Coffee');
+    title.value = 'Updated';
+    title.dispatchEvent(new Event('input'));
+    title.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    const request = http.expectOne({ method: 'PUT', url: base + '/shifts/1' });
+    expect(request.request.body).toEqual({
+      expected: { categoryId: 7, title: 'Coffee', start: shifts[0].startTime, end: shifts[0].endTime, capacity: 1 },
+      shift: { categoryId: 7, title: 'Updated', start: shifts[0].startTime, end: shifts[0].endTime, capacity: 1 },
+    });
+    request.flush({ code: 'retry' }, { status: 409, statusText: 'Conflict' });
+    component.detectChanges();
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('heroCoordination.retry');
+    expect(title.value).toBe('Updated');
+    expect(page.textContent).toContain('1 / 1');
+    const cancel = Array.from(page.querySelectorAll<HTMLButtonElement>('button')).find(
+      button => button.textContent?.trim() === 'heroCoordination.cancelEdit',
+    );
+    assert(cancel);
+    cancel.click();
+    component.detectChanges();
+    await component.whenStable();
+    expect(title.value).toBe('');
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="heroCoordination.editShift: Tea"]')?.click();
+    component.detectChanges();
+    await component.whenStable();
+    expect(title.value).toBe('Tea');
+    title.value = 'Updated legacy';
+    title.dispatchEvent(new Event('input'));
+    title.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    const legacy = http.expectOne({ method: 'PUT', url: base + '/shifts/2' });
+    expect(legacy.request.body).toEqual({
+      expected: { categoryId: null, title: 'Tea', start: shifts[1].startTime, end: shifts[1].endTime, capacity: 2 },
+      shift: {
+        categoryId: null,
+        title: 'Updated legacy',
+        start: shifts[1].startTime,
+        end: shifts[1].endTime,
+        capacity: 2,
+      },
+    });
+    legacy.flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne({ method: 'GET', url: base }).flush({
+      categories: [{ id: 7, nameDanish: 'Kaffe', nameEnglish: 'Cafe' }],
+      shifts: [shifts[0], { ...shifts[1], title: 'Updated legacy' }],
+      availability: [],
+      assignments: [{ shiftId: 1, participantId: 4, name: 'Bill' }],
+    });
+    component.detectChanges();
+    expect(page.textContent).toContain('Updated legacy');
+    expect(page.textContent).toContain('1 / 1');
+    http.verify();
+  });
 });

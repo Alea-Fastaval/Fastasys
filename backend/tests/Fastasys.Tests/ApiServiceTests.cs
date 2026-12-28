@@ -134,7 +134,7 @@ public class ApiServiceTests
         Assert.NotNull(updatedGame);
         Assert.False(updatedGame.IsPresent);
 
-        var returnResult = await controller.Return(game.Id);
+        var returnResult = await controller.Return(game.Id, TestContext.Current.CancellationToken);
         Assert.IsType<OkObjectResult>(returnResult);
         Assert.True(updatedGame.IsPresent);
     }

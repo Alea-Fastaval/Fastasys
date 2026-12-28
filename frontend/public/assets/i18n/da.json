@@ -1,4 +1,16 @@
 {
+  "boardgameCheckout": {
+    "action": "Udlån",
+    "title": "Udlån: {{game}}",
+    "cancel": "Annuller",
+    "searchLabel": "Find deltager på navn, kaldenavn eller deltagernummer",
+    "search": "Søg",
+    "borrower": "Vælg låner",
+    "noMatches": "Ingen deltagere fundet.",
+    "lookupFailed": "Deltageropslaget mislykkedes. Prøv igen.",
+    "alreadyLoaned": "Spillet er allerede udlånt. Luk vinduet og opdatér kataloget.",
+    "failed": "Udlånet kunne ikke gemmes. Kontrollér deltageren og prøv igen."
+  },
   "tagInput": {
     "add": "Tilføj",
     "remove": "Fjern {{tag}}",
@@ -15,6 +27,8 @@
     "currentRoom": "Nuværende lokale: {{room}} (kan ikke bookes på ny).",
     "teamDescription": "Find hold og deres spillelokaler for hver afvikling.",
     "searchActivities": "Søg efter aktivitet",
+    "selectedActivityWithoutRuns": "Valgt aktivitet (ingen hold)",
+    "viewActivityRuns": "Se hold for {{title}}",
     "loadActivitiesFailed": "Kunne ikke hente aktiviteterne.",
     "loadTeamsFailed": "Kunne ikke hente holdene.",
     "retry": "Prøv igen",
@@ -379,6 +393,10 @@
     "issueFailed": "Koderne kunne ikke udstedes. Kontrollér antal og frist. Fristen skal ligge efter afviklingen og højst 30 dage senere."
   },
   "heroCoordination": {
+    "capacityBelowAssigned": "Antallet kan ikke sættes lavere end antallet af tildelte frivillige.",
+    "editOverlap": "En tildelt frivillig har allerede en opgave eller aktivitet i det nye tidsrum.",
+    "editShift": "Rediger vagt",
+    "cancelEdit": "Annuller redigering",
     "noShifts": "Ingen vagter matcher visningen.",
     "noAvailability": "Ingen tilgængelighed er registreret for visningen.",
     "title": "Koordinér Heltestyrken",
@@ -937,6 +955,7 @@
   },
   "participants": {
     "detail": {
+      "hasAdminNote": "Har interne adminnoter",
       "contactLanguage": "Kontakt og sprog",
       "organizerPractical": "Arrangør og praktisk",
       "registration": "Personlige oplysninger og tilmelding",
@@ -1147,7 +1166,6 @@
       "isAuthor": "Forfatter",
       "extraVouchers": "Extra vouchers",
       "activityLanguages": "Sprog (aktiviteter)",
-      "sleepingAreas": "Soveområde",
       "desiredHeroTasks": "Ønsket antal Heltetjanser",
       "desiredActivities": "Ønsket antal aktiviteter",
       "superGameMaster": "Super GM",
@@ -1215,6 +1233,7 @@
       "notReceived": "Ikke udleveret"
     },
     "sleeping": {
+      "preferredAreas": "Ønskede soveområder",
       "title": "Soveplads",
       "period": "Tidsrum",
       "room": "Sted",
