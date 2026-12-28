@@ -70,7 +70,7 @@ internal sealed class UpdateHeroShiftOperations(IHeroProgrammeFacts facts, HeroS
                         continue;
                     if (!attending.Contains(id))
                         return ShiftUpdateOutcome.NotAttending;
-                    if (await facts.HasOverlapAsync( id, shiftId,
+                    if (await facts.HasOverlapAsync(id, shiftId,
                         HeroShiftTiming.Arrival(start), end, ct))
                         return ShiftUpdateOutcome.Overlap;
                 }

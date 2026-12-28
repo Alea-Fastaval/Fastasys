@@ -49,7 +49,7 @@ internal sealed class AssignParticipantOperations(IHeroProgrammeFacts facts, Her
             if (count >= shift.MaxParticipants)
                 return AssignmentOutcome.Full;
 
-            if (await facts.HasOverlapAsync( participantId, shiftId,
+            if (await facts.HasOverlapAsync(participantId, shiftId,
                 shift.UsesTaskStart ? HeroShiftTiming.Arrival(shift.StartTime) : shift.StartTime, shift.EndTime, ct))
                 return AssignmentOutcome.Overlap;
 
