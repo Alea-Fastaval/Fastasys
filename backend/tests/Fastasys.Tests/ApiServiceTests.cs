@@ -1,3 +1,6 @@
+using Fastasys.Modules.Boardgames.Contracts;
+using Fastasys.Modules.Boardgames.Loans;
+using Fastasys.Modules.Boardgames.Persistence;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Boardgames;
 using Fastasys.ApiService.Modules.Outlets.Contracts;
@@ -121,15 +124,19 @@ public class ApiServiceTests
         using var db = CreateDbContext();
         var game = new Boardgame { Title = "Catan", IsPresent = true, Barcode = "BG001" };
         var participant = new Participant { FirstName = "Bob", LastName = "Builder" };
-        db.Boardgames.Add(game);
+        using var catalog = new BoardgamesDbContext(new DbContextOptionsBuilder<BoardgamesDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        catalog.Boardgames.Add(game);
+        await catalog.SaveChangesAsync(TestContext.Current.CancellationToken);
         db.Participants.Add(participant);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var controller = new BoardgamesController(db, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db));
+        var eligibility = ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db);
+        var controller = new BoardgamesController(new BoardgameOperations(catalog, (IBoardgameBorrowers)eligibility), eligibility);
         var checkoutResult = await controller.Checkout(game.Id, new CheckoutBoardgameDto(participant.Id), TestContext.Current.CancellationToken);
         Assert.IsType<OkObjectResult>(checkoutResult);
 
-        var updatedGame = await db.Boardgames.FindAsync([game.Id], TestContext.Current.CancellationToken);
+        var updatedGame = await catalog.Boardgames.FindAsync([game.Id], TestContext.Current.CancellationToken);
         Assert.NotNull(updatedGame);
         Assert.False(updatedGame.IsPresent);
 

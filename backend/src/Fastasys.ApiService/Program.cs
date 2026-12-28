@@ -5,6 +5,7 @@ using Fastasys.ApiService.Security;
 using System.Text;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules;
+using Fastasys.Modules.Boardgames;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -253,7 +254,7 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
     await scope.ServiceProvider.MigrateDatabaseAsync();
-    DbSeeder.Seed(db);
+    if (DbSeeder.Seed(db)) await scope.ServiceProvider.SeedDemoBoardgamesAsync();
 }
 
 app.Run();

@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Fastasys.Persistence/Fastasys.Persistence.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Boardgames/Fastasys.Modules.Boardgames.csproj" />
     <Using Include="Fastasys.Persistence" />
   </ItemGroup>
   <ItemGroup>

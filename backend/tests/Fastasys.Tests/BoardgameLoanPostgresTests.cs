@@ -1,3 +1,6 @@
+using Fastasys.Modules.Boardgames.Contracts;
+using Fastasys.Modules.Boardgames.Loans;
+using Fastasys.Modules.Boardgames.Persistence;
 using System.Data.Common;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -14,12 +17,75 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Fastasys.Tests;
 
 public sealed class BoardgameLoanPostgresTests
 {
+    [PostgresFact]
+    public async Task OwnershipTransferPreservesExistingLoansAndMigrationTarget()
+    {
+        const string previous = "20261228124823_TransferAnnualCalendarOwnership";
+        const string transfer = "20261228135022_TransferBoardgamesOwnership";
+        var ct = TestContext.Current.CancellationToken;
+        await using var database = await PostgresTestDatabase.CreateAsync(ct);
+        await using var legacy = new FastasysDbContext(database.Options);
+        await legacy.GetService<IMigrator>().MigrateAsync(previous, ct);
+        var participant = new Participant { FirstName = "Existing", LastName = "Borrower" };
+        legacy.Participants.Add(participant);
+        await legacy.SaveChangesAsync(ct);
+        await using var module = new BoardgamesDbContext(database.BoardgamesOptions);
+        var loan = new BoardgameLoan
+        {
+            Boardgame = new Boardgame { Title = "Existing game", IsPresent = false },
+            ParticipantId = participant.Id,
+        };
+        module.BoardgameLoans.Add(loan);
+        await module.SaveChangesAsync(ct);
+        var table = await TableId();
+
+        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => module.Database.MigrateAsync(ct));
+        Assert.Empty(await module.Database.GetAppliedMigrationsAsync(ct));
+        await legacy.Database.MigrateAsync(ct);
+        await module.Database.MigrateAsync(ct);
+        Assert.Single(await module.Database.GetAppliedMigrationsAsync(ct));
+        Assert.False(legacy.Database.HasPendingModelChanges());
+        Assert.False(module.Database.HasPendingModelChanges());
+        var migration = legacy.GetService<IMigrationsAssembly>().CreateMigration(
+            legacy.GetService<IMigrationsAssembly>().Migrations[transfer], legacy.Database.ProviderName!);
+        Assert.Empty(migration.UpOperations);
+        Assert.Empty(migration.DownOperations);
+        var target = legacy.GetService<IModelRuntimeInitializer>().Initialize(migration.TargetModel, designTime: true);
+        Assert.False(legacy.GetService<IMigrationsModelDiffer>().HasDifferences(
+            target.GetRelationalModel(), legacy.GetService<IDesignTimeModel>().Model.GetRelationalModel()));
+        await AssertPreserved();
+
+        await module.GetService<IMigrator>().MigrateAsync("0", ct);
+        await legacy.GetService<IMigrator>().MigrateAsync(previous, ct);
+        await AssertPreserved();
+        await legacy.Database.MigrateAsync(ct);
+        await module.Database.MigrateAsync(ct);
+        await module.Database.MigrateAsync(ct);
+        await AssertPreserved();
+
+        Task<long> TableId() => legacy.Database.SqlQueryRaw<long>(
+            """SELECT '"BoardgameLoans"'::regclass::oid::bigint AS "Value" """).SingleAsync(ct);
+
+        async Task AssertPreserved()
+        {
+            Assert.Equal(table, await TableId());
+            var stored = await module.BoardgameLoans.AsNoTracking().Include(l => l.Boardgame).SingleAsync(ct);
+            Assert.Equal(loan.Id, stored.Id);
+            Assert.Equal(participant.Id, stored.ParticipantId);
+            Assert.Equal(loan.Boardgame.Title, stored.Boardgame.Title);
+            Assert.Equal(loan.LoanedAt, stored.LoanedAt, TimeSpan.FromTicks(10));
+            Assert.False(stored.Boardgame.IsPresent);
+        }
+    }
+
     [PostgresFact]
     public async Task RejectedCheckoutPreservesLoanAndReturnRetainsBorrowerHistory()
     {
@@ -29,26 +95,31 @@ public sealed class BoardgameLoanPostgresTests
         var participant = new Participant { FirstName = "Synthetic", LastName = "Borrower", Nickname = "", IsAnnulled = true };
         await using (var setup = new FastasysDbContext(database.Options))
         {
-            setup.AddRange(game, participant);
+            setup.Add(participant);
             await setup.SaveChangesAsync(ct);
+            await using var catalog = new BoardgamesDbContext(database.BoardgamesOptions);
+            catalog.Boardgames.Add(game);
+            await catalog.SaveChangesAsync(ct);
         }
 
-        await using (var db = new FastasysDbContext(database.Options))
+        await using (var db = new BoardgamesDbContext(database.BoardgamesOptions))
         {
-            var controller = Controller(db);
+            await using var participants = new FastasysDbContext(database.Options);
+            var controller = Controller(db, participants);
             Assert.IsType<NotFoundObjectResult>(await controller.Checkout(game.Id, new(-1), ct));
         }
-        await using (var db = new FastasysDbContext(database.Options))
+        await using (var db = new BoardgamesDbContext(database.BoardgamesOptions))
         {
             Assert.True((await db.Boardgames.SingleAsync(g => g.Id == game.Id, ct)).IsPresent);
             Assert.False(await db.BoardgameLoans.AnyAsync(l => l.BoardgameId == game.Id, ct));
             // The preexisting checkout rule permits any existing participant, including annulled participants.
-            Assert.IsType<OkObjectResult>(await Controller(db).Checkout(game.Id, new(participant.Id), ct));
+            await using var participants = new FastasysDbContext(database.Options);
+            Assert.IsType<OkObjectResult>(await Controller(db, participants).Checkout(game.Id, new(participant.Id), ct));
         }
 
         int loanId;
         DateTime loanedAt;
-        await using (var db = new FastasysDbContext(database.Options))
+        await using (var db = new BoardgamesDbContext(database.BoardgamesOptions))
         {
             var original = await db.BoardgameLoans.SingleAsync(l => l.BoardgameId == game.Id, ct);
             loanId = original.Id;
@@ -56,25 +127,28 @@ public sealed class BoardgameLoanPostgresTests
             Assert.Equal(participant.Id, original.ParticipantId);
             Assert.Null(original.ReturnedAt);
             Assert.False((await db.Boardgames.SingleAsync(g => g.Id == game.Id, ct)).IsPresent);
-            Assert.IsType<BadRequestObjectResult>(await Controller(db).Checkout(game.Id, new(participant.Id), ct));
+            await using var participants = new FastasysDbContext(database.Options);
+            Assert.IsType<BadRequestObjectResult>(await Controller(db, participants).Checkout(game.Id, new(participant.Id), ct));
         }
-        await using (var db = new FastasysDbContext(database.Options))
+        await using (var db = new BoardgamesDbContext(database.BoardgamesOptions))
         {
             var retained = await db.BoardgameLoans.SingleAsync(l => l.BoardgameId == game.Id, ct);
             Assert.Equal(loanId, retained.Id);
             Assert.Equal(loanedAt, retained.LoanedAt);
             Assert.Null(retained.ReturnedAt);
             Assert.False((await db.Boardgames.SingleAsync(g => g.Id == game.Id, ct)).IsPresent);
-            Assert.IsType<OkObjectResult>(await Controller(db).Return(game.Id, ct));
+            await using var participants = new FastasysDbContext(database.Options);
+            Assert.IsType<OkObjectResult>(await Controller(db, participants).Return(game.Id, ct));
         }
-        await using (var db = new FastasysDbContext(database.Options))
+        await using (var db = new BoardgamesDbContext(database.BoardgamesOptions))
         {
             var returned = await db.BoardgameLoans.SingleAsync(l => l.BoardgameId == game.Id, ct);
             Assert.Equal(loanId, returned.Id);
             Assert.Equal(loanedAt, returned.LoanedAt);
             Assert.NotNull(returned.ReturnedAt);
             Assert.True((await db.Boardgames.SingleAsync(g => g.Id == game.Id, ct)).IsPresent);
-            var controller = Controller(db);
+            await using var participants = new FastasysDbContext(database.Options);
+            var controller = Controller(db, participants);
             var result = Assert.IsType<OkObjectResult>(await controller.GetLoans());
             var history = JsonSerializer.SerializeToElement(result.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
             var entry = Assert.Single(history.EnumerateArray(), l => l.GetProperty("id").GetInt32() == loanId);
@@ -102,17 +176,27 @@ public sealed class BoardgameLoanPostgresTests
             services.RemoveAll<DbContextOptions<FastasysDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<FastasysDbContext>>();
             services.AddDbContext<FastasysDbContext>(options =>
-                options.UseNpgsql(database.Options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString).AddInterceptors(historyQuery));
+                options.UseNpgsql(database.Options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString));
+            services.RemoveAll<DbContextOptions<BoardgamesDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<BoardgamesDbContext>>();
+            services.AddDbContext<BoardgamesDbContext>(options =>
+            {
+                BoardgamesDbContext.ConfigurePostgres(options, database.Options.Extensions.OfType<RelationalOptionsExtension>().Single().ConnectionString!);
+                options.AddInterceptors(historyQuery);
+            });
         }));
         var game = new Boardgame { Title = "Synthetic concurrent checkout", Barcode = "BG-Concurrent" };
         var first = new Participant { FirstName = "Synthetic", LastName = "McTest", Nickname = "Borrower Blue" };
         var second = new Participant { FirstName = "Synthetic", LastName = "Other", Nickname = "Borrower Red", IsAnnulled = true };
         await using (var setup = new FastasysDbContext(database.Options))
         {
-            setup.AddRange(game, first, second);
+            setup.AddRange(first, second);
             await AddStaffAsync(setup, "distributor", "boardgame_distribute_edit", ct);
             await AddStaffAsync(setup, "viewer", "boardgame_view", ct);
             await setup.SaveChangesAsync(ct);
+            await using var catalog = new BoardgamesDbContext(database.BoardgamesOptions);
+            catalog.Boardgames.Add(game);
+            await catalog.SaveChangesAsync(ct);
         }
 
         using var distributor = await SignInAsync(host, "distributor");
@@ -168,7 +252,7 @@ public sealed class BoardgameLoanPostgresTests
         var loser = Assert.Single(responses, response => response.StatusCode == HttpStatusCode.BadRequest);
         Assert.Equal("Boardgame is currently on loan", (await loser.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("message").GetString());
 
-        await using var read = new FastasysDbContext(database.Options);
+        await using var read = new BoardgamesDbContext(database.BoardgamesOptions);
         Assert.False((await read.Boardgames.SingleAsync(g => g.Id == game.Id, ct)).IsPresent);
         var winner = await read.BoardgameLoans.SingleAsync(loan => loan.BoardgameId == game.Id, ct);
         Assert.Equal(response1.IsSuccessStatusCode ? first.Id : second.Id, winner.ParticipantId);
@@ -244,6 +328,9 @@ public sealed class BoardgameLoanPostgresTests
         return client;
     }
 
-    private static BoardgamesController Controller(FastasysDbContext db) =>
-        new(db, ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db));
+    private static BoardgamesController Controller(BoardgamesDbContext db, FastasysDbContext participants)
+    {
+        var eligibility = ParticipantModuleTestServices.Resolve<IParticipantEligibility>(participants);
+        return new(new BoardgameOperations(db, (IBoardgameBorrowers)eligibility), eligibility);
+    }
 }

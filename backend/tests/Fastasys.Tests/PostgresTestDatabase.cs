@@ -1,3 +1,4 @@
+using Fastasys.Modules.Boardgames.Persistence;
 using System.Runtime.CompilerServices;
 using Fastasys.ApiService.Data;
 using Fastasys.Modules.AnnualCalendar.Persistence;
@@ -30,6 +31,17 @@ internal sealed class PostgresTestDatabase(string connectionString, string name)
         {
             var options = new DbContextOptionsBuilder<AnnualCalendarDbContext>();
             AnnualCalendarDbContext.ConfigurePostgres(options,
+                new NpgsqlConnectionStringBuilder(connectionString) { Database = name, Pooling = false }.ConnectionString);
+            return options.Options;
+        }
+    }
+
+    internal DbContextOptions<BoardgamesDbContext> BoardgamesOptions
+    {
+        get
+        {
+            var options = new DbContextOptionsBuilder<BoardgamesDbContext>();
+            BoardgamesDbContext.ConfigurePostgres(options,
                 new NpgsqlConnectionStringBuilder(connectionString) { Database = name, Pooling = false }.ConnectionString);
             return options.Options;
         }
@@ -106,6 +118,8 @@ public sealed class PostgresTemplateFixture : IAsyncDisposable
                 await db.Database.MigrateAsync(CancellationToken.None);
             await using (var calendar = new AnnualCalendarDbContext(database.CalendarOptions))
                 await calendar.Database.MigrateAsync(CancellationToken.None);
+            await using (var boardgames = new BoardgamesDbContext(database.BoardgamesOptions))
+                await boardgames.Database.MigrateAsync(CancellationToken.None);
             await database.PreventConnectionsAsync();
             return database;
         }
