@@ -10,3 +10,5 @@ frontend/coverage
 **/*.user
 **/*.http
 README.md
+**/.env
+**/.env.*
