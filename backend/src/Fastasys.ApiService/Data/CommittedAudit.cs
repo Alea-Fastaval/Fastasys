@@ -91,6 +91,10 @@ internal static class CommittedAudit
             };
             if (target is not null)
                 result.Add(new Change(target, entry, action, action == Create ? "" : Key(entry), CaptureFields(entry, target)));
+            // Legacy profile edits can stage the payment and profile together. Keep the existing payment event,
+            // and record a separate participant change only for genuine allowlisted profile changes.
+            if (target == "participantPayment" && CaptureFields(entry, "participant") is { } profileFields)
+                result.Add(new Change("participant", entry, Update, Key(entry), profileFields));
             if (
                 entry.Entity is Participant
                 && entry.State == EntityState.Modified
