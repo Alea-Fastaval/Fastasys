@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Workflows.Participants;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using System.Data.Common;
 using Fastasys.ApiService.Modules.Participants.CheckIn;

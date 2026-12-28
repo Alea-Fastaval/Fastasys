@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Contracts;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 
 namespace Fastasys.Modules.Participants.Profile;

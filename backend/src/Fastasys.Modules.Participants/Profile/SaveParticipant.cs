@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Contracts;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using System.Globalization;
 using System.Text.Json;

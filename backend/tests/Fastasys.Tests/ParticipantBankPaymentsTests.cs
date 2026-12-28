@@ -1,3 +1,5 @@
+using Fastasys.ApiService.Workflows.Participants;
+using Fastasys.ApiService.Workflows.Payments;
 using Fastasys.ApiService.Modules.Participants.Profile;
 using ParticipantsDbContext = Fastasys.Modules.Participants.Persistence.ParticipantsDbContext;
 using PaymentsDbContext = Fastasys.Modules.Payments.Persistence.PaymentsDbContext;

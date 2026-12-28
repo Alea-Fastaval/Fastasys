@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Contracts;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.Persistence;
 using Microsoft.EntityFrameworkCore;

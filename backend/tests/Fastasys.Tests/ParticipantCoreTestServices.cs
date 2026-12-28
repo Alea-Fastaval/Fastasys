@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Contracts;
 using System.Data.Common;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;

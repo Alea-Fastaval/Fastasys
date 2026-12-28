@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Contracts;
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using Fastasys.ApiService.Modules.Participants.Contracts;

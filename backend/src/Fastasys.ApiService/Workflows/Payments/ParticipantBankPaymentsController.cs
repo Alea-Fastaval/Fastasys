@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Payments.Bank;
 using Fastasys.ApiService.Conventions;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
@@ -12,7 +13,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
-namespace Fastasys.ApiService.Modules.Payments.Bank;
+namespace Fastasys.ApiService.Workflows.Payments;
 
 public record RecordBankPayment(
     DateOnly BookingDate,

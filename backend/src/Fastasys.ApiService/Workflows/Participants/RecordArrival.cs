@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Participants.CheckIn;
 using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Modules.Payments.Domain;
 using Fastasys.ApiService.Data.Entities;
@@ -7,7 +8,7 @@ using Fastasys.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace Fastasys.ApiService.Modules.Participants.CheckIn;
+namespace Fastasys.ApiService.Workflows.Participants;
 
 public record ArrivalFailure(string Reason, string Message, int? ParticipantId = null);
 public record ArrivalResult<T>(T? Value, ArrivalFailure? Failure) where T : class;

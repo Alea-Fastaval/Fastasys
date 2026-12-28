@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Contracts;
 using System.Data.Common;
 
 namespace Fastasys.ApiService.Modules.Participants.Contracts;
