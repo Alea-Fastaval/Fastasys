@@ -58,7 +58,6 @@ internal static class CommittedAudit
                 Role => "role",
                 UserRole => "userRole",
                 RolePrivilege => "rolePrivilege",
-                Payment => "payment",
                 ParticipantBankPayment => "bankPayment",
                 _ => null,
             };

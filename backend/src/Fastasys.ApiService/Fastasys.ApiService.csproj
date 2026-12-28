@@ -20,6 +20,7 @@
     <ProjectReference Include="../Fastasys.Modules.Lodging/Fastasys.Modules.Lodging.csproj" />
     <ProjectReference Include="../Fastasys.Modules.HeroForce/Fastasys.Modules.HeroForce.csproj" />
     <ProjectReference Include="../Fastasys.Modules.Activities/Fastasys.Modules.Activities.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Payments/Fastasys.Modules.Payments.csproj" />
     <Using Include="Fastasys.Persistence" />
   </ItemGroup>
   <ItemGroup>

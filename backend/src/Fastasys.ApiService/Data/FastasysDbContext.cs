@@ -225,6 +225,7 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
 
         modelBuilder.Entity<Payment>(payment =>
         {
+            payment.ToTable("Payments", table => table.ExcludeFromMigrations());
             payment.Property(row => row.ProviderAccountReference).HasMaxLength(128);
             payment.Property(row => row.ProviderMemberId).HasMaxLength(128);
             payment.Property(row => row.ProviderInvoiceId).HasMaxLength(128);

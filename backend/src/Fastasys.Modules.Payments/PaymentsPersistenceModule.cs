@@ -1,0 +1,23 @@
+using Fastasys.ApiService.Modules.Payments.Hosted;
+using Fastasys.Modules.Payments.Persistence;
+using Fastasys.Persistence;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Fastasys.Modules.Payments;
+
+public static class PaymentsPersistenceModule
+{
+    public static IServiceCollection AddPaymentsPersistence(this IServiceCollection services)
+    {
+        services.AddOptions<OnlinePaymentPilotOptions>().BindConfiguration(OnlinePaymentPilotOptions.Section);
+        services.AddOptions<ForeningLetPaymentOptions>().BindConfiguration(ForeningLetPaymentOptions.Section);
+        services.AddHttpClient<IHostedPaymentProvider, ForeningLetPaymentProvider>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.MaxResponseContentBufferSize = 2 * 1024 * 1024;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
+
+        return services.AddModuleDbContext<PaymentsDbContext>(PaymentsDbContext.HistoryTable, "PaymentsFallback")
+            .AddScoped<IHostedPaymentOperations, HostedPaymentOperations>();
+    }
+}

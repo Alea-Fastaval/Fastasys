@@ -1,4 +1,5 @@
 using Fastasys.Modules.Activities.Persistence;
+using Fastasys.Modules.Payments.Persistence;
 using Fastasys.Modules.HeroForce.Persistence;
 using Fastasys.Modules.Lodging.Persistence;
 using Fastasys.Modules.Rooms.Persistence;
@@ -90,6 +91,7 @@ internal sealed class PostgresTestDatabase(string connectionString, string name)
     internal DbContextOptions<HeroDbContext> HeroOptions => ModuleOptions<HeroDbContext>(HeroDbContext.HistoryTable);
 
     internal DbContextOptions<ActivitiesDbContext> ActivitiesOptions => ModuleOptions<ActivitiesDbContext>(ActivitiesDbContext.HistoryTable);
+    internal DbContextOptions<PaymentsDbContext> PaymentsOptions => ModuleOptions<PaymentsDbContext>(PaymentsDbContext.HistoryTable);
 
     private DbContextOptions<T> ModuleOptions<T>(string historyTable) where T : DbContext
     {
