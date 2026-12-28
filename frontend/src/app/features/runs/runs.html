@@ -12,10 +12,26 @@
   @if (error()) {
   <p class="page-message error" role="alert">{{ 'activityLists.loadTeamsFailed' | translate }}</p>
   <app-button (click)="load()">{{ 'activityLists.retry' | translate }}</app-button>
-  } @else if (runs(); as list) { @if (list.length === 0) {
+  } @else if (runs(); as list) { @if (list.length === 0 && activityId() === null) {
   <p class="page-message error" role="alert">{{ 'runs.messages.notFound' | translate }}</p>
   } @else {
   <div class="filters">
+    <label class="activity-filter" for="runs-activity">
+      {{ 'runs.fields.activity' | translate }}
+      <app-select
+        inputId="runs-activity"
+        searchable
+        [ngModel]="activityId()"
+        (ngModelChange)="filterByActivity($event)"
+      >
+        <app-select-option [value]="null" [label]="'nav.allActivities' | translate" />
+        @if (selectedActivityWithoutRuns(); as id) {
+        <app-select-option [value]="id" [label]="'activityLists.selectedActivityWithoutRuns' | translate" />
+        } @for (activity of activities(); track activity.id) {
+        <app-select-option [value]="activity.id" [label]="activity.label" />
+        }
+      </app-select>
+    </label>
     <label for="runs-day">
       {{ 'activityLists.day' | translate }}
       <app-select inputId="runs-day" [ngModel]="day()" (ngModelChange)="filterByDay($event)">

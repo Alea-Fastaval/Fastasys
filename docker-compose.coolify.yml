@@ -39,6 +39,10 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=fastasys;Username=fastasys;Password=${POSTGRES_PASSWORD:?}
       Jwt__Secret: ${JWT_SECRET:?}
+      OnlinePaymentPilot__ForeningLet__ApiUsername: ${FORENINGLET_API_USERNAME:-}
+      OnlinePaymentPilot__ForeningLet__ApiPassword: ${FORENINGLET_API_PASSWORD:-}
+      OnlinePaymentPilot__ForeningLet__AccountReference: ${FORENINGLET_ACCOUNT_REFERENCE:-}
+      OnlinePaymentPilot__ForeningLet__ActivityId: ${FORENINGLET_ACTIVITY_ID:-0}
     depends_on:
       migrations:
         condition: service_completed_successfully

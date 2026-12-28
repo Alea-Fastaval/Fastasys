@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ACTIVITY_TYPES, ActivitySummary, ActivityType } from '@shared/types';
 import {
   Badge,
@@ -37,7 +38,7 @@ export function filterActivities(
 
 @Component({
   selector: 'app-activities',
-  imports: [Badge, Button, Input, Select, SelectChoice, Modal, FormsModule, Table, TranslatePipe],
+  imports: [Badge, Button, Input, Select, SelectChoice, Modal, FormsModule, RouterLink, Table, TranslatePipe],
   templateUrl: './activities.html',
   styleUrl: './activities.scss',
 })

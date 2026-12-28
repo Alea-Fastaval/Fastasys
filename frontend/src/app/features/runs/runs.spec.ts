@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { UnknownQueryParamError } from '@shared/services';
+import { selectLabel, selectOptions } from '@shared/components/select/select.testing';
 import { ActivityType, RunSummary } from '@shared/types';
 import { RunSortColumn, RunsComponent, filterByDateAndRoom, filterByType, sortRuns, toRunSort } from './runs';
 
@@ -398,6 +399,65 @@ describe('RunsComponent', () => {
     const additions = sortable.map(run => ({ ...run, roomId: run.roomName === 'Lokale 2' ? 2 : 1 }));
     const { element } = await open('/runs?day=2027-03-24&room=2&type=BoardGame&sort=time&dir=asc', additions);
     expect(rowIds(element)).toEqual(['4', '2']);
+  });
+
+  it('filters by activity identity, combines filters and resets only the activity query', async () => {
+    const sameActivity = { ...scenario, id: 5, roomId: 2 };
+    const anotherDay = { ...scenario, id: 7, startTime: '2027-03-25T09:00:00Z' };
+    const sameTitleDifferentActivity = { ...scenario, id: 9, activityId: 19 };
+    const { harness, element } = await open(
+      '/runs?activityId=13&day=2027-03-24&room=1&type=Scenario&sort=number&dir=asc',
+      [scenario, sameActivity, anotherDay, sameTitleDifferentActivity],
+    );
+    await settle(harness);
+    expect(rowIds(element)).toEqual(['3']);
+    const select = element.querySelector('.activity-filter app-select');
+    expect(selectOptions(harness.fixture, select).map(option => option.label)).toEqual([
+      'nav.allActivities',
+      'Testscenarie (#13)',
+      'Testscenarie (#19)',
+    ]);
+    selectLabel(harness.fixture, select, 'Testscenarie (#19)');
+    await settle(harness);
+    expect(rowIds(element)).toEqual(['9']);
+    expect(TestBed.inject(Router).url).toBe(
+      '/runs?activityId=19&day=2027-03-24&room=1&type=Scenario&sort=number&dir=asc',
+    );
+
+    selectLabel(harness.fixture, select, 'nav.allActivities');
+    await settle(harness);
+    expect(rowIds(element)).toEqual(['3', '9']);
+    expect(TestBed.inject(Router).url).toBe('/runs?day=2027-03-24&room=1&type=Scenario&sort=number&dir=asc');
+    httpMock.expectNone('/api/runs');
+  });
+
+  it('keeps a deep link to an activity without runs and lets the user clear it even from an empty list', async () => {
+    const { harness, element } = await open('/runs?activityId=42', []);
+    await settle(harness);
+    const select = element.querySelector('.activity-filter app-select');
+    expect(element.textContent).toContain('runs.messages.notFound');
+    expect(selectOptions(harness.fixture, select).map(option => option.label)).toEqual([
+      'nav.allActivities',
+      'activityLists.selectedActivityWithoutRuns',
+    ]);
+    expect(TestBed.inject(Router).url).toBe('/runs?activityId=42');
+    selectLabel(harness.fixture, select, 'nav.allActivities');
+    await settle(harness);
+    expect(TestBed.inject(Router).url).toBe('/runs');
+    expect(element.querySelector('.activity-filter')).toBeNull();
+  });
+
+  it('reports and removes a malformed activity ID without removing other filters', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const { harness, element } = await open('/runs?activityId=invalid&type=BoardGame', runs);
+      await settle(harness);
+      expect(TestBed.inject(Router).url).toBe('/runs?type=BoardGame');
+      expect(rowIds(element)).toEqual(['4', '6']);
+      expect(element.querySelector('.unknown-query')?.textContent).toContain('common.unknownQueryValues');
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it('sorts within the type filter, and keeps the sorting when the filter changes', async () => {

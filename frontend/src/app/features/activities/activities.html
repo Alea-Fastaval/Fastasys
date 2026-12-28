@@ -53,10 +53,17 @@
         @for (activity of table.displayedRows; track activity.id) {
         <tr>
           <td class="activity-name">
-            <strong>{{ activity.title || activity.titleEnglish }}</strong>
-            @if (activity.title && activity.titleEnglish && activity.titleEnglish !== activity.title) {
-            <small lang="en">({{ activity.titleEnglish }})</small>
-            }
+            <a
+              routerLink="/runs"
+              [queryParams]="{ activityId: activity.id }"
+              [attr.aria-label]="'activityLists.viewActivityRuns' | translate: { title: activity.title || activity.titleEnglish }"
+              [title]="'activityLists.viewActivityRuns' | translate: { title: activity.title || activity.titleEnglish }"
+            >
+              <strong>{{ activity.title || activity.titleEnglish }}</strong>
+              @if (activity.title && activity.titleEnglish && activity.titleEnglish !== activity.title) {
+              <small lang="en">({{ activity.titleEnglish }})</small>
+              }
+            </a>
           </td>
           <td>
             <app-badge
