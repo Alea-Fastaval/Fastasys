@@ -1,0 +1,10 @@
+# Communications and support access
+
+The existing communication endpoints are prototypes. This change does not add a delivery provider or send email/SMS/newsletters.
+
+- Support requests belong to the authenticated, active staff account that creates them. Ordinary staff can list and reply only to their own tickets. Current Admin can list and reply across tickets, but always under their own identity. Legacy request user IDs are accepted only if they match the authenticated actor; they cannot select another user. Inaccessible ticket IDs return not found. The API does not expose a new ticket/message history route.
+- Mock notification dispatch and history, and newsletter list/create, temporarily require an active Admin (both the authenticated role and the current database assignment). There is no existing scoped support/communication history or newsletter role policy. The participant-notification privilege does not authorize sending to arbitrary addresses. No frontend consumes these legacy endpoints.
+- The mock adapts nothing to real mail/SMS. It stores only the timestamp of the most recent 100 simulations per channel in process memory, cleared on restart; technical logs have static messages without recipient, subject, body, phone number or text. The legacy mock history response no longer returns those fields, and a response explicitly says the message was simulated.
+- A newly created newsletter is not marked sent. Its recipient count remains an estimate of potential recipients, not delivery status. Existing persisted newsletter or support records are not rewritten or purged.
+
+Before enabling real communication, agree who may handle another user's support requests, what participant-scoped rights are required for delivery/status history, and an approved retention policy for support, newsletters and actual delivery metadata. No indefinite durable mock history is introduced. Issues #153 and #279 cover actual delivery; this change is a concrete minimum protection for #377, not a decision on all future roles/retention.

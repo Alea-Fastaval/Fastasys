@@ -1,57 +1,55 @@
 namespace Fastasys.ApiService.Modules.Communications.Notifications;
 
-public record EmailMessage(string RecipientEmail, string Subject, string Body, DateTime SentAt);
-
-public record SmsMessage(string PhoneNumber, string Text, DateTime SentAt);
+// Simulated events retain status only, never the submitted address, phone, subject or content.
+public record MockNotificationEvent(DateTime SimulatedAtUtc);
 
 public interface IMockNotificationService
 {
     Task SendEmailAsync(string recipientEmail, string subject, string body);
     Task SendSmsAsync(string phoneNumber, string messageText);
-    IReadOnlyList<EmailMessage> GetSentEmails();
-    IReadOnlyList<SmsMessage> GetSentSms();
+    IReadOnlyList<MockNotificationEvent> GetSentEmails();
+    IReadOnlyList<MockNotificationEvent> GetSentSms();
 }
 
 public class MockNotificationService(ILogger<MockNotificationService> logger) : IMockNotificationService
 {
-    private readonly List<EmailMessage> _sentEmails = new();
-    private readonly List<SmsMessage> _sentSms = new();
+    private const int HistoryLimit = 100;
+    private readonly Queue<MockNotificationEvent> _emails = new();
+    private readonly Queue<MockNotificationEvent> _sms = new();
 
     public Task SendEmailAsync(string recipientEmail, string subject, string body)
     {
-        var msg = new EmailMessage(recipientEmail, subject, body, DateTime.UtcNow);
-        lock (_sentEmails)
-        {
-            _sentEmails.Add(msg);
-        }
-        logger.LogInformation("MOCK EMAIL sent to {Recipient}: {Subject}", recipientEmail, subject);
+        Record(_emails);
+        logger.LogInformation("Mock email simulation recorded; no message sent");
         return Task.CompletedTask;
     }
 
     public Task SendSmsAsync(string phoneNumber, string messageText)
     {
-        var msg = new SmsMessage(phoneNumber, messageText, DateTime.UtcNow);
-        lock (_sentSms)
-        {
-            _sentSms.Add(msg);
-        }
-        logger.LogInformation("MOCK SMS sent to {Phone}: {Text}", phoneNumber, messageText);
+        Record(_sms);
+        logger.LogInformation("Mock SMS simulation recorded; no message sent");
         return Task.CompletedTask;
     }
 
-    public IReadOnlyList<EmailMessage> GetSentEmails()
+    public IReadOnlyList<MockNotificationEvent> GetSentEmails() => Snapshot(_emails);
+
+    public IReadOnlyList<MockNotificationEvent> GetSentSms() => Snapshot(_sms);
+
+    private static void Record(Queue<MockNotificationEvent> events)
     {
-        lock (_sentEmails)
+        lock (events)
         {
-            return _sentEmails.ToList();
+            if (events.Count == HistoryLimit)
+                events.Dequeue();
+            events.Enqueue(new MockNotificationEvent(DateTime.UtcNow));
         }
     }
 
-    public IReadOnlyList<SmsMessage> GetSentSms()
+    private static IReadOnlyList<MockNotificationEvent> Snapshot(Queue<MockNotificationEvent> events)
     {
-        lock (_sentSms)
+        lock (events)
         {
-            return _sentSms.ToList();
+            return events.ToArray();
         }
     }
 }
