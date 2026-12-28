@@ -1458,7 +1458,7 @@
     },
     "types": {
       "Scenario": "Scenario",
-      "Quest": "Faste Quest",
+      "Quest": "FastaQuest",
       "BoardGame": "Board game",
       "Junior": "Junior",
       "System": "System"
