@@ -156,12 +156,13 @@
 
       @if (!editingUserId()) {
       <div class="form-section">
-        <app-checkbox [checked]="!!formUser.sendWelcomeEmail" (checkedChange)="setWelcomeEmail($event)">
+        <app-checkbox
+          [checked]="!!formUser.sendWelcomeEmail"
+          [disabled]="!formUser.isActive"
+          (checkedChange)="setWelcomeEmail($event)"
+        >
           {{ 'users.sendWelcomeEmail' | translate }}
         </app-checkbox>
-        @if (formUser.sendWelcomeEmail) {
-        <p>{{ 'users.welcomeEmailHint' | translate }}</p>
-        }
       </div>
       } @if (editingUserId() || !formUser.sendWelcomeEmail) {
       <div class="form-field full-width">
@@ -194,7 +195,7 @@
       </div>
 
       <div class="form-section">
-        <app-checkbox [(ngModel)]="formUser.isActive" name="isActive"
+        <app-checkbox [ngModel]="formUser.isActive" (ngModelChange)="setAccountActive($event)" name="isActive"
           >{{ 'users.activeAccount' | translate }}</app-checkbox
         >
       </div>

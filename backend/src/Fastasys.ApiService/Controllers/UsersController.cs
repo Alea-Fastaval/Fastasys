@@ -121,11 +121,12 @@ public class UsersController(FastasysDbContext db, ITemplateMailSender? mail = n
                 || !MailAddress.TryCreate(dto.Email?.Trim(), out var recipient)
                 || recipient.Address != dto.Email.Trim())
                 return BadRequest(new { code = "invalidWelcomeEmailUser" });
-            if (mail?.IsConfigured != true
-                || !Uri.TryCreate(configuration?["TemplateMail:LoginUrl"], UriKind.Absolute, out loginUrl)
+            if (mail?.IsConfigured != true)
+                return BadRequest(new { code = "welcomeEmailUnavailable", reason = "smtp" });
+            if (!Uri.TryCreate(configuration?["TemplateMail:LoginUrl"], UriKind.Absolute, out loginUrl)
                 || loginUrl.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(loginUrl.UserInfo)
                 || !string.IsNullOrEmpty(loginUrl.Query) || !string.IsNullOrEmpty(loginUrl.Fragment))
-                return BadRequest(new { code = "welcomeEmailUnavailable" });
+                return BadRequest(new { code = "welcomeEmailUnavailable", reason = "loginUrl" });
             temporaryPassword = RandomNumberGenerator.GetString(
                 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", 20);
         }

@@ -52,17 +52,21 @@ internal sealed class SmtpMailTransport(IConfiguration configuration) : IImmedia
 {
     private IConfigurationSection Settings => configuration.GetSection("TemplateMail");
 
+    private bool TryGetPort(out int port) =>
+        int.TryParse(Settings["Port"] ?? "587", out port) && port is > 0 and <= 65535;
+
     public bool IsConfigured =>
-        Settings.GetValue<bool>("Enabled")
+        bool.TryParse(Settings["Enabled"], out var enabled) && enabled
         && !string.IsNullOrWhiteSpace(Settings["Host"])
-        && Settings.GetValue<int>("Port", 587) is > 0 and <= 65535
+        && Uri.CheckHostName(Settings["Host"]) != UriHostNameType.Unknown
+        && TryGetPort(out _)
         && MailAddress.TryCreate(Settings["From"], out _)
         && !string.IsNullOrWhiteSpace(Settings["Username"])
         && !string.IsNullOrWhiteSpace(Settings["Password"]);
 
     public async Task<bool> SendAsync(string recipient, string subject, string body, CancellationToken ct)
     {
-        if (!IsConfigured)
+        if (!IsConfigured || !TryGetPort(out var port))
             return false;
         using var message = new MailMessage(new MailAddress(Settings["From"]!), new MailAddress(recipient))
         {
@@ -70,7 +74,7 @@ internal sealed class SmtpMailTransport(IConfiguration configuration) : IImmedia
             Body = body,
             IsBodyHtml = false,
         };
-        using var client = new SmtpClient(Settings["Host"]!, Settings.GetValue<int>("Port", 587))
+        using var client = new SmtpClient(Settings["Host"]!, port)
         {
             EnableSsl = true, // STARTTLS is mandatory; no plaintext fallback or certificate override.
             Credentials = new NetworkCredential(Settings["Username"], Settings["Password"]),

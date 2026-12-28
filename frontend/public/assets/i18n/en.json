@@ -746,9 +746,10 @@
   },
   "users": {
     "sendWelcomeEmail": "Send welcome email (generate a temporary password)",
-    "welcomeEmailHint": "For active accounts only. Fastasys creates a random 20-character password, valid for 48 hours. The recipient must change it before signing in. The Danish welcome template will be used.",
     "welcomeEmailSent": "Account created and welcome email submitted to the mail server.",
     "welcomeEmailFailed": "Account created, but the welcome email could not be confirmed as sent. Edit the account and set a new password before sharing access.",
+    "welcomeEmailSmtpUnavailable": "Welcome email SMTP is not configured correctly. No account was created. Check SMTP settings in the Fastasys runtime environment.",
+    "welcomeEmailLoginUrlUnavailable": "The Fastasys HTTPS login address for welcome emails is missing or invalid. No account was created.",
     "welcomeEmailUnavailable": "Welcome email delivery is not configured. No account was created.",
     "invalidWelcomeEmailUser": "An active account with a valid email address is required. No account was created.",
     "createFailed": "The user could not be created.",

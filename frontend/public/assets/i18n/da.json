@@ -746,9 +746,10 @@
   },
   "users": {
     "sendWelcomeEmail": "Send velkomstmail (generér en midlertidig adgangskode)",
-    "welcomeEmailHint": "Kun til aktive brugere. Fastasys genererer en tilfældig adgangskode på 20 tegn, som er gyldig i 48 timer. Modtageren skal skifte den før login. Den danske velkomstskabelon anvendes.",
     "welcomeEmailSent": "Brugeren er oprettet, og velkomstmailen er afleveret til mailserveren.",
     "welcomeEmailFailed": "Brugeren er oprettet, men det kunne ikke bekræftes, at velkomstmailen blev sendt. Redigér kontoen og sæt en ny adgangskode inden du deler adgang.",
+    "welcomeEmailSmtpUnavailable": "SMTP til velkomstmails er ikke konfigureret korrekt. Ingen bruger blev oprettet. Kontrollér SMTP-indstillingerne i Fastasys’ driftsmiljø.",
+    "welcomeEmailLoginUrlUnavailable": "Fastasys’ HTTPS-loginadresse til velkomstmails mangler eller er ugyldig. Ingen bruger blev oprettet.",
     "welcomeEmailUnavailable": "Afsendelse af velkomstmails er ikke konfigureret. Ingen bruger blev oprettet.",
     "invalidWelcomeEmailUser": "En aktiv bruger med en gyldig mailadresse er påkrævet. Ingen bruger blev oprettet.",
     "createFailed": "Brugeren kunne ikke oprettes.",
