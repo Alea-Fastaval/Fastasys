@@ -5,6 +5,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
   margin-bottom: 1rem;
 
   h1 {
@@ -14,35 +16,6 @@
   p {
     margin: 0.25rem 0 0 0;
     color: var(--fs-muted);
-  }
-}
-.sub-nav-tabs {
-  display: flex;
-  gap: 0.5rem;
-  border-bottom: 2px solid var(--fs-divider);
-  margin-bottom: 1.5rem;
-}
-.tab-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.25rem;
-  border: none;
-  background: transparent;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--fs-muted);
-  cursor: pointer;
-  border-bottom: 3px solid transparent;
-  text-decoration: none;
-  transition: all 0.2s ease;
-
-  &:hover {
-    color: var(--fs-text);
-  }
-  &.active {
-    color: var(--fs-link);
-    border-bottom-color: var(--fs-link);
   }
 }
 .toolbar {
