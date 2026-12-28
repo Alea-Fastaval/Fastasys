@@ -14,6 +14,7 @@ using Fastasys.ApiService.Workflows.Programme;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Fastasys.ApiService.Modules.Activities.Seats;
 
@@ -91,12 +92,14 @@ public class ParticipantSeatsController : ControllerBase
     private readonly FastasysDbContext _db;
     private readonly ILogger<ParticipantSeatsController> _logger;
     private readonly ProgrammeConflicts _programmeConflicts;
+    private readonly IActivityRunWrites _writes;
 
-    public ParticipantSeatsController(FastasysDbContext db, ILogger<ParticipantSeatsController> logger, ProgrammeConflicts programmeConflicts)
+    public ParticipantSeatsController(FastasysDbContext db, ILogger<ParticipantSeatsController> logger, ProgrammeConflicts programmeConflicts, IActivityRunWrites writes)
     {
         _db = db;
         _logger = logger;
         _programmeConflicts = programmeConflicts;
+        _writes = writes;
     }
 
     // The page. The previous system sends an activity-locked participant back to the participant page with "Deltagerens
@@ -255,7 +258,7 @@ public class ParticipantSeatsController : ControllerBase
         // Cancelling a schedule takes the same lock, so it can't happen between the check below and the save
         var scheduleIds = await _db.Runs.Where(r => runIds.Contains(r.Id)).Select(r => r.ScheduleId).ToListAsync();
         await using var transaction = await ScheduleWriteLock.AcquireAsync(_db, scheduleIds, lockProgramme: true);
-        var runs = await _db.Runs
+        var runs = await _db.Runs.AsNoTracking()
             .Include(r => r.Schedule).ThenInclude(s => s.Activity)
             .Include(r => r.Schedule).ThenInclude(s => s.AdditionalBlocks)
             .Include(r => r.Seats)
@@ -263,7 +266,7 @@ public class ParticipantSeatsController : ControllerBase
             .ToListAsync();
         if (runs.Count != runIds.Count) return BadRequest(new { message = "Unknown run" });
 
-        var currentSeats = await _db.RunSeats.Where(s => s.ParticipantId == participantId).ToListAsync();
+        var currentSeats = await _db.RunSeats.AsNoTracking().Where(s => s.ParticipantId == participantId).ToListAsync();
         if (choices.Any(c => runs.Single(r => r.Id == c.RunId).Schedule.CancelledAt != null
             && currentSeats.SingleOrDefault(s => s.RunId == c.RunId)?.Role != c.Role))
         {
@@ -278,7 +281,9 @@ public class ParticipantSeatsController : ControllerBase
             return Conflict(new { code = "hero_shift_overlap", blockers });
 
         var removedSeats = currentSeats.Where(s => !runIds.Contains(s.RunId)).ToList();
-        _db.RunSeats.RemoveRange(removedSeats);
+        var removed = removedSeats.Select(row => new RunSeatRemoval(row.RunId, row.SeatNumber, row.ParticipantId)).ToArray();
+        var changed = new List<RunSeatRoleChange>();
+        var added = new List<RunSeatDraft>();
         var isChanged = removedSeats.Count > 0;
         var fullRunIds = new List<int>();
 
@@ -300,17 +305,11 @@ public class ParticipantSeatsController : ControllerBase
 
             if (currentSeat != null)
             {
-                currentSeat.Role = choice.Role;
+                changed.Add(new(currentSeat.RunId, currentSeat.SeatNumber, currentSeat.ParticipantId, choice.Role));
             }
             else
             {
-                run.Seats.Add(new RunSeat
-                {
-                    RunId = run.Id,
-                    SeatNumber = RunRules.NextSeatNumber(run.Seats.Select(s => s.SeatNumber)),
-                    Role = choice.Role,
-                    ParticipantId = participantId
-                });
+                added.Add(new(run.Id, RunRules.NextSeatNumber(run.Seats.Select(s => s.SeatNumber)), participantId, choice.Role));
             }
 
             isChanged = true;
@@ -318,7 +317,7 @@ public class ParticipantSeatsController : ControllerBase
 
         try
         {
-            await _db.SaveChangesAsync();
+            await _writes.ApplySeatsAsync(removed, changed, added, transaction?.GetDbTransaction());
         }
         catch (DbUpdateException)
         {

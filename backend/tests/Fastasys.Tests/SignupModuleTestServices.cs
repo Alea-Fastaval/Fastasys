@@ -25,6 +25,7 @@ internal static class SignupModuleTestServices
             .AddSingleton(guard).AddSingleton<ILogger<SignupController>>(NullLogger<SignupController>.Instance)
             .AddFastasysModules();
         ActivityWishTestServices.Register(services);
+        ActivityRunTestServices.Register(services);
         if (!db.Database.IsRelational())
         {
             InMemoryTicketAssignmentWrites.Register(services);

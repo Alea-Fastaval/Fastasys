@@ -430,11 +430,13 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
         Assert.DoesNotContain("password", page, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task SeatEditor_IsOpenToUsersWhoMayEditParticipantsAndPlaceTeams()
     {
         var ct = TestContext.Current.CancellationToken;
-        var client = await CreateClientWithPrivilegesAsync("participant_edit", "team_assignment_edit");
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
+        await using var factory = new PostgresWebApplicationFactory(database.ConnectionString);
+        using var client = await new TestHelper(factory).CreateClientWithPrivilegeAsync(["participant_edit", "team_assignment_edit"]);
         var created = await (await client.PostAsJsonAsync("/api/participants", NewParticipant(), ct)).Content.ReadFromJsonAsync<ParticipantDto>(ct);
         Assert.NotNull(created);
 

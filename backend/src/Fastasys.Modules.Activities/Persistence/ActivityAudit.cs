@@ -24,6 +24,8 @@ internal static class ActivityAudit
                 Activity => "activity",
                 ActivityArtwork => "activityArtwork",
                 Schedule => "schedule",
+                Run => "team",
+                RunSeat => "teamSeat",
                 _ => null,
             };
             if (action is null || target is null) continue;
@@ -50,6 +52,16 @@ internal static class ActivityAudit
                     (nameof(Schedule.RoomId), "room"),
                     (nameof(Schedule.BriefingStartTime), "briefingTime"),
                     (nameof(Schedule.BriefingRoomId), "briefingRoom"),
+                ],
+                Run =>
+                [
+                    (nameof(Run.Number), "teamNumber"),
+                    (nameof(Run.RoomId), "room"),
+                ],
+                RunSeat =>
+                [
+                    (nameof(RunSeat.Role), "role"),
+                    (nameof(RunSeat.ParticipantId), "participant"),
                 ],
                 _ => [],
             };

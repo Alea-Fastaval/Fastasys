@@ -25,13 +25,13 @@ public class ScheduleCancellationTests
         new(db, NullLogger<ActivitiesController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db), ActivityModuleTestServices.Catalog(db), ActivityModuleTestServices.Schedules(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static RunsController Runs(FastasysDbContext db) =>
-        new(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db)) { ControllerContext = TeamPlacementTestContext.Create() };
+        new(db, NullLogger<RunsController>.Instance, new KarmaService(db), TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db), new ActivityRunTestServices(db)) { ControllerContext = TeamPlacementTestContext.Create() };
 
     private static ParticipantSignupsController Signups(FastasysDbContext db) =>
         new(db, NullLogger<ParticipantSignupsController>.Instance, new ActivityWishTestServices(db));
 
     private static ParticipantSeatsController Seats(FastasysDbContext db) =>
-        new(db, NullLogger<ParticipantSeatsController>.Instance, ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db));
+        new(db, NullLogger<ParticipantSeatsController>.Instance, ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db), new ActivityRunTestServices(db));
 
     private static void AssertCancelledRefusal(IActionResult? result)
     {

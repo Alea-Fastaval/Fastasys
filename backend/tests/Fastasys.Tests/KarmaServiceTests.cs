@@ -195,7 +195,7 @@ public class KarmaServiceTests
         db.AddRange(freeRoom, otherRoom);
         await db.SaveChangesAsync(Ct);
         var karma = new KarmaService(db);
-        var runs = new RunsController(db, NullLogger<RunsController>.Instance, karma, TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db))
+        var runs = new RunsController(db, NullLogger<RunsController>.Instance, karma, TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db), new ActivityRunTestServices(db))
         { ControllerContext = TeamPlacementTestContext.Create() };
         var activities = new ActivitiesController(db, NullLogger<ActivitiesController>.Instance, karma, TestRoomFacts.Booking(db), ParticipantModuleTestServices.Resolve<IActivityScheduleReferences>(db), ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db), ActivityModuleTestServices.Catalog(db), ActivityModuleTestServices.Schedules(db))
         { ControllerContext = TeamPlacementTestContext.Create() };
