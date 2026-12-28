@@ -220,7 +220,7 @@ export interface ParticipantProgramme {
   activities: ParticipantActivity[];
   // The Aktivitetstilmeldinger box: the signup wishes, by the schedule's start
   activitySignups: ParticipantActivitySignup[];
-  // The Heltestyrke, Opgaver box: null until the hero force is ported
+  // The Heltestyrke, Opgaver box: actual allocated shifts
   heroTasks: ParticipantHeroTask[] | null;
   // The Heltestyrken, Tilmeldinger box: when the participant can help the hero force
   heroSignups: ParticipantHeroSignup[];
@@ -235,6 +235,8 @@ export interface ParticipantHeroTask {
   // UTC instants; the box shows them in Copenhagen time
   start: string;
   end: string;
+  arrival?: string | null;
+  meetingPlace?: string;
 }
 
 // When the participant said they can help the hero force (see ParticipantHeroSignupDto in the API)

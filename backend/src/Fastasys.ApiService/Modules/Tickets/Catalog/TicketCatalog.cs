@@ -36,6 +36,16 @@ internal sealed class TicketCatalog(FastasysDbContext db) : ITicketCatalog, IPar
             .GroupBy(t => t.ParticipantId).Select(g => new { Id = g.Key, Amount = g.Sum(t => (decimal)t.TicketType.Price) })
             .ToDictionaryAsync(g => g.Id, g => g.Amount, ct);
 
+    public Task<int[]> ReadAttendingAsync(DateOnly day, DateOnly? firstDay, DateOnly? lastDay, CancellationToken ct, int? participantId = null)
+    {
+        var allConvention = firstDay is { } first && lastDay is { } last && day >= first && day <= last;
+        return db.ParticipantTickets.AsNoTracking().Where(row =>
+            (participantId == null || row.ParticipantId == participantId)
+            && (row.TicketType.Kind == TicketKind.Entrance || row.TicketType.Kind == TicketKind.Junior || row.TicketType.Kind == TicketKind.Parent)
+            && (row.TicketType.IsAllConvention ? allConvention && row.TicketType.Day >= firstDay && row.TicketType.Day <= lastDay : row.TicketType.Day == day))
+            .Select(row => row.ParticipantId).Distinct().ToArrayAsync(ct);
+    }
+
     public Task<bool> SleepsOnPremisesAsync(int participantId, CancellationToken ct) => db.ParticipantTickets.AnyAsync(
         t => t.ParticipantId == participantId && t.TicketType.Kind == TicketKind.Sleeping, ct);
 

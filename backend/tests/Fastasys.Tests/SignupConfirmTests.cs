@@ -613,7 +613,7 @@ public class SignupConfirmTests
             new(fullStayGuest, lastDay, hallOne.Id, "assigned"),
         ]), Ct)).Result);
 
-        var sheet = new ParticipantSheetController(db, ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, dates));
+        var sheet = new ParticipantSheetController(db, ParticipantModuleTestServices.Resolve<ILodgingReadFacts>(db, dates), ParticipantModuleTestServices.Resolve<Fastasys.ApiService.Modules.HeroForce.Contracts.IHeroShiftFacts>(db));
         Assert.Empty((await sheet.Get(guest, Ct)).Value!.Lodging);
         var saved = await planner.UpdateAssignments(new([
             new(guest, Convention.Start.Value, hallOne.Id, "assigned"),

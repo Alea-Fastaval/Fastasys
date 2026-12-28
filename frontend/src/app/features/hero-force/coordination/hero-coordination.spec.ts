@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { NgModel } from '@angular/forms';
 import { TranslationService } from '@shared/services';
 import { assert, describe, expect, it } from 'vitest';
 import { HeroCoordinationComponent } from './hero-coordination';
@@ -12,7 +14,20 @@ const shifts = [
   { id: 2, title: 'Tea', maxParticipants: 2, availabilityCategoryId: null, categoryName: 'Legacy' },
 ].map(row => ({ ...row, startTime: '2027-03-25T10:00:00Z', endTime: '2027-03-25T12:00:00Z' }));
 
-function fixture(empty = false) {
+const request = {
+  id: 8,
+  organizerAreaId: 2,
+  title: 'Decorate',
+  description: 'Prepare Ottofest',
+  meetingPlace: 'Hall A',
+  start: '2027-03-28T13:00:00Z',
+  end: '2027-03-28T16:00:00Z',
+  arrival: '2027-03-28T12:45:00Z',
+  requestedParticipants: 5,
+  revision: 1,
+};
+
+function fixture(empty = false, withRequest = false) {
   TestBed.configureTestingModule({
     imports: [HeroCoordinationComponent],
     providers: [
@@ -30,6 +45,8 @@ function fixture(empty = false) {
   http.expectOne({ method: 'GET', url: base }).flush({
     categories: [{ id: 7, nameDanish: 'Kaffe', nameEnglish: 'Cafe' }],
     shifts: empty ? [] : shifts,
+    requests: withRequest ? [request] : [],
+    areas: withRequest ? [{ id: 2, nameDanish: 'Ottofest', nameEnglish: 'Ottofest', isArchived: false }] : [],
     availability: empty
       ? []
       : [{ participantId: 3, name: 'Taylor', categoryId: null, date: '2027-03-25', period: 'Morning' }],
@@ -68,11 +85,16 @@ describe('Hero Force coordination', () => {
     page.querySelector<HTMLButtonElement>('button[aria-label$=": Tea"]')?.click();
     component.detectChanges();
     await component.whenStable();
-    const id = page.querySelector<HTMLInputElement>('input[name=participantId]');
-    assert(id);
-    id.value = '3';
-    id.dispatchEvent(new Event('input'));
-    id.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    http.expectOne({ method: 'GET', url: base + '/shifts/2/candidates' }).flush([{ participantId: 3, name: 'Taylor' }]);
+    component.detectChanges();
+    await component.whenStable();
+    const search = page.querySelector<HTMLInputElement>('input[name=candidateSearch]');
+    assert(search);
+    search.value = 'Taylor';
+    search.dispatchEvent(new Event('input'));
+    const candidate = component.debugElement.query(By.css('app-select[name=volunteer]')).injector.get(NgModel);
+    candidate.viewToModelUpdate(3);
+    search.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     const request = http.expectOne({ method: 'PUT', url: base + '/shifts/2/assignments' });
     expect(request.request.body).toEqual({ participantId: 3 });
     request.flush({ code: 'overlap' }, { status: 409, statusText: 'Conflict' });
@@ -138,6 +160,44 @@ describe('Hero Force coordination', () => {
     component.detectChanges();
     expect(page.textContent).toContain('Updated legacy');
     expect(page.textContent).toContain('1 / 1');
+    http.verify();
+  });
+  it('plans fewer helpers than requested without changing the staffing request', async () => {
+    const { component, http, page } = fixture(false, true);
+    const panel = page.querySelector('app-staffing-requests');
+    assert(panel);
+    expect(panel.textContent).toContain('Decorate');
+    expect(panel.textContent).toContain('heroCoordination.unplanned');
+    expect(panel.textContent).toContain('2027-03-28 14:45');
+    const plan = Array.from(panel.querySelectorAll<HTMLButtonElement>('button')).find(
+      button => button.textContent?.trim() === 'heroCoordination.planRequest',
+    );
+    assert(plan);
+    plan.click();
+    component.detectChanges();
+    await component.whenStable();
+    const category = component.debugElement.query(By.css('app-select[name=planCategory]')).injector.get(NgModel);
+    category.viewToModelUpdate(7);
+    const capacity = panel.querySelector<HTMLInputElement>('input[name=planCapacity]');
+    assert(capacity);
+    expect(capacity.value).toBe('5');
+    capacity.value = '4';
+    capacity.dispatchEvent(new Event('input'));
+    capacity.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    const saved = http.expectOne({ method: 'POST', url: base + '/requests/8/shifts' });
+    expect(saved.request.body).toEqual({ categoryId: 7, capacity: 4, revision: 1 });
+    saved.flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne({ method: 'GET', url: base }).flush({
+      categories: [{ id: 7, nameDanish: 'Kaffe', nameEnglish: 'Cafe' }],
+      requests: [request],
+      areas: [{ id: 2, nameDanish: 'Ottofest', nameEnglish: 'Ottofest', isArchived: false }],
+      shifts: [{ ...shifts[0], staffingRequestId: 8, maxParticipants: 4, usesTaskStart: true }],
+      availability: [],
+      assignments: [{ shiftId: 1, participantId: 4, name: 'Bill' }],
+    });
+    component.detectChanges();
+    const cells = Array.from(panel.querySelectorAll('tbody tr td')).map(cell => cell.textContent?.trim());
+    expect(cells.slice(2, 6)).toEqual(['5', '4', '1', '3']);
     http.verify();
   });
 });

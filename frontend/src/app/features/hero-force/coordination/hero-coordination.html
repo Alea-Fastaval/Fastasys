@@ -14,6 +14,24 @@
   <p role="alert">{{ 'heroCoordination.' + error() | translate }}</p>
   } @if (data(); as overview) {
   <app-card [title]="'heroCoordination.shifts' | translate">
+    <div class="form-grid">
+      <label class="field"
+        >{{ 'heroCoordination.area' | translate }}
+        <app-select [ngModel]="shiftArea()" (ngModelChange)="shiftArea.set($event)">
+          <app-select-option [value]="null" [label]="'heroCoordination.any' | translate" />
+          @for (area of overview.areas ?? []; track area.id) {
+          <app-select-option
+            [value]="area.id"
+            [label]="i18n.currentLang() === 'en' ? area.nameEnglish || area.nameDanish : area.nameDanish"
+          />
+          }
+        </app-select>
+      </label>
+      <label class="field"
+        >{{ 'heroCoordination.dateFilter' | translate }}
+        <app-input type="date" [ngModel]="shiftDay()" (ngModelChange)="shiftDay.set($event)" />
+      </label>
+    </div>
     <app-checkbox class="inline" [ngModel]="vacanciesOnly()" (ngModelChange)="vacanciesOnly.set($event)">
       {{ 'heroCoordination.vacanciesOnly' | translate }}
     </app-checkbox>
@@ -36,16 +54,24 @@
       <ng-template #tableBody>
         @for (row of shiftTable.displayedRows; track row.id) {
         <tr>
-          <td>{{ row.title }}<br />{{ categoryName(row.availabilityCategoryId, row.categoryName) }}</td>
-          <td>{{ time(row.startTime).replace('T', ' ') }} – {{ time(row.endTime).replace('T', ' ') }}</td>
+          <td>
+            {{ row.title }}<br />{{ categoryName(row.availabilityCategoryId, row.categoryName) }} @if (row.meetingPlace)
+            { <br />{{ row.meetingPlace }} }
+          </td>
+          <td>
+            {{ time(row.startTime).replace('T', ' ') }} – {{ time(row.endTime).replace('T', ' ') }} @if
+            (row.arrivalTime) { <br />{{ 'heroCoordination.arrival' | translate }}: {{
+            time(row.arrivalTime).replace('T', ' ') }} }
+          </td>
           <td>{{ assigned().get(row.id)?.length || 0 }} / {{ row.maxParticipants }}</td>
           <td>{{ remaining(row) }}</td>
           <td>
             <app-button
               size="small"
-              [ariaLabel]="('heroCoordination.people' | translate) + ': ' + row.title"
-              (click)="selected.set(row.id); participantId = null"
-              >{{ 'heroCoordination.people' | translate }}</app-button
+              [ariaLabel]="((row.usesTaskStart ? 'heroCoordination.planAssignment' : 'heroCoordination.people') | translate) + ': ' + row.title"
+              (click)="selectShift(row)"
+              >{{ (row.usesTaskStart ? 'heroCoordination.planAssignment' : 'heroCoordination.people') | translate
+              }}</app-button
             >
           </td>
           <td>
@@ -78,17 +104,26 @@
       }
       <form (ngSubmit)="assign()">
         <label class="field"
+          >{{ 'heroCoordination.searchParticipants' | translate }}
+          <app-input
+            [ngModel]="candidateSearch()"
+            (ngModelChange)="candidateSearch.set($event)"
+            name="candidateSearch"
+          />
+        </label>
+        @if (candidatesLoading()) {
+        <p role="status">{{ 'heroCoordination.loading' | translate }}</p>
+        } @if (candidatesFailed()) {
+        <p role="alert">{{ 'heroCoordination.loadFailed' | translate }}</p>
+        }
+        <label class="field"
           >{{ 'heroCoordination.chooseVolunteer' | translate }}
           <app-select name="volunteer" [(ngModel)]="participantId">
             <app-select-option [value]="null" [label]="'heroCoordination.choose' | translate" />
-            @for (person of volunteers(); track person.participantId) {
+            @for (person of filteredCandidates(); track person.participantId) {
             <app-select-option [value]="person.participantId" label="{{ person.name }} (#{{ person.participantId }})" />
             }
           </app-select>
-        </label>
-        <label class="field"
-          >{{ 'heroCoordination.participantId' | translate }}
-          <app-input name="participantId" type="number" min="1" [(ngModel)]="participantId" />
         </label>
         <app-button type="submit" appearance="primary" [disabled]="saving() || !participantId || remaining(row) === 0">
           {{ 'heroCoordination.assign' | translate }}
@@ -127,6 +162,8 @@
       </ng-template>
     </app-table>
   </app-card>
+
+  <app-staffing-requests [overview]="overview" (changed)="load()" />
 
   <div class="form-grid">
     <app-card [title]="'heroCoordination.newCategory' | translate">
@@ -179,6 +216,12 @@
             [(ngModel)]="ends"
             required
         /></label>
+        @if (!editing() || editing()?.usesTaskStart) {
+        <label class="field"
+          >{{ 'heroCoordination.meetingPlace' | translate }}
+          <app-input name="meetingPlace" maxlength="120" [(ngModel)]="meetingPlace" required />
+        </label>
+        }
         <label class="field"
           >{{ 'heroCoordination.capacity' | translate }}<app-input
             name="capacity"
@@ -191,7 +234,7 @@
         <app-button
           type="submit"
           appearance="primary"
-          [disabled]="saving() || !title.trim() || (categoryId === null && (!editing() || editing()?.availabilityCategoryId !== null)) || !starts || !ends || capacity < 1 || capacity > 200"
+          [disabled]="saving() || (editing()?.staffingRequestId && !meetingPlace.trim()) || !title.trim() || (categoryId === null && (!editing() || editing()?.availabilityCategoryId !== null)) || !starts || !ends || capacity < 1 || capacity > 200"
           >{{ 'heroCoordination.save' | translate }}</app-button
         >
         @if (editing()) {

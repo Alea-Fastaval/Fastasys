@@ -1,5 +1,5 @@
 import { Component, OnInit, signal, inject, computed } from '@angular/core';
-import { RunApi } from '@features/activities/public-api';
+import { RunApi, heroConflictDetails } from '@features/activities/public-api';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CreateRunSeatDto, RUN_SEAT_ROLES, Run, RunSeatRole } from '@shared/types';
@@ -27,6 +27,7 @@ export class RunDetailComponent implements OnInit {
   public readonly run = signal<Run | null>(null);
   public readonly notFound = signal(false);
   public readonly busy = signal(false);
+  public readonly heroBlockers = signal<string[]>([]);
 
   public participantId: number | null = null;
   public role: RunSeatRole | null = null;
@@ -57,6 +58,7 @@ export class RunDetailComponent implements OnInit {
       return;
 
     const dto: CreateRunSeatDto = { participantId: this.participantId, role: this.role };
+    this.heroBlockers.set([]);
     this.busy.set(true);
     this.runApi.addSeat(run.id, dto).subscribe({
       next: updated => {
@@ -65,7 +67,12 @@ export class RunDetailComponent implements OnInit {
         this.role = null;
         this.busy.set(false);
       },
-      error: () => this.fail('participantAddFailed'),
+      error: error => {
+        this.heroBlockers.set(heroConflictDetails(error));
+        if (this.heroBlockers().length) {
+          this.busy.set(false);
+        } else this.fail('participantAddFailed');
+      },
     });
   }
 

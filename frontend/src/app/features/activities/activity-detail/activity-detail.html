@@ -15,7 +15,16 @@
     } }
   </header>
 
-  @if (message(); as m) {
+  @if (heroBlockers().length && !assignment()) {
+  <section role="alert">
+    <strong>{{ 'activities.messages.heroShiftOverlap' | translate }}</strong>
+    <ul>
+      @for (blocker of heroBlockers(); track $index) {
+      <li>{{ blocker }}</li>
+      }
+    </ul>
+  </section>
+  } @if (message(); as m) {
   <app-notification [variant]="m.type" [message]="m.key | translate" />
   } @if (notFound()) {
   <p class="page-message error" role="alert">{{ 'activities.messages.notFound' | translate }}</p>
@@ -561,7 +570,13 @@
       <p class="assignment-error" role="status">{{ 'activities.detailFlow.assignment.noAvailableTeam' | translate }}</p>
       } @if (assignmentError(); as error) {
       <p class="assignment-error" role="alert">{{ error | translate }}</p>
-      }
+      @if (heroBlockers().length) {
+      <ul>
+        @for (blocker of heroBlockers(); track $index) {
+        <li>{{ blocker }}</li>
+        }
+      </ul>
+      } }
       <div class="assignment-actions">
         <div class="assignment-role-actions">
           <app-button

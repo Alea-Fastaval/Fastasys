@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Workflows.Programme;
 using Fastasys.ApiService.Modules.Activities.Seats;
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -28,7 +29,7 @@ public class ParticipantSeatsControllerTests
     }
 
     private static ParticipantSeatsController CreateController(FastasysDbContext db) =>
-        new(db, NullLogger<ParticipantSeatsController>.Instance);
+        new(db, NullLogger<ParticipantSeatsController>.Instance, ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(db));
 
     private static T Ok<T>(ActionResult<T> result) =>
         Assert.IsAssignableFrom<T>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);

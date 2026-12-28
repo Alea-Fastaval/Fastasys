@@ -1,0 +1,149 @@
+<app-card [title]="'heroCoordination.staffingRequests' | translate">
+  @if (error()) {
+  <p role="alert">{{ 'heroCoordination.' + error() | translate }}</p>
+  }
+  <div class="form-grid">
+    <label class="field"
+      >{{ 'heroCoordination.area' | translate }}
+      <app-select [ngModel]="areaFilter()" (ngModelChange)="areaFilter.set($event)">
+        <app-select-option [value]="null" [label]="'heroCoordination.any' | translate" />
+        @for (area of overview().areas ?? []; track area.id) {
+        <app-select-option [value]="area.id" [label]="areaName(area.id)" />
+        }
+      </app-select>
+    </label>
+    <label class="field"
+      >{{ 'heroCoordination.dateFilter' | translate }}
+      <app-input type="date" [ngModel]="dayFilter()" (ngModelChange)="dayFilter.set($event)" />
+    </label>
+  </div>
+  <app-checkbox [ngModel]="missingOnly()" (ngModelChange)="missingOnly.set($event)"
+    >{{ 'heroCoordination.missingOnly' | translate }}</app-checkbox
+  >
+  <app-table
+    #requestTable="fastasysTable"
+    [data]="rows()"
+    [noResult]="'heroCoordination.noRequests' | translate"
+    size="small"
+  >
+    <ng-template #tableHead>
+      <tr>
+        <th scope="col">{{ 'heroCoordination.shift' | translate }}</th>
+        <th scope="col">{{ 'heroCoordination.period' | translate }}</th>
+        <th scope="col">{{ 'heroCoordination.requested' | translate }}</th>
+        <th scope="col">{{ 'heroCoordination.planned' | translate }}</th>
+        <th scope="col">{{ 'heroCoordination.assigned' | translate }}</th>
+        <th scope="col">{{ 'heroCoordination.vacancies' | translate }}</th>
+        <th scope="col">{{ 'heroCoordination.actions' | translate }}</th>
+      </tr>
+    </ng-template>
+    <ng-template #tableBody>
+      @for (row of requestTable.displayedRows; track row.request.id) {
+      <tr>
+        <td>
+          <strong>{{ row.request.title }}</strong><br />{{ areaName(row.request.organizerAreaId) }}<br />{{
+          row.request.meetingPlace }}<br />{{ row.request.description }}
+        </td>
+        <td>
+          {{ time(row.request.start).replace('T',' ') }} – {{ time(row.request.end).replace('T',' ') }}<br />
+          {{ 'heroCoordination.arrival' | translate }}: {{ time(row.request.arrival).replace('T', ' ') }}
+        </td>
+        <td>{{ row.request.requestedParticipants }}</td>
+        <td>{{ row.planned === 0 ? ('heroCoordination.unplanned' | translate) : row.planned }}</td>
+        <td>{{ row.assigned }}</td>
+        <td>{{ row.vacant }}</td>
+        <td>
+          <app-button size="small" [disabled]="saving()" (click)="edit(row.request)"
+            >{{ 'heroCoordination.editRequest' | translate }}</app-button
+          >
+          <app-button size="small" [disabled]="saving()" (click)="plan(row.request)"
+            >{{ 'heroCoordination.planRequest' | translate }}</app-button
+          >
+          @if (row.planned === 0) {
+          <app-button size="small" [disabled]="saving()" (click)="remove(row.request)"
+            >{{ 'heroCoordination.remove' | translate }}</app-button
+          >
+          }
+        </td>
+      </tr>
+      }
+    </ng-template>
+  </app-table>
+  @if (planning(); as request) {
+  <h3>{{ 'heroCoordination.planRequest' | translate }}: {{ request.title }}</h3>
+  <form (ngSubmit)="savePlan()">
+    <label class="field"
+      >{{ 'heroCoordination.category' | translate }}
+      <app-select name="planCategory" [(ngModel)]="categoryId">
+        <app-select-option [value]="null" [label]="'heroCoordination.choose' | translate" />
+        @for (category of overview().categories; track category.id) {
+        <app-select-option
+          [value]="category.id"
+          [label]="i18n.currentLang() === 'en' ? category.nameEnglish || category.nameDanish : category.nameDanish"
+        />
+        }
+      </app-select>
+    </label>
+    <label class="field"
+      >{{ 'heroCoordination.capacity' | translate }}
+      <app-input name="planCapacity" type="number" min="1" max="200" [(ngModel)]="capacity" required />
+    </label>
+    <app-button
+      type="submit"
+      appearance="primary"
+      [disabled]="saving() || categoryId === null || capacity < 1 || capacity > 200"
+      >{{ 'heroCoordination.save' | translate }}</app-button
+    >
+    <app-button [disabled]="saving()" (click)="planning.set(null)"
+      >{{ 'heroCoordination.cancelEdit' | translate }}</app-button
+    >
+  </form>
+  }
+  <h3>{{ (editing() ? 'heroCoordination.editRequest' : 'heroCoordination.newRequest') | translate }}</h3>
+  <form (ngSubmit)="save()">
+    <div class="form-grid">
+      <label class="field"
+        >{{ 'heroCoordination.area' | translate }}
+        <app-select name="requestArea" [(ngModel)]="areaId">
+          <app-select-option [value]="null" [label]="'heroCoordination.choose' | translate" />
+          @for (area of overview().areas ?? []; track area.id) { @if (!area.isArchived || area.id ===
+          editing()?.organizerAreaId) {
+          <app-select-option [value]="area.id" [label]="areaName(area.id)" />
+          } }
+        </app-select>
+      </label>
+      <label class="field"
+        >{{ 'heroCoordination.shift' | translate }}
+        <app-input name="requestTitle" maxlength="120" [(ngModel)]="title" required />
+      </label>
+      <label class="field"
+        >{{ 'heroCoordination.description' | translate }}
+        <app-input name="requestDescription" maxlength="500" [(ngModel)]="description" required />
+      </label>
+      <label class="field"
+        >{{ 'heroCoordination.meetingPlace' | translate }}
+        <app-input name="requestPlace" maxlength="120" [(ngModel)]="place" required />
+      </label>
+      <label class="field"
+        >{{ 'heroCoordination.starts' | translate }}
+        <app-input name="requestStart" type="datetime-local" [(ngModel)]="start" required />
+      </label>
+      <label class="field"
+        >{{ 'heroCoordination.ends' | translate }}
+        <app-input name="requestEnd" type="datetime-local" [(ngModel)]="end" required />
+      </label>
+      <label class="field"
+        >{{ 'heroCoordination.requested' | translate }}
+        <app-input name="requestCount" type="number" min="1" max="200" [(ngModel)]="count" required />
+      </label>
+    </div>
+    <app-button
+      type="submit"
+      appearance="primary"
+      [disabled]="saving() || areaId === null || !title.trim() || !description.trim() || !place.trim() || !start || !end || count < 1 || count > 200"
+      >{{ 'heroCoordination.save' | translate }}</app-button
+    >
+    @if (editing()) {
+    <app-button [disabled]="saving()" (click)="clear()">{{ 'heroCoordination.cancelEdit' | translate }}</app-button> }
+  </form>
+</app-card>

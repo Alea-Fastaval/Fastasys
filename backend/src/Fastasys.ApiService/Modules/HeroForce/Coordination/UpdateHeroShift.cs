@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using System.Data;
+using Fastasys.ApiService.Modules.HeroForce.Domain;
+using Fastasys.ApiService.Workflows.Programme;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -14,14 +15,15 @@ public sealed record HeroShiftValues(
     string Title,
     DateTimeOffset Start,
     DateTimeOffset End,
-    int Capacity
+    int Capacity,
+    string? MeetingPlace = null
 );
 
 public sealed record UpdateHeroShiftRequest([Required] HeroShiftValues Expected, [Required] HeroShiftValues Shift);
 
-public enum ShiftUpdateOutcome { Updated, NotFound, Invalid, Full, Overlap, Retry }
+public enum ShiftUpdateOutcome { Updated, NotFound, Invalid, Full, Overlap, NotAttending, Retry }
 
-public sealed class UpdateHeroShift(FastasysDbContext db, IActivityBusyPeriods busyPeriods, IParticipantEligibility participants)
+public sealed class UpdateHeroShift(FastasysDbContext db, IActivityBusyPeriods busyPeriods, IParticipantEligibility participants, HeroShiftAttendance attendance, ProgrammeConflicts conflicts)
 {
     public async Task<ShiftUpdateOutcome> ExecuteAsync(int shiftId, UpdateHeroShiftRequest request, CancellationToken ct)
     {
@@ -30,9 +32,7 @@ public sealed class UpdateHeroShift(FastasysDbContext db, IActivityBusyPeriods b
         if (input.End <= input.Start || input.Capacity is < 1 or > 200 || title.Length is < 1 or > 120)
             return ShiftUpdateOutcome.Invalid;
 
-        await using var tx = db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
-            : null;
+        await using var tx = await ProgrammeWriteLock.AcquireAsync(db, ct);
         try
         {
             var shift = await db.HeroForceShifts.Include(s => s.Category).SingleOrDefaultAsync(s => s.Id == shiftId, ct);
@@ -40,7 +40,8 @@ public sealed class UpdateHeroShift(FastasysDbContext db, IActivityBusyPeriods b
                 return ShiftUpdateOutcome.NotFound;
 
             var current = new HeroShiftValues(shift.Category.AvailabilityCategoryId, shift.Title,
-                new DateTimeOffset(shift.StartTime, TimeSpan.Zero), new DateTimeOffset(shift.EndTime, TimeSpan.Zero), shift.MaxParticipants);
+                new DateTimeOffset(shift.StartTime, TimeSpan.Zero), new DateTimeOffset(shift.EndTime, TimeSpan.Zero), shift.MaxParticipants,
+                string.IsNullOrEmpty(shift.MeetingPlace) ? null : shift.MeetingPlace);
             if (current != request.Expected)
                 return ShiftUpdateOutcome.Retry;
             if (input.CategoryId is null && current.CategoryId is not null)
@@ -53,13 +54,22 @@ public sealed class UpdateHeroShift(FastasysDbContext db, IActivityBusyPeriods b
 
             var start = input.Start.UtcDateTime;
             var end = input.End.UtcDateTime;
-            if (start != shift.StartTime || end != shift.EndTime)
+            var timingChanged = start != shift.StartTime || end != shift.EndTime;
+            if ((shift.UsesTaskStart || timingChanged) && !HeroShiftTiming.IsValid(start, end))
+                return ShiftUpdateOutcome.Invalid;
+            if (shift.StaffingRequestId.HasValue && input.MeetingPlace?.Trim().Length is not (>= 1 and <= 120))
+                return ShiftUpdateOutcome.Invalid;
+            if (timingChanged)
             {
+                var attending = (await attendance.ReadAsync(start, ct)).ToHashSet();
                 foreach (var id in assignedIds)
                 {
                     if (!await participants.IsActiveAsync(id, ct))
                         continue;
-                    if (await HeroShiftConflicts.HasOverlapAsync(db, busyPeriods, id, shiftId, start, end, ct))
+                    if (!attending.Contains(id))
+                        return ShiftUpdateOutcome.NotAttending;
+                    if (await HeroShiftConflicts.HasOverlapAsync(conflicts, busyPeriods, id, shiftId,
+                        HeroShiftTiming.Arrival(start), end, ct))
                         return ShiftUpdateOutcome.Overlap;
                 }
             }
@@ -76,8 +86,10 @@ public sealed class UpdateHeroShift(FastasysDbContext db, IActivityBusyPeriods b
 
             shift.Title = title;
             shift.StartTime = start;
+            if (timingChanged) shift.UsesTaskStart = true;
             shift.EndTime = end;
             shift.MaxParticipants = input.Capacity;
+            if (input.MeetingPlace is { } place && place.Trim().Length <= 120) shift.MeetingPlace = place.Trim();
             await db.SaveChangesAsync(ct);
             if (tx is not null)
                 await tx.CommitAsync(ct);

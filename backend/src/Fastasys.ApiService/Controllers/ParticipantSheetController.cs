@@ -1,5 +1,6 @@
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.Lodging.Contracts;
+using Fastasys.ApiService.Modules.HeroForce.Contracts;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
@@ -25,7 +26,7 @@ public record ParticipantSheetDto(
 public record SheetActivityDto(string Title, string TitleEnglish, RunSeatRole Role, int RunNumber,
     DateTime StartsAt, DateTime EndsAt, string? MeetingRoom, string RunRoom);
 
-public record SheetHeroShiftDto(string Title, DateTime StartsAt, DateTime EndsAt);
+public record SheetHeroShiftDto(string Title, DateTime StartsAt, DateTime EndsAt, DateTime? Arrival, string MeetingPlace);
 
 public record SheetTicketDto(string Name, string Group, DateOnly Day, bool IsAllConvention);
 
@@ -44,7 +45,7 @@ public record SheetWearVariantDto(string Name, string NameEnglish);
 [Authorize(Policy = "ParticipantManagement")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/participants/{participantId:int}/sheet")]
-public class ParticipantSheetController(FastasysDbContext db, ILodgingReadFacts lodgingFacts) : ControllerBase
+public class ParticipantSheetController(FastasysDbContext db, ILodgingReadFacts lodgingFacts, IHeroShiftFacts heroFacts) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<ParticipantSheetDto>> Get(int participantId, CancellationToken ct)
@@ -98,11 +99,8 @@ public class ParticipantSheetController(FastasysDbContext db, ILodgingReadFacts 
             .OrderBy(row => row.activity.StartsAt).ThenBy(row => row.RunId).ThenBy(row => row.SeatNumber)
             .Select(row => row.activity).ToList();
 
-        var heroShifts = await db.HeroForceShiftParticipants.AsNoTracking()
-            .Where(assignment => assignment.ParticipantId == participantId)
-            .OrderBy(assignment => assignment.Shift.StartTime).ThenBy(assignment => assignment.ShiftId)
-            .Select(assignment => new SheetHeroShiftDto(assignment.Shift.Title, assignment.Shift.StartTime, assignment.Shift.EndTime))
-            .ToListAsync(ct);
+        var heroShifts = (await heroFacts.ReadParticipantShiftsAsync(participantId, ct))
+            .Select(shift => new SheetHeroShiftDto(shift.Title, shift.Start, shift.End, shift.Arrival, shift.MeetingPlace)).ToArray();
 
         var ticketRows = await db.ParticipantTickets.AsNoTracking()
             .Where(ticket => ticket.ParticipantId == participantId)

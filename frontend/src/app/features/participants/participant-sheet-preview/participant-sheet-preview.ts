@@ -35,7 +35,7 @@ interface ParticipantSheet {
   messageToParticipant: string;
   isBasedOnStaffCheckIn: boolean;
   activities: SheetActivity[];
-  heroShifts: { title: string; startsAt: string; endsAt: string }[];
+  heroShifts: { title: string; startsAt: string; endsAt: string; arrival?: string | null; meetingPlace?: string }[];
   tickets: SheetTicket[];
   lodging?: { date: string; room: string }[];
   meals: (LocalizedName & {

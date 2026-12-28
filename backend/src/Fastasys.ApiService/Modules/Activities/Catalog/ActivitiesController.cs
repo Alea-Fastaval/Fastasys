@@ -6,6 +6,7 @@ using Fastasys.ApiService.Modules.Activities.Karma;
 using Fastasys.ApiService.Modules.Activities.Authorization;
 using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Fastasys.ApiService.Security;
+using Fastasys.ApiService.Workflows.Programme;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -96,7 +97,7 @@ public record UpdateActivityKarmaDto(KarmaType? KarmaType);
 [Route("api/[controller]")]
 [Authorize(Policy = "ActivityView")]
 [AuditChanges]
-public partial class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesController> logger, KarmaService karma, IRoomBookingFacts roomFacts, IActivityScheduleReferences references)
+public partial class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesController> logger, KarmaService karma, IRoomBookingFacts roomFacts, IActivityScheduleReferences references, ProgrammeConflicts programmeConflicts)
     : ControllerBase
 {
     public const int MaxTextLength = 256;
