@@ -6,7 +6,7 @@ import { Icon, RadioChoice, RadioGroup, Button, Select, SelectChoice, Table, Bad
 import { ACTIVITY_TYPES, ActivityType, RunSummary } from '@shared/types';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { toConventionLocalInput } from '@shared/utils';
-import { QueryParamsService, TranslationService } from '@shared/services';
+import { QueryParamsService, TranslationService, UnknownQueryParamError } from '@shared/services';
 
 // The "Alle" choice of the type filter. It is what the list shows when the URL has no ?type=.
 export const ALL_TYPES = 'All';
@@ -99,6 +99,11 @@ export class RunsComponent implements OnInit {
   private readonly translation = inject(TranslationService);
   protected readonly day = this.query.text('day');
   protected readonly room = this.query.text('room');
+  protected readonly activityId = this.query.parsed('activityId', value => {
+    const id = Number(value);
+    if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(id)) throw new UnknownQueryParamError('activityId', value);
+    return id;
+  });
   protected readonly error = signal(false);
   private readonly type = this.query.oneOf('type', ACTIVITY_TYPES);
   private readonly sortColumn = this.query.oneOf('sort', RUN_SORT_COLUMNS);
@@ -119,7 +124,9 @@ export class RunsComponent implements OnInit {
   public readonly sort = computed(() => toRunSort(this.sortColumn(), this.sortDirection()));
   public readonly visibleRuns = computed(() =>
     sortRuns(
-      filterByDateAndRoom(filterByType(this.runs() ?? [], this.typeFilter()), this.day(), this.room()),
+      filterByDateAndRoom(filterByType(this.runs() ?? [], this.typeFilter()), this.day(), this.room()).filter(
+        run => this.activityId() === null || run.activityId === this.activityId(),
+      ),
       this.sort(),
     ),
   );
@@ -127,6 +134,18 @@ export class RunsComponent implements OnInit {
   protected readonly rooms = computed(() => {
     const rooms = new Map((this.runs() ?? []).map(run => [String(run.roomId), run.roomName]));
     return [...rooms].sort((a, b) => collator.compare(a[1], b[1]));
+  });
+  protected readonly activities = computed(() => {
+    const activities = new Map((this.runs() ?? []).map(run => [run.activityId, run.activityTitle]));
+    const counts = new Map<string, number>();
+    for (const title of activities.values()) counts.set(title, (counts.get(title) ?? 0) + 1);
+    return [...activities]
+      .sort((a, b) => collator.compare(a[1], b[1]) || a[0] - b[0])
+      .map(([id, title]) => ({ id, label: (counts.get(title) ?? 0) > 1 ? `${title} (#${id})` : title }));
+  });
+  protected readonly selectedActivityWithoutRuns = computed(() => {
+    const id = this.activityId();
+    return id !== null && !this.activities().some(activity => activity.id === id) ? id : null;
   });
   // The unknown values that were removed from the URL, e.g. "type=rolle", or '' when there were none
   public readonly unknownQueryValues = computed(() =>
@@ -163,6 +182,10 @@ export class RunsComponent implements OnInit {
 
   protected filterByRoom(room: string | null): void {
     this.query.update({ room });
+  }
+
+  protected filterByActivity(activityId: number | null): void {
+    this.query.update({ activityId: activityId === null ? null : String(activityId) });
   }
 
   // The filter and the sorting live in the URL, so going back from a run returns to the same list

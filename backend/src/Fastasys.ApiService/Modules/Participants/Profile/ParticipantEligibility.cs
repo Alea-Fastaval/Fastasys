@@ -14,6 +14,26 @@ internal sealed class ParticipantEligibility(FastasysDbContext db) : IParticipan
         return person is null ? null : new(person.Id, person.DisplayName(), person.Category.Name, person.IsAnnulled, person.CheckedInAt != null);
     }
 
+    public async Task<IReadOnlyList<ParticipantIdentityMatch>> SearchIdentityAsync(string term, CancellationToken ct)
+    {
+        if (int.TryParse(term, out var participantId))
+        {
+            var match = await db.Participants.AsNoTracking().Where(p => p.Id == participantId)
+                .Select(p => new { p.Id, p.FirstName, p.LastName, p.Nickname }).SingleOrDefaultAsync(ct);
+            return match is null ? [] : [new(match.Id, Participant.DisplayName(match.FirstName, match.LastName, match.Nickname))];
+        }
+
+        if (term.Length < 2)
+            return [];
+
+        var search = term.ToLowerInvariant();
+        var matches = await db.Participants.AsNoTracking()
+            .Where(p => (p.FirstName + " " + p.LastName).ToLower().Contains(search) || p.Nickname.ToLower().Contains(search))
+            .OrderBy(p => p.FirstName).ThenBy(p => p.LastName).ThenBy(p => p.Id).Take(20)
+            .Select(p => new { p.Id, p.FirstName, p.LastName, p.Nickname }).ToListAsync(ct);
+        return matches.Select(p => new ParticipantIdentityMatch(p.Id, Participant.DisplayName(p.FirstName, p.LastName, p.Nickname))).ToList();
+    }
+
     public Task<bool> ExistsAsync(int participantId, CancellationToken ct) =>
         db.Participants.AnyAsync(p => p.Id == participantId, ct);
 

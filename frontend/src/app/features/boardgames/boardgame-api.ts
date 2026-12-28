@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Boardgame, BoardgameLoan, CheckoutBoardgameDto } from './boardgames.types';
+import { Boardgame, BoardgameLoan, CheckoutBoardgameDto, BoardgameBorrower } from './boardgames.types';
 
 @Injectable({ providedIn: 'root' })
 export class BoardgameApi {
@@ -14,6 +14,10 @@ export class BoardgameApi {
 
   public loans() {
     return this.http.get<BoardgameLoan[]>(this.endpoint + '/loans');
+  }
+
+  public borrowers(search: string) {
+    return this.http.get<BoardgameBorrower[]>(this.endpoint + '/borrowers', { params: { search } });
   }
 
   public checkout(id: number, input: CheckoutBoardgameDto) {
