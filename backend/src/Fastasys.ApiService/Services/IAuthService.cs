@@ -1,6 +1,9 @@
 namespace Fastasys.ApiService.Services;
 
-public record LoginDto(string Username, string Password);
+public record LoginDto(string Username, string Password, string? NewPassword = null);
+
+public sealed class TemporaryPasswordChangeRequiredException : Exception;
+public sealed class InvalidNewPasswordException : Exception;
 
 public record AuthResponseDto(
     string Token,

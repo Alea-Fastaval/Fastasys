@@ -12,7 +12,7 @@ public sealed class RoomsOwnershipMigrationPostgresTests
     [PostgresFact]
     public async Task AdoptionAndRollbackPreserveRoomAttributesAttachmentsAndMap()
     {
-        const string previousOwnership = "20261228171928_TransferWearOwnership";
+        const string previousOwnership = "20261228172500_TransferWearOwnership";
         var ct = TestContext.Current.CancellationToken;
         await using var database = await PostgresTestDatabase.CreateAsync(ct);
         await using var db = new FastasysDbContext(database.Options);

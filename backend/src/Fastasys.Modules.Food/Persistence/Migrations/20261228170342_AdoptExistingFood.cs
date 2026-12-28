@@ -13,7 +13,7 @@ namespace Fastasys.Modules.Food.Persistence.Migrations
                 BEGIN
                     IF NOT EXISTS (
                         SELECT 1 FROM "__EFMigrationsHistory"
-                        WHERE "MigrationId" = '20261228170340_TransferFoodOwnership'
+                        WHERE "MigrationId" = '20261228172400_TransferFoodOwnership'
                     ) THEN
                         RAISE EXCEPTION 'Apply the legacy Fastasys migrations before Food.';
                     END IF;

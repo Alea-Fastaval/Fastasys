@@ -13,7 +13,7 @@ namespace Fastasys.Modules.Wear.Persistence.Migrations
                 BEGIN
                     IF NOT EXISTS (
                         SELECT 1 FROM "__EFMigrationsHistory"
-                        WHERE "MigrationId" = '20261228171928_TransferWearOwnership'
+                        WHERE "MigrationId" = '20261228172500_TransferWearOwnership'
                     ) THEN
                         RAISE EXCEPTION 'Apply the legacy Fastasys migrations before Wear.';
                     END IF;

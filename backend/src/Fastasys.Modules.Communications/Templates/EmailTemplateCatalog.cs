@@ -81,9 +81,15 @@ internal static partial class EmailTemplateCatalog
     public static EmailTemplateText RenderPreview(EmailTemplateDefinition definition, string subject, string body)
     {
         var examples = definition.Placeholders.ToDictionary(p => p.Key, p => p.Example, StringComparer.Ordinal);
-        string Replace(string value) => PlaceholderPattern().Replace(value, match => examples[match.Groups[1].Value]);
+        // Preview values come exclusively from the versioned synthetic catalog.
+        return Render(subject, body, examples);
+    }
 
-        // This is plain text, never HTML. The values come from the versioned synthetic catalog, not user records.
+    public static EmailTemplateText Render(
+        string subject, string body, IReadOnlyDictionary<string, string> values)
+    {
+        string Replace(string value) => PlaceholderPattern().Replace(value,
+            match => values.GetValueOrDefault(match.Groups[1].Value, string.Empty));
         return new(Replace(subject), Replace(body));
     }
 
