@@ -100,8 +100,17 @@
       <div class="identity-heading">
         <p class="identity-id">#{{ p.id }}</p>
         <h1>{{ p.firstName }} {{ p.lastName }}</h1>
+        @if (p.nickname.trim()) {
+        <p class="identity-nickname"><span>{{ 'participants.fields.nickname' | translate }}:</span> {{ p.nickname }}</p>
+        }
         <div class="identity-badges">
-          @if (p.categoryName) {
+          @if (p.isUnder18) {
+          <app-badge variant="danger" class="under-18-banner">{{ 'participants.under18' | translate }}</app-badge>
+          } @if (p.canEdit && p.details?.adminNote?.trim()) {
+          <app-badge variant="warning" class="has-admin-note"
+            >{{ 'participants.detail.hasAdminNote' | translate }}</app-badge
+          >
+          } @if (p.categoryName) {
           <app-badge variant="primary">{{ p.categoryName }}</app-badge>
           } @if (p.details; as d) { @if (d.isAnnulled) {
           <app-badge variant="danger">{{ 'participants.messages.annulled' | translate }}</app-badge>
@@ -146,10 +155,6 @@
       }
     </div>
   </app-card>
-
-  @if (p.isUnder18) {
-  <p class="under-18-banner">{{ 'participants.under18' | translate }}</p>
-  }
 
   <div class="detail-grid">
     <div class="detail-main">
@@ -224,7 +229,7 @@
           </dl>
         </app-card>
         @if (p.details; as d) {
-        <app-participant-sleeping [places]="d.sleepingPlaces" />
+        <app-participant-sleeping [places]="d.sleepingPlaces" [preferredAreas]="d.sleepingAreas" />
         }
       </div>
 

@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
-import { ActivitySummary } from '@shared/types';
+import { ActivitySummary, RunSummary } from '@shared/types';
 import { ActivitiesComponent, filterActivities } from './activities';
 import { AuthService } from '@shared/services';
 import { Notifications } from '@shared/components/notification/notification';
@@ -72,11 +72,56 @@ describe('ActivitiesComponent', () => {
     expect(host.querySelector('tbody')?.textContent).toContain('Skjult spil');
     expect(host.querySelector('tbody')?.textContent).toContain('Hidden game');
     expect(host.querySelector('.activity-id')).toBeNull();
-    expect(host.querySelector('.activity-name a')).toBeNull();
+    expect(host.querySelector('.activity-name a')?.getAttribute('href')).toBe('/runs?activityId=7');
     expect(host.querySelector('.activity-name small')?.textContent?.trim()).toBe('(Hidden game)');
     expect(host.querySelector('.row-actions a')?.getAttribute('href')).toBe('/activities/7');
     expect(host.querySelector('.row-actions button')).toBeNull();
     expect(host.querySelectorAll('thead th')).toHaveLength(3);
+  });
+
+  it('opens the actual Runs page filtered to the clicked activity and retains its separate detail action', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/activities', ActivitiesComponent);
+    httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
+    httpMock
+      .expectOne('/api/activities')
+      .flush([{ id: 7, title: '20-Minute City', titleEnglish: '', type: 'Scenario' }]);
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const host = harness.routeNativeElement as HTMLElement;
+    const link = host.querySelector<HTMLAnchorElement>('.activity-name a');
+    expect(link?.textContent).toContain('20-Minute City');
+    expect(host.querySelector('.row-actions a')?.getAttribute('href')).toBe('/activities/7');
+    link?.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const run: RunSummary = {
+      id: 1,
+      activityId: 7,
+      activityTitle: '20-Minute City',
+      activityType: 'Scenario',
+      number: 1,
+      startTime: '2027-03-24T09:00:00Z',
+      endTime: '2027-03-24T11:00:00Z',
+      roomId: 1,
+      roomName: 'A1',
+      isCancelled: false,
+      needsPlayers: false,
+      needsGameMasters: false,
+    };
+    httpMock
+      .expectOne('/api/runs')
+      .flush([run, { ...run, id: 2, number: 2 }, { ...run, id: 3, activityId: 8, activityTitle: 'Other game' }]);
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/runs?activityId=7');
+    expect(
+      Array.from(harness.routeNativeElement?.querySelectorAll('tbody tr[data-run-id]') ?? []).map(row =>
+        row.getAttribute('data-run-id'),
+      ),
+    ).toEqual(['1', '2']);
   });
 
   it('uses different badge colors for board games and scenarios without changing their labels', async () => {

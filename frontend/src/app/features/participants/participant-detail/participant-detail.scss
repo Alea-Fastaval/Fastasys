@@ -137,14 +137,6 @@
 }
 
 // Under 18 on the convention's first day: coral with black text, like the previous system's check-in message
-.under-18-banner {
-  margin: 0 0 1rem;
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  background-color: coral;
-  color: #000;
-  font-weight: 600;
-}
 
 .under-18-tag {
   margin-left: 0.5rem;
@@ -311,4 +303,13 @@ dd.not-ported {
 .note.failed .note-box {
   background-color: var(--fs-danger-bg);
   transition: none;
+}
+
+.identity-nickname {
+  margin: 0 0 var(--fs-space-2);
+  overflow-wrap: anywhere;
+
+  span {
+    color: var(--fs-muted);
+  }
 }

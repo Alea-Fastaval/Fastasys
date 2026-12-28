@@ -27,6 +27,8 @@
     "currentRoom": "Nuværende lokale: {{room}} (kan ikke bookes på ny).",
     "teamDescription": "Find hold og deres spillelokaler for hver afvikling.",
     "searchActivities": "Søg efter aktivitet",
+    "selectedActivityWithoutRuns": "Valgt aktivitet (ingen hold)",
+    "viewActivityRuns": "Se hold for {{title}}",
     "loadActivitiesFailed": "Kunne ikke hente aktiviteterne.",
     "loadTeamsFailed": "Kunne ikke hente holdene.",
     "retry": "Prøv igen",
@@ -949,6 +951,7 @@
   },
   "participants": {
     "detail": {
+      "hasAdminNote": "Har interne adminnoter",
       "contactLanguage": "Kontakt og sprog",
       "organizerPractical": "Arrangør og praktisk",
       "registration": "Personlige oplysninger og tilmelding",
@@ -1159,7 +1162,6 @@
       "isAuthor": "Forfatter",
       "extraVouchers": "Extra vouchers",
       "activityLanguages": "Sprog (aktiviteter)",
-      "sleepingAreas": "Soveområde",
       "desiredHeroTasks": "Ønsket antal Heltetjanser",
       "desiredActivities": "Ønsket antal aktiviteter",
       "superGameMaster": "Super GM",
@@ -1227,6 +1229,7 @@
       "notReceived": "Ikke udleveret"
     },
     "sleeping": {
+      "preferredAreas": "Ønskede soveområder",
       "title": "Soveplads",
       "period": "Tidsrum",
       "room": "Sted",

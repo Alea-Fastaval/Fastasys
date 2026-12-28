@@ -26,5 +26,6 @@ export function sleepingDayText(instant: string): string {
 })
 export class ParticipantSleepingComponent {
   public readonly places = input.required<ParticipantSleepingPlace[] | null>();
+  public readonly preferredAreas = input<readonly string[]>([]);
   public readonly sleepingDayText = sleepingDayText;
 }
