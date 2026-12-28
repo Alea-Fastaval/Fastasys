@@ -1,4 +1,16 @@
 {
+  "boardgameCheckout": {
+    "action": "Udlån",
+    "title": "Udlån: {{game}}",
+    "cancel": "Annuller",
+    "searchLabel": "Find deltager på navn, kaldenavn eller deltagernummer",
+    "search": "Søg",
+    "borrower": "Vælg låner",
+    "noMatches": "Ingen deltagere fundet.",
+    "lookupFailed": "Deltageropslaget mislykkedes. Prøv igen.",
+    "alreadyLoaned": "Spillet er allerede udlånt. Luk vinduet og opdatér kataloget.",
+    "failed": "Udlånet kunne ikke gemmes. Kontrollér deltageren og prøv igen."
+  },
   "tagInput": {
     "add": "Tilføj",
     "remove": "Fjern {{tag}}",

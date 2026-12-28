@@ -23,3 +23,8 @@ export interface BoardgameLoan {
 export interface CheckoutBoardgameDto {
   participantId: number;
 }
+
+export interface BoardgameBorrower {
+  id: number;
+  name: string;
+}

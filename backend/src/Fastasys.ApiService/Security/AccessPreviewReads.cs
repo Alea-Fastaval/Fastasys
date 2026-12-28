@@ -23,6 +23,7 @@ internal static class AccessPreviewReads
         "AuthController.GetCurrentUser",
         "BoardgamesController.GetAll",
         "BoardgamesController.GetLoans",
+        "BoardgamesController.SearchBorrowers",
         "BoardgameVotingController.Results",
         "DashboardController.Get",
         "EmailTemplatesController.Get",
