@@ -3745,7 +3745,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ticket_categories");
+                    b.ToTable("ticket_categories", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.TicketType", b =>
@@ -3801,7 +3804,10 @@ namespace Fastasys.ApiService.Data.Migrations
 
                     b.HasIndex("TicketCategoryId");
 
-                    b.ToTable("ticket_types");
+                    b.ToTable("ticket_types", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
                 });
 
             modelBuilder.Entity("Fastasys.ApiService.Data.Entities.User", b =>

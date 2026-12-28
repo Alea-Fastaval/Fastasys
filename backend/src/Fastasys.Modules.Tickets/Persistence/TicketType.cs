@@ -55,14 +55,3 @@ public class TicketType
     // signup's own types (agreed 2026-12-06).
     public bool IsOfferedInSignup { get; set; } = true;
 }
-
-/// <summary>A ticket a participant has (the previous system: deltagere_indgang). A participant has a ticket type at most once.</summary>
-[Table("participant_tickets")]
-public class ParticipantTicket
-{
-    public int ParticipantId { get; set; }
-    public virtual Participant Participant { get; set; } = null!;
-
-    public int TicketTypeId { get; set; }
-    public virtual TicketType TicketType { get; set; } = null!;
-}

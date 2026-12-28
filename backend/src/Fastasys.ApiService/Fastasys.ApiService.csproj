@@ -13,6 +13,7 @@
     <ProjectReference Include="../Fastasys.Modules.Voting/Fastasys.Modules.Voting.csproj" />
     <ProjectReference Include="../Fastasys.Modules.OrganizerAreas/Fastasys.Modules.OrganizerAreas.csproj" />
     <ProjectReference Include="../Fastasys.Modules.Finance/Fastasys.Modules.Finance.csproj" />
+    <ProjectReference Include="../Fastasys.Modules.Tickets/Fastasys.Modules.Tickets.csproj" />
     <Using Include="Fastasys.Persistence" />
   </ItemGroup>
   <ItemGroup>

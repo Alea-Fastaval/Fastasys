@@ -368,8 +368,10 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
             signup.Property(s => s.Role).HasConversion<string>();
         });
 
+        modelBuilder.Entity<TicketCategory>().ToTable("ticket_categories", table => table.ExcludeFromMigrations());
         modelBuilder.Entity<TicketType>(type =>
         {
+            type.ToTable("ticket_types", table => table.ExcludeFromMigrations());
             type.Property(t => t.Kind).HasConversion<string>();
             type.HasOne(t => t.TicketCategory)
                 .WithMany()

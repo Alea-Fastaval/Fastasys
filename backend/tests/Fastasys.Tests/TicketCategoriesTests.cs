@@ -16,26 +16,21 @@ public class TicketCategoriesTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static FastasysDbContext CreateDb() =>
-        new(new DbContextOptionsBuilder<FastasysDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+    private static TicketTypesController Types(TicketCatalogTestDatabase database) =>
+        new(database.Api, Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24), End = new DateOnly(2027, 3, 28) }),
+            NullLogger<TicketTypesController>.Instance, new TicketCatalogOperations(database.Catalog));
 
-    private static TicketTypesController Types(FastasysDbContext db) =>
-        new(
-            db,
-            Options.Create(new ConventionOptions { Start = new DateOnly(2027, 3, 24), End = new DateOnly(2027, 3, 28) }),
-            NullLogger<TicketTypesController>.Instance
-        );
-
-    [Fact]
+    [PostgresFact]
     public async Task CategoryInUseWithoutSalesCannotBeDeletedAndArchivingPreservesTicketAndAllowsEdits()
     {
-        await using var db = CreateDb();
-        var categories = new TicketCategoriesController(db);
+        await using var database = await TicketCatalogTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
+        var categories = new TicketCategoriesController(new TicketCategoryOperations(database.Catalog));
         var created = await categories.Create(new("  Gæstekort  ", "Guest pass"), Ct);
         var category = Assert.IsType<TicketCategoryDto>(Assert.IsType<ObjectResult>(created.Result).Value);
         Assert.Equal("Gæstekort", category.NameDa);
 
-        var types = Types(db);
+        var types = Types(database);
         var dto = new CreateTicketTypeDto
         {
             Name = "Manuelt",
@@ -73,11 +68,12 @@ public class TicketCategoriesTests
         Assert.IsType<NoContentResult>(await categories.Delete(category.Id, Ct));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task CustomCategoryHasEditableLabelsButCannotAcquireASystemKind()
     {
-        await using var db = CreateDb();
-        var categories = new TicketCategoriesController(db);
+        await using var database = await TicketCatalogTestDatabase.CreateAsync(Ct);
+        var db = database.Api;
+        var categories = new TicketCategoriesController(new TicketCategoryOperations(database.Catalog));
         Assert.IsType<BadRequestObjectResult>((await categories.Create(new("", "Guest"), Ct)).Result);
         var created = await categories.Create(new("Sponsor", "Sponsor"), Ct);
         var id = Assert.IsType<TicketCategoryDto>(Assert.IsType<ObjectResult>(created.Result).Value).Id;
@@ -86,7 +82,7 @@ public class TicketCategoriesTests
         Assert.Equal("Hjælper", result.NameDa);
         Assert.Equal("Helper", result.NameEn);
 
-        var denied = await Types(db).Create(new CreateTicketTypeDto
+        var denied = await Types(database).Create(new CreateTicketTypeDto
         {
             Name = "Test",
             Price = 50,
