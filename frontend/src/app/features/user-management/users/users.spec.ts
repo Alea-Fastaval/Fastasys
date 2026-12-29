@@ -170,6 +170,7 @@ describe('UsersComponent', () => {
     component.saveUser();
     const create = httpMock.expectOne('/api/users');
     expect(create.request.body.sendWelcomeEmail).toBe(true);
+    expect(create.request.body.isActive).toBe(true);
     expect(create.request.body.password).toBe('');
     create.flush({ ...mockUsers[0], welcomeEmailStatus: 'failed' });
     httpMock.expectOne('/api/users').flush(mockUsers);
@@ -181,23 +182,41 @@ describe('UsersComponent', () => {
     expect(component.formUser.sendWelcomeEmail).toBe(true);
   });
 
-  it('disables welcome email for inactive accounts, requiring manual password creation', () => {
+  it('shows the activation switch only when editing a user', async () => {
     handleInit();
     httpMock.expectOne('/api/users').flush(mockUsers);
     httpMock.expectOne('/api/users/roles').flush(mockRoles);
     component.openCreateUserModal();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.body.querySelector('#users-firstName')).not.toBeNull();
+    expect(document.body.querySelector('app-switch')).toBeNull();
+
+    component.openEditUserModal(mockUsers[0]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.body.querySelector('app-switch button[role="switch"]')).not.toBeNull();
+  });
+
+  it('always creates active users, including when a manual password is selected', () => {
+    handleInit();
+    httpMock.expectOne('/api/users').flush(mockUsers);
+    httpMock.expectOne('/api/users/roles').flush(mockRoles);
+    component.openEditUserModal({ ...mockUsers[0], isActive: false });
+    component.openCreateUserModal();
+    expect(component.formUser.isActive).toBe(true);
     expect(component.formUser.sendWelcomeEmail).toBe(true);
 
     component.setAccountActive(false);
-    expect(component.formUser.sendWelcomeEmail).toBe(false);
-    component.setWelcomeEmail(true);
-    expect(component.formUser.sendWelcomeEmail).toBe(false);
+    expect(component.formUser.isActive).toBe(true);
+    expect(component.formUser.sendWelcomeEmail).toBe(true);
 
+    component.setWelcomeEmail(false);
     component.formUser.password = 'synthetic-manual-password';
     component.saveUser();
     const create = httpMock.expectOne('/api/users');
     expect(create.request.body.sendWelcomeEmail).toBe(false);
-    expect(create.request.body.isActive).toBe(false);
+    expect(create.request.body.isActive).toBe(true);
     create.flush(mockUsers[0]);
     httpMock.expectOne('/api/users').flush(mockUsers);
   });
