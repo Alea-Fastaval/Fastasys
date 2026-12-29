@@ -144,15 +144,17 @@
           <label for="users-firstName">{{ 'users.firstName' | translate }}</label>
           <app-input inputId="users-firstName" [(ngModel)]="formUser.firstName" name="firstName" required />
         </div>
+        @if (editingUserId() !== null) {
         <div class="account-switch">
           <app-switch
             [checked]="formUser.isActive"
-            [disabled]="editingUserId() !== null && editingUserId() === ownUserId()"
+            [disabled]="editingUserId() === ownUserId()"
             (checkedChange)="setAccountActive($event)"
           >
             {{ 'users.activeAccount' | translate }}
           </app-switch>
         </div>
+        }
       </div>
       <div class="form-row">
         <div class="form-field">
@@ -167,11 +169,7 @@
 
       @if (!editingUserId()) {
       <div class="form-section">
-        <app-checkbox
-          [checked]="!!formUser.sendWelcomeEmail"
-          [disabled]="!formUser.isActive"
-          (checkedChange)="setWelcomeEmail($event)"
-        >
+        <app-checkbox [checked]="!!formUser.sendWelcomeEmail" (checkedChange)="setWelcomeEmail($event)">
           {{ 'users.sendWelcomeEmail' | translate }}
         </app-checkbox>
       </div>
@@ -207,11 +205,7 @@
 
       <div class="modal-actions">
         <app-button appearance="quiet" (click)="closeUserModal()"> {{ 'common.cancel' | translate }} </app-button>
-        <app-button
-          appearance="primary"
-          type="submit"
-          [disabled]="!userForm.form.valid || creatingUser() || (!!formUser.sendWelcomeEmail && !formUser.isActive)"
-        >
+        <app-button appearance="primary" type="submit" [disabled]="!userForm.form.valid || creatingUser()">
           {{ (editingUserId() ? 'common.save' : 'common.create') | translate }}
         </app-button>
       </div>
