@@ -2764,6 +2764,9 @@
     },
     "bold": "Make selected text bold",
     "add": "Add",
+    "addCatalogueModule": "Add catalogue module",
+    "catalogueModuleElsewhere": "This catalogue module already exists on another page.",
+    "wearCatalogue": "Wear/Merch",
     "addSection": "Add section",
     "addItem": {
       "paragraph": "Add text element",

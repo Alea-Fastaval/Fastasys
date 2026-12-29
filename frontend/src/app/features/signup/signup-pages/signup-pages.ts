@@ -25,6 +25,7 @@ import { TranslationService } from '@shared/services';
 import { SignupFormPageSummary, SignupTexts, UpdateSignupFormPage } from '@shared/types';
 import {
   AddableItemType,
+  CatalogueModule,
   EditorItem,
   EditorNode,
   EditorPage,
@@ -35,6 +36,7 @@ import {
   addableItemTypes,
   advancedText,
   canMove,
+  catalogueModuleForPage,
   fieldText,
   findNode,
   fromDocument,
@@ -44,6 +46,7 @@ import {
   languages,
   levelOf,
   moveNode,
+  newCatalogueSection,
   newItem,
   newOption,
   newSection,
@@ -143,6 +146,15 @@ export class SignupPagesComponent implements OnInit {
   public readonly language = signal<LanguageView>('da');
   public readonly editorLanguages: readonly Lang[] = ['da', 'en'];
   public readonly lastSavedPage = signal<string | null>(null);
+  public readonly catalogueModule = computed(() => catalogueModuleForPage(this.currentKey()));
+  public readonly catalogueModuleElsewhere = computed(() => {
+    const module = this.catalogueModule();
+    return !!module && this.pages().some(page => page.key !== this.currentKey() && page.modules?.includes(module));
+  });
+  public readonly hasCatalogueModule = computed(() => {
+    const module = this.catalogueModule();
+    return !!module && this.current()?.page.sections.some(section => section.module === module);
+  });
   public readonly draftCount = computed(() => {
     const key = this.currentKey();
     return key ? Object.keys(this.drafts()).filter(field => field.startsWith(key + '|')).length : 0;
@@ -628,6 +640,25 @@ export class SignupPagesComponent implements OnInit {
     return !!item && optionItemTypes.includes(item.type);
   }
 
+  public catalogueModuleLabel(module: CatalogueModule): string {
+    switch (module) {
+      case 'activities':
+        return this.translation.translate('nav.activities');
+      case 'food':
+        return this.translation.translate('nav.foodMenu');
+      case 'wear':
+        return this.translation.translate('signupPages.wearCatalogue');
+    }
+  }
+
+  public addCatalogueModule(): void {
+    const current = this.current();
+    const module = this.catalogueModule();
+    if (!current || !module || this.busy() || this.hasCatalogueModule() || this.catalogueModuleElsewhere()) return;
+    const added = newCatalogueSection(module);
+    this.commitCurrent(insertSection(current.page, null, added), () => this.reveal(added.uid));
+  }
+
   public addSection(fromUid: string | null): void {
     const current = this.current();
     if (!current) return;
@@ -739,7 +770,13 @@ export class SignupPagesComponent implements OnInit {
         this.pages.update(pages =>
           pages.map(summary =>
             summary.key === key
-              ? { ...summary, slug: { ...page.slug }, title: { ...page.title }, revision: response.revision }
+              ? {
+                  ...summary,
+                  slug: { ...page.slug },
+                  title: { ...page.title },
+                  revision: response.revision,
+                  modules: page.sections.flatMap(section => (section.module ? [section.module] : [])),
+                }
               : summary,
           ),
         );

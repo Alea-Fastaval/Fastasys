@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Fastasys.ApiService.Modules.Signup.Forms;
 
 // A page in the editor's page list; the previous system's page buttons show the slugs
-public record SignupFormPageSummaryDto(string Key, int Order, SignupTexts? Slug, SignupTexts? Title, int Revision);
+public record SignupFormPageSummaryDto(string Key, int Order, SignupTexts? Slug, SignupTexts? Title, int Revision, IReadOnlyList<string>? Modules = null);
 
 // A page or config module as stored, in the previous system's JSON shape
 public record SignupFormPageDto(string Key, int Revision, JsonElement Definition);
@@ -212,7 +212,8 @@ public class SignupFormController(SignupFormData db, ILogger<SignupFormControlle
                 entry.definition.Order,
                 entry.definition.Slug,
                 entry.definition.Title,
-                entry.page.Revision
+                entry.page.Revision,
+                entry.definition.Sections?.Select(section => section.Module).OfType<string>().Distinct(StringComparer.Ordinal).ToArray() ?? []
             ))
             .ToList();
 
