@@ -61,6 +61,8 @@ import {
   payload,
   prefillWearOrders,
   required,
+  signupWearCategory,
+  signupWearPrice,
   translated,
   unsupported,
   updateDraft,
@@ -134,6 +136,10 @@ export class SignupPreviewComponent {
       makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang(), data.main, data),
     );
   });
+  protected readonly wearCategory = computed(() => signupWearCategory(this.pages(), this.context()));
+  protected readonly availableWear = computed(() =>
+    (this.fetched()?.wear ?? []).filter(item => this.wearPrice(item) !== undefined),
+  );
   protected readonly activePages = computed(() => this.pages().filter(page => reachable(this.visibility(page.data))));
   private readonly selectedKey = linkedSignal<PreviewPage[], string | null>({
     source: this.activePages,
@@ -529,11 +535,16 @@ export class SignupPreviewComponent {
     return this.fetched()?.wear.find(item => item.id === id);
   }
 
+  protected wearPrice(item: SignupWearItem): number | undefined {
+    return signupWearPrice(item, this.wearCategory());
+  }
+
   protected wearVariant(order: WearOrderDraft) {
     return this.wearItem(order.wearId)?.variants.find(v => v.variant === order.variant);
   }
 
   protected addWear(item: SignupWearItem): void {
+    if (this.wearPrice(item) === undefined) return;
     this.session.invalidateReview();
     this.wearOrders.update(rows => [
       ...rows,

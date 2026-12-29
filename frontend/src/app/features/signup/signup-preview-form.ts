@@ -400,6 +400,31 @@ export function prefillWearOrders(
   return { orders, unavailable };
 }
 
+// The signup form's stable values and category ids correspond to SignupEngine.CategoryByValue.
+// This is a catalogue presentation hint only; the server still validates eligibility and price at review.
+const regularWearCategory = 1;
+const wearCategoryIds = new Map([
+  ['Deltager', regularWearCategory],
+  ['Arrangør', 2],
+  ['Juniordeltager', 3],
+  ['Forælder', 4],
+]);
+
+export function signupWearCategory(pages: PreviewPage[], context: PreviewRuleContext): number | undefined {
+  const submitted = Object.values(payload(pages, context)).find(page => Object.hasOwn(page, 'participant'));
+  return (
+    wearCategoryIds.get(str(submitted?.['participant'])) ?? wearCategoryIds.get(str(context.previous['participant']))
+  );
+}
+
+export function signupWearPrice(item: SignupWearItem, category: number | undefined): number | undefined {
+  if (category === undefined) return undefined;
+  return (
+    item.prices.find(price => price.participantCategoryId === category)?.price ??
+    item.prices.find(price => price.participantCategoryId === regularWearCategory)?.price
+  );
+}
+
 export interface PreviewRuleContext {
   draft: PreviewDraft;
   previous: JsonObject;
