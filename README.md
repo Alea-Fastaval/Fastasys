@@ -94,6 +94,8 @@ The single Compose migrations job runs the published API with `--migrate-databas
 
 ## Staging environment
 
+The [runtime configuration inventory](docs/runtime-configuration.md) lists the supported Compose aliases, defaults, feature gates and a safe Coolify cleanup procedure.
+
 Use the [staging deployment and verification runbook](docs/staging-environment.md) to create a private training installation pinned to the same release as production, with its own database and secrets.
 
 ## Initialize signup definitions in staging or production
