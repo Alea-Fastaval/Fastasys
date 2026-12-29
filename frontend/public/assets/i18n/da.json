@@ -2764,6 +2764,9 @@
     },
     "bold": "Gør markeret tekst fed",
     "add": "Tilføj",
+    "addCatalogueModule": "Tilføj katalogmodul",
+    "catalogueModuleElsewhere": "Dette katalogmodul findes allerede på en anden side.",
+    "wearCatalogue": "Wear/Merch",
     "addSection": "Tilføj sektion",
     "addItem": {
       "paragraph": "Tilføj Tekstelement",

@@ -67,12 +67,12 @@ describe('SignupPagesComponent', () => {
     vi.restoreAllMocks();
   });
 
-  const render = (page: SignupFormPage | null = practical()) => {
+  const render = (page: SignupFormPage | null = practical(), pageSummaries = summaries) => {
     const fixture = TestBed.createComponent(SignupPagesComponent);
     fixture.detectChanges();
     http.match('/assets/i18n/en.json').forEach(request => request.flush({}));
-    http.expectOne(url).flush(summaries);
-    if (page) http.expectOne(`${url}/practical`).flush(page);
+    http.expectOne(url).flush(pageSummaries);
+    if (page) http.expectOne(`${url}/${page.key}`).flush(page);
     fixture.detectChanges();
     return fixture;
   };
@@ -99,6 +99,51 @@ describe('SignupPagesComponent', () => {
     (element(fixture).querySelector(selector + ' button') as HTMLButtonElement).click();
     fixture.detectChanges();
   };
+
+  it.each([
+    ['activity', 'activities'],
+    ['food', 'food'],
+    ['wear', 'wear'],
+  ])('adds the live %s catalogue to the saved page without replacing its text', (key, module) => {
+    const page: SignupFormPage = {
+      key,
+      revision: 7,
+      definition: {
+        ...definition(),
+        sections: [{ items: [{ type: 'paragraph', text: { da: 'Bevar denne tekst', en: 'Keep this text' } }] }],
+      },
+    };
+    params.next(convertToParamMap({ key }));
+    const fixture = render(page, [{ key, order: 2, slug: null, title: null, revision: 7, modules: [] }]);
+    const add = element(fixture).querySelector<HTMLButtonElement>('.add-catalogue-module button');
+    expect(add).not.toBeNull();
+    add?.click();
+    const update = http.expectOne(`${url}/${key}`);
+    expect(update.request.method).toBe('PUT');
+    expect(update.request.body).toEqual({
+      revision: 7,
+      definition: { ...page.definition, sections: [...(page.definition['sections'] as JsonObject[]), { module }] },
+    });
+    update.flush({ key, revision: 8, definition: update.request.body.definition });
+    fixture.detectChanges();
+    expect(element(fixture).querySelector('.add-catalogue-module')).toBeNull();
+    expect(fixture.componentInstance.current()?.page.sections.map(section => section.module)).toEqual([null, module]);
+    fixture.componentInstance.addCatalogueModule();
+    http.expectNone(`${url}/${key}`);
+  });
+
+  it('does not append a second catalogue module when already present on another saved page', () => {
+    params.next(convertToParamMap({ key: 'food' }));
+    const page: SignupFormPage = { key: 'food', revision: 1, definition: { ...definition(), sections: [] } };
+    const fixture = render(page, [
+      { key: 'food', order: 2, slug: null, title: null, revision: 1, modules: [] },
+      { key: 'other', order: 3, slug: null, title: null, revision: 1, modules: ['food'] },
+    ]);
+    expect(element(fixture).querySelector('.add-catalogue-module')).toBeNull();
+    expect(element(fixture).textContent).toContain('signupPages.catalogueModuleElsewhere');
+    fixture.componentInstance.addCatalogueModule();
+    http.expectNone(`${url}/food`);
+  });
 
   it('creates a page with a permanent key and both languages, then navigates to it', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

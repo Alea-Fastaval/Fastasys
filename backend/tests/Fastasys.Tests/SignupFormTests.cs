@@ -423,6 +423,32 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
         Assert.Equal(pages.OrderBy(p => p.Order).ThenBy(p => p.Key, StringComparer.Ordinal), pages);
         Assert.All(pages, page => Assert.NotNull(page.Title?.Danish));
         Assert.Equal(new SignupTexts { English = "Welcome", Danish = "Velkommen" }, pages[0].Slug);
+        Assert.Contains("activities", pages.Single(p => p.Key == "activity").Modules!);
+        Assert.Contains("food", pages.Single(p => p.Key == "food").Modules!);
+        Assert.Contains("wear", pages.Single(p => p.Key == "wear").Modules!);
+    }
+
+    [Theory]
+    [InlineData("activity", "activities")]
+    [InlineData("food", "food")]
+    [InlineData("wear", "wear")]
+    public async Task AppendCatalogueSectionPreservesExistingPageAndReportsTheModule(string key, string module)
+    {
+        using var db = NewDb();
+        var original = SignupFormSeed.PageFromSeed(key, PageJson(items: """{"type":"paragraph","text":{"da":"Bevar teksten","en":"Keep text"}}"""));
+        db.SignupFormPages.Add(new SignupFormPage { Key = key, Definition = original });
+        await db.SaveChangesAsync(Ct);
+        var document = JsonNode.Parse(original)!.AsObject();
+        document["sections"]!.AsArray().Add(new JsonObject { ["module"] = module });
+        var result = Value(await Controller(db).UpdatePage(key, new UpdateSignupFormPageDto
+        {
+            Revision = 0,
+            Definition = JsonSerializer.SerializeToElement(document),
+        }, Ct));
+        Assert.Equal(1, result.Revision);
+        Assert.True(JsonNode.DeepEquals(document, JsonNode.Parse(result.Definition.GetRawText())));
+        var list = Value(await Controller(db).GetPages(Ct));
+        Assert.Equal([module], Assert.Single(list).Modules);
     }
 
     [Theory]

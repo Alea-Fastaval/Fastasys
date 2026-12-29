@@ -301,6 +301,25 @@ export function parseAdvanced(text: string, level: NodeLevel): AdvancedResult {
 // ---- Adding, moving and deleting ----
 
 // The previous system's defaults for new elements (SignupPageControls.add_section, insert_item, add_option)
+const catalogueModulesByPage = {
+  activity: 'activities',
+  food: 'food',
+  wear: 'wear',
+} as const;
+
+export type CatalogueModule = (typeof catalogueModulesByPage)[keyof typeof catalogueModulesByPage];
+
+export function catalogueModuleForPage(key: string | null): CatalogueModule | null {
+  return key && Object.hasOwn(catalogueModulesByPage, key)
+    ? catalogueModulesByPage[key as keyof typeof catalogueModulesByPage]
+    : null;
+}
+
+export function newCatalogueSection(module: CatalogueModule): EditorSection {
+  // The actual catalogue fills this section at runtime. Do not copy its options or add placeholder text.
+  return { uid: newUid(), headline: null, module, items: null, advanced: {} };
+}
+
 export function newSection(): EditorSection {
   return {
     uid: newUid(),

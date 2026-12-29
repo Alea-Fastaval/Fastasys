@@ -58,7 +58,10 @@ public class SignupFormStructurePostgresTests
         await using var readDb = new FastasysDbContext(database.Options);
         await using var readOwner = new SignupDbContext(database.SignupOptions);
         var readAdmin = new SignupFormController(new SignupFormData(readOwner), NullLogger<SignupFormController>.Instance);
-        Assert.Equal(reordered, Value(await readAdmin.GetPages(Ct)));
+        var saved = Value(await readAdmin.GetPages(Ct));
+        Assert.Equal(reordered.Select(page => page with { Modules = null }), saved.Select(page => page with { Modules = null }));
+        foreach (var (expected, actual) in reordered.Zip(saved))
+            Assert.Equal(expected.Modules, actual.Modules);
         var after = await readDb.SignupFormPages.AsNoTracking().SingleAsync(page => page.Key == "practical", Ct);
         Assert.Equal(practical.Revision + 1, after.Revision);
         var afterDefinition = JsonNode.Parse(after.Definition)!.AsObject();

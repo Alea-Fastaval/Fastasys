@@ -240,6 +240,19 @@
             <app-button class="add-section" size="small" icon="plus" [disabled]="busy()" (click)="addSection(null)">
               {{ 'signupPages.addSection' | translate }}
             </app-button>
+            @if (catalogueModule(); as module) { @if (!hasCatalogueModule() && !catalogueModuleElsewhere()) {
+            <app-button
+              class="add-catalogue-module"
+              size="small"
+              icon="plus"
+              [disabled]="busy()"
+              (click)="addCatalogueModule()"
+            >
+              {{ 'signupPages.addCatalogueModule' | translate }}: {{ catalogueModuleLabel(module) }}
+            </app-button>
+            } @else if (catalogueModuleElsewhere() && !hasCatalogueModule()) {
+            <p class="hint">{{ 'signupPages.catalogueModuleElsewhere' | translate }}</p>
+            } }
           </div>
 
           @if (loaded.page.sections.length) {

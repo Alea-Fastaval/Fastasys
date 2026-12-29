@@ -17,6 +17,7 @@ export interface SignupFormPageSummary {
   slug: SignupTexts | null;
   title: SignupTexts | null;
   revision: number;
+  modules?: string[];
 }
 
 export interface SignupFormPage {
