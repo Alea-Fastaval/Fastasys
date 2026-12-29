@@ -202,7 +202,36 @@ describe('internal participant signup preview', () => {
       .expectOne('/api/signup/config/hero')
       .flush({ times: [{ infosys_id: 'morning', text: labels('Morgen', 'Morning'), skip: 1 }] });
     http.expectOne('/api/signup/activities').flush({
-      activities: [{ id: 1, title: labels('Scenarie', 'Scenario'), canSignUp: true, hasGameMasters: true }],
+      activities: [
+        { id: 1, type: 'Scenario', title: labels('Scenarie', 'Scenario'), canSignUp: true, hasGameMasters: true },
+        ...(moduleFixtures
+          ? [
+              {
+                id: 2,
+                type: 'BoardGame',
+                title: labels('Brætspiltest', 'Board game test'),
+                canSignUp: true,
+                hasGameMasters: true,
+                maxSignups: 1,
+                maxPlayersPerTeam: 4,
+              },
+              {
+                id: 3,
+                type: 'Quest',
+                title: labels('Questtest', 'Quest test'),
+                canSignUp: true,
+                hasGameMasters: false,
+              },
+              {
+                id: 4,
+                type: 'Quest',
+                title: labels('Lukket test', 'Closed test'),
+                canSignUp: false,
+                hasGameMasters: false,
+              },
+            ]
+          : []),
+      ],
       runs: [
         {
           id: 10,
@@ -222,6 +251,30 @@ describe('internal participant signup preview', () => {
                 day: '2027-03-24',
                 startsAt: '2027-03-24T10:00:00Z',
                 endsAt: '2027-03-24T14:00:00Z',
+              },
+              {
+                id: 12,
+                activityId: 2,
+                day: '2027-03-25',
+                startsAt: '2027-03-25T15:00:00Z',
+                endsAt: '2027-03-25T17:00:00Z',
+                playerSignups: 1,
+              },
+              {
+                id: 13,
+                activityId: 3,
+                day: '2027-03-26',
+                startsAt: '2027-03-26T15:00:00Z',
+                endsAt: '2027-03-26T17:00:00Z',
+                playerSignups: 0,
+              },
+              {
+                id: 14,
+                activityId: 4,
+                day: '2027-03-26',
+                startsAt: '2027-03-26T15:00:00Z',
+                endsAt: '2027-03-26T17:00:00Z',
+                playerSignups: 0,
               },
             ]
           : []),
@@ -296,6 +349,25 @@ describe('internal participant signup preview', () => {
     fill('#preview-activity-day-1', '2027-03-24');
     expect(host.querySelector('#preview-activity-1-1')).toBeNull();
     fill('#preview-activity-day-1', '');
+    expect(query<HTMLSelectElement>('#preview-activity-1-1').value).toBe('4');
+    const types = '#preview-activity-type-1';
+    expect([...query<HTMLSelectElement>(types).options].map(option => option.value)).toEqual([
+      '',
+      'Scenario',
+      'BoardGame',
+      'Quest',
+    ]);
+    fill(types, 'BoardGame');
+    expect(host.querySelector('#preview-activity-1-1')).toBeNull();
+    const full = query<HTMLSelectElement>('#preview-activity-1-2');
+    expect([...full.options].filter(option => !option.disabled).map(option => option.value)).toEqual(['', '4']);
+    fill(types, 'Quest');
+    expect(host.textContent).toContain('Questtest');
+    expect(host.textContent).not.toContain('Lukket test');
+    fill('#preview-activity-day-1', '2027-03-24');
+    expect(host.textContent).toContain('Ingen aktiviteter matcher dit valg');
+    fill('#preview-activity-day-1', '');
+    fill(types, '');
     expect(query<HTMLSelectElement>('#preview-activity-1-1').value).toBe('4');
 
     goTo(3);

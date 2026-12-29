@@ -109,6 +109,7 @@ export class SignupPreviewComponent {
   protected readonly pronounChoice = toPronounChoice;
   protected readonly hasSecondPronoun = hasSecondPronoun;
   protected readonly activityDay = signal('');
+  protected readonly activityType = signal('');
   protected readonly loadedFoodUnavailable = signal(false);
   protected readonly loadedWearUnavailable = signal(false);
   protected readonly wearOrders = signal<WearOrderDraft[]>([]);
@@ -384,7 +385,10 @@ export class SignupPreviewComponent {
     if (leaving?.key !== key) this.rememberStep(leaving);
     if (this.state().kind === 'reviewed') this.session.invalidateReview();
     this.selectedKey.set(key);
-    if (leaving?.key !== key || issueId) this.activityDay.set('');
+    if (leaving?.key !== key || issueId) {
+      this.activityDay.set('');
+      this.activityType.set('');
+    }
     this.element.nativeElement.querySelector('details.step-menu')?.removeAttribute('open');
     this.focusAfterRender(issueId ? (this.controlId(key, issueId) ?? 'signup-step-title') : 'signup-step-title');
   }
@@ -397,8 +401,43 @@ export class SignupPreviewComponent {
     return dayLabel(day, this.lang());
   }
 
+  protected activityTypes(fields: PreviewField[]): string[] {
+    const present = new Set(fields.map(field => field.activityType));
+    const types: SignupActivity['type'][] = ['Scenario', 'BoardGame', 'Quest', 'Junior'];
+    return types.filter(type => present.has(type));
+  }
+
+  protected activityTypeLabel(type: string): string {
+    switch (type) {
+      case 'Scenario':
+        return this.copy('Rollespil', 'Roleplaying');
+      case 'BoardGame':
+        return this.copy('Brætspil', 'Board games');
+      case 'Quest':
+        return 'FastaQuests';
+      case 'Junior':
+        return 'Junior';
+      default:
+        return '';
+    }
+  }
+
   protected showsActivity(field: PreviewField): boolean {
-    return !field.activityDay || !this.activityDay() || field.activityDay === this.activityDay();
+    return (
+      (!field.activityDay || !this.activityDay() || field.activityDay === this.activityDay()) &&
+      (!field.activityType || !this.activityType() || field.activityType === this.activityType())
+    );
+  }
+
+  protected hasActivityChoices(field: PreviewField): boolean {
+    return field.options.some(
+      option =>
+        this.choiceVisibility(option, field) !== 'disabled' && this.choiceVisibility(option, field) !== 'hidden',
+    );
+  }
+
+  protected hasVisibleActivities(fields: PreviewField[]): boolean {
+    return fields.some(field => field.activityDay && this.showsActivity(field));
   }
 
   protected hasStep(key: string): boolean {
