@@ -205,11 +205,7 @@
 
       <div class="modal-actions">
         <app-button appearance="quiet" (click)="closeUserModal()"> {{ 'common.cancel' | translate }} </app-button>
-        <app-button
-          appearance="primary"
-          type="submit"
-          [disabled]="!userForm.form.valid || creatingUser()"
-        >
+        <app-button appearance="primary" type="submit" [disabled]="!userForm.form.valid || creatingUser()">
           {{ (editingUserId() ? 'common.save' : 'common.create') | translate }}
         </app-button>
       </div>
