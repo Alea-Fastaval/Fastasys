@@ -165,13 +165,13 @@ export class UsersComponent implements OnInit {
   }
 
   public setWelcomeEmail(checked: boolean): void {
-    this.formUser.sendWelcomeEmail = checked && this.formUser.isActive;
+    this.formUser.sendWelcomeEmail = checked;
     if (this.formUser.sendWelcomeEmail) this.formUser.password = '';
   }
 
   public setAccountActive(active: boolean): void {
+    if (this.editingUserId() === null) return;
     this.formUser.isActive = active;
-    if (!active) this.setWelcomeEmail(false);
   }
 
   public saveUser(): void {
@@ -197,7 +197,7 @@ export class UsersComponent implements OnInit {
     } else {
       if (this.creatingUser()) return;
       this.creatingUser.set(true);
-      this.http.post<User>('/api/users', this.formUser).subscribe({
+      this.http.post<User>('/api/users', { ...this.formUser, isActive: true }).subscribe({
         next: user => {
           this.creatingUser.set(false);
           this.closeUserModal();
