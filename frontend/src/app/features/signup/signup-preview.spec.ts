@@ -545,6 +545,67 @@ describe('internal participant signup preview', () => {
     http.expectNone('/api/signup/confirm');
   });
 
+  it('only offers wear with a category price or regular-participant fallback, without silently dropping orders', () => {
+    routeData.staffPreview = true;
+    fixture = TestBed.createComponent(SignupPreviewComponent);
+    host = fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/management/signup-form/preview').flush([
+      {
+        key: 'welcome',
+        data: {
+          title: labels('Deltagertype', 'Participant type'),
+          sections: [
+            {
+              items: [
+                {
+                  infosys_id: 'participant',
+                  type: 'radio',
+                  text: labels('Deltagertype', 'Participant type'),
+                  options: [
+                    { value: 'Deltager', text: labels('Deltager', 'Participant'), default: true },
+                    { value: 'Juniordeltager', text: labels('Junior', 'Junior') },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      { key: 'wear', data: { title: labels('Wear', 'Wear'), sections: [{ module: 'wear' }] } },
+    ]);
+    http.expectOne('/api/signup/status').flush({ ...status, isSignupOpen: false });
+    http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });
+    http.expectOne('/api/signup/config/hero').flush({});
+    http.expectOne('/api/signup/config/main').flush({});
+    const item = { description: labels('', ''), position: 0, maxOrder: 3, isRequired: false, variants: [], images: [] };
+    http.expectOne('/api/signup/wear').flush([
+      { ...item, id: 1, name: labels('Krus', 'Mug'), prices: [{ participantCategoryId: 1, price: 150 }] },
+      { ...item, id: 2, name: labels('Juniortrøje', 'Junior shirt'), prices: [{ participantCategoryId: 3, price: 0 }] },
+    ]);
+    fixture.detectChanges();
+    click('.step-actions .advance');
+    expect(host.querySelectorAll('.wear-item')).toHaveLength(1);
+    expect(query('.wear-catalog').textContent).toContain('Krus');
+    expect(query('.wear-catalog').textContent).not.toContain('Juniortrøje');
+    click('.step-actions .back');
+    click('input[value="Juniordeltager"]');
+    click('.step-actions .advance');
+    expect(host.querySelectorAll('.wear-item')).toHaveLength(2);
+    expect(query('.wear-catalog').textContent).toContain('DKK0');
+    const junior = [...host.querySelectorAll<HTMLButtonElement>('.wear-item button')][1];
+    junior.click();
+    fixture.detectChanges();
+    expect(query('.wear-order').textContent).toContain('Juniortrøje');
+    click('.step-actions .back');
+    click('input[value="Deltager"]');
+    click('.step-actions .advance');
+    expect(host.querySelectorAll('.wear-item')).toHaveLength(1);
+    expect(query('.wear-order').textContent).toContain('Juniortrøje');
+    expect(query('.wear-order [role="alert"]').textContent).toContain('Fjern bestillingen');
+    click('.wear-order button');
+    expect(host.querySelector('.wear-order')).toBeNull();
+  });
+
   it.each(['none', 'sent', 'uncertain', 'unavailable'])('staff preview optional test email (%s)', delivery => {
     const sendMail = delivery !== 'none';
     routeData.staffPreview = true;
@@ -555,7 +616,19 @@ describe('internal participant signup preview', () => {
         key: 'welcome',
         data: {
           title: labels('Dine oplysninger', 'Your details'),
-          sections: [{ items: [{ infosys_id: 'fornavn', type: 'text_input', text: labels('Fornavn', 'First name') }] }],
+          sections: [
+            {
+              items: [
+                { infosys_id: 'fornavn', type: 'text_input', text: labels('Fornavn', 'First name') },
+                {
+                  infosys_id: 'participant',
+                  type: 'radio',
+                  text: labels('Deltagertype', 'Participant type'),
+                  options: [{ value: 'Deltager', text: labels('Deltager', 'Participant'), default: true }],
+                },
+              ],
+            },
+          ],
         },
       },
       { key: 'wear', data: { title: labels('Wear', 'Wear'), sections: [{ module: 'wear' }] } },
