@@ -622,3 +622,17 @@ button:disabled {
     padding: 0.5rem;
   }
 }
+
+.activity-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-3, 0.75rem);
+  margin-block-end: 1rem;
+}
+
+.activity-filters > div {
+  min-width: 0;
+  display: grid;
+  gap: 0.25rem;
+  align-content: end;
+}

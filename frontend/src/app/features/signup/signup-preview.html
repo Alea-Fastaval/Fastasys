@@ -276,22 +276,46 @@
                 {{ copy('Dette modul kan endnu ikke forhåndsvises:', 'This module is not yet available in the preview:')
                 }} {{ section.module }}
               </p>
-              } @if (section.module === 'activities' && daysForActivities(section.fields).length) {
-              <label [for]="'preview-activity-day-' + sectionIndex"
-                >{{ copy('Vis aktiviteter for', 'Show activities for') }}</label
-              >
-              <app-select
-                native
-                [inputId]="'preview-activity-day-' + sectionIndex"
-                [value]="activityDay()"
-                (valueChange)="activityDay.set($event)"
-              >
-                <app-select-option value="" [label]="copy('Alle dage', 'All days')" />
-                @for (day of daysForActivities(section.fields); track day) {
-                <app-select-option [value]="day" [label]="activityDayLabel(day)" />
-                }
-              </app-select>
-              } @if (section.module === 'wear') {
+              } @if (section.module === 'activities') { @if (daysForActivities(section.fields).length) {
+              <div class="activity-filters">
+                <div>
+                  <label [for]="'preview-activity-day-' + sectionIndex"
+                    >{{ copy('Vis aktiviteter for', 'Show activities for') }}</label
+                  >
+                  <app-select
+                    native
+                    [inputId]="'preview-activity-day-' + sectionIndex"
+                    [value]="activityDay()"
+                    (valueChange)="activityDay.set($event)"
+                  >
+                    <app-select-option value="" [label]="copy('Alle dage', 'All days')" />
+                    @for (day of daysForActivities(section.fields); track day) {
+                    <app-select-option [value]="day" [label]="activityDayLabel(day)" />
+                    }
+                  </app-select>
+                </div>
+                <div>
+                  <label [for]="'preview-activity-type-' + sectionIndex"
+                    >{{ copy('Aktivitetstype', 'Activity type') }}</label
+                  >
+                  <app-select
+                    native
+                    [inputId]="'preview-activity-type-' + sectionIndex"
+                    [value]="activityType()"
+                    (valueChange)="activityType.set($event)"
+                  >
+                    <app-select-option value="" [label]="copy('Alle typer', 'All types')" />
+                    @for (type of activityTypes(section.fields); track type) {
+                    <app-select-option [value]="type" [label]="activityTypeLabel(type)" />
+                    }
+                  </app-select>
+                </div>
+              </div>
+              } @if (!hasVisibleActivities(section.fields)) {
+              <p class="section-copy" role="status">
+                {{ copy('Ingen aktiviteter matcher dit valg.', 'No activities match your selection.') }}
+              </p>
+              } } @if (section.module === 'wear') {
               <div class="wear-catalog">
                 @for (item of content.wear; track item.id) {
                 <div class="wear-item">
@@ -462,6 +486,12 @@
                 </fieldset>
                 } @case ('select') {
                 <label [for]="inputId">{{ caption }} @if (field.detail) { ({{ field.detail }}) }</label>
+                @if (field.activityType) {
+                <p class="section-copy">
+                  {{ activityTypeLabel(field.activityType) }} @if (!hasActivityChoices(field)) { · {{ copy('Ingen ledige
+                  valg', 'No available choices') }} }
+                </p>
+                }
                 <app-select
                   native
                   [inputId]="inputId"
@@ -469,7 +499,7 @@
                   [ariaDescribedBy]="issues.length ? inputId + '-errors' : null"
                   [value]="fieldValue(page.key, field.id)"
                   [required]="required(field)"
-                  [disabled]="disabled"
+                  [disabled]="disabled || (!!field.activityDay && !hasActivityChoices(field) && !fieldValue(page.key, field.id))"
                   (valueChange)="update(page.key, field.id, $event)"
                 >
                   @if (!field.options.length || field.options[0].value !== '') {

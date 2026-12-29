@@ -17,6 +17,7 @@ export interface PreviewField {
   options: { value: string; text: JsonValue; data: JsonObject }[];
   detail?: string;
   activityDay?: string;
+  activityType?: SignupActivity['type'];
 }
 export interface PreviewSection {
   data: JsonObject;
@@ -116,7 +117,12 @@ export function configuredModule(pages: { data: JsonObject }[], module: string):
   return pages.some(page => list(page.data['sections']).some(section => section['module'] === module));
 }
 
-function activityOptions(activity: SignupActivity, lang: SignupLanguage, config: JsonObject | undefined): JsonObject[] {
+function activityOptions(
+  activity: SignupActivity,
+  run: SignupRun,
+  lang: SignupLanguage,
+  config: JsonObject | undefined,
+): JsonObject[] {
   const choices = asObject(config?.['choices']);
   const priorityLabels = asObject(choices?.['prio'])?.[lang];
   // The number and numbering come from the server configuration, not a local fixed count.
@@ -126,16 +132,22 @@ function activityOptions(activity: SignupActivity, lang: SignupLanguage, config:
         text: { da: index + 1 + '. prioritet', en: 'Priority ' + (index + 1) },
       }))
     : [];
-  if (!activity.hasGameMasters || priorities.length === 0) return priorities;
+  // Match server rules: full runs and activities without player places only accept GM wishes.
+  const gameMasterOnly =
+    (activity.maxSignups > 0 && run.playerSignups >= activity.maxSignups) ||
+    (activity.maxSignups === 0 && activity.maxPlayersPerTeam === 0);
+  const playerChoices = gameMasterOnly ? priorities.map(priority => ({ ...priority, disabled: true })) : priorities;
+  if (!activity.hasGameMasters || priorities.length === 0) return playerChoices;
 
   const boardGame = activity.type === 'BoardGame';
   const role = boardGame ? { da: 'Regelformidler', en: 'Rules facilitator' } : { da: 'Spilleder', en: 'Game master' };
   return [
-    ...priorities,
+    ...playerChoices,
     { value: String(priorities.length + 1), text: role },
     {
       value: String(priorities.length + 2),
       text: { da: role.da + ' og 1. prioritet', en: role.en + ' and priority 1' },
+      disabled: gameMasterOnly,
     },
   ];
 }
@@ -237,10 +249,11 @@ export function makePage(
               no_submit_empty: true,
               type: 'select',
               text: { ...activity.title },
-              options: activityOptions(activity, lang, catalogues.activityConfig),
+              options: activityOptions(activity, run, lang, catalogues.activityConfig),
             }),
             detail: times.join(' · '),
             activityDay: run.day,
+            activityType: activity.type,
           });
         }
       } else if (module === 'food') {
