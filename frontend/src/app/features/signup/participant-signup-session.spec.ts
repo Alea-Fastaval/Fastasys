@@ -93,6 +93,58 @@ describe('participant signup session', () => {
     }
   });
 
+  it('isolates a second participant from the first participant’s quote, review and confirmation', () => {
+    vi.useFakeTimers();
+    try {
+      session.load(21, '000021');
+      http.expectOne('/api/signup/load').flush({
+        id: 21,
+        signup: { first_name: 'First synthetic participant' },
+        warnings: [],
+        errors: [],
+        quoteAccess: 'first-quote',
+      });
+      session.review(draft, 'da');
+      http.expectOne('/api/signup/submit').flush({ token: 'first-review', result: { ...result, paid: 100 } });
+      expect(session.state().kind).toBe('reviewed');
+
+      session.load(22, '000022');
+      expect(session.estimate()).toEqual({ kind: 'hidden' });
+      session.confirm();
+      http.expectNone('/api/signup/confirm');
+      const secondPrefill = {
+        id: 22,
+        signup: { first_name: 'Second synthetic participant' },
+        warnings: [],
+        errors: [],
+      };
+      http.expectOne('/api/signup/load').flush({ ...secondPrefill, quoteAccess: 'second-quote' });
+      expect(session.state()).toEqual({ kind: 'loaded', prefill: secondPrefill });
+      session.confirm();
+      http.expectNone('/api/signup/confirm');
+
+      const secondDraft = { practical: { first_name: 'Second synthetic participant' }, entry: { 'entry:2': 'on' } };
+      session.quoteLater(secondDraft, 'en');
+      vi.advanceTimersByTime(signupQuoteDebounceMs);
+      const quote = http.expectOne('/api/signup/quote');
+      expect(quote.request.body).toEqual({ signup: secondDraft, lang: 'en', quoteAccess: 'second-quote' });
+      quote.flush({ total: 250, paid: 25 });
+      expect(session.estimate()).toEqual({ kind: 'priced', total: 250, paid: 25 });
+      session.review(secondDraft, 'en');
+      const review = http.expectOne('/api/signup/submit');
+      expect(review.request.body).toEqual({ signup: secondDraft, lang: 'en', info: { id: 22, password: '000022' } });
+      review.flush({ token: 'second-review', result: { ...result, paid: 25 } });
+      session.confirm();
+      const confirm = http.expectOne('/api/signup/confirm');
+      expect(confirm.request.body).toEqual({ token: 'second-review', info: { id: 22, password: '000022' } });
+      confirm.flush({ result: { ...result, paid: 25 }, info: { id: 22, password: null } });
+      expect(session.state().kind).toBe('confirmed');
+      http.expectNone(request => request.url.startsWith('/api/management/signup-form/preview'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('uses the Fastasys read endpoints and safely encodes document keys', () => {
     const api = TestBed.inject(ParticipantSignupApi);
     const cases: readonly (readonly [string, () => Observable<unknown>])[] = [
