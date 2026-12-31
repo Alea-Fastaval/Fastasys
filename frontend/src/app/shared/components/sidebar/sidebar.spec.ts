@@ -21,6 +21,7 @@ describe('Sidebar', () => {
         provideRouter([
           { path: '', pathMatch: 'full', children: [] },
           { path: 'participants', children: [] },
+          { path: 'feedback', children: [] },
           { path: 'participants/overnight', children: [] },
           { path: 'activities', children: [] },
           { path: 'economy/overview', children: [] },
@@ -86,6 +87,43 @@ describe('Sidebar', () => {
     await fixture.whenStable();
     expect(menu?.lastElementChild).toBe(signup);
     expect(menu?.querySelector('.fs-menu-bottom-aligned')).toBeNull();
+  });
+
+  it('centers the beta feedback button between regular navigation and the Admin group, or after regular navigation', async () => {
+    const auth = TestBed.inject(AuthService);
+    auth.currentUser.update(user => user && { ...user, roles: [], privileges: ['signup_form_edit', 'audit_log_view'] });
+    auth.isAuthenticated.set(true);
+    fixture.componentRef.setInput('anchorAdmin', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const feedback = sidebar.querySelector('a[href="/feedback"]');
+    const signup = sidebar.querySelector('button[data-menu-key="nav.signup"]')?.closest('li');
+    const admin = sidebar.querySelector('button[data-menu-key="nav.admin"]')?.closest('li');
+    expect(signup?.nextElementSibling).toBe(feedback?.closest('li'));
+    expect(feedback?.closest('li')?.nextElementSibling).toBe(admin);
+    expect(admin?.classList.contains('fs-menu-bottom-aligned')).toBe(true);
+    expect(feedback?.textContent?.trim()).toContain('feedback.button');
+
+    await click('a[href="/feedback"]');
+    expect(router.url).toBe('/feedback');
+
+    auth.currentUser.update(user => user && { ...user, privileges: ['signup_form_edit'] });
+    fixture.componentRef.setInput('anchorAdmin', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(sidebar.querySelector('.fs-menu')?.lastElementChild?.querySelector('a[href="/feedback"]')).not.toBeNull();
+
+    fixture.componentRef.setInput('collapsed', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(sidebar.querySelector('a[href="/feedback"]')?.getAttribute('aria-label')).toBe('feedback.buttonLabel');
+    expect(sidebar.querySelector('a[href="/feedback"]')?.textContent?.trim()).toBe('feedback.beta');
+
+    auth.isAuthenticated.set(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(sidebar.querySelector('a[href="/feedback"]')).toBeNull();
   });
 
   it('does not expose the retired Tasks page to administrators', () => {

@@ -63,23 +63,6 @@ describe('Toolbar Component', () => {
     expect(toolbar.querySelector('.fastival-badge')).toBeNull();
   });
 
-  it('shows feedback for authenticated staff even without participant search access', () => {
-    component.authService.currentUser.set({
-      id: 1,
-      username: 'organizer',
-      firstName: '',
-      lastName: '',
-      email: '',
-      roles: [],
-      privileges: [],
-    });
-    component.authService.isAuthenticated.set(true);
-    handleInit();
-    const toolbar: HTMLElement = fixture.nativeElement;
-    expect(toolbar.querySelector('.toolbar-search')).toBeNull();
-    expect(toolbar.querySelector('.beta-feedback a')?.getAttribute('href')).toBe('/feedback');
-  });
-
   it('updates the displayed festival year from the centralized setting', () => {
     handleInit();
     const year = TestBed.inject(FestivalYearService);

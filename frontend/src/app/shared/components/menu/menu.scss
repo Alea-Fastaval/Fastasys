@@ -22,6 +22,27 @@
     }
   }
 
+  > .fs-menu-button {
+    display: flex;
+    justify-content: center;
+    margin-block: var(--fs-space-3);
+    list-style: none;
+    line-height: normal;
+    min-inline-size: 0;
+  }
+
+  .fs-menu-button-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.15;
+    white-space: normal;
+
+    small {
+      font-size: 0.6875rem;
+    }
+  }
+
   .ant-menu-submenu-inline > .ant-menu-submenu-title {
     padding-inline-end: 0;
   }

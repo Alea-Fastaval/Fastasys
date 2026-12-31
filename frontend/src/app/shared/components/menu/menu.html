@@ -49,6 +49,23 @@
       }
     </ul>
   </li>
+  } @else if (item.buttonSubtitle) {
+  <li class="fs-menu-button">
+    <app-button
+      [route]="item.route ?? null"
+      [ariaLabel]="item.buttonAriaLabel"
+      [tooltip]="collapsed() ? item.buttonAriaLabel : undefined"
+      [iconOnly]="collapsed()"
+      (click)="navigated.emit()"
+    >
+      <span class="fs-menu-button-label">
+        <strong>{{ item.label }}</strong>
+        @if (!collapsed()) {
+        <small>{{ item.buttonSubtitle }}</small>
+        }
+      </span>
+    </app-button>
+  </li>
   } @else {
   <li
     nz-menu-item
