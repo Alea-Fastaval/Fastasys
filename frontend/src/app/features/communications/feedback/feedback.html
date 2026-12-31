@@ -1,0 +1,52 @@
+<section class="feedback-page">
+  <h1>{{ 'feedback.title' | translate }}</h1>
+  <p>{{ 'feedback.intro' | translate }}</p>
+  <app-card>
+    <form (ngSubmit)="send()">
+      <app-input
+        [label]="'feedback.name' | translate"
+        autocomplete="name"
+        name="name"
+        maxlength="120"
+        [ngModel]="name()"
+        (ngModelChange)="name.set($event)"
+        [readOnly]="sending()"
+      />
+      <fieldset>
+        <legend>{{ 'feedback.categories' | translate }}</legend>
+        <div class="feedback-categories">
+          @for (category of categories; track category) {
+          <app-checkbox
+            [checked]="selected().includes(category)"
+            [disabled]="sending()"
+            (checkedChange)="toggle(category, $event)"
+          >
+            {{ 'feedback.category.' + category | translate }}
+          </app-checkbox>
+          }
+        </div>
+      </fieldset>
+      <p id="feedback-help">{{ 'feedback.help' | translate }}</p>
+      <app-input
+        multiline
+        [label]="'feedback.message' | translate"
+        ariaDescribedBy="feedback-help"
+        name="message"
+        rows="8"
+        maxlength="5000"
+        required
+        [ngModel]="message()"
+        (ngModelChange)="message.set($event)"
+        [readOnly]="sending()"
+      />
+      <app-button appearance="primary" type="submit" [disabled]="!valid() || sending()">
+        {{ (sending() ? 'feedback.sending' : 'feedback.send') | translate }}
+      </app-button>
+      @if (sent()) {
+      <p role="status">{{ 'feedback.sent' | translate }}</p>
+      } @if (error(); as error) {
+      <p role="alert">{{ 'feedback.' + error | translate }}</p>
+      }
+    </form>
+  </app-card>
+</section>

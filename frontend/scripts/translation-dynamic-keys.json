@@ -1,5 +1,15 @@
 [
   {
+    "source": "src/app/features/communications/feedback/feedback.html",
+    "prefix": "feedback.category.",
+    "suffixes": ["feature", "bug", "design", "functionality", "other"]
+  },
+  {
+    "source": "src/app/features/communications/feedback/feedback.html",
+    "prefix": "feedback.",
+    "suffixes": ["rateLimited", "unavailable"]
+  },
+  {
     "source": "src/app/features/user-management/access-catalog.ts",
     "prefix": "access.domains.",
     "suffixes": ["administration", "finance", "logistics", "other", "participants", "program", "signup"]

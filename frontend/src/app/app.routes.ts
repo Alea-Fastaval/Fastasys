@@ -148,6 +148,12 @@ export const routes: Routes = [
     canActivate: [requireAnyPrivilege(SCENARIO_VOTE_VIEW)],
     data: { page: ['nav.activities', 'scenarioVoting.juryTitle'] },
   },
+  {
+    path: 'feedback',
+    loadComponent: () => import('./features/communications/feedback/feedback').then(m => m.FeedbackComponent),
+    canActivate: [authGuard],
+    data: { page: ['feedback.title'] },
+  },
   { path: 'profile', component: ProfileComponent, canActivate: [authGuard], data: { page: ['profile.edit'] } },
   {
     path: 'participants',

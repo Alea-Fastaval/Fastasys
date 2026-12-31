@@ -8,7 +8,7 @@
 .main-toolbar {
   box-sizing: border-box;
   display: grid;
-  grid-template: 'brand page search actions' / auto minmax(0, 1fr) minmax(0, 17rem) auto;
+  grid-template: 'brand page search actions' / auto minmax(0, 1fr) minmax(0, 23rem) auto;
   align-items: center;
   gap: var(--fs-space-3);
   min-height: var(--fs-header-height, 64px);
@@ -88,13 +88,39 @@
   line-height: 1.25;
 }
 
-.toolbar-search,
+.toolbar-tools,
 .public-links {
   grid-area: search;
 }
 
+.toolbar-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--fs-space-2);
+  min-width: 0;
+}
+
+.beta-feedback {
+  flex: none;
+}
+
+.beta-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+  white-space: normal;
+
+  small {
+    font-size: 0.6875rem;
+  }
+}
+
 .toolbar-search {
   position: relative;
+  min-width: 0;
+  flex: 1;
 
   > app-icon {
     position: absolute;
@@ -164,7 +190,24 @@
   }
 
   .toolbar-search {
-    width: clamp(8rem, 42vw, 16rem);
+    width: clamp(7rem, 34vw, 16rem);
+  }
+}
+
+@media (max-width: 440px) {
+  .main-toolbar:has(.toolbar-tools) {
+    grid-template:
+      'brand actions'
+      'page page'
+      'search search' / minmax(0, 1fr) auto;
+  }
+
+  .toolbar-tools {
+    justify-content: flex-end;
+  }
+
+  .toolbar-search {
+    width: auto;
   }
 }
 

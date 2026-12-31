@@ -1,4 +1,27 @@
 {
+  "feedback": {
+    "beta": "Beta",
+    "button": "Give feedback",
+    "buttonLabel": "Beta – Give feedback",
+    "title": "Give feedback to Fastaval IT",
+    "intro": "FastaSys is still under development. Your feedback helps us improve it.",
+    "name": "Name (optional)",
+    "categories": "What is your feedback about? (select any that apply)",
+    "category": {
+      "feature": "Feature request",
+      "bug": "Bug",
+      "design": "Design",
+      "functionality": "Functionality",
+      "other": "Other"
+    },
+    "help": "Tell us what is missing, what is not working, or how design and functionality could improve. Do not include passwords or sensitive participant information.",
+    "message": "Your feedback",
+    "send": "Send feedback",
+    "sending": "Sending…",
+    "sent": "Thank you! Your feedback has been sent to Fastaval IT.",
+    "unavailable": "Your feedback could not be sent. Your text has been kept. Try again or email it@fastaval.dk.",
+    "rateLimited": "You have sent several messages recently. Wait a minute and try again."
+  },
   "boardgameCheckout": {
     "action": "Check out",
     "title": "Check out: {{game}}",
@@ -1076,7 +1099,7 @@
     },
     "quickSearch": {
       "label": "Search for a participant",
-      "placeholder": "Quick search"
+      "placeholder": "Search"
     },
     "listColumns": {
       "firstName": "First name",

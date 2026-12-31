@@ -3,6 +3,7 @@ using Fastasys.ApiService.Modules.Communications.Notifications;
 using Fastasys.ApiService.Modules.Communications.Templates;
 using Fastasys.Modules.Communications.Contracts;
 using Fastasys.Modules.Communications.History;
+using Fastasys.Modules.Communications.Feedback;
 using Fastasys.Modules.Communications.Persistence;
 using Fastasys.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,7 @@ public static class CommunicationsModule
             .AddScoped<IEmailTemplateEditor, EmailTemplateEditor>()
             .AddSingleton<IImmediateMailTransport, SmtpMailTransport>()
             .AddScoped<ITemplateMailSender, TemplateMailSender>()
+            .AddScoped<IStaffFeedbackSender, StaffFeedbackSender>()
             .AddScoped<ICommunicationsHistory, CommunicationsHistory>();
 
     public static async Task SeedDemoCommunicationsAsync(this IServiceProvider services, int adminUserId)

@@ -29,21 +29,32 @@
     }
   </div>
 
-  @if (canSearchParticipants()) {
-  <form class="toolbar-search" role="search" (ngSubmit)="searchParticipants()">
-    <app-icon type="search" />
-    <app-input
-      type="search"
-      enterkeyhint="search"
-      name="term"
-      autocomplete="off"
-      [ariaLabel]="'participants.quickSearch.label' | translate"
-      [placeholder]="'participants.quickSearch.placeholder' | translate"
-      [ngModel]="searchTerm()"
-      (ngModelChange)="searchTerm.set($event)"
-    />
-  </form>
-  } @else if (!authService.isAuthenticated()) {
+  @if (authService.isAuthenticated()) {
+  <div class="toolbar-tools">
+    @if (canSearchParticipants()) {
+    <form class="toolbar-search" role="search" (ngSubmit)="searchParticipants()">
+      <app-icon type="search" />
+      <app-input
+        type="search"
+        enterkeyhint="search"
+        name="term"
+        autocomplete="off"
+        [ariaLabel]="'participants.quickSearch.label' | translate"
+        [placeholder]="'participants.quickSearch.placeholder' | translate"
+        [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)"
+      />
+    </form>
+    } @if (!authService.accessPreview?.()) {
+    <app-button class="beta-feedback" route="/feedback" [ariaLabel]="'feedback.buttonLabel' | translate">
+      <span class="beta-label">
+        <strong>{{ 'feedback.beta' | translate }}</strong>
+        <small>{{ 'feedback.button' | translate }}</small>
+      </span>
+    </app-button>
+    }
+  </div>
+  } @else {
   <div class="public-links">
     <app-button appearance="quiet" route="/signup">{{ 'nav.signup' | translate }}</app-button>
     <app-button appearance="quiet" route="/login">{{ 'nav.login' | translate }}</app-button>

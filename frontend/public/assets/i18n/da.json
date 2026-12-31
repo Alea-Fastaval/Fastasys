@@ -1,4 +1,27 @@
 {
+  "feedback": {
+    "beta": "Beta",
+    "button": "Giv feedback",
+    "buttonLabel": "Beta – Giv feedback",
+    "title": "Giv feedback til Fastaval IT",
+    "intro": "FastaSys er stadig under udvikling. Din feedback hjælper os med at gøre systemet bedre.",
+    "name": "Navn (valgfrit)",
+    "categories": "Hvad handler din feedback om? (vælg gerne flere)",
+    "category": {
+      "feature": "Funktionsønske",
+      "bug": "Fejl",
+      "design": "Design",
+      "functionality": "Funktionalitet",
+      "other": "Andet"
+    },
+    "help": "Fortæl os gerne, hvad du savner, hvad der ikke fungerer, eller hvordan design og funktionalitet kan forbedres. Undlad adgangskoder og følsomme deltageroplysninger.",
+    "message": "Din feedback",
+    "send": "Send feedback",
+    "sending": "Sender…",
+    "sent": "Tak for din feedback! Den er sendt til Fastaval IT.",
+    "unavailable": "Din feedback kunne ikke sendes. Din tekst er bevaret. Prøv igen, eller skriv til it@fastaval.dk.",
+    "rateLimited": "Du har sendt flere beskeder på kort tid. Vent et minut og prøv igen."
+  },
   "boardgameCheckout": {
     "action": "Udlån",
     "title": "Udlån: {{game}}",
@@ -1076,7 +1099,7 @@
     },
     "quickSearch": {
       "label": "Søg efter deltager",
-      "placeholder": "Hurtigsøgning"
+      "placeholder": "Søg"
     },
     "listColumns": {
       "firstName": "Fornavn",
