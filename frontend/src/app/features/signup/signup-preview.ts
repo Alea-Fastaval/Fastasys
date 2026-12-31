@@ -55,12 +55,14 @@ import {
   flag,
   isInput,
   isSleepingTicket,
+  juniorMinimum,
   lodgingCards,
   makePage,
   optionStatus,
   payload,
   prefillWearOrders,
   required,
+  signupParticipantType,
   signupWearCategory,
   signupWearPrice,
   translated,
@@ -135,6 +137,25 @@ export class SignupPreviewComponent {
     return data.pages.map(page =>
       makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang(), data.main, data),
     );
+  });
+  protected readonly minimumJuniorWishes = computed(() =>
+    signupParticipantType(this.pages(), this.context()) === 'Juniordeltager'
+      ? juniorMinimum(this.fetched()?.activityConfig ?? {})
+      : 0,
+  );
+  protected readonly selectedJuniorWishes = computed(() => {
+    const pages = this.pages();
+    const submitted = payload(pages, this.context());
+    // Count selections, not accepted wishes. Only the server can determine acceptance.
+    return new Set(
+      pages.flatMap(page =>
+        page.sections.flatMap(section =>
+          section.fields
+            .filter(field => field.activityType === 'Junior' && !!submitted[page.key]?.[field.id])
+            .map(field => field.id),
+        ),
+      ),
+    ).size;
   });
   protected readonly wearCategory = computed(() => signupWearCategory(this.pages(), this.context()));
   protected readonly availableWear = computed(() =>
@@ -385,18 +406,33 @@ export class SignupPreviewComponent {
     this.session.review(payload(this.pages(), this.context()), this.lang());
   }
 
-  protected goToStep(key: string, issueId?: string): void {
+  protected goToIssue(page: string, issue: SignupIssue): void {
+    const wearId = issue['wear_id'];
+    const target =
+      issue.type === 'missing_junior' && this.minimumJuniorWishes()
+        ? 'junior-requirement-' + page
+        : issue.type === 'required_wear' &&
+            typeof wearId === 'number' &&
+            this.availableWear().some(item => item.id === wearId)
+          ? 'wear-add-' + wearId
+          : undefined;
+    this.goToStep(page, typeof issue['id'] === 'string' ? issue['id'] : undefined, target);
+  }
+
+  protected goToStep(key: string, issueId?: string, issueTarget?: string): void {
     if (this.busy() || !this.activePages().some(page => page.key === key)) return;
     const leaving = this.currentPage();
     if (leaving?.key !== key) this.rememberStep(leaving);
     if (this.state().kind === 'reviewed') this.session.invalidateReview();
     this.selectedKey.set(key);
-    if (leaving?.key !== key || issueId) {
+    if (leaving?.key !== key || issueId || issueTarget) {
       this.activityDay.set('');
       this.activityType.set('');
     }
     this.element.nativeElement.querySelector('details.step-menu')?.removeAttribute('open');
-    this.focusAfterRender(issueId ? (this.controlId(key, issueId) ?? 'signup-step-title') : 'signup-step-title');
+    this.focusAfterRender(
+      issueTarget ?? (issueId ? (this.controlId(key, issueId) ?? 'signup-step-title') : 'signup-step-title'),
+    );
   }
 
   protected daysForActivities(fields: PreviewField[]): string[] {
@@ -482,7 +518,9 @@ export class SignupPreviewComponent {
         const choice = field.options.find(option => option.value === value);
         return [
           {
-            title: this.label(field.text) || field.id,
+            title: [this.label(field.text) || field.id, field.activityType ? field.detail : undefined]
+              .filter(Boolean)
+              .join(' · '),
             value:
               field.type === 'checkbox'
                 ? this.copy('Valgt', 'Selected')
@@ -635,8 +673,10 @@ export class SignupPreviewComponent {
   private focusAfterRender(id: string): void {
     afterNextRender(
       () => {
-        const match = this.element.nativeElement.ownerDocument.getElementById(id);
-        if (match instanceof HTMLElement && this.element.nativeElement.contains(match)) match.focus();
+        const root = this.element.nativeElement;
+        const match = root.ownerDocument.getElementById(id);
+        if (match instanceof HTMLElement && root.contains(match)) match.focus();
+        else root.querySelector<HTMLElement>('#signup-step-title')?.focus();
       },
       { injector: this.injector },
     );
@@ -700,6 +740,38 @@ export class SignupPreviewComponent {
   }
 
   protected warning(page: string, issue: SignupIssue): string {
+    if (issue.type === 'missing_junior') {
+      const minimum = issue['minimum'];
+      const accepted = issue['accepted'];
+      if (
+        typeof minimum === 'number' &&
+        Number.isInteger(minimum) &&
+        minimum > 0 &&
+        typeof accepted === 'number' &&
+        Number.isInteger(accepted) &&
+        accepted >= 0 &&
+        accepted < minimum
+      ) {
+        return this.copy(
+          `Du har ${accepted} af mindst ${minimum} gyldige Junior-aktivitetsvalg. Vælg ${minimum - accepted} mere for at fortsætte.`,
+          `You have ${accepted} of at least ${minimum} valid Junior activity choices. Select ${minimum - accepted} more to continue.`,
+        );
+      }
+      const configured = this.minimumJuniorWishes();
+      return configured
+        ? this.copy(
+            `Vælg mindst ${configured} gyldige Junior-aktiviteter.`,
+            `Select at least ${configured} valid Junior activities.`,
+          )
+        : this.copy('Vælg de krævede Junior-aktiviteter.', 'Select the required Junior activities.');
+    }
+    if (issue.type === 'required_wear') {
+      const item = typeof issue['wear_id'] === 'number' ? this.wearItem(issue['wear_id']) : undefined;
+      const name = this.wearLabel(item?.name);
+      return name
+        ? this.copy(`Tilføj den påkrævede vare: ${name}.`, `Add the required item: ${name}.`)
+        : this.copy('Tilføj den påkrævede wear-vare.', 'Add the required wear item.');
+    }
     const id = typeof issue['id'] === 'string' ? issue['id'] : '';
     const field = this.pages()
       .find(item => item.key === page)
@@ -804,7 +876,8 @@ export class SignupPreviewComponent {
     }
     const page = this.pages().find(item => item.key === group);
     const field = page?.sections.flatMap(section => section.fields).find(item => item.id === line['key']);
-    return this.label(field?.text) || this.label(line['value']) || this.label(page?.data['title']) || group;
+    const title = this.label(field?.text) || this.label(line['value']) || this.label(page?.data['title']) || group;
+    return field?.activityType && field.detail ? title + ' · ' + field.detail : title;
   }
 
   protected priceAmount(line: JsonObject): number | null {
