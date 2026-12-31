@@ -83,7 +83,7 @@ export class Sidebar {
 
   readonly items = computed<readonly (MenuLink | MenuGroup)[]>(() => {
     const current = this.router.lastSuccessfulNavigation()?.finalUrl;
-    return navigation.flatMap<MenuLink | MenuGroup>(item => {
+    const items = navigation.flatMap<MenuLink | MenuGroup>(item => {
       if ('links' in item) {
         const allowed = item.links.filter(link => this.isAllowed(link));
         const children = allowed.map(link => this.menuLink(link));
@@ -117,6 +117,17 @@ export class Sidebar {
         },
       ];
     });
+    if (this.auth.isAuthenticated() && !this.auth.accessPreview()) {
+      const adminIndex = items.findIndex(item => item.key === 'nav.admin');
+      items.splice(adminIndex < 0 ? items.length : adminIndex, 0, {
+        key: 'feedback',
+        label: this.translation.translate('feedback.beta'),
+        buttonSubtitle: this.translation.translate('feedback.button'),
+        buttonAriaLabel: this.translation.translate('feedback.buttonLabel'),
+        route: '/feedback',
+      });
+    }
+    return items;
   });
 
   private matchesActivePaths(current: UrlTree | undefined, link: NavigationLink): boolean {

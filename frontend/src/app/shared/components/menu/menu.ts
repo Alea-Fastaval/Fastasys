@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { Params, RouterLink } from '@angular/router';
 import { Icon } from '../icon/icon';
+import { Button } from '../button/button';
 import { NzMenuModule } from 'ng-zorro-antd/menu';
 
 interface MenuEntry {
@@ -29,6 +30,8 @@ export interface MenuLink extends MenuEntry {
   dividerBefore?: boolean;
   route?: string;
   queryParams?: Params;
+  buttonSubtitle?: string;
+  buttonAriaLabel?: string;
 }
 
 export interface MenuGroup extends MenuEntry {
@@ -37,7 +40,7 @@ export interface MenuGroup extends MenuEntry {
 
 @Component({
   selector: 'app-menu',
-  imports: [NgTemplateOutlet, Icon, NzMenuModule, RouterLink],
+  imports: [NgTemplateOutlet, Icon, Button, NzMenuModule, RouterLink],
   templateUrl: './menu.html',
   styleUrl: './menu.scss',
   encapsulation: ViewEncapsulation.None,

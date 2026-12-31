@@ -1,0 +1,41 @@
+.feedback-page {
+  max-width: 46rem;
+
+  form {
+    display: grid;
+    gap: var(--fs-space-4);
+  }
+
+  fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    margin-bottom: var(--fs-space-2);
+    font-weight: 600;
+  }
+
+  .feedback-categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fs-space-2) var(--fs-space-4);
+  }
+
+  #feedback-help {
+    margin: 0;
+    color: var(--fs-muted);
+  }
+
+  app-button {
+    justify-self: start;
+  }
+
+  [role='alert'],
+  [role='status'] {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}

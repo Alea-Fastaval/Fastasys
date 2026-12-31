@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Fastasys.Modules.AnnualCalendar;
 using Fastasys.Modules.Boardgames;
 using Fastasys.Modules.Communications;
+using Fastasys.ApiService.Modules.Communications.Feedback;
 using Fastasys.ApiService.Modules.Finance;
 using Fastasys.ApiService.Modules.OrganizerAreas;
 using Fastasys.ApiService.Modules.Payments;
@@ -46,6 +47,7 @@ public static class FastasysModules
             .AddAnnualCalendarModule()
             .AddBoardgamesModule()
             .AddCommunicationsModule()
+            .AddStaffFeedbackRateLimit()
             .AddOutletsModule()
             .AddVotingModule()
             .AddScoped<ProgrammeConflicts>();

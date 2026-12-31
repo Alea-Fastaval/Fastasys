@@ -242,9 +242,8 @@ app.UseExceptionHandler();
 app.UseRouting();
 app.UseMiddleware<RequestDiagnosticsMiddleware>();
 app.UseCors();
-app.UseRateLimiter();
-
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseMiddleware<ActiveStaffAccountMiddleware>();
 app.UseMiddleware<AccessPreviewMiddleware>();
 app.UseAuthorization();
