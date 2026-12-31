@@ -12,7 +12,7 @@ beforeEach(async () => {
   }).compileComponents();
 });
 
-it('supports optional name, multiple categories and retains failed feedback until delivery succeeds', async () => {
+it('supports multiple categories and retains failed feedback until delivery succeeds', async () => {
   const fixture = TestBed.createComponent(FeedbackComponent);
   const component = fixture.componentInstance;
   const http = TestBed.inject(HttpTestingController);
@@ -22,6 +22,13 @@ it('supports optional name, multiple categories and retains failed feedback unti
   const submit = page.querySelector<HTMLButtonElement>('button[type="submit"]');
   assert(submit);
   expect(submit.disabled).toBe(true);
+  expect(page.querySelector('input[name="name"]')).toBeNull();
+  component.message.set(' ');
+  await fixture.whenStable();
+  expect(submit.disabled).toBe(true);
+  component.message.set('x');
+  await fixture.whenStable();
+  expect(submit.disabled).toBe(false);
   component.message.set('  Please improve search.  ');
   component.toggle('feature', true);
   component.toggle('bug', true);
@@ -32,7 +39,6 @@ it('supports optional name, multiple categories and retains failed feedback unti
   component.send();
   const request = http.expectOne({ method: 'POST', url: '/api/feedback' });
   expect(request.request.body).toEqual({
-    name: null,
     message: 'Please improve search.',
     categories: ['feature', 'bug'],
   });
@@ -43,15 +49,14 @@ it('supports optional name, multiple categories and retains failed feedback unti
   expect(page.querySelector('[role="alert"]')?.textContent).toContain('feedback.unavailable');
   expect(component.sent()).toBe(false);
 
-  component.name.set(' Test person ');
   submit.click();
   const retry = http.expectOne({ method: 'POST', url: '/api/feedback' });
-  expect(retry.request.body.name).toBe('Test person');
+  expect(retry.request.body).toEqual({ message: 'Please improve search.', categories: ['feature', 'bug'] });
   retry.flush(null, { status: 204, statusText: 'No Content' });
   await fixture.whenStable();
   expect(component.message()).toBe('');
-  expect(component.name()).toBe('');
   expect(component.selected()).toEqual([]);
+  expect(submit.disabled).toBe(true);
   expect(page.querySelector('[role="status"]')?.textContent).toContain('feedback.sent');
   http.verify();
 });

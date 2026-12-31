@@ -4,8 +4,7 @@
     "button": "Give feedback",
     "buttonLabel": "Beta – Give feedback",
     "title": "Give feedback to Fastaval IT",
-    "intro": "FastaSys is still under development. Your feedback helps us improve it.",
-    "name": "Name (optional)",
+    "intro": "FastaSys is still under development. Your feedback helps us improve it. Your account name is included in the message.",
     "categories": "What is your feedback about? (select any that apply)",
     "category": {
       "feature": "Feature request",

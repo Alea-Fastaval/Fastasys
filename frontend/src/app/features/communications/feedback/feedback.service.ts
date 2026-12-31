@@ -5,7 +5,6 @@ export const feedbackCategories = ['feature', 'bug', 'design', 'functionality', 
 export type FeedbackCategory = (typeof feedbackCategories)[number];
 
 export interface FeedbackRequest {
-  name: string | null;
   message: string;
   categories: FeedbackCategory[];
 }

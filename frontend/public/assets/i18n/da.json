@@ -4,8 +4,7 @@
     "button": "Giv feedback",
     "buttonLabel": "Beta – Giv feedback",
     "title": "Giv feedback til Fastaval IT",
-    "intro": "FastaSys er stadig under udvikling. Din feedback hjælper os med at gøre systemet bedre.",
-    "name": "Navn (valgfrit)",
+    "intro": "FastaSys er stadig under udvikling. Din feedback hjælper os med at gøre systemet bedre. Dit navn fra din brugerprofil følger med beskeden.",
     "categories": "Hvad handler din feedback om? (vælg gerne flere)",
     "category": {
       "feature": "Funktionsønske",

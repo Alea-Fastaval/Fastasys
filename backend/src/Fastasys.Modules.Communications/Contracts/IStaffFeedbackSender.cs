@@ -1,6 +1,6 @@
 namespace Fastasys.Modules.Communications.Contracts;
 
-public sealed record StaffFeedbackRequest(string? Name, string? Message, string[]? Categories);
+public sealed record StaffFeedbackRequest(string? Message, string[]? Categories);
 
 public enum StaffFeedbackResult
 {
@@ -11,5 +11,5 @@ public enum StaffFeedbackResult
 
 public interface IStaffFeedbackSender
 {
-    Task<StaffFeedbackResult> SendAsync(StaffFeedbackRequest request, CancellationToken ct);
+    Task<StaffFeedbackResult> SendAsync(StaffFeedbackRequest request, string senderName, CancellationToken ct);
 }

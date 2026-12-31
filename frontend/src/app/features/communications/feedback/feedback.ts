@@ -13,15 +13,12 @@ import { FeedbackCategory, feedbackCategories, FeedbackService } from './feedbac
 export class FeedbackComponent {
   private readonly service = inject(FeedbackService);
   readonly categories = feedbackCategories;
-  readonly name = signal('');
   readonly message = signal('');
   readonly selected = signal<FeedbackCategory[]>([]);
   readonly sending = signal(false);
   readonly sent = signal(false);
   readonly error = signal<'unavailable' | 'rateLimited' | null>(null);
-  readonly valid = computed(
-    () => this.name().trim().length <= 120 && this.message().trim().length > 0 && this.message().length <= 5000,
-  );
+  readonly valid = computed(() => this.message().trim().length > 0 && this.message().length <= 5000);
 
   public toggle(category: FeedbackCategory, checked: boolean): void {
     this.selected.update(current =>
@@ -34,20 +31,17 @@ export class FeedbackComponent {
     this.sending.set(true);
     this.sent.set(false);
     this.error.set(null);
-    this.service
-      .send({ name: this.name().trim() || null, message: this.message().trim(), categories: this.selected() })
-      .subscribe({
-        next: () => {
-          this.name.set('');
-          this.message.set('');
-          this.selected.set([]);
-          this.sending.set(false);
-          this.sent.set(true);
-        },
-        error: error => {
-          this.sending.set(false);
-          this.error.set(error.status === 429 ? 'rateLimited' : 'unavailable');
-        },
-      });
+    this.service.send({ message: this.message().trim(), categories: this.selected() }).subscribe({
+      next: () => {
+        this.message.set('');
+        this.selected.set([]);
+        this.sending.set(false);
+        this.sent.set(true);
+      },
+      error: error => {
+        this.sending.set(false);
+        this.error.set(error.status === 429 ? 'rateLimited' : 'unavailable');
+      },
+    });
   }
 }

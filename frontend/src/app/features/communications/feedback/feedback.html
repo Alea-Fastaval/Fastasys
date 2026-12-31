@@ -3,15 +3,6 @@
   <p>{{ 'feedback.intro' | translate }}</p>
   <app-card>
     <form (ngSubmit)="send()">
-      <app-input
-        [label]="'feedback.name' | translate"
-        autocomplete="name"
-        name="name"
-        maxlength="120"
-        [ngModel]="name()"
-        (ngModelChange)="name.set($event)"
-        [readOnly]="sending()"
-      />
       <fieldset>
         <legend>{{ 'feedback.categories' | translate }}</legend>
         <div class="feedback-categories">
