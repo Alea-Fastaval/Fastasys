@@ -98,17 +98,50 @@ export const unsupported = (module: string) => !!module && !providedModules.has(
 export function translated(value: JsonValue | undefined, lang: SignupLanguage): string {
   const values = asObject(value);
   return str(values?.[lang] || values?.[lang === 'da' ? 'en' : 'da'] || value)
-    .replace(/\[\/?(?:b|i|u)\]/gi, '')
+    .replace(/\[\/?(?:b|i|u|email)\]/gi, '')
     .trim();
 }
 
 function field(data: JsonObject): PreviewField {
+  const options = list(data['options']).map(item => ({
+    value: str(item['value']),
+    text: item['text'] ?? null,
+    data: item,
+  }));
+  const range = data['type'] === 'select' ? asObject(data['range']) : undefined;
+  if (range) {
+    const start = range['start'];
+    const end = range['end'];
+    const step = range['step'] ?? 1;
+    // The server accepts explicit options followed by the configured inclusive integer range.
+    // Keep an explicit option's translated label and rules when a range contains the same value.
+    if (
+      typeof start === 'number' &&
+      typeof end === 'number' &&
+      typeof step === 'number' &&
+      Number.isInteger(start) &&
+      Number.isInteger(end) &&
+      Number.isInteger(step) &&
+      start >= -2147483648 &&
+      end <= 2147483647 &&
+      step > 0 &&
+      step <= 2147483647 &&
+      end >= start &&
+      Math.floor((end - start) / step) < 10000
+    ) {
+      const explicit = new Set(options.map(option => option.value));
+      for (let number = start; number <= end; number += step) {
+        const value = String(number);
+        if (!explicit.has(value)) options.push({ value, text: value, data: {} });
+      }
+    }
+  }
   return {
     id: str(data['infosys_id']),
     type: str(data['type']),
     text: data['text'] ?? null,
     data,
-    options: list(data['options']).map(item => ({ value: str(item['value']), text: item['text'] ?? null, data: item })),
+    options,
   };
 }
 
@@ -331,7 +364,7 @@ export function makePage(
                   type: 'checkbox',
                   text: slot['text'] ?? slot['infosys_id'],
                 }),
-                detail: day,
+                detail: dayLabel(day, lang),
               });
             }
           }

@@ -61,7 +61,7 @@ export const sleepCopy = {
     failed: 'Ændringerne kunne ikke gemmes. Kladden er bevaret.',
     savedSuccess: 'Overnatningsplanen er gemt.',
     serverConflict: 'Kapaciteten er ændret. Kladden er bevaret; gennemgå konflikten.',
-    invalidDraft: 'Mindst én ændret deltager, nat eller sal er ikke længere tilgængelig. Fjern ændringen fra kladden.',
+    invalidDraft: 'Mindst en ændret deltager, nat eller sal er ikke længere tilgængelig. Fjern ændringen fra kladden.',
     changes: 'ændringer i kladde',
     discard: 'Nulstil kladde',
     review: 'Gennemse ændringer',

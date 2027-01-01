@@ -437,14 +437,25 @@ export class SignupPreviewComponent {
 
   protected goToIssue(page: string, issue: SignupIssue): void {
     const wearId = issue['wear_id'];
+    const module =
+      issue.type === 'min_selection' && issue['module'] === 'hero'
+        ? 'hero'
+        : issue.type === 'missing_task' && issue['module'] === 'activities'
+          ? 'activities'
+          : '';
+    const sectionIndex = this.pages()
+      .find(item => item.key === page)
+      ?.sections.findIndex(section => section.module === module);
     const target =
-      issue.type === 'missing_junior' && this.minimumJuniorWishes()
-        ? 'junior-requirement-' + page
-        : issue.type === 'required_wear' &&
-            typeof wearId === 'number' &&
-            this.availableWear().some(item => item.id === wearId)
-          ? 'wear-add-' + wearId
-          : undefined;
+      module && sectionIndex !== undefined && sectionIndex >= 0
+        ? `preview-section-${page}-${sectionIndex}`
+        : issue.type === 'missing_junior' && this.minimumJuniorWishes()
+          ? 'junior-requirement-' + page
+          : issue.type === 'required_wear' &&
+              typeof wearId === 'number' &&
+              this.availableWear().some(item => item.id === wearId)
+            ? 'wear-add-' + wearId
+            : undefined;
     this.goToStep(page, typeof issue['id'] === 'string' ? issue['id'] : undefined, target);
   }
 
@@ -824,7 +835,10 @@ export class SignupPreviewComponent {
         const choice = field.options.find(option => option.value === value);
         return [
           {
-            title: [this.label(field.text) || field.id, field.activityType ? field.detail : undefined]
+            title: [
+              this.label(field.text) || field.id,
+              field.activityType || field.id.startsWith('hero:') ? field.detail : undefined,
+            ]
               .filter(Boolean)
               .join(' · '),
             value:
@@ -1062,6 +1076,23 @@ export class SignupPreviewComponent {
   }
 
   protected warning(page: string, issue: SignupIssue): string {
+    if (issue.type === 'min_selection' && issue['module'] === 'hero') {
+      const minimum = Number(this.fetched()?.hero['min_select']);
+      return Number.isInteger(minimum) && minimum > 0
+        ? this.copy(`Heltestyrken: Vælg mindst ${minimum} vagter.`, `Hero Force: Choose at least ${minimum} shifts.`)
+        : this.copy('Heltestyrken: Vælg de krævede vagter.', 'Hero Force: Choose the required shifts.');
+    }
+    if (issue.type === 'missing_task' && issue['module'] === 'activities') {
+      return issue['category'] === 'gm'
+        ? this.copy(
+            'Vælg mindst en aktivitet som spilleder, fordi du har valgt at være spilleder.',
+            'Choose at least one activity as a game master because you opted to be a game master.',
+          )
+        : this.copy(
+            'Vælg mindst en aktivitet som regelformidler, fordi du har valgt at være regelformidler.',
+            'Choose at least one activity as a rules facilitator because you opted to be a rules facilitator.',
+          );
+    }
     if (issue.type === 'missing_junior') {
       const minimum = issue['minimum'];
       const accepted = issue['accepted'];
@@ -1174,7 +1205,7 @@ export class SignupPreviewComponent {
         'Tilmeldingens hovedkonfiguration mangler. Kontakt arrangøren.',
         'The main signup configuration is missing. Contact the organizer.',
       ],
-      require_one: ['Vælg mindst én mulighed.', 'Choose at least one option.'],
+      require_one: ['Vælg mindst en mulighed.', 'Choose at least one option.'],
       excludes: [
         'Dette valg kan ikke kombineres med det andet valg.',
         'This choice cannot be combined with the other choice.',

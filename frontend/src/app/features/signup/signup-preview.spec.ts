@@ -101,6 +101,7 @@ describe('internal participant signup preview', () => {
     multiDay = false,
     fourPriorities = false,
     late = false,
+    togetherRanges = false,
   ): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -181,9 +182,25 @@ describe('internal participant signup preview', () => {
         { module: 'activities' },
       ],
     });
-    http
-      .expectOne('/api/signup/pages/together')
-      .flush({ title: labels('Helte', 'Heroes'), sections: [{ module: 'hero' }] });
+    http.expectOne('/api/signup/pages/together').flush({
+      title: labels('Helte', 'Heroes'),
+      sections: [
+        { module: 'hero' },
+        ...(togetherRanges
+          ? [
+              {
+                items: ['desired_diy_shifts', 'gm_max', 'rules_guide_max'].map(id => ({
+                  infosys_id: id,
+                  type: 'select',
+                  text: labels(id, id),
+                  options: [{ value: '0', text: labels('Ingen grænse', 'No limit') }],
+                  range: { start: 1, end: 10 },
+                })),
+              },
+            ]
+          : []),
+      ],
+    });
     if (moduleFixtures) {
       http.expectOne('/api/signup/pages/food').flush({ title: labels('Mad', 'Food'), sections: [{ module: 'food' }] });
       http.expectOne('/api/signup/food').flush([
@@ -218,7 +235,7 @@ describe('internal participant signup preview', () => {
     http.expectOne('/api/signup/config/main').flush(lodging ? { age_kid: 15 } : {});
     http
       .expectOne('/api/signup/config/hero')
-      .flush({ times: [{ infosys_id: 'morning', text: labels('Morgen', 'Morning'), skip: 1 }] });
+      .flush({ min_select: 3, times: [{ infosys_id: 'morning', text: labels('Morgen', 'Morning'), skip: 1 }] });
     http.expectOne('/api/signup/activities').flush({
       activities: [
         {
@@ -578,6 +595,68 @@ describe('internal participant signup preview', () => {
     fixture.detectChanges();
     expect(query('.messages').textContent).toContain('samme prioritet');
     expect(query('.messages').textContent).not.toContain('førsteprioritet');
+  });
+
+  it.each(['da', 'en'] as const)('renders numeric Fælles selects and actionable duty errors in %s', lang => {
+    init(true, false, false, false, false, false, false, false, true);
+    fill('#preview-language', lang);
+    goTo(3);
+    for (let index = 0; index < 3; index++) {
+      const field = query<HTMLSelectElement>('#preview-together-1-' + index);
+      expect([...field.options].map(option => option.value)).toEqual([
+        '',
+        '0',
+        '1',
+        '2',
+        '3',
+        '4',
+        '5',
+        '6',
+        '7',
+        '8',
+        '9',
+        '10',
+      ]);
+      expect(field.options[1].text).toBe(lang === 'da' ? 'Ingen grænse' : 'No limit');
+      fill('#preview-together-1-' + index, String(index + 1));
+    }
+    goTo(0);
+    prepareReview();
+    const submit = http.expectOne('/api/signup/submit');
+    expect(submit.request.body.signup.together).toMatchObject({
+      desired_diy_shifts: '1',
+      gm_max: '2',
+      rules_guide_max: '3',
+    });
+    submit.flush({
+      token: null,
+      result: {
+        ...result,
+        errors: {
+          together: [{ type: 'min_selection', module: 'hero' }],
+          activity: [
+            { type: 'missing_task', id: 'together:gm', category: 'gm', module: 'activities' },
+            { type: 'missing_task', id: 'together:rules', category: 'rules', module: 'activities' },
+          ],
+        },
+      },
+    });
+    fixture.detectChanges();
+    const messages = [...host.querySelectorAll<HTMLButtonElement>('.messages .error-link')];
+    expect(messages.map(button => button.textContent)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(lang === 'da' ? 'Vælg mindst 3 vagter' : 'Choose at least 3 shifts'),
+        expect.stringContaining(lang === 'da' ? 'spilleder' : 'game master'),
+        expect.stringContaining(lang === 'da' ? 'regelformidler' : 'rules facilitator'),
+      ]),
+    );
+    expect(query('.messages').textContent).not.toContain('missing_task');
+    messages[0].click();
+    fixture.detectChanges();
+    expect(query('#preview-section-together-0')).toBeTruthy();
+    messages[1].click();
+    fixture.detectChanges();
+    expect(query('#preview-section-activity-1')).toBeTruthy();
   });
 
   it('uses neutral English overlap wording for a second-priority choice', () => {
@@ -1277,6 +1356,7 @@ describe('internal participant signup preview', () => {
     submit.flush({ token: 'preview-quote', result });
     fixture.detectChanges();
     expect(host.querySelector('.price-summary')?.textContent).toMatch(/DKK\s*430/);
+    expect(host.querySelector('.review-steps')?.textContent).toContain('Morning · Thursday 25 March');
     expect(host.querySelector('.price-summary .breakdown')?.textContent).not.toContain('Fornavn');
     expect(host.querySelectorAll('.price-summary .breakdown > div')).toHaveLength(2);
 
