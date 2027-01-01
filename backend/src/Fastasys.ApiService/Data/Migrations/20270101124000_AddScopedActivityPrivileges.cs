@@ -1,9 +1,7 @@
 using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace Fastasys.ApiService.Data.Migrations;
 
-[DbContext(typeof(FastasysDbContext))]
 [Migration("20270101124000_AddScopedActivityPrivileges")]
 public sealed class AddScopedActivityPrivileges : TransferSignupSubmissionOwnership
 {
