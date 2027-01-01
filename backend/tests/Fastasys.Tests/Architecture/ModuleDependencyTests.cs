@@ -2,12 +2,15 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.MSBuild;
+using System.Xml.Linq;
 
 namespace Fastasys.Tests.Architecture;
 
 public sealed class ModuleDependencyTests
 {
     private const string Api = "Fastasys.ApiService.";
+    private const string ApiModules = Api + "Modules.";
+    private const string PhysicalModules = "Fastasys.Modules.";
     private const string Activities = "Activities";
     private const string HeroForce = "HeroForce";
 
@@ -47,15 +50,33 @@ public sealed class ModuleDependencyTests
         {
             ["EmitAssetsLogMessages"] = "false",
         });
-        var project = await workspace.OpenProjectAsync(Path.Combine(root.FullName,
-            "backend", "src", "Fastasys.ApiService", "Fastasys.ApiService.csproj"),
-            cancellationToken: TestContext.Current.CancellationToken);
-        var compilation = await project.GetCompilationAsync(TestContext.Current.CancellationToken);
-        Assert.NotNull(compilation);
+        var ct = TestContext.Current.CancellationToken;
+        var api = await workspace.OpenProjectAsync(Path.Combine(root.FullName,
+            "backend", "src", "Fastasys.ApiService", "Fastasys.ApiService.csproj"), cancellationToken: ct);
+        var apiCompilation = await api.GetCompilationAsync(ct);
+        Assert.NotNull(apiCompilation);
+        Assert.DoesNotContain(LegacyOwners.Keys, name => apiCompilation.GetTypeByMetadataName(name) == null);
+
+        // The API already loads its referenced modules into this workspace. Also discover
+        // modules from the solution so a new or disconnected project cannot silently escape.
+        var modulePaths = XDocument.Load(Path.Combine(root.FullName, "Fastasys.slnx"))
+            .Descendants("Project").Select(element => (string?)element.Attribute("Path"))
+            .Concat(workspace.CurrentSolution.Projects.Select(project => project.FilePath))
+            .OfType<string>().Where(path => Path.GetFileName(path).StartsWith(PhysicalModules, StringComparison.Ordinal))
+            .Select(path => Path.GetFullPath(path, root.FullName)).Distinct().ToArray();
+        Assert.NotEmpty(modulePaths);
+        var compilations = new List<Compilation> { apiCompilation };
+        foreach (var path in modulePaths)
+        {
+            var module = workspace.CurrentSolution.Projects.SingleOrDefault(p => p.FilePath == path)
+                ?? await workspace.OpenProjectAsync(path, cancellationToken: ct);
+            var compilation = await module.GetCompilationAsync(ct);
+            Assert.NotNull(compilation);
+            compilations.Add(compilation);
+        }
         Assert.DoesNotContain(workspace.Diagnostics, diagnostic => diagnostic.Kind == WorkspaceDiagnosticKind.Failure);
-        Assert.DoesNotContain(compilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(LegacyOwners.Keys, name => compilation.GetTypeByMetadataName(name) == null);
+        foreach (var compilation in compilations)
+            Assert.DoesNotContain(compilation.GetDiagnostics(ct), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
         using var stream = typeof(ModuleDependencyTests).Assembly
             .GetManifestResourceStream("Fastasys.ModuleDependencyBaseline.txt")
@@ -64,7 +85,7 @@ public sealed class ModuleDependencyTests
         var baseline = reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(line => !line.StartsWith('#')).ToHashSet(StringComparer.Ordinal);
 
-        var violations = GetViolations(compilation, TestContext.Current.CancellationToken);
+        var violations = GetViolations(compilations, ct);
         var added = violations.Except(baseline, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         var resolved = baseline.Except(violations, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
 
@@ -96,14 +117,9 @@ public sealed class ModuleDependencyTests
             namespace {{Api}}Modules.{{target}}.Contracts { public class PublicContract { } }
             namespace {{Api}}Modules.{{owner}} { public class Probe { {{member}} } }
             """;
-        var compilation = CSharpCompilation.Create("BoundaryFixture",
-            [CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken)],
-            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-        Assert.DoesNotContain(compilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        var compilation = CreateFixture(source);
 
-        Assert.Equal(forbidden, GetViolations(compilation, TestContext.Current.CancellationToken).Contains(
+        Assert.Equal(forbidden, GetViolations([compilation], TestContext.Current.CancellationToken).Contains(
             $"{Api}Modules.{owner}.Probe -> {Api}Modules.{target}.Other"));
     }
 
@@ -121,13 +137,8 @@ public sealed class ModuleDependencyTests
             namespace {{Api}}Modules.Activities.Infrastructure { public class Storage { } }
             namespace {{Api}}Modules.Activities.{{layer}} { public class Probe { public {{dependency}}? Value; } }
             """;
-        var compilation = CSharpCompilation.Create("BoundaryFixture",
-            [CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken)],
-            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-        Assert.DoesNotContain(compilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.Equal(forbidden, GetViolations(compilation, TestContext.Current.CancellationToken).Count != 0);
+        var compilation = CreateFixture(source);
+        Assert.Equal(forbidden, GetViolations([compilation], TestContext.Current.CancellationToken).Count != 0);
     }
 
     [Fact]
@@ -145,20 +156,88 @@ public sealed class ModuleDependencyTests
                 public class ReadActivity { public Activities.Contracts.ActivityFact? Value; }
             }
             """;
-        var compilation = CSharpCompilation.Create("BoundaryFixture",
-            [CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken)],
-            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-        Assert.DoesNotContain(compilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.Contains("Module dependency cycle: Activities -> HeroForce", GetViolations(compilation, TestContext.Current.CancellationToken));
+        var compilation = CreateFixture(source);
+        Assert.Contains("Module dependency cycle: Activities -> HeroForce", GetViolations([compilation], TestContext.Current.CancellationToken));
     }
 
-    private static HashSet<string> GetViolations(Compilation compilation, CancellationToken cancellationToken)
+    [Theory]
+    [InlineData("Contracts.PublicContract", false)]
+    [InlineData("Persistence.PublicImplementation", true)]
+    public void PhysicalModuleCanOnlyReferencePublishedContracts(string dependency, bool forbidden)
+    {
+        var provider = CreateFixture("""
+            namespace Fastasys.Modules.HeroForce.Contracts { public class PublicContract { } }
+            namespace Fastasys.Modules.HeroForce.Persistence { public class PublicImplementation { } }
+            """, "HeroForceFixture");
+        var consumer = CreateFixture($$"""
+            namespace Fastasys.Modules.Activities.Uses
+            {
+                public class Probe { public global::Fastasys.Modules.HeroForce.{{dependency}}? Value; }
+            }
+            """, "ActivitiesFixture", provider.ToMetadataReference());
+
+        var violations = GetViolations([provider, consumer], TestContext.Current.CancellationToken);
+        if (forbidden)
+            Assert.Equal($"Fastasys.Modules.Activities.Uses.Probe -> Fastasys.Modules.HeroForce.{dependency}", Assert.Single(violations));
+        else
+            Assert.Empty(violations);
+    }
+
+    [Theory]
+    [InlineData("Domain", "global::Microsoft.EntityFrameworkCore.Context", true)]
+    [InlineData("Domain", "global::Fastasys.Modules.Activities.Persistence.Storage", true)]
+    [InlineData("Contracts", "global::Fastasys.Modules.Activities.Persistence.Storage", true)]
+    [InlineData("Domain", "global::Fastasys.Persistence.WriteLock", true)]
+    [InlineData("Application", "global::Fastasys.Persistence.WriteLock", false)]
+    [InlineData("Domain", "string", false)]
+    public void PhysicalModuleDomainKeepsInfrastructureOut(string layer, string dependency, bool forbidden)
+    {
+        var compilation = CreateFixture($$"""
+            namespace Microsoft.EntityFrameworkCore { public class Context { } }
+            namespace Fastasys.Persistence { public class WriteLock { } }
+            namespace Fastasys.Modules.Activities.Persistence { public class Storage { } }
+            namespace Fastasys.Modules.Activities.{{layer}} { public class Probe { public {{dependency}}? Value; } }
+            """);
+        Assert.Equal(forbidden, GetViolations([compilation], TestContext.Current.CancellationToken).Count != 0);
+    }
+
+    [Fact]
+    public void ContractCyclesAreDetectedAcrossPhysicalAndLegacyCompilations()
+    {
+        var contracts = CreateFixture("""
+            namespace Fastasys.Modules.Activities.Contracts { public class ActivityFact { } }
+            namespace Fastasys.ApiService.Modules.HeroForce.Contracts { public class ShiftFact { } }
+            """, "ContractsFixture");
+        var activities = CreateFixture("""
+            namespace Fastasys.Modules.Activities { public class ReadShift { public global::Fastasys.ApiService.Modules.HeroForce.Contracts.ShiftFact? Value; } }
+            """, "ActivitiesFixture", contracts.ToMetadataReference());
+        var hero = CreateFixture("""
+            namespace Fastasys.ApiService.Modules.HeroForce { public class ReadActivity { public global::Fastasys.Modules.Activities.Contracts.ActivityFact? Value; } }
+            """, "HeroForceFixture", contracts.ToMetadataReference());
+        var ct = TestContext.Current.CancellationToken;
+        Assert.Empty(GetViolations([activities], ct));
+        Assert.Empty(GetViolations([hero], ct));
+        var violations = GetViolations([contracts, activities, hero], ct);
+        Assert.Contains("Module dependency cycle: Activities -> HeroForce", violations);
+        Assert.Contains("Module dependency cycle: HeroForce -> Activities", violations);
+    }
+
+    private static CSharpCompilation CreateFixture(string source, string assemblyName = "BoundaryFixture", params MetadataReference[] references)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var compilation = CSharpCompilation.Create(assemblyName,
+            [CSharpSyntaxTree.ParseText(source, cancellationToken: ct)],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location), .. references],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        Assert.DoesNotContain(compilation.GetDiagnostics(ct), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        return compilation;
+    }
+
+    private static HashSet<string> GetViolations(IEnumerable<Compilation> compilations, CancellationToken cancellationToken)
     {
         var violations = new HashSet<string>(StringComparer.Ordinal);
         var moduleEdges = new HashSet<(string From, string To)>();
-        foreach (var tree in compilation.SyntaxTrees)
+        foreach (var (compilation, tree) in compilations.SelectMany(compilation => compilation.SyntaxTrees.Select(tree => (compilation, tree))))
         {
             var model = compilation.GetSemanticModel(tree);
             foreach (var declaration in tree.GetRoot(cancellationToken).DescendantNodes().Where(node =>
@@ -169,6 +248,8 @@ public sealed class ModuleDependencyTests
                     continue;
 
                 var originName = TypeName(origin);
+                var fromContract = InModuleNamespace(originName, from, "Contracts.");
+                var fromDomain = InModuleNamespace(originName, from, "Domain.");
                 foreach (var expression in declaration.DescendantNodes().OfType<ExpressionSyntax>())
                 {
                     var type = model.GetTypeInfo(expression, cancellationToken);
@@ -193,8 +274,6 @@ public sealed class ModuleDependencyTests
                     else if (type is INamedTypeSymbol named)
                     {
                         var target = TypeName(named);
-                        var fromContract = InModuleNamespace(originName, from, "Contracts.");
-                        var fromDomain = InModuleNamespace(originName, from, "Domain.");
                         var toOwner = Owner(target);
                         var toContract = toOwner is not null && InModuleNamespace(target, toOwner, "Contracts.");
                         if (toOwner is not null && from != toOwner)
@@ -234,8 +313,9 @@ public sealed class ModuleDependencyTests
 
     private static string? Owner(string name)
     {
-        const string prefix = Api + "Modules.";
-        if (!name.StartsWith(prefix, StringComparison.Ordinal))
+        var prefix = name.StartsWith(ApiModules, StringComparison.Ordinal) ? ApiModules
+            : name.StartsWith(PhysicalModules, StringComparison.Ordinal) ? PhysicalModules : null;
+        if (prefix is null)
             return LegacyOwners.GetValueOrDefault(name);
 
         var separator = name.IndexOf('.', prefix.Length);
@@ -246,6 +326,7 @@ public sealed class ModuleDependencyTests
         name.StartsWith("Microsoft.EntityFrameworkCore.", StringComparison.Ordinal) ||
         name.StartsWith("Microsoft.AspNetCore.", StringComparison.Ordinal) ||
         name.StartsWith("Npgsql.", StringComparison.Ordinal) ||
+        name.StartsWith("Fastasys.Persistence.", StringComparison.Ordinal) ||
         name.StartsWith("System.Net.Http.", StringComparison.Ordinal) ||
         name.StartsWith(Api + "Data.", StringComparison.Ordinal) ||
         name.StartsWith(Api + "Controllers.", StringComparison.Ordinal) ||
@@ -254,5 +335,6 @@ public sealed class ModuleDependencyTests
         InModuleNamespace(name, owner, "Persistence.");
 
     private static bool InModuleNamespace(string name, string owner, string boundary = "") =>
-        name.StartsWith($"{Api}Modules.{owner}.{boundary}", StringComparison.Ordinal);
+        name.StartsWith($"{ApiModules}{owner}.{boundary}", StringComparison.Ordinal) ||
+        name.StartsWith($"{PhysicalModules}{owner}.{boundary}", StringComparison.Ordinal);
 }
