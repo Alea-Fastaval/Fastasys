@@ -24,6 +24,9 @@ public class FoodType
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string NameEnglish { get; set; } = string.Empty;
+    public string DescriptionDanish { get; set; } = string.Empty;
+    public string DescriptionEnglish { get; set; } = string.Empty;
+    public bool IsOfferedInSignup { get; set; } = true;
     public decimal Price { get; set; }
     public bool IsActive { get; set; } = true;
     public MealPeriod? MealPeriod { get; set; }

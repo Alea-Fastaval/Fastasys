@@ -65,7 +65,9 @@ public sealed class LoadSignup(SignupStatusReader statusReader, TimeProvider clo
                 prefill.Warnings,
                 [],
                 quoteAccess?.Issue(participant),
-                paymentLink
+                paymentLink,
+                context.RetainedFoods.Select(food => new SignupRetainedFoodDto(food.Order.FoodTypeId, DateOnly.FromDateTime(food.Order.Date),
+                    food.Order.MealPeriod, new SignupTexts { Danish = food.NameDanish, English = food.NameEnglish }, food.Order.Quantity, food.Order.Price)).ToArray()
             )
         );
     }

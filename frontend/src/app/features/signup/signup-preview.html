@@ -336,6 +336,19 @@
                 {{ copy('Dette modul kan endnu ikke forhåndsvises:', 'This module is not yet available in the preview:')
                 }} {{ section.module }}
               </p>
+              } @if (section.module === 'food' && retainedFood().length) {
+              <section class="summary" [attr.aria-label]="copy('Mad tildelt af arrangør', 'Meals assigned by staff')">
+                <h3>{{ copy('Mad tildelt af arrangør', 'Meals assigned by staff') }}</h3>
+                <p>
+                  {{ copy('Disse bestillinger bevares. Kontakt Fastaval, hvis de skal ændres.', 'These orders are
+                  retained. Contact Fastaval if you need changes.') }}
+                </p>
+                <ul>
+                  @for (order of retainedFood(); track order.foodTypeId + ':' + order.date) {
+                  <li>{{ activityDayLabel(order.date) }} · {{ wearLabel(order.name) }} × {{ order.quantity }}</li>
+                  }
+                </ul>
+              </section>
               } @if (section.module === 'activities') { @if (minimumJuniorWishes(); as minimum) {
               <p class="section-copy" [id]="'junior-requirement-' + page.key" tabindex="-1">
                 {{ copy('Vælg og prioriter mindst', 'Choose and prioritize at least') }} {{ minimum }} {{
@@ -797,7 +810,17 @@
                   />
                   } }
                 </app-select>
-                } @case ('text_area') {
+                @if (field.foodDescriptions?.length) {
+                <details class="food-menu-descriptions">
+                  <summary>{{ copy('Se menuen', 'View the menu') }}</summary>
+                  <dl>
+                    @for (item of field.foodDescriptions; track $index) {
+                    <dt>{{ label(item.name) }}</dt>
+                    <dd>{{ label(item.description) }}</dd>
+                    }
+                  </dl>
+                </details>
+                } } @case ('text_area') {
                 <label [for]="inputId">{{ caption }}</label>
                 <app-input
                   multiline

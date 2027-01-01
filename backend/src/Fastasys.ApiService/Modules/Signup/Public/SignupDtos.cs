@@ -84,7 +84,8 @@ public record SignupLoadResponseDto(
     JsonArray Warnings,
     JsonArray Errors,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? QuoteAccess = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentLink = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentLink = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SignupRetainedFoodDto>? RetainedFood = null
 );
 
 // A page in the signup's page list (the previous system api/signup/pagelist gave {name: {slug, order}})
@@ -101,7 +102,9 @@ public record SignupFoodServingDto(
     IReadOnlyList<SignupFoodTypeDto> FoodTypes
 );
 
-public record SignupFoodTypeDto(int Id, SignupTexts Name, decimal Price, FoodDiet? Diet);
+public record SignupFoodTypeDto(int Id, SignupTexts Name, decimal Price, FoodDiet? Diet, SignupTexts? Description = null);
+
+public record SignupRetainedFoodDto(int FoodTypeId, DateOnly Date, MealPeriod? MealPeriod, SignupTexts Name, int Quantity, decimal UnitPrice);
 
 public record SignupActivitiesDto(IReadOnlyList<SignupActivityDto> Activities, IReadOnlyList<SignupRunDto> Runs);
 

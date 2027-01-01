@@ -553,6 +553,8 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
             Price = 62.5m,
             MealPeriod = MealPeriod.Dinner,
             Diet = FoodDiet.Vegan,
+            DescriptionDanish = "Dagens veganske menu",
+            DescriptionEnglish = "Today’s vegan menu",
         };
         var dinner = new FoodType
         {
@@ -572,6 +574,15 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
             IsActive = false,
             MealPeriod = MealPeriod.Lunch,
         };
+        var staffOnly = new FoodType
+        {
+            Id = 5,
+            Name = "Skjult",
+            NameEnglish = "Hidden",
+            Price = 62.5m,
+            MealPeriod = MealPeriod.Dinner,
+            IsOfferedInSignup = false,
+        };
         db.FoodServings.AddRange(
             new FoodServing
             {
@@ -580,7 +591,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
                 MealPeriod = MealPeriod.Dinner,
                 StartsAt = new TimeOnly(17, 0),
                 EndsAt = new TimeOnly(19, 0),
-                FoodTypes = [vegan, dinner],
+                FoodTypes = [vegan, dinner, staffOnly],
             },
             new FoodServing
             {
@@ -613,6 +624,8 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
             ("Vegansk aftensmad", "Vegan dinner", 62.5m, FoodDiet.Vegan),
             (veganDto.Name.Danish, veganDto.Name.English, veganDto.Price, veganDto.Diet)
         );
+        Assert.Equal("Dagens veganske menu", veganDto.Description?.Danish);
+        Assert.Equal("Today’s vegan menu", veganDto.Description?.English);
         Assert.Equal((MealPeriod.Breakfast, new TimeOnly(7, 0)), (food[0].MealPeriod, food[0].StartsAt));
     }
 

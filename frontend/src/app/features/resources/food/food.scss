@@ -158,3 +158,10 @@ th[scope='row'] {
   padding-block: 0.5rem;
   border-bottom: 1px solid var(--fs-divider);
 }
+
+.dish-description {
+  display: block;
+  font-weight: normal;
+  white-space: normal;
+  color: var(--fs-muted);
+}

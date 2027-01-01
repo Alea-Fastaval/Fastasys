@@ -157,7 +157,13 @@
         <ng-template #foodTypeCells let-id let-date="date">
           @let type = typesById().get(id); @let name = dishName(id); @let count = date ? counts()?.get(date + ':' + id)
           : undefined;
-          <th scope="row">{{ name }}</th>
+          <th scope="row">
+            {{ name }} @if (type?.isOfferedInSignup === false) {
+            <small class="dish-description">{{ 'foodManagement.hiddenInSignup' | translate }}</small>
+            } @if (dishDescription(id); as description) {
+            <small class="dish-description">{{ description }}</small>
+            }
+          </th>
           <td>{{ dietKey(id) | translate }}</td>
           <td class="price-cell">{{ type ? priceText(type.price) : '—' }}</td>
           <td>{{ date && counts() ? (count?.ordered ?? 0) : '—' }}</td>

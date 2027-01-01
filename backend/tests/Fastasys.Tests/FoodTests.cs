@@ -44,13 +44,22 @@ public class FoodTests
         Assert.Empty(lunch.FoodTypeIds);
         var nextDay = await CreateServing(staff, servingFields with { Date = date.AddDays(1) });
         var dinner = await CreateServing(staff, servingFields with { MealPeriod = MealPeriod.Dinner, StartsAt = new(17, 0), EndsAt = new(19, 0) });
-        var fields = new FoodTypeRequest("Kyllingesandwich", "Chicken sandwich", 49.50m, MealPeriod.Dinner, FoodDiet.Standard, [dinner.Id]);
+        var fields = new FoodTypeRequest("Kyllingesandwich", "Chicken sandwich", 49.50m, MealPeriod.Dinner, FoodDiet.Standard, [dinner.Id],
+            " Dagens ret ", "Daily dish", false);
+        using var anonymous = factory.CreateClient();
+        using var unauthorizedCatalog = await anonymous.GetAsync("/api/food/types", Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorizedCatalog.StatusCode);
+        using var forbiddenCatalog = await unprivileged.GetAsync("/api/food/types", Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenCatalog.StatusCode);
         using var rejected = await unprivileged.PostAsJsonAsync("/api/food/types", fields, Ct);
         Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
 
         using var dishResponse = await staff.PostAsJsonAsync("/api/food/types", fields, Ct);
         Assert.Equal(HttpStatusCode.Created, dishResponse.StatusCode);
         var dish = (await dishResponse.Content.ReadFromJsonAsync<FoodType>(Ct))!;
+        Assert.False(dish.IsOfferedInSignup);
+        Assert.Equal("Dagens ret", dish.DescriptionDanish);
+        Assert.Equal("Daily dish", dish.DescriptionEnglish);
         var lunchDish = fields with { MealPeriod = MealPeriod.Lunch, ServingIds = [lunch.Id] };
         var multiDayDish = lunchDish with { ServingIds = [lunch.Id, nextDay.Id] };
         using var rejectedCreate = await staff.PostAsJsonAsync("/api/food/types", multiDayDish, Ct);

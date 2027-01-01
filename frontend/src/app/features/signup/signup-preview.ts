@@ -40,6 +40,7 @@ import {
   ParticipantSignupApi,
   type SignupActivity,
   type SignupFoodServing,
+  type SignupRetainedFood,
   type SignupIssue,
   type SignupLanguage,
   type SignupRun,
@@ -132,6 +133,7 @@ export class SignupPreviewComponent {
   protected readonly openedActivityChoice = signal<string | null>(null);
   private activityChoiceTrigger = '';
   protected readonly loadedFoodUnavailable = signal(false);
+  protected readonly retainedFood = signal<SignupRetainedFood[]>([]);
   protected readonly loadedWearUnavailable = signal(false);
   protected readonly wearOrders = signal<WearOrderDraft[]>([]);
   private wearSequence = 0;
@@ -151,9 +153,16 @@ export class SignupPreviewComponent {
     const data = this.fetched();
     if (!data) return [];
     const dates = conventionDays(data.status.conventionStart, data.status.conventionEnd);
+    const food = data.food.filter(
+      serving =>
+        !this.retainedFood().some(order => order.date === serving.date && order.mealPeriod === serving.mealPeriod),
+    );
     return data.pages
       .map(page =>
-        makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang(), data.main, data),
+        makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang(), data.main, {
+          ...data,
+          food,
+        }),
       )
       .filter(
         page =>
@@ -286,6 +295,7 @@ export class SignupPreviewComponent {
       if (current.kind === 'confirmed') this.focusAfterRender('signup-confirmed');
       if (current.kind === 'loaded') {
         untracked(() => {
+          this.retainedFood.set(current.prefill.retainedFood ?? []);
           const foodFields = this.pages().flatMap(page => page.sections.flatMap(section => section.fields));
           this.loadedFoodUnavailable.set(
             current.prefill.warnings.some(warning => warning.type === 'unknown_food') ||
@@ -385,6 +395,7 @@ export class SignupPreviewComponent {
     event.preventDefault();
     if (this.staffPreview || this.busy() || this.finished()) return;
     this.loadedFoodUnavailable.set(false);
+    this.retainedFood.set([]);
     this.loadedWearUnavailable.set(false);
     this.wearOrders.set([]);
     this.prior.set({});
@@ -401,6 +412,7 @@ export class SignupPreviewComponent {
     this.session.startNew();
     this.sendTestEmail.set(this.staffPreview);
     this.loadedFoodUnavailable.set(false);
+    this.retainedFood.set([]);
     this.loadedWearUnavailable.set(false);
     this.wearOrders.set([]);
     this.prior.set({});
@@ -862,6 +874,17 @@ export class SignupPreviewComponent {
         ];
       }),
     );
+    if (page.key === 'food') {
+      answers.push(
+        ...this.retainedFood().map(order => ({
+          title: dayLabel(order.date, this.lang()) + ' · ' + this.label({ ...order.name }),
+          value:
+            order.quantity +
+            ' × ' +
+            this.copy('Tildelt af arrangør (kan ikke ændres)', 'Assigned by staff (read-only)'),
+        })),
+      );
+    }
     if (Array.isArray(submitted['wear_orders'])) {
       for (const order of this.wearOrders()) {
         const item = this.wearItem(order.wearId);
@@ -1289,6 +1312,13 @@ export class SignupPreviewComponent {
   }
 
   protected priceLabel(group: string, line: JsonObject, lines: JsonObject[]): string {
+    if (line['key'] === 'staff_food') {
+      return (
+        (typeof line['date'] === 'string' ? dayLabel(line['date'], this.lang()) + ' · ' : '') +
+        this.label(line['value']) +
+        (typeof line['amount'] === 'number' ? ' × ' + line['amount'] : '')
+      );
+    }
     if (line['key'] === 'parent') {
       return this.copy(
         'Fastaval Junior – voksen (forælder eller spilleder)',
@@ -1319,7 +1349,11 @@ export class SignupPreviewComponent {
     const key = line['key'];
     return (
       typeof key === 'string' &&
-      (key === 'parent' || key === 'junior:entrance' || key.startsWith('entry:') || key.startsWith('sleeping:'))
+      (key === 'staff_food' ||
+        key === 'parent' ||
+        key === 'junior:entrance' ||
+        key.startsWith('entry:') ||
+        key.startsWith('sleeping:'))
     );
   }
 

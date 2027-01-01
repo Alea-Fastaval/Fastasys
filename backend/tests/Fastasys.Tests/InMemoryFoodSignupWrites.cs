@@ -8,6 +8,11 @@ namespace Fastasys.Tests;
 
 internal sealed class InMemoryFoodSignupWrites(FastasysDbContext db) : IFoodSignupWrites
 {
+    public Task<IReadOnlyCollection<FoodOrderKey>?> LockForReviewAsync(int? participantId, int[] typeIds, int[] servingIds,
+        DbTransaction transaction, CancellationToken ct) => Task.FromResult<IReadOnlyCollection<FoodOrderKey>?>([]);
+    public Task<bool> ReviewOrdersStillLockedAsync(int participantId, IReadOnlyCollection<FoodOrderKey> locked,
+        DbTransaction transaction, CancellationToken ct) => Task.FromResult(true);
+
     public Task WriteReviewedOrdersAsync(int participantId, IReadOnlyCollection<FoodOrderKey> reviewed, IReadOnlyCollection<FoodOrderKey> wanted, DbTransaction? transaction, CancellationToken ct)
     {
         var previous = reviewed.ToHashSet();

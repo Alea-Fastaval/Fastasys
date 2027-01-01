@@ -187,6 +187,190 @@ public sealed class SignupParticipantProfilesPostgresTests
         Assert.Equal(new[] { 1, 19 }, await db.ParticipantTickets.AsNoTracking().Select(t => t.TicketTypeId).OrderBy(n => n).ToArrayAsync(Ct));
     }
 
+    [PostgresTheory]
+    [InlineData("none")]
+    [InlineData("quantity")]
+    [InlineData("price")]
+    [InlineData("new_order")]
+    [InlineData("participant_lock")]
+    [InlineData("participant_deleted")]
+    public async Task HiddenFoodIsNotSelectableAndStaffAssignedPortionsSurviveSelfService(string concurrentChange)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await Setup(db, 0);
+        var serving = await db.FoodServings.Include(s => s.FoodTypes).SingleAsync(Ct);
+        var hidden = new FoodType
+        {
+            Id = 2,
+            Name = "Skjult menu",
+            NameEnglish = "Hidden menu",
+            Price = 85,
+            MealPeriod = MealPeriod.Dinner,
+            IsOfferedInSignup = false,
+            DescriptionDanish = "Særlig ret",
+            DescriptionEnglish = "Special dish"
+        };
+        db.FoodTypes.Add(hidden);
+        serving.FoodTypes.Add(hidden);
+        await db.SaveChangesAsync(Ct);
+        var hiddenId = hidden.Id;
+        db.ChangeTracker.Clear();
+        var controller = SignupModuleTestServices.Create(db, Options.Create(Convention), new Clock(),
+            new SignupPasswordGuard(Options.Create(new SignupClientOptions())));
+        var signup = Draft("Deltager", Adult, false, "all", false, false, false, false);
+        signup["food"] = new JsonObject { ["food:1"] = hiddenId.ToString() };
+        var (_, forged) = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = signup, Language = "da" }, Ct));
+        Assert.Null(forged.Token);
+        Assert.NotEmpty(forged.Result.Errors);
+        signup["food"] = new JsonObject();
+        var (status, review) = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = signup, Language = "da" }, Ct));
+        Assert.Equal(200, status);
+        Assert.Equal(475, review.Result.Total);
+        var (_, confirmed) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = review.Token }, Ct));
+        var info = Assert.IsType<SignupInfoDto>(confirmed.Info);
+        var id = info.Id!.Value;
+        db.ParticipantFoods.Add(new ParticipantFood { ParticipantId = id, FoodTypeId = hiddenId, Date = serving.Date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), Quantity = 2 });
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var (_, loaded) = Result(await controller.Load(new SignupLoadRequestDto { Id = id, Password = info.Password }, Ct));
+        var retained = Assert.Single(loaded.RetainedFood!);
+        Assert.Equal(hiddenId, retained.FoodTypeId);
+        Assert.Equal(2, retained.Quantity);
+        Assert.Equal(85, retained.UnitPrice);
+        Assert.False(loaded.Signup.ContainsKey("food:1"));
+        foreach (var typeId in new[] { hiddenId, 1 })
+        {
+            signup["food"] = new JsonObject { ["food:1"] = typeId.ToString() };
+            var (_, rejected) = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = signup, Language = "en", Info = info }, Ct));
+            Assert.Null(rejected.Token);
+            Assert.NotEmpty(rejected.Result.Errors);
+        }
+        signup["food"] = new JsonObject();
+        var (editStatus, editReview) = Result(await controller.Submit(new SignupSubmitRequestDto
+        { Signup = signup, Language = "en", Info = info }, Ct));
+        Assert.True(editStatus == 200, editReview.Result.Errors.ToJsonString());
+        Assert.Equal(645, editReview.Result.Total);
+        if (concurrentChange == "participant_deleted")
+        {
+            // Authentication has succeeded, but the submission transaction has not yet started.
+            // Delete the annulled participant here; normal cascade removes the stale token and orders.
+            var gate = new PauseBeforeConfirmTransaction();
+            await using var confirming = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>(database.Options)
+                .AddInterceptors(gate).Options);
+            var controllerAfterAuth = SignupModuleTestServices.Create(confirming, Options.Create(Convention), new Clock(),
+                new SignupPasswordGuard(Options.Create(new SignupClientOptions())));
+            var pending = controllerAfterAuth.Confirm(new SignupConfirmRequestDto { Token = editReview.Token, Info = info }, Ct);
+            await gate.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            try
+            {
+                await using var staff = new FastasysDbContext(database.Options);
+                await staff.Database.ExecuteSqlInterpolatedAsync($"""UPDATE participants SET "IsAnnulled" = true WHERE "Id" = {id}""", Ct);
+                await staff.Database.ExecuteSqlInterpolatedAsync($"""DELETE FROM participants WHERE "Id" = {id}""", Ct);
+                Assert.False(await staff.Participants.AsNoTracking().AnyAsync(row => row.Id == id, Ct));
+                Assert.False(await staff.ParticipantFoods.AsNoTracking().AnyAsync(row => row.ParticipantId == id, Ct));
+            }
+            finally
+            {
+                gate.Resume.TrySetResult();
+            }
+            var (missingStatus, missing) = Result(await pending.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+            Assert.Equal(404, missingStatus);
+            Assert.Equal("unknown_token", (string?)missing.Result.Errors["confirm"]?[0]?["type"]);
+            Assert.Null(missing.Info);
+            return;
+        }
+        if (concurrentChange != "none")
+        {
+            await using var staff = new FastasysDbContext(database.Options);
+            await using var transaction = await staff.Database.BeginTransactionAsync(Ct);
+            var expectedLock = concurrentChange == "quantity" ? "FoodServings" : "FoodTypes";
+            // Match staff SetOrder's serving lock, or catalog/OrderFood's type lock.
+            if (concurrentChange == "participant_lock")
+                await staff.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM participants WHERE "Id" = {id} FOR UPDATE""", Ct);
+            else if (concurrentChange == "quantity")
+                await staff.Database.ExecuteSqlRawAsync("""SELECT 1 FROM "FoodServings" WHERE "Id" = 1 FOR UPDATE""", Ct);
+            else
+                await staff.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM "FoodTypes" WHERE "Id" = {hiddenId} FOR NO KEY UPDATE""", Ct);
+            await using var confirming = new FastasysDbContext(database.Options);
+            var concurrentController = SignupModuleTestServices.Create(confirming, Options.Create(Convention), new Clock(),
+                new SignupPasswordGuard(Options.Create(new SignupClientOptions())));
+            var pending = concurrentController.Confirm(new SignupConfirmRequestDto { Token = editReview.Token, Info = info }, Ct);
+            if (concurrentChange == "participant_lock")
+            {
+                var (lockedStatus, lockedResponse) = Result(await pending.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+                Assert.Equal(409, lockedStatus);
+                Assert.Equal("review_required", (string?)lockedResponse.Result.Errors["confirm"]?[0]?["type"]);
+                Assert.Null(lockedResponse.Info);
+                // The participant row is still owned by staff, so cascading the food rows cannot wait on confirmation.
+                await staff.Database.ExecuteSqlInterpolatedAsync($"""UPDATE participants SET "IsAnnulled" = true WHERE "Id" = {id}""", Ct);
+                await staff.Database.ExecuteSqlInterpolatedAsync($"""DELETE FROM participants WHERE "Id" = {id}""", Ct);
+                await transaction.CommitAsync(Ct);
+                Assert.False(await staff.Participants.AsNoTracking().AnyAsync(row => row.Id == id, Ct));
+                Assert.False(await staff.ParticipantFoods.AsNoTracking().AnyAsync(row => row.ParticipantId == id, Ct));
+                return;
+            }
+            await using var observer = new FastasysDbContext(database.Options);
+            var waiting = false;
+            for (var attempt = 0; attempt < 150 && !pending.IsCompleted; attempt++)
+            {
+                var query = "%" + expectedLock + "%FOR%UPDATE%";
+                waiting = await observer.Database.SqlQuery<int>($"""
+                    SELECT count(*)::int AS "Value" FROM pg_stat_activity
+                    WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE {query}
+                    """).SingleAsync(Ct) > 0;
+                if (waiting) break;
+                await Task.Delay(50, Ct);
+            }
+            Assert.True(waiting, "Confirmation must wait for the same food lock used by staff.");
+            Assert.False(pending.IsCompleted);
+            if (concurrentChange == "quantity")
+                await staff.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "ParticipantFoods" SET "Quantity" = 3 WHERE "ParticipantId" = {id} AND "FoodTypeId" = {hiddenId}""", Ct);
+            else if (concurrentChange == "price")
+                await staff.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "FoodTypes" SET "Price" = 90 WHERE "Id" = {hiddenId}""", Ct);
+            else
+            {
+                // A legacy staff order holds the type lock first; its participant FK must not deadlock.
+                var nextDate = serving.Date.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                await staff.Database.ExecuteSqlInterpolatedAsync($"""INSERT INTO "ParticipantFoods" ("ParticipantId", "FoodTypeId", "Date", "Quantity") VALUES ({id}, {hiddenId}, {nextDate}, 1)""", Ct);
+            }
+            await transaction.CommitAsync(Ct);
+            var (conflictStatus, conflict) = Result(await pending.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+            Assert.Null(conflict.Info);
+            Assert.Equal(409, conflictStatus);
+            Assert.Equal(concurrentChange == "new_order" ? "review_required" : "price_changed",
+                (string?)conflict.Result.Errors["confirm"]?[0]?["type"]);
+            if (concurrentChange != "new_order")
+                Assert.Equal(concurrentChange == "quantity" ? 730 : 655, conflict.Result.Total);
+            Assert.Null(await observer.SignupSubmissions.AsNoTracking().Where(row => row.Token == editReview.Token).Select(row => row.ConfirmedAt).SingleAsync(Ct));
+            Assert.Equal(475, await observer.Participants.AsNoTracking().Where(row => row.Id == id).Select(row => row.OriginalPrice).SingleAsync(Ct));
+            Assert.Empty(await observer.Payments.AsNoTracking().ToListAsync(Ct));
+            return;
+        }
+        var (confirmStatus, edited) = Result(await controller.Confirm(new SignupConfirmRequestDto
+        { Token = editReview.Token, Info = info }, Ct));
+        Assert.Equal(200, confirmStatus);
+        Assert.Equal(645, edited.Result.Total);
+        var saved = await db.ParticipantFoods.AsNoTracking().SingleAsync(f => f.ParticipantId == id, Ct);
+        Assert.Equal(hiddenId, saved.FoodTypeId);
+        Assert.Equal(2, saved.Quantity);
+    }
+
+    private sealed class PauseBeforeConfirmTransaction : Microsoft.EntityFrameworkCore.Diagnostics.DbTransactionInterceptor
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbTransaction>> TransactionStartingAsync(
+            System.Data.Common.DbConnection connection, Microsoft.EntityFrameworkCore.Diagnostics.TransactionStartingEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbTransaction> result, CancellationToken cancellationToken = default)
+        {
+            Started.TrySetResult();
+            await Resume.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+            return result;
+        }
+    }
+
     private static int OrganizerAreaFor(string birthDate, bool extras) => extras ? 1 : birthDate == Youth ? 2 : 3;
 
     private static (int, T) Result<T>(ActionResult<T> result)

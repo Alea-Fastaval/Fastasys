@@ -130,7 +130,8 @@ public class SignupController(
                             type.Id,
                             Texts(type.NameEnglish, type.NameDanish),
                             type.Price,
-                            type.Diet
+                            type.Diet,
+                            Texts(type.DescriptionEnglish, type.DescriptionDanish)
                         ))
                         .ToList()
                 ))

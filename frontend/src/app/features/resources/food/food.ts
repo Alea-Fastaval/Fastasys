@@ -274,6 +274,15 @@ export class FoodComponent implements OnInit {
     });
   }
 
+  public dishDescription(id: number): string {
+    const type = this.typesById().get(id);
+    return (
+      (this.translation.currentLang() === 'da'
+        ? type?.descriptionDanish || type?.descriptionEnglish
+        : type?.descriptionEnglish || type?.descriptionDanish) ?? ''
+    );
+  }
+
   public dishName(id: number, includeDiet = false): string {
     const type = this.typesById().get(id);
     return type ? dishLabel(type, this.translation, includeDiet) : String(id);

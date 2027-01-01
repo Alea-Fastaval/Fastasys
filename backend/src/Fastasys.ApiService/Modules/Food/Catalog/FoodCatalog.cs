@@ -11,9 +11,14 @@ internal sealed class FoodCatalog(FastasysDbContext db) : IFoodCatalog, IPartici
         var servings = await db.FoodServings.AsNoTracking().Include(s => s.FoodTypes)
             .OrderBy(s => s.Date).ThenBy(s => s.StartsAt).ThenBy(s => s.Id).ToListAsync(ct);
         return servings.Select(s => new FoodServingFact(s.Id, s.Date, s.MealPeriod, s.StartsAt, s.EndsAt,
-            s.FoodTypes.Where(t => t.IsActive).OrderBy(t => t.Id)
-                .Select(t => new FoodDishFact(t.Id, t.Name, t.NameEnglish, t.Price, t.MealPeriod, t.Diet)).ToList())).ToList();
+            s.FoodTypes.Where(t => t.IsActive && t.IsOfferedInSignup).OrderBy(t => t.Id)
+                .Select(t => new FoodDishFact(t.Id, t.Name, t.NameEnglish, t.Price, t.MealPeriod, t.Diet, t.DescriptionDanish, t.DescriptionEnglish)).ToList())).ToList();
     }
+
+    public async Task<IReadOnlyList<FoodSignupOrderFact>> ReadRetainedSignupOrdersAsync(int participantId, CancellationToken ct) =>
+        FoodSignupRetention.Retained(await db.ParticipantFoods.AsNoTracking().Where(o => o.ParticipantId == participantId && o.Quantity > 0)
+            .Select(o => new FoodSignupOrderFact(new FoodOrder(o.Date, o.FoodTypeId, o.FoodType.Price, o.FoodType.MealPeriod, o.Quantity),
+                o.FoodType.Name, o.FoodType.NameEnglish, o.FoodType.IsActive && o.FoodType.IsOfferedInSignup)).ToListAsync(ct));
 
     public async Task<IReadOnlyList<FoodAccountingFact>> ReadAccountingAsync(CancellationToken ct)
     {
