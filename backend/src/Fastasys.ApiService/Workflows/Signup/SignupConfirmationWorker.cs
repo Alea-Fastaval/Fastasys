@@ -75,7 +75,7 @@ public sealed class SignupConfirmationProcessor(ISignupConfirmationDispatch disp
                 // This is a safe recovery for a confirmed signup whose queue wasn't available initially.
                 await queue.EnqueueAsync(participant.Id, submission.Id, null, ct);
                 if (links.Issue(new PaymentLinkSubject(participant.Id, submission.Id, submission.ParticipantId,
-                        participant.PasswordHash, true, participant.IsAnnulled, participant.CheckedInAt != null, false)) is { } path)
+                        participant.PasswordHash, true, participant.IsAnnulled, participant.CheckedInAt != null, true)) is { } path)
                     details.Add(content.Text("Betal din tilmelding", "Pay for your signup") + ": "
                         + new Uri(SignupConfirmationMailOptions.Origin(config.PublicBaseUrl)!, path).AbsoluteUri);
                 else details.Add(content.Text("Kontakt Fastaval om betaling.", "Contact Fastaval about payment."));

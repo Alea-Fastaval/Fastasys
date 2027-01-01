@@ -89,7 +89,7 @@ public sealed class PublicPaymentLinks(
             || subject.PasswordHash is not { Length: > 0 } hash
             || subject.IsAnnulled
             || subject.CheckedIn
-            || subject.IsJunior
+            || !subject.CheckoutEligible
             || subject.SubmissionId <= 0
             || !subject.Confirmed
             || subject.SubmissionParticipantId != subject.ParticipantId
@@ -129,6 +129,7 @@ public sealed class PublicPaymentLinks(
         }
     }
 
+    // Callers must obtain the currently eligible participant and submission through ParticipantCheckoutFacts.
     public bool Matches(Ticket ticket, Participant participant, SignupSubmission submission) =>
         ticket.ParticipantId == participant.Id
         && ticket.SubmissionId == submission.Id
@@ -137,7 +138,6 @@ public sealed class PublicPaymentLinks(
         && !participant.IsAnnulled
         && !ParticipantPasswords.IsLocked(participant, clock.GetUtcNow().UtcDateTime)
         && participant.CheckedInAt == null
-        && participant.CategoryId != ParticipantCategory.JuniorId
         && participant.PasswordHash is { Length: > 0 } hash
         && CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(ticket.PasswordVersion),

@@ -9,6 +9,7 @@ using Fastasys.ApiService.Modules.Signup.Evaluation;
 using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Modules.Signup.Settings;
 using Fastasys.ApiService.ReadProjections.Signup;
+using Fastasys.ApiService.ReadProjections.Payments;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Workflows.Signup;
 using Microsoft.EntityFrameworkCore;
@@ -130,8 +131,9 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
 
         var plan = outcome.Plan;
         var preparedTicketIds = plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToHashSet();
-        var hasJuniorTicket = context.Tickets.Concat(context.OwnTickets).Any(ticket =>
-            preparedTicketIds.Contains(ticket.Id) && ticket.Kind is TicketKind.Junior or TicketKind.JuniorReserve);
+        var checkoutEligible = ParticipantCheckoutEligibility.Allows(participant.CategoryId,
+            context.Tickets.Concat(context.OwnTickets).DistinctBy(ticket => ticket.Id)
+                .Where(ticket => preparedTicketIds.Contains(ticket.Id)).Select(ticket => ticket.Kind));
         participant.SignedUpAt = now;
         participant.UpdatedAt = now;
         participant.OriginalPrice = plan.OriginalPrice;
@@ -166,7 +168,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         // Durable queue insertion commits with the confirmed signup, never with an external provider call.
         var hostedQueued = checkoutQueue?.Enabled == true && paymentLinks?.IsHostedEnabled == true
             && result.Total > result.Paid && !participant.IsAnnulled && participant.CheckedInAt is null
-            && !hasJuniorTicket && participant.CategoryId != ParticipantCategory.JuniorId;
+            && checkoutEligible;
         if (hostedQueued)
             await checkoutQueue!.EnqueueAsync(participant.Id, submission.Id, transaction?.GetDbTransaction(), ct);
         await db.SaveChangesAsync(ct);
@@ -186,7 +188,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         var paymentLink = result.Total > result.Paid && (paymentLinks?.IsHostedEnabled != true || hostedQueued) ? paymentLinks?.Issue(new PaymentLinkSubject(
             participant.Id, submission.Id, submission.ParticipantId, participant.PasswordHash,
             submission.ConfirmedAt != null, participant.IsAnnulled, participant.CheckedInAt != null,
-            hasJuniorTicket || participant.CategoryId == ParticipantCategory.JuniorId)) : null;
+            checkoutEligible)) : null;
         return new(SignupOperationStatus.Success, new SignupConfirmResponseDto(result,
             new SignupInfoDto { Id = participant.Id, Password = password }, paymentLink,
             paymentLink != null && paymentLinks?.IsSimulationEnabled == true, intent?.State == SignupConfirmationMailState.Queued));

@@ -1088,12 +1088,24 @@ public class SignupConfirmTests
             .AddInterceptors(firstSignal).Options);
         await using var secondDb = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>(database.Options)
             .AddInterceptors(secondSignal).Options);
-        var first = ConfirmAsync(firstDb, firstToken);
+        var links = new PublicPaymentLinks(new EphemeralDataProtectionProvider(), clock,
+            Options.Create(new PublicPaymentLinkOptions { EnableHostedParticipantLinks = true, IsolatedTestDatabaseConfirmed = true }),
+            new PaymentPreviewEnvironment());
+        async Task<(int Status, SignupConfirmResponseDto Response)> ConfirmWithCheckout(FastasysDbContext context, string token, SignupInfoDto? info = null)
+        {
+            await using var owner = new PaymentsDbContext(database.PaymentsOptions);
+            var queue = new ParticipantCheckoutQueue(owner, clock, new EnabledCheckoutStub());
+            var controller = SignupModuleTestServices.Create(context, Options.Create(Convention), clock, guard,
+                paymentLinks: links, checkoutQueue: queue);
+            var (status, response) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = token, Info = info }, Ct));
+            return (status, response);
+        }
+        var first = ConfirmWithCheckout(firstDb, firstToken);
         Task<(int Status, SignupConfirmResponseDto Response)>? second = null;
         try
         {
             await firstSignal.Acquired.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
-            second = ConfirmAsync(secondDb, secondToken);
+            second = ConfirmWithCheckout(secondDb, secondToken);
             await secondSignal.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
             Assert.False(second.IsCompleted);
             Assert.False(secondSignal.Acquired.Task.IsCompleted);
@@ -1106,7 +1118,9 @@ public class SignupConfirmTests
         var loser = await second!.WaitAsync(TimeSpan.FromSeconds(15), Ct);
         Assert.Equal(200, winner.Status);
         Assert.Equal(price, winner.Response.Result.Total);
-        Assert.Null(winner.Response.PaymentLink);
+        if (existing == 59)
+            Assert.True(links.Read(winner.Response.PaymentLink!["/payment#token=".Length..])!.Hosted);
+        else Assert.Null(winner.Response.PaymentLink);
         Assert.Equal(refusedStatus, loser.Status);
         Assert.Null(loser.Response.Info);
         Assert.Null(loser.Response.PaymentLink);
@@ -1125,16 +1139,17 @@ public class SignupConfirmTests
         {
             // A fresh explicit review accepts the reserve price rather than silently changing the earlier review.
             var refreshed = await SubmitAsync(verify, Draft("Second junior"));
-            var reserved = await ConfirmAsync(verify, refreshed);
+            var reserved = await ConfirmWithCheckout(verify, refreshed);
             Assert.Equal(200, reserved.Status);
             Assert.Equal(0, reserved.Response.Result.Total);
             Assert.Null(reserved.Response.PaymentLink);
             Assert.Equal(1, await verify.ParticipantTickets.CountAsync(ticket => ticket.TicketTypeId == reserve, Ct));
 
             var editToken = await SubmitAsync(verify, Draft("First junior"), winner.Response.Info);
-            var edited = await ConfirmAsync(verify, editToken, winner.Response.Info);
+            var edited = await ConfirmWithCheckout(verify, editToken, winner.Response.Info);
             Assert.Equal(200, edited.Status);
             Assert.Equal(250, edited.Response.Result.Total);
+            Assert.NotNull(edited.Response.PaymentLink);
             Assert.Equal(existing + 2, await verify.Participants.CountAsync(p => p.CategoryId == ParticipantCategory.JuniorId && !p.IsAnnulled, Ct));
             Assert.Equal(1, await verify.ParticipantTickets.CountAsync(ticket => ticket.TicketTypeId == junior, Ct));
         }
@@ -1145,6 +1160,12 @@ public class SignupConfirmTests
             Assert.Equal(400, closed.Status);
             Assert.Null(closed.Value.Token);
         }
+
+        await using var paymentDb = new PaymentsDbContext(database.PaymentsOptions);
+        var jobs = await paymentDb.CheckoutJobs.AsNoTracking().ToListAsync(Ct);
+        Assert.Equal(existing == 59 ? 2 : 0, jobs.Count);
+        if (existing == 59) Assert.All(jobs, job => Assert.Equal(winner.Response.Info!.Id, job.ParticipantId));
+        Assert.Empty(await paymentDb.Payments.AsNoTracking().ToListAsync(Ct));
 
         JsonObject Draft(string name) => new()
         {

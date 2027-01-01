@@ -82,7 +82,7 @@ public sealed class PublicPaymentLinksTests(TestWebApplicationFactory factory)
     private static string? Issue(PublicPaymentLinks links, Participant participant, SignupSubmission submission) =>
         links.Issue(new PaymentLinkSubject(participant.Id, submission.Id, submission.ParticipantId,
             participant.PasswordHash, submission.ConfirmedAt != null, participant.IsAnnulled,
-            participant.CheckedInAt != null, participant.CategoryId == ParticipantCategory.JuniorId));
+            participant.CheckedInAt != null, ParticipantCheckoutEligibility.Allows(participant.CategoryId, [])));
 
     private static PublicPaymentsController Controller(FastasysDbContext db, PublicPaymentLinks links) => new(new ParticipantCheckoutFacts(db,
         ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db),
@@ -94,6 +94,28 @@ public sealed class PublicPaymentLinksTests(TestWebApplicationFactory factory)
         Assert.NotNull(path);
         Assert.StartsWith("/payment#token=", path);
         return Uri.UnescapeDataString(path["/payment#token=".Length..]);
+    }
+
+    [Theory]
+    [InlineData(ParticipantCategory.ParticipantId, true, TicketKind.Entrance)]
+    [InlineData(ParticipantCategory.ParentId, true, TicketKind.Parent)]
+    [InlineData(ParticipantCategory.JuniorId, true, TicketKind.Junior)]
+    [InlineData(ParticipantCategory.JuniorId, true, TicketKind.Junior, TicketKind.Sleeping)]
+    [InlineData(ParticipantCategory.JuniorId, false, TicketKind.JuniorReserve, TicketKind.Sleeping)]
+    [InlineData(ParticipantCategory.JuniorId, false, TicketKind.Junior, TicketKind.JuniorReserve)]
+    [InlineData(ParticipantCategory.JuniorId, false, TicketKind.Junior, TicketKind.Junior)]
+    [InlineData(ParticipantCategory.JuniorId, false, TicketKind.Entrance)]
+    [InlineData(ParticipantCategory.ParticipantId, false, TicketKind.Junior)]
+    [InlineData(ParticipantCategory.ParticipantId, false, TicketKind.JuniorReserve)]
+    public void CheckoutEligibilityRequiresAnAcceptedJuniorTicketAndNeverAllowsReserve(int category, bool expected, params TicketKind[] kinds)
+    {
+        Assert.Equal(expected, ParticipantCheckoutEligibility.Allows(category, kinds));
+        var participant = Participant();
+        participant.CategoryId = category;
+        var submission = Submission(participant);
+        var issued = Links().Issue(new PaymentLinkSubject(participant.Id, submission.Id, submission.ParticipantId,
+            participant.PasswordHash, true, false, false, ParticipantCheckoutEligibility.Allows(category, kinds)));
+        Assert.Equal(expected, issued is not null);
     }
 
     [Fact]

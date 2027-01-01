@@ -26,11 +26,11 @@ public sealed class ParticipantCheckoutFacts(FastasysDbContext db, IPaymentPrice
             .Where(s => s.ParticipantId == participantId && s.ConfirmedAt != null)
             .OrderByDescending(s => s.ConfirmedAt).ThenByDescending(s => s.Id).FirstOrDefaultAsync(ct);
         if (participant is null || submission is null || submission.Id != submissionId
-            || participant.IsAnnulled || participant.CheckedInAt != null || participant.CategoryId == ParticipantCategory.JuniorId
+            || participant.IsAnnulled || participant.CheckedInAt != null
             || ParticipantPasswords.IsLocked(participant, clock.GetUtcNow().UtcDateTime)) return null;
 
         var ticketRows = await tickets.ReadPricesAsync(participant.Id, ct);
-        if (ticketRows.Any(t => t.Kind is TicketKind.Junior or TicketKind.JuniorReserve)) return null;
+        if (!ParticipantCheckoutEligibility.Allows(participant.CategoryId, ticketRows.Select(t => t.Kind))) return null;
         var total = (await prices.ReadAsync(participant.Id, participant.OriginalPrice ?? 0, participant.FinancialSupport,
             participant.OrganizerAreaId, participant.GameActivityId, ct)).SignupTotal;
         var lines = ticketRows.OrderBy(ticket => ticket.Kind).ThenBy(ticket => ticket.Name)
