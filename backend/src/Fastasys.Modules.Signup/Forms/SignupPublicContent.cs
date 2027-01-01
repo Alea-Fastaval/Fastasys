@@ -123,6 +123,7 @@ public static class SignupPublicContent
         public IReadOnlyList<(string Code, string Danish, string English)> Countries { get; init; } = [];
         public int FinancialSupportCount { get; init; }
         public int JuniorParticipantCount { get; init; }
+        public int JuniorReserveCount { get; init; }
         public int BusTicketCount { get; init; }
 
         // null when there isn't exactly one bank fee type; the previous system then left the key out
@@ -179,11 +180,10 @@ public static class SignupPublicContent
             ),
         };
         config["current_financial_support"] = values.FinancialSupportCount;
-        config["current_junior_participants"] = values.JuniorParticipantCount;
-        // PHP adds the two settings as numbers; a missing one counts as 0
-        config["junior_closed"] =
-            values.JuniorParticipantCount
-            >= NumberOf(config["max_junior_tickets"]) + NumberOf(config["max_junior_reserve"]);
+        var capacity = new JuniorCapacity(values.JuniorParticipantCount, values.JuniorReserveCount);
+        var juniorPlaces = NumberOf(config["max_junior_tickets"]);
+        config["current_junior_participants"] = capacity.DirectAdmissionCount(juniorPlaces);
+        config["junior_closed"] = capacity.Closed(juniorPlaces, NumberOf(config["max_junior_reserve"]));
         config["current_bus_tickets"] = values.BusTicketCount;
         if (values.BankFee is { } bankFee)
         {

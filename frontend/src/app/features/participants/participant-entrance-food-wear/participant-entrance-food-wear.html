@@ -17,9 +17,8 @@
           <div class="form-field">
             <label for="entrance-food-wear-ticket">{{ 'participants.entranceFoodWear.ticketType' | translate }}</label>
             <app-select inputId="entrance-food-wear-ticket" name="chosenTicketId" [(ngModel)]="chosenTicketId">
-              @for (type of p.ticketTypes; track type.id) {
-              <app-select-option [value]="type.id" [label]="ticketText(type)" />
-              }
+              @for (type of p.ticketTypes; track type.id) { @if (!isJuniorAdmission(type)) {
+              <app-select-option [value]="type.id" [label]="ticketText(type)" /> } }
             </app-select>
           </div>
           <app-button class="add-ticket" [disabled]="chosenTicketId === null" (click)="addTicket()" icon="plus">
@@ -33,7 +32,12 @@
             <tr>
               <td class="ticket">{{ ticketText(ticket) }}</td>
               <td class="actions">
-                <app-button appearance="danger" (click)="removeTicket(ticket)">
+                <app-button
+                  appearance="danger"
+                  [disabled]="isJuniorAdmission(ticket)"
+                  [tooltip]="isJuniorAdmission(ticket) ? ('juniorWaitlist.admissionManaged' | translate) : undefined"
+                  (click)="removeTicket(ticket)"
+                >
                   {{ 'participants.seats.delete' | translate }}
                 </app-button>
               </td>

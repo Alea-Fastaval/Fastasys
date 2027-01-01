@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Fastasys.ApiService.Data;
@@ -8,6 +7,7 @@ using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Modules.Payments.Hosted;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.ReadProjections.Payments;
+using Fastasys.ApiService.ReadProjections.Signup;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -24,7 +24,7 @@ public sealed class PaymentReceiptCapture(IDataProtectionProvider protection, IO
     {
         if (payment.Provider != "ForeningLet") return null;
         if (!Enabled) return options.Value.RecordOutbox ? new(PaymentReceiptMailState.HeldForReview, null) : null;
-        if (AuthorizedRecipient(view.Participant, view.Submission) is not { } address)
+        if (SignupRecipientFacts.AuthorizedRecipient(view.Participant, view.Submission) is not { } address)
             return new(PaymentReceiptMailState.ReviewRequired, null, "signupRecipientUnavailable");
         var snapshot = new PaymentReceiptSnapshot(payment.ParticipantId, payment.SubmissionId, payment.Amount, address,
             view.Participant.FirstName, view.Submission.Language == "en" || view.Participant.PreferredLanguage != PreferredLanguage.Danish ? "en" : "da");
@@ -42,30 +42,6 @@ public sealed class PaymentReceiptCapture(IDataProtectionProvider protection, IO
     public static IDataProtector Protector(IDataProtectionProvider provider, int paymentId) =>
         provider.CreateProtector("Fastasys.PaymentReceipt.Snapshot.v1", paymentId.ToString(CultureInfo.InvariantCulture));
 
-    internal static string? AuthorizedRecipient(Participant participant, SignupSubmission submission)
-    {
-        // Require the exact validated address submitted in the latest confirmed signup and still belonging to the participant.
-        // A missing/ambiguous historic form or a staff address edit may need manual review. Never copy the guardian's address.
-        var current = participant.Email.Trim();
-        if (!MailAddress.TryCreate(current, out var validated) || validated.Address != current) return null;
-        try
-        {
-            using var json = JsonDocument.Parse(submission.Data);
-            if (json.RootElement.ValueKind != JsonValueKind.Object) return null;
-            var addresses = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var page in json.RootElement.EnumerateObject())
-            {
-                if (page.Value.ValueKind != JsonValueKind.Object) continue;
-                foreach (var field in page.Value.EnumerateObject().Where(field => field.NameEquals("email")))
-                {
-                    if (field.Value.ValueKind != JsonValueKind.String) return null;
-                    addresses.Add(field.Value.GetString()!.Trim());
-                }
-            }
-            return addresses.SetEquals([current]) ? current : null;
-        }
-        catch (JsonException) { return null; }
-    }
 }
 
 public sealed class HostedPaymentReceiptProcessor(IHostedPaymentReceiptDispatch dispatch, ITemplateMailSender sender,
@@ -112,7 +88,7 @@ public sealed class HostedPaymentReceiptProcessor(IHostedPaymentReceiptDispatch 
             var kinds = await db.ParticipantTickets.AsNoTracking().Where(t => t.ParticipantId == lease.ParticipantId)
                 .Select(t => t.TicketType.Kind).ToListAsync(ct);
             if (participant is null || participant.IsAnnulled || submission?.Id != lease.SubmissionId
-                || PaymentReceiptCapture.AuthorizedRecipient(participant, submission) != snapshot.Recipient
+                || SignupRecipientFacts.AuthorizedRecipient(participant, submission) != snapshot.Recipient
                 || !ParticipantCheckoutEligibility.Allows(participant.CategoryId, kinds))
             {
                 await dispatch.CompleteAsync(lease, PaymentReceiptMailState.Superseded, "signupOrRecipientChanged", ct);

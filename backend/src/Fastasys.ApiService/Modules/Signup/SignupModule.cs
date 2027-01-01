@@ -1,6 +1,7 @@
 using Fastasys.ApiService.ReadProjections.Signup;
 using Fastasys.Modules.Signup;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
+using Fastasys.ApiService.Modules.Signup.JuniorWaitlist;
 using Fastasys.ApiService.Modules.Signup.Evaluation;
 using Fastasys.ApiService.Modules.Signup.Load;
 using Fastasys.ApiService.Modules.Signup.Public;
@@ -26,6 +27,7 @@ internal static class SignupModule
         .AddSingleton<StaffPreviewMailAttempts>()
         .AddScoped<ReviewSignup>()
         .AddScoped<ConfirmSignup>()
+        .AddScoped<JuniorWaitlistOperations>()
         .AddScoped<LoadSignup>()
         .AddScoped<ResetSignupYear>();
 }

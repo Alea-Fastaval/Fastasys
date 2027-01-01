@@ -7,7 +7,7 @@ namespace Fastasys.ApiService.Modules.Signup.Contracts;
 // Narrow submission operations; confirmation and held intent share the existing checkout/registration transaction.
 public interface ISignupSubmissionStore
 {
-    Task<int> CreateAsync(SignupSubmissionData submission, CancellationToken ct);
+    Task<int> CreateAsync(SignupSubmissionData submission, CancellationToken ct, DbTransaction? transaction = null);
     Task<IReadOnlyList<SignupSubmissionData>> ListPendingAsync(CancellationToken ct);
     Task<int> DeletePendingAsync(int? id, CancellationToken ct);
     Task<SignupSubmissionData?> ReadLockedAsync(string token, DbTransaction? transaction, CancellationToken ct);

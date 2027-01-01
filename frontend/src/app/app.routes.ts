@@ -351,6 +351,13 @@ export const routes: Routes = [
     data: { page: ['nav.signup', 'nav.signupSubmissions'] },
   },
   {
+    path: 'management/junior-waitlist',
+    canActivate: [requireAnyPrivilege(['junior_waitlist_manage'])],
+    loadComponent: () =>
+      import('./features/signup/junior-waitlist/junior-waitlist').then(module => module.JuniorWaitlistComponent),
+    data: { page: ['nav.signup', 'nav.juniorWaitlist'] },
+  },
+  {
     path: 'management/signup-reset',
     component: SignupResetComponent,
     canActivate: [authGuard],

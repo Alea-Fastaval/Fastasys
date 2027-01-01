@@ -41,6 +41,7 @@ public static class SignupConfirmationMail
     public const string StandardTemplate = "signup-confirmation";
     public const string JuniorTemplate = "junior-signup-confirmation";
     public const string ReserveTemplate = "junior-reserve-confirmation";
+    public const string JuniorOfferTemplate = "junior-place-offer";
 
     public static string? TemplateFor(int categoryId, IEnumerable<TicketKind> tickets) =>
         ParticipantCheckoutEligibility.Classify(categoryId, tickets) switch
@@ -77,8 +78,19 @@ public static class SignupConfirmationMail
 
         // A reserve is not an accepted Junior place. Inconsistent tickets never send a confirmation.
         var template = TemplateFor(participant, plan, context);
-        if (template is null) return null;
+        return template is null ? null : PrepareTemplate(templates, submission, participant, template,
+            isEdit ? SignupConfirmationMailKind.UpdatedSignup : SignupConfirmationMailKind.NewSignup, recordedAt, queueDelivery);
+    }
 
+    internal static SignupConfirmationMailIntentData? PrepareOffer(IEmailTemplateAvailability templates,
+        SignupSubmissionData submission, Participant participant, DateTime recordedAt) =>
+        PrepareTemplate(templates, submission, participant, JuniorOfferTemplate, SignupConfirmationMailKind.JuniorOffer,
+            recordedAt, queueDelivery: true);
+
+    private static SignupConfirmationMailIntentData? PrepareTemplate(IEmailTemplateAvailability templates,
+        SignupSubmissionData submission, Participant participant, string template, SignupConfirmationMailKind kind,
+        DateTime recordedAt, bool queueDelivery)
+    {
         var address = participant.Email.Trim();
         if (
             !MailAddress.TryCreate(address, out var validated)
@@ -87,8 +99,7 @@ public static class SignupConfirmationMail
             return null;
 
         // As in the previous system sendEmailFromSignup: explicit English or a participant whose correspondence language is English.
-        var language =
-            submission.Language == "en" || participant.PreferredLanguage != PreferredLanguage.Danish ? "en" : "da";
+        var language = LanguageFor(submission, participant);
         if (!templates.Supports(template, language))
             throw new InvalidOperationException("The signup confirmation template is missing.");
 
@@ -97,9 +108,12 @@ public static class SignupConfirmationMail
             SignupSubmissionId = submission.Id,
             TemplateKey = template,
             Language = language,
-            Kind = isEdit ? SignupConfirmationMailKind.UpdatedSignup : SignupConfirmationMailKind.NewSignup,
+            Kind = kind,
             RecordedAt = recordedAt,
             State = queueDelivery ? SignupConfirmationMailState.Queued : SignupConfirmationMailState.HeldForReview,
         };
     }
+
+    internal static string LanguageFor(SignupSubmissionData submission, Participant participant) =>
+        submission.Language == "en" || participant.PreferredLanguage != PreferredLanguage.Danish ? "en" : "da";
 }

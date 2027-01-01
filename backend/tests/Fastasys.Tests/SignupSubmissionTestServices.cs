@@ -30,9 +30,9 @@ internal sealed class SignupSubmissionTestServices(FastasysDbContext host) : ISi
         await action(new SignupSubmissionStore(db));
     }
 
-    public async Task<int> CreateAsync(SignupSubmissionData submission, CancellationToken ct)
+    public async Task<int> CreateAsync(SignupSubmissionData submission, CancellationToken ct, DbTransaction? transaction = null)
     {
-        if (host.Database.IsRelational()) return await Actual(store => store.CreateAsync(submission, ct));
+        if (host.Database.IsRelational()) return await Actual(store => store.CreateAsync(submission, ct, transaction));
         var row = new SignupSubmission();
         host.Entry(row).CurrentValues.SetValues(submission);
         host.SignupSubmissions.Add(row);

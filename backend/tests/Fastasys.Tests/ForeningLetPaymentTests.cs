@@ -900,6 +900,8 @@ public sealed class ForeningLetPaymentTests
     [PostgresTheory]
     [InlineData("exact", false, true, false, "send")]
     [InlineData("exact", false, true, true, "send")]
+    [InlineData("exact", false, true, true, "manualOffer")]
+    [InlineData("exact", false, true, false, "duplicateRecipient")]
     [InlineData("exact", true, true, false, "send")]
     [InlineData("partial", false, true, false, "send")]
     [InlineData("refund", false, true, false, "send")]
@@ -956,11 +958,15 @@ public sealed class ForeningLetPaymentTests
                 Token = new string('b', SignupSubmission.TokenLength),
                 ParticipantId = participant.Id,
                 Language = junior ? "en" : "da",
-                Data = JsonSerializer.Serialize(new
-                {
-                    practical = new { email = receiptMode == "captureMismatch" ? "old@example.invalid" : participant.Email },
-                    junior = new Dictionary<string, string> { ["junior:contact_mail"] = "guardian@example.invalid" }
-                }),
+                Data = receiptMode == "manualOffer"
+                    ? JsonSerializer.Serialize(new { practical = new { email = participant.Email }, juniorOffer = new { previousSubmissionId = 42 } })
+                    : receiptMode == "duplicateRecipient"
+                    ? JsonSerializer.Serialize(new { practical = new { email = participant.Email }, repeated = new { email = participant.Email } })
+                    : JsonSerializer.Serialize(new
+                    {
+                        practical = new { email = receiptMode == "captureMismatch" ? "old@example.invalid" : participant.Email },
+                        junior = new Dictionary<string, string> { ["junior:contact_mail"] = "guardian@example.invalid" }
+                    }),
                 CreatedAt = Now.UtcDateTime,
                 ConfirmedAt = Now.UtcDateTime,
             };
@@ -1038,7 +1044,7 @@ public sealed class ForeningLetPaymentTests
         Assert.Equal(0, transport.Calls);
         var expectedState = !settled || receiptMode == "disabled" ? (PaymentReceiptMailState?)null
             : receiptMode == "held" ? PaymentReceiptMailState.HeldForReview
-            : receiptMode == "captureMismatch" ? PaymentReceiptMailState.ReviewRequired : PaymentReceiptMailState.Queued;
+            : receiptMode is "captureMismatch" or "duplicateRecipient" ? PaymentReceiptMailState.ReviewRequired : PaymentReceiptMailState.Queued;
         Assert.Equal(expectedState, payment.ReceiptMailState);
         Assert.Equal(expectedState == PaymentReceiptMailState.Queued, payment.ProtectedReceiptSnapshot is not null);
         if (payment.ProtectedReceiptSnapshot is { } protectedSnapshot)
@@ -1092,7 +1098,7 @@ public sealed class ForeningLetPaymentTests
         Assert.Equal(expectedState == PaymentReceiptMailState.Queued && receiptMode != "expired" ? 1 : 0, mailed.Count(x => x));
         Assert.False(await DispatchReceipt());
         var after = await paymentDb.Payments.AsNoTracking().SingleAsync(Ct);
-        var sent = settled && receiptMode == "send";
+        var sent = settled && (receiptMode is "send" or "manualOffer");
         Assert.Equal(sent || receiptMode == "uncertain" ? 1 : 0, transport.Calls);
         Assert.Equal(sent ? PaymentReceiptMailState.Sent : receiptMode is "changedRecipient" or "reserveAfter" or "staleSignup"
             ? PaymentReceiptMailState.Superseded : receiptMode is "uncertain" or "expired" or "template"

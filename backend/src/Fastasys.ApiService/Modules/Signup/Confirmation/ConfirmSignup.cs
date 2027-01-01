@@ -91,7 +91,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         // confirmation re-reads the count and price after any preceding signup succeeds.
         // All edits participate because changing category can also release a Junior place.
         if (db.Database.IsNpgsql() && (submission.ParticipantId != null || RequestsJunior(signup)))
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({1179866192}, {3})", ct);
+            await JuniorCapacityFacts.LockAsync(db, ct);
 
         // Cancelling a schedule takes the same lock, so the runs read below stay as they are until the commit
         await activityFacts.LockRunsAsync(ScheduleIdsOf(signup), ct);
