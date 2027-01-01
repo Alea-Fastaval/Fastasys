@@ -6,6 +6,7 @@ using Fastasys.Modules.Rooms;
 using Fastasys.Modules.Wear;
 using Fastasys.Modules.Food;
 using Fastasys.ApiService.Modules.Activities.Authorization;
+using Fastasys.ApiService.Modules.Activities.Programme;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Participants;
 using Fastasys.ApiService.Security;
@@ -109,11 +110,13 @@ builder.Services.AddAuthentication(options =>
         ValidateAudience = false,
         ClockSkew = TimeSpan.Zero
     };
-});
+}).AddProgrammeAuthentication(builder.Configuration);
 
 // Authorization Policies
 // There should be a binding between every Privilege in the DBseeder, and a policy name this builder
 builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(ProgrammeAuthentication.Policy, policy => policy.AddAuthenticationSchemes(ProgrammeAuthentication.Scheme)
+        .RequireAuthenticatedUser().RequireAssertion(context => ProgrammeAuthentication.HasReadScope(context.User)))
     // The previous system: the Read-only role may view and search participants; Infonaut, Participant admin and the other
     // roles with ParticipantController/* may also change them
     .AddPolicy("ParticipantView", "participant_view", "participant_edit")

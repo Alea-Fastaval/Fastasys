@@ -16,6 +16,7 @@ const targetTypes = [
   'participantPayment',
   'activity',
   'activityArtwork',
+  'programmePublication',
   'schedule',
   'room',
   'lodgingAssignment',

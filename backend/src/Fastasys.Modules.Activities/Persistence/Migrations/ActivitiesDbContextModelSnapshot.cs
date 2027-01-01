@@ -549,6 +549,26 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
 
                     b.Navigation("Signups");
                 });
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ProgrammePublication", b =>
+                {
+                    b.Property<int>("ActivityId").HasColumnType("integer");
+                    b.Property<int>("FestivalYear").HasColumnType("integer");
+                    b.Property<DateTimeOffset>("ActivityUpdatedAt").HasColumnType("timestamp with time zone");
+                    b.Property<DateTimeOffset>("PublishedAt").IsConcurrencyToken().HasColumnType("timestamp with time zone");
+                    b.HasKey("ActivityId", "FestivalYear");
+                    b.HasIndex("FestivalYear");
+                    b.ToTable("programme_publications");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ProgrammePublication", b =>
+                {
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.Activity", "Activity")
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("Activity");
+                });
 #pragma warning restore 612, 618
         }
     }

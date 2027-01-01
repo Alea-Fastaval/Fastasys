@@ -23,6 +23,7 @@ internal static class ActivityAudit
             {
                 Activity => "activity",
                 ActivityArtwork => "activityArtwork",
+                ProgrammePublication => "programmePublication",
                 Schedule => "schedule",
                 Run => "team",
                 RunSeat => "teamSeat",

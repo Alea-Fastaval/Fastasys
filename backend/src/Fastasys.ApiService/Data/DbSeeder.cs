@@ -43,6 +43,7 @@ public static class DbSeeder
             ("Assign Roles and privileges", "role_user_edit"),
             ("Edit Activity", "activity_edit"),
             ("Edit Activity Settings", "activity_settings_edit"),
+            ("Publish activity programme", "programme_publish"),
             ("Team Scheduler", "team_assignment_edit"),
             ("Edit Annual Calendar", "annual_calendar_edit"),
             ("Edit Sales Outlet Products", "sales_outlet_edit"),
