@@ -798,7 +798,7 @@
   {
     "source": "src/app/features/signup/signup-pages/signup-pages.html",
     "prefix": "signupPages.addItem.",
-    "suffixes": ["checkbox", "date", "email", "list", "paragraph", "radio", "telephone", "text_area", "text_input"]
+    "suffixes": ["checkbox", "date", "email", "list", "paragraph", "radio", "select", "telephone", "text_area", "text_input"]
   },
   {
     "source": "src/app/features/signup/signup-pages/signup-pages.ts",
