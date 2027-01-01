@@ -631,7 +631,6 @@
     "signupPreview": "Signup preview",
     "customizeSignupPages": "Customize pages",
     "signupSettings": "Settings",
-    "juniorWaitlist": "Junior waiting list",
     "signupSubmissions": "Unconfirmed signups"
   },
   "publicSignupUnavailable": {
@@ -2729,16 +2728,9 @@
     "forbidden": "Only administrators can reset the signup."
   },
   "juniorWaitlist": {
-    "title": "Junior waiting list",
-    "refresh": "Refresh",
-    "description": "Manually choose the participant to offer an available place. No payment is requested before an offer is recorded.",
-    "loading": "Loading the waiting list…",
     "occupied": "Reserved places",
-    "waiting": "Waiting list",
-    "select": "Choose participant",
     "remaining": "Remaining balance after offer",
-    "empty": "No participants are on the waiting list.",
-    "offer": "Offer place",
+    "offer": "Offer Junior place",
     "confirmTitle": "Confirm place offer",
     "confirmHelp": "The offer holds one place and queues an email to the participant’s registration address. Participation is not finally confirmed until any outstanding balance is paid.",
     "total": "Total price",
@@ -2750,11 +2742,11 @@
     "notEligible": "The participant or registration needs manual review.",
     "deliveryUnavailable": "Payment or email is not ready. An offer cannot be created.",
     "templateUnavailable": "The offer email template needs correction before a place can be offered.",
-    "changed": "The waiting list or price has changed. Review the refreshed list before making a new offer.",
-    "failed": "The offer could not be confirmed. Check the list before trying again.",
-    "forbidden": "You do not have access to the Junior waiting list.",
-    "loadFailed": "The waiting list could not be loaded.",
-    "admissionManaged": "Junior admission is changed through registration or the Junior waiting list."
+    "changed": "The registration or price changed. Review it again before offering a place.",
+    "failed": "The offer could not be confirmed. Check the participant’s registration before retrying.",
+    "forbidden": "You do not have permission to offer Junior places.",
+    "loadFailed": "The Junior registration could not be loaded.",
+    "admissionManaged": "Junior admission changes through signup or the Junior place offer on the participant page."
   },
   "signupSubmissions": {
     "title": "Unconfirmed signups",

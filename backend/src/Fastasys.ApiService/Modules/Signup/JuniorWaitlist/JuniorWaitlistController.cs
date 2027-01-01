@@ -1,4 +1,4 @@
-using System.Security.Claims;
+using Fastasys.ApiService.ReadProjections.Signup;
 using Fastasys.ApiService.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,19 +7,20 @@ using Microsoft.EntityFrameworkCore;
 namespace Fastasys.ApiService.Modules.Signup.JuniorWaitlist;
 
 [ApiController]
-[Route("api/management/junior-waitlist")]
+[Route("api/participants/{participantId:int}/junior-offer")]
 [Authorize(Policy = "JuniorWaitlistManagement")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class JuniorWaitlistController(FastasysDbContext db, JuniorWaitlistOperations waitlist) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<JuniorWaitlistOverview>> List(CancellationToken ct)
+    public async Task<ActionResult<JuniorOfferReview>> Review(int participantId, CancellationToken ct)
     {
         if (await CurrentActorAsync(ct) is null) return Forbid();
-        return Ok(await waitlist.ListAsync(ct));
+        var review = await waitlist.ReviewAsync(participantId, ct);
+        return review is null ? NotFound() : Ok(review);
     }
 
-    [HttpPost("{participantId:int}/offer")]
+    [HttpPost]
     public async Task<IActionResult> Offer(int participantId, JuniorOfferRequest request, CancellationToken ct)
     {
         if (await CurrentActorAsync(ct) is not int actor) return Forbid();
@@ -40,12 +41,5 @@ public sealed class JuniorWaitlistController(FastasysDbContext db, JuniorWaitlis
         }
     }
 
-    // Re-read the active grant, as organizer roles can be changed while a JWT remains valid.
-    private async Task<int?> CurrentActorAsync(CancellationToken ct)
-    {
-        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return null;
-        return await db.Users.AsNoTracking().AnyAsync(u => u.Id == id && u.IsActive && u.UserRoles.Any(ur =>
-            ur.Role.Name == "Admin" || ur.Role.RolePrivileges.Any(rp => rp.Privilege.Key == "junior_waitlist_manage")), ct)
-            ? id : null;
-    }
+    private Task<int?> CurrentActorAsync(CancellationToken ct) => JuniorOfferAccess.CurrentActorAsync(db, User, ct);
 }

@@ -5,7 +5,13 @@
     >
     @if (participant(); as p) {
     <span class="spacer"></span>
-    @if (p.previousId) {
+    @if (p.canOfferJuniorPlace) {
+    <app-junior-place-offer
+      [participantId]="p.id"
+      [participantName]="p.firstName + ' ' + p.lastName"
+      (changed)="refresh()"
+    />
+    } @if (p.previousId) {
     <app-button [route]="['/participants', p.previousId]">{{ 'participants.showPrevious' | translate }}</app-button>
     } @if (p.nextId) {
     <app-button [route]="['/participants', p.nextId]">{{ 'participants.showNext' | translate }}</app-button>

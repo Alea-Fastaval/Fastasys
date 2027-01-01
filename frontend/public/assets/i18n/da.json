@@ -631,7 +631,6 @@
     "signupPreview": "Forhåndsvisning af tilmelding",
     "customizeSignupPages": "Tilpas sider",
     "signupSettings": "Indstillinger",
-    "juniorWaitlist": "Junior-venteliste",
     "signupSubmissions": "Ubekræftede tilmeldinger"
   },
   "publicSignupUnavailable": {
@@ -2729,16 +2728,9 @@
     "forbidden": "Kun administratorer kan nulstille tilmeldingen."
   },
   "juniorWaitlist": {
-    "title": "Junior-venteliste",
-    "refresh": "Opdater",
-    "description": "Vælg manuelt den deltager, som skal tilbydes en ledig plads. Der opkræves ikke betaling, før tilbuddet er registreret.",
-    "loading": "Henter venteliste…",
     "occupied": "Reserverede pladser",
-    "waiting": "På venteliste",
-    "select": "Vælg deltager",
     "remaining": "Restbeløb efter tilbud",
-    "empty": "Ingen deltagere på ventelisten.",
-    "offer": "Tilbyd plads",
+    "offer": "Tilbyd Junior-plads",
     "confirmTitle": "Bekræft tilbud om plads",
     "confirmHelp": "Tilbuddet reserverer én plads og sætter en tilbudsmail i kø til deltagerens tilmeldingsmail. Deltagelsen er ikke endeligt bekræftet, før et eventuelt restbeløb er betalt.",
     "total": "Samlet pris",
@@ -2750,11 +2742,11 @@
     "notEligible": "Deltageren eller tilmeldingen kræver manuel afklaring.",
     "deliveryUnavailable": "Betaling eller mail er ikke klar. Intet tilbud kan oprettes.",
     "templateUnavailable": "Tilbudsmailens skabelon skal rettes, før pladsen kan tilbydes.",
-    "changed": "Ventelisten eller prisen er ændret. Gennemgå den opdaterede liste før et nyt tilbud.",
-    "failed": "Tilbuddet kunne ikke bekræftes. Kontrollér listen, før du prøver igen.",
-    "forbidden": "Du har ikke adgang til Junior-ventelisten.",
-    "loadFailed": "Ventelisten kunne ikke hentes.",
-    "admissionManaged": "Junior-adgang ændres gennem tilmeldingen eller Junior-ventelisten."
+    "changed": "Tilmeldingen eller prisen er ændret. Gennemgå den igen, før du tilbyder plads.",
+    "failed": "Tilbuddet kunne ikke bekræftes. Kontrollér deltagerens tilmelding, før du prøver igen.",
+    "forbidden": "Du har ikke adgang til at tilbyde Junior-pladser.",
+    "loadFailed": "Junior-tilmeldingen kunne ikke hentes.",
+    "admissionManaged": "Junior-adgang ændres gennem tilmeldingen eller tilbud om Junior-plads på deltagerens side."
   },
   "signupSubmissions": {
     "title": "Ubekræftede tilmeldinger",

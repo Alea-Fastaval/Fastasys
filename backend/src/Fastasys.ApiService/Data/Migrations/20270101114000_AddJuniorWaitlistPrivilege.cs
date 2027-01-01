@@ -5,7 +5,7 @@ namespace Fastasys.ApiService.Data.Migrations;
 
 [DbContext(typeof(FastasysDbContext))]
 [Migration("20270101114000_AddJuniorWaitlistPrivilege")]
-public sealed class AddJuniorWaitlistPrivilege : Migration
+public sealed class AddJuniorWaitlistPrivilege : TransferSignupSubmissionOwnership
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
