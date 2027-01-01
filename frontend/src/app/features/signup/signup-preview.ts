@@ -754,9 +754,7 @@ export class SignupPreviewComponent {
     if (field.activityType === 'Junior') return true;
     if (!this.juniorPlus()) return false;
     // The existing server rejects Junior Plus runs overlapping any offered Junior run; preserve stale wishes for removal.
-    const juniors = this.juniorFields();
-    if (!juniors.some(junior => junior.activityDay === field.activityDay)) return true;
-    return !juniors.some(junior => this.activityOverlaps(field, junior));
+    return !this.juniorFields().some(junior => this.activityOverlaps(field, junior));
   }
 
   protected activityOverlaps(field: PreviewField, other: PreviewField): boolean {
@@ -1138,6 +1136,18 @@ export class SignupPreviewComponent {
       local && typeof local === 'object' && !Array.isArray(local) ? this.label(local[issue.type]) : '';
     if (explanation) return [this.label(field?.text), explanation].filter(Boolean).join(': ');
     const messages: Record<string, [string, string]> = {
+      continuation_attendance: [
+        typeof issue['day'] === 'string'
+          ? `Aktiviteten fortsætter ${this.activityDayLabel(issue['day'])}. Vælg også indgang til den dag, eller vælg en anden aktivitet.`
+          : 'Vælg indgang til alle dage, hvor aktiviteten har spilleblokke, eller vælg en anden aktivitet.',
+        typeof issue['day'] === 'string'
+          ? `The activity continues on ${this.activityDayLabel(issue['day'])}. Add admission for that day or choose another activity.`
+          : 'Choose admission for every day the activity has play blocks, or choose another activity.',
+      ],
+      junior_continuation_overlap: [
+        'En spilleblok i aktiviteten overlapper med en Junior-aktivitet. Vælg en anden aktivitet.',
+        'A block of this activity overlaps with a Junior activity. Choose another activity.',
+      ],
       exclusive_overlap: [
         'Du har valgt to tidseksklusive aktiviteter med samme prioritet, som overlapper. Vælg en anden prioritet for den ene.',
         'Two time-exclusive activities with the same priority overlap. Choose another priority for one of them.',
