@@ -447,7 +447,7 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector('.check-in-message')?.textContent?.trim()).toBe('participants.checkIn.done');
     expect(element.querySelector('.check-in-prompt')).toBeNull();
     expect(element.querySelector('.action[data-action="checkIn"]')).toBeNull();
-    expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('150 DKK');
+    expect(element.querySelector('.checkin-balance dd')?.textContent?.trim()).toBe('DKK\u00a0150.00');
     // "Forudbetalt" stays what was paid before check-in
     expect(fixture.debugElement.query(By.directive(ParticipantPriceComponent)).componentInstance.amountPaid()).toBe(
       450,
@@ -525,7 +525,7 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
 
     // Prepaid 450 (amountPaid), so 965 - 450 is still to pay for the signup
     expect(element.querySelector('app-participant-price .signup-difference .amount')?.textContent?.trim()).toBe(
-      '515 DKK',
+      'DKK\u00a0515.00',
     );
   });
 

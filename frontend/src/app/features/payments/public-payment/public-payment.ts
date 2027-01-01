@@ -7,6 +7,7 @@ import { Button, Card, Select, SelectChoice } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
 import { canOpenDevelopmentPreview } from '@shared/utils/development-preview';
+import { formatDkk } from '@shared/utils';
 import {
   approvedCheckoutUrl,
   approvedNetsTestUrl,
@@ -85,11 +86,7 @@ export class PublicPaymentComponent {
   }
 
   protected formatAmount(amount: number): string {
-    return new Intl.NumberFormat(this.lang() === 'da' ? 'da-DK' : 'en-GB', {
-      style: 'currency',
-      currency: 'DKK',
-      currencyDisplay: 'code',
-    }).format(amount);
+    return formatDkk(amount, this.lang());
   }
 
   protected changeLanguage(language: unknown): void {

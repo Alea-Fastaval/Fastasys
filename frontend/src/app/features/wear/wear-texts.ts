@@ -8,6 +8,7 @@ import {
   WearPriceOption,
 } from '@shared/types';
 import { priceText } from '@features/payments/public-api';
+import type { SupportedLang } from '@shared/services';
 
 // The translation key of an attribute kind's heading (the previous system shows the kind as it is stored: "model", "size", ...)
 export function kindKey(kind: WearAttributeKind): string {
@@ -79,8 +80,8 @@ export function handoutItemText(item: WearHandoutItem, words: { pieces: string; 
 
 // A price in the select of the participant's edit page (the previous system wear/ajaxgetwear: "Deltager - 150,-"; DKK like the
 // other prices)
-export function priceOptionText(price: WearPriceOption): string {
-  return `${price.categoryName} - ${priceText(price.price)}`;
+export function priceOptionText(price: WearPriceOption, lang: SupportedLang = 'da'): string {
+  return `${price.categoryName} - ${priceText(price.price, lang)}`;
 }
 
 // One select of the participant's edit page: a kind and its attributes, each with the variants it is in
@@ -142,9 +143,13 @@ export function fixChoices(choices: AttributeChoice[], chosen: (number | null)[]
 export type WearOrderRow = Omit<ParticipantWearOrderRow, 'id' | 'wearTypeId'> & { id: number | null };
 
 // "2 stk. T-shirt-Sort str. M — (Deltager - 150 DKK)". The previous system wrote the price as "150,-".
-export function orderRowText(row: WearOrderRow, words: { pieces: string; size: string }): string {
+export function orderRowText(
+  row: WearOrderRow,
+  words: { pieces: string; size: string },
+  lang: SupportedLang = 'da',
+): string {
   const size = row.size ? ` ${words.size} ${row.size}` : '';
-  return `${row.amount} ${words.pieces} ${row.name}${size} — (${row.categoryName} - ${priceText(row.unitPrice)})`;
+  return `${row.amount} ${words.pieces} ${row.name}${size} — (${row.categoryName} - ${priceText(row.unitPrice, lang)})`;
 }
 
 function sameAttributes(a: number[], b: number[]): boolean {

@@ -159,8 +159,10 @@ describe('the participant edit page (imwedit.js setupWear)', () => {
 
   it('shows a row as "{amount} stk. {wear} str. {size} — ({category} - {price})"', () => {
     const words = { pieces: 'stk.', size: 'str.' };
-    expect(orderRowText(row, words)).toBe('2 stk. T-shirt-Herre-Sort str. M — (Deltager - 150 DKK)');
-    expect(orderRowText({ ...row, size: null, name: 'Kasket' }, words)).toBe('2 stk. Kasket — (Deltager - 150 DKK)');
-    expect(priceOptionText({ id: 1, categoryName: 'Arrangør', price: 100 })).toBe('Arrangør - 100 DKK');
+    expect(orderRowText(row, words)).toBe('2 stk. T-shirt-Herre-Sort str. M — (Deltager - 150,00\u00a0kr.)');
+    expect(orderRowText({ ...row, size: null, name: 'Kasket' }, words)).toBe(
+      '2 stk. Kasket — (Deltager - 150,00\u00a0kr.)',
+    );
+    expect(priceOptionText({ id: 1, categoryName: 'Arrangør', price: 100 })).toBe('Arrangør - 100,00\u00a0kr.');
   });
 });

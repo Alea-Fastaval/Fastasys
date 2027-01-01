@@ -5,7 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { WearAttribute, WearTypeDetail } from '@shared/types';
 import { Button, Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { AuthService } from '@shared/services';
+import { AuthService, TranslationService } from '@shared/services';
 import { priceText } from '@features/payments/public-api';
 import { KindGroup, byKind, kindKey } from '../wear-texts';
 
@@ -28,7 +28,10 @@ export class WearTypeDetailComponent implements OnInit {
   public readonly mayEdit = inject(AuthService).hasPrivilege('wear_edit');
   public readonly wear = signal<WearTypeDetail | null>(null);
   public readonly notFound = signal(false);
-  public readonly priceText = priceText;
+  private readonly translation = inject(TranslationService);
+  public priceText(amount: number): string {
+    return priceText(amount, this.translation.currentLang());
+  }
   public readonly kindKey = kindKey;
 
   public ngOnInit(): void {

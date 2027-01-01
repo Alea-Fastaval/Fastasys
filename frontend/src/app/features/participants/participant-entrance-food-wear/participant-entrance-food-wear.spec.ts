@@ -378,7 +378,7 @@ describe('ParticipantEntranceFoodWearComponent', () => {
 
     expect(element.querySelector('section.entrance')).toBeNull();
     expect(cells(element, '.wear-list .wear-order')).toEqual([
-      '1 participants.wear.pieces T-shirt-Herre-Sort participants.wear.size M — (Deltager - 150 DKK)',
+      '1 participants.wear.pieces T-shirt-Herre-Sort participants.wear.size M — (Deltager - DKK 150.00)',
     ]);
     expect(component.chosenWearTypeId).toBeNull();
 

@@ -3,24 +3,16 @@ import { ParticipantPrice } from '@shared/types';
 import { Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { SupportedLang, TranslationService } from '@shared/services';
+import { formatDkk, formatDkkNumber } from '@shared/utils';
 
-// An amount without "DKK": whole kroner as "450" or "-150", and øre only when there are any, after the language's
-// decimal separator: "45,50" in Danish, "45.50" in English. No thousands separator, like the previous system. The previous system had whole
-// kroner only; main's food prices may have øre (agreed 2026-12-05). The amount is rounded to øre first, so sums of
-// amounts with øre show no floating-point noise.
+// A currency amount without its unit is used inside the check-in difference calculation label.
 export function amountText(amount: number, lang: SupportedLang = 'da'): string {
-  const ore = Math.round(amount * 100);
-  const sign = ore < 0 ? '-' : '';
-  const kroner = Math.floor(Math.abs(ore) / 100);
-  const rest = Math.abs(ore) % 100;
-  const decimals = rest === 0 ? '' : `${lang === 'da' ? ',' : '.'}${rest.toString().padStart(2, '0')}`;
-  return `${sign}${kroner}${decimals}`;
+  return formatDkkNumber(amount, lang);
 }
 
-// An amount followed by "DKK", e.g. "450 DKK", "-150 DKK" or "45,50 DKK". The previous system wrote "450,-"; changed on
-// 2026-11-21 after a PR review. The Wear box and the ticket and wear pages use it too.
+// Legacy public export; use the shared locale-aware currency formatter.
 export function priceText(amount: number, lang: SupportedLang = 'da'): string {
-  return `${amountText(amount, lang)} DKK`;
+  return formatDkk(amount, lang);
 }
 
 // The lines of the box that the previous system works out in the template (visdeltager.phtml) instead of in Deltagere

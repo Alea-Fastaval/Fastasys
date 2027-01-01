@@ -35,7 +35,7 @@ import {
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { TEAM_ASSIGNMENT_EDIT, canManageActivity, canReadActivityRoster } from '@shared/types/module-privileges';
 import { AuthService, TranslationService } from '@shared/services';
-import { conventionLocalToIso, formatClock, toConventionLocalInput, toConventionTime } from '@shared/utils';
+import { conventionLocalToIso, formatClock, formatDkk, toConventionLocalInput, toConventionTime } from '@shared/utils';
 import { bookingRoomOptions, RoomCatalogApi } from '@features/resources/rooms/public-api';
 import { RunApi } from '../run-api';
 import { ActivityApi } from '../activity-api';
@@ -104,6 +104,9 @@ export class ActivityDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translation = inject(TranslationService);
+  protected priceText(amount: number): string {
+    return formatDkk(amount, this.translation.currentLang());
+  }
   private readonly auth = inject(AuthService);
   public readonly canManage = computed(() => canManageActivity(this.auth, this.activity()?.type));
 

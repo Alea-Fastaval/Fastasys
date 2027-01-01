@@ -5,6 +5,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../public/assets/i18n/en.json';
+import da from '../../../../../public/assets/i18n/da.json';
+import { TranslationService } from '@shared/services';
 import { PublicPaymentComponent } from './public-payment';
 import { approvedCheckoutUrl, approvedNetsTestUrl, internalPaymentLink, readPaymentToken } from './public-payment-api';
 
@@ -56,6 +58,21 @@ describe('public payment', () => {
     expect(page().textContent).toContain('Online payment is unavailable');
     expect(pay()?.disabled).toBe(true);
     pay()?.click();
+    http.expectNone('/api/public/payments/start');
+  });
+
+  it('formats the verified amount in the selected language without changing payment data', () => {
+    show();
+    http
+      .expectOne('/api/public/payments/preview')
+      .flush({ status: 'ready', amount: 1234.5, currency: 'DKK', canPay: true });
+    fixture.detectChanges();
+    expect(page().textContent).toContain('DKK\u00a01,234.50');
+    TestBed.inject(TranslationService).setLanguage('da');
+    http.expectOne('/assets/i18n/da.json').flush(da);
+    fixture.detectChanges();
+    expect(page().textContent).toContain('1.234,50\u00a0kr.');
+    expect(page().textContent).not.toContain('DKK');
     http.expectNone('/api/public/payments/start');
   });
 

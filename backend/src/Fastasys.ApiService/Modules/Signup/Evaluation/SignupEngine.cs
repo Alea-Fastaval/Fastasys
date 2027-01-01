@@ -154,6 +154,9 @@ public static class SignupEngine
         // The junior activities a junior participant must wish (activities' junior_min)
         public int JuniorMinimum { get; init; }
 
+        // The same convention-day cutoff as the offered activity calendar.
+        public int ActivityDayCutoff { get; init; }
+
         // The hero grid; without it, hero availability is checked against the convention's dates only
         public HeroGrid? Hero { get; init; }
 
@@ -1774,9 +1777,23 @@ public static class SignupEngine
             }
 
             // 9c: the plugin disables the runs it doesn't offer this participant (logic_activities.js on_page)
-            if (!IsOffered(run))
+            if (ActivityOfferRefusal(run) is { } refusal)
             {
-                AddError(pageKey, new JsonObject { ["type"] = "input_disabled", ["id"] = key });
+                AddError(pageKey, refusal == "input_disabled"
+                    ? new JsonObject { ["type"] = refusal, ["id"] = key }
+                    : ActivityError(refusal, run, key));
+                return false;
+            }
+
+            // Every continuation must be on a convention day the participant attends. A late-night
+            // continuation before the configured cutoff still belongs to the previous day.
+            var missingDay = (run.AdditionalBlocks ?? []).Select(block => SignupPublicContent.ConventionDay(block.StartsAt, context.ActivityDayCutoff))
+                .Where(day => !IsAttending(day)).Select(day => (DateOnly?)day).FirstOrDefault();
+            if (missingDay is { } day)
+            {
+                var error = ActivityError("continuation_attendance", run, key);
+                error["day"] = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                AddError(pageKey, error);
                 return false;
             }
 
@@ -1875,42 +1892,26 @@ public static class SignupEngine
         // The runs the plugin offers (participant_filter, age_filter is age_min above, day_filter); a run without signup
         // has no choice at all. A junior sees only junior activities; with junior plus everything except the runs that
         // collide with a junior run; anyone else everything but junior activities.
-        private bool IsOffered(RunOption run)
+        private string? ActivityOfferRefusal(RunOption run)
         {
-            if (!run.CanSignUp)
-            {
-                return false;
-            }
+            if (!run.CanSignUp) return "input_disabled";
 
             if (IsJunior && !IsTicked(JuniorPlus))
             {
-                if (run.Type != ActivityType.Junior)
-                {
-                    return false;
-                }
+                if (run.Type != ActivityType.Junior) return "input_disabled";
             }
             else if (IsJunior)
             {
-                if (run.Type != ActivityType.Junior && CollidesWithJuniorRun(run))
-                {
-                    return false;
-                }
+                // Compare actual time windows, not the day of a run's first block: a continuation
+                // can collide with a Junior game on another day.
+                if (run.Type != ActivityType.Junior && context.Runs.Values.FirstOrDefault(other =>
+                    other.Type == ActivityType.Junior && other.CanSignUp && Overlaps(run, other)) is { } conflict)
+                    return run.AdditionalBlocks is { Count: > 0 } || conflict.AdditionalBlocks is { Count: > 0 }
+                        ? "junior_continuation_overlap" : "input_disabled";
             }
-            else if (run.Type == ActivityType.Junior)
-            {
-                return false;
-            }
+            else if (run.Type == ActivityType.Junior) return "input_disabled";
 
-            return IsAttending(run.Day);
-        }
-
-        // A run on a day with junior runs that overlaps one of them (the junior runs that can be picked)
-        private bool CollidesWithJuniorRun(RunOption run)
-        {
-            var juniorRuns = context
-                .Runs.Values.Where(other => other.Type == ActivityType.Junior && other.CanSignUp)
-                .ToList();
-            return juniorRuns.Any(junior => junior.Day == run.Day) && juniorRuns.Any(junior => Overlaps(run, junior));
+            return IsAttending(run.Day) ? null : "input_disabled";
         }
 
         // FVSignup.attending_day: a junior is there on the convention's Saturday and, without junior plus, on no other
