@@ -1,6 +1,7 @@
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.Modules.Payments.Persistence;
+using Fastasys.Modules.Payments.Hosted;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Payments.Hosted;
@@ -35,6 +36,8 @@ internal sealed class HostedPaymentReview(PaymentsDbContext db, TimeProvider clo
         // is unpaid and permanently non-payable. This endpoint never performs a provider
         // cancellation or refund, and cannot release an unknown or in-flight provider write.
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Never clear a lease while the worker is preparing this participant's external invoice.
+        if (!await ParticipantCheckoutFence.TryTransactionAsync(db, participantId, ct)) return false;
         var now = clock.GetUtcNow().UtcDateTime;
         var count = await db.Payments.Where(p => p.Id == paymentId && p.ParticipantId == participantId
                 && p.Status == PaymentStatus.Pending && p.CheckoutStage == CheckoutPreparationStage.InvoiceKnown

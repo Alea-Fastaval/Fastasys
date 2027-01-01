@@ -1,3 +1,5 @@
+using System.Data.Common;
+using Fastasys.Persistence;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Signup.Contracts;
 using Fastasys.Modules.Signup.Persistence;
@@ -45,6 +47,23 @@ internal sealed class SignupConfirmationDispatch(SignupDbContext db, TimeProvide
             .ExecuteUpdateAsync(setters => setters.SetProperty(m => m.State, state)
                 .SetProperty(m => m.DeliveredAt, m => state == SignupConfirmationMailState.Sent ? now : m.DeliveredAt)
                 .SetProperty(m => m.FailureReason, reason).SetProperty(m => m.DispatchLeaseId, (Guid?)null), ct);
+    }
+
+    public async Task<bool> SuppressUnsentOfferAsync(int submissionId, DbTransaction transaction, CancellationToken ct)
+    {
+        await using var owner = await ModuleDbContexts.EnlistPostgresAsync<SignupDbContext>(transaction, options => new(options), ct);
+        await owner.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT 1 FROM signup_confirmation_mail_intents WHERE "SignupSubmissionId" = {submissionId} FOR UPDATE
+            """, ct);
+        var intent = await owner.MailIntents.SingleOrDefaultAsync(m => m.SignupSubmissionId == submissionId, ct);
+        if (intent?.Kind != SignupConfirmationMailKind.JuniorOffer) return false;
+        // A sent message is historical evidence. Never silently retry or suppress uncertain/in-flight SMTP.
+        if (intent.State == SignupConfirmationMailState.Sent) return true;
+        if (intent.State != SignupConfirmationMailState.Queued) return false;
+        intent.State = SignupConfirmationMailState.Superseded;
+        intent.FailureReason = "juniorOfferWithdrawn";
+        await owner.SaveChangesAsync(ct);
+        return true;
     }
 
     public async Task<bool> ResendAsync(int submissionId, bool acknowledgeUncertainDelivery, CancellationToken ct)

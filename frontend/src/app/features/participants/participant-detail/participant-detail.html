@@ -11,6 +11,13 @@
       [participantName]="p.firstName + ' ' + p.lastName"
       (changed)="refresh()"
     />
+    } @if (p.canWithdrawJuniorPlace) {
+    <app-junior-place-offer
+      [participantId]="p.id"
+      [participantName]="p.firstName + ' ' + p.lastName"
+      [withdraw]="true"
+      (changed)="refresh()"
+    />
     } @if (p.previousId) {
     <app-button [route]="['/participants', p.previousId]">{{ 'participants.showPrevious' | translate }}</app-button>
     } @if (p.nextId) {

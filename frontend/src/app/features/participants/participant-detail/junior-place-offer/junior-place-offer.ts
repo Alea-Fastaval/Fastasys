@@ -9,8 +9,8 @@ interface OfferReview {
   participantId: number;
   submissionId: number | null;
   updatedAt: string;
-  reserveTicketId: number;
-  reserveTicketName: string;
+  reserveTicketId: number | null;
+  reserveTicketName: string | null;
   acceptedTicketId: number | null;
   acceptedTicketName: string | null;
   offerTotal: number | null;
@@ -47,6 +47,7 @@ export class JuniorPlaceOfferComponent {
   private readonly notifications = inject(Notifications);
   readonly participantId = input.required<number>();
   readonly participantName = input.required<string>();
+  readonly withdraw = input(false);
   readonly changed = output();
   protected readonly review = signal<OfferReview | null>(null);
   protected readonly loading = signal(false);
@@ -79,6 +80,7 @@ export class JuniorPlaceOfferComponent {
       !!value &&
       !value.unavailableReason &&
       value.submissionId !== null &&
+      value.reserveTicketId !== null &&
       value.acceptedTicketId !== null &&
       value.offerTotal !== null
     );
@@ -105,7 +107,9 @@ export class JuniorPlaceOfferComponent {
         next: () => {
           this.busy.set(false);
           this.review.set(null);
-          this.notifications.success(this.translation.translate('juniorWaitlist.queued'));
+          this.notifications.success(
+            this.translation.translate(this.withdraw() ? 'juniorWaitlist.withdrawn' : 'juniorWaitlist.queued'),
+          );
           this.changed.emit();
         },
         error: (error: HttpErrorResponse) => {
@@ -122,7 +126,7 @@ export class JuniorPlaceOfferComponent {
   }
 
   private url(): string {
-    return `/api/participants/${this.participantId()}/junior-offer`;
+    return `/api/participants/${this.participantId()}/junior-offer${this.withdraw() ? '/withdrawal' : ''}`;
   }
 
   private errorReason(error: HttpErrorResponse): string | null {
@@ -145,12 +149,28 @@ export class JuniorPlaceOfferComponent {
         return 'juniorWaitlist.deliveryUnavailable';
       case 'templateUnavailable':
         return 'juniorWaitlist.templateUnavailable';
+      case 'reserveFull':
+        return 'juniorWaitlist.reserveFull';
+      case 'paymentPending':
+        return 'juniorWaitlist.paymentPending';
+      case 'paymentProcessing':
+        return 'juniorWaitlist.paymentProcessing';
+      case 'paymentHistory':
+      case 'paymentReviewRequired':
+        return 'juniorWaitlist.paymentReviewRequired';
+      case 'offerMailUncertain':
+        return 'juniorWaitlist.offerMailUncertain';
+      case 'fulfilled':
+        return 'juniorWaitlist.fulfilled';
+      case 'offerChanged':
+        return 'juniorWaitlist.offerChanged';
+      case 'notOffered':
       case 'notWaiting':
       case 'notFound':
       case 'changed':
-        return 'juniorWaitlist.changed';
+        return this.withdraw() ? 'juniorWaitlist.withdrawChanged' : 'juniorWaitlist.changed';
       default:
-        return 'juniorWaitlist.failed';
+        return this.withdraw() ? 'juniorWaitlist.withdrawFailed' : 'juniorWaitlist.failed';
     }
   }
 }

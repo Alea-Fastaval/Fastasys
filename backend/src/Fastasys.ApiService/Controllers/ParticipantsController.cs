@@ -17,6 +17,7 @@ using Fastasys.ApiService.Modules.Participants.Profile;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.ReadProjections.Signup;
+using Fastasys.ApiService.Modules.Signup.JuniorWaitlist;
 using Fastasys.ApiService.Workflows.Participants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -67,7 +68,8 @@ public record ParticipantDto(
     ParticipantProgrammeDto? Programme,
     ParticipantDetailsDto? Details,
     bool HasAuditedPayments = false,
-    bool CanOfferJuniorPlace = false
+    bool CanOfferJuniorPlace = false,
+    bool CanWithdrawJuniorPlace = false
 );
 
 // The two rows of boxes below the notes on the previous system participant page (visdeltager.phtml, .middleboxes): Aktiviteter
@@ -705,11 +707,16 @@ public class ParticipantsController : ControllerBase
             : null;
 
         // The narrow offer permission exposes only the action flag, not the editor-only private detail boxes.
-        var canOfferJuniorPlace = p.CategoryId == ParticipantCategory.JuniorId && !p.IsAnnulled && p.CheckedInAt == null
+        var canManageJunior = p.CategoryId == ParticipantCategory.JuniorId && !p.IsAnnulled && p.CheckedInAt == null
             && (await _authorization.AuthorizeAsync(User, "JuniorWaitlistManagement")).Succeeded
-            && await JuniorOfferAccess.CurrentActorAsync(_db, User, HttpContext?.RequestAborted ?? default) is not null
+            && await JuniorOfferAccess.CurrentActorAsync(_db, User, HttpContext?.RequestAborted ?? default) is not null;
+        var canOfferJuniorPlace = canManageJunior
             && await _db.ParticipantTickets.CountAsync(t => t.ParticipantId == p.Id && t.TicketType.Kind == TicketKind.JuniorReserve) == 1
             && !await _db.ParticipantTickets.AnyAsync(t => t.ParticipantId == p.Id && t.TicketType.Kind == TicketKind.Junior);
+        var canWithdrawJuniorPlace = canManageJunior
+            && await _db.ParticipantTickets.CountAsync(t => t.ParticipantId == p.Id && t.TicketType.Kind == TicketKind.Junior) == 1
+            && !await _db.ParticipantTickets.AnyAsync(t => t.ParticipantId == p.Id && t.TicketType.Kind == TicketKind.JuniorReserve)
+            && await JuniorWaitlistWithdrawal.HasOfferHistoryAsync(_db, p.Id, HttpContext?.RequestAborted ?? default);
 
         return new ParticipantDto(
             p.Id,
@@ -738,7 +745,7 @@ public class ParticipantsController : ControllerBase
             Price: await _priceFacts.ReadAsync(p.Id, p.OriginalPrice ?? 0, p.FinancialSupport, p.OrganizerAreaId, p.GameActivityId, default),
             programme,
             details,
-            await _payments.HasAuditedPaymentsAsync(p.Id), canOfferJuniorPlace);
+            await _payments.HasAuditedPaymentsAsync(p.Id), canOfferJuniorPlace, canWithdrawJuniorPlace);
     }
 
     private async Task<IReadOnlyList<ParticipantMealDto>> LoadMealsAsync(int participantId)
