@@ -7,7 +7,16 @@ internal sealed class SignupConfirmationContent(string language)
 {
     private readonly CultureInfo culture = CultureInfo.GetCultureInfo(language == "da" ? "da-DK" : "en-GB");
     public string Text(string danish, string english) => language == "da" ? danish : english;
-    private string Money(decimal amount) => amount.ToString("0.00", culture) + " DKK";
+    private string Money(decimal amount)
+    {
+        if (language == "da") return amount.ToString("C2", culture);
+        // Keep DKK in the English copy: en-GB's default currency is GBP.
+        var number = (NumberFormatInfo)culture.NumberFormat.Clone();
+        number.CurrencySymbol = "DKK";
+        number.CurrencyPositivePattern = 2;
+        number.CurrencyNegativePattern = 9;
+        return amount.ToString("C2", number);
+    }
 
     public List<string> PaymentDetails(decimal total, decimal paid) =>
     [

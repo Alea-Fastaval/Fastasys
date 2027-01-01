@@ -25,7 +25,10 @@ export class TicketTypeDetailComponent implements OnInit {
   public readonly mayEdit = inject(AuthService).hasPrivilege('entrance_edit');
   public readonly type = signal<TicketType | null>(null);
   public readonly notFound = signal(false);
-  public readonly priceText = priceText;
+  private readonly translation = inject(TranslationService);
+  public priceText(amount: number): string {
+    return priceText(amount, this.translation.currentLang());
+  }
   public readonly hasOwnDay = hasOwnDay;
   public hasAudience(type: TicketType): boolean {
     return hasAudience(type.kind);

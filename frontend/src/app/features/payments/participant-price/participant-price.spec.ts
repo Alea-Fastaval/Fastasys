@@ -23,35 +23,31 @@ const price: ParticipantPrice = {
 // Food prices with øre: 45.50 + 30 for food
 const withØre: ParticipantPrice = { ...price, food: 75.5, signupTotal: 890.5, checkInTotal: 830.5 };
 
-describe('priceText (an amount in the previous system Pris breakdown)', () => {
-  it('shows whole kroner followed by DKK (the previous system: ",-"; changed 2026-11-21)', () => {
-    expect(priceText(450)).toBe('450 DKK');
-    expect(priceText(0)).toBe('0 DKK');
-    // No thousands separator, like the previous system
-    expect(priceText(12500)).toBe('12500 DKK');
+describe('priceText: standard DKK currency formatting', () => {
+  it('uses Danish kroner, grouping and two decimal places', () => {
+    expect(priceText(450)).toBe('450,00\u00a0kr.');
+    expect(priceText(0)).toBe('0,00\u00a0kr.');
+    expect(priceText(1234)).toBe('1.234,00\u00a0kr.');
+    expect(priceText(12500.5)).toBe('12.500,50\u00a0kr.');
   });
 
-  it('keeps the minus of a negative amount', () => {
-    expect(priceText(-150)).toBe('-150 DKK');
-    expect(priceText(-0.5)).toBe('-0,50 DKK');
+  it('formats negative and fractional amounts without negative zero', () => {
+    expect(priceText(-150)).toBe('-150,00\u00a0kr.');
+    expect(priceText(-0.5)).toBe('-0,50\u00a0kr.');
+    expect(priceText(45.05)).toBe('45,05\u00a0kr.');
+    expect(priceText(0.1 + 0.2)).toBe('0,30\u00a0kr.');
+    expect(priceText(-1e-9)).toBe('0,00\u00a0kr.');
   });
 
-  it('shows øre only when there are any, after the Danish or English decimal separator (agreed 2026-12-05)', () => {
-    expect(priceText(45.5)).toBe('45,50 DKK');
-    expect(priceText(45.05, 'da')).toBe('45,05 DKK');
-    expect(priceText(45.5, 'en')).toBe('45.50 DKK');
-    expect(priceText(450, 'en')).toBe('450 DKK');
-  });
-
-  it('rounds to øre, so sums show no floating-point noise', () => {
-    expect(priceText(0.1 + 0.2)).toBe('0,30 DKK');
-    expect(priceText(1010.5 - 1010.5 + 1e-9)).toBe('0 DKK');
+  it('keeps DKK explicit with English grouping and decimals', () => {
+    expect(priceText(1234.5, 'en')).toBe('DKK\u00a01,234.50');
+    expect(priceText(-12.5, 'en')).toBe('-DKK\u00a012.50');
   });
 });
 
-describe('amountText (an amount without DKK)', () => {
-  it('is the amount of priceText', () => {
-    expect(amountText(905)).toBe('905');
+describe('amountText (currency number without the unit)', () => {
+  it('uses matching decimal and grouping rules', () => {
+    expect(amountText(1234)).toBe('1.234,00');
     expect(amountText(830.5)).toBe('830,50');
     expect(amountText(830.5, 'en')).toBe('830.50');
   });
@@ -106,21 +102,21 @@ describe('ParticipantPriceComponent', () => {
 
     const rows = [...element.querySelectorAll('.price-breakdown tr')].map(rowText);
     expect(rows).toEqual([
-      ['participants.price.originalPrice', '900 DKK'],
+      ['participants.price.originalPrice', 'DKK 900.00'],
       [],
-      ['participants.price.entry', '400 DKK'],
-      ['participants.price.food', '150 DKK'],
-      ['participants.price.wear', '200 DKK'],
-      ['participants.price.activities', '90 DKK'],
-      ['participants.price.other', '75 DKK'],
-      ['participants.price.alea', '50 DKK'],
-      ['participants.price.signupTotal', '965 DKK'],
-      ['participants.price.amountPaid', '450 DKK'],
-      ['participants.price.signupDifference', '515 DKK'],
+      ['participants.price.entry', 'DKK 400.00'],
+      ['participants.price.food', 'DKK 150.00'],
+      ['participants.price.wear', 'DKK 200.00'],
+      ['participants.price.activities', 'DKK 90.00'],
+      ['participants.price.other', 'DKK 75.00'],
+      ['participants.price.alea', 'DKK 50.00'],
+      ['participants.price.signupTotal', 'DKK 965.00'],
+      ['participants.price.amountPaid', 'DKK 450.00'],
+      ['participants.price.signupDifference', 'DKK 515.00'],
       [],
-      ['participants.price.unassignedActivities', '60 DKK'],
-      ['participants.price.checkInTotal', '905 DKK'],
-      ['participants.price.checkInDifference', '455 DKK'],
+      ['participants.price.unassignedActivities', 'DKK 60.00'],
+      ['participants.price.checkInTotal', 'DKK 905.00'],
+      ['participants.price.checkInDifference', 'DKK 455.00'],
     ]);
 
     const underlined = [...element.querySelectorAll('.price-breakdown tr.underline')].map(row => row.className);
@@ -135,21 +131,21 @@ describe('ParticipantPriceComponent', () => {
     const element = await render({ ...price, originalPrice: 0 }, 450);
 
     const rows = [...element.querySelectorAll('.price-breakdown tr')].map(rowText);
-    expect(rows[0]).toEqual(['participants.price.originalPrice', '0 DKK']);
+    expect(rows[0]).toEqual(['participants.price.originalPrice', 'DKK 0.00']);
     expect(rows.filter(row => row.length === 0).length).toBe(2);
   });
 
   it('shows øre in the language of the page', async () => {
     const element = await render(withØre, 450);
     // The tests start in English
-    expect(element.querySelector('.food .amount')?.textContent?.trim()).toBe('75.50 DKK');
-    expect(element.querySelector('.signup-difference .amount')?.textContent?.trim()).toBe('440.50 DKK');
+    expect(element.querySelector('.food .amount')?.textContent?.trim()).toBe('DKK\u00a075.50');
+    expect(element.querySelector('.signup-difference .amount')?.textContent?.trim()).toBe('DKK\u00a0440.50');
 
     TestBed.inject(TranslationService).setLanguage('da');
     fixture().detectChanges();
 
-    expect(element.querySelector('.food .amount')?.textContent?.trim()).toBe('75,50 DKK');
-    expect(element.querySelector('.check-in-total .amount')?.textContent?.trim()).toBe('830,50 DKK');
+    expect(element.querySelector('.food .amount')?.textContent?.trim()).toBe('75,50\u00a0kr.');
+    expect(element.querySelector('.check-in-total .amount')?.textContent?.trim()).toBe('830,50\u00a0kr.');
   });
 
   it('puts the check-in total and the amount paid into the label of the last line', async () => {
@@ -158,18 +154,18 @@ describe('ParticipantPriceComponent', () => {
     });
 
     expect(element.querySelector('.check-in-difference td')?.textContent?.trim()).toBe(
-      'Difference ved check-ind (830.50 - 450):',
+      'Difference ved check-ind (830.50 - 450.00):',
     );
   });
 
   it('follows the amount paid when it changes, e.g. after Forudbetalt is edited on the page', async () => {
     const element = await render(price, 450);
-    expect(element.querySelector('.signup-difference .amount')?.textContent?.trim()).toBe('515 DKK');
+    expect(element.querySelector('.signup-difference .amount')?.textContent?.trim()).toBe('DKK\u00a0515.00');
 
     fixture().componentRef.setInput('amountPaid', 965);
     fixture().detectChanges();
 
-    expect(element.querySelector('.amount-paid .amount')?.textContent?.trim()).toBe('965 DKK');
-    expect(element.querySelector('.signup-difference .amount')?.textContent?.trim()).toBe('0 DKK');
+    expect(element.querySelector('.amount-paid .amount')?.textContent?.trim()).toBe('DKK\u00a0965.00');
+    expect(element.querySelector('.signup-difference .amount')?.textContent?.trim()).toBe('DKK\u00a00.00');
   });
 });

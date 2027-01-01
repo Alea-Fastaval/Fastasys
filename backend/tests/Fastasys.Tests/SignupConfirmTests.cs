@@ -394,7 +394,7 @@ public class SignupConfirmTests
         Assert.Contains("TESTMAIL", transport.Body);
         Assert.Contains("Indgang - Partout", transport.Body);
         Assert.Contains("Scenarie", transport.Body);
-        Assert.Contains("430,00 DKK", transport.Body);
+        Assert.Contains("430,00 kr.", transport.Body);
         Assert.Contains("28 februar 2027", transport.Body);
         Assert.DoesNotContain("29 marts 2027", transport.Body);
         Assert.Contains("https://fastasys.example.invalid/management/signup-preview", transport.Body);
@@ -775,13 +775,14 @@ public class SignupConfirmTests
                 Assert.Contains(language == "da" ? "Du skal ikke betale noget nu" : "Do not pay anything now", transport.Body);
                 Assert.DoesNotContain("#token=", transport.Body);
                 Assert.DoesNotContain("DKK", transport.Body);
+                Assert.DoesNotContain("kr.", transport.Body);
                 Assert.Contains(language == "da" ? "28 februar 2027" : "28 February 2027", transport.Body);
             }
             else
             {
                 Assert.Contains(language == "da" ? "reserveret en plads" : "a place is held", transport.Body);
                 Assert.Contains("https://fastasys.example.invalid/payment#token=", transport.Body);
-                Assert.Contains(plus ? "370,00 DKK" : language == "da" ? "250,00 DKK" : "250.00 DKK", transport.Body);
+                Assert.Contains(plus ? "370,00 kr." : language == "da" ? "250,00 kr." : "DKK 250.00", transport.Body);
                 if (plus) Assert.Contains("Indgang - Enkelt", transport.Body);
             }
             Assert.True(await dispatch.ResendAsync(intent.SignupSubmissionId, false, Ct));
@@ -855,8 +856,8 @@ public class SignupConfirmTests
         Assert.DoesNotContain("#token=", transport.Body);
         Assert.DoesNotContain("guardian@example.invalid", transport.Body);
         Assert.DoesNotContain("Testjunior@example.invalid", transport.Body);
-        if (reserve) Assert.DoesNotContain("DKK", transport.Body);
-        else Assert.Contains("250,00 DKK", transport.Body);
+        if (reserve) { Assert.DoesNotContain("DKK", transport.Body); Assert.DoesNotContain("kr.", transport.Body); }
+        else Assert.Contains("250,00 kr.", transport.Body);
         Assert.Equal(429, Assert.IsType<ObjectResult>(await controller.Send(request, Ct)).StatusCode);
         Assert.Equal(1, transport.Calls);
         Assert.Equal(count, await db.Participants.CountAsync(Ct));
@@ -1684,7 +1685,7 @@ public class SignupConfirmTests
         Assert.Equal("Secondjunior@example.invalid", transport.Recipient);
         Assert.Contains("#token=", transport.Body);
         Assert.DoesNotContain("guardian@example.invalid", transport.Body);
-        Assert.Contains(language == "da" ? "535,00 DKK" : "535.00 DKK", transport.Body);
+        Assert.Contains(language == "da" ? "535,00 kr." : "DKK 535.00", transport.Body);
     }
 
     private static async Task ConfigureJuniorFormAsync(FastasysDbContext setup, int existing)

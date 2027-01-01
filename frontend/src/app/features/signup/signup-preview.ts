@@ -31,6 +31,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { TranslationService } from '@shared/services';
+import { formatDkk } from '@shared/utils';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { JsonObject, JsonValue } from '@shared/types/signup.types';
 import type { SignupStatus } from '@shared/types/signup-settings.types';
@@ -110,6 +111,7 @@ export class SignupPreviewComponent {
   private readonly translation = this.publicSignup ? inject(TranslationService) : undefined;
   protected readonly session = inject(ParticipantSignupSession);
   protected readonly lang = signal<SignupLanguage>(this.translation?.currentLang() ?? 'da');
+  protected readonly formatDkk = formatDkk;
   protected readonly sendTestEmail = signal(this.staffPreview);
   protected readonly draft = signal<PreviewDraft>({});
   protected readonly pronounFirstChoices = PRONOUN_FIRST_CHOICES;

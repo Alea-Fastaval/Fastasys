@@ -99,7 +99,9 @@ export class TicketTypesComponent implements OnInit {
   public readonly panel = signal<TicketPanel | null>(null);
   public readonly saving = signal(false);
   public readonly panelError = signal<string | null>(null);
-  public readonly priceText = priceText;
+  public priceText(amount: number): string {
+    return priceText(amount, this.translation.currentLang());
+  }
   public readonly hasAudience = hasAudience;
 
   public readonly stats = computed(() => {
