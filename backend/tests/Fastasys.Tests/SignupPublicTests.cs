@@ -165,7 +165,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
 
         var pages = Value(await Signup(db, Late).GetPages(Ct));
 
-        Assert.Equal(["welcome", "extra", "junior"], pages.Select(page => page.Key));
+        Assert.Equal(["welcome", "extra"], pages.Select(page => page.Key));
     }
 
     [Fact]
@@ -206,6 +206,24 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
     }
 
     [Fact]
+    public void LatePracticalPageHidesMisleadingJuniorOpeningAndCapacityMessages()
+    {
+        const string definition = """
+            {"order":1,"sections":[{"items":[
+              {"type":"paragraph","text_id":"practical-junior-reserve-text"},
+              {"type":"paragraph","text_id":"practical-junior-closed-text"},
+              {"type":"radio","infosys_id":"participant","options":[{"value":"Deltager"},{"value":"Juniordeltager"},{"value":""}]}
+            ]}]}
+            """;
+        var ordinary = SignupPublicContent.PageForSignup("practical", definition, null, false);
+        var late = SignupPublicContent.PageForSignup("practical", definition, null, true);
+        Assert.Equal(3, ordinary["sections"]![0]!["items"]!.AsArray().Count);
+        var participant = Assert.Single(late["sections"]![0]!["items"]!.AsArray());
+        Assert.Equal(["Deltager", "Juniordeltager"], participant!["options"]!.AsArray().Select(option => (string?)option!["value"]));
+        Assert.Equal("Juniordeltager", (string?)late["disabled_options"]!["participant"]![0]);
+    }
+
+    [Fact]
     public async Task APage_CanBeRead_EvenWhenTheListLeavesItOut()
     {
         // The previous system's getPage didn't skip pages; a null entry in main_signup_only (PHP isset) adds nothing
@@ -228,11 +246,14 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
         Assert.Empty(SignupPublicContent.HiddenPages(main, isLate: false, isJuniorOpen: true));
         Assert.Equal(["junior"], SignupPublicContent.HiddenPages(main, isLate: false, isJuniorOpen: false));
         Assert.Equal(
-            ["activity", "food"],
+            ["activity", "food", "junior", "wear"],
             SignupPublicContent.HiddenPages(main, isLate: true, isJuniorOpen: true).Order()
         );
-        // Without a main module only the junior rule applies
-        Assert.Equal(["junior"], SignupPublicContent.HiddenPages(null, isLate: true, isJuniorOpen: false));
+        // Even missing or modified designer configuration cannot reopen planned orders.
+        Assert.Equal(["activity", "food", "junior", "wear"], SignupPublicContent.HiddenPages(null, isLate: true, isJuniorOpen: false).Order());
+        var movedModule = new SignupPageDefinition { Sections = [new SignupSectionDefinition { Module = "wear" }] };
+        Assert.Contains("custom-page", SignupPublicContent.HiddenPages(null, true, true,
+            new Dictionary<string, SignupPageDefinition> { ["custom-page"] = movedModule }));
     }
 
     // --- The config (getConfigList, getConfig) ---

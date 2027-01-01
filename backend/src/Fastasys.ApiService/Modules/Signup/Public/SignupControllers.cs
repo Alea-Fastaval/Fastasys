@@ -49,17 +49,18 @@ public class SignupController(
     public async Task<ActionResult<IReadOnlyList<SignupPageListItemDto>>> GetPages(CancellationToken ct)
     {
         var (isLate, isJuniorOpen) = await StateAsync(ct);
+        var definitions = (await db.SignupFormPages.AsNoTracking().ToListAsync(ct)).ToDictionary(page => page.Key, page => SignupFormJson.ParsePage(page.Definition));
         var hidden = SignupPublicContent.HiddenPages(
             await StoredConfigAsync(SignupPublicContent.MainConfigKey, ct),
             isLate,
-            isJuniorOpen
+            isJuniorOpen,
+            definitions
         );
-        var pages = await db.SignupFormPages.AsNoTracking().ToListAsync(ct);
 
         return Ok(
-            pages
+            definitions
                 .Where(page => !hidden.Contains(page.Key))
-                .Select(page => (page.Key, Definition: SignupFormJson.ParsePage(page.Definition)))
+                .Select(page => (page.Key, Definition: page.Value))
                 .OrderBy(page => page.Definition.Order)
                 .ThenBy(page => page.Key, StringComparer.Ordinal)
                 .Select(page => new SignupPageListItemDto(page.Key, page.Definition.Slug, page.Definition.Order))
@@ -86,7 +87,7 @@ public class SignupController(
     [HttpGet("config")]
     public async Task<ActionResult<IReadOnlyList<string>>> GetConfigList(CancellationToken ct)
     {
-        var keys = await db.SignupConfigModules.AsNoTracking().Select(module => module.Key).ToListAsync(ct);
+        var keys = await db.SignupConfigModules.AsNoTracking().Where(module => module.Key != SignupPublicRelease.Key).Select(module => module.Key).ToListAsync(ct);
         return Ok(keys.Order(StringComparer.Ordinal).ToList());
     }
 
@@ -94,6 +95,7 @@ public class SignupController(
     [HttpGet("config/{key}")]
     public async Task<ActionResult<JsonObject>> GetConfig(string key, CancellationToken ct)
     {
+        if (key == SignupPublicRelease.Key) return NotFound();
         var module = await db.SignupConfigModules.AsNoTracking().SingleOrDefaultAsync(module => module.Key == key, ct);
         if (module == null)
         {
@@ -210,6 +212,7 @@ public class SignupController(
     }
 
     [HttpPost("quote")]
+    [TypeFilter(typeof(RequirePublicSignupRelease))]
     [EnableRateLimiting(SignupClientOptions.QuoteRateLimit)]
     [RequestSizeLimit(SubmitSizeLimit)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -217,18 +220,21 @@ public class SignupController(
         Map(await review.Quote(request, ct));
 
     [HttpPost("submit")]
+    [TypeFilter(typeof(RequirePublicSignupRelease))]
     [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
     [RequestSizeLimit(SubmitSizeLimit)]
     public async Task<ActionResult<SignupSubmitResponseDto>> Submit(SignupSubmitRequestDto request, CancellationToken ct) =>
         Map(await review.Submit(request, ClientAddress(), ct));
 
     [HttpPost("confirm")]
+    [TypeFilter(typeof(RequirePublicSignupRelease))]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
     public async Task<ActionResult<SignupConfirmResponseDto>> Confirm(SignupConfirmRequestDto request, CancellationToken ct) =>
         Map(await confirm.Confirm(request, ClientAddress(), ct));
 
     [HttpPost("load")]
+    [TypeFilter(typeof(RequirePublicSignupRelease))]
     [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<SignupLoadResponseDto>> Load(SignupLoadRequestDto request, CancellationToken ct) =>

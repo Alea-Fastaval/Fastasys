@@ -55,6 +55,9 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Forbidden, "signup_closed");
         }
 
+        if (request.Info is not null && (status.SignupEnd is null || status.IsLateSignup))
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Forbidden, "signup_edit_closed");
+
         var now = clock.GetUtcNow().UtcDateTime;
         if (request.Info != null)
         {
@@ -107,12 +110,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         }
 
         var outcome = SignupEngine.Apply(signup, context, participant);
-        var result = new SignupSubmitResultDto(
-            outcome.Errors,
-            outcome.Categories,
-            outcome.Total,
-            participant.AmountPaid
-        );
+        var result = SignupEvaluation.ResultFor(participant, outcome, context);
         if (outcome.HasErrors)
         {
             // Nothing is written: the transaction is rolled back and the changed participant isn't saved

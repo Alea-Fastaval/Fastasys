@@ -12,5 +12,6 @@ public record SignupStatusDto(
     DateOnly? ConventionEnd,
     DateOnly? PayByDay,
     DateTime? SignupOpensAt = null,
-    bool IsSignupFinished = false
+    bool IsSignupFinished = false,
+    bool PublicSignupReleased = false
 );

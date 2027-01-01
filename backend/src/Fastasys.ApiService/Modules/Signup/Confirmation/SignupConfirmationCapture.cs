@@ -23,7 +23,7 @@ public sealed class SignupConfirmationCapture(SignupRegistrationSummary summary,
     {
         var snapshot = new SignupConfirmationSnapshot(participant.Id, participant.Email.Trim(),
             await summary.ReadAsync(participant, intent.Language, ct),
-            status.ConventionStart?.Year ?? intent.RecordedAt.Year, status.ConventionEnd ?? status.SignupEnd, result.Total, result.Paid);
+            status.ConventionStart?.Year ?? intent.RecordedAt.Year, status.SignupEnd, result.Total, result.Paid);
         string protectedSnapshot;
         try
         {

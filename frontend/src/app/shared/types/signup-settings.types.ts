@@ -2,6 +2,7 @@
 // ("2027-02-01"); signupOpensAt and juniorSignupStart are UTC instants.
 export interface SignupStatus {
   isSignupOpen: boolean;
+  publicSignupReleased?: boolean;
   isLateSignup: boolean;
   isJuniorSignupOpen: boolean;
   signupStart: string | null;
@@ -18,6 +19,7 @@ export interface SignupStatus {
 export interface SignupSettings {
   status: SignupStatus;
   datesRevision: number;
+  publicReleaseRevision?: number;
   signupStartLocal: string | null;
   juniorSignupStartLocal: string | null;
 }

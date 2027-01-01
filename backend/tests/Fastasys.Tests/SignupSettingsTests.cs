@@ -8,6 +8,8 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -81,6 +83,61 @@ public class SignupSettingsTests(TestWebApplicationFactory factory) : IClassFixt
     }
 
     [Fact]
+    public async Task PublicReleaseRequiresActiveAdminAndCurrentCalendarAndProtectsDirectPublicRequests()
+    {
+        using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton<TimeProvider>(new TestClock(new(2027, 2, 20, 12, 0, 0, TimeSpan.Zero)))));
+        var helper = new TestHelper(app);
+        using var admin = await helper.CreateAdminClientAsync();
+        using var editor = await helper.CreateClientWithPrivilegeAsync("signup_form_edit");
+        using var publicClient = app.CreateClient();
+        var dates = await admin.PutAsJsonAsync(Url + "/dates", Dates(), Ct);
+        dates.EnsureSuccessStatusCode();
+        var saved = (await dates.Content.ReadFromJsonAsync<SignupSettingsDto>(Ct))!;
+        Assert.True(saved.Status.IsSignupOpen); // The dates alone must not release signup.
+        Assert.False(saved.Status.PublicSignupReleased);
+        async Task<SignupStatusDto> Status() => (await publicClient.GetFromJsonAsync<SignupStatusDto>(StatusUrl, Ct))!;
+        Assert.False((await Status()).PublicSignupReleased);
+
+        var release = new UpdateSignupPublicReleaseDto(true, saved.PublicReleaseRevision, saved.DatesRevision);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await publicClient.PutAsJsonAsync(Url + "/public-release", release, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.PutAsJsonAsync(Url + "/public-release", release, Ct)).StatusCode);
+        async Task AssertClosed()
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await publicClient.PostAsJsonAsync("/api/signup/quote", new { signup = new { }, lang = "da" }, Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await publicClient.PostAsJsonAsync("/api/signup/submit", new { signup = new { }, lang = "da" }, Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await publicClient.PostAsJsonAsync("/api/signup/confirm", new { token = "not-a-token" }, Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await publicClient.PostAsJsonAsync("/api/signup/load", new { id = "1", password = "123456" }, Ct)).StatusCode);
+        }
+        await AssertClosed();
+
+        var approved = await admin.PutAsJsonAsync(Url + "/public-release", release, Ct);
+        approved.EnsureSuccessStatusCode();
+        var approvedSettings = (await approved.Content.ReadFromJsonAsync<SignupSettingsDto>(Ct))!;
+        Assert.True(approvedSettings.Status.PublicSignupReleased);
+        Assert.True((await Status()).PublicSignupReleased);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(Url + "/public-release", release, Ct)).StatusCode);
+
+        // This is an administrative setting, not a generic form-config module.
+        Assert.Equal(HttpStatusCode.NotFound, (await publicClient.GetAsync("/api/signup/config/public-release", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync("/api/management/signup-form/config/public-release", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.PutAsJsonAsync("/api/management/signup-form/config/public-release/value", new { path = new[] { "enabled" }, value = true }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await publicClient.PostAsJsonAsync("/api/signup/quote", new { signup = new { }, lang = "invalid" }, Ct)).StatusCode);
+
+        var updatedDates = await admin.PutAsJsonAsync(Url + "/dates", Dates() with
+        { Revision = saved.DatesRevision, PayByDay = new DateOnly(2027, 3, 10) }, Ct);
+        updatedDates.EnsureSuccessStatusCode();
+        Assert.False((await Status()).PublicSignupReleased);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(Url + "/public-release",
+            release with { ReleaseRevision = approvedSettings.PublicReleaseRevision }, Ct)).StatusCode);
+        await AssertClosed();
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+    }
+
+    [Fact]
     public async Task TheOldSwitchCannotBeUpdated()
     {
         using var client = await ClientAsync("signup_form_edit");
@@ -95,7 +152,7 @@ public class SignupSettingsTests(TestWebApplicationFactory factory) : IClassFixt
         var clock = new TestClock(new DateTimeOffset(2026, 11, 30, 22, 59, 59, TimeSpan.Zero));
         var logger = new ListLogger();
         var settings = CreateController(db, convention, clock, logger);
-        var status = new SignupStatusController(db, convention, clock);
+        var status = new SignupStatusController(new SignupStatusReader(db, convention, clock));
         async Task<SignupStatusDto> Status() => Value(await status.Get(Ct));
 
         // A legacy deployment date, without the legacy switch, cannot open a new installation.
@@ -187,7 +244,7 @@ public class SignupSettingsTests(TestWebApplicationFactory factory) : IClassFixt
 
         // A new DbContext (the next HTTP request) reads the saved settings and preserves seconds.
         await using var fresh = new FastasysDbContext(database.Options);
-        var status = new SignupStatusController(fresh, defaults, clock);
+        var status = new SignupStatusController(new SignupStatusReader(fresh, defaults, clock));
         var reloaded = Value(await CreateController(fresh, defaults, clock, new ListLogger()).Get(Ct));
         Assert.Equal(opening, reloaded.SignupStartLocal);
         Assert.Equal(DateTimeKind.Unspecified, reloaded.SignupStartLocal?.Kind);

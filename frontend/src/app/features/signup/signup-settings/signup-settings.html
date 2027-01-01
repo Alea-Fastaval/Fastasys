@@ -17,6 +17,35 @@
       {{ 'signupSettings.status.' + (s.status.isJuniorSignupOpen ? 'juniorOpen' : 'juniorClosed') | translate }}
     </p>
     <p>{{ 'signupSettings.description' | translate }}</p>
+    <p role="status">
+      <strong
+        >{{ (s.status.publicSignupReleased ? 'signupSettings.releaseEnabled' : 'signupSettings.releaseDisabled') |
+        translate }}</strong
+      >
+    </p>
+    @if (canManageRelease()) { @if (releaseConfirmation() === null) {
+    <app-button
+      appearance="secondary"
+      [disabled]="busy() || loading() || canSaveDates()"
+      (click)="releaseConfirmation.set(!s.status.publicSignupReleased)"
+    >
+      {{ (s.status.publicSignupReleased ? 'signupSettings.disableRelease' : 'signupSettings.enableRelease') | translate
+      }}
+    </app-button>
+    } @else {
+    <p role="alert">
+      {{ (releaseConfirmation() ? 'signupSettings.confirmEnableRelease' : 'signupSettings.confirmDisableRelease') |
+      translate }}
+    </p>
+    <div class="form-actions">
+      <app-button appearance="secondary" (click)="releaseConfirmation.set(null)"
+        >{{ 'signupSettings.cancelRelease' | translate }}</app-button
+      >
+      <app-button appearance="primary" (click)="confirmRelease()" [disabled]="busy() || canSaveDates()"
+        >{{ 'signupSettings.confirmRelease' | translate }}</app-button
+      >
+    </div>
+    } }
   </app-card>
   <app-card [title]="'signupSettings.dates' | translate">
     <p class="hint">{{ 'signupSettings.datesHint' | translate }}</p>

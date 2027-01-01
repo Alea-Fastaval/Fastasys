@@ -80,7 +80,7 @@ public sealed class StaffSignupPreviewMailController(FastasysDbContext db, Signu
         var values = content.TemplateValues(template, status.ConventionStart?.Year ?? now.Year, "TEST",
             content.Text("Testdeltager", "Test participant"),
             await summary.ReadReviewedAsync(participant, outcome.Plan, request.Lang, ct),
-            details, previewLink, status.ConventionEnd ?? status.SignupEnd, contactAddress.Address);
+            details, previewLink, status.SignupEnd, contactAddress.Address);
         if (!await sender.CanRenderAsync(template, request.Lang, values, ct))
             return Conflict(new { reason = "templateNeedsReview" });
 
