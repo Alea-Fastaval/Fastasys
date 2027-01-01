@@ -839,6 +839,135 @@ describe('internal participant signup preview', () => {
     expect(host.querySelector('.wear-order')).toBeNull();
   });
 
+  it.each(['da', 'en'] as const)('explains Junior and wear requirements and distinguishes review times (%s)', lang => {
+    routeData.staffPreview = true;
+    fixture = TestBed.createComponent(SignupPreviewComponent);
+    host = fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/management/signup-form/preview').flush([
+      {
+        key: 'practical',
+        data: {
+          title: labels('Deltagertype', 'Participant type'),
+          sections: [
+            {
+              items: [
+                {
+                  infosys_id: 'participant',
+                  type: 'radio',
+                  text: labels('Deltagertype', 'Participant type'),
+                  options: [
+                    { value: 'Deltager', text: labels('Voksen', 'Adult'), default: true },
+                    { value: 'Juniordeltager', text: labels('Junior', 'Junior') },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      { key: 'activity', data: { title: labels('Aktiviteter', 'Activities'), sections: [{ module: 'activities' }] } },
+      { key: 'wear', data: { title: labels('Wear', 'Wear'), sections: [{ module: 'wear' }] } },
+    ]);
+    http.expectOne('/api/signup/status').flush({ ...status, isSignupOpen: false });
+    http.expectOne('/api/signup/config/hero').flush({});
+    http.expectOne('/api/signup/config/main').flush({});
+    http.expectOne('/api/signup/config/activities').flush({
+      junior_min: '3',
+      choices: { prio: { da: ['1', '2', '3'], en: ['1', '2', '3'] } },
+    });
+    http.expectOne('/api/signup/activities').flush({
+      activities: [{ id: 1, type: 'Junior', title: labels('Eventyr', 'Adventure'), canSignUp: true }],
+      runs: [
+        { id: 10, activityId: 1, day: '2027-03-24', startsAt: '2027-03-24T08:00:00Z', endsAt: '2027-03-24T09:00:00Z' },
+        { id: 11, activityId: 1, day: '2027-03-24', startsAt: '2027-03-24T11:00:00Z', endsAt: '2027-03-24T12:00:00Z' },
+        { id: 12, activityId: 1, day: '2027-03-25', startsAt: '2027-03-25T10:00:00Z', endsAt: '2027-03-25T11:00:00Z' },
+      ],
+    });
+    http.expectOne('/api/signup/wear').flush([
+      {
+        id: 8,
+        name: labels('Juniortrøje', 'Junior shirt'),
+        description: labels('', ''),
+        prices: [{ participantCategoryId: 3, price: 0 }],
+        maxOrder: 1,
+        isRequired: true,
+        variants: [],
+        images: [],
+      },
+    ]);
+    fixture.detectChanges();
+    fill('#preview-language', lang);
+    goTo(1);
+    expect(host.querySelector('#junior-requirement-activity')).toBeNull();
+    goTo(0);
+    click('input[value="Juniordeltager"]');
+    goTo(1);
+    const hint = () => query('#junior-requirement-activity').textContent;
+    expect(hint()).toContain(lang === 'da' ? 'mindst 3' : 'at least 3');
+    click('[data-activity-day="2027-03-24"]');
+    click('[data-activity-id="activity:10"] .activity-bar');
+    click('[data-activity-id="activity:10"] [data-wish="1"]');
+    click('[data-activity-id="activity:11"] .activity-bar');
+    click('[data-activity-id="activity:11"] [data-wish="2"]');
+    click('[data-activity-day="2027-03-25"]');
+    expect(hint()).toContain(lang === 'da' ? 'Valgt: 2' : 'Selected: 2');
+    goTo(2);
+    click('.step-actions .primary');
+    const review = http.expectOne('/api/management/signup-form/preview/review');
+    expect(review.request.body.signup.activity).toEqual({ 'activity:10': '1', 'activity:11': '2' });
+    review.flush({
+      ...result,
+      errors: {
+        activity: [{ type: 'missing_junior', module: 'activities', minimum: 3, accepted: 1 }],
+        wear: [{ type: 'required_wear', module: 'wear', wear_id: 8 }],
+      },
+    });
+    fixture.detectChanges();
+    const messages = () => query('.messages').textContent;
+    expect(messages()).toContain(lang === 'da' ? '1 af mindst 3 gyldige' : '1 of at least 3 valid');
+    expect(messages()).toContain(lang === 'da' ? 'Juniortrøje' : 'Junior shirt');
+    expect(messages()).not.toContain('missing_junior');
+    expect(messages()).not.toContain('required_wear');
+    expect(messages()).not.toContain(lang === 'da' ? 'størrelse' : 'size');
+    click('.messages .error-link');
+    expect(hint()).toContain(lang === 'da' ? 'Valgt: 2' : 'Selected: 2');
+    click('[data-activity-day="2027-03-24"]');
+    expect(query('[data-activity-id="activity:10"] .activity-bar').getAttribute('aria-label')).toContain('1');
+    click('[data-activity-day="2027-03-25"]');
+    click('[data-activity-id="activity:12"] .activity-bar');
+    click('[data-activity-id="activity:12"] [data-wish="3"]');
+    goTo(2);
+    click('.step-actions .primary');
+    http.expectOne('/api/management/signup-form/preview/review').flush({
+      ...result,
+      errors: { wear: [{ type: 'required_wear', module: 'wear', wear_id: 8 }] },
+    });
+    fixture.detectChanges();
+    click('.messages .error-link');
+    click('#wear-add-8');
+    click('.step-actions .primary');
+    const complete = http.expectOne('/api/management/signup-form/preview/review');
+    expect(complete.request.body.signup.activity).toEqual({
+      'activity:10': '1',
+      'activity:11': '2',
+      'activity:12': '3',
+    });
+    expect(complete.request.body.signup.wear.wear_orders).toEqual([{ wear_id: 8, amount: 1, attributes: {} }]);
+    complete.flush({ ...result, categories: {} });
+    fixture.detectChanges();
+    const activities = [...host.querySelectorAll('.review-answers dt')]
+      .filter(row => row.textContent?.includes(lang === 'da' ? 'Eventyr' : 'Adventure'))
+      .map(row => row.textContent?.trim());
+    expect(activities).toHaveLength(3);
+    expect(new Set(activities).size).toBe(3);
+    expect(activities[0]).toMatch(/24.*09[:.]00/);
+    expect(activities[1]).toMatch(/24.*12[:.]00/);
+    expect(activities[2]).toMatch(/25.*11[:.]00/);
+    http.expectNone('/api/signup/submit');
+    http.expectNone('/api/signup/confirm');
+    http.expectNone('/api/management/signup-form/preview/confirmation-email');
+  });
+
   it.each(['none', 'sent', 'uncertain', 'unavailable'])('staff preview optional test email (%s)', delivery => {
     const sendMail = delivery !== 'none';
     routeData.staffPreview = true;
@@ -1019,6 +1148,82 @@ describe('internal participant signup preview', () => {
     click('.dorm[data-area="family"] input');
     expect(query('.dorm-grid').textContent).not.toContain('som reserve');
     expect(query('.dorm-policy').textContent).toContain('ledsagende voksen');
+  });
+
+  it.each([
+    {
+      lang: 'da',
+      total: 25,
+      lines: [{ key: 'parent', value: 'on', price: 25 }],
+      expected: [['Fastaval Junior – voksen (forælder eller spilleder)', 'DKK25']],
+    },
+    {
+      lang: 'en',
+      total: 25,
+      lines: [{ key: 'parent', value: 'on', price: 25 }],
+      expected: [['Fastaval Junior – adult (parent or game master)', 'DKK25']],
+    },
+    ...['da', 'en'].flatMap(lang =>
+      [0, 500].map(price => ({
+        lang,
+        total: price,
+        lines: [
+          ...(price === 0 ? [{ key: 'entry:partout', value: 'on', price: 0 }] : []),
+          { key: 'sleeping:partout', value: 'on', price },
+          { key: 'sleeping_area:family', value: 'on', price: 0 },
+        ],
+        expected: [
+          ...(price === 0 ? [[lang === 'da' ? 'Partout' : 'All days', 'DKK0']] : []),
+          [lang === 'da' ? 'FastaFamily – alle nætter' : 'FastaFamily – all nights', `DKK${price}`],
+        ],
+      })),
+    ),
+  ])('renders server ticket lines in $lang, total $total', ({ lang, total, lines, expected }) => {
+    routeData.staffPreview = true;
+    fixture = TestBed.createComponent(SignupPreviewComponent);
+    host = fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/management/signup-form/preview').flush([
+      {
+        key: 'entry',
+        data: {
+          title: labels('Indgang', 'Entry'),
+          sections: [
+            { items: [{ infosys_id: 'entry:partout', type: 'checkbox', text: labels('Partout', 'All days') }] },
+            ...lodgingSections,
+          ],
+        },
+      },
+    ]);
+    http.expectOne('/api/signup/status').flush({ ...status, isSignupOpen: false });
+    http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });
+    http.expectOne('/api/signup/config/hero').flush({});
+    http.expectOne('/api/signup/config/main').flush({ age_kid: 15 });
+    fixture.detectChanges();
+    fill('#preview-language', lang);
+    click('.step-actions .primary');
+    http.expectOne('/api/management/signup-form/preview/review').flush({
+      errors: {},
+      paid: 0,
+      total,
+      categories: {
+        entry: [
+          ...lines,
+          { key: 'note:sleeping', value: 'Synthetic note', price: 0 },
+          { key: 'sub_total', value: total },
+        ],
+      },
+    });
+    fixture.detectChanges();
+    const rows = [...host.querySelectorAll('.price-summary .breakdown > div')];
+    expect(
+      rows.map(row => [
+        row.querySelector('dt')?.textContent?.trim(),
+        row.querySelector('dd')?.textContent?.replace(/\s/g, ''),
+      ]),
+    ).toEqual(expected);
+    http.expectNone('/api/signup/submit');
+    http.expectNone('/api/signup/confirm');
+    http.expectNone('/api/management/signup-form/preview/confirmation-email');
   });
 
   it('is absent by default and cannot open outside explicitly configured loopback development', () => {

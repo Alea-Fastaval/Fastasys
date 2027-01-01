@@ -2214,6 +2214,13 @@ public class SignupEngineTests
         var (outcome, _) = Apply(Activities(items, "Juniordeltager", Child), context);
 
         Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
+        if (type is not null)
+        {
+            AssertJson(
+                """[{"type":"missing_junior","module":"activities","minimum":2,"accepted":1}]""",
+                outcome.Errors["activity"]
+            );
+        }
     }
 
     [Theory]

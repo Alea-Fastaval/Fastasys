@@ -85,6 +85,13 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
 
         var signup = JsonNode.Parse(submission.Data)!.AsObject();
 
+        // The Junior limit counts committed participants across all submissions. A token lock only
+        // serializes one submission. Keep the shared quota lock until commit so an independent
+        // confirmation re-reads the count and price after any preceding signup succeeds.
+        // All edits participate because changing category can also release a Junior place.
+        if (db.Database.IsNpgsql() && (submission.ParticipantId != null || RequestsJunior(signup)))
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({1179866192}, {3})", ct);
+
         // Cancelling a schedule takes the same lock, so the runs read below stay as they are until the commit
         await activityFacts.LockRunsAsync(ScheduleIdsOf(signup), ct);
 
@@ -184,6 +191,11 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             new SignupInfoDto { Id = participant.Id, Password = password }, paymentLink,
             paymentLink != null && paymentLinks?.IsSimulationEnabled == true, intent?.State == SignupConfirmationMailState.Queued));
     }
+
+    private static bool RequestsJunior(JsonObject signup) =>
+        signup.Select(page => page.Value).OfType<JsonObject>().Any(page =>
+            page["participant"] is JsonValue choice && choice.TryGetValue<string>(out var value) &&
+            SignupEngine.CategoryByValue.TryGetValue(value, out var category) && category == ParticipantCategory.JuniorId);
 
     // The runs a signup wishes (activity:<schedule id>), to lock before they are read
     private static IEnumerable<int> ScheduleIdsOf(JsonObject signup) =>

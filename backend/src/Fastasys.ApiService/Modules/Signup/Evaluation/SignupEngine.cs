@@ -2354,9 +2354,24 @@ public static class SignupEngine
         // check_junior: a junior wishes at least junior_min junior activities
         private void CheckJuniorActivities(string pageKey)
         {
-            if (IsJunior && acceptedWishes.Count(wish => wish.Run.Type == ActivityType.Junior) < context.JuniorMinimum)
+            if (!IsJunior)
             {
-                AddError(pageKey, new JsonObject { ["type"] = "missing_junior", ["module"] = "activities" });
+                return;
+            }
+
+            var accepted = acceptedWishes.Count(wish => wish.Run.Type == ActivityType.Junior);
+            if (accepted < context.JuniorMinimum)
+            {
+                AddError(
+                    pageKey,
+                    new JsonObject
+                    {
+                        ["type"] = "missing_junior",
+                        ["module"] = "activities",
+                        ["minimum"] = context.JuniorMinimum,
+                        ["accepted"] = accepted,
+                    }
+                );
             }
         }
 
