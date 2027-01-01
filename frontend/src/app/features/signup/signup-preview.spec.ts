@@ -1537,7 +1537,8 @@ describe('internal participant signup preview', () => {
       { status: 409, statusText: 'Conflict' },
     );
     fixture.detectChanges();
-    expect(host.textContent).toContain(message);
+    expect(query('.messages').textContent).toContain(message);
+    expect(query('.messages').textContent).not.toContain('confirm:');
     expect(host.querySelector('.summary')).toBeNull();
     http.expectNone('/api/signup/submit');
     http.expectNone('/api/signup/confirm');

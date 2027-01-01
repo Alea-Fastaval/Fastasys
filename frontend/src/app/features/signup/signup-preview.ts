@@ -1243,7 +1243,7 @@ export class SignupPreviewComponent {
     };
     const translated = messages[issue.type];
     return [
-      this.label(field?.text) || this.label(section?.data['headline']) || id || page,
+      this.label(field?.text) || this.label(section?.data['headline']) || id || (page === 'confirm' ? '' : page),
       translated ? this.copy(...translated) : issue.type,
     ]
       .filter(Boolean)
