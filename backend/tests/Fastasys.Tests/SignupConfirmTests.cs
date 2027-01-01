@@ -1519,20 +1519,23 @@ public class SignupConfirmTests
                 },
             },
         };
-        Assert.IsType<ForbidResult>((await controller.List(Ct)).Result);
+        Assert.IsType<ForbidResult>((await controller.Review(second.Id!.Value, Ct)).Result);
         db.RolePrivileges.Add(new RolePrivilege { RoleId = role.Id, PrivilegeId = privilege.Id });
         await db.SaveChangesAsync(Ct);
-        var granted = Assert.IsType<OkObjectResult>((await controller.List(Ct)).Result);
+        // The narrow offer permission alone cannot access participant details.
+        Assert.IsType<ForbidResult>((await controller.Review(second.Id!.Value, Ct)).Result);
+        var participantView = await db.Privileges.SingleAsync(p => p.Key == "participant_view", Ct);
+        db.RolePrivileges.Add(new RolePrivilege { RoleId = role.Id, PrivilegeId = participantView.Id });
+        await db.SaveChangesAsync(Ct);
+        var granted = Assert.IsType<OkObjectResult>((await controller.Review(second.Id!.Value, Ct)).Result);
         Assert.DoesNotContain("guardian@example.invalid", JsonSerializer.Serialize(granted.Value));
-        var overview = await Operations(db, queue).ListAsync(Ct);
-        Assert.Equal(59, overview.Occupied);
-        Assert.Equal(2, overview.Waiting);
-        Assert.Null(overview.UnavailableReason);
-        var candidate = Assert.Single(overview.Entries, x => x.ParticipantId == second.Id);
+        var candidate = Assert.IsType<Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorOfferReview>(granted.Value);
+        Assert.Equal(59, candidate.Occupied);
+        Assert.Null(candidate.UnavailableReason);
         Assert.Equal(535, candidate.OfferTotal);
         Assert.Null(candidate.UnavailableReason);
         var request = new Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorOfferRequest(candidate.SubmissionId!.Value, candidate.UpdatedAt,
-            candidate.ReserveTicketId, overview.AcceptedTicketId!.Value, candidate.OfferTotal!.Value, candidate.Paid);
+            candidate.ReserveTicketId, candidate.AcceptedTicketId!.Value, candidate.OfferTotal!.Value, candidate.Paid);
         Assert.Equal("changed", (await Operations(db, queue).OfferAsync(second.Id!.Value, actor.Id, request with { ExpectedTotal = 250 }, Ct)).Reason);
         Assert.Equal(0, transport.Calls);
         // The current profile's address must still match the participant-submitted email.
@@ -1560,9 +1563,11 @@ public class SignupConfirmTests
         var rereview = Result(await Signup(db).Submit(new SignupSubmitRequestDto { Signup = secondDraft, Language = language, Info = second }, Ct));
         Assert.True(rereview.Status == 200, rereview.Value.Result.Errors.ToJsonString());
         Assert.Equal(535, rereview.Value.Result.Total);
-        var after = await Operations(db, queue).ListAsync(Ct);
+        Assert.IsType<NotFoundResult>((await controller.Review(second.Id!.Value, Ct)).Result);
+        var after = await Operations(db, queue).ReviewAsync(first.Id!.Value, Ct);
+        Assert.NotNull(after);
         Assert.Equal(60, after.Occupied);
-        Assert.Equal(first.Id, Assert.Single(after.Entries).ParticipantId);
+        Assert.Equal(first.Id, after.ParticipantId);
         Assert.Equal("full", after.UnavailableReason);
         Assert.Equal(0, transport.Calls);
         Assert.Equal(new[] { 4, 13, 17 }, await db.ParticipantTickets.Where(t => t.ParticipantId == second.Id).OrderBy(t => t.TicketTypeId).Select(t => t.TicketTypeId).ToArrayAsync(Ct));
@@ -1571,7 +1576,7 @@ public class SignupConfirmTests
         Assert.Equal(1, await payments.CheckoutJobs.CountAsync(Ct));
         Assert.Empty(await payments.Payments.AsNoTracking().ToListAsync(Ct));
         await db.RolePrivileges.Where(rp => rp.RoleId == role.Id).ExecuteDeleteAsync(Ct);
-        Assert.IsType<ForbidResult>((await controller.List(Ct)).Result);
+        Assert.IsType<ForbidResult>((await controller.Review(second.Id!.Value, Ct)).Result);
         await using var signupOwner = new SignupDbContext(database.SignupOptions);
         var intent = await signupOwner.MailIntents.AsNoTracking().SingleAsync(Ct);
         Assert.Equal(SignupConfirmationMail.JuniorOfferTemplate, intent.TemplateKey);

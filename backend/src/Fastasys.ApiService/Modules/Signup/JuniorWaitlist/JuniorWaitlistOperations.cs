@@ -8,7 +8,6 @@ using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
-using Fastasys.ApiService.Modules.Payments.Hosted;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Signup.Contracts;
 using Fastasys.ApiService.Modules.Signup.Evaluation;
@@ -27,10 +26,9 @@ namespace Fastasys.ApiService.Modules.Signup.JuniorWaitlist;
 
 public sealed record JuniorOfferRequest(int ExpectedSubmissionId, DateTime ExpectedUpdatedAt, int ExpectedReserveTicketId,
     int ExpectedAcceptedTicketId, decimal ExpectedTotal, int ExpectedPaid);
-public sealed record JuniorWaitlistEntry(int ParticipantId, string Name, int? SubmissionId, DateTime UpdatedAt,
-    int ReserveTicketId, decimal? OfferTotal, int Paid, string? UnavailableReason);
-public sealed record JuniorWaitlistOverview(int Occupied, int Places, int Waiting, int ReservePlaces, int? AcceptedTicketId,
-    string? UnavailableReason, IReadOnlyList<JuniorWaitlistEntry> Entries);
+public sealed record JuniorOfferReview(int ParticipantId, int? SubmissionId, DateTime UpdatedAt,
+    int ReserveTicketId, string ReserveTicketName, int? AcceptedTicketId, string? AcceptedTicketName,
+    decimal? OfferTotal, int Paid, int Occupied, int Places, string? UnavailableReason);
 public sealed record JuniorPlaceOffer(int ParticipantId, int SubmissionId, decimal Total, int Paid);
 public sealed record JuniorOfferResult(string? Reason, JuniorPlaceOffer? Offer = null);
 
@@ -45,31 +43,20 @@ public sealed class JuniorWaitlistOperations(FastasysDbContext db, SignupStatusR
     private sealed record Settings(SignupStatusDto Status, JuniorCapacity Capacity, int Places, int ReservePlaces,
         TicketType? Accepted, string? Reason);
 
-    public async Task<JuniorWaitlistOverview> ListAsync(CancellationToken ct)
+    public async Task<JuniorOfferReview?> ReviewAsync(int participantId, CancellationToken ct)
     {
+        var candidate = await db.Participants.AsNoTracking().SingleOrDefaultAsync(p => p.Id == participantId, ct);
+        if (candidate is null || candidate.IsAnnulled || candidate.CheckedInAt != null) return null;
+        var admission = await ReadAdmissionAsync(candidate.Id, ct);
+        if (ParticipantCheckoutEligibility.Classify(candidate.CategoryId, admission.Select(t => t.Kind)) != ParticipantAdmissionStatus.JuniorReserve)
+            return null;
+        var reserve = admission.Single(t => t.Kind == TicketKind.JuniorReserve);
         var settings = await ReadSettingsAsync(ct);
-        var candidates = await db.Participants.AsNoTracking()
-            .Where(p => p.CategoryId == ParticipantCategory.JuniorId && !p.IsAnnulled
-                && p.Tickets.Count(t => t.TicketType.Kind == TicketKind.JuniorReserve) == 1
-                && !p.Tickets.Any(t => t.TicketType.Kind == TicketKind.Junior))
-            .OrderBy(p => p.Id).ToListAsync(ct);
-        // Only the protected waitlist is returned, and no contact, guardian, address or credential appears in the DTO.
-        var entries = new List<JuniorWaitlistEntry>(candidates.Count);
-        foreach (var candidate in candidates)
-        {
-            var admission = await ReadAdmissionAsync(candidate.Id, ct);
-            if (ParticipantCheckoutEligibility.Classify(candidate.CategoryId, admission.Select(t => t.Kind)) != ParticipantAdmissionStatus.JuniorReserve)
-                continue;
-            var reserve = admission.Single(t => t.Kind == TicketKind.JuniorReserve); // concurrent change; refresh instead of advertising a stale action
-            var latest = await LatestAsync(candidate.Id, ct);
-            decimal? total = settings.Accepted is { } accepted
-                ? await NewTotalAsync(candidate, reserve, accepted, ct) : null;
-            var reason = CandidateReason(candidate, latest, reserve, total);
-            entries.Add(new(candidate.Id, Participant.DisplayName(candidate.FirstName, candidate.LastName, candidate.Nickname),
-                latest?.Id, candidate.UpdatedAt, reserve.Id, total, candidate.AmountPaid, reason));
-        }
-        return new(settings.Capacity.Occupied, settings.Places, settings.Capacity.Reserve, settings.ReservePlaces,
-            settings.Accepted?.Id, settings.Reason, entries);
+        var latest = await LatestAsync(candidate.Id, ct);
+        decimal? total = settings.Accepted is { } accepted ? await NewTotalAsync(candidate, reserve, accepted, ct) : null;
+        return new(candidate.Id, latest?.Id, candidate.UpdatedAt, reserve.Id, reserve.Name,
+            settings.Accepted?.Id, settings.Accepted?.Name, total, candidate.AmountPaid,
+            settings.Capacity.Occupied, settings.Places, settings.Reason ?? CandidateReason(candidate, latest, reserve, total));
     }
 
     public async Task<JuniorOfferResult> OfferAsync(int participantId, int actor, JuniorOfferRequest request, CancellationToken ct)
@@ -194,7 +181,7 @@ public sealed class JuniorWaitlistOperations(FastasysDbContext db, SignupStatusR
         {
             var balance = total.Value - participant.AmountPaid;
             if (balance != decimal.Truncate(balance) || balance > 10_000_000
-                || new PaymentContact(participant.FirstName, participant.LastName, participant.Email, participant.PhoneNumber).Validated() is null)
+                || !ParticipantCheckoutFacts.HasValidContact(participant))
                 return "notEligible";
             if (!queue.Enabled || !paymentLinks.IsHostedEnabled) return "deliveryUnavailable";
         }

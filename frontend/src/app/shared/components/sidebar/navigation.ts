@@ -183,7 +183,6 @@ export const navigation: readonly NavigationItem[] = [
         path: '/management/signup-submissions',
         privileges: ['signup_form_edit'],
       },
-      { label: 'nav.juniorWaitlist', path: '/management/junior-waitlist', privileges: ['junior_waitlist_manage'] },
       // The previous system had it in the Admin menu; moved here on 2026-12-07, still only for the Admin role
       { label: 'nav.resetSignup', path: '/management/signup-reset', adminOnly: true },
     ],

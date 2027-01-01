@@ -16,6 +16,7 @@ using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Participants.Profile;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.ReadProjections.Signup;
 using Fastasys.ApiService.Workflows.Participants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -65,7 +66,8 @@ public record ParticipantDto(
     // The boxes below the notes. null for users who may neither edit participants nor view activities.
     ParticipantProgrammeDto? Programme,
     ParticipantDetailsDto? Details,
-    bool HasAuditedPayments = false
+    bool HasAuditedPayments = false,
+    bool CanOfferJuniorPlace = false
 );
 
 // The two rows of boxes below the notes on the previous system participant page (visdeltager.phtml, .middleboxes): Aktiviteter
@@ -702,6 +704,13 @@ public class ParticipantsController : ControllerBase
                     .ToList())
             : null;
 
+        // The narrow offer permission exposes only the action flag, not the editor-only private detail boxes.
+        var canOfferJuniorPlace = p.CategoryId == ParticipantCategory.JuniorId && !p.IsAnnulled && p.CheckedInAt == null
+            && (await _authorization.AuthorizeAsync(User, "JuniorWaitlistManagement")).Succeeded
+            && await JuniorOfferAccess.CurrentActorAsync(_db, User, HttpContext?.RequestAborted ?? default) is not null
+            && await _db.ParticipantTickets.CountAsync(t => t.ParticipantId == p.Id && t.TicketType.Kind == TicketKind.JuniorReserve) == 1
+            && !await _db.ParticipantTickets.AnyAsync(t => t.ParticipantId == p.Id && t.TicketType.Kind == TicketKind.Junior);
+
         return new ParticipantDto(
             p.Id,
             p.FirstName,
@@ -729,7 +738,7 @@ public class ParticipantsController : ControllerBase
             Price: await _priceFacts.ReadAsync(p.Id, p.OriginalPrice ?? 0, p.FinancialSupport, p.OrganizerAreaId, p.GameActivityId, default),
             programme,
             details,
-            await _payments.HasAuditedPaymentsAsync(p.Id));
+            await _payments.HasAuditedPaymentsAsync(p.Id), canOfferJuniorPlace);
     }
 
     private async Task<IReadOnlyList<ParticipantMealDto>> LoadMealsAsync(int participantId)

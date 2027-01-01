@@ -2,6 +2,7 @@ using System.Data;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Payments.Contracts;
+using Fastasys.ApiService.Modules.Payments.Hosted;
 using Fastasys.ApiService.Modules.Payments.Public;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
@@ -17,6 +18,9 @@ public sealed record ParticipantCheckoutView(Participant Participant, SignupSubm
 // One canonical pricing/eligibility snapshot shared by the link endpoints and the checkout worker.
 public sealed class ParticipantCheckoutFacts(FastasysDbContext db, IPaymentPriceFacts prices, IParticipantTicketFacts tickets, TimeProvider clock)
 {
+    public static bool HasValidContact(Participant participant) =>
+        new PaymentContact(participant.FirstName, participant.LastName, participant.Email, participant.PhoneNumber).Validated() is not null;
+
     public async Task<ParticipantCheckoutView?> ReadAsync(int participantId, int submissionId, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational() && db.Database.CurrentTransaction is null
