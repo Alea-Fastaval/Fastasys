@@ -323,6 +323,35 @@ describe('wear orders in the reviewed signup', () => {
     ],
     images: [],
   };
+  it('retains the exact issued identity even when no current catalogue matches', () => {
+    const loaded = prefillWearOrders(
+      [
+        {
+          id: 701,
+          wear_id: 9,
+          amount: 2,
+          price: 125,
+          is_received: true,
+          attribute_ids: [98, 99],
+          attributes: { size: 99 },
+          name: { da: 'Tidligere trøje', en: 'Earlier shirt' },
+          attribute_names: [
+            { da: 'Gammel', en: 'Old' },
+            { da: 'Stor', en: 'Large' },
+          ],
+        },
+      ],
+      [],
+    );
+    expect(loaded.unavailable).toBe(false);
+    expect(loaded.orders[0].issued?.id).toBe(701);
+    const page = makePage('wear', { sections: [{ module: 'wear' }] }, [], [], {}, [], 'da');
+    const context = { draft: {}, previous: {}, config: {}, start: null, wearOrders: loaded.orders };
+    expect(payload([page], context)['wear']['wear_orders']).toEqual([
+      { id: 701, wear_id: 9, amount: 2, attributes: [98, 99] },
+    ]);
+    expect(payload([{ ...page, data: { disabled: true } }], context)['wear']).toBeUndefined();
+  });
   it('rehydrates exact variants and includes an array only for a visible wear module', () => {
     const prefill = prefillWearOrders([{ wear_id: 5, amount: 2, attributes: { size: 9 } }], [item]);
     expect(prefill.unavailable).toBe(false);

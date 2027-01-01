@@ -134,7 +134,27 @@
   <p><a routerLink="/signup/recovery">{{ copy('Glemt din tilmeldingskode?', 'Forgot your signup code?') }}</a></p>
   } } @if (current.kind === 'loaded' && publicSignup) { @if (paymentLink(current.prefill.paymentLink); as link) {
   <app-button appearance="primary" [href]="link">{{ copy('Se betaling', 'View payment') }}</app-button>
-  } } @if (messageRows().length) {
+  } }
+  <ng-template #issuedWear let-order>
+    @if (order.issued; as issued) {
+    <div class="wear-order issued-wear" [attr.data-issued-order]="issued.id">
+      <strong>{{ wearLabel(issued.name) }}</strong>
+      <p>{{ copy('Udleveret', 'Issued') }} · {{ issuedWearText(order) }}</p>
+      <p>{{ formatDkk(issued.unitPrice * order.amount, lang()) }}</p>
+      <p>
+        {{ copy('Kontakt Wear, hvis varen skal ombyttes eller returneres.', 'Contact Wear if you need to exchange or
+        return this item.') }}
+      </p>
+    </div>
+    }
+  </ng-template>
+  @if (!hasVisibleWear() && issuedWearOrders().length) {
+  <section aria-label="{{ copy('Udleveret wear', 'Issued wear') }}">
+    @for (order of issuedWearOrders(); track order.key) {
+    <ng-container *ngTemplateOutlet="issuedWear; context: { $implicit: order }" />
+    }
+  </section>
+  } @if (messageRows().length) {
   <section class="messages" id="signup-review-errors" tabindex="-1" aria-labelledby="signup-review-error-title">
     <h2 id="signup-review-error-title">{{ copy('Tjek dine oplysninger', 'Check your details') }}</h2>
     <ul>
@@ -619,7 +639,9 @@
                 <p>{{ copy('Ingen wear-produkter er tilgængelige.', 'No wear products are available.') }}</p>
                 } }
               </div>
-              @for (order of wearOrders(); track order.key) { @if (wearItem(order.wearId); as item) {
+              @for (order of wearOrders(); track order.key) { @if (order.issued) {
+              <ng-container *ngTemplateOutlet="issuedWear; context: { $implicit: order }" />
+              } @else if (wearItem(order.wearId); as item) {
               <div class="wear-order">
                 <strong>{{ wearLabel(item.name) }}</strong>
                 @if (wearPrice(item) === undefined) {

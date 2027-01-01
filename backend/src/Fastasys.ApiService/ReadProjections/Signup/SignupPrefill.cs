@@ -59,7 +59,7 @@ public static class SignupPrefill
             .Include(participant => participant.HeroAvailability)
             .Include(participant => participant.Signups)
             .Include(participant => participant.WearOrders)
-                .ThenInclude(order => order.WearPrice)
+                .ThenInclude(order => order.WearPrice).ThenInclude(price => price.WearType)
             .Include(participant => participant.WearOrders)
                 .ThenInclude(order => order.Attributes)
                     .ThenInclude(attribute => attribute.Attribute)
@@ -351,17 +351,24 @@ public static class SignupPrefill
             {
                 attributes[attribute.Attribute.Kind.ToString().ToLowerInvariant()] = attribute.AttributeId;
             }
-            orders.Add(
-                new JsonObject
-                {
-                    ["id"] = order.Id,
-                    ["wear_id"] = order.WearPrice.WearTypeId,
-                    ["amount"] = order.Amount,
-                    ["price"] = order.WearPrice.Price,
-                    ["price_category"] = order.WearPrice.ParticipantCategoryId,
-                    ["attributes"] = attributes,
-                }
-            );
+            var line = new JsonObject
+            {
+                ["id"] = order.Id,
+                ["wear_id"] = order.WearPrice.WearTypeId,
+                ["amount"] = order.Amount,
+                ["price"] = order.WearPrice.Price,
+                ["price_category"] = order.WearPrice.ParticipantCategoryId,
+                ["attributes"] = attributes,
+            };
+            if (order.IsReceived)
+            {
+                line["is_received"] = true;
+                line["attribute_ids"] = new JsonArray(order.Attributes.OrderBy(attribute => attribute.AttributeId).Select(attribute => (JsonNode)JsonValue.Create(attribute.AttributeId)!).ToArray());
+                line["name"] = new JsonObject { ["da"] = order.WearPrice.WearType.NameDanish, ["en"] = order.WearPrice.WearType.NameEnglish };
+                line["attribute_names"] = new JsonArray(order.Attributes.OrderBy(attribute => attribute.Attribute.Kind)
+                    .Select(attribute => (JsonNode)new JsonObject { ["da"] = attribute.Attribute.NameDanish, ["en"] = attribute.Attribute.NameEnglish }).ToArray());
+            }
+            orders.Add(line);
         }
         return orders;
     }
