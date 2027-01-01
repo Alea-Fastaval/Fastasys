@@ -33,7 +33,7 @@ import {
   Tooltip,
 } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
-import { TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
+import { TEAM_ASSIGNMENT_EDIT, canManageActivity, canReadActivityRoster } from '@shared/types/module-privileges';
 import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso, formatClock, toConventionLocalInput, toConventionTime } from '@shared/utils';
 import { bookingRoomOptions, RoomCatalogApi } from '@features/resources/rooms/public-api';
@@ -105,9 +105,10 @@ export class ActivityDetailComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly translation = inject(TranslationService);
   private readonly auth = inject(AuthService);
-  public readonly canManage = computed(() => this.auth.hasPrivilege('activity_edit'));
+  public readonly canManage = computed(() => canManageActivity(this.auth, this.activity()?.type));
 
   public readonly activity = signal<Activity | null>(null);
+  public readonly mayReadRoster = computed(() => canReadActivityRoster(this.auth));
   public readonly contentWarnings = computed(() => {
     const activity = this.activity();
     if (!activity) return null;
@@ -756,6 +757,10 @@ export class ActivityDetailComponent implements OnInit {
       },
     });
     // The tables change with the runs (who is on a team)
+    if (!this.mayReadRoster()) {
+      this.signups.set([]);
+      return;
+    }
     this.api.signups(this.activityId).subscribe({
       next: signups => this.signups.set(signups),
       error: err => console.error('Failed to load signups:', err),

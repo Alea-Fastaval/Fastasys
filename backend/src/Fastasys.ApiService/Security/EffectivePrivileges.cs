@@ -24,15 +24,15 @@ internal static class EffectivePrivileges
     {
         // These controllers check current database grants. Keep the menu in step without waiting for token expiry.
         var assigned = principal.FindAll(ClaimType).Select(claim => claim.Value)
-            .Where(key => key is not (OutletPrivileges.View or OutletPrivileges.Edit or AnnualCalendarEdit)).ToHashSet(StringComparer.Ordinal);
+            .Where(key => key is not (OutletPrivileges.View or OutletPrivileges.Edit or AnnualCalendarEdit) && !ActivityAccess.IsActivityKey(key)).ToHashSet(StringComparer.Ordinal);
         if (!int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return assigned.ToList();
 
         var currentGrants = await db.Users.Where(user => user.Id == userId && user.IsActive)
             .SelectMany(user => user.UserRoles).SelectMany(link => link.Role.RolePrivileges)
-            .Select(grant => grant.Privilege.Key).Where(key => key == OutletPrivileges.View || key == OutletPrivileges.Edit || key == AnnualCalendarEdit)
+            .Select(grant => grant.Privilege.Key)
             .Distinct().ToListAsync(ct);
-        assigned.UnionWith(currentGrants);
+        assigned.UnionWith(currentGrants.Where(key => key is OutletPrivileges.View or OutletPrivileges.Edit or AnnualCalendarEdit || ActivityAccess.IsActivityKey(key)));
         await AddOutletMembershipsAsync(outlets, userId, assigned, ct);
         return assigned.ToList();
     }

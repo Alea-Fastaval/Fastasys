@@ -1,7 +1,7 @@
 import { BUDGET_PRIVILEGES, RECEIPT_MANAGE } from '@shared/types/finance-privileges';
 import {
   ACTIVITY_SETTINGS_EDIT,
-  ACTIVITY_VIEW,
+  SCOPED_ACTIVITY_VIEW,
   ANNUAL_CALENDAR_EDIT,
   BOARDGAME_VIEW,
   BOARDGAME_VOTE_VIEW,
@@ -73,8 +73,8 @@ export const navigation: readonly NavigationItem[] = [
     icon: 'appstore',
     activePaths: ['/activities', '/runs', '/management/activity-settings'],
     links: [
-      { label: 'nav.allActivities', path: '/activities', privileges: ACTIVITY_VIEW },
-      { label: 'runs.allRuns', path: '/runs', privileges: ACTIVITY_VIEW },
+      { label: 'nav.allActivities', path: '/activities', privileges: SCOPED_ACTIVITY_VIEW },
+      { label: 'runs.allRuns', path: '/runs', privileges: SCOPED_ACTIVITY_VIEW },
       {
         label: 'scenarioVoting.juryTitle',
         path: '/activities/scenario-voting',

@@ -110,7 +110,8 @@ describe('ActivityDetailComponent', () => {
   const render = () => {
     if (!useRealPrivileges) {
       vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation(
-        (...keys: string[]) => mayPlace && (!schedulerOnly || keys.includes('team_assignment_edit')),
+        (...keys: string[]) =>
+          keys.includes('activity_view') || (mayPlace && (!schedulerOnly || keys.includes('team_assignment_edit'))),
       );
     }
     const fixture = TestBed.createComponent(ActivityDetailComponent);

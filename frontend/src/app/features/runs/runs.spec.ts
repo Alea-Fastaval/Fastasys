@@ -4,7 +4,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
-import { UnknownQueryParamError } from '@shared/services';
+import { AuthService, UnknownQueryParamError } from '@shared/services';
 import { selectLabel, selectOptions } from '@shared/components/select/select.testing';
 import { ActivityType, RunSummary } from '@shared/types';
 import { RunSortColumn, RunsComponent, filterByDateAndRoom, filterByType, sortRuns, toRunSort } from './runs';
@@ -152,10 +152,14 @@ describe('RunsComponent', () => {
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation((...keys) =>
+      keys.includes('activity_view'),
+    );
   });
 
   afterEach(() => {
     httpMock.verify();
+    vi.restoreAllMocks();
   });
 
   const open = async (url: string, data: RunSummary[]) => {

@@ -61,7 +61,7 @@
     (ngModelChange)="filterBy($event)"
   >
     <ng-template radioChoice [value]="allTypes">{{ 'runs.allTypes' | translate }}</ng-template>
-    @for (type of activityTypes; track type) {
+    @for (type of activityTypes(); track type) {
     <ng-template radioChoice [value]="type">{{ 'activities.types.' + type | translate }}</ng-template>
     }
   </app-radio-group>

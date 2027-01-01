@@ -30,6 +30,51 @@ public class RunsAuthorizationTests(PostgresHttpFixture fixture) : IClassFixture
     }
 
     [PostgresFact]
+    public async Task ScopedActivityManager_ProtectsNestedSchedulesRunsAndParticipantRoster()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var manager = await _testHelper.CreateClientWithPrivilegeAsync("activity_quest_manage");
+        using var viewerWithRoster = await _testHelper.CreateClientWithPrivilegeAsync(["activity_quest_view", "participant_view"]);
+        using var global = await _testHelper.CreateClientWithPrivilegeAsync(["activity_edit", "team_assignment_edit"]);
+        var start = new DateTimeOffset(2100, 1, 1, 10, 0, 0, TimeSpan.Zero).AddDays(Random.Shared.Next(0, 300_000));
+        var own = await AddAsync(new Activity { Title = "Scoped FastaQuest", Type = ActivityType.Quest, MinPlayersPerTeam = 1, MaxPlayersPerTeam = 2 });
+        var outside = await AddAsync(new Activity { Title = "Unrelated Junior", Type = ActivityType.Junior, MinPlayersPerTeam = 1, MaxPlayersPerTeam = 2 });
+        var room = await AddAsync(new Room { Name = "Scoped room" });
+        var participant = await AddAsync(new Participant { FirstName = "Synthetic", LastName = "Player" });
+        async Task<ScheduleDto> ScheduleAsync(HttpClient client, int activityId, DateTimeOffset time)
+        {
+            var response = await client.PostAsJsonAsync($"/api/activities/{activityId}/schedules", new CreateScheduleDto(time, time.AddHours(2), null), ct);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return Assert.IsType<ScheduleDto>(await response.Content.ReadFromJsonAsync<ScheduleDto>(ct));
+        }
+        var ownSchedule = await ScheduleAsync(manager, own.Id, start);
+        var otherSchedule = await ScheduleAsync(global, outside.Id, start.AddDays(1));
+        Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"/api/activities/{outside.Id}/schedules", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"/api/activities/{own.Id}/schedules/{otherSchedule.Id}", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await manager.DeleteAsync($"/api/activities/{own.Id}/schedules/{otherSchedule.Id}", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync($"/api/activities/{own.Id}/signups", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await viewerWithRoster.GetAsync($"/api/activities/{own.Id}/signups", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await viewerWithRoster.GetAsync($"/api/activities/{outside.Id}/signups", ct)).StatusCode);
+        async Task<RunDto> RunAsync(int scheduleId)
+        {
+            var response = await global.PostAsJsonAsync("/api/runs", new CreateRunDto(scheduleId, room.Id), ct);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return Assert.IsType<RunDto>(await response.Content.ReadFromJsonAsync<RunDto>(ct));
+        }
+        var ownRun = await RunAsync(ownSchedule.Id);
+        var otherRun = await RunAsync(otherSchedule.Id);
+        Assert.Equal(HttpStatusCode.OK, (await global.PostAsJsonAsync($"/api/runs/{ownRun.Id}/seats", new CreateRunSeatDto(participant.Id, RunSeatRole.Player), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"/api/runs/{otherRun.Id}", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await manager.PutAsJsonAsync($"/api/runs/{otherRun.Id}", new UpdateRunDto(room.Id), ct)).StatusCode);
+        var visible = Assert.IsType<RunDto>(await manager.GetFromJsonAsync<RunDto>($"/api/runs/{ownRun.Id}", ct));
+        Assert.Empty(visible.Seats);
+        var roster = Assert.IsType<RunDto>(await viewerWithRoster.GetFromJsonAsync<RunDto>($"/api/runs/{ownRun.Id}", ct));
+        Assert.Single(roster.Seats);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.PostAsJsonAsync($"/api/runs/{ownRun.Id}/seats", new CreateRunSeatDto(participant.Id, RunSeatRole.Player), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await manager.PutAsJsonAsync($"/api/runs/{ownRun.Id}", new UpdateRunDto(room.Id), ct)).StatusCode);
+    }
+
+    [PostgresFact]
     public async Task Anonymous_CannotListRuns()
     {
         var client = factory.CreateClient();

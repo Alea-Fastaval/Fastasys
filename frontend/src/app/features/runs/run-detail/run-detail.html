@@ -62,6 +62,7 @@
     </dl>
   </app-card>
 
+  @if (mayReadRoster()) {
   <app-card [title]="'runs.participantsTitle' | translate">
     <table class="seats-table">
       <thead>
@@ -137,5 +138,5 @@
     </form>
     }
   </app-card>
-  }
+  } }
 </div>

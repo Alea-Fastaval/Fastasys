@@ -97,7 +97,7 @@
             <div class="form-field type-field">
               <label for="activity-form-type">{{ 'activities.fields.type' | translate }}</label>
               <app-select inputId="activity-form-type" name="type" [(ngModel)]="f.type">
-                @for (type of types; track type) {
+                @for (type of types(); track type) {
                 <app-select-option [value]="type" [label]="('activities.types.' + type | translate)" />
                 }
               </app-select>

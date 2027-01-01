@@ -35,7 +35,8 @@ public record RunDto(
     bool NeedsGameMasters,
     bool CanUsePlayers,
     IReadOnlyList<RunSeatDto> Seats,
-    bool IsCancelled
+    bool IsCancelled,
+    ActivityType? ActivityType = null
 );
 
 public record RunSummaryDto(
@@ -72,16 +73,20 @@ public record CreateRunSeatDto(
 // The previous system: hold (GroupsController, GroupsModel, entities Hold and Pladser)
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Policy = "ActivityView")]
+[Authorize]
 [AuditChanges]
 public class RunsController(FastasysDbContext db, ILogger<RunsController> logger, KarmaService karma, IRoomBookingFacts roomFacts, ProgrammeConflicts programmeConflicts, IActivityRunWrites writes) : ControllerBase
 {
+    private ActivityAccess? Access => ActivityAccess.Current(ControllerContext.HttpContext);
+
     // The previous system hold/visalle: every run, in id order
     [HttpGet]
+    [ActivityAccess(ActivityAccessMode.View)]
     public async Task<ActionResult<IEnumerable<RunSummaryDto>>> GetAll()
     {
-        var rows = await db
-            .Runs.AsNoTracking()
+        var query = db.Runs.AsNoTracking();
+        if (Access is { } access) query = query.Where(r => access.ViewTypes.Contains(r.Schedule.Activity.Type));
+        var rows = await query
             .OrderBy(r => r.Id)
             .Select(r => new
             {
@@ -124,6 +129,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
     // The previous system hold/vis/:id:
     [HttpGet("{id:int}")]
+    [ActivityAccess(ActivityAccessMode.View, ActivityResource.Run)]
     public async Task<ActionResult<RunDto>> Get(int id)
     {
         var run = await LoadRunAsync(id);
@@ -133,7 +139,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
     }
 
     [HttpGet("schedule/{scheduleId:int}/available-rooms")]
-    [Authorize(Policy = TeamPlacementAccess.Policy)]
+    [ActivityAccess(ActivityAccessMode.Teams, ActivityResource.Schedule)]
     public async Task<ActionResult<IEnumerable<RunRoomDto>>> GetAvailableRoomsForSchedule(int scheduleId)
     {
         var schedule = await db.Schedules.AsNoTracking().Include(s => s.Activity).Include(s => s.AdditionalBlocks)
@@ -167,7 +173,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
     // Allocate the next team number and recheck the selected room under the booking lock.
     [HttpPost]
-    [Authorize(Policy = TeamPlacementAccess.Policy)]
+    [ActivityAccess(ActivityAccessMode.Teams, ActivityResource.CreateRun)]
     public async Task<ActionResult<RunDto>> Create([FromBody] CreateRunDto dto)
     {
         await using var transaction = await ScheduleWriteLock.AcquireAsync(db, dto.ScheduleId);
@@ -206,7 +212,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
     // The previous system hold/edit/:id: offers the run's current room first, then every room free during the schedule
     [HttpGet("{id:int}/available-rooms")]
-    [Authorize(Policy = "ActivityManagement")]
+    [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Run)]
     public async Task<ActionResult<IEnumerable<RunRoomDto>>> GetAvailableRooms(int id)
     {
         var run = await db
@@ -233,7 +239,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
     // The previous system hold/edit/:id: only the room can be changed
     [HttpPut("{id:int}")]
-    [Authorize(Policy = "ActivityManagement")]
+    [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Run)]
     public async Task<ActionResult<RunDto>> Update(int id, [FromBody] UpdateRunDto dto)
     {
         var scheduleId = await db.Runs.Where(r => r.Id == id).Select(r => (int?)r.ScheduleId).SingleOrDefaultAsync();
@@ -267,7 +273,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
     // The previous system hold/slet/:id: and hold/ajaxdeletegroup/:id:. A run with participants can only be deleted when
     // their seats are removed too (the previous system "override"); otherwise the foreign key makes the delete fail.
     [HttpDelete("{id:int}")]
-    [Authorize(Policy = TeamPlacementAccess.Policy)]
+    [ActivityAccess(ActivityAccessMode.Teams, ActivityResource.Run)]
     public async Task<IActionResult> Delete(int id, [FromQuery] bool removeParticipants = false)
     {
         var run = await db.Runs.AsNoTracking().Include(r => r.Seats).FirstOrDefaultAsync(r => r.Id == id);
@@ -286,7 +292,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
     // The previous system groups/scheduleparticipant with to_group
     [HttpPost("{id:int}/seats")]
-    [Authorize(Policy = TeamPlacementAccess.Policy)]
+    [ActivityAccess(ActivityAccessMode.Teams, ActivityResource.Run)]
     public async Task<ActionResult<RunDto>> CreateSeat(int id, [FromBody] CreateRunSeatDto dto)
     {
         if (!Enum.IsDefined(dto.Role) || (dto.SignupRole is { } signupRole && !Enum.IsDefined(signupRole)))
@@ -364,7 +370,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
     }
 
     [HttpPut("{id:int}/seats/{participantId:int}/game-master")]
-    [Authorize(Policy = TeamPlacementAccess.Policy)]
+    [ActivityAccess(ActivityAccessMode.Teams, ActivityResource.Run)]
     public async Task<ActionResult<RunDto>> PromoteToGameMaster(int id, int participantId, [FromQuery] int? replaceGameMasterId = null)
     {
         var scheduleId = await db.Runs.Where(r => r.Id == id).Select(r => (int?)r.ScheduleId).SingleOrDefaultAsync();
@@ -431,7 +437,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
     // The previous system groups/scheduleparticipant with from_group. Like the previous system, removing a participant who is not on
     // the run is not an error.
     [HttpDelete("{id:int}/seats/{participantId:int}")]
-    [Authorize(Policy = TeamPlacementAccess.Policy)]
+    [ActivityAccess(ActivityAccessMode.Teams, ActivityResource.Run)]
     public async Task<ActionResult<RunDto>> DeleteSeat(int id, int participantId)
     {
         if (!await db.Runs.AnyAsync(r => r.Id == id))
@@ -458,7 +464,7 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
     // Maps a run with its room and seats (with participants) loaded. The schedule is passed separately and must
     // have its activity loaded.
-    internal static RunDto ToDto(Run run, Schedule schedule, IReadOnlyDictionary<int, int>? karma)
+    internal static RunDto ToDto(Run run, Schedule schedule, IReadOnlyDictionary<int, int>? karma, bool mayReadRoster = true)
     {
         var activity = schedule.Activity;
         var players = run.Seats.Count(s => s.Role == RunSeatRole.Player);
@@ -467,8 +473,8 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
         // The previous system Hold::getPladser orders by pladsnummer. The previous system shows "fornavn efternavn"; Fastasys shows the
         // chosen name (agreed 2026-11-21).
-        var seats = run
-            .Seats.OrderBy(s => s.SeatNumber)
+        var seats = (mayReadRoster ? run.Seats.AsEnumerable() : Enumerable.Empty<RunSeat>())
+            .OrderBy(s => s.SeatNumber)
             .Select(s => new RunSeatDto(
                 s.SeatNumber,
                 s.ParticipantId,
@@ -492,7 +498,8 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             !isCancelled && RunRules.NeedsGameMasters(gameMasters, activity.GameMastersPerTeam),
             !isCancelled && RunRules.CanUsePlayers(players, activity.MaxPlayersPerTeam),
             seats,
-            isCancelled
+            isCancelled,
+            activity.Type
         );
     }
 
@@ -585,9 +592,9 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             run.Schedule.Activity.IsRoomExclusive, run.Schedule.AdditionalBlocks.Where(block => !block.RoomId.HasValue)), bookings);
 
     private async Task<RunDto> ToDtoAsync(Run run) =>
-        ToDto(run, run.Schedule, TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User)
+        ToDto(run, run.Schedule, (Access?.Teams ?? TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User))
             ? await karma.CalculateAsync(run.Seats.Select(s => s.ParticipantId))
-            : null);
+            : null, Access?.Roster ?? true);
 
     private async Task<Run?> LoadRunAsync(int id) =>
         await db

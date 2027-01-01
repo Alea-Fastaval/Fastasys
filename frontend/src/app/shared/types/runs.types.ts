@@ -20,6 +20,7 @@ export interface Run {
   scheduleId: number;
   activityId: number;
   activityTitle: string;
+  activityType?: ActivityType;
   startTime: string;
   endTime: string;
   roomId: number;

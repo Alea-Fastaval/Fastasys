@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Data.Entities;
 
 namespace Fastasys.ApiService.Data;
@@ -100,7 +101,7 @@ public static class DbSeeder
             ("View full wear list", "wear_list_view"),
         };
 
-        foreach (var (name, key) in requiredPrivileges)
+        foreach (var (name, key) in requiredPrivileges.Concat(ActivityAccess.ScopedPrivileges))
         {
             var priv = db.Privileges.FirstOrDefault(p => p.Key == key);
             if (priv == null)

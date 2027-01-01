@@ -27,7 +27,7 @@
       {{ 'activities.fields.type' | translate }}
       <app-select inputId="activities-type" [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)">
         <app-select-option [value]="null" [label]="'runs.allTypes' | translate" />
-        @for (type of types; track type) {
+        @for (type of types(); track type) {
         <app-select-option [value]="type" [label]="'activities.types.' + type | translate" />
         }
       </app-select>
@@ -77,11 +77,11 @@
               <app-button
                 size="small"
                 [route]="['/activities', activity.id]"
-                [icon]="mayCreate() ? 'edit' : 'eye'"
-                [tooltip]="(mayCreate() ? 'activityLists.editActivity' : 'activityLists.viewActivity') | translate"
+                [icon]="mayManage(activity.type) ? 'edit' : 'eye'"
+                [tooltip]="(mayManage(activity.type) ? 'activityLists.editActivity' : 'activityLists.viewActivity') | translate"
                 iconOnly
               />
-              @if (mayCreate()) {
+              @if (mayManage(activity.type)) {
               <app-button
                 appearance="danger"
                 size="small"

@@ -6,7 +6,7 @@ import { CreateRunSeatDto, RUN_SEAT_ROLES, Run, RunSeatRole } from '@shared/type
 import { Notifications, Icon, Card, Button, Input, Select, SelectChoice } from '@shared/components';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { AuthService } from '@shared/services';
-import { ACTIVITY_EDIT, TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
+import { canManageActivity, canReadActivityRoster, TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
 
 // The previous system hold/vis/:id:, plus adding and removing participants (the previous system groups/scheduleparticipant)
 @Component({
@@ -20,7 +20,8 @@ export class RunDetailComponent implements OnInit {
   private readonly runApi = inject(RunApi);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
-  protected readonly mayEdit = computed(() => this.auth.hasPrivilege(...ACTIVITY_EDIT));
+  protected readonly mayEdit = computed(() => canManageActivity(this.auth, this.run()?.activityType));
+  protected readonly mayReadRoster = computed(() => canReadActivityRoster(this.auth));
   protected readonly mayPlaceTeams = computed(() => this.auth.hasPrivilege(...TEAM_ASSIGNMENT_EDIT));
 
   public readonly roles = RUN_SEAT_ROLES;

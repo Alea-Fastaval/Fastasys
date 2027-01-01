@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
-import { TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
+import { TEAM_ASSIGNMENT_EDIT, canManageActivity } from '@shared/types/module-privileges';
 import { RunApi } from '@features/activities/public-api';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -44,6 +44,10 @@ export class RunFormComponent implements OnInit {
     const id = this.route.snapshot.paramMap.get('id');
     this.runApi.get(id).subscribe({
       next: run => {
+        if (!canManageActivity(this.auth, run.activityType)) {
+          this.notFound.set(true);
+          return;
+        }
         this.run.set(run);
         this.roomId = run.roomId;
       },
