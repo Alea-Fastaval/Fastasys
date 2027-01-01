@@ -35,8 +35,7 @@ import {
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { TEAM_ASSIGNMENT_EDIT, canManageActivity, canReadActivityRoster } from '@shared/types/module-privileges';
 import { AuthService, TranslationService } from '@shared/services';
-import { formatDkk } from '@shared/utils';
-import { conventionLocalToIso, formatClock, toConventionLocalInput, toConventionTime } from '@shared/utils';
+import { conventionLocalToIso, formatClock, formatDkk, toConventionLocalInput, toConventionTime } from '@shared/utils';
 import { bookingRoomOptions, RoomCatalogApi } from '@features/resources/rooms/public-api';
 import { RunApi } from '../run-api';
 import { ActivityApi } from '../activity-api';
