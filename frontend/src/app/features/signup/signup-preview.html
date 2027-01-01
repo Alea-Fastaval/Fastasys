@@ -174,10 +174,11 @@
       {{ copy('Tilmeldingens validering eller pris har ændret sig. Ingen testmail er sendt. Start en ny
       forhåndsvisning.', 'The signup validation or price changed. No test email was sent. Start a new preview.') }}
     </p>
-    } @case ('standardTemplateOnly') {
+    } @case ('templateNeedsReview') {
     <p role="alert">
-      {{ copy('Denne test understøtter den almindelige bekræftelsesskabelon, ikke Junior. Ingen testmail er sendt.',
-      'This test supports the standard confirmation template, not Junior. No test email was sent.') }}
+      {{ copy('Den valgte bekræftelsesskabelon mangler påkrævet indhold. Gennemgå mailskabelonen. Ingen testmail er
+      sendt.', 'The selected confirmation template is missing required content. Review the email template. No test email
+      was sent.') }}
     </p>
     } @case ('testAlreadyAttempted') {
     <p role="alert">

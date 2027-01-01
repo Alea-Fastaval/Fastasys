@@ -16,7 +16,7 @@ internal sealed class SignupConfirmationContent(string language)
         Text("Restbeløb", "Remaining balance") + ": " + Money(Math.Max(0, total - paid)),
     ];
 
-    public Dictionary<string, string> Values(int year, string participantId, string firstName,
+    private Dictionary<string, string> Values(int year, string participantId, string firstName,
         string summary, IEnumerable<string> paymentDetails, string registrationUrl, DateOnly? changeDeadline,
         string contactEmail) => new(StringComparer.Ordinal)
         {
@@ -29,4 +29,21 @@ internal sealed class SignupConfirmationContent(string language)
             ["changeDeadline"] = changeDeadline?.ToString("d MMMM yyyy", culture) ?? Text("se tilmeldingssiden", "see the registration page"),
             ["contactEmail"] = contactEmail,
         };
+
+    public Dictionary<string, string> TemplateValues(string template, int year, string participantId, string firstName,
+        string summary, IEnumerable<string> paymentDetails, string registrationUrl, DateOnly? changeDeadline, string contactEmail)
+    {
+        var values = Values(year, participantId, firstName, summary, paymentDetails, registrationUrl, changeDeadline, contactEmail);
+        if (template is SignupConfirmationMail.JuniorTemplate or SignupConfirmationMail.ReserveTemplate)
+            values["juniorContact"] = contactEmail;
+        if (template == SignupConfirmationMail.ReserveTemplate)
+        {
+            // No amount, payment demand or payment capability is included even if the draft has other charges.
+            values.Remove("paymentDetails");
+            values["waitlistNotice"] = Text(
+                "Du er på venteliste til Fastaval Junior og er ikke endeligt tilmeldt. Dit deltagernummer er ikke en bekræftelse på en plads. Vi kan ikke garantere en plads. Hvis du får tilbudt en plads, skal du først betale det udestående beløb, før din deltagelse bekræftes. Du skal ikke betale noget nu.",
+                "You are on the Fastaval Junior waiting list and are not finally registered. Your participant number does not confirm a place. We cannot guarantee a place. If you are offered a place, the outstanding amount must be paid before your participation is confirmed. Do not pay anything now.");
+        }
+        return values;
+    }
 }
