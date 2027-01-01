@@ -329,8 +329,13 @@ public class WearTests(TestWebApplicationFactory factory) : IClassFixture<TestWe
         var db = database.Api;
         await SeedAsync(db);
 
+        var cap = await db.WearTypes.SingleAsync(w => w.Id == 2, Ct);
+        cap.NameEnglish = "Cap";
+        cap.DescriptionEnglish = "Black cap";
+        await db.SaveChangesAsync(Ct);
+
         Assert.Equal(
-            [new WearTypeSummaryDto(2, "Kasket", "", 1), new WearTypeSummaryDto(1, "T-shirt", "", 2)],
+            [new WearTypeSummaryDto(2, "Kasket", "", 1, "Cap", "Black cap"), new WearTypeSummaryDto(1, "T-shirt", "", 2, "", "")],
             Value(await Types(database).GetAll())
         );
     }

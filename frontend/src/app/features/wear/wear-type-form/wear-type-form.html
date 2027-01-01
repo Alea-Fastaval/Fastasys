@@ -86,96 +86,139 @@
       </div>
 
       <hr />
-      <h3>{{ 'wear.fields.variants' | translate }}</h3>
-      @for (variant of f.variants; track $index; let variantIndex = $index) {
-      <div class="variant">
-        @for (group of attributeGroups(); track group.kind) {
-        <div class="kind">
-          <h4>{{ kindKey(group.kind) | translate }}</h4>
-          @for (attribute of group.attributes; track attribute.id) {
-          <app-checkbox
-            class="attribute"
-            [checked]="isTicked(variant, attribute)"
-            (checkedChange)="toggleAttribute(f, variantIndex, attribute, $event)"
-            >{{ attribute.nameDanish }}</app-checkbox
-          >
-          }
-        </div>
+      <details class="optional-section">
+        <summary>
+          <strong>{{ 'wear.fields.variants' | translate }}</strong>
+          <span>{{ 'wear.fields.variantCount' | translate: { count: variantCount(f).toString() } }}</span>
+        </summary>
+        <p class="form-hint">{{ 'wear.fields.variantHelp' | translate }}</p>
+        @for (variant of f.variants; track $index; let variantIndex = $index) {
+        <details class="variant-group" [attr.data-variant-index]="variantIndex">
+          <summary>
+            <strong>{{ 'wear.fields.variantGroup' | translate: { count: (variantIndex + 1).toString() } }}</strong>
+            <span>{{ variantSummary(variant) || ('wear.fields.emptyVariant' | translate) }}</span>
+          </summary>
+          <div class="variant">
+            @for (group of attributeGroups(); track group.kind) {
+            <div class="kind">
+              <h4>{{ kindKey(group.kind) | translate }}</h4>
+              @for (attribute of group.attributes; track attribute.id) {
+              <app-checkbox
+                class="attribute"
+                [checked]="isTicked(variant, attribute)"
+                (checkedChange)="toggleAttribute(f, variantIndex, attribute, $event)"
+                >{{ attributeName(attribute) }}</app-checkbox
+              >
+              }
+            </div>
+            }
+          </div>
+          <div class="variant-actions">
+            <app-button [disabled]="!variant.length" (click)="addVariant(f, variant)">
+              {{ 'wear.buttons.copyVariant' | translate }}
+            </app-button>
+            @if (isNewVariant(variantIndex)) {
+            <app-button appearance="quiet" (click)="removeNewVariant(f, variantIndex)">
+              {{ 'wear.buttons.removeVariant' | translate }}
+            </app-button>
+            }
+          </div>
+        </details>
         }
-      </div>
-      }
-      <app-button class="add-variant" (click)="addVariant(f)" icon="plus">
-        {{ 'wear.buttons.addVariant' | translate }}
-      </app-button>
+        <app-button class="add-variant" (click)="addVariant(f)" icon="plus">
+          {{ 'wear.buttons.addVariant' | translate }}
+        </app-button>
+      </details>
 
       <hr />
-      <h3>{{ 'wear.fields.images' | translate }}</h3>
-      <app-button class="add-image" (click)="openImageDialog()" icon="picture">
-        {{ 'wear.buttons.addImage' | translate }}
-      </app-button>
-      @if (dialogOpen()) {
-      <div class="image-dialog">
-        <ul class="image-list">
-          @for (image of availableImages(); track image.id) {
-          <li [class.selected]="dialogImageId() === image.id" (click)="previewInDialog(image.id)">
-            {{ image.fileName }}
-          </li>
-          }
-        </ul>
-        <div class="image-preview">
-          @if (dialogImageId(); as id) { @if (previewUrls()[id]; as url) {
-          <img [src]="url" [alt]="imageName(id)" />
-          } }
-          <div class="image-dialog-buttons">
-            <app-button appearance="quiet" class="cancel-image" (click)="closeImageDialog(false)">
-              {{ 'wear.buttons.cancelImage' | translate }}
-            </app-button>
-            <app-button class="confirm-image" [disabled]="dialogImageId() === null" (click)="closeImageDialog(true)">
-              {{ 'wear.buttons.confirmImage' | translate }}
-            </app-button>
-          </div>
-        </div>
-      </div>
-      } @if (addedImageIds().length > 0) {
-      <div class="image-settings">
-        <div>
-          <h4>{{ 'wear.fields.chooseImage' | translate }}</h4>
-          <ul class="image-list added-images">
-            @for (id of addedImageIds(); track id) {
-            <li [class.selected]="selectedImageId() === id" (click)="selectImage(id)">{{ imageName(id) }}</li>
+      <details class="optional-section">
+        <summary>
+          <strong>{{ 'wear.fields.images' | translate }}</strong>
+          <span>{{ 'wear.fields.imageCount' | translate: { count: addedImageIds().length.toString() } }}</span>
+        </summary>
+        <app-button class="add-image" (click)="openImageDialog()" icon="picture">
+          {{ 'wear.buttons.addImage' | translate }}
+        </app-button>
+        @if (dialogOpen()) {
+        <div class="image-dialog">
+          <ul class="image-list">
+            @for (image of availableImages(); track image.id) {
+            <li>
+              <button
+                type="button"
+                [class.selected]="dialogImageId() === image.id"
+                [attr.aria-pressed]="dialogImageId() === image.id"
+                (click)="previewInDialog(image.id)"
+              >
+                {{ image.fileName }}
+              </button>
+            </li>
             }
           </ul>
+          <div class="image-preview">
+            @if (dialogImageId(); as id) { @if (previewUrls()[id]; as url) {
+            <img [src]="url" [alt]="imageName(id)" />
+            } }
+            <div class="image-dialog-buttons">
+              <app-button appearance="quiet" class="cancel-image" (click)="closeImageDialog(false)">
+                {{ 'wear.buttons.cancelImage' | translate }}
+              </app-button>
+              <app-button class="confirm-image" [disabled]="dialogImageId() === null" (click)="closeImageDialog(true)">
+                {{ 'wear.buttons.confirmImage' | translate }}
+              </app-button>
+            </div>
+          </div>
         </div>
-        @if (selectedImageId(); as imageId) {
-        <div class="image-preview">
-          @if (previewUrls()[imageId]; as url) {
-          <img [src]="url" [alt]="imageName(imageId)" />
-          }
-        </div>
-        <div class="image-attributes">
-          <app-checkbox
-            class="link-all"
-            [checked]="isLinked(f, imageId, null)"
-            (checkedChange)="toggleLink(f, imageId, null, $event)"
-            >{{ 'wear.fields.all' | translate }}</app-checkbox
-          >
-          @for (group of imageAttributeGroups(f, imageId); track group.kind) {
-          <div class="kind">
-            <h4>{{ kindKey(group.kind) | translate }}</h4>
-            @for (attribute of group.attributes; track attribute.id) {
+        } @if (addedImageIds().length > 0) {
+        <div class="image-settings">
+          <div>
+            <h4>{{ 'wear.fields.chooseImage' | translate }}</h4>
+            <ul class="image-list added-images">
+              @for (id of addedImageIds(); track id) {
+              <li>
+                <button
+                  type="button"
+                  [class.selected]="selectedImageId() === id"
+                  [attr.aria-pressed]="selectedImageId() === id"
+                  (click)="selectImage(id)"
+                >
+                  {{ imageName(id) }}
+                </button>
+              </li>
+              }
+            </ul>
+          </div>
+          @if (selectedImageId(); as imageId) {
+          <div class="image-preview">
+            @if (previewUrls()[imageId]; as url) {
+            <img [src]="url" [alt]="imageName(imageId)" />
+            }
+          </div>
+          <div class="image-attributes">
             <app-checkbox
-              class="link-attribute"
-              [checked]="isLinked(f, imageId, attribute.id)"
-              (checkedChange)="toggleLink(f, imageId, attribute.id, $event)"
-              >{{ attribute.nameDanish }}</app-checkbox
+              class="link-all"
+              [checked]="isLinked(f, imageId, null)"
+              (checkedChange)="toggleLink(f, imageId, null, $event)"
+              >{{ 'wear.fields.all' | translate }}</app-checkbox
             >
+            @for (group of imageAttributeGroups(f, imageId); track group.kind) {
+            <div class="kind">
+              <h4>{{ kindKey(group.kind) | translate }}</h4>
+              @for (attribute of group.attributes; track attribute.id) {
+              <app-checkbox
+                class="link-attribute"
+                [checked]="isLinked(f, imageId, attribute.id)"
+                (checkedChange)="toggleLink(f, imageId, attribute.id, $event)"
+                >{{ attributeName(attribute) }}</app-checkbox
+              >
+              }
+            </div>
             }
           </div>
           }
         </div>
         }
-      </div>
-      }
+      </details>
 
       <hr />
       <h3>{{ 'wear.fields.prices' | translate }}</h3>
@@ -252,15 +295,27 @@
               </div>
             </td>
             <td>
-              <app-button class="add-price" [disabled]="newCategoryId === null" (click)="addPrice(f)">
-                {{ 'wear.buttons.addPrice' | translate }}
-              </app-button>
+              <div class="price-actions">
+                <app-button class="add-price" [disabled]="!canAddPrice(f)" (click)="addPrice(f)">
+                  {{ 'wear.buttons.addPrice' | translate }}
+                </app-button>
+                @if (hasPendingPrice()) {
+                <app-button appearance="quiet" (click)="clearPendingPrice()">
+                  {{ 'wear.buttons.clearPrice' | translate }}
+                </app-button>
+                }
+              </div>
             </td>
           </tr>
         </tfoot>
       </table>
 
       <hr />
+      @if (hasNewDuplicate(f)) {
+      <p class="page-message error" role="status">{{ 'wear.fields.duplicateVariantHint' | translate }}</p>
+      } @if (hasPendingPrice()) {
+      <p class="page-message error" role="status">{{ 'wear.fields.pendingPriceHint' | translate }}</p>
+      }
       <div class="form-actions">
         <app-button appearance="primary" type="submit" [disabled]="!canSubmit(f)">
           {{ (wearId() === null ? 'wear.buttons.create' : 'wear.buttons.update') | translate }}

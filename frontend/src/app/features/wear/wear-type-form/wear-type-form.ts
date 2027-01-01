@@ -9,7 +9,19 @@ import {
   Select,
   SelectChoice,
 } from '@shared/components';
-import { Component, DestroyRef, OnDestroy, OnInit, inject, signal, input, output } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  afterNextRender,
+  inject,
+  signal,
+  input,
+  output,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -24,6 +36,7 @@ import {
   WearTypeFieldsDto,
 } from '@shared/types';
 import { TranslatePipe } from '@shared/pipes';
+import { TranslationService } from '@shared/services';
 import { KindGroup, byKind, kindKey } from '../wear-texts';
 
 // wear.navn and title_en are varchar(64)
@@ -132,8 +145,7 @@ export function linkedImageIds(links: WearImageLink[]): number[] {
 // The previous system wear/createwear and wear/editwear/:id: ("Opret wear" / "Opdater wear"): the fields, "Varianter" (a block of
 // checkboxes per variant, every attribute by kind; "Tilføj variant"), "Indstillinger for billeder" (add an uploaded
 // image and tick the attributes it shows, or "Alle") and "Wear priser" (a price per participant category); and the
-// delete confirmation (displaydelete.phtml, "Slet wear typen {navn}?"). The previous system folded the variants and images away
-// until "Fold ud" was clicked; here they are always shown.
+// delete confirmation (displaydelete.phtml, "Slet wear typen {navn}?"). Optional variants and images are folded away.
 @Component({
   selector: 'app-wear-type-form',
   imports: [NotificationOutlet, Select, SelectChoice, Button, Checkbox, Input, FormsModule, Card, TranslatePipe],
@@ -147,6 +159,10 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   private readonly notifications = inject(Notifications);
   private readonly objectUrls: string[] = [];
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly translation = inject(TranslationService);
+  private originalVariants: number[][] = [];
 
   // undefined keeps the bookmarked standalone form; null opens a new type in the catalog.
   public readonly inlineId = input<number | null>();
@@ -206,6 +222,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
       .subscribe({
         next: wear => {
           const form = toForm(wear);
+          this.originalVariants = form.variants.map(variant => [...variant]);
           this.form.set(form);
           this.addedImageIds.set(linkedImageIds(form.imageLinks));
         },
@@ -232,9 +249,71 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
     this.form.set({ ...form });
   }
 
-  // "Tilføj variant"
-  public addVariant(form: WearTypeForm): void {
-    this.form.set({ ...form, variants: [...form.variants, []] });
+  public attributeName(attribute: WearAttribute): string {
+    return this.translation.currentLang() === 'en'
+      ? attribute.nameEnglish || attribute.nameDanish
+      : attribute.nameDanish;
+  }
+
+  public variantCount(form: WearTypeForm): number {
+    return form.variants.filter(variant => variant.length > 0).length;
+  }
+
+  public variantSummary(variant: number[]): string {
+    return byKind(this.attributes().filter(attribute => variant.includes(attribute.id)))
+      .map(group => group.attributes.map(attribute => this.attributeName(attribute)).join(', '))
+      .join(' · ');
+  }
+
+  private variantKey(variant: number[]): string {
+    return [...new Set(variant)].sort((a, b) => a - b).join(',');
+  }
+
+  // Existing exact duplicates may be edited; only introducing additional copies is blocked.
+  public hasNewDuplicate(form: WearTypeForm): boolean {
+    const allowed = new Map<string, number>();
+    for (const variant of this.originalVariants) {
+      const key = this.variantKey(variant);
+      if (key) allowed.set(key, (allowed.get(key) ?? 0) + 1);
+    }
+    const seen = new Map<string, number>();
+    return form.variants.some(variant => {
+      const key = this.variantKey(variant);
+      if (!key) return false;
+      const count = (seen.get(key) ?? 0) + 1;
+      seen.set(key, count);
+      return count > Math.max(1, allowed.get(key) ?? 0);
+    });
+  }
+
+  public addVariant(form: WearTypeForm, source: number[] = []): void {
+    this.form.set({ ...form, variants: [...form.variants, [...source]] });
+    afterNextRender(
+      () => {
+        const group = this.host.nativeElement.querySelector<HTMLDetailsElement>(
+          `[data-variant-index="${form.variants.length}"]`,
+        );
+        if (!group) return;
+        group.open = true;
+        group.querySelector('summary')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  public isNewVariant(index: number): boolean {
+    return index >= this.originalVariants.length;
+  }
+
+  public removeNewVariant(form: WearTypeForm, index: number): void {
+    if (!this.isNewVariant(index)) return;
+    this.form.set({ ...form, variants: form.variants.filter((_, position) => position !== index) });
+    afterNextRender(
+      () => {
+        this.host.nativeElement.querySelector<HTMLButtonElement>('.add-variant button')?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   // The categories the price select offers
@@ -243,8 +322,22 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   }
 
   // "Tilføj" under the prices
+  public hasPendingPrice(): boolean {
+    return this.newCategoryId !== null || this.newPrice !== null;
+  }
+
+  public canAddPrice(form: WearTypeForm): boolean {
+    return this.freeCategories(form).some(c => c.id === this.newCategoryId) && isWholeAtLeastZero(this.newPrice);
+  }
+
+  public clearPendingPrice(): void {
+    this.newCategoryId = null;
+    this.newPrice = null;
+  }
+
   public addPrice(form: WearTypeForm): void {
-    const category = this.categories().find(c => c.id === this.newCategoryId);
+    if (!this.canAddPrice(form)) return;
+    const category = this.freeCategories(form).find(c => c.id === this.newCategoryId);
     if (!category) return;
     const row: WearPriceRow = {
       participantCategoryId: category.id,
@@ -253,8 +346,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
       orderCount: 0,
     };
     this.form.set({ ...form, prices: [...form.prices, row] });
-    this.newCategoryId = null;
-    this.newPrice = null;
+    this.clearPendingPrice();
   }
 
   // "Slet" on a price; an ordered price can't be removed
@@ -317,7 +409,7 @@ export class WearTypeFormComponent implements OnInit, OnDestroy {
   }
 
   public canSubmit(form: WearTypeForm): boolean {
-    return !this.busy() && canSubmitWearType(form);
+    return !this.busy() && !this.hasPendingPrice() && !this.hasNewDuplicate(form) && canSubmitWearType(form);
   }
 
   public submit(): void {

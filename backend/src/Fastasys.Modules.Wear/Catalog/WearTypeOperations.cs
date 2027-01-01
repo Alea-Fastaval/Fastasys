@@ -14,7 +14,7 @@ internal sealed class WearTypeOperations(WearDbContext db) : IWearTypeOperations
                 .WearTypes.AsNoTracking()
                 .OrderBy(w => w.Position)
                 .ThenBy(w => w.Id)
-                .Select(w => new WearTypeSummaryDto(w.Id, w.NameDanish, w.DescriptionDanish, w.Position))
+                .Select(w => new WearTypeSummaryDto(w.Id, w.NameDanish, w.DescriptionDanish, w.Position, w.NameEnglish, w.DescriptionEnglish))
                 .ToListAsync();
 
     // The previous system wear/viswear/:id:
