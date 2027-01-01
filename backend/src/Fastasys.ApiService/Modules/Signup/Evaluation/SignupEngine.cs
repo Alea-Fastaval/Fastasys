@@ -1519,12 +1519,13 @@ public static class SignupEngine
                         return false;
                     if (UseStaffTicket(key, text, out price))
                         return true;
-                    // The previous system: the reserve ticket once the junior tickets are gone, unless the participant has a junior
-                    // ticket already (an edit)
+                    // An existing reservation remains on the waiting list until staff explicitly offer a place.
+                    // A change in the count alone must not create a payable admission on a participant's edit.
                     var maxJunior = SignupPublicContent.NumberOf(context.MainConfig["max_junior_tickets"]);
                     var hasJunior = context.OwnTickets.Any(own => own.Kind == TicketKind.Junior);
+                    var hasReserve = context.OwnTickets.Any(own => own.Kind == TicketKind.JuniorReserve);
                     var kind =
-                        !hasJunior && context.JuniorParticipantCount >= maxJunior
+                        hasReserve || (!hasJunior && context.JuniorParticipantCount >= maxJunior)
                             ? TicketKind.JuniorReserve
                             : TicketKind.Junior;
                     return AddTicket(

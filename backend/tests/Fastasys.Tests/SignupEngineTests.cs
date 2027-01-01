@@ -2656,6 +2656,25 @@ public class SignupEngineTests
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AReserveEdit_KeepsTheReserveTicket_EvenWhenCapacityFreesUp(int juniors)
+    {
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Child);
+        var context = BaseContext with
+        {
+            JuniorParticipantCount = juniors,
+            OwnTickets = [TicketType(14)],
+        };
+
+        var (outcome, _) = Apply(signup, context);
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal([14], outcome.Plan.TicketTypeIds);
+        Assert.Equal(110, outcome.Total);
+    }
+
+    [Theory]
     [InlineData(70, false)]
     [InlineData(0, true)]
     public void AnEdit_MayKeepAChoiceTheRulesClose(int juniors, bool late)
